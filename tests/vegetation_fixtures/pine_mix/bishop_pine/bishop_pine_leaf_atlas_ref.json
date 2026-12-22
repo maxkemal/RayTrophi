@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bishop Pine",
+  "family": "pine/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.353,
+    "pairs": 8,
+    "rise": 0.46881000000000006,
+    "tuft": 2,
+    "pine": {
+      "needle": 0.11,
+      "length": 0.5285,
+      "weep": 0,
+      "scale": 2.114,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      65.16,
+      99.6,
+      70.13,
+      66.76
+    ],
+    "minRgba": [
+      33,
+      52,
+      32,
+      0
+    ],
+    "maxRgba": [
+      142,
+      191,
+      119,
+      255
+    ],
+    "alphaCoverageGe050": 0.2618,
+    "samples": {
+      "topLeft": [
+        61,
+        96,
+        69,
+        0
+      ],
+      "center": [
+        61,
+        96,
+        69,
+        0
+      ],
+      "midRight": [
+        61,
+        96,
+        69,
+        0
+      ],
+      "bottomMid": [
+        61,
+        96,
+        69,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "dde448bbc603c7c9c289e098478756e1e694aa550aca8f8ffd6839925ead4ce0",
+  "leafNormalSha256": "72fc34528b8be5f470732972e6a6f8b056822eb3424963086b570bfede8b6a07",
+  "leafOrmSha256": "f053320739db3d9d78218cb37b10af6df53351306026d3708edd46e41a2fe7b4"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Licuri Palm",
+  "family": "frond/fibrous",
+  "seed": 1,
+  "barkType": "fibrous",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      119.24,
+      109.53,
+      95.7,
+      255
+    ],
+    "minRgba": [
+      37,
+      31,
+      21,
+      255
+    ],
+    "maxRgba": [
+      255,
+      244,
+      227,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        121,
+        113,
+        102,
+        255
+      ],
+      "center": [
+        145,
+        133,
+        117,
+        255
+      ],
+      "midRight": [
+        118,
+        104,
+        89,
+        255
+      ],
+      "bottomMid": [
+        119,
+        107,
+        93,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.03,
+      128.03,
+      234.95,
+      255
+    ],
+    "minRgba": [
+      5,
+      9,
+      154,
+      255
+    ],
+    "maxRgba": [
+      252,
+      249,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        149,
+        152,
+        251,
+        255
+      ],
+      "center": [
+        95,
+        92,
+        245,
+        255
+      ],
+      "midRight": [
+        118,
+        126,
+        255,
+        255
+      ],
+      "bottomMid": [
+        41,
+        107,
+        218,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      224.2,
+      233.45,
+      0,
+      117.03
+    ],
+    "minRgba": [
+      60,
+      165,
+      0,
+      4
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      227
+    ],
+    "alphaCoverageGe050": 0.32362,
+    "samples": {
+      "topLeft": [
+        236,
+        240,
+        0,
+        114
+      ],
+      "center": [
+        254,
+        244,
+        0,
+        135
+      ],
+      "midRight": [
+        236,
+        230,
+        0,
+        117
+      ],
+      "bottomMid": [
+        236,
+        233,
+        0,
+        115
+      ]
+    }
+  },
+  "barkAlbedoSha256": "545402f17408848376cf8f7ae0eff8638e4861fe9ebfa39afeafeaf2aec8a277",
+  "barkNormalSha256": "cc9e5305a0536fcb047924bd31f4f2b57e8699072f0390787c02238aecf634ba",
+  "barkOrmSha256": "185ef8fcc7bd33464aba3db48d1330eb611c0e7050c7fb34eac22c2f22696bd8"
+}

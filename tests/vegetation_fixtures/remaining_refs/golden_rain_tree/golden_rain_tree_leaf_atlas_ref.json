@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Golden Rain Tree",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.388,
+    "pairs": 6,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.379,
+    "tooth": 0.212,
+    "stagger": 0.105
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      163.06,
+      153.63,
+      55.1,
+      89.87
+    ],
+    "minRgba": [
+      59,
+      80,
+      36,
+      0
+    ],
+    "maxRgba": [
+      255,
+      231,
+      100,
+      255
+    ],
+    "alphaCoverageGe050": 0.35244,
+    "samples": {
+      "topLeft": [
+        75,
+        100,
+        46,
+        0
+      ],
+      "center": [
+        208,
+        166,
+        47,
+        0
+      ],
+      "midRight": [
+        213,
+        170,
+        48,
+        0
+      ],
+      "bottomMid": [
+        248,
+        198,
+        56,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "28013237003d4b87602185a1da6ae392cf0f704bd00962bf307334fbac17b632",
+  "leafNormalSha256": "33eb95e61a4c3cdb06890642afd3bf8bd3367a02c83c3a1f37d01427dea5436a",
+  "leafOrmSha256": "e26abee794a29ab105066bad3e66a87e0d0e0df019b833533dc16ae10e336903"
+}

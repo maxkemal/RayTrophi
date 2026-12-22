@@ -1,0 +1,20 @@
+# title: Spur Gear
+# about: Gear wheel with straight teeth, a hub and a bore; equal tooth size (diameter / (teeth + 2)) meshes
+# tags: cog, disli, cark
+model gear mm
+let teeth=24  #: Teeth | 6..160 int
+let d=80  #: Outer diameter | 2..5000
+let h=12  #: Thickness | d*0.005..d*3
+let mod=d/(teeth+2)
+let root=d/2-2.25*mod
+let bore=d*0.2  #: Bore diameter | d*0.02..root*1.1
+let hub_d=max(bore*1.5,root*0.7)  #: Hub diameter | bore*1.1..root*1.55
+let hub_h=h*1.5  #: Hub height | h..h*6
+let dish=h*0.2  #: Recess depth | h*0.02..h*0.4
+wheel = cyl d=2*root h=h move=0,h/2,0
+- revolve root*0.86,h/2-dish root*0.86,h hub_d/2,h hub_d/2,h/2-dish mirror=y
+hub = cyl d=hub_d h=hub_h bevel=min(hub_d-bore,h)*0.08 move=0,hub_h/2,0
+let q=root-mod*0.6-d*0.008
+tooth = extrude q,-1.24*mod root,-1.24*mod d/2-mod,-0.8*mod d/2,-0.38*mod d/2,0.38*mod d/2-mod,0.8*mod root,1.24*mod q,1.24*mod depth=h rot=90,0,0 move=0,h/2,0 ring=teeth
+cut hole = cyl d=bore h=hub_h*3
+mat * color=.6,.62,.65 rough=.35 metal=1

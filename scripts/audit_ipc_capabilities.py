@@ -117,6 +117,12 @@ def required(method, namespaces):
                   "game.load_progress", "game.dynamic_textures"):
         return "FilesRead|SceneWrite"
     # One method, `operation` picks save/load: graded for the worst operation.
+    if method in ("model.build", "model.patch", "model.add", "model.set"):
+        return "SceneWrite|FilesWrite"
+    if method in ("model.view", "model.save"):
+        return "Read|FilesWrite"
+    if method in ("model.inspect", "model.help", "model.library"):
+        return "Read"
     if method == "vegetation.presets":
         return "FilesRead"
     if method == "vegetation.load_preset":
@@ -245,7 +251,7 @@ def required(method, namespaces):
                   "mesh.edit.select_by_box", "mesh.edit.clear_selection",
                   "mesh.extrude", "mesh.inset", "mesh.bevel", "mesh.loop_cut",
                   "mesh.dissolve_edges", "mesh.dissolve_vertices",
-                  "mesh.merge_vertices", "mesh.weld_vertices"):
+                  "mesh.merge_vertices", "mesh.weld_vertices", "mesh.boolean"):
         return "SceneWrite"
     # viewport.* drives and measures the engine (not the rt.ui panel-drawing
     # exception). Must come BEFORE the ".status" read heuristic below, or only
@@ -266,7 +272,8 @@ def required(method, namespaces):
         return "Read"
     if method in ("timeline.play", "timeline.pause", "sim.set_mode"):
         return "SceneWrite"
-    if method in ("physics.raycast", "physics.overlap_sphere"):
+    if method in ("physics.raycast", "physics.overlap_sphere",
+                  "physics.get_fluid_coupling"):
         return "Read"
     if method in ("physics.collider.proxy_set.list",
                   "physics.collider.proxy_set.get",
@@ -313,8 +320,8 @@ def required(method, namespaces):
     if method in ("scatter.wind_hierarchy", "scatter.wind_probe"):
         return "Read"
     if method in ("water.query", "water.query_batch", "water.cascade_info",
-                  "water.shore_status", "water.wave_probe",
-                  "water.rt_status"):
+                  "water.shore_status", "water.wave_probe", "water.dynamic_status",
+                  "water.rt_status", "water.river_flow"):
         return "Read"
     # agent.chat_send posts into the user's chat panel under a sender name the
     # caller chooses, and agent.send_prompt queues work for another agent, so

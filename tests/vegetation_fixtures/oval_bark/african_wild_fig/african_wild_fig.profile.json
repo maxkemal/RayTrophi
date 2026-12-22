@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "African Wild Fig",
+  "botanicalName": "Ficus sycomorus",
+  "slug": "african_wild_fig",
+  "family": "oval/mottled",
+  "shape": "oval",
+  "barkType": "mottled",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.75,
+    "widths": [
+      1.2955555555555556,
+      1.1133444444444445,
+      0.85,
+      0.5454222222222223,
+      0.1902
+    ],
+    "arch": 0.1,
+    "forkStart": null,
+    "forkLift": 0.93,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.396,
+    "form": "ovate",
+    "ribs": 8,
+    "teeth": 4,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "mottled",
+    "bark": "#a3916c",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.55,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.26,
+    "weathering": 0.3,
+    "roughness": 0.66
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 18,
+    "radius": 0.89,
+    "bend": 0.53,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.16,
+    "spread": 0.73,
+    "lift": 0.48,
+    "twist": 0.6251,
+    "branches": 21,
+    "forks": 9,
+    "density": 1.23,
+    "leafSize": 0.25,
+    "droop": 0.25,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:mottled"
+  ],
+  "firstBlocker": "bark:mottled",
+  "clusters": [
+    "bark_type:mottled"
+  ],
+  "ready": false
+}

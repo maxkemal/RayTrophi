@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pink Lapacho",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.417,
+    "fingers": 5,
+    "fingerWidth": 0.86,
+    "petiolule": 0.13,
+    "bloom": 0.961
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      143.46,
+      117.36,
+      112.97,
+      84.21
+    ],
+    "minRgba": [
+      50,
+      71,
+      33,
+      0
+    ],
+    "maxRgba": [
+      255,
+      195,
+      242,
+      255
+    ],
+    "alphaCoverageGe050": 0.33022,
+    "samples": {
+      "topLeft": [
+        61,
+        85,
+        39,
+        0
+      ],
+      "center": [
+        202,
+        126,
+        167,
+        0
+      ],
+      "midRight": [
+        206,
+        128,
+        170,
+        0
+      ],
+      "bottomMid": [
+        245,
+        169,
+        210,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "6f86c972a7c33ac4c3393d83de828e810fb4da5a90ac0dd6f6789a9f4a4be50d",
+  "leafNormalSha256": "e1a2202353e56f869fff15fcd06889b4e4c7e0fc2075b0d490a948bf333079d6",
+  "leafOrmSha256": "070ed073fe9e2d4cddfa1196a5709b34f8a4c339996ca4227a40ed9f327a82f4"
+}

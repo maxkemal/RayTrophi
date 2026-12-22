@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cappadocian Maple",
+  "family": "maple/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.563,
+    "lobes": 7,
+    "depth": 0.38,
+    "tooth": 0,
+    "palm": "broad",
+    "petiole": 0.174
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      112.06,
+      144.77,
+      65.05,
+      84.22
+    ],
+    "minRgba": [
+      59,
+      89,
+      38,
+      0
+    ],
+    "maxRgba": [
+      229,
+      255,
+      122,
+      255
+    ],
+    "alphaCoverageGe050": 0.33029,
+    "samples": {
+      "topLeft": [
+        76,
+        110,
+        48,
+        0
+      ],
+      "center": [
+        99,
+        131,
+        59,
+        0
+      ],
+      "midRight": [
+        113,
+        147,
+        66,
+        0
+      ],
+      "bottomMid": [
+        156,
+        187,
+        86,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "d553870963607dc99750a88aeab5ef9515bdef68806c22d0349784eb53237d70",
+  "leafNormalSha256": "340e9a5bac152c3e6a31aef2f68681a0f56d3b05cc969f2dd6a2bf7bc9530f9d",
+  "leafOrmSha256": "77f4ab58d2793214ca851a7054f7dfb82e0b00d88bbc34860f4655aae4292df0"
+}

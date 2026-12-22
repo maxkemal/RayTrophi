@@ -1,0 +1,100 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Longleaf Pine",
+  "family": "pine/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.32,
+    "pairs": 6,
+    "rise": 0.59,
+    "tuft": 3,
+    "tipSpray": true,
+    "pine": {
+      "needle": 0.31,
+      "length": 1.13,
+      "weep": 0.5039999999999999,
+      "scale": 3.6928104575163396,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      76.57,
+      107.31,
+      47.34,
+      54.04
+    ],
+    "minRgba": [
+      40,
+      53,
+      26,
+      0
+    ],
+    "maxRgba": [
+      170,
+      200,
+      86,
+      255
+    ],
+    "alphaCoverageGe050": 0.21193,
+    "samples": {
+      "topLeft": [
+        72,
+        104,
+        46,
+        0
+      ],
+      "center": [
+        72,
+        104,
+        46,
+        0
+      ],
+      "midRight": [
+        72,
+        104,
+        46,
+        0
+      ],
+      "bottomMid": [
+        72,
+        104,
+        46,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "807a9178c655fdee4e3c65ddd09136f53f1cbacaae24c011d245cbf1bf5200ce",
+  "leafNormalSha256": "89ddc94958de772ca3276e1529fec16c0470733c8a78d326394c821a609a1511",
+  "leafOrmSha256": "7fdef1994525430f32e39a82681bc81afba0f3c9807a099f41cbb3b75200db4b"
+}

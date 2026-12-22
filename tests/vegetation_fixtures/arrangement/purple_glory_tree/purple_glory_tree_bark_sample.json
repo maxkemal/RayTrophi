@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Purple Glory Tree",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      95.87,
+      81.1,
+      70.02,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      239,
+      222,
+      183,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        105,
+        91,
+        81,
+        255
+      ],
+      "center": [
+        124,
+        104,
+        91,
+        255
+      ],
+      "midRight": [
+        63,
+        49,
+        40,
+        255
+      ],
+      "bottomMid": [
+        111,
+        95,
+        85,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.88,
+      128.02,
+      226.44,
+      255
+    ],
+    "minRgba": [
+      3,
+      4,
+      144,
+      255
+    ],
+    "maxRgba": [
+      252,
+      250,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        226,
+        137,
+        209,
+        255
+      ],
+      "center": [
+        91,
+        87,
+        242,
+        255
+      ],
+      "midRight": [
+        12,
+        153,
+        174,
+        255
+      ],
+      "bottomMid": [
+        149,
+        91,
+        248,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      217.75,
+      226.35,
+      0,
+      113.56
+    ],
+    "minRgba": [
+      54,
+      149,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.39256,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        189,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "001dd5c68059a7ca55a44d0c799c472a63ccc3bc32b46efe4cb706d83995be70",
+  "barkNormalSha256": "3e68a6ac7219b07e3f8366a8e8cf9a5d940110175d5fbd342f46173fbd12991a",
+  "barkOrmSha256": "3dda4800cb0e6fdad4e994ac7498978ebef777cca0e97430fbe6c61b31fb4a77"
+}

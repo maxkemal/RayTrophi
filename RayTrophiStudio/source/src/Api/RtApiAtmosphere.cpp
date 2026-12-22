@@ -22,6 +22,9 @@
 
 #include "Atmosphere/AtmosphereClimate.h"
 #include "FoliageWindSystem.h"
+#include "Vegetation/PlantWind.h"
+#include "Vegetation/VegetationScene.h"
+#include "TriangleMesh.h"
 #include "InstanceGroup.h"
 #include "InstanceManager.h"
 #include "ProjectManager.h"
@@ -33,9 +36,82 @@
 
 namespace rtapi {
 
+namespace {
+struct WindTarget {
+    PlantWind::Mesh mesh;
+    PlantWind::Profile profile;
+    InstanceGroup* scatter = nullptr;
+
+    explicit WindTarget(const std::string& key) {
+        if (key.starts_with("plant:")) {
+#ifdef RT_PLAYER
+            // The Player loads baked profiles without the Studio recipe editor.
+            for (const auto& object : g_ctx->scene.world.objects) {
+                auto plant = std::dynamic_pointer_cast<TriangleMesh>(object);
+                const auto saved = plant ? PlantWind::lookup(plant) : nullptr;
+                if (saved && saved->name == key) {
+                    mesh = plant;
+                    break;
+                }
+            }
+#else
+            mesh = Vegetation::windTarget(*g_ctx, key);
+#endif
+        }
+        if (mesh) {
+            profile = PlantWind::lookup(mesh);
+            if (!profile) {
+                static const auto initial = [] {
+                    auto group = std::make_shared<InstanceGroup>();
+                    group->wind_settings = PlantWind::defaults();
+                    return group;
+                }();
+                profile = initial;
+            }
+        } else {
+            scatter = findScatterGroupHelper(key);
+        }
+    }
+
+    const InstanceGroup* get() const {
+        return profile ? profile.get() : scatter;
+    }
+};
+
+class ChangePlantWind final : public SceneCommand {
+    PlantWind::Mesh mesh;
+    std::string key;
+    PlantWind::Settings alternate;
+
+public:
+    ChangePlantWind(PlantWind::Mesh target, std::string id, PlantWind::Settings next)
+        : mesh(std::move(target)), key(std::move(id)), alternate(next) {}
+
+    void execute(UIContext& ctx) override {
+        const auto prior = PlantWind::lookup(mesh);
+        const auto before = prior ? prior->wind_settings : PlantWind::defaults();
+        PlantWind::publish(mesh, key, alternate);
+        if (before.enabled != alternate.enabled) {
+            g_scene_geometry_generation.fetch_add(1, std::memory_order_release);
+            g_viewport_raster_rebuild_pending = true;
+        }
+        alternate = before;
+        ProjectManager::getInstance().markModified();
+        ctx.start_render = true;
+        resetAccumulation();
+    }
+
+    void undo(UIContext& ctx) override { execute(ctx); }
+    Type getType() const override { return Type::Generic; }
+    bool handlesUiCacheSync() const override { return true; }
+    std::string getDescription() const override { return "Edit plant wind"; }
+};
+} // namespace
+
 Result getScatterWind(const std::string& group_id_or_name, ScatterWindInfo& out) {
     if (!g_ctx) return notBound();
-    InstanceGroup* group = findScatterGroupHelper(group_id_or_name);
+    const WindTarget target(group_id_or_name);
+    const auto* group = target.get();
     if (!group) return Result::fail("scatter group not found: " + group_id_or_name);
 
     const auto& w = group->wind_settings;
@@ -82,7 +158,8 @@ Result probeScatterWind(const std::string& group_id_or_name, int instance, int p
     if (count > 0) {
         uint32_t first = 0;
         if (!group_id_or_name.empty()) {
-            const InstanceGroup* group = findScatterGroupHelper(group_id_or_name);
+            const WindTarget target(group_id_or_name);
+            const auto* group = target.get();
             if (!group) return Result::fail("scatter group not found: " + group_id_or_name);
             if (instance < 0) return Result::fail("instance must be >= 0");
             if (!g_ctx->backend_ptr->foliageWindPlant(group->id, static_cast<uint32_t>(instance), first))
@@ -105,8 +182,15 @@ Result probeScatterWind(const std::string& group_id_or_name, int instance, int p
 Result setScatterWind(const std::string& group_id_or_name, const ScatterWindPatch& patch) {
     if (!g_ctx) return notBound();
     if (renderJobActive()) return Result::fail("scene is locked by the final render job");
-    InstanceGroup* group = findScatterGroupHelper(group_id_or_name);
-    if (!group) return Result::fail("scatter group not found: " + group_id_or_name);
+    const WindTarget target(group_id_or_name);
+    auto* group = target.scatter;
+    if (!target.get()) {
+        return Result::fail("Plant or scatter group not found: " + group_id_or_name);
+    }
+    if (target.mesh && (!g_history || patch.local_shadow_invalidation || patch.lod_distance ||
+                        patch.lod_fade || patch.lod_min_screen_size)) {
+        return Result::fail("Direct wind requires scene history and excludes scatter LOD and shadow overrides.");
+    }
 
     // Validate everything first: a rejected call leaves the group untouched.
     const auto nonNegative = [](const std::optional<float>& v) {
@@ -138,11 +222,17 @@ Result setScatterWind(const std::string& group_id_or_name, const ScatterWindPatc
     if (patch.direction) {
         const Vec3 d = *patch.direction;
         const float h = std::sqrt(d.x * d.x + d.z * d.z);
-        if (!(h > 1e-6f)) return Result::fail("direction needs a horizontal (x/z) component");
+        if (!std::isfinite(h) || !(h > 1e-6f)) {
+            return Result::fail("direction needs a finite horizontal (x/z) component");
+        }
         direction = Vec3(d.x / h, 0.0f, d.z / h);
     }
 
-    auto& w = group->wind_settings;
+    if (target.mesh && (!inRange(patch.speed, 0, 5) || !inRange(patch.strength, 0, 1) ||
+                        !inRange(patch.turbulence, 0, 5) || !inRange(patch.wave_size, 0.1f, 10000))) {
+        return Result::fail("Plant speed/turbulence 0–5, strength 0–1, wave size 0.1–10000.");
+    }
+    auto w = target.get()->wind_settings;
     const bool was_enabled = w.enabled;
     if (patch.enabled) w.enabled = *patch.enabled;
     if (patch.inherit_atmosphere) w.inherit_atmosphere = *patch.inherit_atmosphere;
@@ -160,6 +250,13 @@ Result setScatterWind(const std::string& group_id_or_name, const ScatterWindPatc
     if (patch.sway_frequency) w.sway_frequency = *patch.sway_frequency;
     if (patch.local_shadow_invalidation)
         w.local_shadow_invalidation = static_cast<std::uint8_t>(shadowInvalidation);
+
+    if (target.mesh) {
+        g_history->executeAndRecord(*g_ctx, std::make_unique<ChangePlantWind>(
+            target.mesh, group_id_or_name, w));
+        return Result::success();
+    }
+    group->wind_settings = w;
 
     // Wind skeletons are baked with raster geometry. A linked plant remains
     // foliage even with wind off, so the LOD signature alone cannot detect

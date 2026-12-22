@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sycamore Maple",
+  "botanicalName": "Acer pseudoplatanus",
+  "slug": "sycamore_maple",
+  "family": "maple/lace",
+  "shape": "maple",
+  "barkType": "lace",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "lace",
+  "inGrowJs": false,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.72,
+    "widths": [
+      0.81,
+      1,
+      0.91,
+      0.68,
+      0.32
+    ],
+    "arch": 0.07,
+    "forkStart": null,
+    "forkLift": 0.86,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.565,
+    "lobes": 5,
+    "depth": 0.43,
+    "tooth": 0.029
+  },
+  "bark": {
+    "barkType": "lace",
+    "bark": "#847f7b",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.25,
+    "barkScale": 0.82,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.21,
+    "lichen": 0.46,
+    "weathering": 0.29,
+    "roughness": 0.7
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 19,
+    "radius": 0.57,
+    "bend": 0.31,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.25,
+    "spread": 0.495,
+    "lift": 0.7,
+    "twist": 0.52,
+    "branches": 19,
+    "forks": 8,
+    "density": 1.32,
+    "leafSize": 0.21,
+    "droop": 0.26,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:maple",
+    "bark:lace",
+    "arrangement:opposite",
+    "bark:species_native:lace"
+  ],
+  "firstBlocker": "shape:maple",
+  "clusters": [
+    "leaf_shape:maple",
+    "bark_type:lace",
+    "arrangement:opposite",
+    "bark:species_native:lace"
+  ],
+  "ready": false
+}

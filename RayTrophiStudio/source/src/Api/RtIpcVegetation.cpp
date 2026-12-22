@@ -70,8 +70,24 @@ json buildPlant(const json& params, const RtIpcVegetationEnqueue& enqueue) {
 bool dispatchVegetationIpc(const std::string& method, const json& params,
                            const RtIpcVegetationEnqueue& enqueue, json& output) {
     json value;
+    if (method == "vegetation.catalog_preferences") {
+        const auto patch = params.contains("patch") ? params.at("patch") : json::object();
+        const auto status = rtapi::vegetationCatalogPreferences(patch, value);
+        output = reply(status, value);
+        return true;
+    }
     if (method == "vegetation.species") {
-        output = reply(rtapi::vegetationSpecies(value), value);
+        for (const auto* field : {"search", "category", "sort"}) {
+            if (params.contains(field) && !params[field].is_string()) {
+                output = invalid(field, "text");
+                return true;
+            }
+        }
+        const auto search = params.value("search", "");
+        const auto category = params.value("category", "all");
+        const auto sort = params.value("sort", "catalog");
+        const auto result = rtapi::vegetationSpecies(value, search, category, sort);
+        output = reply(result, value);
         return true;
     }
     if (method == "vegetation.parameters") {
@@ -160,7 +176,8 @@ bool dispatchVegetationIpc(const std::string& method, const json& params,
             return true;
         }
         if (params.contains("action") && !params["action"].is_string()) {
-            output = invalid("action", "open, get, set, reset, undo, redo, shuffle, mesh, scene, axes, branch, fan_out, focus or restore");
+            output = invalid("action", "open, get, mesh_brush, set, reset, undo, redo, shuffle, "
+                                       "mesh, scene, axes, branch, fan_out, focus or restore");
             return true;
         }
         if (params.contains("revision") && !params["revision"].is_number_integer()) {
@@ -196,7 +213,7 @@ bool dispatchVegetationIpc(const std::string& method, const json& params,
             return true;
         }
         if (params.contains("action") && !params["action"].is_string()) {
-            output = invalid("action", "get, refresh, detach, variants, distribution, bind or refill");
+            output = invalid("action", "a vegetation.scatter action such as get or wind_play");
             return true;
         }
         if ((params.contains("revision") && !params["revision"].is_number_integer()) ||
@@ -225,6 +242,50 @@ bool dispatchVegetationIpc(const std::string& method, const json& params,
             json scene;
             auto result = rtapi::vegetationScatter(params, scene);
             return reply(result, scene);
+        });
+        return true;
+    }
+    if (method == "vegetation.path") {
+        if (!params.contains("species") || !params["species"].is_string()) {
+            output = invalid("species", "a landscape species");
+            return true;
+        }
+        if (params.contains("points") && !params["points"].is_array()) {
+            output = invalid("points", "an array");
+            return true;
+        }
+        if (params.contains("normal") && !params["normal"].is_array()) {
+            output = invalid("normal", "an array");
+            return true;
+        }
+        if (params.contains("origin") && !params["origin"].is_array()) {
+            output = invalid("origin", "an array");
+            return true;
+        }
+        if (params.contains("spline") && !params["spline"].is_string()) {
+            output = invalid("spline", "a string");
+            return true;
+        }
+        if (params.contains("target") && !params["target"].is_string()) {
+            output = invalid("target", "a string");
+            return true;
+        }
+        if (params.contains("projection") && !params["projection"].is_string()) {
+            output = invalid("projection", "a string");
+            return true;
+        }
+        if (params.contains("step") && !params["step"].is_number()) {
+            output = invalid("step", "a number");
+            return true;
+        }
+        if (params.contains("distance") && !params["distance"].is_number()) {
+            output = invalid("distance", "a number");
+            return true;
+        }
+        output = enqueue([params](UIContext&) {
+            json data;
+            auto status = rtapi::vegetationPath(params, data);
+            return reply(status, data);
         });
         return true;
     }

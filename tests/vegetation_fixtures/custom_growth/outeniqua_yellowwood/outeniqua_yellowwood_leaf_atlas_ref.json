@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Outeniqua Yellowwood",
+  "family": "lance/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.081,
+    "form": "lance",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.145,
+    "blade": "Outeniqua Yellowwood",
+    "petiole": 0.027
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      76.82,
+      102.13,
+      56.34,
+      136.41
+    ],
+    "minRgba": [
+      37,
+      59,
+      34,
+      0
+    ],
+    "maxRgba": [
+      177,
+      204,
+      107,
+      255
+    ],
+    "alphaCoverageGe050": 0.53495,
+    "samples": {
+      "topLeft": [
+        50,
+        75,
+        43,
+        0
+      ],
+      "center": [
+        68,
+        92,
+        51,
+        0
+      ],
+      "midRight": [
+        101,
+        128,
+        70,
+        0
+      ],
+      "bottomMid": [
+        114,
+        138,
+        74,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "cddb64a748eaf19389a76f52cd35fd9e68512a54fd52bea935c661ae5dc94bd7",
+  "leafNormalSha256": "4e531703bd6bf8c660a328c1072a22eb4e91bb7d77135c6213cccc9d3d48ded2",
+  "leafOrmSha256": "bb4c9ff99329dfca27ba9c62ae93fed8beba07fecbc47200907d24ceae828f18"
+}

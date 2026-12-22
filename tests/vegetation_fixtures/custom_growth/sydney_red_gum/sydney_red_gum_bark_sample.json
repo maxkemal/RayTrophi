@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sydney Red Gum",
+  "family": "lance/spotted",
+  "seed": 1,
+  "barkType": "spotted",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      185.04,
+      106.95,
+      77.78,
+      255
+    ],
+    "minRgba": [
+      119,
+      65,
+      44,
+      255
+    ],
+    "maxRgba": [
+      255,
+      195,
+      160,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        204,
+        125,
+        96,
+        255
+      ],
+      "center": [
+        185,
+        101,
+        70,
+        255
+      ],
+      "midRight": [
+        166,
+        90,
+        62,
+        255
+      ],
+      "bottomMid": [
+        205,
+        124,
+        93,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      254.87,
+      255
+    ],
+    "minRgba": [
+      78,
+      93,
+      242,
+      255
+    ],
+    "maxRgba": [
+      161,
+      174,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        135,
+        132,
+        255,
+        255
+      ],
+      "center": [
+        128,
+        124,
+        255,
+        255
+      ],
+      "midRight": [
+        125,
+        125,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        125,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      249.65,
+      161.66,
+      0,
+      134.08
+    ],
+    "minRgba": [
+      214,
+      101,
+      0,
+      112
+    ],
+    "maxRgba": [
+      255,
+      235,
+      0,
+      156
+    ],
+    "alphaCoverageGe050": 0.99197,
+    "samples": {
+      "topLeft": [
+        252,
+        173,
+        0,
+        135
+      ],
+      "center": [
+        254,
+        163,
+        0,
+        134
+      ],
+      "midRight": [
+        251,
+        151,
+        0,
+        130
+      ],
+      "bottomMid": [
+        250,
+        168,
+        0,
+        135
+      ]
+    }
+  },
+  "barkAlbedoSha256": "1171aa6c9784dd892e5924183779c0bf7ab286515fb94194737bf166196f7866",
+  "barkNormalSha256": "fe87bf24a97ed9f5f594fcc743a06ff6272e561ec797a7839551e48880bef20f",
+  "barkOrmSha256": "53c6a3dc761eee73e486377d620139e8b77172b482310517c3b67b7abb007ff3"
+}

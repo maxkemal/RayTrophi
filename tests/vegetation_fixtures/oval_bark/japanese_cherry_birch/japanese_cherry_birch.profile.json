@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Cherry Birch",
+  "botanicalName": "Betula grossa",
+  "slug": "japanese_cherry_birch",
+  "family": "oval/lenticel",
+  "shape": "oval",
+  "barkType": "lenticel",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.72,
+    "widths": [
+      0.75614,
+      0.90181,
+      1,
+      0.8374699999999998,
+      0.4581
+    ],
+    "arch": 0.15,
+    "forkStart": null,
+    "forkLift": 1.28,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.335,
+    "form": "cordate",
+    "ribs": 11,
+    "teeth": 27,
+    "bend": 0,
+    "pointedHeart": true,
+    "petiole": 0.081
+  },
+  "bark": {
+    "barkType": "lenticel",
+    "bark": "#5c524d",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 0.9447619047619048,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.2,
+    "lichen": 0.26,
+    "weathering": 0.26,
+    "roughness": 0.63
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 17,
+    "radius": 0.34,
+    "bend": 0.41,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.29,
+    "spread": 0.38,
+    "lift": 0.83,
+    "twist": 0.5447,
+    "branches": 18,
+    "forks": 9,
+    "density": 1.24,
+    "leafSize": 0.17,
+    "droop": 0.35,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:lenticel"
+  ],
+  "firstBlocker": "bark:lenticel",
+  "clusters": [
+    "bark_type:lenticel"
+  ],
+  "ready": false
+}

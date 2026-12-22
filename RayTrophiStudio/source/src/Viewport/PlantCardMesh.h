@@ -65,11 +65,14 @@ inline bool build(const Mesh& mesh, const std::vector<float>* source,
     return true;
 }
 
-inline void restoreMaterialIds(std::vector<uint32_t>& ids) {
+inline bool restoreMaterialIds(std::vector<uint32_t>& ids) {
+    bool packed = false;
     for (auto& id : ids) {
         if ((id & 0xe0000000u) == marker) {
             id &= 0xffffu;
+            packed = true;
         }
     }
+    return packed;
 }
 } // namespace PlantCard

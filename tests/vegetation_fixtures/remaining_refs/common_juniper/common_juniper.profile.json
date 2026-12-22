@@ -1,0 +1,100 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Common Juniper",
+  "botanicalName": "Juniperus communis",
+  "slug": "common_juniper",
+  "family": "needle/fibrous",
+  "shape": "needle",
+  "barkType": "fibrous",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.967,
+    "widths": [
+      0.96,
+      1,
+      0.98,
+      0.826,
+      0.275
+    ],
+    "arch": -0.018,
+    "forkStart": null,
+    "forkLift": 1.96,
+    "spire": true,
+    "tiers": 0,
+    "lowerDrop": 0.511,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.334,
+    "pairs": 19,
+    "rise": 0.135,
+    "tuft": 3,
+    "branchlet": {
+      "layout": "trimerous",
+      "length": 0.243,
+      "size": 0.014,
+      "width": 0.00113,
+      "aspect": 1.12,
+      "forks": 8,
+      "scale": 1.1355140186915889
+    }
+  },
+  "bark": {
+    "barkType": "fibrous",
+    "bark": "#855942",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.46,
+    "barkScale": 1.23,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.16,
+    "lichen": 0.196,
+    "weathering": 0.49,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 4.32,
+    "radius": 0.084,
+    "bend": 0.055,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.022,
+    "spread": 0.113,
+    "lift": 0.375,
+    "twist": 0.117,
+    "branches": 37,
+    "forks": 5,
+    "density": 1.59,
+    "leafSize": 0.214,
+    "droop": 0.026,
+    "irregularity": 0.224,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:fibrous",
+    "conifer:non_spruce_needle",
+    "crown:spire"
+  ],
+  "firstBlocker": "bark:fibrous",
+  "clusters": [
+    "bark_type:fibrous",
+    "conifer_non_spruce_needle",
+    "crown:spire"
+  ],
+  "ready": false
+}

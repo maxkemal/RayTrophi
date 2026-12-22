@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bowdichia virgilioides",
+  "botanicalName": "Bowdichia virgilioides",
+  "slug": "bowdichia_virgilioides",
+  "family": "bloom/furrowed",
+  "shape": "bloom",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.873,
+    "widths": [
+      0.767,
+      0.911,
+      1,
+      0.742,
+      0.362
+    ],
+    "arch": 0.047,
+    "forkStart": null,
+    "forkLift": 0.916,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.312,
+    "pairs": 6,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.33,
+    "terminalWidth": 0.165,
+    "compound": true,
+    "bloom": 0.734
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#6e5945",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.39,
+    "barkScale": 1.11,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.212,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 13.72,
+    "radius": 0.318,
+    "bend": 0.328,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.358,
+    "spread": 0.382,
+    "lift": 0.632,
+    "twist": 0.52,
+    "branches": 18,
+    "forks": 7,
+    "density": 0.811,
+    "leafSize": 0.222,
+    "droop": 0.143,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom"
+  ],
+  "ready": false
+}

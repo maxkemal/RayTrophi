@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "California Fan Palm",
+  "family": "pleated/ringed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.79,
+    "fingers": 30,
+    "split": 0.43,
+    "blade": "California Fan Palm"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      131.1,
+      153.21,
+      89.16,
+      84.34
+    ],
+    "minRgba": [
+      60,
+      83,
+      46,
+      0
+    ],
+    "maxRgba": [
+      199,
+      223,
+      132,
+      255
+    ],
+    "alphaCoverageGe050": 0.33076,
+    "samples": {
+      "topLeft": [
+        97,
+        120,
+        69,
+        0
+      ],
+      "center": [
+        107,
+        128,
+        74,
+        0
+      ],
+      "midRight": [
+        101,
+        124,
+        71,
+        0
+      ],
+      "bottomMid": [
+        178,
+        199,
+        118,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "3120c7193a69461704735c012b1a43508552efac909bfce1e0e0f7a61e1e7bdd",
+  "leafNormalSha256": "e845a16bb983eeee82e866ea35fa2d5712eac08cdd91318624d3ace0538ec0ec",
+  "leafOrmSha256": "509c37d05fa3fd9e90e2b692967adeb0fa98ed5c225de737935da0ce73fe4cb3"
+}

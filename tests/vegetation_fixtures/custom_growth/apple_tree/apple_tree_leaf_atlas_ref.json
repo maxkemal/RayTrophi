@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Apple Tree",
+  "family": "apple/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "serrate",
+  "foliageProfile": {
+    "width": 0.34,
+    "form": "ovate",
+    "ribs": 10,
+    "teeth": 25,
+    "bend": 0,
+    "petiole": 0.159,
+    "blade": "Apple Tree"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      92.76,
+      61.05,
+      23.34,
+      128.07
+    ],
+    "minRgba": [
+      39,
+      13,
+      7,
+      0
+    ],
+    "maxRgba": [
+      255,
+      128,
+      43,
+      255
+    ],
+    "alphaCoverageGe050": 0.50224,
+    "samples": {
+      "topLeft": [
+        46,
+        84,
+        28,
+        0
+      ],
+      "center": [
+        75,
+        17,
+        9,
+        0
+      ],
+      "midRight": [
+        75,
+        17,
+        9,
+        0
+      ],
+      "bottomMid": [
+        90,
+        19,
+        10,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2cb8cb091fa43ffe5fcf62291a0daebb69d342332b5d14c722f7b9f393e78a6f",
+  "leafNormalSha256": "de5d90e65a71493a9cd36cbcf07e740014ebbd63d5e1c254b784836388c7a131",
+  "leafOrmSha256": "d2d54fd3e894e3b82ad6afea896faf53497235966ab0694c2747a14d2a48e018"
+}

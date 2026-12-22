@@ -1,0 +1,169 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "VEG Selection Audit (18 priority species)",
+  "treesCount": 9,
+  "nonTreesCount": 9,
+  "seasonRuns": 36,
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "seasonDays": [
+    {
+      "label": "winter",
+      "day": 15
+    },
+    {
+      "label": "spring",
+      "day": 105
+    },
+    {
+      "label": "summer",
+      "day": 185
+    },
+    {
+      "label": "autumn",
+      "day": 295
+    }
+  ],
+  "trees": [
+    {
+      "species": "White Poplar",
+      "family": "maple/lenticel",
+      "organ": "native",
+      "inGrowJs": false,
+      "s1Triangles": 161600,
+      "existingFixturePath": "tests/vegetation_fixtures/remaining_refs/white_poplar"
+    },
+    {
+      "species": "European Aspen",
+      "family": "round/lenticel",
+      "organ": "native",
+      "inGrowJs": false,
+      "s1Triangles": 122804,
+      "existingFixturePath": "tests/vegetation_fixtures/remaining_refs/european_aspen"
+    },
+    {
+      "species": "Apple Tree",
+      "family": "apple/plate",
+      "organ": "native",
+      "inGrowJs": true,
+      "s1Triangles": 105708,
+      "existingFixturePath": "tests/vegetation_fixtures/custom_growth/apple_tree"
+    },
+    {
+      "species": "Pear Tree",
+      "family": "apple/furrowed",
+      "organ": "native",
+      "inGrowJs": false,
+      "s1Triangles": 94336,
+      "existingFixturePath": "tests/vegetation_fixtures/remaining_refs/pear_tree"
+    },
+    {
+      "species": "Sweet Cherry Tree",
+      "family": "apple/satin",
+      "organ": "native",
+      "inGrowJs": false,
+      "s1Triangles": 112880,
+      "existingFixturePath": "tests/vegetation_fixtures/remaining_refs/sweet_cherry_tree"
+    },
+    {
+      "species": "Peach Tree",
+      "family": "apple/satin",
+      "organ": "native",
+      "inGrowJs": false,
+      "s1Triangles": 94980,
+      "existingFixturePath": "tests/vegetation_fixtures/remaining_refs/peach_tree"
+    },
+    {
+      "species": "Apricot Tree",
+      "family": "apple/satin",
+      "organ": "native",
+      "inGrowJs": false,
+      "s1Triangles": 90764,
+      "existingFixturePath": "tests/vegetation_fixtures/remaining_refs/apricot_tree"
+    },
+    {
+      "species": "Almond Tree",
+      "family": "apple/satin",
+      "organ": "native",
+      "inGrowJs": false,
+      "s1Triangles": 89756,
+      "existingFixturePath": "tests/vegetation_fixtures/remaining_refs/almond_tree"
+    },
+    {
+      "species": "Mediterranean Olive",
+      "family": "lance/furrowed",
+      "organ": "native",
+      "inGrowJs": true,
+      "s1Triangles": 124148,
+      "existingFixturePath": "tests/vegetation_fixtures/arrangement/mediterranean_olive"
+    }
+  ],
+  "nonTrees": [
+    {
+      "species": "Blue Fescue",
+      "kind": "grass",
+      "sourceId": 113,
+      "inApprox88": true,
+      "s1Triangles": 6
+    },
+    {
+      "species": "Common Reed",
+      "kind": "grass",
+      "sourceId": 142,
+      "inApprox88": true,
+      "s1Triangles": 6
+    },
+    {
+      "species": "Fountain Grass",
+      "kind": "grass",
+      "sourceId": 116,
+      "inApprox88": true,
+      "s1Triangles": 6
+    },
+    {
+      "species": "Common Lilac",
+      "kind": "shrub",
+      "sourceId": 948,
+      "inApprox88": true,
+      "s1Triangles": 62800
+    },
+    {
+      "species": "Rosemary",
+      "kind": "shrub",
+      "sourceId": 107,
+      "inApprox88": false,
+      "s1Triangles": 126776
+    },
+    {
+      "species": "Bigleaf Hydrangea",
+      "kind": "shrub",
+      "sourceId": 106,
+      "inApprox88": false,
+      "s1Triangles": 61734
+    },
+    {
+      "species": "English Lavender",
+      "kind": "flower",
+      "sourceId": 534,
+      "inApprox88": false,
+      "s1Triangles": 41300
+    },
+    {
+      "species": "Common Poppy",
+      "kind": "flower",
+      "sourceId": 122,
+      "inApprox88": true,
+      "s1Triangles": 6
+    },
+    {
+      "species": "Daisy",
+      "kind": "flower",
+      "sourceId": 1684,
+      "inApprox88": false,
+      "s1Triangles": 6
+    }
+  ]
+}

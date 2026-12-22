@@ -77,6 +77,44 @@ struct WaterSurf {
     float uprush;  // 1 while the swash climbs, 0 while it drains
 };
 
+// Wave count at this point: whole numbers are bores arriving. The phase
+// lags with the distance to the waterline (a bore runs in at sqrt(g h_b)).
+float waterSurfCount(WaterShoreSample f, vec2 xz, vec4 wave) {
+    float T = max(wave.y, 2.0);
+    float c = sqrt(9.81 * max(wave.x / 0.78, 0.3));
+    // Along-shore scatter: neighbouring stretches of beach are not in step.
+    float scatter = 0.35 * (sin(dot(xz, vec2(0.021, 0.013))) +
+                            sin(dot(xz, vec2(-0.008, 0.017)) + 1.7));
+    return wave.w - f.sdf / (c * T) + scatter;
+}
+
+// Size of wave number `idx`, 0.5..1 of the largest: wave groups plus a
+// per-wave scatter.
+float waterSurfWaveAmp(float idx) {
+    float group = 0.5 + 0.5 * sin(idx * 0.9 + 1.3);
+    return mix(0.5, 1.0, 0.6 * group + 0.4 * waterSurfHash(idx));
+}
+
+// Crest level (m above still water) the largest wave reaches here. Only
+// near the waterline: out to where the waves break, and up the beach as far
+// as a run-up can reach.
+float waterSurfReach(WaterShoreSample f, vec4 wave) {
+    float hb = max(wave.x / 0.78, 0.3);
+    float offshore = 1.0 - smoothstep(0.5 * hb, 1.5 * hb, f.depth);
+    // A low basin far behind the dunes must not flood with every wave.
+    float reach = clamp(20.0 * wave.z, 5.0, 40.0);
+    float inland = 1.0 - smoothstep(0.7 * reach, reach, f.sdf);
+    return wave.z * offshore * inland;
+}
+
+// Share of the crest level inside one wave: up in the first quarter of the
+// period, a slow drain for the rest.
+float waterSurfShape(float ph) {
+    float rise = smoothstep(0.0, 0.25, ph);
+    float drain = pow(clamp(1.0 - (ph - 0.25) / 0.75, 0.0, 1.0), 1.6);
+    return ph < 0.25 ? rise : drain;
+}
+
 WaterSurf waterSurfAt(WaterShoreSample f, vec2 xz, vec4 wave) {
     WaterSurf s;
     s.level = 0.0;
@@ -86,30 +124,104 @@ WaterSurf waterSurfAt(WaterShoreSample f, vec2 xz, vec4 wave) {
     if (f.valid < 0.5 || wave.y <= 0.0 || wave.z <= 0.0) {
         return s;
     }
-    float T = max(wave.y, 2.0);
-    float c = sqrt(9.81 * max(wave.x / 0.78, 0.3));
-    // Along-shore scatter: neighbouring stretches of beach are not in step.
-    float scatter = 0.35 * (sin(dot(xz, vec2(0.021, 0.013))) +
-                            sin(dot(xz, vec2(-0.008, 0.017)) + 1.7));
-    float p = wave.w - f.sdf / (c * T) + scatter;
+    float p = waterSurfCount(f, xz, wave);
     float idx = floor(p);
     float ph = p - idx;
-    float group = 0.5 + 0.5 * sin(idx * 0.9 + 1.3);
-    s.amp = mix(0.5, 1.0, 0.6 * group + 0.4 * waterSurfHash(idx));
+    s.amp = waterSurfWaveAmp(idx);
     s.phase = ph;
     s.uprush = 1.0 - smoothstep(0.18, 0.3, ph);
-    float rise = smoothstep(0.0, 0.25, ph);
-    float drain = pow(clamp(1.0 - (ph - 0.25) / 0.75, 0.0, 1.0), 1.6);
-    float shape = ph < 0.25 ? rise : drain;
-    // Only near the waterline: out to where the waves break, and up the
-    // beach as far as a run-up can reach.
-    float hb = max(wave.x / 0.78, 0.3);
-    float offshore = 1.0 - smoothstep(0.5 * hb, 1.5 * hb, f.depth);
-    // A low basin far behind the dunes must not flood with every wave.
-    float reach = clamp(20.0 * wave.z, 5.0, 40.0);
-    float inland = 1.0 - smoothstep(0.7 * reach, reach, f.sdf);
-    s.level = wave.z * s.amp * shape * offshore * inland;
+    s.level = waterSurfReach(f, wave) * s.amp * waterSurfShape(ph);
     return s;
+}
+
+// ─── Wet sand (W4a-3) ─────────────────────────────────────────────────────
+// Where the swash has been, and how long ago. The surf is deterministic in
+// (position, water time), so the history needs no texture: look back over
+// the last waves at this point and find the newest one whose crest topped
+// it. Same answer in raster, RT, the first frame of an offline render and
+// the CPU mirror (WaterShoreline.cpp waterShoreWetness).
+//   moisture: 0 dry .. 1 saturated (darkens the albedo)
+//   film:     1 while a water sheet still covers the grains (gloss, flat)
+// `height` = the shaded point above still water (m), `aa` = its footprint (m)
+// so the edge of the wet line never gets thinner than a pixel.
+struct WaterShoreWet {
+    float moisture;
+    float film;
+};
+
+const int WATER_WET_LOOKBACK = 8;           // waves looked back over
+const float WATER_WET_FILM_SECONDS = 3.0;   // sheet drains into the sand
+const float WATER_WET_DRY_SECONDS = 45.0;   // fresh swash fades to the damp band
+const float WATER_WET_DAMP = 0.55;          // below the highest run-up line
+
+WaterShoreWet waterShoreWetness(WaterShoreSample f, vec2 xz, vec4 wave, float height, float aa) {
+    WaterShoreWet w;
+    w.moisture = 0.0;
+    w.film = 0.0;
+    if (f.valid < 0.5 || wave.y <= 0.0 || wave.z <= 0.0) {
+        return w;
+    }
+    float L = waterSurfReach(f, wave);
+    if (height <= 0.0 && f.sdf <= 0.0) {
+        // Below the still level on the sea side: under water all along.
+        w.moisture = 1.0;
+        w.film = 1.0;
+        return w;
+    }
+    float edge = max(0.02, aa);
+    if (L <= 1e-3 || height > L + edge + 0.25 + 0.1 * wave.z) {
+        return w;
+    }
+    // Saturated beach under the highest run-up line, capillary fringe above.
+    float damp = WATER_WET_DAMP * (1.0 - smoothstep(0.0, 0.15 + 0.1 * wave.z, height - L));
+    float T = max(wave.y, 2.0);
+    float p = waterSurfCount(f, xz, wave);
+    float base = floor(p);
+    float ph = p - base;
+    float fresh = 0.0;
+    float film = 0.0;
+    for (int k = 0; k < WATER_WET_LOOKBACK; ++k) {
+        float top = L * waterSurfWaveAmp(base - float(k));
+        float over = top - height;
+        if (over <= -edge) {
+            continue;
+        }
+        // Soft edge: a crest a footprint short of the point still marks it.
+        float reached = smoothstep(-edge, edge, over);
+        float r = clamp(height / max(top, 1e-4), 0.0, 1.0);
+        // Inverse of the smoothstep rise and of the drain in waterSurfShape.
+        float phIn = 0.25 * (0.5 - sin(asin(1.0 - 2.0 * r) / 3.0));
+        float phOut = 0.25 + 0.75 * (1.0 - pow(r, 1.0 / 1.6));
+        if (k == 0 && ph < phIn) {
+            continue;   // this wave has not reached it yet
+        }
+        if (k == 0 && ph < phOut) {
+            fresh = reached;   // under the swash right now
+            film = reached;
+            break;
+        }
+        float dry = (ph + float(k) - phOut) * T;
+        fresh = reached * exp(-dry / WATER_WET_DRY_SECONDS);
+        film = reached * exp(-dry / WATER_WET_FILM_SECONDS);
+        break;
+    }
+    w.moisture = max(damp, mix(WATER_WET_DAMP, 1.0, fresh) * step(1e-4, fresh));
+    w.film = film;
+    return w;
+}
+
+// Wet look of a porous surface (sand, soil, rock): water in the pores
+// darkens it (light is trapped by internal reflection, Lekner & Dorf 1988)
+// and smooths it; a standing film is glossy and fills the micro relief.
+void waterApplyShoreWet(WaterShoreWet w, vec3 macroNormal, inout vec3 N, inout vec3 albedo,
+                        inout float roughness) {
+    if (w.moisture <= 0.0 && w.film <= 0.0) {
+        return;
+    }
+    albedo *= 1.0 - 0.5 * clamp(w.moisture, 0.0, 1.0);
+    roughness = mix(roughness, roughness * 0.6, clamp(w.moisture, 0.0, 1.0));
+    roughness = mix(roughness, 0.05, 0.9 * clamp(w.film, 0.0, 1.0));
+    N = normalize(mix(N, macroNormal, clamp(w.film, 0.0, 1.0)));
 }
 
 // Shore foam energy (0..1, before the cellular mask): ONE formula for raster

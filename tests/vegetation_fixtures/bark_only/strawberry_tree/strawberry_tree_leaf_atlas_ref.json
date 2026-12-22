@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Strawberry Tree",
+  "family": "oval/scroll",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.191,
+    "form": "obovate",
+    "ribs": 10,
+    "teeth": 24,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      66.21,
+      94.12,
+      45.14,
+      147.27
+    ],
+    "minRgba": [
+      26,
+      50,
+      28,
+      0
+    ],
+    "maxRgba": [
+      150,
+      185,
+      78,
+      255
+    ],
+    "alphaCoverageGe050": 0.57755,
+    "samples": {
+      "topLeft": [
+        35,
+        62,
+        34,
+        0
+      ],
+      "center": [
+        57,
+        84,
+        41,
+        0
+      ],
+      "midRight": [
+        81,
+        111,
+        51,
+        0
+      ],
+      "bottomMid": [
+        108,
+        137,
+        59,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "dfa9b2fcc084efd7e5adc405d0bb1c0ad2fa5f4cfc0c2759504d0696bc5fab2d",
+  "leafNormalSha256": "5ad7a7572cb82282c71265ceb0ba8d081e9d0bf3d1ba4bf2d8b838ca67a14952",
+  "leafOrmSha256": "7d2186fe1f6791bde620b275f3fcfec3fa18694b7cd7c33f137299eeeba70221"
+}

@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Yellow Tingle",
+  "family": "lance/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.105,
+    "form": "lance",
+    "ribs": 13,
+    "teeth": 0,
+    "bend": 0.167,
+    "adultLength": 0.11,
+    "blade": "Yellow Tingle",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      90.35,
+      113.88,
+      76.43,
+      105.24
+    ],
+    "minRgba": [
+      40,
+      54,
+      37,
+      0
+    ],
+    "maxRgba": [
+      159,
+      188,
+      123,
+      255
+    ],
+    "alphaCoverageGe050": 0.4127,
+    "samples": {
+      "topLeft": [
+        66,
+        89,
+        61,
+        0
+      ],
+      "center": [
+        82,
+        105,
+        71,
+        0
+      ],
+      "midRight": [
+        97,
+        121,
+        82,
+        0
+      ],
+      "bottomMid": [
+        122,
+        148,
+        98,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "069c779f6c03d79c1024d6d5844bd830813b763a4c368ae5a46eea3b935f6840",
+  "leafNormalSha256": "aa000b5d054ffbfce0581d64b8e9a126b2914d9898cf28a36f67ab0b357e4cd7",
+  "leafOrmSha256": "e70c39a79c95a973ec3e9c99e930aabd1245f1238f7936d2cb3442e50502bf83"
+}

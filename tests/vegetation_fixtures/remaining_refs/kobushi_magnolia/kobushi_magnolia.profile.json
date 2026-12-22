@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Kobushi Magnolia",
+  "botanicalName": "Magnolia kobus",
+  "slug": "kobushi_magnolia",
+  "family": "oval/smooth",
+  "shape": "oval",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "flower",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.72,
+    "widths": [
+      0.88242,
+      0.97643,
+      1,
+      0.76941,
+      0.3843
+    ],
+    "arch": 0.15,
+    "forkStart": null,
+    "forkLift": 1.28,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.281,
+    "form": "obovate",
+    "ribs": 11,
+    "teeth": 0,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#837b6f",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 0.9328571428571428,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.26,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 10,
+    "radius": 0.33,
+    "bend": 0.41,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.19,
+    "spread": 0.54,
+    "lift": 0.83,
+    "twist": 0.5447,
+    "branches": 17,
+    "forks": 9,
+    "density": 1.24,
+    "leafSize": 0.24,
+    "droop": 0.35,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "organ:flower"
+  ],
+  "firstBlocker": "organ:flower",
+  "clusters": [
+    "organ:flower"
+  ],
+  "ready": false
+}

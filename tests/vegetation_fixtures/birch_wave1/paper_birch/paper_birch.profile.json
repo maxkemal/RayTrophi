@@ -1,0 +1,85 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Paper Birch",
+  "botanicalName": "Betula papyrifera",
+  "isTree": true,
+  "slug": "paper_birch",
+  "nonAscii": [],
+  "family": "oval/paper",
+  "shape": "oval",
+  "barkType": "paper",
+  "growPath": "birch (3-stem clump, riverBirch/himalayan special side offsets)",
+  "specialGrowth": {
+    "isSilverBirchPath": false,
+    "isMultiStemBirchPath": true,
+    "isMountainBirchPath": false,
+    "growCustom": true,
+    "spire": false,
+    "tiers": 0,
+    "habit": "natural",
+    "organ": "native",
+    "arrangement": "native",
+    "branchCards": "off"
+  },
+  "barkDispatch": {
+    "recipeBarkType": "paper",
+    "nativeBarkEntry": "paper",
+    "dispatchesSpeciesCase": true,
+    "hasGenericPaperCaseInUpstream": false,
+    "bandsEnabledInGrowJs": true,
+    "note": "Matches bark-patterns.js:328-367 case 'Paper Birch'"
+  },
+  "crownForm": null,
+  "foliage": {
+    "shape": "oval",
+    "margin": "double",
+    "resolution": 512,
+    "leafSize": 0.17,
+    "droop": 0.37,
+    "density": 1.25,
+    "profile": {
+      "width": 0.395,
+      "form": "ovate",
+      "ribs": 8,
+      "teeth": 26,
+      "bend": 0,
+      "blade": "Paper Birch",
+      "petiole": 0.104
+    }
+  },
+  "bark": {
+    "barkType": "paper",
+    "bark": "#e5dfce",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.54,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.19,
+    "lichen": 0.065,
+    "weathering": 0.32,
+    "roughness": 0.72
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 18,
+    "radius": 0.235,
+    "bend": 0.31,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.28,
+    "spread": 0.35,
+    "lift": 0.55,
+    "twist": 0.48,
+    "branches": 20,
+    "forks": 7,
+    "density": 1.25,
+    "leafSize": 0.17,
+    "droop": 0.37,
+    "irregularity": 0.5
+  },
+  "deviations": [
+    "birch multi-stem clump (3 leaders sharing root collar, grow.js:1013-1036); paperBirch shoot droop *= 0.31*v"
+  ]
+}

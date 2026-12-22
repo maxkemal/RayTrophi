@@ -1,0 +1,41 @@
+diff --git a/test/nature-hedge-geometry.test.js b/test/nature-hedge-geometry.test.js
+new file mode 100644
+--- /dev/null
++++ b/test/nature-hedge-geometry.test.js
+@@ -0,0 +1,36 @@
++import { test } from 'node:test'
++import assert from 'node:assert/strict'
++import { rules } from '../src/rules.js'
++import { random } from '../src/random.js'
++import { nature } from '../src/nature/catalog.js'
++import { makeBrush } from '../src/nature/brush.js'
++import { landscaping } from '../src/nature/garden.js'
++
++test('Sculpted Box Hedge places foliage on all four vertical faces', () => {
++  const species = 'Sculpted Box Hedge'
++  const model = nature[species]
++  assert.equal(model.form, 'hedge')
++  for (const seed of [1, 7, 42]) {
++    for (const detail of ['balanced', 'closeup']) {
++      const p = rules({ species, seed, detail })
++      assert.equal(p.species, species)
++      const brush = makeBrush(null, p, model, random(seed))
++      const faces = [0, 0, 0, 0]
++      // Inspect blade origins before centering. The solid hedge patches alone
++      // already span both axes, even if all the leaves move to just one side.
++      landscaping({
++        ...brush,
++        patch() {},
++        blade({ x, y, z }) {
++          assert.ok(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z))
++          if (y >= 0.9) return
++          if (Math.abs(x) > model.width * 0.99) faces[x < 0 ? 0 : 1]++
++          if (Math.abs(z) > 0.31) faces[z < 0 ? 2 : 3]++
++        },
++      })
++      for (const count of faces) {
++        assert.ok(count > 30, JSON.stringify({ seed, detail, faces }))
++      }
++    }
++  }
++})

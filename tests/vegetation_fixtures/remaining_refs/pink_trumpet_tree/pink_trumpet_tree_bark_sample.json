@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pink Trumpet Tree",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      82.36,
+      73.86,
+      61.58,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      2,
+      255
+    ],
+    "maxRgba": [
+      210,
+      220,
+      181,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        89,
+        81,
+        70,
+        255
+      ],
+      "center": [
+        105,
+        93,
+        78,
+        255
+      ],
+      "midRight": [
+        53,
+        44,
+        35,
+        255
+      ],
+      "bottomMid": [
+        94,
+        85,
+        73,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.15,
+      128.03,
+      219.06,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      140,
+      255
+    ],
+    "maxRgba": [
+      253,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        234,
+        137,
+        197,
+        255
+      ],
+      "center": [
+        83,
+        79,
+        236,
+        255
+      ],
+      "midRight": [
+        9,
+        154,
+        166,
+        255
+      ],
+      "bottomMid": [
+        153,
+        82,
+        244,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      213.7,
+      225.93,
+      0,
+      113.95
+    ],
+    "minRgba": [
+      50,
+      149,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.39788,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        185,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "a7c53d30adfa263e22ef3de3b1841ae847a0427789c8d72c924823cbb2b8465d",
+  "barkNormalSha256": "1f344e9468d09898cbd03d310582bff05055bad79b51c47b61f0d0d16b961dd2",
+  "barkOrmSha256": "3bc79cf58de6f11c8de99b46574007a76a5b139049a283812827c874ee780b08"
+}

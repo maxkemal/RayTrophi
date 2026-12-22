@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Madagascar Baobab",
+  "botanicalName": "Adansonia madagascariensis",
+  "slug": "madagascar_baobab",
+  "family": "palmate/smooth",
+  "shape": "palmate",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.714,
+    "widths": [
+      0.894,
+      1,
+      0.98,
+      0.794,
+      0.417
+    ],
+    "arch": 0.113,
+    "forkStart": null,
+    "forkLift": 0.903,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": [
+      1.65,
+      1.42,
+      1.36,
+      1.17,
+      0.61
+    ]
+  },
+  "foliageProfile": {
+    "width": 0.541,
+    "fingers": 7,
+    "fingerWidth": 0.734,
+    "petiolule": 0.13
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#8b7161",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.725,
+    "barkScale": 1.186,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.317,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 14.6,
+    "radius": 0.884,
+    "bend": 0.621,
+    "lean": 0,
+    "flare": 0.26,
+    "start": 0.101,
+    "spread": 0.601,
+    "lift": 0.526,
+    "twist": 0.878,
+    "branches": 14,
+    "forks": 8,
+    "density": 0.938,
+    "leafSize": 0.226,
+    "droop": 0.283,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:palmate",
+    "crown:bole=1.65,1.42,1.36,1.17,0.61"
+  ],
+  "firstBlocker": "shape:palmate",
+  "clusters": [
+    "leaf_shape:palmate",
+    "crown:bole"
+  ],
+  "ready": false
+}

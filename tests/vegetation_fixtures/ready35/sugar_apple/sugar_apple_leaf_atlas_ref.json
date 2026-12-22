@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sugar Apple",
+  "family": "lance/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.187,
+    "form": "lance",
+    "ribs": 10,
+    "teeth": 0,
+    "bend": 0.067
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      121.75,
+      146.62,
+      71.26,
+      127.7
+    ],
+    "minRgba": [
+      72,
+      93,
+      46,
+      0
+    ],
+    "maxRgba": [
+      223,
+      254,
+      120,
+      255
+    ],
+    "alphaCoverageGe050": 0.50078,
+    "samples": {
+      "topLeft": [
+        89,
+        113,
+        56,
+        0
+      ],
+      "center": [
+        112,
+        136,
+        66,
+        0
+      ],
+      "midRight": [
+        140,
+        167,
+        81,
+        0
+      ],
+      "bottomMid": [
+        162,
+        188,
+        90,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "bf7443e3207f0d923d86611701e2debd3845544e0e0c72c6d266e85459f70f2d",
+  "leafNormalSha256": "3776423588036e1ad200e6a8ebd3f6c41ab1543e42079b2c935561c7ac186543",
+  "leafOrmSha256": "45fdcbd3b38fcea36197f6f0722960da894f1246629d3d64d9ecedfc45986a33"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ponderosa Pine",
+  "family": "pine/block",
+  "seed": 1,
+  "barkType": "block",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      118.07,
+      71.08,
+      39.29,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      1,
+      255
+    ],
+    "maxRgba": [
+      255,
+      197,
+      128,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        99,
+        54,
+        26,
+        255
+      ],
+      "center": [
+        167,
+        103,
+        59,
+        255
+      ],
+      "midRight": [
+        151,
+        92,
+        52,
+        255
+      ],
+      "bottomMid": [
+        65,
+        34,
+        16,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.07,
+      128.11,
+      214.71,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      141,
+      255
+    ],
+    "maxRgba": [
+      254,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        208,
+        85,
+        217,
+        255
+      ],
+      "center": [
+        95,
+        80,
+        241,
+        255
+      ],
+      "midRight": [
+        110,
+        92,
+        248,
+        255
+      ],
+      "bottomMid": [
+        169,
+        106,
+        246,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      201.7,
+      230.32,
+      0,
+      97.57
+    ],
+    "minRgba": [
+      50,
+      167,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      246
+    ],
+    "alphaCoverageGe050": 0.26001,
+    "samples": {
+      "topLeft": [
+        192,
+        227,
+        0,
+        65
+      ],
+      "center": [
+        254,
+        244,
+        0,
+        131
+      ],
+      "midRight": [
+        251,
+        231,
+        0,
+        155
+      ],
+      "bottomMid": [
+        153,
+        227,
+        0,
+        28
+      ]
+    }
+  },
+  "barkAlbedoSha256": "bd53ca2612d95fb0abd79dbd4a75313acaac108accb6b152be5e554a81ca1bb3",
+  "barkNormalSha256": "83d6ebe60c0d6eece49b7e49094b03dfc48401cc489008732bd9d87d39b8a748",
+  "barkOrmSha256": "1cb5b855dbe65386f648b950b9ac54b7014c366412a63c735f1e1b51ae9bf6bb"
+}

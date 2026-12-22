@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chinese Tulip Tree",
+  "family": "tulip/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.537,
+    "ribs": 7
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      102.47,
+      135.69,
+      61.65,
+      124.46
+    ],
+    "minRgba": [
+      50,
+      80,
+      35,
+      0
+    ],
+    "maxRgba": [
+      207,
+      242,
+      113,
+      255
+    ],
+    "alphaCoverageGe050": 0.48809,
+    "samples": {
+      "topLeft": [
+        65,
+        100,
+        44,
+        0
+      ],
+      "center": [
+        90,
+        123,
+        55,
+        0
+      ],
+      "midRight": [
+        122,
+        157,
+        72,
+        0
+      ],
+      "bottomMid": [
+        151,
+        182,
+        84,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "78f4230a0c4851ec531cafff181c1758d068da044f8b8a981886b74f5b05e05a",
+  "leafNormalSha256": "b61d4acf43fdb9b9e3d5d7ca5a2723703d34c526b959a7c5a3371b81f6d10d6d",
+  "leafOrmSha256": "857e4d81da57880ef9fb8cd163e56f2a00abcf71d8c6320ec27d8c841598bec9"
+}

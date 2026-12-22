@@ -1,4 +1,5 @@
 #include "Vegetation/FlowerGenerator.h"
+#include "PlantBloom.h"
 
 #include <algorithm>
 #include <cmath>
@@ -161,6 +162,49 @@ void emitStem(const Vec3f& root,
     tipTangentOut = normalizeOr(sub(spine.back(), spine[spine.size() - 2u]), {0.0f, 1.0f, 0.0f});
 }
 
+#include "PlantBloomGeometry.inl"
+
+// Use the actual stem polyline for attachments at both detail levels.
+uint32_t lavenderSpike(const FlowerParams& p, uint32_t stem, Vec3f root, Vec3f lean,
+                       float height, float tilt, uint32_t segments, float phase, Part& leaf) {
+    const bool low = p.detail == FlowerDetail::Low;
+    const auto anchor = [&](float t) {
+        const float a = std::floor(t * segments) / segments;
+        const float b = a + 1.f / segments;
+        const float bend = (a * a + (t - a) * (a + b)) * tilt * height * 0.5f;
+        return add(add(root, mul(lean, bend)), {0, height * t, 0});
+    };
+    const int blades = low ? 6 : 11;
+    for (int i = 0; i < blades; ++i) {
+        const float t = (i + 0.5f) / blades;
+        const float angle = phase + 2.4f * i;
+        const auto dir = normalizeOr({std::cos(angle), 0.5f + t, std::sin(angle)}, {0, 1, 0});
+        bloomLeaf(leaf, anchor(0.04f + 0.49f * t), dir, p.leafLength * (0.85f - 0.51f * t),
+                  p.leafWidth * (low ? 1.1f : 0.73f), p.leafColor, 0.74f + 0.36f * t, false, low);
+    }
+    const int levels = low ? 4 : 6;
+    const int ring = (std::max)(3, int(p.petalsPerHead) / (low ? 3 : 2));
+    const float spike = std::clamp(p.headRadius * 4.2f / height, 0.12f, 0.38f);
+    const float radius = (std::min)(height * 0.06f, p.headRadius * 0.48f);
+    for (int i = 0; i < levels; ++i) {
+        const float t = float(i) / (levels - 1);
+        const auto base = anchor(1.f - spike * (1.f - t));
+        for (int j = 0; j < ring; ++j) {
+            const float angle = phase + 1.13f * i + kTwoPi * j / ring;
+            const auto axis = normalizeOr({std::cos(angle), 0.65f + t + p.petalCup,
+                                            std::sin(angle)}, {0, 1, 0});
+            const float tint = 0.84f + 0.43f * unitFloat(p.seed, stem, i * ring + j, 19);
+            const float width = (std::min)(p.petalWidth, radius) * (low ? 1.13f : 0.83f);
+            floret(leaf, base, axis, radius * (1.38f - 0.45f * t), width * (1 - 0.3f * t),
+                   p.petalColor, tint, low);
+        }
+    }
+    const auto axis = normalizeOr(add(mul(lean, tilt), {0, 1, 0}), {0, 1, 0});
+    floret(leaf, anchor(1.f), axis, radius, (std::min)(radius, p.centerRadius),
+           p.centerColor, 1.1f, low);
+    return blades + levels * ring + 1;
+}
+
 void emitPetal(const Vec3f& center,
                const Vec3f& radial,
                const Vec3f& tangent,
@@ -217,6 +261,42 @@ void emitPetal(const Vec3f& center,
     leaf.indices.push_back(lastL);
     leaf.indices.push_back(lastL + 1u);
     leaf.indices.push_back(lastL + 2u);
+}
+
+// A poppy has broad, rippled petals that overlap. Daisy rays are narrower
+// with rounded, slightly notched ends. Sample the same surface at both LODs.
+void gardenPetal(Part& leaf, const FlowerParams& p, bool poppy, Vec3f base,
+                 Vec3f radial, Vec3f tangent, Vec3f normal, float length, float width,
+                 float tint, float phase) {
+    const bool low = p.detail == FlowerDetail::Low;
+    const uint32_t rows = low ? 3 : 6;
+    const uint32_t cols = low ? 2 : poppy ? 6 : 4;
+    const float span = poppy ? 0.65f * width + 0.87f * length * std::sin(kPi / p.petalsPerHead)
+                             : 0.57f * width;
+    for (uint32_t i = 0; i <= rows; ++i) {
+        const float t = float(i) / rows;
+        const float fullness = poppy ? 0.14f + 0.86f * std::sin(2.05f * t)
+                                     : 0.36f + 0.64f * std::sin(2.37f * t);
+        for (uint32_t j = 0; j <= cols; ++j) {
+            const float u = 2.f * j / cols - 1.f;
+            const float rim = poppy ? 0.04f * std::cos(9.f * u + phase)
+                                    : -0.05f * std::cos(5.f * u);
+            const float reach = length * t * (1.f + t * t * (rim - 0.14f * u * u));
+            const float wave = poppy ? 0.066f * std::sin(8.f * u + phase) : 0.012f;
+            const float lift = length * t * (p.petalCup * t + wave * t + 0.09f * u * u);
+            auto pos = add(base, mul(radial, reach));
+            pos = add(pos, mul(tangent, span * fullness * u));
+            pos = add(pos, mul(normal, lift));
+            auto n = sub(normal, mul(radial, 2.f * t * (p.petalCup + wave)));
+            n = normalizeOr(sub(n, mul(tangent, u * 0.32f)), normal);
+            const float shade = (poppy ? 0.21f + 0.81f * std::sqrt(t) : 0.8f + 0.2f * t) * tint;
+            const auto d = bloomVertex(leaf, pos, n, p.petalColor, shade, 0.5f + 0.5f * u, 1 - t);
+            if (i && j) {
+                const auto a = d - cols - 2;
+                leaf.indices.insert(leaf.indices.end(), {a, d - 1, d, a, d, a + 1});
+            }
+        }
+    }
 }
 
 void emitCenterDisc(const Vec3f& center,
@@ -478,9 +558,15 @@ std::string validateFlowerParams(const FlowerParams& params) {
     return {};
 }
 
-BuildResult buildFlower(const FlowerParams& params) {
+enum class FlowerForm { Generic, Lavender, Poppy, Daisy };
+
+static BuildResult generateFlower(const FlowerParams& params, FlowerForm form) {
     BuildResult result;
-    result.generatorVersion = kFlowerGeneratorVersion;
+    const bool lavender = form == FlowerForm::Lavender;
+    const bool poppy = form == FlowerForm::Poppy;
+    const bool garden = poppy || form == FlowerForm::Daisy;
+    result.generatorVersion = lavender ? kLavenderVersion : poppy ? kPoppyVersion :
+                              garden ? kDaisyVersion : kFlowerGeneratorVersion;
 
     const std::string error = validateFlowerParams(params);
     if (!error.empty()) {
@@ -502,6 +588,7 @@ BuildResult buildFlower(const FlowerParams& params) {
         emitBasalLeaf(params, i, leaf);
     }
 
+    uint32_t organs = params.basalLeafCount;
     for (uint32_t s = 0; s < params.stemCount; ++s) {
         const float radial = std::sqrt(unitFloat(params.seed, s, 0u, 0u)) * params.clumpRadius;
         const float angle =
@@ -517,6 +604,23 @@ BuildResult buildFlower(const FlowerParams& params) {
         emitStem(root, leanDir, height, leanAmount, params.stemRadius,
                  stemSegs, stemSides, params.stemColor, bark, tip, headNormal);
 
+        if (garden) {
+            const float tilt = signedFloat(params.seed, s, 0, 41) * (poppy ? 0.54f : 0.32f);
+            headNormal = normalizeOr(add(headNormal, mul(leanDir, tilt)), headNormal);
+            const bool low = params.detail == FlowerDetail::Low;
+            for (int i = 0; i < (low ? 2 : 4); ++i) {
+                const float t = 0.25f + i * (low ? 0.25f : 0.125f);
+                const float a = angle + 2.4f * i;
+                const auto dir = normalizeOr({std::cos(a), 0.54f, std::sin(a)}, leanDir);
+                const float u = std::floor(t * stemSegs) / stemSegs;
+                const float bend = u * u + (t - u) * (2 * u + 1.f / stemSegs);
+                auto pos = add(root, mul(leanDir, height * leanAmount * bend * 0.5f));
+                pos.y = height * t;
+                bloomLeaf(leaf, pos, dir, params.leafLength * (0.8f - t * 0.67f),
+                          params.leafWidth * 0.67f, params.leafColor, 0.9f, false, low);
+                ++organs;
+            }
+        }
         Vec3f side{}, up{};
         makeBasis(headNormal, side, up);
         const float headScale = 0.85f + 0.30f * unitFloat(params.seed, s, 0u, 4u);
@@ -525,7 +629,31 @@ BuildResult buildFlower(const FlowerParams& params) {
         const float petalW = params.petalWidth * headScale;
         const float phase = unitFloat(params.seed, s, 0u, 5u) * kTwoPi;
 
-        emitCenterDisc(tip, side, up, headNormal, centerR, discSlices, params.centerColor, leaf);
+        if (lavender) {
+            organs += lavenderSpike(params, s, root, leanDir, height, leanAmount, stemSegs,
+                                    phase, leaf);
+            continue;
+        }
+        organs += params.petalsPerHead;
+        const float centerShade = poppy ? 0.16f : 1.f;
+        auto centerColor = params.centerColor;
+        for (auto& channel : centerColor) {
+            channel *= centerShade;
+        }
+        emitCenterDisc(tip, side, up, headNormal, centerR, discSlices, centerColor, leaf);
+        if (garden && params.detail == FlowerDetail::High) {
+            const int grains = poppy ? 16 : 28;
+            for (int j = 0; j < grains; ++j) {
+                const float a = phase + j * 2.399963f;
+                const float r = poppy ? 0.79f : 0.83f * std::sqrt((j + 0.5f) / grains);
+                const auto dir = add(mul(side, std::cos(a)), mul(up, std::sin(a)));
+                const auto base = add(tip, mul(dir, centerR * r));
+                const float h = centerR * (0.59f - 0.4f * r + (poppy ? 0.22f : 0.f));
+                floret(leaf, base, headNormal, h, centerR * (poppy ? 0.075f : 0.14f),
+                       centerColor, 0.74f + 0.47f * unitFloat(params.seed, s, j, 42), true);
+                ++organs;
+            }
+        }
 
         for (uint32_t p = 0; p < params.petalsPerHead; ++p) {
             const float pa = phase + (static_cast<float>(p) / static_cast<float>(params.petalsPerHead)) * kTwoPi;
@@ -533,15 +661,37 @@ BuildResult buildFlower(const FlowerParams& params) {
             const Vec3f tangDir = normalizeOr(cross(headNormal, radialDir), side);
             const Vec3f petalBase = add(tip, mul(radialDir, centerR * 0.65f));
             const float tint = 0.90f + 0.20f * unitFloat(params.seed, s, p + 1u, 6u);
+            if (garden) {
+                gardenPetal(leaf, params, poppy, petalBase, radialDir, tangDir, headNormal,
+                            petalLen * (0.95f + 0.1f * unitFloat(params.seed, s, p, 43)),
+                            petalW, tint, pa);
+                continue;
+            }
             emitPetal(petalBase, radialDir, tangDir, headNormal, petalLen, petalW,
                       params.petalCup, petalSegs, params.petalColor, tint, leaf);
         }
     }
 
-    result.leaves = params.stemCount * params.petalsPerHead + params.basalLeafCount;
+    result.leaves = organs;
     result.parts.push_back(std::move(bark));
     result.parts.push_back(std::move(leaf));
     return result;
+}
+
+BuildResult buildFlower(const FlowerParams& params) {
+    return generateFlower(params, FlowerForm::Generic);
+}
+
+BuildResult buildLavender(const FlowerParams& params) {
+    return generateFlower(params, FlowerForm::Lavender);
+}
+
+BuildResult buildPoppy(const FlowerParams& params) {
+    return generateFlower(params, FlowerForm::Poppy);
+}
+
+BuildResult buildDaisy(const FlowerParams& params) {
+    return generateFlower(params, FlowerForm::Daisy);
 }
 
 } // namespace Vegetation

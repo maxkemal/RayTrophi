@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Rio Grande Cherry",
+  "family": "citrus/mottled",
+  "seed": 1,
+  "barkType": "mottled",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      131.78,
+      83.66,
+      55.77,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      216,
+      173,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        147,
+        93,
+        63,
+        255
+      ],
+      "center": [
+        122,
+        69,
+        40,
+        255
+      ],
+      "midRight": [
+        137,
+        80,
+        49,
+        255
+      ],
+      "bottomMid": [
+        114,
+        67,
+        42,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128.01,
+      252.28,
+      255
+    ],
+    "minRgba": [
+      17,
+      18,
+      171,
+      255
+    ],
+    "maxRgba": [
+      236,
+      239,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        161,
+        149,
+        249,
+        255
+      ],
+      "center": [
+        137,
+        103,
+        252,
+        255
+      ],
+      "midRight": [
+        124,
+        127,
+        255,
+        255
+      ],
+      "bottomMid": [
+        130,
+        107,
+        253,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      243.18,
+      151.4,
+      0,
+      133.84
+    ],
+    "minRgba": [
+      106,
+      70,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      246,
+      0,
+      232
+    ],
+    "alphaCoverageGe050": 0.6652,
+    "samples": {
+      "topLeft": [
+        232,
+        168,
+        0,
+        126
+      ],
+      "center": [
+        252,
+        140,
+        0,
+        127
+      ],
+      "midRight": [
+        251,
+        140,
+        0,
+        135
+      ],
+      "bottomMid": [
+        250,
+        138,
+        0,
+        127
+      ]
+    }
+  },
+  "barkAlbedoSha256": "2c33cbc28b0b009f35758acbbd9431d349712b12ed2cdd2136ae5711a0f8b2c5",
+  "barkNormalSha256": "071812d60d759450848569e37dc20ff5616287cf3d3fc9c81d46d5ee61be0769",
+  "barkOrmSha256": "ee00de4362b1b84e10926d5fef61cb0a2ceaf04da3623e9bb4e5697a23596aa6"
+}

@@ -1,0 +1,80 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Baron’s Palm",
+  "botanicalName": "Chrysalidocarpus baronii",
+  "slug": "baron_s_palm",
+  "family": "frond/ringed",
+  "shape": "frond",
+  "barkType": "ringed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [
+    {
+      "index": 5,
+      "char": "’",
+      "codePoint": "U+2019"
+    }
+  ],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.05,
+    "form": "strap",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.133
+  },
+  "bark": {
+    "barkType": "ringed",
+    "bark": "#797d68",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.56,
+    "barkScale": 0.813,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0,
+    "lichen": 0.115,
+    "weathering": 0.42,
+    "roughness": 0.74
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 3.72,
+    "radius": 0.081,
+    "bend": 0.274,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.084,
+    "spread": 0.584,
+    "lift": 0.632,
+    "twist": 0.118,
+    "branches": 51,
+    "forks": 5,
+    "density": 0.943,
+    "leafSize": 0.32,
+    "droop": 0.399,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:frond",
+    "bark:ringed",
+    "name:non_ascii(U+2019)"
+  ],
+  "firstBlocker": "shape:frond",
+  "clusters": [
+    "leaf_shape:frond",
+    "bark_type:ringed",
+    "name:utf8_escape_non_ascii"
+  ],
+  "ready": false
+}

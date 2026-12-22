@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Striped Maple",
+  "family": "maple/satin",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.538,
+    "lobes": 3,
+    "depth": 0.34,
+    "tooth": 0.023
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      120.23,
+      144.99,
+      64.81,
+      95.29
+    ],
+    "minRgba": [
+      69,
+      90,
+      38,
+      0
+    ],
+    "maxRgba": [
+      221,
+      253,
+      117,
+      255
+    ],
+    "alphaCoverageGe050": 0.37369,
+    "samples": {
+      "topLeft": [
+        90,
+        114,
+        49,
+        0
+      ],
+      "center": [
+        113,
+        138,
+        61,
+        0
+      ],
+      "midRight": [
+        121,
+        146,
+        65,
+        0
+      ],
+      "bottomMid": [
+        161,
+        187,
+        86,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "b6227212dc73cad1ec7c302e329092ccf5b91c2b4dd6a653f32dbfe0f7a0c9e7",
+  "leafNormalSha256": "3db6830112217d6ae9c19a7900caa2b546ff0c9b1523c87b0ae0f29453eb20fe",
+  "leafOrmSha256": "725f5fa04310098e5fe14e479515632cd0459d3ac7feffefb53acae25192753d"
+}

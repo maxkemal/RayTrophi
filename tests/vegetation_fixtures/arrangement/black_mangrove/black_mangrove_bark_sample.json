@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Black Mangrove",
+  "family": "lance/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      70.48,
+      61.06,
+      52.71,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      2,
+      255
+    ],
+    "maxRgba": [
+      181,
+      177,
+      151,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        78,
+        70,
+        62,
+        255
+      ],
+      "center": [
+        92,
+        80,
+        70,
+        255
+      ],
+      "midRight": [
+        47,
+        38,
+        31,
+        255
+      ],
+      "bottomMid": [
+        83,
+        73,
+        65,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.05,
+      128.04,
+      221.62,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      141,
+      255
+    ],
+    "maxRgba": [
+      253,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        232,
+        137,
+        200,
+        255
+      ],
+      "center": [
+        85,
+        81,
+        238,
+        255
+      ],
+      "midRight": [
+        10,
+        153,
+        168,
+        255
+      ],
+      "bottomMid": [
+        152,
+        84,
+        245,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      215.32,
+      227.02,
+      0,
+      112.9
+    ],
+    "minRgba": [
+      50,
+      165,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      253
+    ],
+    "alphaCoverageGe050": 0.3839,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        186,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "197fb20814a546b178ba8b3212998c4f9680dcf6db4662f901ec6000efee6620",
+  "barkNormalSha256": "d7dc2bf145b6ac856c2a8e2bf7324076f4868b37d3a8635000588dfc1c0ce3b0",
+  "barkOrmSha256": "0115650deb28c628954b786038b6d85ed971bacca219a7bdd40afe5b73ab2efd"
+}

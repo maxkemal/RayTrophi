@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Norfolk Island Pine",
+  "family": "needle/scaly",
+  "seed": 1,
+  "barkType": "scaly",
+  "nativeBarkEntry": "scaly",
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      94.24,
+      83.68,
+      73.98,
+      255
+    ],
+    "minRgba": [
+      16,
+      13,
+      11,
+      255
+    ],
+    "maxRgba": [
+      211,
+      219,
+      181,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        87,
+        76,
+        69,
+        255
+      ],
+      "center": [
+        102,
+        88,
+        78,
+        255
+      ],
+      "midRight": [
+        88,
+        75,
+        66,
+        255
+      ],
+      "bottomMid": [
+        104,
+        91,
+        82,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.15,
+      128.02,
+      236.45,
+      255
+    ],
+    "minRgba": [
+      4,
+      4,
+      149,
+      255
+    ],
+    "maxRgba": [
+      251,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        181,
+        147,
+        242,
+        255
+      ],
+      "center": [
+        93,
+        91,
+        244,
+        255
+      ],
+      "midRight": [
+        125,
+        110,
+        254,
+        255
+      ],
+      "bottomMid": [
+        142,
+        73,
+        241,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      230.7,
+      213.12,
+      0,
+      128.42
+    ],
+    "minRgba": [
+      68,
+      141,
+      0,
+      24
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      234
+    ],
+    "alphaCoverageGe050": 0.49942,
+    "samples": {
+      "topLeft": [
+        229,
+        220,
+        0,
+        118
+      ],
+      "center": [
+        254,
+        224,
+        0,
+        137
+      ],
+      "midRight": [
+        250,
+        211,
+        0,
+        117
+      ],
+      "bottomMid": [
+        247,
+        214,
+        0,
+        132
+      ]
+    }
+  },
+  "barkAlbedoSha256": "00d64c71a10aff40af0705ceb47801bf2d266322995b65b1aba0c490b86fac2b",
+  "barkNormalSha256": "7fe28672454895b9051c2d09dc1c83c89f4323f9acc2e294e05a756ff4344657",
+  "barkOrmSha256": "06560522a7fb5a335a8d34d7fbf41b3a510000dedd21de9cb2fba68eb147261e"
+}

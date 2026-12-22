@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Norway Maple",
+  "family": "maple/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.571,
+    "lobes": 5,
+    "depth": 0.41,
+    "tooth": 0.003,
+    "palm": "sugar",
+    "petiole": 0.19
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      102.09,
+      124.87,
+      57.73,
+      93.38
+    ],
+    "minRgba": [
+      48,
+      67,
+      30,
+      0
+    ],
+    "maxRgba": [
+      227,
+      255,
+      121,
+      255
+    ],
+    "alphaCoverageGe050": 0.36621,
+    "samples": {
+      "topLeft": [
+        64,
+        85,
+        39,
+        0
+      ],
+      "center": [
+        89,
+        111,
+        51,
+        0
+      ],
+      "midRight": [
+        88,
+        109,
+        50,
+        0
+      ],
+      "bottomMid": [
+        151,
+        176,
+        82,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "484d37afbf4dac50be3941d252946eb07e0915152d9c75aef2f7a835bdaa4681",
+  "leafNormalSha256": "f3ef45734e24b8cc3df8c80c4e3bfff6b4ef104eb4d9c8d1019d1275a20fc330",
+  "leafOrmSha256": "6585128e2b2a0cc41bd02847b721cf49a5c48579fbf98154a3b7830c3f00b1cb"
+}

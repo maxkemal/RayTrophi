@@ -165,7 +165,9 @@ def collect_items(studio: str, manifest: dict):
         raw = m.group(0)
         if not raw.endswith("\r\n"):
             raw = raw.rstrip("\n") + "\r\n"
-        if not path.startswith(SRC_PREFIX):
+        if path.startswith("external\\manifold\\"):
+            excluded.append(path)                # solid booleans: only the Studio text models use them
+        elif not path.startswith(SRC_PREFIX):
             items.append((path, raw))            # third-party: Jolt, ImGui, ozz, miniz, xatlas
         elif in_player_set(manifest_rel(path), manifest):
             items.append((path, raw))

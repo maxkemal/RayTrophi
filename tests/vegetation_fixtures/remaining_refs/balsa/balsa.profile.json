@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Balsa",
+  "botanicalName": "Ochroma pyramidale",
+  "slug": "balsa",
+  "family": "maple/satin",
+  "shape": "maple",
+  "barkType": "satin",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.934,
+    "widths": [
+      0.822,
+      1,
+      0.812,
+      0.672,
+      0.326
+    ],
+    "arch": 0.081,
+    "forkStart": null,
+    "forkLift": 0.64,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.54,
+    "lobes": 5,
+    "depth": 0.21,
+    "tooth": 0.005,
+    "palm": "rounded"
+  },
+  "bark": {
+    "barkType": "satin",
+    "bark": "#858273",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.457,
+    "barkScale": 1.44,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.19,
+    "lichen": 0.115,
+    "weathering": 0.19,
+    "roughness": 0.42
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 16.7,
+    "radius": 0.419,
+    "bend": 0.187,
+    "lean": 0,
+    "flare": 0.12,
+    "start": 0.424,
+    "spread": 0.571,
+    "lift": 0.361,
+    "twist": 0.432,
+    "branches": 11,
+    "forks": 5,
+    "density": 0.747,
+    "leafSize": 0.367,
+    "droop": 0.118,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:maple",
+    "bark:satin"
+  ],
+  "firstBlocker": "shape:maple",
+  "clusters": [
+    "leaf_shape:maple",
+    "bark_type:satin"
+  ],
+  "ready": false
+}

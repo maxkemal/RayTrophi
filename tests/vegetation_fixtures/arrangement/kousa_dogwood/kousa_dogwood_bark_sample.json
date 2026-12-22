@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Kousa Dogwood",
+  "family": "bloom/mottled",
+  "seed": 1,
+  "barkType": "mottled",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.45,
+      103.65,
+      76.53,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      216,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        144,
+        116,
+        86,
+        255
+      ],
+      "center": [
+        119,
+        85,
+        55,
+        255
+      ],
+      "midRight": [
+        134,
+        100,
+        68,
+        255
+      ],
+      "bottomMid": [
+        112,
+        84,
+        58,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.02,
+      128.04,
+      247.58,
+      255
+    ],
+    "minRgba": [
+      7,
+      7,
+      154,
+      255
+    ],
+    "maxRgba": [
+      246,
+      249,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        181,
+        163,
+        238,
+        255
+      ],
+      "center": [
+        143,
+        85,
+        247,
+        255
+      ],
+      "midRight": [
+        120,
+        127,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        91,
+        250,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      239.09,
+      151.07,
+      0,
+      134.15
+    ],
+    "minRgba": [
+      83,
+      62,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      246,
+      0,
+      232
+    ],
+    "alphaCoverageGe050": 0.66846,
+    "samples": {
+      "topLeft": [
+        230,
+        168,
+        0,
+        126
+      ],
+      "center": [
+        252,
+        140,
+        0,
+        127
+      ],
+      "midRight": [
+        251,
+        140,
+        0,
+        135
+      ],
+      "bottomMid": [
+        250,
+        138,
+        0,
+        127
+      ]
+    }
+  },
+  "barkAlbedoSha256": "cda5ed63bf01853e5bd720494d22296be523fe00d482b249749bcd8d973b70ce",
+  "barkNormalSha256": "fef71ea536f033927211dca6bd8968bc8b2ee8fb72734137166acd00ea0788d8",
+  "barkOrmSha256": "9599285999fa85462cc5a33e934b79183da41152e9b2cbe9cb84f328852ce265"
+}

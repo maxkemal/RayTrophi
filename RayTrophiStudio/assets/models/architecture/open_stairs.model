@@ -1,0 +1,19 @@
+# title: Open Stairs
+# about: Straight flight of treads on two side beams, open below
+# tags: steps, merdiven, basamak, stringer
+model open_stairs m
+let n=10  #: Steps | 2..200 int
+let rise=0.18  #: Step height | 0.01..5
+let run=0.27  #: Step depth | 0.01..10
+let w=1  #: Width | run*0.2..100
+let th=min(rise,run)*0.22  #: Tread thickness | min(rise,run)*0.04..min(rise,run)*0.5
+let beam=min(rise,run)*1.1  #: Side beam height | min(rise,run)*0.5..min(rise,run)*1.4
+let bt=min(w,run)*0.14
+let l=n*run
+let up=beam*sqrt(1+rise*rise/run/run)
+let x=min(run*0.9,up*run/rise)
+let top=n*rise-th*0.5
+stringer = extrude -l/2,0 x-l/2,0 l/2,(l-x)*rise/run l/2,top l/2-run*0.3,top -l/2,rise*0.8-th*0.5 depth=bt move=0,0,w/2-bt/2 mirror=z
+tread = box run*1.05,th,w-bt at=run/2-l/2,rise-th*1.2,0 line=n,run,rise,0
+mat stringer color=.16,.16,.17 rough=.45 metal=1
+mat * color=.5,.33,.2 rough=.5

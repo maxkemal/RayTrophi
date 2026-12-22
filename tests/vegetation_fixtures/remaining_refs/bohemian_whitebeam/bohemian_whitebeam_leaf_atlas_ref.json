@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bohemian Whitebeam",
+  "family": "bloom/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "double",
+  "foliageProfile": {
+    "width": 0.358,
+    "form": "lobed",
+    "ribs": 9,
+    "teeth": 16,
+    "bend": 0.016,
+    "depth": 0.205,
+    "petiole": 0.178,
+    "axillary": "bloom"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      144.79,
+      159.45,
+      131.88,
+      106.19
+    ],
+    "minRgba": [
+      47,
+      72,
+      35,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.41644,
+    "samples": {
+      "topLeft": [
+        56,
+        85,
+        42,
+        0
+      ],
+      "center": [
+        213,
+        211,
+        203,
+        0
+      ],
+      "midRight": [
+        218,
+        216,
+        208,
+        0
+      ],
+      "bottomMid": [
+        255,
+        254,
+        247,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "970b48c17e8f770faa543d1dc31ca35d31ce00dfd8a733e89b4f292743d6be09",
+  "leafNormalSha256": "0c009f8bfa90fd6494e7b071de70b57f25193844e5b62ae09eb8c24ae4512ae6",
+  "leafOrmSha256": "73a4564e833466e1c9edd300ee04b9f7b353edce83493cc2fa9c9f846c1ac7be"
+}

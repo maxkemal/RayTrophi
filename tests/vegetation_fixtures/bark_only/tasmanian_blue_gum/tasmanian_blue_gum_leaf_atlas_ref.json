@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tasmanian Blue Gum",
+  "family": "lance/ribbon",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.088,
+    "form": "lance",
+    "ribs": 23,
+    "teeth": 0,
+    "bend": 0.28,
+    "adultLength": 0.24,
+    "blade": "Tasmanian Blue Gum",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.23,
+    "gumJuvenile": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      86.77,
+      116.53,
+      105.77,
+      95.42
+    ],
+    "minRgba": [
+      37,
+      54,
+      48,
+      0
+    ],
+    "maxRgba": [
+      162,
+      206,
+      186,
+      255
+    ],
+    "alphaCoverageGe050": 0.37421,
+    "samples": {
+      "topLeft": [
+        63,
+        90,
+        82,
+        0
+      ],
+      "center": [
+        80,
+        108,
+        99,
+        0
+      ],
+      "midRight": [
+        102,
+        135,
+        124,
+        0
+      ],
+      "bottomMid": [
+        114,
+        148,
+        135,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2a19e0e25fc0ccb93a9ea2ac52f7579eba1c53d0d3577d09b6db384af329922e",
+  "leafNormalSha256": "ce558b71c774b43049e50ba8da15cb61395d6dadf53be5301d4b970c8d01650b",
+  "leafOrmSha256": "7ec1b4daa71412048c0ba51536b01d4913a333a877ff2b3e05047747a57e6a05"
+}

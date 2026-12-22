@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Eastern Redcedar",
+  "family": "scale/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.346,
+    "scales": true,
+    "rows": 13,
+    "rise": 0.34,
+    "branchlet": {
+      "layout": "cypress",
+      "length": 0.361,
+      "size": 0.0044,
+      "width": 0.0012,
+      "aspect": 1.12,
+      "forks": 11,
+      "scale": 1.5041666666666667
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      41.91,
+      77.42,
+      52.86,
+      52.06
+    ],
+    "minRgba": [
+      23,
+      45,
+      32,
+      0
+    ],
+    "maxRgba": [
+      117,
+      159,
+      89,
+      255
+    ],
+    "alphaCoverageGe050": 0.20415,
+    "samples": {
+      "topLeft": [
+        36,
+        72,
+        51,
+        0
+      ],
+      "center": [
+        36,
+        72,
+        51,
+        0
+      ],
+      "midRight": [
+        36,
+        72,
+        51,
+        0
+      ],
+      "bottomMid": [
+        36,
+        72,
+        51,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "f3075cc7a868cb05f92f5b23d18aaa7764f1322f9158ce4947b2c20239f52015",
+  "leafNormalSha256": "ace579f32c155cbf2cc772afcc390feb5628e0678f7ca27652438536dbd4acfa",
+  "leafOrmSha256": "323ce48616cd6d3388c4be1e8837de71166ab13ffc1264a7fad560eca2539ae1"
+}

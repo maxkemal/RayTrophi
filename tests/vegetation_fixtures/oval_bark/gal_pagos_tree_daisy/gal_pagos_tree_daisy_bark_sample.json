@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Galápagos Tree Daisy",
+  "family": "oval/fine",
+  "seed": 1,
+  "barkType": "fine",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      119.95,
+      123.88,
+      113.23,
+      255
+    ],
+    "minRgba": [
+      33,
+      30,
+      10,
+      255
+    ],
+    "maxRgba": [
+      224,
+      227,
+      217,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        120,
+        126,
+        124,
+        255
+      ],
+      "center": [
+        123,
+        123,
+        117,
+        255
+      ],
+      "midRight": [
+        104,
+        103,
+        97,
+        255
+      ],
+      "bottomMid": [
+        98,
+        110,
+        75,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128.02,
+      250.68,
+      255
+    ],
+    "minRgba": [
+      10,
+      13,
+      161,
+      255
+    ],
+    "maxRgba": [
+      246,
+      246,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        137,
+        130,
+        255,
+        255
+      ],
+      "center": [
+        119,
+        106,
+        253,
+        255
+      ],
+      "midRight": [
+        131,
+        123,
+        255,
+        255
+      ],
+      "bottomMid": [
+        126,
+        97,
+        251,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      242.3,
+      176.95,
+      0,
+      127.59
+    ],
+    "minRgba": [
+      89,
+      99,
+      0,
+      26
+    ],
+    "maxRgba": [
+      255,
+      248,
+      0,
+      212
+    ],
+    "alphaCoverageGe050": 0.46041,
+    "samples": {
+      "topLeft": [
+        244,
+        192,
+        0,
+        122
+      ],
+      "center": [
+        254,
+        190,
+        0,
+        133
+      ],
+      "midRight": [
+        251,
+        177,
+        0,
+        113
+      ],
+      "bottomMid": [
+        250,
+        153,
+        0,
+        155
+      ]
+    }
+  },
+  "barkAlbedoSha256": "c766e5eb152ec962f448f9dbfcec8ede675dcf6538aa06140df217492fc80b00",
+  "barkNormalSha256": "c25d898f9e6fd67951d785ce24c6f2528af82f61449ac55634aa2108575b586d",
+  "barkOrmSha256": "bbd95ff2844cfc690b776d079850905d475402a5e0163876fbdfde7e37504290"
+}

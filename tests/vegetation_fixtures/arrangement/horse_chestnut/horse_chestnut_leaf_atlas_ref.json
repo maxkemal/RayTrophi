@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Horse Chestnut",
+  "family": "palmate/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.532,
+    "fingers": 7,
+    "fingerWidth": 1.26,
+    "petiolule": 0.04,
+    "obovate": true,
+    "tooth": 0.125
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      94.34,
+      126.84,
+      46.81,
+      86.79
+    ],
+    "minRgba": [
+      49,
+      77,
+      26,
+      0
+    ],
+    "maxRgba": [
+      187,
+      222,
+      89,
+      255
+    ],
+    "alphaCoverageGe050": 0.34035,
+    "samples": {
+      "topLeft": [
+        63,
+        96,
+        33,
+        0
+      ],
+      "center": [
+        83,
+        114,
+        42,
+        0
+      ],
+      "midRight": [
+        82,
+        113,
+        41,
+        0
+      ],
+      "bottomMid": [
+        136,
+        168,
+        65,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "d6ad9f37ba5608a10704ac0bb052d0c54aff34d577f5824d2d0d3b51c4fea113",
+  "leafNormalSha256": "1925b83d46c9c9f9cd5afcefc7f0c43a8b5b516e8cb097f93e26afbeac4f115d",
+  "leafOrmSha256": "6375c3c835b23154c99b3be60bd919e8e43f8ed3bd76a9379a82bac395eb64f8"
+}

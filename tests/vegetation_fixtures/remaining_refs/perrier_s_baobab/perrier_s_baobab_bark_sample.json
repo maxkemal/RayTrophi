@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Perrier’s Baobab",
+  "family": "palmate/fine",
+  "seed": 1,
+  "barkType": "fine",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      152.78,
+      156.48,
+      153.31,
+      255
+    ],
+    "minRgba": [
+      43,
+      40,
+      36,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        157,
+        166,
+        167,
+        255
+      ],
+      "center": [
+        161,
+        162,
+        158,
+        255
+      ],
+      "midRight": [
+        136,
+        136,
+        131,
+        255
+      ],
+      "bottomMid": [
+        169,
+        175,
+        174,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.02,
+      128,
+      243.08,
+      255
+    ],
+    "minRgba": [
+      3,
+      4,
+      145,
+      255
+    ],
+    "maxRgba": [
+      252,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        147,
+        133,
+        253,
+        255
+      ],
+      "center": [
+        109,
+        81,
+        245,
+        255
+      ],
+      "midRight": [
+        134,
+        116,
+        254,
+        255
+      ],
+      "bottomMid": [
+        101,
+        97,
+        248,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      237.03,
+      181.99,
+      0,
+      123.46
+    ],
+    "minRgba": [
+      65,
+      117,
+      0,
+      26
+    ],
+    "maxRgba": [
+      255,
+      248,
+      0,
+      199
+    ],
+    "alphaCoverageGe050": 0.36323,
+    "samples": {
+      "topLeft": [
+        244,
+        192,
+        0,
+        122
+      ],
+      "center": [
+        254,
+        190,
+        0,
+        133
+      ],
+      "midRight": [
+        251,
+        177,
+        0,
+        113
+      ],
+      "bottomMid": [
+        250,
+        183,
+        0,
+        131
+      ]
+    }
+  },
+  "barkAlbedoSha256": "b14bf262009cb1c6e6fe45c46d21c9355feb03ac957b11dfa99fefe0bf0e0874",
+  "barkNormalSha256": "8c9ecb39f76ddb1ac2e5b6d7b8b8cd6b5ad606e9e3a7d098bd0801f55202b690",
+  "barkOrmSha256": "8cf0042f48ff5896463be2e193cb31883a4740f1e75f5414ef84e3261ee4e584"
+}

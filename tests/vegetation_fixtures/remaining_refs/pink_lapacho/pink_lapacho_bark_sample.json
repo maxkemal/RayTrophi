@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pink Lapacho",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      94.08,
+      82.65,
+      72.06,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      237,
+      208,
+      189,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        104,
+        94,
+        85,
+        255
+      ],
+      "center": [
+        123,
+        109,
+        95,
+        255
+      ],
+      "midRight": [
+        62,
+        51,
+        42,
+        255
+      ],
+      "bottomMid": [
+        110,
+        99,
+        89,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129,
+      128.04,
+      223.19,
+      255
+    ],
+    "minRgba": [
+      3,
+      3,
+      142,
+      255
+    ],
+    "maxRgba": [
+      253,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        230,
+        137,
+        203,
+        255
+      ],
+      "center": [
+        87,
+        83,
+        239,
+        255
+      ],
+      "midRight": [
+        11,
+        153,
+        170,
+        255
+      ],
+      "bottomMid": [
+        151,
+        86,
+        246,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      216.14,
+      226.92,
+      0,
+      113
+    ],
+    "minRgba": [
+      50,
+      160,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.38528,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        187,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "05f9b659396e2d158723b77744616cbe31889598c776d0c54e240c4c1739a024",
+  "barkNormalSha256": "40a34885ff18bbe3f8dbc8f6084daf10958238f553210700cdbc980b3c82f362",
+  "barkOrmSha256": "f1c1ce50029990b2bd01be27ecbb5234f8e2657d73ec1c44e6ccb3ddb03f8d10"
+}

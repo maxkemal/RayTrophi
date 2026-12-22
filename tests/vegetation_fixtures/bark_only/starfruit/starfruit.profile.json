@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Starfruit",
+  "botanicalName": "Averrhoa carambola",
+  "slug": "starfruit",
+  "family": "compound/fine",
+  "shape": "compound",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.79,
+    "widths": [
+      0.8910000000000001,
+      1.05,
+      0.95,
+      0.627,
+      0.405
+    ],
+    "arch": 0.235,
+    "forkStart": null,
+    "forkLift": 1.08,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.336,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.331,
+    "stagger": 0.27,
+    "terminalWidth": 0.211
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#948472",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 0.8138095238095239,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.26,
+    "lichen": 0.26,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 8,
+    "radius": 0.23,
+    "bend": 0.48,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.21,
+    "spread": 0.48,
+    "lift": 0.78,
+    "twist": 0.5916,
+    "branches": 17,
+    "forks": 9,
+    "density": 1.32,
+    "leafSize": 0.27,
+    "droop": 0.83,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:fine"
+  ],
+  "firstBlocker": "bark:fine",
+  "clusters": [
+    "bark_type:fine"
+  ],
+  "ready": false
+}

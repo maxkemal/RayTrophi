@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Rocky Mountain Juniper",
+  "family": "scale/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.318,
+    "scales": true,
+    "rows": 9,
+    "rise": 0.44,
+    "branchlet": {
+      "layout": "cypress",
+      "length": 0.31,
+      "size": 0.0031,
+      "width": 0.00091,
+      "aspect": 1.14,
+      "forks": 10,
+      "scale": 1.5121951219512195
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      74.89,
+      107.33,
+      98.06,
+      43.01
+    ],
+    "minRgba": [
+      43,
+      53,
+      32,
+      0
+    ],
+    "maxRgba": [
+      157,
+      195,
+      164,
+      255
+    ],
+    "alphaCoverageGe050": 0.16867,
+    "samples": {
+      "topLeft": [
+        71,
+        104,
+        96,
+        0
+      ],
+      "center": [
+        71,
+        104,
+        96,
+        0
+      ],
+      "midRight": [
+        71,
+        104,
+        96,
+        0
+      ],
+      "bottomMid": [
+        71,
+        104,
+        96,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0ded63643346f252190b961e79699acf833ce68f1a024e1cafff6d2858223164",
+  "leafNormalSha256": "290a6c9fa0feffca6f500779d7c29d58385d8e4b3a6193fcda6a50371edb0948",
+  "leafOrmSha256": "27347968b5c9ceb38a3c665f752ee152066e886f136a12a45d96f1b6d78cfff1"
+}

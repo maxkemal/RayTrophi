@@ -1,0 +1,16 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 47 (Australian crown traces)",
+  "totalAustralianLinked": 66,
+  "distinctModels": 19,
+  "tracedTargets": 20,
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "totalTraceRuns": 60,
+  "okCount": 60,
+  "errorCount": 0,
+  "blackwoodCountedIn66": false
+}

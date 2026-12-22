@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Midland Hawthorn",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.35,
+    "lobes": 3,
+    "palm": "hawthorn",
+    "spread": 2.95,
+    "depth": 0.263,
+    "tooth": 0.018,
+    "petiole": 0.16,
+    "axillary": "bloom"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      138.38,
+      152.82,
+      124.48,
+      84.81
+    ],
+    "minRgba": [
+      36,
+      63,
+      25,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.33258,
+    "samples": {
+      "topLeft": [
+        44,
+        76,
+        31,
+        0
+      ],
+      "center": [
+        213,
+        207,
+        200,
+        0
+      ],
+      "midRight": [
+        217,
+        211,
+        204,
+        0
+      ],
+      "bottomMid": [
+        255,
+        250,
+        244,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "959c635ae4316fa7867e6c7aac8a3002c609710d1458d4dfa0bd5fa36f0af55c",
+  "leafNormalSha256": "b858746e3008ac78b76d74cd06cb8f31df1c8f6d4adbe0926664773a86ad2181",
+  "leafOrmSha256": "4b3d724d96ee8ff948fd144b27af04299ebb1fd9bd4c573231e40c9438a548d0"
+}

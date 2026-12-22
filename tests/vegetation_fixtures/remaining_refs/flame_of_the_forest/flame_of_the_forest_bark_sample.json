@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Flame of the Forest",
+  "family": "bloom/block",
+  "seed": 1,
+  "barkType": "block",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      64.03,
+      58,
+      51.96,
+      255
+    ],
+    "minRgba": [
+      2,
+      1,
+      1,
+      255
+    ],
+    "maxRgba": [
+      199,
+      209,
+      174,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        51,
+        41,
+        33,
+        255
+      ],
+      "center": [
+        86,
+        80,
+        75,
+        255
+      ],
+      "midRight": [
+        78,
+        71,
+        66,
+        255
+      ],
+      "bottomMid": [
+        34,
+        26,
+        20,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128.05,
+      229.2,
+      255
+    ],
+    "minRgba": [
+      4,
+      5,
+      149,
+      255
+    ],
+    "maxRgba": [
+      253,
+      250,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        188,
+        96,
+        235,
+        255
+      ],
+      "center": [
+        107,
+        97,
+        249,
+        255
+      ],
+      "midRight": [
+        117,
+        105,
+        252,
+        255
+      ],
+      "bottomMid": [
+        155,
+        114,
+        251,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      209,
+      229.49,
+      0,
+      98.41
+    ],
+    "minRgba": [
+      61,
+      155,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.26989,
+    "samples": {
+      "topLeft": [
+        192,
+        227,
+        0,
+        65
+      ],
+      "center": [
+        254,
+        244,
+        0,
+        131
+      ],
+      "midRight": [
+        251,
+        231,
+        0,
+        155
+      ],
+      "bottomMid": [
+        158,
+        227,
+        0,
+        28
+      ]
+    }
+  },
+  "barkAlbedoSha256": "f2282560cf0a9f88f2621b9d5d2b43f67b3c57d9b327db11b9327d7901752d19",
+  "barkNormalSha256": "1f0c14b2495e4eb8692afc3630f86a37b3b0d6f95568913c73270081b1b66857",
+  "barkOrmSha256": "ab2337bea978311a2fd02c4b17254cbcc6912566ff7808a049133080296f2231"
+}

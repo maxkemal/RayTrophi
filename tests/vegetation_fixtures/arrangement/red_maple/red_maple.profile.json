@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Red Maple",
+  "botanicalName": "Acer rubrum",
+  "slug": "red_maple",
+  "family": "maple/lenticel",
+  "shape": "maple",
+  "barkType": "lenticel",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "lenticel",
+  "inGrowJs": false,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.1,
+      "upper": 1.18,
+      "fork": 0.92,
+      "tip": 0.06
+    },
+    "blade": {
+      "petiole": 0.21,
+      "palm": "red"
+    },
+    "defaults": {
+      "bark": "#797877",
+      "grooveScale": 1.05,
+      "grooveDepth": 0.94,
+      "lichen": 0.11,
+      "scars": 0.23,
+      "leafTwist": 0.15,
+      "veins": 0.84,
+      "spots": 0.11,
+      "branches": 21
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.49,
+    "lobes": 5,
+    "depth": 0.39,
+    "tooth": 0.031,
+    "petiole": 0.21,
+    "palm": "red",
+    "blade": "Red Maple"
+  },
+  "bark": {
+    "barkType": "lenticel",
+    "bark": "#797877",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1,
+    "barkScale": 1,
+    "grooveScale": 1.05,
+    "grooveDepth": 0.94,
+    "scars": 0.23,
+    "lichen": 0.11,
+    "weathering": 0.26,
+    "roughness": 0.63
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9,
+    "radius": 0.29,
+    "bend": 0.31,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.22,
+    "spread": 0.43,
+    "lift": 0.59,
+    "twist": 0.54,
+    "branches": 21,
+    "forks": 7,
+    "density": 1,
+    "leafSize": 0.22,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:maple",
+    "bark:lenticel",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:maple",
+  "clusters": [
+    "leaf_shape:maple",
+    "bark_type:lenticel",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

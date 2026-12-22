@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Jackfruit",
+  "family": "oval/mottled",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.271,
+    "form": "obovate",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      71.08,
+      104.38,
+      55.76,
+      147.26
+    ],
+    "minRgba": [
+      27,
+      57,
+      32,
+      0
+    ],
+    "maxRgba": [
+      163,
+      200,
+      104,
+      255
+    ],
+    "alphaCoverageGe050": 0.57749,
+    "samples": {
+      "topLeft": [
+        37,
+        71,
+        39,
+        0
+      ],
+      "center": [
+        61,
+        93,
+        50,
+        0
+      ],
+      "midRight": [
+        88,
+        122,
+        65,
+        0
+      ],
+      "bottomMid": [
+        118,
+        150,
+        78,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7bf9215deedc31400854b256401d6ee4672448bc4b1bfd22e67e612d7553f694",
+  "leafNormalSha256": "5862589b90f9d26c610f4d47e2b9e80a88952802fd8601eb7090b2a9e8525489",
+  "leafOrmSha256": "c57a9e4ed384651d787375ad0a3a109f7e27e64be53348cc22e97a68e34f157b"
+}

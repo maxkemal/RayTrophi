@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Paperbark Maple",
+  "family": "compound/scroll",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.51,
+    "pairs": 1,
+    "pinnae": 0,
+    "terminal": true,
+    "rise": 0.23,
+    "tooth": 0.16,
+    "petiolule": 0.142,
+    "slender": 0.309,
+    "terminalWidth": 0.212,
+    "blade": "Paperbark Maple"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      96.85,
+      117.14,
+      55.19,
+      55.02
+    ],
+    "minRgba": [
+      46,
+      71,
+      34,
+      0
+    ],
+    "maxRgba": [
+      194,
+      199,
+      92,
+      255
+    ],
+    "alphaCoverageGe050": 0.21578,
+    "samples": {
+      "topLeft": [
+        60,
+        88,
+        42,
+        0
+      ],
+      "center": [
+        85,
+        106,
+        50,
+        0
+      ],
+      "midRight": [
+        83,
+        104,
+        49,
+        0
+      ],
+      "bottomMid": [
+        145,
+        155,
+        71,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "5f41f03cbac89317e1d415be3409a36f0948ee382110fe19499d7e7169673a8f",
+  "leafNormalSha256": "a3e80ee701939139deab09a5d31de568a3e29cd290cb75e6ce6ecf8b92db041c",
+  "leafOrmSha256": "40ee1a0ab5b7e4b8b31c7953a83981f422eae54f79540f5ecb35146df6d14661"
+}

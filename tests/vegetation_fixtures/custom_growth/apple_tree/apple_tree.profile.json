@@ -1,0 +1,97 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Apple Tree",
+  "botanicalName": "Malus domestica",
+  "slug": "apple_tree",
+  "family": "apple/plate",
+  "shape": "apple",
+  "barkType": "plate",
+  "margin": "serrate",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.16,
+      "upper": 1.16,
+      "fork": 0.7,
+      "tip": 0.035
+    },
+    "blade": {
+      "petiole": 0.159
+    },
+    "defaults": {
+      "bark": "#6e5948",
+      "grooveScale": 0.72,
+      "grooveDepth": 1.13,
+      "lichen": 0.18,
+      "scars": 0.33,
+      "margin": "serrate",
+      "toothDepth": 0.058,
+      "leafCup": 0.143,
+      "leafTwist": 0.19,
+      "spots": 0.14
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.34,
+    "form": "ovate",
+    "ribs": 10,
+    "teeth": 25,
+    "bend": 0,
+    "petiole": 0.159,
+    "blade": "Apple Tree"
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#6e5948",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.2,
+    "barkScale": 1,
+    "grooveScale": 0.72,
+    "grooveDepth": 1.13,
+    "scars": 0.33,
+    "lichen": 0.18,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 5,
+    "radius": 0.203,
+    "bend": 0.63,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.205,
+    "spread": 0.69,
+    "lift": 0.44,
+    "twist": 0.54,
+    "branches": 15,
+    "forks": 8,
+    "density": 1.29,
+    "leafSize": 0.217,
+    "droop": 0.33,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:apple",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:apple",
+  "clusters": [
+    "leaf_shape:apple",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mango",
+  "botanicalName": "Mangifera indica",
+  "slug": "mango",
+  "family": "lance/furrowed",
+  "shape": "lance",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.21,
+      "upper": 1.05,
+      "fork": 0.76,
+      "tip": -0.08
+    },
+    "blade": {
+      "petiole": 0.12,
+      "bend": 0.051
+    },
+    "defaults": {
+      "bark": "#695947",
+      "grooveScale": 0.79,
+      "grooveDepth": 0.87,
+      "lichen": 0.15,
+      "scars": 0.19,
+      "leafFold": 0.19,
+      "leafTwist": 0.24,
+      "spots": 0.062,
+      "leafRoughness": 0.35,
+      "veins": 0.87
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.121,
+    "form": "lance",
+    "ribs": 21,
+    "teeth": 0,
+    "bend": 0.051,
+    "petiole": 0.12,
+    "blade": "Mango"
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#695947",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.93,
+    "barkScale": 1,
+    "grooveScale": 0.79,
+    "grooveDepth": 0.87,
+    "scars": 0.19,
+    "lichen": 0.15,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 12,
+    "radius": 0.51,
+    "bend": 0.57,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.18,
+    "spread": 0.635,
+    "lift": 0.6,
+    "twist": 0.54,
+    "branches": 23,
+    "forks": 9,
+    "density": 1.63,
+    "leafSize": 0.355,
+    "droop": 0.68,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "grow:species_custom"
+  ],
+  "firstBlocker": "grow:species_custom",
+  "clusters": [
+    "grow:species_custom"
+  ],
+  "ready": false
+}

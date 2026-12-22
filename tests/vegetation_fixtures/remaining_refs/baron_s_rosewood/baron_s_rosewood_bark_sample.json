@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Baron’s Rosewood",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      135.19,
+      119.96,
+      101.67,
+      255
+    ],
+    "minRgba": [
+      6,
+      4,
+      3,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        151,
+        137,
+        120,
+        255
+      ],
+      "center": [
+        178,
+        158,
+        135,
+        255
+      ],
+      "midRight": [
+        90,
+        75,
+        60,
+        255
+      ],
+      "bottomMid": [
+        160,
+        144,
+        126,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.89,
+      128.03,
+      225.95,
+      255
+    ],
+    "minRgba": [
+      3,
+      4,
+      143,
+      255
+    ],
+    "maxRgba": [
+      253,
+      250,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        226,
+        137,
+        208,
+        255
+      ],
+      "center": [
+        90,
+        87,
+        242,
+        255
+      ],
+      "midRight": [
+        12,
+        153,
+        174,
+        255
+      ],
+      "bottomMid": [
+        149,
+        90,
+        247,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      217.52,
+      226.53,
+      0,
+      113.38
+    ],
+    "minRgba": [
+      53,
+      151,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.39034,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        189,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "cf78efc33a30d27549d4a94d86bc44f8a0bbfe139e0c60024aed3ce6f7b2ca71",
+  "barkNormalSha256": "e6e7ff33a5e07beaa57141e2c91273fb6f24ae9a3502e373f29030723535353c",
+  "barkOrmSha256": "2b24cdc481afe4c310335ba75e5732f7135c8dc70794f50e7965fb5f0649aef9"
+}

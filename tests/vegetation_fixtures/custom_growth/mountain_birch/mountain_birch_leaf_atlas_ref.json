@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mountain Birch",
+  "family": "round/paper",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "double",
+  "foliageProfile": {
+    "width": 0.45,
+    "form": "round",
+    "ribs": 7,
+    "teeth": 16,
+    "bend": 0,
+    "blade": "Mountain Birch",
+    "petiole": 0.094
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      132.96,
+      154.82,
+      50.81,
+      151.79
+    ],
+    "minRgba": [
+      78,
+      101,
+      31,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      95,
+      255
+    ],
+    "alphaCoverageGe050": 0.59526,
+    "samples": {
+      "topLeft": [
+        95,
+        123,
+        38,
+        0
+      ],
+      "center": [
+        120,
+        142,
+        46,
+        0
+      ],
+      "midRight": [
+        163,
+        183,
+        62,
+        0
+      ],
+      "bottomMid": [
+        182,
+        197,
+        68,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0ce3d3ae83c587bbc50d775cd26f2ab0333801b0ab37d676a1dbda48547fe9cb",
+  "leafNormalSha256": "1c24222071b5f0fa26aa9521a24a0a183dcaa9960ca9eb0980ed62b534923b35",
+  "leafOrmSha256": "44bf23d3bd54ce596456ae15d2f9b3c777ce14dc72d39facfe73e1306dc58865"
+}

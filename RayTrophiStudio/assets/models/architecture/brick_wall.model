@@ -1,0 +1,23 @@
+# title: Brick Wall
+# about: Wall of separate, slightly uneven bricks with mortar between them
+# tags: duvar, tugla, masonry
+model brick_wall m
+let cols=8  #: Bricks in a row | 2..60 int
+let rows=12  #: Rows | 2..60 int
+let bw=0.22  #: Brick length | 0.005..10
+let bh=bw*0.3  #: Brick height | bw*0.1..bw*2
+let bd=bw*0.5  #: Wall thickness | bw*0.1..bw*4
+let gap=bh*0.16  #: Mortar gap | min(bh,bw)*0.03..min(bh,bw)*0.4
+let uneven=0.4  #: Unevenness | 0..1
+let seed=1  #: Variation | 0..100000 int
+let x=bw+gap
+let y=bh+gap
+let l=cols*x-gap
+let g=min(gap,bd*0.2)
+let e=min(gap*0.25,min(bh,bd)*0.08)
+mortar = box l-g*0.8,rows*y-gap*0.4,bd-g*0.8 at=0,(rows*y-gap*0.4)/2,0
+brick = box bw,bh,bd bevel=e at=bw/2-l/2,bh/2+gap*0.5,0 line=cols,x,0,0,ceil(rows/2),0,2*y,0 jitter=g*0.3*uneven,20*uneven*g/bw,seed
+shifted = box bw,bh,bd bevel=e at=bw/2-l/2+x/2,bh/2+gap*0.5+y,0 line=cols-1,x,0,0,floor(rows/2),0,2*y,0 jitter=g*0.3*uneven,20*uneven*g/bw,seed
+half = box (bw-gap)/2,bh,bd bevel=e at=(bw-gap)/4-l/2,bh/2+gap*0.5+y,0 line=floor(rows/2),0,2*y,0 mirror=x jitter=g*0.3*uneven,20*uneven*g/bw,seed
+mat mortar color=.62,.6,.56 rough=.95
+mat * color=.55,.25,.17 rough=.85

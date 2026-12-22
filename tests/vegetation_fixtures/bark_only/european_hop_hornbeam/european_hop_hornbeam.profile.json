@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "European Hop Hornbeam",
+  "botanicalName": "Ostrya carpinifolia",
+  "slug": "european_hop_hornbeam",
+  "family": "oval/shaggy",
+  "shape": "oval",
+  "barkType": "shaggy",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.94,
+    "widths": [
+      0.7045753846153846,
+      0.9614053846153847,
+      1,
+      0.7053484615384615,
+      0.2331153846153846
+    ],
+    "arch": 0.097,
+    "forkStart": null,
+    "forkLift": 0.91,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.279,
+    "form": "elm",
+    "ribs": 13,
+    "teeth": 22,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "shaggy",
+    "bark": "#85725b",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 0.9685714285714286,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.36,
+    "lichen": 0.26,
+    "weathering": 0.65,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 13,
+    "radius": 0.36,
+    "bend": 0.26,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.25,
+    "spread": 0.46,
+    "lift": 0.67,
+    "twist": 0.44420000000000004,
+    "branches": 18,
+    "forks": 8,
+    "density": 1.32,
+    "leafSize": 0.18,
+    "droop": 0.17,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:shaggy"
+  ],
+  "firstBlocker": "bark:shaggy",
+  "clusters": [
+    "bark_type:shaggy"
+  ],
+  "ready": false
+}

@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Silver Lime",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.461,
+    "form": "cordate",
+    "ribs": 8,
+    "teeth": 26,
+    "bend": 0,
+    "pointedHeart": true,
+    "petiole": 0.163
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      107.08,
+      137.23,
+      96.12,
+      114.18
+    ],
+    "minRgba": [
+      57,
+      86,
+      48,
+      0
+    ],
+    "maxRgba": [
+      222,
+      248,
+      210,
+      255
+    ],
+    "alphaCoverageGe050": 0.44775,
+    "samples": {
+      "topLeft": [
+        72,
+        105,
+        61,
+        0
+      ],
+      "center": [
+        96,
+        126,
+        86,
+        0
+      ],
+      "midRight": [
+        142,
+        173,
+        130,
+        0
+      ],
+      "bottomMid": [
+        157,
+        183,
+        146,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "d39c12d453f578e01df9e7f4b0657a546ba275965aa90be0bd66a8139ca7be52",
+  "leafNormalSha256": "25da08e96b7b89e2364f131fb1da65983981e3a967866272aa0287e651bface6",
+  "leafOrmSha256": "d3c4a1ec8945e057ac10554d444d2267e06439cb60ee900776e77b70687e5229"
+}

@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Paraná Pine",
+  "botanicalName": "Araucaria angustifolia",
+  "slug": "paran_pine",
+  "family": "scale/scaly",
+  "shape": "scale",
+  "barkType": "scaly",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "scaly",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [
+    {
+      "index": 5,
+      "char": "á",
+      "codePoint": "U+00E1"
+    }
+  ],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.15,
+    "form": "scale",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0,
+    "branchlet": {
+      "layout": "lance",
+      "length": 0.58,
+      "size": 0.049,
+      "width": 0.0035499999999999998,
+      "aspect": 1.83,
+      "forks": 6,
+      "scale": 3.6477987421383644
+    }
+  },
+  "bark": {
+    "barkType": "scaly",
+    "bark": "#55453b",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.56,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.28,
+    "lichen": 0.35,
+    "weathering": 0.43,
+    "roughness": 0.83
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 25,
+    "radius": 0.61,
+    "bend": 0.09,
+    "lean": 0,
+    "flare": 0.36,
+    "start": 0.61,
+    "spread": 0.404,
+    "lift": 0.63,
+    "twist": 0.27,
+    "branches": 19,
+    "forks": 9,
+    "density": 1.34,
+    "leafSize": 0.159,
+    "droop": 0.06,
+    "irregularity": 0.37,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:scale",
+    "grow:species_custom",
+    "name:non_ascii(U+00E1)"
+  ],
+  "firstBlocker": "shape:scale",
+  "clusters": [
+    "leaf_shape:scale",
+    "grow:species_custom",
+    "name:utf8_escape_non_ascii"
+  ],
+  "ready": false
+}

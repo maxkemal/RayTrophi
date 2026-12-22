@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chinese Quince",
+  "family": "oval/mottled",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.32,
+    "form": "ovate",
+    "ribs": 9,
+    "teeth": 20,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      89.68,
+      114.82,
+      45.46,
+      147.23
+    ],
+    "minRgba": [
+      48,
+      72,
+      28,
+      0
+    ],
+    "maxRgba": [
+      174,
+      197,
+      79,
+      255
+    ],
+    "alphaCoverageGe050": 0.57735,
+    "samples": {
+      "topLeft": [
+        60,
+        88,
+        34,
+        0
+      ],
+      "center": [
+        80,
+        104,
+        41,
+        0
+      ],
+      "midRight": [
+        105,
+        131,
+        52,
+        0
+      ],
+      "bottomMid": [
+        128,
+        150,
+        60,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "55c987b4ca5bf696f4ced285611e725289e78ff3bfdc0488e44521eee4c3e7ec",
+  "leafNormalSha256": "5862589b90f9d26c610f4d47e2b9e80a88952802fd8601eb7090b2a9e8525489",
+  "leafOrmSha256": "d5e77d33c4c38a7e9b0357a5a5bccbd0d7095132ed76c533528c4fe68f717130"
+}

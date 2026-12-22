@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Oriental Plane",
+  "botanicalName": "Platanus orientalis",
+  "slug": "oriental_plane",
+  "family": "maple/lace",
+  "shape": "maple",
+  "barkType": "lace",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "lace",
+  "inGrowJs": false,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.74,
+    "widths": [
+      0.976,
+      0.84,
+      1,
+      0.71,
+      0.38
+    ],
+    "arch": 0.157,
+    "forkStart": null,
+    "forkLift": 0.82,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.532,
+    "lobes": 5,
+    "depth": 0.535,
+    "tooth": 0.032,
+    "palm": "broad",
+    "petiole": 0.201
+  },
+  "bark": {
+    "barkType": "lace",
+    "bark": "#a49f91",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.07,
+    "barkScale": 1.51,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.21,
+    "lichen": 0.28,
+    "weathering": 0.29,
+    "roughness": 0.7
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 23,
+    "radius": 0.87,
+    "bend": 0.393,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.215,
+    "spread": 0.578,
+    "lift": 0.68,
+    "twist": 0.745,
+    "branches": 15,
+    "forks": 9,
+    "density": 1.25,
+    "leafSize": 0.259,
+    "droop": 0.226,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:maple",
+    "bark:lace",
+    "bark:species_native:lace"
+  ],
+  "firstBlocker": "shape:maple",
+  "clusters": [
+    "leaf_shape:maple",
+    "bark_type:lace",
+    "bark:species_native:lace"
+  ],
+  "ready": false
+}

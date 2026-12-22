@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Hungarian Oak",
+  "family": "oak/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.393,
+    "lobes": 7,
+    "depth": 0.71,
+    "pointed": false,
+    "ribs": 7,
+    "lobed": true,
+    "secondary": 0.055,
+    "petiole": 0.042
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      103.48,
+      128.27,
+      57.92,
+      126.84
+    ],
+    "minRgba": [
+      51,
+      71,
+      31,
+      0
+    ],
+    "maxRgba": [
+      218,
+      250,
+      116,
+      255
+    ],
+    "alphaCoverageGe050": 0.49741,
+    "samples": {
+      "topLeft": [
+        65,
+        89,
+        39,
+        0
+      ],
+      "center": [
+        90,
+        114,
+        51,
+        0
+      ],
+      "midRight": [
+        135,
+        162,
+        74,
+        0
+      ],
+      "bottomMid": [
+        151,
+        177,
+        82,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "3db69bcf0a7131e72e3ed7a80daac8fec40686ddc07bcc2136d5fdcba9917a7d",
+  "leafNormalSha256": "bda5c684c2feb1f8d4bc4c56056546a28adb2c1b40f99c93f724aa6086d32907",
+  "leafOrmSha256": "f93f04e6edbe0fe8393c048bfd02386b5143d9131555f311908be6d4bee94474"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Brazilian Rosewood",
+  "family": "compound/reticulate",
+  "seed": 1,
+  "barkType": "reticulate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      83.85,
+      80.39,
+      72.18,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      207,
+      214,
+      189,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        96,
+        94,
+        91,
+        255
+      ],
+      "center": [
+        77,
+        68,
+        59,
+        255
+      ],
+      "midRight": [
+        91,
+        85,
+        80,
+        255
+      ],
+      "bottomMid": [
+        133,
+        131,
+        115,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.7,
+      128.01,
+      220,
+      255
+    ],
+    "minRgba": [
+      2,
+      5,
+      144,
+      255
+    ],
+    "maxRgba": [
+      253,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        236,
+        142,
+        193,
+        255
+      ],
+      "center": [
+        212,
+        149,
+        221,
+        255
+      ],
+      "midRight": [
+        121,
+        114,
+        254,
+        255
+      ],
+      "bottomMid": [
+        15,
+        153,
+        180,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      204.94,
+      227.8,
+      0,
+      101.37
+    ],
+    "minRgba": [
+      51,
+      149,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      247
+    ],
+    "alphaCoverageGe050": 0.31791,
+    "samples": {
+      "topLeft": [
+        241,
+        232,
+        0,
+        124
+      ],
+      "center": [
+        207,
+        238,
+        0,
+        93
+      ],
+      "midRight": [
+        251,
+        226,
+        0,
+        133
+      ],
+      "bottomMid": [
+        235,
+        223,
+        0,
+        150
+      ]
+    }
+  },
+  "barkAlbedoSha256": "8b60bbf002d3a1057fb82b3a4416243469f9fe978d81548f676a320a801de1aa",
+  "barkNormalSha256": "bb83e6310dc4edcdfd8e175609f790d8a41c741c324838a845366b70fbf2cff3",
+  "barkOrmSha256": "aa528dd110dfb2a98bb713025f16d8615339f79a34e14fe4847c43ae016bfd5c"
+}

@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Western Larch",
+  "family": "needle/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.366,
+    "pairs": 7,
+    "rise": 0.3,
+    "tuft": 6,
+    "branchlet": {
+      "layout": "larch",
+      "length": 0.63,
+      "size": 0.035,
+      "width": 0.0007199999999999999,
+      "aspect": 0.96,
+      "forks": 7,
+      "scale": 2.8636363636363638
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      121.05,
+      156.17,
+      67.74,
+      84.37
+    ],
+    "minRgba": [
+      75,
+      53,
+      32,
+      0
+    ],
+    "maxRgba": [
+      174,
+      226,
+      119,
+      255
+    ],
+    "alphaCoverageGe050": 0.33085,
+    "samples": {
+      "topLeft": [
+        119,
+        155,
+        64,
+        0
+      ],
+      "center": [
+        119,
+        155,
+        64,
+        0
+      ],
+      "midRight": [
+        119,
+        155,
+        64,
+        0
+      ],
+      "bottomMid": [
+        119,
+        155,
+        64,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "d684cc58d4776a108b67403a926d256c2402ef85aad917cfa13c15fc73c1445a",
+  "leafNormalSha256": "41bcc164c633d8095179740f799084d17700c31e5d2540e2f487030c9be59bc2",
+  "leafOrmSha256": "edb64d1ab98619615a78880a457d86cdaa99aa92789570de76c7f15cba3ff034"
+}

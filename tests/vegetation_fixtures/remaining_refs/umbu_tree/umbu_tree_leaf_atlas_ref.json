@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Umbu Tree",
+  "family": "citrus/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.334,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.337,
+    "compound": true,
+    "petiolule": 0.083,
+    "rise": 0.096
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      75.73,
+      96.74,
+      39.17,
+      109.72
+    ],
+    "minRgba": [
+      38,
+      49,
+      18,
+      0
+    ],
+    "maxRgba": [
+      182,
+      208,
+      77,
+      255
+    ],
+    "alphaCoverageGe050": 0.43026,
+    "samples": {
+      "topLeft": [
+        46,
+        72,
+        33,
+        0
+      ],
+      "center": [
+        54,
+        61,
+        23,
+        0
+      ],
+      "midRight": [
+        53,
+        61,
+        23,
+        0
+      ],
+      "bottomMid": [
+        64,
+        73,
+        27,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "650bfcd09a209b8adcda160a586ba57468a4519fb634fa54db8f3b270226fa53",
+  "leafNormalSha256": "894e50d01422bbb3d1188eaf39809498d4049cad75e5bb0a34e69329d494d8e6",
+  "leafOrmSha256": "cf83d02235f96e58036e0dca4aa1df4ece531c87adac5c23ddf282c841a41b0c"
+}

@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Coihue",
+  "botanicalName": "Nothofagus dombeyi",
+  "slug": "coihue",
+  "family": "oval/plate",
+  "shape": "oval",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.91,
+    "widths": [
+      1,
+      0.91,
+      0.732,
+      0.65,
+      0.24
+    ],
+    "arch": 0.041,
+    "forkStart": null,
+    "forkLift": 0.605,
+    "spire": false,
+    "tiers": 7,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.288,
+    "form": "ovate",
+    "ribs": 8,
+    "teeth": 16,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#77726a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.63,
+    "barkScale": 1.38,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.21,
+    "lichen": 0.49,
+    "weathering": 0.29,
+    "roughness": 0.7
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 26.4,
+    "radius": 0.746,
+    "bend": 0.228,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.33,
+    "spread": 0.347,
+    "lift": 0.49,
+    "twist": 0.34,
+    "branches": 25,
+    "forks": 8,
+    "density": 1.49,
+    "leafSize": 0.131,
+    "droop": 0.157,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "crown:tiers=7"
+  ],
+  "firstBlocker": "crown:tiers=7",
+  "clusters": [
+    "crown:tiers"
+  ],
+  "ready": false
+}

@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Red Maple",
+  "family": "maple/shaggy",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.538,
+    "lobes": 3,
+    "depth": 0.49,
+    "tooth": 0.026,
+    "palm": "red",
+    "petiole": 0.212
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      100.8,
+      128.67,
+      61.97,
+      80.66
+    ],
+    "minRgba": [
+      48,
+      72,
+      36,
+      0
+    ],
+    "maxRgba": [
+      231,
+      255,
+      124,
+      255
+    ],
+    "alphaCoverageGe050": 0.31631,
+    "samples": {
+      "topLeft": [
+        65,
+        93,
+        46,
+        0
+      ],
+      "center": [
+        89,
+        117,
+        56,
+        0
+      ],
+      "midRight": [
+        95,
+        124,
+        60,
+        0
+      ],
+      "bottomMid": [
+        152,
+        180,
+        86,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "96c15d74a1d8ccb815a6adab2a2fa57cfc42fb75d6eb3b6fc272df56fdb8c24b",
+  "leafNormalSha256": "d0259a8075426848ccdb320f51528a6d7b04dded92783a02967e7fadc57162ec",
+  "leafOrmSha256": "cafe2e542e899d5d4ccc14c11c8295b10cd39589264b3908756078b1879c1d4c"
+}

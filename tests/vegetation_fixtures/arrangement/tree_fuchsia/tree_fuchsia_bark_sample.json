@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tree Fuchsia",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      114.81,
+      112.5,
+      106.42,
+      255
+    ],
+    "minRgba": [
+      5,
+      4,
+      3,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        127,
+        128,
+        126,
+        255
+      ],
+      "center": [
+        150,
+        147,
+        141,
+        255
+      ],
+      "midRight": [
+        76,
+        70,
+        63,
+        255
+      ],
+      "bottomMid": [
+        135,
+        135,
+        132,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.94,
+      128.02,
+      224.63,
+      255
+    ],
+    "minRgba": [
+      3,
+      3,
+      143,
+      255
+    ],
+    "maxRgba": [
+      253,
+      250,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        228,
+        137,
+        206,
+        255
+      ],
+      "center": [
+        89,
+        85,
+        241,
+        255
+      ],
+      "midRight": [
+        12,
+        153,
+        172,
+        255
+      ],
+      "bottomMid": [
+        150,
+        88,
+        247,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      216.8,
+      226.35,
+      0,
+      113.55
+    ],
+    "minRgba": [
+      52,
+      149,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.39246,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        188,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "bc90864a312137334f9d6cf24410c7a2b67a89b2c3da1c6c99b2fcffc464998c",
+  "barkNormalSha256": "364f1f170b80a9c56ddd00bcac3549e00829aa25fb805f3e70783d2b105e1746",
+  "barkOrmSha256": "443f7438b277ea7b6b8f90aaa84dbb0107a2aa77db8bc93361a878ce9e983a78"
+}

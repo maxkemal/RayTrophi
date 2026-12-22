@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Quinine Tree",
+  "family": "oval/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.217,
+    "form": "ellipse",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.081,
+    "acuminate": 0.193
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      76.03,
+      107.6,
+      56.07,
+      141.9
+    ],
+    "minRgba": [
+      34,
+      58,
+      35,
+      0
+    ],
+    "maxRgba": [
+      167,
+      212,
+      98,
+      255
+    ],
+    "alphaCoverageGe050": 0.55647,
+    "samples": {
+      "topLeft": [
+        45,
+        73,
+        43,
+        0
+      ],
+      "center": [
+        73,
+        104,
+        54,
+        0
+      ],
+      "midRight": [
+        91,
+        126,
+        64,
+        0
+      ],
+      "bottomMid": [
+        118,
+        154,
+        74,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "8cfbca17716dd355f0536a0ff58fef13ef8b0ef18678376adde328b37a68ceb0",
+  "leafNormalSha256": "4e09ac2a6c183a2b078fc3c778059d9236297c0a49311d66997b8c5d7e3cf5ce",
+  "leafOrmSha256": "1f53047f4b6c1ccf6c81060a4464cbcf4213e48e7e12b83a433c608269c484d7"
+}

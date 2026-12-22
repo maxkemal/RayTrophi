@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Blakely’s Red Gum",
+  "family": "lance/spotted",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.103,
+    "form": "lance",
+    "ribs": 19,
+    "teeth": 0,
+    "bend": 0.23,
+    "adultLength": 0.15,
+    "blade": "Blakely’s Red Gum",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      103.45,
+      119.73,
+      91.96,
+      100.59
+    ],
+    "minRgba": [
+      44,
+      55,
+      43,
+      0
+    ],
+    "maxRgba": [
+      197,
+      213,
+      157,
+      255
+    ],
+    "alphaCoverageGe050": 0.39445,
+    "samples": {
+      "topLeft": [
+        78,
+        96,
+        77,
+        0
+      ],
+      "center": [
+        93,
+        110,
+        85,
+        0
+      ],
+      "midRight": [
+        131,
+        148,
+        112,
+        0
+      ],
+      "bottomMid": [
+        137,
+        151,
+        113,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "227025f06afbe47d20700ffed3fa68193020f3835e549ced52fc5fd2e41189ed",
+  "leafNormalSha256": "e712db71c4bdcc48f43393744edb73dea748376f0cd8e2bb657f7c384ae080c5",
+  "leafOrmSha256": "664ccd3df830aa251b673230430a60567960dfae6081b5ba5a5fc51fce4748e8"
+}

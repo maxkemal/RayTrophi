@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Madagascar Elephant Tree",
+  "family": "compound/cork",
+  "seed": 1,
+  "barkType": "cork",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      80.22,
+      80.46,
+      75.33,
+      255
+    ],
+    "minRgba": [
+      5,
+      4,
+      3,
+      255
+    ],
+    "maxRgba": [
+      209,
+      217,
+      203,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        89,
+        90,
+        86,
+        255
+      ],
+      "center": [
+        108,
+        110,
+        106,
+        255
+      ],
+      "midRight": [
+        88,
+        89,
+        84,
+        255
+      ],
+      "bottomMid": [
+        85,
+        84,
+        79,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.69,
+      128.17,
+      216.41,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      142,
+      255
+    ],
+    "maxRgba": [
+      253,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        229,
+        124,
+        205,
+        255
+      ],
+      "center": [
+        91,
+        73,
+        237,
+        255
+      ],
+      "midRight": [
+        127,
+        78,
+        245,
+        255
+      ],
+      "bottomMid": [
+        33,
+        109,
+        210,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      206.14,
+      244.69,
+      0,
+      105.74
+    ],
+    "minRgba": [
+      51,
+      176,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      249
+    ],
+    "alphaCoverageGe050": 0.32593,
+    "samples": {
+      "topLeft": [
+        236,
+        246,
+        0,
+        109
+      ],
+      "center": [
+        254,
+        255,
+        0,
+        158
+      ],
+      "midRight": [
+        251,
+        247,
+        0,
+        137
+      ],
+      "bottomMid": [
+        225,
+        248,
+        0,
+        132
+      ]
+    }
+  },
+  "barkAlbedoSha256": "e4fafe7aae3ed49f8c9f2ca404e584c160ab83490ef1ca79cf92575232c4ec9b",
+  "barkNormalSha256": "8e0f9a721b5a05f2bf907cff71558645f31f33f7c64eaa1e6675009bc0574249",
+  "barkOrmSha256": "43b9fdbd2edaec98b3c54ca416c0cae02b27ce595579c3057a690d5feb3f3e00"
+}

@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Marula",
+  "family": "compound/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.41,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": true,
+    "rise": 0.182,
+    "tooth": 0.065,
+    "blade": "Marula"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      101.78,
+      123.69,
+      42.12,
+      98.52
+    ],
+    "minRgba": [
+      49,
+      71,
+      23,
+      0
+    ],
+    "maxRgba": [
+      212,
+      226,
+      81,
+      255
+    ],
+    "alphaCoverageGe050": 0.38636,
+    "samples": {
+      "topLeft": [
+        64,
+        90,
+        29,
+        0
+      ],
+      "center": [
+        89,
+        111,
+        37,
+        0
+      ],
+      "midRight": [
+        88,
+        109,
+        37,
+        0
+      ],
+      "bottomMid": [
+        151,
+        167,
+        59,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "5540eb7c3cb0e8ba89d4b21c06f07eac9a3655a071c892b19714121654f7e24e",
+  "leafNormalSha256": "e27e8d1cb9f1d5e39219ff97af6c77a059a68ac8ef06c42b304275bd53cdc983",
+  "leafOrmSha256": "d40238800533cf1920db2e1e4fffb11b9c813f5fd4e2f0ed25c08db5321d1bb4"
+}

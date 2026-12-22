@@ -1,0 +1,100 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Shagbark Hickory",
+  "family": "compound/shaggy",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.44,
+    "pairs": 2,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.22,
+    "tooth": 0.096,
+    "largeUpperPair": true,
+    "firstPair": 0.19,
+    "lastPair": 0.546,
+    "petiolule": 0.093,
+    "rise": 0.168,
+    "terminalWidth": 0.215
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      89.99,
+      118.29,
+      50.35,
+      51.41
+    ],
+    "minRgba": [
+      45,
+      68,
+      29,
+      0
+    ],
+    "maxRgba": [
+      174,
+      210,
+      90,
+      255
+    ],
+    "alphaCoverageGe050": 0.2016,
+    "samples": {
+      "topLeft": [
+        58,
+        85,
+        36,
+        0
+      ],
+      "center": [
+        79,
+        106,
+        45,
+        0
+      ],
+      "midRight": [
+        90,
+        119,
+        51,
+        0
+      ],
+      "bottomMid": [
+        131,
+        161,
+        69,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "84190a9776af82c312bbf0e25326e97d6dbc36f7a7dae7a28ded2b70f3e720c4",
+  "leafNormalSha256": "dc2536835beec19d7e054f5259059c6f3876ea2aae46d5cb2591e9dc623b64ef",
+  "leafOrmSha256": "53b3bc646040825ebe5f91dce844202628319a7e4d09935984f7de28bef2f3f7"
+}

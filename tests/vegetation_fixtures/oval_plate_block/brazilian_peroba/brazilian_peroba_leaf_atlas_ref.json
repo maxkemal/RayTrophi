@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Brazilian Peroba",
+  "family": "oval/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.199,
+    "form": "obovate",
+    "ribs": 14,
+    "teeth": 0,
+    "bend": 0.085
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      78.28,
+      101.36,
+      60.35,
+      146.53
+    ],
+    "minRgba": [
+      34,
+      55,
+      31,
+      0
+    ],
+    "maxRgba": [
+      181,
+      206,
+      127,
+      255
+    ],
+    "alphaCoverageGe050": 0.57464,
+    "samples": {
+      "topLeft": [
+        46,
+        69,
+        40,
+        0
+      ],
+      "center": [
+        73,
+        96,
+        57,
+        0
+      ],
+      "midRight": [
+        93,
+        117,
+        70,
+        0
+      ],
+      "bottomMid": [
+        122,
+        144,
+        88,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "53d7f8cdb713750417db1dedebfcf29ad1c773b17b9f4848a86cfad8ece88b42",
+  "leafNormalSha256": "030fae46d91807bd2bbf9039c97ccf5e25e5e3c6a27edfe74d69890d743003da",
+  "leafOrmSha256": "9669ceb7ed15d8a7d625bdf2c772f9fba4485d6608a7a17acd992c1b2d748bd7"
+}

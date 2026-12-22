@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Himalayan Blue Pine",
+  "family": "pine/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      80.74,
+      64.89,
+      55.04,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      2,
+      255
+    ],
+    "maxRgba": [
+      208,
+      199,
+      166,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        89,
+        69,
+        58,
+        255
+      ],
+      "center": [
+        104,
+        84,
+        73,
+        255
+      ],
+      "midRight": [
+        87,
+        70,
+        60,
+        255
+      ],
+      "bottomMid": [
+        89,
+        74,
+        65,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.37,
+      128.03,
+      217.72,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      141,
+      255
+    ],
+    "maxRgba": [
+      254,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        218,
+        107,
+        215,
+        255
+      ],
+      "center": [
+        81,
+        79,
+        235,
+        255
+      ],
+      "midRight": [
+        141,
+        89,
+        248,
+        255
+      ],
+      "bottomMid": [
+        72,
+        93,
+        236,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      208.66,
+      222.19,
+      0,
+      104.99
+    ],
+    "minRgba": [
+      50,
+      155,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.29829,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        247,
+        225,
+        0,
+        125
+      ]
+    }
+  },
+  "barkAlbedoSha256": "b263281d2104d25f5b13d864d4cbcf9464949c4035e47a258896e2437ecc2606",
+  "barkNormalSha256": "e5d04f0cee9b0d74de9070f414c6681748d856e15c6d8382484883499050f631",
+  "barkOrmSha256": "886cd05853e0991d6f6c88722258b1e2b8c35c2efda1c93192e181eb501151f9"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "European Nettle Tree",
+  "family": "oval/fine",
+  "seed": 1,
+  "barkType": "fine",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      137.97,
+      136.6,
+      125.73,
+      255
+    ],
+    "minRgba": [
+      39,
+      35,
+      22,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      239,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        142,
+        144,
+        136,
+        255
+      ],
+      "center": [
+        145,
+        141,
+        129,
+        255
+      ],
+      "midRight": [
+        122,
+        118,
+        107,
+        255
+      ],
+      "bottomMid": [
+        153,
+        152,
+        142,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      252.74,
+      255
+    ],
+    "minRgba": [
+      14,
+      20,
+      173,
+      255
+    ],
+    "maxRgba": [
+      237,
+      241,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        135,
+        130,
+        255,
+        255
+      ],
+      "center": [
+        121,
+        110,
+        254,
+        255
+      ],
+      "midRight": [
+        130,
+        124,
+        255,
+        255
+      ],
+      "bottomMid": [
+        118,
+        116,
+        254,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      244.18,
+      181.69,
+      0,
+      123.74
+    ],
+    "minRgba": [
+      101,
+      109,
+      0,
+      26
+    ],
+    "maxRgba": [
+      255,
+      248,
+      0,
+      202
+    ],
+    "alphaCoverageGe050": 0.36827,
+    "samples": {
+      "topLeft": [
+        245,
+        192,
+        0,
+        122
+      ],
+      "center": [
+        254,
+        190,
+        0,
+        133
+      ],
+      "midRight": [
+        251,
+        177,
+        0,
+        113
+      ],
+      "bottomMid": [
+        250,
+        183,
+        0,
+        131
+      ]
+    }
+  },
+  "barkAlbedoSha256": "2c4335803a665456f2f245f13f1b84dbde89b6e9c02858ffd7e393b74bea435b",
+  "barkNormalSha256": "c64054bdc0e4e0cf60b15e906e8ca2cc31cb9c135b79e947a5fc881a81eb4c90",
+  "barkOrmSha256": "44c139d2be0f4560f08a5a15a8fc158fd5ebe74b3bbd13ba8e172e9b4b701aef"
+}

@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Water Oak",
+  "botanicalName": "Quercus nigra",
+  "slug": "water_oak",
+  "family": "oval/reticulate",
+  "shape": "oval",
+  "barkType": "reticulate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.76,
+    "widths": [
+      0.68,
+      0.94,
+      1,
+      0.81,
+      0.37
+    ],
+    "arch": 0.12,
+    "forkStart": null,
+    "forkLift": 0.78,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.314,
+    "form": "spoon",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "reticulate",
+    "bark": "#595048",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.45,
+    "barkScale": 0.76,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.41,
+    "lichen": 0.31,
+    "weathering": 0.47,
+    "roughness": 0.89
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 19,
+    "radius": 0.54,
+    "bend": 0.31,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.28,
+    "spread": 0.514,
+    "lift": 0.64,
+    "twist": 0.46,
+    "branches": 21,
+    "forks": 8,
+    "density": 1.32,
+    "leafSize": 0.164,
+    "droop": 0.34,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "blade_form:spoon"
+  ],
+  "firstBlocker": "blade_form:spoon",
+  "clusters": [
+    "blade_form:spoon"
+  ],
+  "ready": false
+}

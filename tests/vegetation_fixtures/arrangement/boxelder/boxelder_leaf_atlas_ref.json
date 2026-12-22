@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Boxelder",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.425,
+    "pairs": 2,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.22,
+    "tooth": 0.165,
+    "firstPair": 0.185,
+    "lastPair": 0.596,
+    "petiolule": 0.103,
+    "rise": 0.186,
+    "terminalWidth": 0.208
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      107.1,
+      134.84,
+      55.99,
+      54.77
+    ],
+    "minRgba": [
+      60,
+      83,
+      32,
+      0
+    ],
+    "maxRgba": [
+      201,
+      237,
+      105,
+      255
+    ],
+    "alphaCoverageGe050": 0.21477,
+    "samples": {
+      "topLeft": [
+        74,
+        101,
+        39,
+        0
+      ],
+      "center": [
+        95,
+        122,
+        50,
+        0
+      ],
+      "midRight": [
+        94,
+        120,
+        49,
+        0
+      ],
+      "bottomMid": [
+        148,
+        178,
+        78,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "dfa0c0f75d429efe73da80d0a895854d6d909b54e20f4adea0d27d9967dab304",
+  "leafNormalSha256": "866c3f6327f5800fd551333a8f5c22ab28d8715351b01b0bcfe4416dc5469a71",
+  "leafOrmSha256": "28e85da6c3781c7f47e70442a341bf65b5c9be52ece66b3c91c1628adbfd2492"
+}

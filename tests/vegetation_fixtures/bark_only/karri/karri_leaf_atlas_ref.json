@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Karri",
+  "family": "lance/spotted",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.138,
+    "form": "lance",
+    "ribs": 22,
+    "teeth": 0,
+    "bend": 0.18,
+    "adultLength": 0.13,
+    "blade": "Karri",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      83.49,
+      114.96,
+      71.55,
+      107.03
+    ],
+    "minRgba": [
+      29,
+      48,
+      33,
+      0
+    ],
+    "maxRgba": [
+      191,
+      225,
+      123,
+      255
+    ],
+    "alphaCoverageGe050": 0.41971,
+    "samples": {
+      "topLeft": [
+        52,
+        85,
+        58,
+        0
+      ],
+      "center": [
+        74,
+        104,
+        67,
+        0
+      ],
+      "midRight": [
+        116,
+        151,
+        90,
+        0
+      ],
+      "bottomMid": [
+        124,
+        155,
+        89,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "1bab32759e3ef83fb6ecfc5030d367693e82ba38abee375db28ac6b9507fc45b",
+  "leafNormalSha256": "584a512cd82c0291224b961d0ed151c6bdbd0d1bd6c14746ee3d0d92d7a2298e",
+  "leafOrmSha256": "4bdee0f5b038d9e20c5f6d742f3217c24fa388e5edeaa87e0753c89ad2d72972"
+}

@@ -1,0 +1,89 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "White Sapote",
+  "botanicalName": "Casimiroa edulis",
+  "slug": "white_sapote",
+  "family": "palmate/fine",
+  "shape": "palmate",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.75,
+    "widths": [
+      1.1656363636363636,
+      1.0503336363636364,
+      0.85,
+      0.5869963636363636,
+      0.22527818181818185
+    ],
+    "arch": 0.1,
+    "forkStart": null,
+    "forkLift": 0.93,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.461,
+    "fingers": 5,
+    "fingerWidth": 0.81,
+    "petiolule": 0.125
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#827161",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 1.0042857142857144,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.26,
+    "lichen": 0.26,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 11,
+    "radius": 0.39,
+    "bend": 0.53,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.19,
+    "spread": 0.62,
+    "lift": 0.48,
+    "twist": 0.6251,
+    "branches": 17,
+    "forks": 9,
+    "density": 1.23,
+    "leafSize": 0.24,
+    "droop": 0.25,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:palmate",
+    "bark:fine"
+  ],
+  "firstBlocker": "shape:palmate",
+  "clusters": [
+    "leaf_shape:palmate",
+    "bark_type:fine"
+  ],
+  "ready": false
+}

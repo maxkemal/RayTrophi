@@ -1,0 +1,328 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 12 (oval_wave2)",
+  "families": [
+    "oval/furrowed",
+    "oval/smooth"
+  ],
+  "excludes": [
+    "American Basswood (prior pilot)",
+    "Siberian Elm (prior pilot)",
+    "Japanese Beech (prior pilot)",
+    "American Beech (prior pilot)",
+    "Weeping Willow / Grey Willow (excluded)"
+  ],
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "species": [
+    {
+      "species": "Sawtooth Oak",
+      "slug": "sawtooth_oak",
+      "family": "oval/furrowed",
+      "margin": "serrate",
+      "width": 0.182,
+      "height": 18,
+      "deviations": [
+        "crownForm.forkStart is null (needs broadleaf fallback, not 0.0)",
+        "margin=serrate"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 20709,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 124254,
+          "leafTriangles": 82836,
+          "totalTriangles": 133012
+        },
+        "7": {
+          "leaves": 20428,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 122568,
+          "leafTriangles": 81712,
+          "totalTriangles": 131888
+        },
+        "42": {
+          "leaves": 20491,
+          "barkVertices": 34469,
+          "barkTriangles": 50016,
+          "leafVertices": 122946,
+          "leafTriangles": 81964,
+          "totalTriangles": 131980
+        }
+      }
+    },
+    {
+      "species": "Fiddle-leaf Fig",
+      "slug": "fiddle_leaf_fig",
+      "family": "oval/furrowed",
+      "margin": "wavy",
+      "width": 0.345,
+      "height": 13,
+      "deviations": [
+        "crownForm.forkStart is null (needs broadleaf fallback, not 0.0)",
+        "margin=wavy",
+        "leafDeform(curl=0,fold=0.17,twist=0,cup=0.21)"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 9343,
+          "barkVertices": 22518,
+          "barkTriangles": 34080,
+          "leafVertices": 56058,
+          "leafTriangles": 37372,
+          "totalTriangles": 71452
+        },
+        "7": {
+          "leaves": 9390,
+          "barkVertices": 22603,
+          "barkTriangles": 34240,
+          "leafVertices": 56340,
+          "leafTriangles": 37560,
+          "totalTriangles": 71800
+        },
+        "42": {
+          "leaves": 9252,
+          "barkVertices": 22518,
+          "barkTriangles": 34080,
+          "leafVertices": 55512,
+          "leafTriangles": 37008,
+          "totalTriangles": 71088
+        }
+      }
+    },
+    {
+      "species": "Balsam Poplar",
+      "slug": "balsam_poplar",
+      "family": "oval/furrowed",
+      "margin": "native",
+      "width": 0.314,
+      "height": 30,
+      "deviations": [
+        "crownForm.forkStart is null (needs broadleaf fallback, not 0.0)"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 18782,
+          "barkVertices": 36076,
+          "barkTriangles": 52256,
+          "leafVertices": 112692,
+          "leafTriangles": 75128,
+          "totalTriangles": 127384
+        },
+        "7": {
+          "leaves": 18813,
+          "barkVertices": 36076,
+          "barkTriangles": 52256,
+          "leafVertices": 112878,
+          "leafTriangles": 75252,
+          "totalTriangles": 127508
+        },
+        "42": {
+          "leaves": 18923,
+          "barkVertices": 36076,
+          "barkTriangles": 52256,
+          "leafVertices": 113538,
+          "leafTriangles": 75692,
+          "totalTriangles": 127948
+        }
+      }
+    },
+    {
+      "species": "Wych Elm",
+      "slug": "wych_elm",
+      "family": "oval/furrowed",
+      "margin": "native",
+      "width": 0.373,
+      "height": 22,
+      "deviations": [
+        "crownForm.forkStart is null (needs broadleaf fallback, not 0.0)"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 19285,
+          "barkVertices": 34094,
+          "barkTriangles": 49280,
+          "leafVertices": 115710,
+          "leafTriangles": 77140,
+          "totalTriangles": 126420
+        },
+        "7": {
+          "leaves": 19302,
+          "barkVertices": 34009,
+          "barkTriangles": 49120,
+          "leafVertices": 115812,
+          "leafTriangles": 77208,
+          "totalTriangles": 126328
+        },
+        "42": {
+          "leaves": 19284,
+          "barkVertices": 34094,
+          "barkTriangles": 49280,
+          "leafVertices": 115704,
+          "leafTriangles": 77136,
+          "totalTriangles": 126416
+        }
+      }
+    },
+    {
+      "species": "English Holly",
+      "slug": "english_holly",
+      "family": "oval/smooth",
+      "margin": "spiny",
+      "width": 0.294,
+      "height": 7.6,
+      "deviations": [
+        "crownForm.forkStart is null (needs broadleaf fallback, not 0.0)",
+        "margin=spiny",
+        "requires barkType=smooth"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 24751,
+          "barkVertices": 34321,
+          "barkTriangles": 50144,
+          "leafVertices": 148506,
+          "leafTriangles": 99004,
+          "totalTriangles": 149148
+        },
+        "7": {
+          "leaves": 24916,
+          "barkVertices": 34406,
+          "barkTriangles": 50304,
+          "leafVertices": 149496,
+          "leafTriangles": 99664,
+          "totalTriangles": 149968
+        },
+        "42": {
+          "leaves": 24785,
+          "barkVertices": 34406,
+          "barkTriangles": 50304,
+          "leafVertices": 148710,
+          "leafTriangles": 99140,
+          "totalTriangles": 149444
+        }
+      }
+    },
+    {
+      "species": "Red Alder",
+      "slug": "red_alder",
+      "family": "oval/smooth",
+      "margin": "serrate",
+      "width": 0.332,
+      "height": 23,
+      "deviations": [
+        "crownForm.forkStart is null (needs broadleaf fallback, not 0.0)",
+        "margin=serrate",
+        "requires barkType=smooth"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 17841,
+          "barkVertices": 34469,
+          "barkTriangles": 50016,
+          "leafVertices": 107046,
+          "leafTriangles": 71364,
+          "totalTriangles": 121380
+        },
+        "7": {
+          "leaves": 17875,
+          "barkVertices": 34469,
+          "barkTriangles": 50016,
+          "leafVertices": 107250,
+          "leafTriangles": 71500,
+          "totalTriangles": 121516
+        },
+        "42": {
+          "leaves": 17980,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 107880,
+          "leafTriangles": 71920,
+          "totalTriangles": 122096
+        }
+      }
+    },
+    {
+      "species": "American Hornbeam",
+      "slug": "american_hornbeam",
+      "family": "oval/smooth",
+      "margin": "native",
+      "width": 0.289,
+      "height": 9,
+      "deviations": [
+        "crownForm.forkStart is null (needs broadleaf fallback, not 0.0)",
+        "requires barkType=smooth"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 12969,
+          "barkVertices": 26186,
+          "barkTriangles": 38976,
+          "leafVertices": 77814,
+          "leafTriangles": 51876,
+          "totalTriangles": 90852
+        },
+        "7": {
+          "leaves": 13104,
+          "barkVertices": 26186,
+          "barkTriangles": 38976,
+          "leafVertices": 78624,
+          "leafTriangles": 52416,
+          "totalTriangles": 91392
+        },
+        "42": {
+          "leaves": 13028,
+          "barkVertices": 26101,
+          "barkTriangles": 38816,
+          "leafVertices": 78168,
+          "leafTriangles": 52112,
+          "totalTriangles": 90928
+        }
+      }
+    },
+    {
+      "species": "Sacred Fig",
+      "slug": "sacred_fig",
+      "family": "oval/smooth",
+      "margin": "native",
+      "width": 0.42,
+      "height": 21,
+      "deviations": [
+        "crownForm.forkStart is null (needs broadleaf fallback, not 0.0)",
+        "requires barkType=smooth",
+        "leafDeform(curl=0,fold=0,twist=0.17,cup=0.076)"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 23075,
+          "barkVertices": 35768,
+          "barkTriangles": 51552,
+          "leafVertices": 138450,
+          "leafTriangles": 92300,
+          "totalTriangles": 143852
+        },
+        "7": {
+          "leaves": 23022,
+          "barkVertices": 35768,
+          "barkTriangles": 51552,
+          "leafVertices": 138132,
+          "leafTriangles": 92088,
+          "totalTriangles": 143640
+        },
+        "42": {
+          "leaves": 23398,
+          "barkVertices": 35768,
+          "barkTriangles": 51552,
+          "leafVertices": 140388,
+          "leafTriangles": 93592,
+          "totalTriangles": 145144
+        }
+      }
+    }
+  ]
+}

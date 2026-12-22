@@ -1,0 +1,73 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "California Fan Palm",
+  "botanicalName": "Washingtonia filifera",
+  "slug": "california_fan_palm",
+  "family": "pleated/ringed",
+  "shape": "pleated",
+  "barkType": "ringed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.79,
+    "fingers": 30,
+    "split": 0.43,
+    "blade": "California Fan Palm"
+  },
+  "bark": {
+    "barkType": "ringed",
+    "bark": "#9b8669",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.27,
+    "barkScale": 1,
+    "grooveScale": 0.86,
+    "grooveDepth": 0.92,
+    "scars": 0,
+    "lichen": 0.066,
+    "weathering": 0.42,
+    "roughness": 0.74
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 15,
+    "radius": 0.427,
+    "bend": 0.12,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.55,
+    "spread": 0.185,
+    "lift": 0.42,
+    "twist": 0.21,
+    "branches": 55,
+    "forks": 5,
+    "density": 1.71,
+    "leafSize": 0.211,
+    "droop": 0.5,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:pleated",
+    "bark:ringed",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:pleated",
+  "clusters": [
+    "leaf_shape:pleated",
+    "bark_type:ringed",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

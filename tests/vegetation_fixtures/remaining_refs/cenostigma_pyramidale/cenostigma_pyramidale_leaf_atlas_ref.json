@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cenostigma pyramidale",
+  "family": "bloom/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.347,
+    "pairs": 3,
+    "pinnae": 4,
+    "terminal": false,
+    "divided": true,
+    "compound": true,
+    "bloom": 0.327
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      153.24,
+      141.3,
+      62.03,
+      98.26
+    ],
+    "minRgba": [
+      57,
+      70,
+      34,
+      0
+    ],
+    "maxRgba": [
+      255,
+      250,
+      128,
+      255
+    ],
+    "alphaCoverageGe050": 0.38533,
+    "samples": {
+      "topLeft": [
+        68,
+        83,
+        40,
+        0
+      ],
+      "center": [
+        213,
+        174,
+        67,
+        0
+      ],
+      "midRight": [
+        217,
+        177,
+        69,
+        0
+      ],
+      "bottomMid": [
+        255,
+        217,
+        111,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2ac948790eab7e3c44348d17bfd20a33c7ef805dc69887cef266deaaecd3d1f0",
+  "leafNormalSha256": "89eed98e2d9182dd0d41ab1a1ae79bc7de8d6406bdc601455ec466cd28f7e88e",
+  "leafOrmSha256": "5ff7f95ec86dfc5e275d16056c85de562490efb2c7c6189e39840464c635a85a"
+}

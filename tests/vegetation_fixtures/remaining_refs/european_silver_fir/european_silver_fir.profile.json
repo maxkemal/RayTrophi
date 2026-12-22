@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "European Silver Fir",
+  "botanicalName": "Abies alba",
+  "slug": "european_silver_fir",
+  "family": "needle/plate",
+  "shape": "needle",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 1,
+    "widths": [
+      0.95,
+      0.96,
+      0.76,
+      0.59,
+      0.26
+    ],
+    "arch": -0.09,
+    "forkStart": null,
+    "forkLift": 1.28,
+    "spire": true,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.38,
+    "pairs": 15,
+    "rise": 0.17,
+    "tuft": 1,
+    "blunt": true,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.515,
+      "size": 0.027,
+      "width": 0.0010400000000000001,
+      "aspect": 1.03,
+      "forks": 8,
+      "scale": 2.5495049504950495
+    }
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#868173",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.13,
+    "barkScale": 1.21,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.28,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 28,
+    "radius": 0.57,
+    "bend": 0.065,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.17,
+    "spread": 0.232,
+    "lift": 0.39,
+    "twist": 0.19,
+    "branches": 50,
+    "forks": 7,
+    "density": 1.05,
+    "leafSize": 0.202,
+    "droop": 0.095,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "conifer:non_spruce_needle",
+    "crown:spire"
+  ],
+  "firstBlocker": "conifer:non_spruce_needle",
+  "clusters": [
+    "conifer_non_spruce_needle",
+    "crown:spire"
+  ],
+  "ready": false
+}

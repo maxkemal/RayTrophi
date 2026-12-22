@@ -193,6 +193,8 @@ struct WaterBody {
     std::vector<WaterRiverPoint> riverPoints;
     bool riverClosed = false;
     float waterfallThresholdSlope = 0.65f;
+    float waterfallSpray = 1.0f;   // 0..2, density of the mist and splash cards
+    float riverSoundGain = 1.0f;   // 0..4, falls and rapids; 0 = silent
 
     WaterWaveSpectrumDesc waves;
     WaterMaterialDesc material;

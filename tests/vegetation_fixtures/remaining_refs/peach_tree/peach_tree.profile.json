@@ -1,0 +1,73 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Peach Tree",
+  "botanicalName": "Prunus persica",
+  "slug": "peach_tree",
+  "family": "apple/satin",
+  "shape": "apple",
+  "barkType": "satin",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.159,
+    "form": "lance",
+    "ribs": 14,
+    "teeth": 22,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "satin",
+    "bark": "#5f5651",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.19,
+    "lichen": 0.35,
+    "weathering": 0.19,
+    "roughness": 0.42
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 4.6,
+    "radius": 0.163,
+    "bend": 0.71,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.19,
+    "spread": 0.67,
+    "lift": 0.49,
+    "twist": 0.54,
+    "branches": 14,
+    "forks": 8,
+    "density": 1.18,
+    "leafSize": 0.202,
+    "droop": 0.31,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:apple",
+    "bark:satin"
+  ],
+  "firstBlocker": "shape:apple",
+  "clusters": [
+    "leaf_shape:apple",
+    "bark_type:satin"
+  ],
+  "ready": false
+}

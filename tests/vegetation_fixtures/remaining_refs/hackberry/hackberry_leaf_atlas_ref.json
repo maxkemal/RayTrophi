@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Hackberry",
+  "family": "oval/cork",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.267,
+    "form": "hackberry",
+    "ribs": 7,
+    "teeth": 21,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      115.97,
+      142.65,
+      65.71,
+      122.66
+    ],
+    "minRgba": [
+      66,
+      88,
+      40,
+      0
+    ],
+    "maxRgba": [
+      220,
+      251,
+      118,
+      255
+    ],
+    "alphaCoverageGe050": 0.48101,
+    "samples": {
+      "topLeft": [
+        81,
+        107,
+        49,
+        0
+      ],
+      "center": [
+        103,
+        128,
+        59,
+        0
+      ],
+      "midRight": [
+        134,
+        163,
+        75,
+        0
+      ],
+      "bottomMid": [
+        159,
+        186,
+        86,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0c8217a03db069b778dfe90fe9c0eb6fb8a539c54e0bc8d15d790ba5e8674df0",
+  "leafNormalSha256": "d72178e03adb2a30b357b42b9dfffb0283ca6d11e39432acd74a24bb05eaa6e9",
+  "leafOrmSha256": "1e9d989b77ce3c071f63430aaf581f1b3843a0b40ff4af3293921d18a1cf3e1e"
+}

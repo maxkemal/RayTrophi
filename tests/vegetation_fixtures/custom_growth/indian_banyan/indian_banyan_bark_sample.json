@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Indian Banyan",
+  "family": "oval/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": "smooth",
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      136.77,
+      132.74,
+      121.95,
+      255
+    ],
+    "minRgba": [
+      41,
+      38,
+      33,
+      255
+    ],
+    "maxRgba": [
+      225,
+      212,
+      207,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        145,
+        152,
+        149,
+        255
+      ],
+      "center": [
+        121,
+        114,
+        102,
+        255
+      ],
+      "midRight": [
+        134,
+        125,
+        111,
+        255
+      ],
+      "bottomMid": [
+        131,
+        129,
+        119,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128.01,
+      252.86,
+      255
+    ],
+    "minRgba": [
+      5,
+      9,
+      157,
+      255
+    ],
+    "maxRgba": [
+      250,
+      248,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        149,
+        149,
+        252,
+        255
+      ],
+      "center": [
+        117,
+        133,
+        254,
+        255
+      ],
+      "midRight": [
+        124,
+        115,
+        254,
+        255
+      ],
+      "bottomMid": [
+        137,
+        128,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      245.45,
+      168.5,
+      0,
+      128.16
+    ],
+    "minRgba": [
+      84,
+      112,
+      0,
+      45
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      199
+    ],
+    "alphaCoverageGe050": 0.53158,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        134
+      ],
+      "center": [
+        250,
+        178,
+        0,
+        127
+      ],
+      "midRight": [
+        249,
+        165,
+        0,
+        133
+      ],
+      "bottomMid": [
+        246,
+        170,
+        0,
+        124
+      ]
+    }
+  },
+  "barkAlbedoSha256": "480150614fc7ded3a9ab464ff5da2e311d6e3123f9c4b86aaabaa6f69fe55ac5",
+  "barkNormalSha256": "27a4536f7c9328fca824f96076f6303be592b99de548b1d8e5218c699aad1db0",
+  "barkOrmSha256": "c3aa3cdced382b2b59b8de1737cf6aafc2da66dfeaf06b887effcc701b6b19c9"
+}

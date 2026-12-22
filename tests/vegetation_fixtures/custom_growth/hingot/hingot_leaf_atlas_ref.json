@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Hingot",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.54,
+    "pairs": 1,
+    "pinnae": 0,
+    "terminal": false,
+    "bifoliate": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      100.65,
+      116.02,
+      59.62,
+      97.79
+    ],
+    "minRgba": [
+      61,
+      75,
+      39,
+      0
+    ],
+    "maxRgba": [
+      155,
+      170,
+      87,
+      255
+    ],
+    "alphaCoverageGe050": 0.3835,
+    "samples": {
+      "topLeft": [
+        74,
+        91,
+        47,
+        0
+      ],
+      "center": [
+        90,
+        106,
+        54,
+        0
+      ],
+      "midRight": [
+        90,
+        106,
+        54,
+        0
+      ],
+      "bottomMid": [
+        133,
+        148,
+        76,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "765b74debd0974cf3ba3ceb713c1eaa55214701bfe1ca363af77919abaf17011",
+  "leafNormalSha256": "ce5a485b14085261e4744e5997854f4ba02463c2fbd2972e3ae1ec322765374e",
+  "leafOrmSha256": "e8cd1209504b7de6562f75f616b74609440d8b8c48931128155222eaefd92451"
+}

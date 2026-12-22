@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Almond Willow",
+  "botanicalName": "Salix triandra",
+  "slug": "almond_willow",
+  "family": "lance/mottled",
+  "shape": "lance",
+  "barkType": "mottled",
+  "margin": "serrate",
+  "organ": "native",
+  "arrangement": "alternate",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.689,
+    "widths": [
+      0.863,
+      1,
+      0.967,
+      0.691,
+      0.345
+    ],
+    "arch": 0.253,
+    "forkStart": null,
+    "forkLift": 0.762,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0.456,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.133,
+    "form": "oblong",
+    "ribs": 14,
+    "teeth": 32,
+    "bend": 0.065,
+    "petiole": 0.098,
+    "acuminate": 0.289
+  },
+  "bark": {
+    "barkType": "mottled",
+    "bark": "#96613c",
+    "youngBark": "#827039",
+    "barkTransition": 1,
+    "ridges": 1.038,
+    "barkScale": 0.81,
+    "grooveScale": 1,
+    "grooveDepth": 0.53,
+    "scars": 0.24,
+    "lichen": 0.14,
+    "weathering": 0.3,
+    "roughness": 0.66
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 4.65,
+    "radius": 0.14,
+    "bend": 0.436,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.092,
+    "spread": 0.527,
+    "lift": 0.58,
+    "twist": 0.56,
+    "branches": 17,
+    "forks": 7,
+    "density": 1.477,
+    "leafSize": 0.274,
+    "droop": 0.535,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:mottled"
+  ],
+  "firstBlocker": "bark:mottled",
+  "clusters": [
+    "bark_type:mottled"
+  ],
+  "ready": false
+}

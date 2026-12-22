@@ -1,0 +1,44 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "African Tulip Tree",
+  "seed": 1,
+  "arrangement": "opposite",
+  "streamCount": 7,
+  "streams": [
+    {
+      "seed": 1,
+      "draws": 18776
+    },
+    {
+      "seed": 894,
+      "draws": 167034
+    },
+    {
+      "seed": 14,
+      "draws": 65536
+    },
+    {
+      "seed": 1327217884,
+      "draws": 54
+    },
+    {
+      "seed": 572199062,
+      "draws": 3
+    },
+    {
+      "seed": 46356912,
+      "draws": 0
+    },
+    {
+      "seed": 4128,
+      "draws": 20549
+    }
+  ],
+  "limbCount": 1162,
+  "limbsByLevel": {
+    "0": 1,
+    "1": 27,
+    "2": 162,
+    "terminal": 972
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Golden Wattle",
+  "family": "wattle/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.12,
+    "form": "obovate",
+    "ribs": 19,
+    "teeth": 0,
+    "bend": 0.244,
+    "petiole": 0.066,
+    "blade": "Golden Wattle"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      140.24,
+      130.39,
+      22.08,
+      99.35
+    ],
+    "minRgba": [
+      37,
+      60,
+      7,
+      0
+    ],
+    "maxRgba": [
+      255,
+      230,
+      50,
+      255
+    ],
+    "alphaCoverageGe050": 0.38962,
+    "samples": {
+      "topLeft": [
+        45,
+        72,
+        32,
+        0
+      ],
+      "center": [
+        215,
+        168,
+        8,
+        0
+      ],
+      "midRight": [
+        215,
+        168,
+        8,
+        0
+      ],
+      "bottomMid": [
+        255,
+        200,
+        10,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7474ad37f60b8b0d735fcbc9ac68f7a871b2a4b9bf12e258d21b8cb7e4c6090b",
+  "leafNormalSha256": "af5d1adc36c8d29f48f1e18dc75e5cdc5149d2d9f597c07367ea2525c8758707",
+  "leafOrmSha256": "90c17cca27e4c03b2100aefe31d5d73b5a13622705738b847e98726ed5d64435"
+}

@@ -6,6 +6,9 @@
 #include "imgui_internal.h"
 #include "HittableInstance.h"
 #include "MeshEditToolDock.h"
+#include "UI/MeshBooleanUI.h"
+#include "UI/GrainGeneratorUI.h"
+#include "UI/ModelLibraryUI.h"
 
 #include "MeshModifiers.h"
 #include "PerfProfile.h"
@@ -2413,6 +2416,9 @@ void SceneUI::drawModifiersPanel(UIContext& ctx) {
         UIWidgets::EndSection();
     }
 
+    ModelLibraryUI::drawLibrary(ctx);
+    ModelLibraryUI::drawSettings(ctx);
+    GrainGeneratorUI::drawPanel(ctx);
     UIWidgets::Divider();
 
     // Spline sources are not Triangle meshes and must not enter the mesh
@@ -2427,7 +2433,7 @@ void SceneUI::drawModifiersPanel(UIContext& ctx) {
         return;
     }
 
-    if (UIWidgets::BeginSection("Modeling", ImVec4(0.8f, 0.4f, 0.9f, 1.0f))) {
+    if (UIWidgets::BeginSection("Edit Mesh", ImVec4(0.8f, 0.4f, 0.9f, 1.0f))) {
         bool hasSelection = (ctx.selection.selected.type == SelectableType::Object &&
                              ctx.selection.selected.object != nullptr);
         const bool editSessionActive =
@@ -3090,6 +3096,13 @@ void SceneUI::drawModifiersPanel(UIContext& ctx) {
         }
 
         UIWidgets::EndSection();
+    }
+
+    // Last on purpose: it may replace the selected mesh, and nothing below still uses it.
+    if (mesh_workspace_mode == SceneUI::MeshWorkspaceMode::Edit &&
+        ctx.selection.selected.type == SelectableType::Object && ctx.selection.selected.object) {
+        UIWidgets::Divider();
+        MeshEditUI::drawMeshBoolean(ctx, ctx.selection.selected.object->getNodeName());
     }
     UIWidgets::PopControlSurfaceStyle();
 }

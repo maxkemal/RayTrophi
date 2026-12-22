@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Baron’s Rosewood",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.211,
+    "pairs": 9,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.38,
+    "stagger": 0.29,
+    "rise": 0.066,
+    "terminalWidth": 0.163
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      79.3,
+      102.74,
+      47.77,
+      79.83
+    ],
+    "minRgba": [
+      39,
+      60,
+      31,
+      0
+    ],
+    "maxRgba": [
+      165,
+      191,
+      81,
+      255
+    ],
+    "alphaCoverageGe050": 0.31306,
+    "samples": {
+      "topLeft": [
+        51,
+        75,
+        38,
+        0
+      ],
+      "center": [
+        70,
+        93,
+        44,
+        0
+      ],
+      "midRight": [
+        68,
+        91,
+        43,
+        0
+      ],
+      "bottomMid": [
+        117,
+        139,
+        60,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "e6c6648ab3501b248936a60f5a6dcd49ff4216b0abed584e42c668bacb012c38",
+  "leafNormalSha256": "26af7ff2d72cbe5a56a4e513ff25e24b2a25e9fa6d0c4f243de7c5fd11f80455",
+  "leafOrmSha256": "a6bef1b373a9dd12239be2e398a9b3f054e72e888dabc2cc083e4255f1c7ef9c"
+}

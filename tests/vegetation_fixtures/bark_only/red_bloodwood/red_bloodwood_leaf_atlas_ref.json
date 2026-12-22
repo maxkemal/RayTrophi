@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Red Bloodwood",
+  "family": "lance/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.155,
+    "form": "lance",
+    "ribs": 19,
+    "teeth": 0,
+    "bend": 0.15,
+    "adultLength": 0.14,
+    "blade": "Red Bloodwood",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      87.18,
+      115.43,
+      66.17,
+      112.04
+    ],
+    "minRgba": [
+      33,
+      50,
+      30,
+      0
+    ],
+    "maxRgba": [
+      199,
+      234,
+      126,
+      255
+    ],
+    "alphaCoverageGe050": 0.43935,
+    "samples": {
+      "topLeft": [
+        58,
+        86,
+        51,
+        0
+      ],
+      "center": [
+        77,
+        105,
+        61,
+        0
+      ],
+      "midRight": [
+        128,
+        160,
+        90,
+        0
+      ],
+      "bottomMid": [
+        126,
+        155,
+        86,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "6b5047b8eb0cb223cd6689f97fecddfe312cc3630df2f5f401be4cab29b0eb20",
+  "leafNormalSha256": "7a8ed90623108ddbac5bac622f78e9b7790b934665e1b001cc96efb7453eac58",
+  "leafOrmSha256": "41eb0fef91005de657894f022dd7f25830a6530fbc2c1a2fa633f3f09b3493d9"
+}

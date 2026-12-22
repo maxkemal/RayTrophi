@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Cedar",
+  "family": "scale/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.266,
+    "scales": true,
+    "rows": 12,
+    "rise": 0.52,
+    "branchlet": {
+      "layout": "awl",
+      "length": 0.64,
+      "size": 0.014,
+      "width": 0.00155,
+      "aspect": 1.13,
+      "forks": 16,
+      "scale": 3.0046948356807515
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      38.98,
+      73.71,
+      49.95,
+      46.83
+    ],
+    "minRgba": [
+      21,
+      42,
+      29,
+      0
+    ],
+    "maxRgba": [
+      115,
+      140,
+      83,
+      255
+    ],
+    "alphaCoverageGe050": 0.18366,
+    "samples": {
+      "topLeft": [
+        36,
+        71,
+        49,
+        0
+      ],
+      "center": [
+        36,
+        71,
+        49,
+        0
+      ],
+      "midRight": [
+        36,
+        71,
+        49,
+        0
+      ],
+      "bottomMid": [
+        36,
+        71,
+        49,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "4658d1ff85f6121ebbb6cea714eb163fe3d3ce4d92349b1e602b234f0dbc238b",
+  "leafNormalSha256": "5d6935bc47b696d9f1eb5699a88b9f92845dc459a4698504ea29c4f9ef5c54db",
+  "leafOrmSha256": "47b1986f80c6a5bdc89282c2b4769e3556d716e26d16226d8b47b4bc8dc73a39"
+}

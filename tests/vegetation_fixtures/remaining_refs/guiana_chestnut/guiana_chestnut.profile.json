@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Guiana Chestnut",
+  "botanicalName": "Pachira aquatica",
+  "slug": "guiana_chestnut",
+  "family": "brush/smooth",
+  "shape": "brush",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.799,
+    "widths": [
+      0.748,
+      0.979,
+      1,
+      0.835,
+      0.367
+    ],
+    "arch": 0.039,
+    "forkStart": null,
+    "forkLift": 0.928,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.474,
+    "fingers": 6,
+    "fingerWidth": 0.89,
+    "petiolule": 0.12,
+    "bloom": 0.36
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#838370",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.489,
+    "barkScale": 0.869,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.244,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9.74,
+    "radius": 0.365,
+    "bend": 0.254,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.208,
+    "spread": 0.443,
+    "lift": 0.614,
+    "twist": 0.67,
+    "branches": 19,
+    "forks": 6,
+    "density": 1.17,
+    "leafSize": 0.345,
+    "droop": 0.221,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:brush"
+  ],
+  "firstBlocker": "shape:brush",
+  "clusters": [
+    "leaf_shape:brush"
+  ],
+  "ready": false
+}

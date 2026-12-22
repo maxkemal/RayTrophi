@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Silk Floss Tree",
+  "family": "floss/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.58,
+    "fingers": 5,
+    "petiole": 0.119,
+    "fingerWidth": 0.82,
+    "petiolule": 0.058,
+    "blade": "Silk Floss Tree"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      143.89,
+      103.31,
+      94.16,
+      79.67
+    ],
+    "minRgba": [
+      43,
+      76,
+      24,
+      0
+    ],
+    "maxRgba": [
+      255,
+      144,
+      206,
+      255
+    ],
+    "alphaCoverageGe050": 0.31242,
+    "samples": {
+      "topLeft": [
+        52,
+        91,
+        29,
+        0
+      ],
+      "center": [
+        212,
+        98,
+        144,
+        0
+      ],
+      "midRight": [
+        219,
+        101,
+        148,
+        0
+      ],
+      "bottomMid": [
+        255,
+        117,
+        174,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "170536b3b96d001ea7ffbc078470af0969bfff38a0eccde1fed93845e945fcd2",
+  "leafNormalSha256": "3db4fcbe16134ee32cbbf6b40c8694356aad9c104b10455a687557c78492912f",
+  "leafOrmSha256": "b61e975cddc3c654aa535b985982ec987647db9990780d5b7269f720647933af"
+}

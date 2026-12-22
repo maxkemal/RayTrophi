@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pacara Earpod Tree",
+  "botanicalName": "Enterolobium contortisiliquum",
+  "slug": "pacara_earpod_tree",
+  "family": "compound/furrowed",
+  "shape": "compound",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.736,
+    "widths": [
+      0.963,
+      1,
+      0.928,
+      0.786,
+      0.483
+    ],
+    "arch": 0.096,
+    "forkStart": null,
+    "forkLift": 0.64,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": true,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.438,
+    "pairs": 7,
+    "pinnae": 8,
+    "terminal": false,
+    "divided": true
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#988f83",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.964,
+    "barkScale": 1.54,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.303,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 17.83,
+    "radius": 0.719,
+    "bend": 0.454,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.244,
+    "spread": 0.726,
+    "lift": 0.364,
+    "twist": 0.729,
+    "branches": 25,
+    "forks": 8,
+    "density": 1.187,
+    "leafSize": 0.247,
+    "droop": 0.142,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "compound:bipinnate(pinnae=8)",
+    "crown:buttress"
+  ],
+  "firstBlocker": "compound:bipinnate(pinnae=8)",
+  "clusters": [
+    "compound_bipinnate_divided",
+    "crown:buttress"
+  ],
+  "ready": false
+}

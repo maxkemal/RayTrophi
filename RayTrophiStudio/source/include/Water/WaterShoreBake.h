@@ -17,7 +17,7 @@
 // Dynamic and kinematic rigid bodies, trigger volumes, NPCs and hidden objects
 // are skipped: they move, their foam is wakes (W4b), not shore.
 // The node heights are handed to buildShoreFieldFromHeightmap (depth, chamfer
-// SDF, shore normal, wetness) and published on WaterInteractionQueue.
+// SDF, shore normal) and published on WaterInteractionQueue.
 
 #include <cstdint>
 #include <string>

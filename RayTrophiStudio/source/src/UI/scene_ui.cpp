@@ -20,6 +20,7 @@
 
 #include "scene_ui.h"
 #include "UI/ColorControls.h"
+#include "UI/ModelLibraryUI.h"
 #include "UI/PropertyLayout.h"
 #include "UI/GizmoOcclusion.h"
 #include "PerfProfile.h"
@@ -3790,6 +3791,10 @@ void SceneUI::draw(UIContext& ctx)
     float vp_height = ImGui::GetIO().DisplaySize.y;
     drawStatusAndBottom(ctx, vp_width, vp_height, left_offset);
 
+    // After the panels, so a scrub or Play/Stop click lands in the same frame;
+    // before processAnimations and the simulation clock, which read the playhead.
+    timeline.updatePlayback(ctx);
+
     bool gizmo_hit = drawOverlays(ctx);
     GameToolsUI::drawViewportDebug(ctx);
     GameToolsUI::drawPlaytestHud(docking_enabled ? dockspace_id : 0, left_offset,
@@ -5578,6 +5583,16 @@ bool SceneUI::drawOverlays(UIContext& ctx)
             return static_cast<SceneUI*>(owner)->raycastViewportPlacement(context, mouse, hit, normal);
         });
 
+    ModelLibraryUI::drop(ctx, docking_enabled ? dockspace_id : 0,
+        showSidePanel ? side_panel_width : 0.f, getMainMenuReservedHeight(),
+        right_dock_inset, 24.f + bottom_panel_height, this,
+        [](void* owner, UIContext& context, const ImVec2& mouse, Vec3& hit, Vec3& normal) {
+            return static_cast<SceneUI*>(owner)->raycastViewportPlacement(context, mouse, hit, normal);
+        },
+        [](void* owner, UIContext& context, const std::string& name, const Vec3& hit, const Vec3& lo, const Vec3& hi) {
+            static_cast<SceneUI*>(owner)->drawAssetDragGhost(context, name, hit, lo, hi);
+        });
+
     // Asset Browser -> Viewport drag & drop target
     // Keep this path fully dormant unless the asset browser is actually visible.
     if (show_asset_browser && ImGui::IsDragDropActive()) {
@@ -5766,11 +5781,9 @@ void SceneUI::drawAuxWindows(UIContext& ctx)
     }
     
     if (GrainGeneratorUI::consumeOpenRequest()) {
-        show_procedural_generator = true;
-        procedural_generator_type = 4;
-    }
-    if (show_procedural_generator) {
-        drawProceduralGeneratorWindow(ctx);
+        show_modifiers_tab = true;
+        tab_to_focus = "Modeling";
+        focus_properties_panel_next_frame = true;
     }
 }
 

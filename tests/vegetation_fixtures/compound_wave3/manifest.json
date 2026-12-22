@@ -1,0 +1,262 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 15 (compound_wave3)",
+  "families": [
+    "compound/plate",
+    "compound/furrowed"
+  ],
+  "excludesPrior": [
+    "Carob",
+    "Neem",
+    "Chinese Pistache",
+    "African Blackwood",
+    "Mopane",
+    "Sweet Thorn",
+    "Indian Rosewood",
+    "Wild Plum"
+  ],
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "upstreamRefs": {
+    "compoundDefaults": "ptt/src/foliage.js:394-397 (pairs ??= 6, terminal ??= true)",
+    "broadleafSpray": "ptt/src/foliage.js:428-515",
+    "atlasDispatch": "ptt/src/maps.js:874-882 (shape === compound -> leaflet())",
+    "defaultCardWidth": "ptt/src/grow.js:1105 (compound: 0.41)",
+    "forkStartBeginTable": "ptt/src/grow.js:2305-2325 (0.61 emergent, 0.5 umbrella/willow/baobab/poinciana/blackPine, 0.35 oak/gum/olive/banyan, 0.17 default)"
+  },
+  "species": [
+    {
+      "species": "Honey Locust",
+      "slug": "honey_locust",
+      "family": "compound/plate",
+      "pairs": 12,
+      "terminal": false,
+      "width": 0.242,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "terminal=false (even-pinnate)"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 18242,
+          "barkVertices": 32420,
+          "barkTriangles": 47008,
+          "leafVertices": 109452,
+          "leafTriangles": 72968,
+          "totalTriangles": 119976
+        },
+        "7": {
+          "leaves": 18328,
+          "barkVertices": 32420,
+          "barkTriangles": 47008,
+          "leafVertices": 109968,
+          "leafTriangles": 73312,
+          "totalTriangles": 120320
+        },
+        "42": {
+          "leaves": 18095,
+          "barkVertices": 32420,
+          "barkTriangles": 47008,
+          "leafVertices": 108570,
+          "leafTriangles": 72380,
+          "totalTriangles": 119388
+        }
+      }
+    },
+    {
+      "species": "Magonia pubescens",
+      "slug": "magonia_pubescens",
+      "family": "compound/plate",
+      "pairs": 5,
+      "terminal": false,
+      "width": 0.328,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "terminal=false (even-pinnate)"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 12375,
+          "barkVertices": 27475,
+          "barkTriangles": 41024,
+          "leafVertices": 74250,
+          "leafTriangles": 49500,
+          "totalTriangles": 90524
+        },
+        "7": {
+          "leaves": 12333,
+          "barkVertices": 27560,
+          "barkTriangles": 41184,
+          "leafVertices": 73998,
+          "leafTriangles": 49332,
+          "totalTriangles": 90516
+        },
+        "42": {
+          "leaves": 12363,
+          "barkVertices": 27560,
+          "barkTriangles": 41184,
+          "leafVertices": 74178,
+          "leafTriangles": 49452,
+          "totalTriangles": 90636
+        }
+      }
+    },
+    {
+      "species": "Crabwood",
+      "slug": "crabwood",
+      "family": "compound/plate",
+      "pairs": 4,
+      "terminal": false,
+      "width": 0.31,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "terminal=false (even-pinnate)",
+        "slender=0.334"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 22771,
+          "barkVertices": 39801,
+          "barkTriangles": 57696,
+          "leafVertices": 136626,
+          "leafTriangles": 91084,
+          "totalTriangles": 148780
+        },
+        "7": {
+          "leaves": 22726,
+          "barkVertices": 39801,
+          "barkTriangles": 57696,
+          "leafVertices": 136356,
+          "leafTriangles": 90904,
+          "totalTriangles": 148600
+        },
+        "42": {
+          "leaves": 22518,
+          "barkVertices": 39801,
+          "barkTriangles": 57696,
+          "leafVertices": 135108,
+          "leafTriangles": 90072,
+          "totalTriangles": 147768
+        }
+      }
+    },
+    {
+      "species": "Tamarind",
+      "slug": "tamarind",
+      "family": "compound/furrowed",
+      "pairs": 14,
+      "terminal": false,
+      "width": 0.253,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "terminal=false (even-pinnate)"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 21457,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 128742,
+          "leafTriangles": 85828,
+          "totalTriangles": 136004
+        },
+        "7": {
+          "leaves": 21443,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 128658,
+          "leafTriangles": 85772,
+          "totalTriangles": 135948
+        },
+        "42": {
+          "leaves": 21396,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 128376,
+          "leafTriangles": 85584,
+          "totalTriangles": 135760
+        }
+      }
+    },
+    {
+      "species": "Schinopsis brasiliensis",
+      "slug": "schinopsis_brasiliensis",
+      "family": "compound/furrowed",
+      "pairs": 8,
+      "terminal": true,
+      "width": 0.253,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 18629,
+          "barkVertices": 35776,
+          "barkTriangles": 52192,
+          "leafVertices": 111774,
+          "leafTriangles": 74516,
+          "totalTriangles": 126708
+        },
+        "7": {
+          "leaves": 18612,
+          "barkVertices": 35691,
+          "barkTriangles": 52032,
+          "leafVertices": 111672,
+          "leafTriangles": 74448,
+          "totalTriangles": 126480
+        },
+        "42": {
+          "leaves": 18660,
+          "barkVertices": 35776,
+          "barkTriangles": 52192,
+          "leafVertices": 111960,
+          "leafTriangles": 74640,
+          "totalTriangles": 126832
+        }
+      }
+    },
+    {
+      "species": "Mockernut Hickory",
+      "slug": "mockernut_hickory",
+      "family": "compound/furrowed",
+      "pairs": 3,
+      "terminal": true,
+      "width": 0.439,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "slender=0.282",
+        "tooth=0.094",
+        "terminalWidth=0.218"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 18545,
+          "barkVertices": 31425,
+          "barkTriangles": 45856,
+          "leafVertices": 111270,
+          "leafTriangles": 74180,
+          "totalTriangles": 120036
+        },
+        "7": {
+          "leaves": 18240,
+          "barkVertices": 31510,
+          "barkTriangles": 46016,
+          "leafVertices": 109440,
+          "leafTriangles": 72960,
+          "totalTriangles": 118976
+        },
+        "42": {
+          "leaves": 18319,
+          "barkVertices": 31425,
+          "barkTriangles": 45856,
+          "leafVertices": 109914,
+          "leafTriangles": 73276,
+          "totalTriangles": 119132
+        }
+      }
+    }
+  ]
+}

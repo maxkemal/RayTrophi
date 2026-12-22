@@ -6,8 +6,8 @@
 namespace Water {
 
 // Baked terrain-to-water shoreline field (platform-independent).
-// Drives directional wave refraction, shoaling/breaking waves, swash runup,
-// and automatic shoreline wetness without per-pixel RT probes.
+// Drives shoaling/breaking waves, swash run-up and the wet sand behind it
+// (water_shore_field.glsl; the wetness is evaluated from the surf, not stored).
 struct ShoreFieldDesc {
     uint32_t width = 0;
     uint32_t height = 0;
@@ -16,8 +16,6 @@ struct ShoreFieldDesc {
     float worldSizeX = 100.0f;
     float worldSizeZ = 100.0f;
     float waterElevation = 0.0f;
-    float waveRunupMeters = 0.35f;
-    float wetBandHeightMeters = 0.55f;
     float maxDistanceMeters = 40.0f;
 };
 
@@ -26,7 +24,6 @@ struct ShoreFieldSample {
     float signedDistance = 0.0f; // < 0 in water, > 0 on land (meters)
     float shoreNormalX = 0.0f;   // points toward deeper water
     float shoreNormalZ = 0.0f;
-    float wetness = 0.0f;        // 0 = dry, 1 = saturated
 };
 
 struct ShoreFieldData {
@@ -35,7 +32,6 @@ struct ShoreFieldData {
     std::vector<float> signedDistance;
     std::vector<float> shoreNormalX;
     std::vector<float> shoreNormalZ;
-    std::vector<float> wetness;
 
     // Interleaved RGBA32F (r=depth, g=signedDistance, b=normalX, a=normalZ)
     // ready for direct GPU upload into Depth/ShoreSDF textures.
@@ -46,7 +42,7 @@ struct ShoreFieldData {
 };
 
 // Computes exact depth, chamfer-approximated Euclidean Shore SDF,
-// shore normal vectors, and shoreline wetness from a row-major terrain heightmap.
+// and shore normal vectors from a row-major terrain heightmap.
 ShoreFieldData buildShoreFieldFromHeightmap(const float* terrainHeights,
                                             const ShoreFieldDesc& desc);
 

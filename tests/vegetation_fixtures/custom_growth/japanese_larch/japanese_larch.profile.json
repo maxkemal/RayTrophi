@@ -1,0 +1,100 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Larch",
+  "botanicalName": "Larix kaempferi",
+  "slug": "japanese_larch",
+  "family": "needle/scaly",
+  "shape": "needle",
+  "barkType": "scaly",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "scaly",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 1,
+    "widths": [
+      0.96,
+      0.84,
+      0.61,
+      0.35,
+      0.055
+    ],
+    "arch": -0.15,
+    "forkStart": null,
+    "forkLift": 1.38,
+    "spire": true,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.4,
+    "pairs": 6,
+    "rise": 0.21,
+    "tuft": 5,
+    "branchlet": {
+      "layout": "larch",
+      "length": 0.64,
+      "size": 0.034,
+      "width": 0.00075,
+      "aspect": 0.98,
+      "forks": 8,
+      "scale": 3.497267759562842
+    }
+  },
+  "bark": {
+    "barkType": "scaly",
+    "bark": "#805141",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.32,
+    "barkScale": 0.84,
+    "grooveScale": 1,
+    "grooveDepth": 0.84,
+    "scars": 0.28,
+    "lichen": 0.14,
+    "weathering": 0.43,
+    "roughness": 0.83
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 26,
+    "radius": 0.42,
+    "bend": 0.1,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.17,
+    "spread": 0.239,
+    "lift": 0.36,
+    "twist": 0.23,
+    "branches": 51,
+    "forks": 7,
+    "density": 1.08,
+    "leafSize": 0.183,
+    "droop": 0.14,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "conifer:non_spruce_needle",
+    "crown:spire",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "conifer:non_spruce_needle",
+  "clusters": [
+    "conifer_non_spruce_needle",
+    "crown:spire",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

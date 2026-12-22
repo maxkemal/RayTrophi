@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Australian Boab",
+  "family": "palmate/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      137.29,
+      124.44,
+      113.24,
+      255
+    ],
+    "minRgba": [
+      45,
+      41,
+      20,
+      255
+    ],
+    "maxRgba": [
+      224,
+      226,
+      189,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        146,
+        134,
+        126,
+        255
+      ],
+      "center": [
+        136,
+        121,
+        110,
+        255
+      ],
+      "midRight": [
+        118,
+        104,
+        94,
+        255
+      ],
+      "bottomMid": [
+        139,
+        126,
+        117,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      253.97,
+      255
+    ],
+    "minRgba": [
+      22,
+      24,
+      176,
+      255
+    ],
+    "maxRgba": [
+      231,
+      232,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        139,
+        139,
+        254,
+        255
+      ],
+      "center": [
+        122,
+        130,
+        255,
+        255
+      ],
+      "midRight": [
+        124,
+        124,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        136,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      248.63,
+      166.95,
+      0,
+      131.81
+    ],
+    "minRgba": [
+      108,
+      95,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      204
+    ],
+    "alphaCoverageGe050": 0.68103,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        133
+      ],
+      "center": [
+        254,
+        178,
+        0,
+        132
+      ],
+      "midRight": [
+        250,
+        165,
+        0,
+        126
+      ],
+      "bottomMid": [
+        250,
+        171,
+        0,
+        137
+      ]
+    }
+  },
+  "barkAlbedoSha256": "d5c799e0c7b0e493370dc656bd1d807dfa6eb320b8dc9b1147d9cacde892c9d8",
+  "barkNormalSha256": "ba1fbdc69123407c8ec12975d86e1cf28f6279440ccd6b3b1ac9782cbb012ebb",
+  "barkOrmSha256": "627ed4ca75a3bf5dc0d54bf1d278eb58783a7dd3877f4001e802c6b8905ebad9"
+}

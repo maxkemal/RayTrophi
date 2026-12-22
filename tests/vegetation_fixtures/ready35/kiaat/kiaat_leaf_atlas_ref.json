@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Kiaat",
+  "family": "compound/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.324,
+    "pairs": 6,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.334,
+    "stagger": 0.221
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      108.93,
+      137.19,
+      63.89,
+      75.96
+    ],
+    "minRgba": [
+      57,
+      82,
+      38,
+      0
+    ],
+    "maxRgba": [
+      216,
+      250,
+      117,
+      255
+    ],
+    "alphaCoverageGe050": 0.2979,
+    "samples": {
+      "topLeft": [
+        73,
+        102,
+        47,
+        0
+      ],
+      "center": [
+        97,
+        124,
+        58,
+        0
+      ],
+      "midRight": [
+        95,
+        122,
+        57,
+        0
+      ],
+      "bottomMid": [
+        155,
+        183,
+        86,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0553575583b18268e68a9dbf37596568a4b0f8c6dfc9654815ef804ae4200dae",
+  "leafNormalSha256": "1beaf0cfe95a3a006a31d886af2cdb1af8b5e02fe0afcea357c8eac2177deb89",
+  "leafOrmSha256": "ac22f713a4a09d4aadc1cb073945c68cedc66230df466d714e268e69defe0969"
+}

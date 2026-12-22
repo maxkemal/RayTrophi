@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Dove Tree",
+  "family": "oval/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.404,
+    "form": "cordate",
+    "ribs": 11,
+    "teeth": 24,
+    "bend": 0,
+    "pointedHeart": true,
+    "petiole": 0.143
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      161.2,
+      171.27,
+      129.08,
+      106.05
+    ],
+    "minRgba": [
+      52,
+      76,
+      38,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.4159,
+    "samples": {
+      "topLeft": [
+        66,
+        95,
+        47,
+        0
+      ],
+      "center": [
+        215,
+        207,
+        187,
+        0
+      ],
+      "midRight": [
+        219,
+        211,
+        191,
+        0
+      ],
+      "bottomMid": [
+        255,
+        246,
+        223,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "9d9af8b93fb84c8b6438eaba58f2f486e3c03cc5199270a654dcabcda3485feb",
+  "leafNormalSha256": "07be056a05d21f0f8a29f891985e2dc07987125f4d0a770a4d1e9e83535ab8ac",
+  "leafOrmSha256": "846e4255909d3226da3d36aea213fc3dddf7a0f7221a20861b325675ba6e9f9d"
+}

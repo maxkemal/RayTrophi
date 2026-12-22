@@ -8,6 +8,7 @@ layout(location = 1) in vec2 inWaveUV;
 layout(location = 2) in float inWaveHeight;
 layout(location = 3) in float inCrestFoam;
 layout(location = 4) flat in float inCameraBelowSurface;
+layout(location = 5) in vec3 inPrevWorldPos;
 
 // 3-layer REPEAT Texture2DArray: 0 = 16m detail, 1 = 64m mid, 2 = 256m swell.
 layout(set = 0, binding = 0) uniform sampler2DArray uAnimatedWaves;
@@ -32,6 +33,8 @@ layout(std140, set = 0, binding = 4) uniform SlwParams {
     vec4 shoreRegion;        // W4a: originX, originZ, 1/sizeX, 1/sizeZ of the shore field
     vec4 shoreMeta;          // x = field bound for this body, y = its water elevation, z = SDF range (m)
     vec4 shoreWave;          // W4a surf: x = Hb (m), y = T (s), z = run-up R (m), w = water time / T
+    vec4 dynMeta;            // W4b: x = dynamic waves live (0/1), y = rain ring intensity 0..1
+#include "water_frame_block.glsl"
 } pc;
 
 // Prefiltered sky environment RayFusion's surfaces read (W2a).
@@ -41,6 +44,15 @@ layout(set = 0, binding = 5) uniform sampler2D uSkyEnv;
 // Baked shore field (W4a): shore and obstacle foam, world-locked.
 layout(set = 0, binding = 6) uniform sampler2D uShoreField;
 #include "water_shore_field.glsl"
+
+// W4b dynamic waves (wakes, footsteps, impacts) and rain rings.
+layout(set = 0, binding = 7) uniform sampler2D uDynamicWaves;
+#include "water_dynamic.glsl"
+
+// W2b: the scene's sun cascade atlas and the cloud shadow map.
+layout(set = 0, binding = 8) uniform sampler2DShadow uSunShadowAtlas;
+layout(set = 0, binding = 9) uniform sampler2D uCloudShadow;
+#include "water_shadow.glsl"
 
 bool isInsideClipVolume(vec3 worldPos) {
     int count = int(pc.clipMeta.x + 0.5);
@@ -58,6 +70,7 @@ bool isInsideClipVolume(vec3 worldPos) {
 }
 
 layout(location = 0) out vec4 outColor;
+#include "water_temporal.glsl"
 
 // Vulkan [0, 1] depth linearization (standard-Z, LESS_OR_EQUAL), cancellation-free.
 float linearizeDepth(float depthSample, float zNear, float zFar) {
@@ -196,6 +209,7 @@ void main() {
     float timeSec = pc.cameraPosTime.w;
     // W2a: sun and sky from the scene, as RayFusion surfaces see them. After
     // sunset both go dark; at dusk both turn red. Nothing here is floored.
+    gWaterSunVisibility = waterSunVisibility(inWorldPos, sunDir);
     vec3 sunRad = waterSunRadiance(sunDir);
     vec3 upLight = waterUpwardLight(sunDir);
     // Share of the upward light that is direct sun: scales sun-only effects
@@ -207,6 +221,22 @@ void main() {
     //   are indexed by rest XZ, and the displaced position samples a different
     //   wave (the error grows with choppiness, K1). inWaveUV = restXZ / 64.
     vec3 normal = computeWaterNormal(inWaveUV * 64.0, timeSec, viewDist);
+    // W4b: wakes and rain rings tilt the FFT normal (height field slopes add).
+    float dynFoam = 0.0;
+    {
+        vec2 dynXZ = inWaveUV * 64.0;
+        vec2 dynGrad = vec2(0.0);
+        if (pc.dynMeta.x > 0.5) {
+            WaterDynamicSample dyn = waterDynamicSample(uDynamicWaves, dynXZ, pc.cameraPosTime.xz);
+            dynGrad = dyn.grad;
+            dynFoam = dyn.foam;
+        }
+        float rainFade = 1.0 - smoothstep(12.0, 40.0, viewDist);
+        if (pc.dynMeta.y > 0.0 && rainFade > 0.0) {
+            dynGrad += waterRainRippleGrad(dynXZ, timeSec, pc.dynMeta.y) * rainFade;
+        }
+        normal = normalize(normal + vec3(-dynGrad.x, 0.0, -dynGrad.y));
+    }
     // Underside = the CAMERA is under the surface (and, for a finite lake,
     // inside its footprint), not "this normal faces away from the view" (K2).
     bool cameraInsideLake = pc.clipMeta.y < 0.5 ||
@@ -233,6 +263,7 @@ void main() {
         underSurf = mix(pc.scatteringAniso.rgb * upLight * 0.46, underSurf, attn);
         float nearFade = smoothstep(0.0, 0.20, waterThickness);
         outColor = vec4(waterSanitizeRgb(underSurf), 0.96 * nearFade);
+        waterWriteTemporal(inWorldPos, inPrevWorldPos, nearFade, WATER_REACTIVE_BASE);
         return;
     }
 
@@ -343,7 +374,10 @@ void main() {
     // clipmap triangle painted it as one flat white facet.
     float rawCrestEnergy = clamp(mapFoam, 0.0, 1.0) *
                            pc.foamShoreParams.x * crestLock * max(shoreWaveDamping, 0.25) * foamDistFade;
-    float foamMask = waterCellularFoamMask(inWorldPos.xz, timeSec, max(rawCrestEnergy, rawShoreEnergy));
+    // W4b wake foam: world-locked, it stays where the body passed and fades.
+    float rawWakeEnergy = dynFoam;
+    float foamMask = waterCellularFoamMask(inWorldPos.xz, timeSec,
+                                           max(max(rawCrestEnergy, rawShoreEnergy), rawWakeEnergy));
 
     // Foam is a white diffuse layer: albedo x the light on it (like terrain).
     vec3 foamColor = vec3(0.90, 0.94, 0.97) * upLight;
@@ -356,4 +390,5 @@ void main() {
         ? waterShoreEdgeAlpha(shoreColumn, shoreAa)
         : smoothstep(0.0, 0.16 + occlTolerance * 2.0, waterThickness);
     outColor = vec4(waterSanitizeRgb(color), edgeAlpha);
+    waterWriteTemporal(inWorldPos, inPrevWorldPos, edgeAlpha, WATER_REACTIVE_BASE + 0.18 * foamMask);
 }

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Winter’s Bark",
+  "family": "oval/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.209,
+    "form": "obovate",
+    "ribs": 11,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      64.65,
+      100.12,
+      63.26,
+      147.26
+    ],
+    "minRgba": [
+      28,
+      56,
+      39,
+      0
+    ],
+    "maxRgba": [
+      138,
+      186,
+      110,
+      255
+    ],
+    "alphaCoverageGe050": 0.57749,
+    "samples": {
+      "topLeft": [
+        37,
+        69,
+        47,
+        0
+      ],
+      "center": [
+        57,
+        91,
+        58,
+        0
+      ],
+      "midRight": [
+        77,
+        116,
+        72,
+        0
+      ],
+      "bottomMid": [
+        103,
+        143,
+        86,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "9cf8b9343f9586cd5724d1a6ab547e57e6b28e1fe2fb500cb6387fd82a8c0bc1",
+  "leafNormalSha256": "d095a11a9c127758476a4d87e24b827851cb5d3abb79b46e146d55791473d397",
+  "leafOrmSha256": "606f19892b071d2d551b5b7e907e7d4ea8f4fa3eb2b0725c44328468cc0de442"
+}

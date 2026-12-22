@@ -1,0 +1,77 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Black Pine",
+  "botanicalName": "Pinus thunbergii",
+  "slug": "japanese_black_pine",
+  "family": "pine/furrowed",
+  "shape": "pine",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.42,
+    "pairs": 8,
+    "rise": 0.51,
+    "tuft": 2,
+    "pine": {
+      "needle": 0.103,
+      "length": 0.279954,
+      "weep": 0,
+      "scale": 1.359,
+      "aspect": 0.94
+    }
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#514949",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.74,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.28,
+    "lichen": 0.35,
+    "weathering": 0.43,
+    "roughness": 0.83
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9,
+    "radius": 0.36,
+    "bend": 0.87,
+    "lean": 0.12,
+    "flare": 0.65,
+    "start": 0.29,
+    "spread": 0.59,
+    "lift": 0.42,
+    "twist": 0.54,
+    "branches": 18,
+    "forks": 7,
+    "density": 1.28,
+    "leafSize": 0.206,
+    "droop": 0.12,
+    "irregularity": 0.94,
+    "needleLength": null
+  },
+  "blockers": [
+    "grow:species_custom"
+  ],
+  "firstBlocker": "grow:species_custom",
+  "clusters": [
+    "grow:species_custom"
+  ],
+  "ready": false
+}

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bactris major",
+  "family": "frond/ringed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.046,
+    "form": "strap",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.133
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      62.48,
+      101.15,
+      45.89,
+      148.89
+    ],
+    "minRgba": [
+      28,
+      58,
+      26,
+      0
+    ],
+    "maxRgba": [
+      139,
+      190,
+      86,
+      255
+    ],
+    "alphaCoverageGe050": 0.58388,
+    "samples": {
+      "topLeft": [
+        38,
+        74,
+        33,
+        0
+      ],
+      "center": [
+        58,
+        96,
+        43,
+        0
+      ],
+      "midRight": [
+        74,
+        116,
+        52,
+        0
+      ],
+      "bottomMid": [
+        97,
+        139,
+        63,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "57dde0357fb95e557d7f5e0ceda67a0651311ba1ee48680a2940e47e7e3da0f7",
+  "leafNormalSha256": "9fb6457b2a2e131f342cdd725d16ac2b93609a80189ee3dab596c4c39cbb3a01",
+  "leafOrmSha256": "b97ae270651875e3e8349477c4b96b0446513eb93af75fa6b37e5d01c266f27e"
+}

@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Coral Gum",
+  "family": "lance/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.133,
+    "form": "lance",
+    "ribs": 12,
+    "teeth": 0,
+    "bend": 0.18,
+    "adultLength": 0.12,
+    "blade": "Coral Gum",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      168.83,
+      115.99,
+      110.97,
+      79.96
+    ],
+    "minRgba": [
+      48,
+      59,
+      48,
+      0
+    ],
+    "maxRgba": [
+      255,
+      229,
+      168,
+      255
+    ],
+    "alphaCoverageGe050": 0.31357,
+    "samples": {
+      "topLeft": [
+        84,
+        103,
+        83,
+        0
+      ],
+      "center": [
+        222,
+        95,
+        127,
+        0
+      ],
+      "midRight": [
+        231,
+        99,
+        133,
+        0
+      ],
+      "bottomMid": [
+        255,
+        117,
+        158,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "4c788276e59f6dc40d5282db9da6b12c7dc70feb13cb9454e36a3daf7ad469b6",
+  "leafNormalSha256": "3e28e6f320892cf2e4dc9df249e74fd680e0320a810c708ebe1a607e33496d5a",
+  "leafOrmSha256": "392306521869f5a421a849d74feeeee2771fc5de00478dd1b0eee95247ab335a"
+}

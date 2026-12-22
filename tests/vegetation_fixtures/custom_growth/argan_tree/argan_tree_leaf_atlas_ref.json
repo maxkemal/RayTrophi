@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Argan Tree",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.23,
+    "form": "obovate",
+    "ribs": 6,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.062,
+    "blade": "Argan Tree"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      84.04,
+      106.03,
+      51.04,
+      157.85
+    ],
+    "minRgba": [
+      40,
+      58,
+      27,
+      0
+    ],
+    "maxRgba": [
+      177,
+      204,
+      101,
+      255
+    ],
+    "alphaCoverageGe050": 0.61903,
+    "samples": {
+      "topLeft": [
+        52,
+        73,
+        34,
+        0
+      ],
+      "center": [
+        74,
+        95,
+        45,
+        0
+      ],
+      "midRight": [
+        103,
+        127,
+        62,
+        0
+      ],
+      "bottomMid": [
+        128,
+        151,
+        74,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ea0d004a33773337912f22ac79f4919efe5f407a53dc6d4203ef2c143475623a",
+  "leafNormalSha256": "72401bf738051de33bbe9605a958c6dd6f590f39c8d0a8b6dd7ebbb7d370a9df",
+  "leafOrmSha256": "9ec4fdcc1614d0838040b155ba8fb4851dfae2dd42b4ab8e391eacaa92864ce7"
+}

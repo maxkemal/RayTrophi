@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pleroma mutabile",
+  "botanicalName": "Pleroma mutabile",
+  "slug": "pleroma_mutabile",
+  "family": "bloom/plate",
+  "shape": "bloom",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.897,
+    "widths": [
+      0.783,
+      0.924,
+      1,
+      0.835,
+      0.298
+    ],
+    "arch": 0.041,
+    "forkStart": null,
+    "forkLift": 0.963,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.184,
+    "form": "lance",
+    "ribs": 5,
+    "teeth": 0,
+    "bend": 0.078,
+    "basalRibs": true,
+    "bloom": 0.617
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#8c7f71",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.81,
+    "barkScale": 0.981,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.195,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9.18,
+    "radius": 0.207,
+    "bend": 0.225,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.294,
+    "spread": 0.36,
+    "lift": 0.694,
+    "twist": 0.478,
+    "branches": 19,
+    "forks": 6,
+    "density": 1.231,
+    "leafSize": 0.283,
+    "droop": 0.187,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

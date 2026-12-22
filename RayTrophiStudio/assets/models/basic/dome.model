@@ -1,0 +1,6 @@
+# title: Dome
+# about: Solid half ball standing on its flat side
+# tags: hemisphere, kubbe, yarim kure
+model dome m
+let d=1  #: Diameter | 0.001..1000
+body = revolve 0,0 d/2,0 ~d/2*cos(45),d/2*sin(45) 0,d/2

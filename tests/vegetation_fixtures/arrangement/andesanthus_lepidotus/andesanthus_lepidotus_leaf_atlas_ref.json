@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Andesanthus lepidotus",
+  "family": "bloom/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.282,
+    "form": "pointed",
+    "ribs": 5,
+    "teeth": 0,
+    "bend": 0.087,
+    "basalRibs": true,
+    "bloom": 0.447
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      106.88,
+      70.16,
+      116.06,
+      120.7
+    ],
+    "minRgba": [
+      28,
+      42,
+      29,
+      0
+    ],
+    "maxRgba": [
+      233,
+      133,
+      253,
+      255
+    ],
+    "alphaCoverageGe050": 0.47335,
+    "samples": {
+      "topLeft": [
+        34,
+        49,
+        35,
+        0
+      ],
+      "center": [
+        159,
+        72,
+        177,
+        0
+      ],
+      "midRight": [
+        162,
+        73,
+        180,
+        0
+      ],
+      "bottomMid": [
+        202,
+        115,
+        220,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "156d176e33f3b3390ec15cd0b5b63ade874cd4c390b98a7f034b2ef947b7dec7",
+  "leafNormalSha256": "3a93d3faa62ea4f215b1e2bdd71766dd46132bb77b3db750f0d7059c6f1da4c1",
+  "leafOrmSha256": "90ec953628c947600280b7523712f31c0bce1a9f21e79764c2a9b680c802a402"
+}

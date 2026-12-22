@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Eastern Hemlock",
+  "family": "needle/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.28,
+    "pairs": 16,
+    "rise": 0.12,
+    "tuft": 1,
+    "blunt": true,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.51,
+      "size": 0.015,
+      "width": 0.00083,
+      "aspect": 1.16,
+      "forks": 14,
+      "scale": 2.982456140350877
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      38.95,
+      73.64,
+      51.89,
+      74.55
+    ],
+    "minRgba": [
+      18,
+      40,
+      30,
+      0
+    ],
+    "maxRgba": [
+      147,
+      159,
+      94,
+      255
+    ],
+    "alphaCoverageGe050": 0.29234,
+    "samples": {
+      "topLeft": [
+        30,
+        66,
+        49,
+        0
+      ],
+      "center": [
+        30,
+        66,
+        49,
+        0
+      ],
+      "midRight": [
+        30,
+        66,
+        49,
+        0
+      ],
+      "bottomMid": [
+        30,
+        66,
+        49,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "257bb3afe6c480b905ff49ffee34aba0cbc924284eed518b61badc21627f9303",
+  "leafNormalSha256": "83937089fd40ce808d93772a0796d70af52a7706dee3c84ad017ab4c85b7dafc",
+  "leafOrmSha256": "d2a1c3fce9cf31f0f63207d7330b872bec35ac9395fbb3e397a5fcf2b7aa5db5"
+}

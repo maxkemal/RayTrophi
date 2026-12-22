@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bay Willow",
+  "family": "lance/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.189,
+    "form": "pointed",
+    "ribs": 11,
+    "teeth": 17,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      83.96,
+      111.45,
+      43.12,
+      138.35
+    ],
+    "minRgba": [
+      41,
+      67,
+      27,
+      0
+    ],
+    "maxRgba": [
+      172,
+      197,
+      75,
+      255
+    ],
+    "alphaCoverageGe050": 0.54256,
+    "samples": {
+      "topLeft": [
+        53,
+        82,
+        32,
+        0
+      ],
+      "center": [
+        75,
+        102,
+        40,
+        0
+      ],
+      "midRight": [
+        98,
+        127,
+        49,
+        0
+      ],
+      "bottomMid": [
+        127,
+        151,
+        58,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "069474dc8f4a30383d6f1aea8952d0afbf58bf26cda9e06d9ab709abea6d8532",
+  "leafNormalSha256": "d095a11a9c127758476a4d87e24b827851cb5d3abb79b46e146d55791473d397",
+  "leafOrmSha256": "e5b9d05a400455ed1255953cf49cd4435a809037e7630eb14efbe9b5a196f5eb"
+}

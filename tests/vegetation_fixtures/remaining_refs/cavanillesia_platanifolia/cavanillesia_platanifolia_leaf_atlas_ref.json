@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cavanillesia platanifolia",
+  "family": "maple/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.465,
+    "lobes": 5,
+    "depth": 0.29,
+    "palm": "rounded",
+    "tooth": 0.004
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      92.04,
+      105.84,
+      48.87,
+      110.22
+    ],
+    "minRgba": [
+      47,
+      57,
+      32,
+      0
+    ],
+    "maxRgba": [
+      189,
+      212,
+      83,
+      255
+    ],
+    "alphaCoverageGe050": 0.43225,
+    "samples": {
+      "topLeft": [
+        60,
+        71,
+        39,
+        0
+      ],
+      "center": [
+        80,
+        94,
+        44,
+        0
+      ],
+      "midRight": [
+        79,
+        92,
+        44,
+        0
+      ],
+      "bottomMid": [
+        131,
+        149,
+        61,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "dca07b1cab51a6f3099d11710c139ac25d4f4121e4b5574e7a272d65fcd8add1",
+  "leafNormalSha256": "a3e46505162f20537023ebbb1230b6b74217c586cc74d447f59108ca05c1e68b",
+  "leafOrmSha256": "8b0a29836116a7cf557a1bed6444cbe0c5630363036b702c9d32e5ba782912e1"
+}

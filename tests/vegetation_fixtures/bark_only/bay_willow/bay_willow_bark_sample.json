@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bay Willow",
+  "family": "lance/fine",
+  "seed": 1,
+  "barkType": "fine",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      119.43,
+      119.99,
+      112.61,
+      255
+    ],
+    "minRgba": [
+      33,
+      30,
+      15,
+      255
+    ],
+    "maxRgba": [
+      224,
+      226,
+      213,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        120,
+        123,
+        122,
+        255
+      ],
+      "center": [
+        123,
+        121,
+        115,
+        255
+      ],
+      "midRight": [
+        104,
+        101,
+        95,
+        255
+      ],
+      "bottomMid": [
+        135,
+        136,
+        131,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.06,
+      128.04,
+      243.25,
+      255
+    ],
+    "minRgba": [
+      4,
+      5,
+      147,
+      255
+    ],
+    "maxRgba": [
+      251,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        145,
+        132,
+        254,
+        255
+      ],
+      "center": [
+        111,
+        86,
+        247,
+        255
+      ],
+      "midRight": [
+        134,
+        117,
+        254,
+        255
+      ],
+      "bottomMid": [
+        153,
+        208,
+        223,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      236.97,
+      179.43,
+      0,
+      125.68
+    ],
+    "minRgba": [
+      69,
+      103,
+      0,
+      26
+    ],
+    "maxRgba": [
+      255,
+      248,
+      0,
+      199
+    ],
+    "alphaCoverageGe050": 0.41351,
+    "samples": {
+      "topLeft": [
+        244,
+        192,
+        0,
+        122
+      ],
+      "center": [
+        254,
+        190,
+        0,
+        133
+      ],
+      "midRight": [
+        251,
+        177,
+        0,
+        113
+      ],
+      "bottomMid": [
+        227,
+        183,
+        0,
+        133
+      ]
+    }
+  },
+  "barkAlbedoSha256": "9f72e9155f9afc551b05837eea3465f166c1507c5b24e824162a3349b1223bdb",
+  "barkNormalSha256": "9e7249cff128e04b75547b9fda0c4005eab053be80c514ed0b895629ceb1b51e",
+  "barkOrmSha256": "976ec820fd7e9c7b2b3703cceb0df0cb3c922e73ab7bae82d08daa609348d582"
+}

@@ -123,8 +123,9 @@ bool VulkanViewportBackend::ensureRasterTaaResources(uint32_t width, uint32_t he
 
         if (ok) {
             // 0 HDR, 1 depth, 2 history (sampled), 3 resolved, 4 motion AOV (storage).
-            VkDescriptorSetLayoutBinding binds[6]{};
-            for (uint32_t i = 0; i < 6; ++i) {
+            // 5 object motion, 6 water reactive (W2b).
+            VkDescriptorSetLayoutBinding binds[7]{};
+            for (uint32_t i = 0; i < 7; ++i) {
                 binds[i].binding = i;
                 binds[i].descriptorCount = 1;
                 binds[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
@@ -134,7 +135,7 @@ bool VulkanViewportBackend::ensureRasterTaaResources(uint32_t width, uint32_t he
             binds[4].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
             VkDescriptorSetLayoutCreateInfo dslci{};
             dslci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-            dslci.bindingCount = 6;
+            dslci.bindingCount = 7;
             dslci.pBindings = binds;
             ok = vkCreateDescriptorSetLayout(vkDevice, &dslci, nullptr,
                                              &m_interactiveViewport.taaDescLayout) == VK_SUCCESS;
@@ -143,7 +144,7 @@ bool VulkanViewportBackend::ensureRasterTaaResources(uint32_t width, uint32_t he
             // Iki set: ping-pong'un iki parite durumu.
             VkDescriptorPoolSize sizes[2]{};
             sizes[0].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-            sizes[0].descriptorCount = 8;
+            sizes[0].descriptorCount = 10;
             sizes[1].type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
             sizes[1].descriptorCount = 4;
             VkDescriptorPoolCreateInfo dpci{};
@@ -291,9 +292,12 @@ bool VulkanViewportBackend::ensureRasterTaaResources(uint32_t width, uint32_t he
         VkDescriptorImageInfo previous{m_interactiveViewport.postSampler,
             m_interactiveViewport.objectPreviousClipImage.view,
             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-        VkDescriptorImageInfo infos[6] = {hdr, depth, history, out, motion, previous};
-        VkWriteDescriptorSet writes[6]{};
-        for (uint32_t b = 0; b < 6; ++b) {
+        VkDescriptorImageInfo water{m_interactiveViewport.postSampler,
+            m_interactiveViewport.waterReactiveImage.view,
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        VkDescriptorImageInfo infos[7] = {hdr, depth, history, out, motion, previous, water};
+        VkWriteDescriptorSet writes[7]{};
+        for (uint32_t b = 0; b < 7; ++b) {
             writes[b].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             writes[b].dstSet = m_interactiveViewport.taaDescSet[i];
             writes[b].dstBinding = b;
@@ -302,7 +306,7 @@ bool VulkanViewportBackend::ensureRasterTaaResources(uint32_t width, uint32_t he
                                                 : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
             writes[b].pImageInfo = &infos[b];
         }
-        vkUpdateDescriptorSets(vkDevice, 6, writes, 0, nullptr);
+        vkUpdateDescriptorSets(vkDevice, 7, writes, 0, nullptr);
     }
     return true;
 }
@@ -425,12 +429,15 @@ void VulkanViewportBackend::recordRasterTaaPass(VkCommandBuffer cmd,
         const float accumBlend = 1.0f / static_cast<float>(n + 1u);
         pc.blend = accumBlend < kContinuousTaaBlend ? accumBlend : kContinuousTaaBlend;
     }
-    const bool hasObjectMotion =
-        m_rasterUseGlobalInstBuffer &&
-        (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion() ||
-         FoliageWindSystem::isRasterGpuWindEnabled());
+    // Water leaves the whole motion image valid: it clears what the scene
+    // pass did not write.
+    const bool hasObjectMotion = m_waterTemporalWritten ||
+        (m_rasterUseGlobalInstBuffer &&
+         (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion() ||
+          FoliageWindSystem::isRasterGpuWindEnabled()));
     pc.historyFlags = (useColorHistory ? 1u : 0u) |
-                      (prevCamera ? 2u : 0u) | (hasObjectMotion ? 4u : 0u);
+                      (prevCamera ? 2u : 0u) | (hasObjectMotion ? 4u : 0u) |
+                      (m_waterTemporalWritten ? 8u : 0u);
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_interactiveViewport.taaPipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,

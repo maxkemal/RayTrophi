@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Basket Willow",
+  "family": "lance/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.052,
+    "form": "lance",
+    "ribs": 21,
+    "teeth": 0,
+    "bend": 0.102,
+    "petiole": 0.044
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      91.12,
+      131.95,
+      71.98,
+      130.91
+    ],
+    "minRgba": [
+      43,
+      77,
+      39,
+      0
+    ],
+    "maxRgba": [
+      198,
+      246,
+      142,
+      255
+    ],
+    "alphaCoverageGe050": 0.51337,
+    "samples": {
+      "topLeft": [
+        56,
+        96,
+        50,
+        0
+      ],
+      "center": [
+        81,
+        120,
+        65,
+        0
+      ],
+      "midRight": [
+        104,
+        146,
+        81,
+        0
+      ],
+      "bottomMid": [
+        137,
+        177,
+        101,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "8a96aed6761a34c676ccb9d788331af1de5c196ffa5aefa2d7da508b9ee7716f",
+  "leafNormalSha256": "c088faa7252e200764cba66fa4bc94d0cc73533b1047f9bcd88b47585400aacd",
+  "leafOrmSha256": "da07b5b8b14602d5b2f418c501ddf42bec17f321fddd23aec0eefcbff40e1757"
+}

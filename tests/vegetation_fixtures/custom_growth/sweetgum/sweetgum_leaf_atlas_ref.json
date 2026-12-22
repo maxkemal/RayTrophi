@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sweetgum",
+  "family": "star/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.57,
+    "lobes": 5,
+    "depth": 0.71,
+    "tooth": 0.023,
+    "petiole": 0.183,
+    "palm": "star",
+    "blade": "Sweetgum"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      156.57,
+      38.04,
+      50.54,
+      58.16
+    ],
+    "minRgba": [
+      91,
+      13,
+      39,
+      0
+    ],
+    "maxRgba": [
+      255,
+      103,
+      69,
+      255
+    ],
+    "alphaCoverageGe050": 0.22807,
+    "samples": {
+      "topLeft": [
+        112,
+        18,
+        48,
+        0
+      ],
+      "center": [
+        140,
+        32,
+        48,
+        0
+      ],
+      "midRight": [
+        137,
+        31,
+        47,
+        0
+      ],
+      "bottomMid": [
+        211,
+        64,
+        52,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "4cfb6687103a342c1e99c506171d4299e52e5fa5c36bbca49a876aa46d58bd58",
+  "leafNormalSha256": "7d9ea648a055cf43a62e6b72e068921bfa0ba7279015ed8bd4bea4f2df4bec5c",
+  "leafOrmSha256": "d35911307b5e1976ee6e6b5402f12ccb6227e2e83b48268cf2f51e0c49cefd28"
+}

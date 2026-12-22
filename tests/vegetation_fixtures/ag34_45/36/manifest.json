@@ -1,0 +1,25 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 36",
+  "kinds": [
+    "flower"
+  ],
+  "totalEntries": 188,
+  "exactPresetCount": 0,
+  "approxPresetCount": 24,
+  "pendingEngineCount": 164,
+  "colorOnlyClonesSkipped": 0,
+  "validationErrors": 0,
+  "localNameCollisions": [],
+  "sampleMatrix": [
+    {
+      "kind": "flower",
+      "sampleSpecies": "Oxeye Daisy",
+      "sourceId": 121,
+      "lod": "supported (ScatterLod Low/High + meshQuality)",
+      "windWeights": "supported (FoliageWindBake height-based)",
+      "winterSummer": "recommended (seasonDay currently wired for trees only)",
+      "snowRainSurface": "recommended (world surface_field exists; non-tree material tinting unverified)"
+    }
+  ]
+}

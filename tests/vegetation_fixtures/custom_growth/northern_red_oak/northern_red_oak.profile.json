@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Northern Red Oak",
+  "botanicalName": "Quercus rubra",
+  "slug": "northern_red_oak",
+  "family": "oak/reticulate",
+  "shape": "oak",
+  "barkType": "reticulate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "reticulate",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.1,
+      "upper": 1.18,
+      "fork": 0.92,
+      "tip": 0.06
+    },
+    "blade": {
+      "petiole": 0.142,
+      "oak": "pointed"
+    },
+    "defaults": {
+      "bark": "#766d65",
+      "grooveScale": 1.18,
+      "grooveDepth": 1.08,
+      "lichen": 0.12,
+      "scars": 0.28,
+      "leafTwist": 0.13,
+      "spots": 0.12,
+      "veins": 0.86
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.37,
+    "pointed": true,
+    "petiole": 0.142,
+    "oak": "pointed",
+    "blade": "Northern Red Oak"
+  },
+  "bark": {
+    "barkType": "reticulate",
+    "bark": "#766d65",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.45,
+    "barkScale": 1,
+    "grooveScale": 1.18,
+    "grooveDepth": 1.08,
+    "scars": 0.28,
+    "lichen": 0.12,
+    "weathering": 0.47,
+    "roughness": 0.89
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 18,
+    "radius": 0.59,
+    "bend": 0.49,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.23,
+    "spread": 0.54,
+    "lift": 0.63,
+    "twist": 0.54,
+    "branches": 22,
+    "forks": 8,
+    "density": 1.23,
+    "leafSize": 0.186,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "grow:species_custom"
+  ],
+  "firstBlocker": "grow:species_custom",
+  "clusters": [
+    "grow:species_custom"
+  ],
+  "ready": false
+}

@@ -34,11 +34,8 @@ if errorlevel 1 exit /b 1
 call :build_shader "water_raster_slw.frag" "water_raster_slw_mobile_frag.spv" "-DWATER_MOBILE_TIER"
 if errorlevel 1 exit /b 1
 
-rem --- Phase 4: Active-Pixel 2D Shallow Water & Foam Advection ---
-call :build_shader "water_swe_step.comp" "water_swe_step.spv" ""
-if errorlevel 1 exit /b 1
-
-call :build_shader "water_foam_update.comp" "water_foam_update.spv" ""
+rem --- Phase 4: W4b dynamic waves (wakes, footsteps, impacts; fixed step) ---
+call :build_shader "water_dynamic_step.comp" "water_dynamic_step.spv" ""
 if errorlevel 1 exit /b 1
 
 rem --- Phase 6: Underwater Meniscus, Fog, God Rays & Caustics ---
@@ -53,6 +50,23 @@ call :build_shader "water_river.frag" "water_river_frag.spv" ""
 if errorlevel 1 exit /b 1
 
 call :build_shader "water_river.frag" "water_river_mobile_frag.spv" "-DWATER_MOBILE_TIER"
+if errorlevel 1 exit /b 1
+
+rem --- W6b: torn curtain and spray of waterfalls ---
+call :build_shader "water_fall.vert" "water_fall_vert.spv" ""
+if errorlevel 1 exit /b 1
+
+call :build_shader "water_fall.frag" "water_fall_frag.spv" ""
+if errorlevel 1 exit /b 1
+
+call :build_shader "water_fall.frag" "water_fall_mobile_frag.spv" "-DWATER_MOBILE_TIER"
+if errorlevel 1 exit /b 1
+
+rem --- W2b: water depth into the scene depth (before TAA / FSR / fog / DoF) ---
+call :build_shader "water_depth_merge.vert" "water_depth_merge_vert.spv" ""
+if errorlevel 1 exit /b 1
+
+call :build_shader "water_depth_merge.frag" "water_depth_merge_frag.spv" ""
 if errorlevel 1 exit /b 1
 
 rem --- W3a: RT surface grid displacement (buffer device addresses: Vulkan 1.2) ---

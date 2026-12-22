@@ -1,0 +1,100 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "American Sycamore",
+  "botanicalName": "Platanus occidentalis",
+  "slug": "american_sycamore",
+  "family": "maple/lace",
+  "shape": "maple",
+  "barkType": "lace",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "lace",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.16,
+      "upper": 1.16,
+      "fork": 0.7,
+      "tip": 0.035
+    },
+    "blade": {
+      "petiole": 0.155,
+      "palm": "broad"
+    },
+    "defaults": {
+      "bark": "#cbbfa2",
+      "grooveScale": 1.54,
+      "grooveDepth": 0.43,
+      "lichen": 0.09,
+      "scars": 0.23,
+      "barkTransition": 0.37,
+      "youngBark": "#e9e6d3",
+      "leafFold": 0.12,
+      "veins": 0.91,
+      "spots": 0.18
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.61,
+    "lobes": 5,
+    "depth": 0.34,
+    "tooth": 0.023,
+    "petiole": 0.155,
+    "palm": "broad",
+    "blade": "American Sycamore"
+  },
+  "bark": {
+    "barkType": "lace",
+    "bark": "#cbbfa2",
+    "youngBark": "#e9e6d3",
+    "barkTransition": 0.37,
+    "ridges": 0.58,
+    "barkScale": 1,
+    "grooveScale": 1.54,
+    "grooveDepth": 0.43,
+    "scars": 0.23,
+    "lichen": 0.09,
+    "weathering": 0.29,
+    "roughness": 0.7
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 23,
+    "radius": 0.78,
+    "bend": 0.6,
+    "lean": 0,
+    "flare": 0.87,
+    "start": 0.25,
+    "spread": 0.52,
+    "lift": 0.54,
+    "twist": 0.54,
+    "branches": 19,
+    "forks": 8,
+    "density": 1.32,
+    "leafSize": 0.272,
+    "droop": 0.2,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:maple",
+    "bark:lace",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:maple",
+  "clusters": [
+    "leaf_shape:maple",
+    "bark_type:lace",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

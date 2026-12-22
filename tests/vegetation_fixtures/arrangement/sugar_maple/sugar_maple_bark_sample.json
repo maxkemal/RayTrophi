@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sugar Maple",
+  "family": "maple/shaggy",
+  "seed": 1,
+  "barkType": "shaggy",
+  "nativeBarkEntry": "shaggy",
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      97.69,
+      83.86,
+      71.45,
+      255
+    ],
+    "minRgba": [
+      14,
+      11,
+      9,
+      255
+    ],
+    "maxRgba": [
+      255,
+      204,
+      180,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        114,
+        100,
+        88,
+        255
+      ],
+      "center": [
+        117,
+        103,
+        92,
+        255
+      ],
+      "midRight": [
+        96,
+        83,
+        73,
+        255
+      ],
+      "bottomMid": [
+        110,
+        94,
+        80,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.53,
+      128.06,
+      224.49,
+      255
+    ],
+    "minRgba": [
+      2,
+      5,
+      144,
+      255
+    ],
+    "maxRgba": [
+      254,
+      250,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        227,
+        134,
+        207,
+        255
+      ],
+      "center": [
+        104,
+        92,
+        247,
+        255
+      ],
+      "midRight": [
+        127,
+        106,
+        253,
+        255
+      ],
+      "bottomMid": [
+        151,
+        85,
+        245,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      219.22,
+      225.44,
+      0,
+      125.54
+    ],
+    "minRgba": [
+      53,
+      145,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.48967,
+    "samples": {
+      "topLeft": [
+        244,
+        223,
+        0,
+        153
+      ],
+      "center": [
+        254,
+        244,
+        0,
+        155
+      ],
+      "midRight": [
+        245,
+        231,
+        0,
+        136
+      ],
+      "bottomMid": [
+        247,
+        219,
+        0,
+        153
+      ]
+    }
+  },
+  "barkAlbedoSha256": "789b2943e2599dc9b8d1e52cfa239299a4cdd7c158b973bb6fad70ab49a81dd8",
+  "barkNormalSha256": "4879bccdf63e6990215057897bca944ef65f6197df41c53bbb8cecec4d00225e",
+  "barkOrmSha256": "4c76efa43f8358dfc44bbd020d380386ad379525108427512b2f1fbdb7a67fba"
+}

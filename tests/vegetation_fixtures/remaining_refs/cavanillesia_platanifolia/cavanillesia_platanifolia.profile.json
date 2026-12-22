@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cavanillesia platanifolia",
+  "botanicalName": "Cavanillesia platanifolia",
+  "slug": "cavanillesia_platanifolia",
+  "family": "maple/smooth",
+  "shape": "maple",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.919,
+    "widths": [
+      0.973,
+      1,
+      0.89,
+      0.678,
+      0.198
+    ],
+    "arch": 0.043,
+    "forkStart": null,
+    "forkLift": 0.58,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": [
+      1.154,
+      1.087,
+      0.984,
+      0.784,
+      0.271
+    ]
+  },
+  "foliageProfile": {
+    "width": 0.465,
+    "lobes": 5,
+    "depth": 0.29,
+    "palm": "rounded",
+    "tooth": 0.004
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#9e968a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.659,
+    "barkScale": 1.637,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.097,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 27.7,
+    "radius": 0.824,
+    "bend": 0.096,
+    "lean": 0,
+    "flare": 0.176,
+    "start": 0.65,
+    "spread": 0.364,
+    "lift": 0.391,
+    "twist": 0.379,
+    "branches": 12,
+    "forks": 6,
+    "density": 1.041,
+    "leafSize": 0.333,
+    "droop": 0.106,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:maple",
+    "crown:bole=1.154,1.087,0.984,0.784,0.271"
+  ],
+  "firstBlocker": "shape:maple",
+  "clusters": [
+    "leaf_shape:maple",
+    "crown:bole"
+  ],
+  "ready": false
+}

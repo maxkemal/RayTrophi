@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Andean Walnut",
+  "family": "compound/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.381,
+    "pairs": 7,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.329,
+    "tooth": 0.092,
+    "stagger": 0.06
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      75.32,
+      102.76,
+      46.63,
+      70.12
+    ],
+    "minRgba": [
+      40,
+      61,
+      29,
+      0
+    ],
+    "maxRgba": [
+      148,
+      187,
+      82,
+      255
+    ],
+    "alphaCoverageGe050": 0.27497,
+    "samples": {
+      "topLeft": [
+        51,
+        76,
+        36,
+        0
+      ],
+      "center": [
+        67,
+        93,
+        42,
+        0
+      ],
+      "midRight": [
+        66,
+        92,
+        42,
+        0
+      ],
+      "bottomMid": [
+        106,
+        137,
+        61,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0eff72a6cb6629bf3a6cf53a5904d17228bde411ce236484da3a4e5f055a8886",
+  "leafNormalSha256": "7af8db0693933af7d53791bebd5ce052b0916929050191580c9b416c674a09f5",
+  "leafOrmSha256": "c2336d70c23df635ed1481667df6fc1988c43694957c722e0fd23bb83edbae42"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ecuador Ivory Palm",
+  "family": "frond/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      105.48,
+      87.43,
+      71.12,
+      255
+    ],
+    "minRgba": [
+      18,
+      14,
+      11,
+      255
+    ],
+    "maxRgba": [
+      249,
+      223,
+      183,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        133,
+        115,
+        98,
+        255
+      ],
+      "center": [
+        118,
+        96,
+        78,
+        255
+      ],
+      "midRight": [
+        95,
+        77,
+        62,
+        255
+      ],
+      "bottomMid": [
+        106,
+        89,
+        74,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.02,
+      119.34,
+      242.15,
+      255
+    ],
+    "minRgba": [
+      11,
+      10,
+      150,
+      255
+    ],
+    "maxRgba": [
+      245,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        135,
+        247,
+        173,
+        255
+      ],
+      "center": [
+        130,
+        73,
+        242,
+        255
+      ],
+      "midRight": [
+        120,
+        113,
+        254,
+        255
+      ],
+      "bottomMid": [
+        131,
+        245,
+        176,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      231.35,
+      188.41,
+      0,
+      123.96
+    ],
+    "minRgba": [
+      67,
+      114,
+      0,
+      31
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      214
+    ],
+    "alphaCoverageGe050": 0.53893,
+    "samples": {
+      "topLeft": [
+        252,
+        195,
+        0,
+        151
+      ],
+      "center": [
+        254,
+        198,
+        0,
+        137
+      ],
+      "midRight": [
+        251,
+        186,
+        0,
+        125
+      ],
+      "bottomMid": [
+        250,
+        189,
+        0,
+        140
+      ]
+    }
+  },
+  "barkAlbedoSha256": "ad75fe361ccf77133964ac2b7179deb1abfe8008b366b2b70936a025b72303a2",
+  "barkNormalSha256": "3ffea2165918efa81cabdc2c2f92a1bc7dbcaff3b8d22cfec18c4b35b0a48eed",
+  "barkOrmSha256": "1ddcc47f68d7d667790920e9dc03880afe72df41c20a37e0f4d1c23281ebb1f1"
+}

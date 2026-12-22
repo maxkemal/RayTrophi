@@ -1,0 +1,17 @@
+# title: Stairs
+# about: Straight solid flight with treads, rising to the right
+# tags: steps, merdiven, basamak
+model stairs m
+let n=10  #: Steps | 2..200 int
+let rise=0.17  #: Step height | 0.01..5
+let run=0.28  #: Step depth | 0.01..10
+let w=1  #: Width | 0.01..100
+let th=min(rise*0.22,run*0.3)  #: Tread thickness | min(rise,run)*0.04..rise*0.6
+let nose=min(run*0.1,th)  #: Tread overhang | run*0.01..run*0.3
+let l=n*run
+first = box run*1.5,rise-th/2,w at=run*0.75-l/2,(rise-th/2)/2,0
+step = box run,rise*1.5,w at=run*1.5-l/2,rise*1.25-th/2,0 line=n-1,run,rise,0
+body = extrude run*0.25-l/2,0 l/2,0 l/2,(n-0.25)*rise-th run*1.1-l/2,rise*0.8-th/2 depth=w
+tread = box run+nose,th,w+nose at=(run-nose)/2-l/2,rise-th/2,0 line=n,run,rise,0
+mat tread color=.45,.29,.17 rough=.5
+mat * color=.8,.79,.76 rough=.8

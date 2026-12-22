@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Downy Oak",
+  "family": "oak/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.374,
+    "lobes": 4,
+    "depth": 0.44,
+    "pointed": false,
+    "ribs": 4
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      117.91,
+      138.5,
+      66,
+      127.57
+    ],
+    "minRgba": [
+      68,
+      84,
+      41,
+      0
+    ],
+    "maxRgba": [
+      224,
+      255,
+      120,
+      255
+    ],
+    "alphaCoverageGe050": 0.50027,
+    "samples": {
+      "topLeft": [
+        84,
+        103,
+        50,
+        0
+      ],
+      "center": [
+        105,
+        125,
+        60,
+        0
+      ],
+      "midRight": [
+        149,
+        173,
+        82,
+        0
+      ],
+      "bottomMid": [
+        160,
+        184,
+        87,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "6e03ad2c26d8a7a5f61de2ac366e1f921491029e15cf00c9da36378988cb9f0e",
+  "leafNormalSha256": "2e6aa0c794fd74a32549523fb8b747bd36f17c6af621f2d2ab9d2ff0058df5fa",
+  "leafOrmSha256": "6c969b19876f4e77b4acb56ce60545c7176d1a62e8279022e529fb35fb29fe6d"
+}

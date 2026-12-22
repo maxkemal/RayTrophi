@@ -34,7 +34,7 @@
 //   branches [branchCount * kBranchWords]
 //     0..2 pivot   3 length   4..6 axis (unit)   7 packed (phase8 | k2<<8 | flex8<<10)
 //   vertex words [vertexCount]
-//     bits 0-1 level (0 trunk, 1 wood branch, 2 leaf)
+//     bits 0-1 level (0 trunk, 1 wood branch, 2 leaf, 3 pinned surface root)
 //     bits 2-13 branch id (kNoBranch = none)   bits 14-19 t along branch
 //     bits 20-25 leaf weight   bits 26-31 leaf flutter phase
 // ===========================================================================

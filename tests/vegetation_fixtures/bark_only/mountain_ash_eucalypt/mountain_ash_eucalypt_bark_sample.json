@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mountain Ash Eucalypt",
+  "family": "lance/ribbon",
+  "seed": 1,
+  "barkType": "ribbon",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      130.83,
+      112.24,
+      88.31,
+      255
+    ],
+    "minRgba": [
+      15,
+      11,
+      8,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      212,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        127,
+        111,
+        89,
+        255
+      ],
+      "center": [
+        164,
+        140,
+        110,
+        255
+      ],
+      "midRight": [
+        112,
+        92,
+        69,
+        255
+      ],
+      "bottomMid": [
+        110,
+        92,
+        70,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      127.99,
+      128.03,
+      244.98,
+      255
+    ],
+    "minRgba": [
+      9,
+      11,
+      161,
+      255
+    ],
+    "maxRgba": [
+      247,
+      246,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        147,
+        142,
+        253,
+        255
+      ],
+      "center": [
+        109,
+        105,
+        251,
+        255
+      ],
+      "midRight": [
+        126,
+        117,
+        255,
+        255
+      ],
+      "bottomMid": [
+        159,
+        128,
+        251,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      238.63,
+      174.25,
+      0,
+      144.54
+    ],
+    "minRgba": [
+      85,
+      107,
+      0,
+      36
+    ],
+    "maxRgba": [
+      255,
+      248,
+      0,
+      236
+    ],
+    "alphaCoverageGe050": 0.835,
+    "samples": {
+      "topLeft": [
+        250,
+        178,
+        0,
+        146
+      ],
+      "center": [
+        254,
+        189,
+        0,
+        159
+      ],
+      "midRight": [
+        251,
+        167,
+        0,
+        129
+      ],
+      "bottomMid": [
+        222,
+        169,
+        0,
+        128
+      ]
+    }
+  },
+  "barkAlbedoSha256": "a24570a07c4f2326834c4d24136acf2b0f4d879c9c08f3864017d2ea81342ca3",
+  "barkNormalSha256": "96def644b7da60933fefcba5220646fce5c073f2607884007e5284480c826189",
+  "barkOrmSha256": "d72f3f449ad6a4445b13891a79cae76ba626e5f37c59d3f7f2a830907a25ebcf"
+}

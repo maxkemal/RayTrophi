@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Quince 'Vranja'",
+  "family": "bloom/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.355,
+    "form": "ovate",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0.043,
+    "petiole": 0.139,
+    "bloom": 0.158,
+    "bloomScale": 0.58
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      153.34,
+      157.64,
+      137.83,
+      115.84
+    ],
+    "minRgba": [
+      59,
+      82,
+      47,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.45426,
+    "samples": {
+      "topLeft": [
+        70,
+        97,
+        56,
+        0
+      ],
+      "center": [
+        213,
+        194,
+        199,
+        0
+      ],
+      "midRight": [
+        220,
+        200,
+        206,
+        0
+      ],
+      "bottomMid": [
+        255,
+        236,
+        242,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "3a1044236d203eea6522e8fad0dc90ae5a765af1f568e0369738c59ee7dffeb7",
+  "leafNormalSha256": "ab5ddadbd7058f4db7202f3768e430a8644b829a372cae7d37952026a50e6fc1",
+  "leafOrmSha256": "a90bc37e45c1868dd5855602961555067b4d486e51fc64b836a742c3d9d555be"
+}

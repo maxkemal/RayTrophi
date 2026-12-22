@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Fish Poison Tree",
+  "family": "oval/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.359,
+    "form": "obovate",
+    "ribs": 10,
+    "teeth": 0,
+    "bend": 0.092
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      70.44,
+      105.85,
+      42.77,
+      146.24
+    ],
+    "minRgba": [
+      30,
+      60,
+      24,
+      0
+    ],
+    "maxRgba": [
+      166,
+      209,
+      84,
+      255
+    ],
+    "alphaCoverageGe050": 0.57349,
+    "samples": {
+      "topLeft": [
+        40,
+        75,
+        30,
+        0
+      ],
+      "center": [
+        64,
+        98,
+        40,
+        0
+      ],
+      "midRight": [
+        84,
+        121,
+        49,
+        0
+      ],
+      "bottomMid": [
+        111,
+        147,
+        59,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "94f2b4bb66ee72ab979326afbaa1b7930f8cdb5bbd602db7a1b04e47abd7ce37",
+  "leafNormalSha256": "9a26ff7da09869d3012e0763f3b5efb3d3cd38eb87548375e56503e61153a76e",
+  "leafOrmSha256": "5eea350001e02972db6e02ed762d8051c8fcaa571b6f99870bf09810925dab0b"
+}

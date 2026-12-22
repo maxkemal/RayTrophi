@@ -1,0 +1,21 @@
+# title: Dresser
+# about: Chest of drawers with handles on short feet
+# tags: sifonyer, komodin, cekmece, cabinet, dolap
+model dresser m
+let w=0.9  #: Width | 0.05..50
+let h=0.85  #: Height | w*0.4..w*2.5
+let d=0.45  #: Depth | w*0.2..w*1.5
+let rows=4  #: Drawers on top of each other | 1..12 int
+let cols=1  #: Drawers side by side | 1..6 int
+let foot=min(w,h)*0.1  #: Foot height | min(w,h)*0.03..min(w,h)*0.3
+let t=min(min(w/cols,(h-foot)/rows),d)*0.08
+let pw=(w-t)/cols
+let ph=(h-foot-2*t)/rows
+body = box w,h-foot-t*0.8,d at=0,foot+(h-foot-t*0.8)/2,0
+top = box w+t,t,d+t bevel=t*0.2 at=0,h-t/2,0
+drawer = box pw-t,ph-t,t bevel=t*0.15 at=t/2+pw/2-w/2,foot+t/2+ph/2,d/2+t*0.3 line=cols,pw,0,0,rows,0,ph,0
+knob = cyl d=min(ph,pw)*0.13 h=t*1.5 round=min(min(ph,pw)*0.05,t*0.4) axis=z at=t/2+pw/2-w/2,foot+t/2+ph/2,d/2+t*1.4 line=cols,pw,0,0,rows,0,ph,0
+foot = cyl d=foot*0.5 d2=foot*0.8 h=foot*1.1 at=w/2-foot*0.5,foot*0.55,d/2-foot*0.5 mirror=xz
+mat knob color=.72,.55,.28 rough=.3 metal=1
+mat top,foot color=.27,.16,.09 rough=.5
+mat * color=.45,.29,.17 rough=.5

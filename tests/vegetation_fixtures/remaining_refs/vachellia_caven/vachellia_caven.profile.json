@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Vachellia caven",
+  "botanicalName": "Vachellia caven",
+  "slug": "vachellia_caven",
+  "family": "wattle/furrowed",
+  "shape": "wattle",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.665,
+    "widths": [
+      0.961,
+      1,
+      0.88,
+      0.72,
+      0.443
+    ],
+    "arch": 0.073,
+    "forkStart": null,
+    "forkLift": 0.677,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.394,
+    "pairs": 4,
+    "pinnae": 6,
+    "terminal": false,
+    "divided": true
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#554f48",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.586,
+    "barkScale": 0.865,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.113,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 4.38,
+    "radius": 0.197,
+    "bend": 0.67,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.155,
+    "spread": 0.636,
+    "lift": 0.386,
+    "twist": 0.882,
+    "branches": 14,
+    "forks": 6,
+    "density": 0.882,
+    "leafSize": 0.163,
+    "droop": 0.129,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:wattle"
+  ],
+  "firstBlocker": "shape:wattle",
+  "clusters": [
+    "leaf_shape:wattle"
+  ],
+  "ready": false
+}

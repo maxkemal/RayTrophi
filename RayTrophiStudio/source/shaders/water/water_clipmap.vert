@@ -22,6 +22,9 @@ layout(push_constant) uniform ClipmapPush {
 // W4a baked shore field: depth-limited waves near land.
 layout(set = 0, binding = 6) uniform sampler2D uShoreField;
 #include "water_shore_field.glsl"
+// W4b dynamic waves (wakes, footsteps, impacts): world-locked toroidal grid.
+layout(set = 0, binding = 7) uniform sampler2D uDynamicWaves;
+#include "water_dynamic.glsl"
 
 layout(location = 0) out vec3 outWorldPos;
 layout(location = 1) out vec2 outWaveUV;
@@ -31,6 +34,11 @@ layout(location = 3) out float outCrestFoam;
 // shader picks the underside path from this, not from dot(normal, view): a
 // steep crest seen at grazing angle from above is not "underwater" (K2).
 layout(location = 4) flat out float outCameraBelowSurface;
+// The same piece of surface (same rest XZ) at the previous frame (W2b).
+layout(location = 5) out vec3 outPrevWorldPos;
+
+// The wave textures as the previous frame drew them, same layers.
+layout(set = 0, binding = 10) uniform sampler2DArray uPrevWaves;
 
 // Vertex spacing of clipmap ring 0: WaterCascadeManager::buildClipmapMesh(9, 32, 6.0)
 // in WaterVulkanRenderer.cpp -> 2 * 6 m / 32. Ring r has spacing * 2^r.
@@ -118,9 +126,11 @@ void main() {
     // troughs dug through the sand (the shore flickered between water and
     // ground). On land (depth 0) the surface rests at its still level.
     WaterShoreSample shore = waterSampleShore(uShoreField, pc.shoreRegion, baseWorldXZ);
+    float shoal = 1.0;
     if (shore.valid > 0.5) {
         float amp = length(disp * dispScale);
-        disp *= waterShoalLimit(shore.depth, amp);
+        shoal = waterShoalLimit(shore.depth, amp);
+        disp *= shoal;
     }
     // Swash: the surface itself climbs the beach and drains (the waterline
     // moves on the sand; foam alone pulsing on a fixed line read as fake).
@@ -129,9 +139,19 @@ void main() {
 
     vec3 displaced = vec3(
         baseWorldXZ.x + disp.x * dispScale,
-        pc.cameraPosElevation.w + disp.y * dispScale + surf.level,
+        pc.cameraPosElevation.w + disp.y * dispScale + surf.level +
+            waterDynamicHeight(uDynamicWaves, baseWorldXZ, pc.cameraPosElevation.xz),
         baseWorldXZ.y + disp.z * dispScale
     );
+
+    // Only the waves are taken back a frame. The limits above, the swash and
+    // the wakes change too slowly to matter over one frame.
+    vec3 prevDisp = textureLod(uPrevWaves, vec3(baseWorldXZ / 16.0,   lb + 0.0), 0.0).xyz * detailFade +
+                    textureLod(uPrevWaves, vec3(baseWorldXZ / 64.0,   lb + 1.0), 0.0).xyz * midFade +
+                    textureLod(uPrevWaves, vec3(baseWorldXZ / 256.0,  lb + 2.0), 0.0).xyz * swellFade +
+                    textureLod(uPrevWaves, vec3(baseWorldXZ / 1024.0, lb + 3.0), 0.0).xyz * longFade;
+    prevDisp.xz *= chopScale;
+    outPrevWorldPos = displaced + (prevDisp * shoal - disp) * dispScale;
 
     outWorldPos = displaced;
     outWaveUV = baseWorldXZ / 64.0;

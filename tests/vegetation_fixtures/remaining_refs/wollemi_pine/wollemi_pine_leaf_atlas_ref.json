@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Wollemi Pine",
+  "family": "needle/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.391,
+    "pairs": 15,
+    "rise": 0.09,
+    "tuft": 1,
+    "branchlet": {
+      "layout": "ranks",
+      "length": 0.62,
+      "size": 0.049,
+      "width": 0.0038,
+      "aspect": 0.74,
+      "forks": 0,
+      "scale": 1.8181818181818181
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      47.44,
+      94.61,
+      58.22,
+      85.64
+    ],
+    "minRgba": [
+      21,
+      49,
+      32,
+      0
+    ],
+    "maxRgba": [
+      139,
+      202,
+      95,
+      255
+    ],
+    "alphaCoverageGe050": 0.33585,
+    "samples": {
+      "topLeft": [
+        35,
+        83,
+        56,
+        0
+      ],
+      "center": [
+        35,
+        83,
+        56,
+        0
+      ],
+      "midRight": [
+        35,
+        83,
+        56,
+        0
+      ],
+      "bottomMid": [
+        35,
+        83,
+        56,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c9ca43457aa6af1b91b30feb562c6586fcc1833699871a0b6aafded25cff58a9",
+  "leafNormalSha256": "3e8267346cb5b7877b460eb9035094b94f963fe43866d918177975cb7bbc66cc",
+  "leafOrmSha256": "180e4acabb7432c38dc960894977f4555ebca9254a87a1ba1106e9150ade5e94"
+}

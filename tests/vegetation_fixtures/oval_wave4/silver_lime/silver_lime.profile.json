@@ -1,0 +1,82 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Silver Lime",
+  "botanicalName": "Tilia tomentosa",
+  "slug": "silver_lime",
+  "family": "oval/furrowed",
+  "nonAscii": [],
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nativeBarkEntry": null,
+  "margin": "native",
+  "foliageShape": "oval",
+  "foliageProfile": {
+    "width": 0.461,
+    "form": "cordate",
+    "ribs": 8,
+    "teeth": 26,
+    "bend": 0,
+    "pointedHeart": true,
+    "petiole": 0.163
+  },
+  "crownForm": {
+    "stem": 0.94,
+    "widths": [
+      0.6980914285714287,
+      0.9568371428571429,
+      1,
+      0.7089342857142856,
+      0.23557142857142857
+    ],
+    "arch": 0.097,
+    "forkStart": null,
+    "forkLift": 0.91,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "blockers": [],
+  "notes": [
+    "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+    "foliage.pointedHeart=true",
+    "additional foliage keys: form=\"cordate\""
+  ],
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#827e78",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.1828571428571428,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.26,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 21,
+    "radius": 0.54,
+    "bend": 0.26,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.24,
+    "spread": 0.46,
+    "lift": 0.67,
+    "twist": 0.44420000000000004,
+    "branches": 20,
+    "forks": 8,
+    "density": 1.32,
+    "leafSize": 0.2,
+    "droop": 0.17,
+    "irregularity": 0.5
+  }
+}

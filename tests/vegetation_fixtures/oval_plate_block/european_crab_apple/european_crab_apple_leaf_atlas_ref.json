@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "European Crab Apple",
+  "family": "oval/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.326,
+    "form": "ovate",
+    "ribs": 8,
+    "teeth": 23,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      160.48,
+      134.46,
+      111.67,
+      125.41
+    ],
+    "minRgba": [
+      57,
+      74,
+      35,
+      0
+    ],
+    "maxRgba": [
+      255,
+      222,
+      213,
+      255
+    ],
+    "alphaCoverageGe050": 0.49181,
+    "samples": {
+      "topLeft": [
+        71,
+        91,
+        43,
+        0
+      ],
+      "center": [
+        207,
+        137,
+        155,
+        0
+      ],
+      "midRight": [
+        211,
+        140,
+        158,
+        0
+      ],
+      "bottomMid": [
+        246,
+        164,
+        185,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "e9ebe2150318747d410b02ea4b3be67932c8fa3fd9425d98e19dee7137a5a13e",
+  "leafNormalSha256": "b03939425904d39a817262e39ee941617abe3c95c8be035846c1203d46e75773",
+  "leafOrmSha256": "ff0f49ff58f9aadbf49b4067585c742791834167d6702c634af15f65e9f5a9fc"
+}

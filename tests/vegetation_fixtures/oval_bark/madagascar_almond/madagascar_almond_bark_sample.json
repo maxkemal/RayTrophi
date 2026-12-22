@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Madagascar Almond",
+  "family": "oval/mottled",
+  "seed": 1,
+  "barkType": "mottled",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      145.82,
+      137.02,
+      122.39,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        163,
+        155,
+        142,
+        255
+      ],
+      "center": [
+        135,
+        114,
+        91,
+        255
+      ],
+      "midRight": [
+        152,
+        134,
+        112,
+        255
+      ],
+      "bottomMid": [
+        127,
+        112,
+        95,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.02,
+      128.04,
+      248.48,
+      255
+    ],
+    "minRgba": [
+      8,
+      8,
+      156,
+      255
+    ],
+    "maxRgba": [
+      245,
+      248,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        178,
+        160,
+        240,
+        255
+      ],
+      "center": [
+        142,
+        88,
+        248,
+        255
+      ],
+      "midRight": [
+        121,
+        127,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        94,
+        250,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      239.82,
+      150.97,
+      0,
+      134.24
+    ],
+    "minRgba": [
+      85,
+      62,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      246,
+      0,
+      232
+    ],
+    "alphaCoverageGe050": 0.66967,
+    "samples": {
+      "topLeft": [
+        231,
+        168,
+        0,
+        126
+      ],
+      "center": [
+        252,
+        140,
+        0,
+        127
+      ],
+      "midRight": [
+        251,
+        140,
+        0,
+        135
+      ],
+      "bottomMid": [
+        250,
+        138,
+        0,
+        127
+      ]
+    }
+  },
+  "barkAlbedoSha256": "feaf002ff0d4aaacc243736479ab2a71de0d8c6887efac1710150104fac09d65",
+  "barkNormalSha256": "9fa77742db7302467d3607c1a8d7a0bea2bec36a2afc202195afa8b1098d7c97",
+  "barkOrmSha256": "777eb28a6e76d7647e689d5e50351d5b3b85eb5ba8ca0502594584d3b08f394b"
+}

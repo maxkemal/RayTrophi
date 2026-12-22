@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "White Poplar",
+  "botanicalName": "Populus alba",
+  "slug": "white_poplar",
+  "family": "maple/lenticel",
+  "shape": "maple",
+  "barkType": "lenticel",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.93,
+    "widths": [
+      0.64,
+      0.84,
+      0.97,
+      0.69,
+      0.19
+    ],
+    "arch": 0.118,
+    "forkStart": null,
+    "forkLift": 0.87,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.446,
+    "lobes": 5,
+    "depth": 0.345,
+    "tooth": 0.024,
+    "palm": "rounded",
+    "petiole": 0.221
+  },
+  "bark": {
+    "barkType": "lenticel",
+    "bark": "#d8d2bd",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.82,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.2,
+    "lichen": 0.35,
+    "weathering": 0.26,
+    "roughness": 0.63
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 23,
+    "radius": 0.524,
+    "bend": 0.35,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.28,
+    "spread": 0.429,
+    "lift": 0.78,
+    "twist": 0.54,
+    "branches": 23,
+    "forks": 8,
+    "density": 1.37,
+    "leafSize": 0.196,
+    "droop": 0.26,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:maple",
+    "bark:lenticel"
+  ],
+  "firstBlocker": "shape:maple",
+  "clusters": [
+    "leaf_shape:maple",
+    "bark_type:lenticel"
+  ],
+  "ready": false
+}

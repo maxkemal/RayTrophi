@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Za Baobab",
+  "family": "palmate/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.498,
+    "fingers": 5,
+    "fingerWidth": 0.844,
+    "petiolule": 0.13
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      104.32,
+      105.15,
+      54.9,
+      64.16
+    ],
+    "minRgba": [
+      58,
+      64,
+      35,
+      0
+    ],
+    "maxRgba": [
+      198,
+      187,
+      94,
+      255
+    ],
+    "alphaCoverageGe050": 0.25162,
+    "samples": {
+      "topLeft": [
+        74,
+        80,
+        43,
+        0
+      ],
+      "center": [
+        93,
+        95,
+        50,
+        0
+      ],
+      "midRight": [
+        92,
+        94,
+        50,
+        0
+      ],
+      "bottomMid": [
+        143,
+        137,
+        70,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0648ebdeb480671d5640f3d07af75a7d0018cb4a63a28dd439088eb7cad02c5d",
+  "leafNormalSha256": "5d2f88c57b04a47d32c941a5cbd255d15870dfa255720d51bef33cdfb3b0176b",
+  "leafOrmSha256": "0e12089c49c589d03bdc780492f6b064da2bb6b29de1630c26fe5aae7fe939a4"
+}

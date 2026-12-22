@@ -1,0 +1,15 @@
+# title: Corner Bracket
+# about: Two plates at a right angle with two holes each and a rib between them
+# tags: angle, support, gonye, kose baglanti
+model corner_bracket mm
+let w=60  #: Width | 10..2000
+let l=80  #: Leg length | 10..2000
+let t=6  #: Thickness | min(l,w)*0.01..min(l,w)*0.2
+let hole=8  #: Hole diameter | min(w,l)*0.01..min(w*0.3,l*0.25)
+let rib=l*0.8
+base = box l,t,w at=l/2,t/2,0
+- hole d=hole on=top move=l*0.12,0,0 grid=1,2,1,w/2
+wall = box t,l,w at=t/2,l/2,0
+- hole d=hole on=right move=0,0,l*0.12 grid=2,1,w/2,1
+rib = extrude 0,0 rib,0 rib,t t,rib 0,rib depth=t
+mat * color=.55,.57,.6 rough=.4 metal=1

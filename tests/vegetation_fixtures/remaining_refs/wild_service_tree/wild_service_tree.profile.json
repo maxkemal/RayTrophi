@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Wild Service Tree",
+  "botanicalName": "Sorbus torminalis",
+  "slug": "wild_service_tree",
+  "family": "maple/block",
+  "shape": "maple",
+  "barkType": "block",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.78,
+    "widths": [
+      0.9664200000000001,
+      1.031,
+      0.95,
+      0.69768,
+      0.31892
+    ],
+    "arch": 0.13,
+    "forkStart": null,
+    "forkLift": 1.1,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.411,
+    "lobes": 5,
+    "depth": 0.33,
+    "tooth": 0.032,
+    "palm": "broad",
+    "petiole": 0.154
+  },
+  "bark": {
+    "barkType": "block",
+    "bark": "#6a594c",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.81,
+    "barkScale": 1.1114285714285714,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.31,
+    "lichen": 0.12,
+    "weathering": 0.52,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 16,
+    "radius": 0.48,
+    "bend": 0.47,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.29,
+    "spread": 0.47,
+    "lift": 0.64,
+    "twist": 0.5849,
+    "branches": 18,
+    "forks": 8,
+    "density": 1.39,
+    "leafSize": 0.21,
+    "droop": 0.21,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:maple",
+    "bark:block"
+  ],
+  "firstBlocker": "shape:maple",
+  "clusters": [
+    "leaf_shape:maple",
+    "bark_type:block"
+  ],
+  "ready": false
+}

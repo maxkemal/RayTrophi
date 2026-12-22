@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Hornbeam",
+  "family": "oval/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.262,
+    "form": "ovate",
+    "ribs": 19,
+    "teeth": 28,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      106.34,
+      135.42,
+      63.9,
+      147.24
+    ],
+    "minRgba": [
+      56,
+      81,
+      38,
+      0
+    ],
+    "maxRgba": [
+      218,
+      252,
+      118,
+      255
+    ],
+    "alphaCoverageGe050": 0.57742,
+    "samples": {
+      "topLeft": [
+        74,
+        104,
+        49,
+        0
+      ],
+      "center": [
+        94,
+        122,
+        58,
+        0
+      ],
+      "midRight": [
+        122,
+        153,
+        72,
+        0
+      ],
+      "bottomMid": [
+        154,
+        182,
+        86,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2497da87c0023c7aa7bfb5d8acc0771fb7e16405397feeb0060f58f6954534b5",
+  "leafNormalSha256": "c0e529896d99cef902e5317cb5dca338c72d372549f86d1a5f54d0b61b446052",
+  "leafOrmSha256": "5f73b6dc491531b75579c64d3e0d18a8c42bac6e96239005d5f4154b9a4e2677"
+}

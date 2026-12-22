@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ceroxylon vogelianum",
+  "family": "frond/ringed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.059,
+    "form": "strap",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.133
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      73.3,
+      90.06,
+      48.9,
+      148.89
+    ],
+    "minRgba": [
+      35,
+      48,
+      27,
+      0
+    ],
+    "maxRgba": [
+      157,
+      180,
+      95,
+      255
+    ],
+    "alphaCoverageGe050": 0.58388,
+    "samples": {
+      "topLeft": [
+        46,
+        62,
+        35,
+        0
+      ],
+      "center": [
+        68,
+        85,
+        46,
+        0
+      ],
+      "midRight": [
+        86,
+        104,
+        56,
+        0
+      ],
+      "bottomMid": [
+        111,
+        130,
+        69,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "fd9751f3b6958fde0e2c08bff5aaf40cee2fcbe89c05b89c78001d5d5bc9c4b0",
+  "leafNormalSha256": "9fb6457b2a2e131f342cdd725d16ac2b93609a80189ee3dab596c4c39cbb3a01",
+  "leafOrmSha256": "b97ae270651875e3e8349477c4b96b0446513eb93af75fa6b37e5d01c266f27e"
+}

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Willow Oak",
+  "family": "lance/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.108,
+    "form": "lance",
+    "ribs": 13,
+    "teeth": 0,
+    "bend": 0.067
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      102.22,
+      127.09,
+      62.97,
+      127.7
+    ],
+    "minRgba": [
+      50,
+      70,
+      37,
+      0
+    ],
+    "maxRgba": [
+      207,
+      240,
+      114,
+      255
+    ],
+    "alphaCoverageGe050": 0.50078,
+    "samples": {
+      "topLeft": [
+        65,
+        89,
+        46,
+        0
+      ],
+      "center": [
+        93,
+        118,
+        59,
+        0
+      ],
+      "midRight": [
+        121,
+        148,
+        73,
+        0
+      ],
+      "bottomMid": [
+        152,
+        179,
+        86,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c2ba13c15c5df9e5f1b7994804e8b110394ea65e206e806a1ff4e5ea4cc74a71",
+  "leafNormalSha256": "cba1b904eec33932aaa6a9032d5bc9cdb95e657041472a9db06f4f916ecadbbf",
+  "leafOrmSha256": "f92215f8ae153ea05763786fdd11615b23ef12ed2562222237fb2ffcdd623b61"
+}

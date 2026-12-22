@@ -1,0 +1,9 @@
+# title: Box
+# about: Block with sharp, rounded or bevelled edges
+# tags: cube, block, kutu, kup
+model box m
+let w=1  #: Width | 0.001..1000
+let h=1  #: Height | 0.001..1000
+let d=1  #: Depth | 0.001..1000
+let round=0  #: Edge rounding | 0..min(w,min(h,d))/2
+body = box w,h,d round=round move=0,h/2,0

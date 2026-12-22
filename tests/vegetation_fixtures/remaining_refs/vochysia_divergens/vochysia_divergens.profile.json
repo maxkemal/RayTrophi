@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Vochysia divergens",
+  "botanicalName": "Vochysia divergens",
+  "slug": "vochysia_divergens",
+  "family": "brush/plate",
+  "shape": "brush",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.84,
+    "widths": [
+      0.947,
+      1,
+      0.934,
+      0.786,
+      0.431
+    ],
+    "arch": 0.082,
+    "forkStart": null,
+    "forkLift": 0.737,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.199,
+    "form": "oblong",
+    "ribs": 10,
+    "teeth": 0,
+    "bend": 0.064
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#806c55",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.153,
+    "barkScale": 1.368,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.258,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 16.7,
+    "radius": 0.466,
+    "bend": 0.283,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.41,
+    "spread": 0.521,
+    "lift": 0.428,
+    "twist": 0.58,
+    "branches": 23,
+    "forks": 7,
+    "density": 1.139,
+    "leafSize": 0.221,
+    "droop": 0.137,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:brush"
+  ],
+  "firstBlocker": "shape:brush",
+  "clusters": [
+    "leaf_shape:brush"
+  ],
+  "ready": false
+}

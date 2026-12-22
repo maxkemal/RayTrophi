@@ -183,9 +183,9 @@ bool loadWindRecord(uint vertexIndex, float packedWind, vec2 lookup, out WindRec
     if (vertexIndex < vcount) {
         uint w = hwStatic[rec + RT_HWIND_HEADER_WORDS + bcount * RT_HWIND_BRANCH_WORDS + vertexIndex];
         uint bi = (w >> 2u) & 4095u;
+        r.weights = w;
         if (bi < bcount) {
             uint bw = rec + RT_HWIND_HEADER_WORDS + bi * RT_HWIND_BRANCH_WORDS;
-            r.weights = w;
             r.pivot = rtLoadVec3(bw);
             r.axis = rtLoadVec3(bw + 4u);
             r.branch = hwStatic[bw + 7u];
@@ -204,6 +204,8 @@ bool loadWindRecord(uint vertexIndex, float packedWind, vec2 lookup, out WindRec
 //   bit for bit. The normal is a separate output a caller may ignore.
 vec3 evalWindRecord(vec3 pos, WindRecord r, mat3 M, bool prev,
                       inout vec3 nrm) {
+    // A pinned surface root must skip trunk bending as well as leaf flutter.
+    if ((r.weights & 3u) == 3u) return pos;
     vec3 base = r.base;
     vec3 up = r.up;
     float H = r.height;

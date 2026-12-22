@@ -1,0 +1,25 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 38",
+  "kinds": [
+    "shrub"
+  ],
+  "totalEntries": 223,
+  "exactPresetCount": 0,
+  "approxPresetCount": 20,
+  "pendingEngineCount": 203,
+  "colorOnlyClonesSkipped": 0,
+  "validationErrors": 0,
+  "localNameCollisions": [],
+  "sampleMatrix": [
+    {
+      "kind": "shrub",
+      "sampleSpecies": "Blue Blossom",
+      "sourceId": 101,
+      "lod": "supported (ScatterLod Low/High + meshQuality)",
+      "windWeights": "supported (FoliageWindBake height-based)",
+      "winterSummer": "recommended (seasonDay currently wired for trees only)",
+      "snowRainSurface": "recommended (world surface_field exists; non-tree material tinting unverified)"
+    }
+  ]
+}

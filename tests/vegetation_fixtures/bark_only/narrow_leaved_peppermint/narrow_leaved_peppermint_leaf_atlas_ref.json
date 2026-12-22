@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Narrow-leaved Peppermint",
+  "family": "lance/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.079,
+    "form": "lance",
+    "ribs": 24,
+    "teeth": 0,
+    "bend": 0.24,
+    "adultLength": 0.12,
+    "blade": "Narrow-leaved Peppermint",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      94.52,
+      118.25,
+      73.2,
+      97.65
+    ],
+    "minRgba": [
+      39,
+      52,
+      36,
+      0
+    ],
+    "maxRgba": [
+      199,
+      233,
+      126,
+      255
+    ],
+    "alphaCoverageGe050": 0.38295,
+    "samples": {
+      "topLeft": [
+        66,
+        88,
+        60,
+        0
+      ],
+      "center": [
+        85,
+        107,
+        68,
+        0
+      ],
+      "midRight": [
+        125,
+        153,
+        91,
+        0
+      ],
+      "bottomMid": [
+        131,
+        157,
+        90,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "577cf79383c418581c3bd29a267c337be8d0a84a3f6d1100eccfe652837e9522",
+  "leafNormalSha256": "b71596c19b5f7e6362a6a6ce257448b46e13fc8f035c247dd6b8b422efa83f4d",
+  "leafOrmSha256": "8369f77d6a1eb91898a2be3654a3c421ad7e27dfbc020578f2b9dcca99b9619b"
+}

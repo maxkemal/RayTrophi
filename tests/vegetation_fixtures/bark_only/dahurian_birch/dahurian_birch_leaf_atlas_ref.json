@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Dahurian Birch",
+  "family": "oval/scroll",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.303,
+    "form": "ovate",
+    "ribs": 9,
+    "teeth": 18,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      105.74,
+      133.03,
+      62.71,
+      147.23
+    ],
+    "minRgba": [
+      55,
+      79,
+      37,
+      0
+    ],
+    "maxRgba": [
+      210,
+      242,
+      114,
+      255
+    ],
+    "alphaCoverageGe050": 0.57737,
+    "samples": {
+      "topLeft": [
+        70,
+        97,
+        46,
+        0
+      ],
+      "center": [
+        94,
+        120,
+        57,
+        0
+      ],
+      "midRight": [
+        125,
+        153,
+        72,
+        0
+      ],
+      "bottomMid": [
+        154,
+        181,
+        85,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "d4331b314d194a2470a4df5043ed667fe143e99df332b610685f68d1e7c88b8d",
+  "leafNormalSha256": "5862589b90f9d26c610f4d47e2b9e80a88952802fd8601eb7090b2a9e8525489",
+  "leafOrmSha256": "d5e77d33c4c38a7e9b0357a5a5bccbd0d7095132ed76c533528c4fe68f717130"
+}

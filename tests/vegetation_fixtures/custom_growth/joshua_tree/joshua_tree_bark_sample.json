@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Joshua Tree",
+  "family": "sword/fibrous",
+  "seed": 1,
+  "barkType": "fibrous",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      104.8,
+      83.93,
+      61.98,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      227,
+      176,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        90,
+        73,
+        55,
+        255
+      ],
+      "center": [
+        140,
+        113,
+        85,
+        255
+      ],
+      "midRight": [
+        112,
+        89,
+        66,
+        255
+      ],
+      "bottomMid": [
+        129,
+        107,
+        81,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      130.98,
+      127.95,
+      213.22,
+      255
+    ],
+    "minRgba": [
+      2,
+      2,
+      138,
+      255
+    ],
+    "maxRgba": [
+      254,
+      254,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        166,
+        91,
+        243,
+        255
+      ],
+      "center": [
+        73,
+        74,
+        228,
+        255
+      ],
+      "midRight": [
+        143,
+        117,
+        254,
+        255
+      ],
+      "bottomMid": [
+        105,
+        64,
+        235,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      212.16,
+      232.07,
+      0,
+      104.16
+    ],
+    "minRgba": [
+      51,
+      151,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      250
+    ],
+    "alphaCoverageGe050": 0.32817,
+    "samples": {
+      "topLeft": [
+        229,
+        240,
+        0,
+        81
+      ],
+      "center": [
+        254,
+        244,
+        0,
+        139
+      ],
+      "midRight": [
+        247,
+        231,
+        0,
+        136
+      ],
+      "bottomMid": [
+        247,
+        235,
+        0,
+        114
+      ]
+    }
+  },
+  "barkAlbedoSha256": "818988ce230d35998534412cbe079f0349040d5dfb1a419fe3bb1b733887303c",
+  "barkNormalSha256": "17b6c06ec66ffa8247c7bc7c810d718732504c03b0a1ab894b049ee1d080220a",
+  "barkOrmSha256": "c052f7b94f32ea713a7fea2d017c930c41e3b557f580687fefbbe147c4d391a8"
+}

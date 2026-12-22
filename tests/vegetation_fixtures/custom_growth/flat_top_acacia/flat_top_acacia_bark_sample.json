@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Flat-top Acacia",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      80.71,
+      67.48,
+      50.72,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      1,
+      255
+    ],
+    "maxRgba": [
+      199,
+      180,
+      144,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        89,
+        77,
+        60,
+        255
+      ],
+      "center": [
+        95,
+        77,
+        56,
+        255
+      ],
+      "midRight": [
+        95,
+        79,
+        59,
+        255
+      ],
+      "bottomMid": [
+        88,
+        75,
+        58,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.88,
+      128.04,
+      232.65,
+      255
+    ],
+    "minRgba": [
+      4,
+      4,
+      150,
+      255
+    ],
+    "maxRgba": [
+      252,
+      248,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        227,
+        134,
+        207,
+        255
+      ],
+      "center": [
+        163,
+        135,
+        250,
+        255
+      ],
+      "midRight": [
+        143,
+        105,
+        252,
+        255
+      ],
+      "bottomMid": [
+        87,
+        103,
+        246,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      220.36,
+      227.14,
+      0,
+      107.71
+    ],
+    "minRgba": [
+      54,
+      170,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.35421,
+    "samples": {
+      "topLeft": [
+        240,
+        230,
+        0,
+        117
+      ],
+      "center": [
+        241,
+        234,
+        0,
+        127
+      ],
+      "midRight": [
+        251,
+        224,
+        0,
+        173
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        122
+      ]
+    }
+  },
+  "barkAlbedoSha256": "ae07dcf6be33aee2a519b3c618c0592b3b54eab4f14c7baf305ad0b59ae5f5ff",
+  "barkNormalSha256": "72c88a4a5d20c236d1ce6ff843169764b1cc9613a55a42858e8ac372bc17a8d6",
+  "barkOrmSha256": "34b17d3697cbc07152304f54483e71252eb1458fe2c34b159542a5e6793d893f"
+}

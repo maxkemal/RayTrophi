@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "European Beech",
+  "family": "oval/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "wavy",
+  "foliageProfile": {
+    "width": 0.36,
+    "form": "ellipse",
+    "ribs": 8,
+    "teeth": 8,
+    "bend": 0,
+    "petiole": 0.118,
+    "blade": "European Beech"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      90.21,
+      128.02,
+      34.5,
+      139.93
+    ],
+    "minRgba": [
+      39,
+      72,
+      16,
+      0
+    ],
+    "maxRgba": [
+      226,
+      255,
+      83,
+      255
+    ],
+    "alphaCoverageGe050": 0.54874,
+    "samples": {
+      "topLeft": [
+        50,
+        88,
+        20,
+        0
+      ],
+      "center": [
+        78,
+        114,
+        30,
+        0
+      ],
+      "midRight": [
+        121,
+        161,
+        46,
+        0
+      ],
+      "bottomMid": [
+        141,
+        178,
+        53,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "687e2710fe6a19318d12a524108471729e14f50c5a425e15b3a01ddd80349a04",
+  "leafNormalSha256": "96465180d5eb589c2d9fd0da86816ca5fd533aed8ee166835ab5fda34af6c98a",
+  "leafOrmSha256": "4ae0fc48546af7856f474bdfaf953e167328fe961b8e84d3f24020ab1c950303"
+}

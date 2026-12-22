@@ -1,0 +1,18 @@
+# title: Threaded Bolt
+# about: Hex bolt with a modelled thread, for close-ups; use hex_bolt in games
+# tags: civata, vida, screw, thread, dis
+model threaded_bolt mm
+let d=8  #: Thread diameter | 0.5..500
+let l=40  #: Length under the head | d*1.5..d*12
+let pitch=d*0.156  #: Thread pitch | d*0.08..d*0.3
+let thread=l*0.7  #: Threaded length | d*0.8..l*0.95
+let s=d*1.6  #: Head width across flats | d*1.3..d*3
+let k=d*0.65
+let r=s/2/cos(30)
+let c=min((r-s*0.47)*0.577,k*0.3)
+head = cyl r=r h=k sides=6 move=0,k/2,0
+- revolve s*0.47,-k/2 r*1.2,c*(r*1.2-s*0.47)/(r-s*0.47)-k/2 r*1.2,-k s*0.47,-k
+shaft = cyl d=d h=l-thread+k/2 move=0,k+(l-thread)/2-k/4,0
+core = cyl d=d-pitch*0.95 h=thread+k*0.3 bevel=d*0.06 move=0,k+l-(thread+k*0.3)/2,0
+thread = helix d=d-pitch*0.88 h=thread-pitch*1.6 turns=(thread-pitch*1.6)/pitch t=pitch*0.86 at=0,k+l-thread/2-pitch*0.1,0
+mat * color=.62,.63,.66 rough=.3 metal=1

@@ -1,5 +1,6 @@
 #include "RigidBodySystem.h"
 #include "FractureFooting.h"
+#include "Water/WaterDynamicWaves.h"
 #include "Water/WaterQuery.h"
 #include "Water/WaterWorld.h"
 
@@ -404,11 +405,11 @@ void RigidBodySystem::applyFluidCoupling(RigidBodyObject& rb, float dt) {
     }
 
     // Body CENTRE pose (rot+trans, no scale). For these primitive shapes the
-    // shape centre == centre of mass. NOTE: Matrix4x4::operator*(Vec3) applies
-    // only the 3x3 rotation (it drops translation), so world point of a local
-    // offset = B_origin + B * local.
+    // shape centre == centre of mass. Matrix4x4 * Vec3 is a POINT transform (it
+    // adds the translation). Until 2026-12-22 the centre was added once more
+    // here, so the fluid was sampled at twice the body's world position and
+    // nothing floated away from the origin.
     const Matrix4x4 B = world_->getBodyTransform(rb.handle);
-    const Vec3 B_origin(B.m[0][3], B.m[1][3], B.m[2][3]);
 
     // Sample lattice over the oriented bounds, cell-centred over an N-split of
     // [-h, h], keeping only points inside the actual shape.
@@ -470,7 +471,7 @@ void RigidBodySystem::applyFluidCoupling(RigidBodyObject& rb, float dt) {
     Vec3 sum_fvel(0.0f, 0.0f, 0.0f);
     float dbg_min_sd = 1.0e30f;
     for (int p = 0; p < count; ++p) {
-        const Vec3 wp = B_origin + B * local_pts[p];  // centre + rotated offset
+        const Vec3 wp = B * local_pts[p];
         FluidSample s;
         bool hasSample = fluid_sampler_ && fluid_sampler_(wp, s) && s.valid &&
                          std::isfinite(s.signed_distance);
@@ -807,6 +808,28 @@ void RigidBodySystem::step(const SimulationContext& ctx) {
     applyForceFields(ctx, dt);
 
     world_->update(dt, collision_steps);
+
+    // W4b: every dynamic rigid body crossing a water surface stamps its wake
+    // (bow and stern waves, entry and exit rings) into the dynamic wave field.
+    // Independent of fluid_coupling_enabled: a body without buoyancy still
+    // pushes water aside. Rotated half extents bound the body (B has no scale).
+    if (hasWaterV4) {
+        for (const RigidBodyObject& rb : *bodies_) {
+            if (!rb.enabled || !rb.created || !rb.dynamic || rb.kind != BodyKind::Rigid) continue;
+            const Matrix4x4 B = world_->getBodyTransform(rb.handle);
+            const Vec3 he = rb.rest_half_extents;
+            float ext[3];
+            for (int r = 0; r < 3; ++r) {
+                ext[r] = std::fabs(B.m[r][0]) * he.x + std::fabs(B.m[r][1]) * he.y + std::fabs(B.m[r][2]) * he.z;
+            }
+            const Vec3 v = world_->getBodyLinearVelocity(rb.handle);
+            const float cy = B.m[1][3];
+            Water::reportWakeBody(Water::waterWakeId(Water::WaterWakeKind::RigidBody, rb.handle),
+                                  B.m[0][3], B.m[2][3], cy - ext[1], cy + ext[1],
+                                  0.8f * std::sqrt(ext[0] * ext[0] + ext[2] * ext[2]),
+                                  v.x, v.y, v.z);
+        }
+    }
 
     // Self-collision: Jolt's soft body solver only collides vertices against
     // OTHER bodies' shapes, never against its own mesh, so cloth/soft bodies

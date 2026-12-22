@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sweetbay Magnolia",
+  "family": "magnolia/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.224,
+    "form": "oblong",
+    "ribs": 12,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      133.85,
+      144.05,
+      119.98,
+      127.92
+    ],
+    "minRgba": [
+      28,
+      50,
+      33,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      249,
+      255
+    ],
+    "alphaCoverageGe050": 0.50166,
+    "samples": {
+      "topLeft": [
+        34,
+        59,
+        39,
+        0
+      ],
+      "center": [
+        212,
+        206,
+        182,
+        0
+      ],
+      "midRight": [
+        224,
+        218,
+        193,
+        0
+      ],
+      "bottomMid": [
+        255,
+        248,
+        220,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "f8417f459bfd3b5704056b6e03eb400c96007f1a9d58deb726f427d8f6b40252",
+  "leafNormalSha256": "98a146e81373a76dd76713bd7ee34a256cc4f19ffb09eb0d2ecec34e6f71fee0",
+  "leafOrmSha256": "54627715dce06b42678ce3379bdfa15ab25f7c9279ff39d3e819435f00c6e68a"
+}

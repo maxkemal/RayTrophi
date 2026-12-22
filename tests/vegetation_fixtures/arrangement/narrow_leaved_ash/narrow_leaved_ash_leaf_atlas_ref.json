@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Narrow-leaved Ash",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.351,
+    "pairs": 5,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.265,
+    "tooth": 0.086,
+    "terminalWidth": 0.134
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      96.55,
+      126,
+      59.18,
+      60.28
+    ],
+    "minRgba": [
+      43,
+      69,
+      32,
+      0
+    ],
+    "maxRgba": [
+      211,
+      245,
+      115,
+      255
+    ],
+    "alphaCoverageGe050": 0.2364,
+    "samples": {
+      "topLeft": [
+        57,
+        88,
+        41,
+        0
+      ],
+      "center": [
+        84,
+        113,
+        53,
+        0
+      ],
+      "midRight": [
+        83,
+        111,
+        52,
+        0
+      ],
+      "bottomMid": [
+        148,
+        177,
+        83,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "821b5b769b00651743baabe6267dc1eaee0548cc252f7a1a7b116647f668abda",
+  "leafNormalSha256": "acefd8d047ba639d2026bc2dd0547faba0667c460de144a932c05f792427d1a4",
+  "leafOrmSha256": "cd3b8d6ff1c5d9ccbaa04f8fa63cbd9c8fc8c56fb3fb4e310e8b3191f1df251c"
+}

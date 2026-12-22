@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Erythroxylum suberosum",
+  "family": "oval/cork",
+  "seed": 1,
+  "barkType": "cork",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      86.61,
+      62.15,
+      49.28,
+      255
+    ],
+    "minRgba": [
+      5,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      229,
+      182,
+      151,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        98,
+        71,
+        57,
+        255
+      ],
+      "center": [
+        119,
+        86,
+        70,
+        255
+      ],
+      "midRight": [
+        97,
+        69,
+        55,
+        255
+      ],
+      "bottomMid": [
+        93,
+        66,
+        52,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.79,
+      128.19,
+      211.18,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      140,
+      255
+    ],
+    "maxRgba": [
+      254,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        235,
+        124,
+        197,
+        255
+      ],
+      "center": [
+        87,
+        67,
+        231,
+        255
+      ],
+      "midRight": [
+        127,
+        71,
+        241,
+        255
+      ],
+      "bottomMid": [
+        27,
+        107,
+        202,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      203.38,
+      245.02,
+      0,
+      105.31
+    ],
+    "minRgba": [
+      50,
+      179,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      246
+    ],
+    "alphaCoverageGe050": 0.32168,
+    "samples": {
+      "topLeft": [
+        236,
+        246,
+        0,
+        109
+      ],
+      "center": [
+        254,
+        255,
+        0,
+        158
+      ],
+      "midRight": [
+        251,
+        247,
+        0,
+        137
+      ],
+      "bottomMid": [
+        224,
+        248,
+        0,
+        132
+      ]
+    }
+  },
+  "barkAlbedoSha256": "e1e9be6d14bb5e09d36d82d85a80972c4fae356304004e047e58e90fb3f8a4fc",
+  "barkNormalSha256": "1c6e6c66bd36e6e79128b5f6147f746a47ab904f863487cc9e8a06572a29fc52",
+  "barkOrmSha256": "049ca316dea2702693b6174eee74acf46bbc829a409cd14771c4b0a94a0128d0"
+}

@@ -1,0 +1,14 @@
+# title: Book
+# about: Closed hardback lying flat
+# tags: kitap
+model book m
+let w=0.16  #: Width | 0.01..5
+let l=w*1.45  #: Height of the page | w*0.7..w*2
+let t=w*0.22  #: Thickness | w*0.05..w*0.7
+let c=min(t*0.12,w*0.025)
+pages = box w*0.96,t-c,l*0.96 at=w*0.005,t/2,0
+cover = box w,c,l bevel=c*0.15 at=0,c/2,0 line=2,0,t-c,0
+spine = extrude c*2-w/2,0 c*2-w/2,t c-w/2,t ~-w/2-t*0.08,t/2 c-w/2,0 depth=l
+rib = extrude c*2-w/2,t*0.02 c*2-w/2,t*0.98 c-w/2,t*0.98 ~-w/2-t*0.13,t/2 c-w/2,t*0.02 depth=l*0.02 move=0,0,-l*0.3 line=4,0,0,l*0.2
+mat pages color=.9,.86,.75 rough=.9
+mat * color=.35,.08,.07 rough=.55

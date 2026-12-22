@@ -1,0 +1,103 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Maple",
+  "botanicalName": "Acer palmatum",
+  "slug": "japanese_maple",
+  "family": "maple/lenticel",
+  "shape": "maple",
+  "barkType": "lenticel",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "lenticel",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.21,
+      "upper": 0.95,
+      "fork": 0.59,
+      "tip": -0.18
+    },
+    "blade": {
+      "petiole": 0.171,
+      "palm": "fine"
+    },
+    "defaults": {
+      "bark": "#827973",
+      "grooveScale": 1.34,
+      "grooveDepth": 0.54,
+      "lichen": 0.065,
+      "scars": 0.17,
+      "branches": 20,
+      "spread": 0.61,
+      "leafCurl": 0.11,
+      "leafFold": 0.052,
+      "transmission": 1.52,
+      "spots": 0.086
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.56,
+    "lobes": 7,
+    "depth": 0.69,
+    "tooth": 0.037,
+    "petiole": 0.171,
+    "palm": "fine",
+    "blade": "Japanese Maple"
+  },
+  "bark": {
+    "barkType": "lenticel",
+    "bark": "#827973",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1,
+    "barkScale": 1,
+    "grooveScale": 1.34,
+    "grooveDepth": 0.54,
+    "scars": 0.17,
+    "lichen": 0.065,
+    "weathering": 0.26,
+    "roughness": 0.63
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 5,
+    "radius": 0.18,
+    "bend": 0.74,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.12,
+    "spread": 0.61,
+    "lift": 0.38,
+    "twist": 0.95,
+    "branches": 20,
+    "forks": 8,
+    "density": 1.09,
+    "leafSize": 0.266,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:maple",
+    "bark:lenticel",
+    "arrangement:opposite",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:maple",
+  "clusters": [
+    "leaf_shape:maple",
+    "bark_type:lenticel",
+    "arrangement:opposite",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

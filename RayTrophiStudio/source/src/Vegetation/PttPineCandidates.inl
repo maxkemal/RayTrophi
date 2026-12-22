@@ -2,7 +2,7 @@
 // Ported from ProcThreeTree src/rules.js and src/designer.js (rules(), limits, options, integers),
 // commit 3f0e5cf63ac037567bad71b8d886efa21f92c377, MIT, Copyright (c) 2026 SamG-Coder and contributors.
 
-// Test-only pine profiles from foliageProfile and woodlandCrowns.
+// Pine profiles from foliageProfile and woodlandCrowns.
 inline constexpr CrownForm chinese_pine_crown{
     0.79, {1.0303529411764705, 0.9745694117647059, 0.76, 0.5121082352941176, 0.24241176470588235},
     0.074, std::nullopt, 0.81, false, 0, 0};
@@ -62,3 +62,163 @@ inline constexpr TreeProfile virginia_pine{
     pineShoot(0.053, 0.43185999999999997, 0.22, 0.304,
               0, 0.48008000000000006, 9, 2),
     &virginia_pine_crown};
+
+inline constexpr CrownForm gray_pine_crown{
+    0.85, {0.74, 1, 0.78, 0.61, 0.25},
+    -0.18, std::nullopt, 1.04, false, 0, 0};
+inline constexpr TreeProfile gray_pine{
+    "Gray Pine", GrowthForm::Conifer, "pine", "furrowed",
+    6, 0.97, 0.76, 1.0, 1.0, 0.0, 0.46,
+    pineShoot(0.24, 0.7417119999999999, 0.307, 0.46,
+              0.408, 0.57, 7, 3),
+    &gray_pine_crown};
+
+inline constexpr CrownForm two_needle_pinyon_crown{
+    0.66, {1.12512, 1.086, 0.91, 0.65808, 0.3312},
+    0.098, std::nullopt, 1.32, false, 0, 0};
+inline constexpr TreeProfile two_needle_pinyon{
+    "Two-needle Pinyon", GrowthForm::Conifer, "pine", "furrowed",
+    6, 0.97, 0.76, 1.0, 1.0, 0.0, 0.284,
+    pineShoot(0.039, 0.2416, 0.2, 0.284,
+              0, 0.48468000000000006, 11, 2),
+    &two_needle_pinyon_crown};
+
+inline constexpr CrownForm chir_pine_crown{
+    0.99, {0.708, 0.95256, 0.96, 0.68876, 0.22176},
+    0.067, std::nullopt, 0.65, false, 0, 0};
+inline constexpr TreeProfile chir_pine{
+    "Chir Pine", GrowthForm::Conifer, "pine", "furrowed",
+    6, 0.97, 0.76, 1.0, 1.0, 0.0, 0.432,
+    pineShoot(0.255, 1.13, 0.37, 0.432,
+              0.11999999999999997, 0.45064000000000004, 6, 3),
+    &chir_pine_crown};
+
+inline constexpr CrownForm rocky_mountain_bristlecone_pine_crown{
+    0.75, {0.9563, 1.155, 0.83, 0.76895, 0.1932},
+    0.121, std::nullopt, 0.93, false, 0, 0};
+inline constexpr TreeProfile rocky_mountain_bristlecone_pine{
+    "Rocky Mountain Bristlecone Pine", GrowthForm::Conifer, "pine", "furrowed",
+    6, 0.97, 0.76, 1.0, 1.0, 0.0, 0.283,
+    pineShoot(0.028, 0.22952, 0.19, 0.283,
+              0.1919999999999999, 0.48491000000000006, 12, 5),
+    &rocky_mountain_bristlecone_pine_crown};
+
+inline constexpr CrownForm mountain_pine_crown{
+    0.66, {1.23072, 1.141, 0.91, 0.6184799999999999, 0.2872},
+    0.098, std::nullopt, 1.32, false, 0, 0};
+inline constexpr TreeProfile mountain_pine{
+    "Mountain Pine", GrowthForm::Conifer, "pine", "scaly",
+    6, 0.97, 0.76, 1.0, 1.0, 0.0, 0.365,
+    pineShoot(0.054, 0.13892, 0.23, 0.365,
+              0, 0.4660500000000001, 11, 2),
+    &mountain_pine_crown};
+
+inline constexpr CrownForm whitebark_pine_crown{
+    0.75, {0.86286, 1.091, 0.83, 0.8271900000000001, 0.22904000000000005},
+    0.121, std::nullopt, 0.93, false, 0, 0};
+inline constexpr TreeProfile whitebark_pine{
+    "Whitebark Pine", GrowthForm::Conifer, "pine", "shaggy",
+    6, 0.97, 0.76, 1.0, 1.0, 0.0, 0.313,
+    pineShoot(0.058, 0.3171, 0.21, 0.313,
+              0.1919999999999999, 0.47801000000000005, 8, 5),
+    &whitebark_pine_crown};
+
+inline constexpr CrownForm maritime_pine_crown{
+    0.94, {0.93, 0.64, 1, 0.48, 0.16},
+    -0.12, std::nullopt, 1.32, false, 0, 0};
+inline constexpr TreeProfile maritime_pine{
+    "Maritime Pine", GrowthForm::Conifer, "pine", "block",
+    6, 0.97, 0.76, 1.0, 1.0, 0.0, 0.47,
+    pineShoot(0.165, 0.8138899999999999, 0.245, 0.47,
+              0, 0.59, 7, 2),
+    &maritime_pine_crown};
+
+inline constexpr CrownForm pitch_pine_crown{
+    0.75, {0.8023742857142857, 1.0495714285714286, 0.83, 0.86489, 0.25224},
+    0.121, std::nullopt, 0.93, false, 0, 0};
+inline constexpr TreeProfile pitch_pine{
+    "Pitch Pine", GrowthForm::Conifer, "pine", "block",
+    6, 0.97, 0.76, 1.0, 1.0, 0.0, 0.341,
+    pineShoot(0.098, 0.48622000000000004, 0.23, 0.341,
+              0.1919999999999999, 0.47157000000000004, 8, 3),
+    &pitch_pine_crown};
+
+inline constexpr CrownForm turkish_pine_crown{
+    0.85, {0.8914599999999999, 0.9920866666666667, 0.79, 0.6913666666666667, 0.3316133333333333},
+    0.07, std::nullopt, 0.75, false, 0, 0};
+inline constexpr TreeProfile turkish_pine{
+    "Turkish Pine", GrowthForm::Conifer, "pine", "block",
+    6, 0.97, 0.76, 1.0, 1.0, 0.0, 0.362,
+    pineShoot(0.125, 0.7338600000000001, 0.27, 0.362,
+              0.35999999999999993, 0.46674000000000004, 7, 2),
+    &turkish_pine_crown};
+
+inline constexpr SpruceShootProfile sitka_spruce_shoot{
+    15, 25, 0.74, 0.52, 0.81, 0.81, 4.065934065934066, 0.25, 13, 1};
+inline constexpr CrownForm sitka_spruce_crown{
+    1, {0.89, 0.96, 0.66, 0.35, 0.052},
+    -0.21, std::nullopt, 1.14, true, 0, 0};
+inline constexpr TreeProfile sitka_spruce{
+    "Sitka Spruce", GrowthForm::Conifer, "needle", "scaly",
+    4, 1.0, 0.76, 1.0, 1.0, 0.0, 0.38,
+    {}, &sitka_spruce_crown, false, nullptr, 1.0, &sitka_spruce_shoot};
+
+inline constexpr SpruceShootProfile white_spruce_shoot{
+    15, 20, 0.59, 0.58, 1, 0.81, 2.5652173913043477, 0.24108000000000002, 16, 1};
+inline constexpr CrownForm white_spruce_crown{
+    1, {0.9646363636363636, 1.035909090909091, 0.71, 0.3952772727272727, 0.05569090909090909},
+    -0.03, std::nullopt, 0.33, true, 15, 0};
+inline constexpr TreeProfile white_spruce{
+    "White Spruce", GrowthForm::Conifer, "needle", "scaly",
+    4, 1.0, 0.76, 1.0, 1.0, 0.0, 0.361,
+    {}, &white_spruce_crown, false, nullptr, 1.0, &white_spruce_shoot};
+
+inline constexpr SpruceShootProfile west_himalayan_spruce_shoot{
+    33, 55, 0.84, 0.73, 1, 0.96, 3.157894736842105, 0.31, 19, 1};
+inline constexpr CrownForm west_himalayan_spruce_crown{
+    1, {0.98, 0.914, 0.639, 0.34, 0.072},
+    -0.36, std::nullopt, 0.46, true, 13, 0};
+inline constexpr TreeProfile west_himalayan_spruce{
+    "West Himalayan Spruce", GrowthForm::Conifer, "needle", "scaly",
+    4, 1.0, 0.76, 1.0, 1.0, 0.0, 0.348,
+    {}, &west_himalayan_spruce_crown, false, nullptr, 1.0, &west_himalayan_spruce_shoot};
+
+inline constexpr SpruceShootProfile red_spruce_shoot{
+    8, 25, 0.56, 0.56, 0.96, 0.81, 2.545454545454546, 0.23604000000000003, 17, 1};
+inline constexpr CrownForm red_spruce_crown{
+    0.99, {1.0605714285714285, 0.8448342857142856, 0.61, 0.31030857142857143, 0.03757714285714286},
+    -0.049, std::nullopt, 0.42, true, 11, 0};
+inline constexpr TreeProfile red_spruce{
+    "Red Spruce", GrowthForm::Conifer, "needle", "scaly",
+    4, 1.0, 0.76, 1.0, 1.0, 0.0, 0.343,
+    {}, &red_spruce_crown, false, nullptr, 1.0, &red_spruce_shoot};
+
+inline constexpr SpruceShootProfile engelmann_spruce_shoot{
+    16, 30, 0.71, 0.48, 1, 0.81, 3.227272727272727, 0.25732, 15, 1};
+inline constexpr CrownForm engelmann_spruce_crown{
+    1, {0.980723076923077, 1.0448461538461538, 0.71, 0.3916130769230769, 0.05461846153846153},
+    -0.03, std::nullopt, 0.33, true, 15, 0};
+inline constexpr TreeProfile engelmann_spruce{
+    "Engelmann Spruce", GrowthForm::Conifer, "needle", "scaly",
+    4, 1.0, 0.76, 1.0, 1.0, 0.0, 0.419,
+    {}, &engelmann_spruce_crown, false, nullptr, 1.0, &engelmann_spruce_shoot};
+
+inline constexpr SpruceShootProfile serbian_spruce_shoot{
+    8, 20, 0.52, 0.63, 0.49, 0.81, 2.08, 0.24052, 13, 1};
+inline constexpr CrownForm serbian_spruce_crown{
+    1, {0.9505565217391304, 1.0280869565217392, 0.71, 0.39848434782608694, 0.0566295652173913},
+    -0.03, std::nullopt, 0.33, true, 15, 0};
+inline constexpr TreeProfile serbian_spruce{
+    "Serbian Spruce", GrowthForm::Conifer, "needle", "scaly",
+    4, 1.0, 0.76, 1.0, 1.0, 0.0, 0.359,
+    {}, &serbian_spruce_crown, false, nullptr, 1.0, &serbian_spruce_shoot};
+
+inline constexpr SpruceShootProfile oriental_spruce_shoot{
+    6, 8, 0.53, 0.56, 0.74, 0.81, 2.7894736842105265, 0.22708, 18, 1};
+inline constexpr CrownForm oriental_spruce_crown{
+    0.99, {1.0968, 0.8596879999999999, 0.61, 0.304512, 0.036128},
+    -0.049, std::nullopt, 0.42, true, 11, 0};
+inline constexpr TreeProfile oriental_spruce{
+    "Oriental Spruce", GrowthForm::Conifer, "needle", "scaly",
+    4, 1.0, 0.76, 1.0, 1.0, 0.0, 0.311,
+    {}, &oriental_spruce_crown, false, nullptr, 1.0, &oriental_spruce_shoot};

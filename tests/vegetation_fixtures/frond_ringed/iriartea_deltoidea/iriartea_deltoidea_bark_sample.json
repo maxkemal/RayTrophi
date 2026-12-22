@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Iriartea deltoidea",
+  "family": "frond/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      109.41,
+      97.92,
+      82.33,
+      255
+    ],
+    "minRgba": [
+      19,
+      16,
+      13,
+      255
+    ],
+    "maxRgba": [
+      255,
+      228,
+      197,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        138,
+        129,
+        114,
+        255
+      ],
+      "center": [
+        122,
+        108,
+        91,
+        255
+      ],
+      "midRight": [
+        98,
+        86,
+        72,
+        255
+      ],
+      "bottomMid": [
+        110,
+        99,
+        86,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      121.92,
+      245.57,
+      255
+    ],
+    "minRgba": [
+      20,
+      15,
+      155,
+      255
+    ],
+    "maxRgba": [
+      238,
+      249,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        134,
+        242,
+        184,
+        255
+      ],
+      "center": [
+        130,
+        84,
+        247,
+        255
+      ],
+      "midRight": [
+        122,
+        116,
+        254,
+        255
+      ],
+      "bottomMid": [
+        131,
+        239,
+        189,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      233.67,
+      188,
+      0,
+      124.34
+    ],
+    "minRgba": [
+      73,
+      114,
+      0,
+      31
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      221
+    ],
+    "alphaCoverageGe050": 0.54425,
+    "samples": {
+      "topLeft": [
+        252,
+        195,
+        0,
+        151
+      ],
+      "center": [
+        254,
+        198,
+        0,
+        137
+      ],
+      "midRight": [
+        251,
+        186,
+        0,
+        125
+      ],
+      "bottomMid": [
+        250,
+        189,
+        0,
+        140
+      ]
+    }
+  },
+  "barkAlbedoSha256": "ec8dde4f34075ccf9445597efd1916725dce5d6516c0a16c6d20fd0dc3a1fdc8",
+  "barkNormalSha256": "ed265fa2558f76fc00c7192712b6804bb0dfbb635d6cbd85272196a398724731",
+  "barkOrmSha256": "4da9cab6276ad03f14ce5ecd72ef7694461f50d3f9ce00bb1257becd35207958"
+}

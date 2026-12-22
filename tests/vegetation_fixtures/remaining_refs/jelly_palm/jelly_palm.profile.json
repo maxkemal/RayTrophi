@@ -1,0 +1,72 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Jelly Palm",
+  "botanicalName": "Butia odorata",
+  "slug": "jelly_palm",
+  "family": "frond/fibrous",
+  "shape": "frond",
+  "barkType": "fibrous",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.046,
+    "form": "strap",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.133
+  },
+  "bark": {
+    "barkType": "fibrous",
+    "bark": "#856f52",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.393,
+    "barkScale": 1.136,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.16,
+    "lichen": 0.189,
+    "weathering": 0.49,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7.9,
+    "radius": 0.289,
+    "bend": 0.197,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.436,
+    "spread": 0.432,
+    "lift": 0.447,
+    "twist": 0.152,
+    "branches": 23,
+    "forks": 8,
+    "density": 1.29,
+    "leafSize": 0.258,
+    "droop": 0.597,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:frond",
+    "bark:fibrous"
+  ],
+  "firstBlocker": "shape:frond",
+  "clusters": [
+    "leaf_shape:frond",
+    "bark_type:fibrous"
+  ],
+  "ready": false
+}

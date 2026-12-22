@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chrysalidocarpus decipiens",
+  "family": "frond/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      137.61,
+      136.4,
+      129.08,
+      255
+    ],
+    "minRgba": [
+      24,
+      23,
+      21,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        176,
+        184,
+        184,
+        255
+      ],
+      "center": [
+        156,
+        154,
+        146,
+        255
+      ],
+      "midRight": [
+        126,
+        123,
+        116,
+        255
+      ],
+      "bottomMid": [
+        141,
+        142,
+        138,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      124.99,
+      249.97,
+      255
+    ],
+    "minRgba": [
+      33,
+      29,
+      173,
+      255
+    ],
+    "maxRgba": [
+      226,
+      243,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        134,
+        228,
+        206,
+        255
+      ],
+      "center": [
+        129,
+        99,
+        252,
+        255
+      ],
+      "midRight": [
+        124,
+        121,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        225,
+        210,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      237,
+      188.95,
+      0,
+      123.44
+    ],
+    "minRgba": [
+      83,
+      127,
+      0,
+      31
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      211
+    ],
+    "alphaCoverageGe050": 0.53253,
+    "samples": {
+      "topLeft": [
+        252,
+        195,
+        0,
+        151
+      ],
+      "center": [
+        254,
+        198,
+        0,
+        137
+      ],
+      "midRight": [
+        251,
+        186,
+        0,
+        125
+      ],
+      "bottomMid": [
+        250,
+        189,
+        0,
+        140
+      ]
+    }
+  },
+  "barkAlbedoSha256": "bba776b99f93e844edfa538819223c5c01e9e65dfaa664793d010a4271c63967",
+  "barkNormalSha256": "d8eb4bab07758d3f5f7ae390486c949374b864d65c5494746b9315155670ed8e",
+  "barkOrmSha256": "da8058924e104add4af632e7e4370c3712ce1305e69e70817b236eb8b0a059cf"
+}

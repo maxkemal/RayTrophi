@@ -1,0 +1,97 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Silky Oak",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.273,
+    "pairs": 8,
+    "pinnae": 5,
+    "terminal": false,
+    "divided": true,
+    "stagger": 0.48,
+    "lobedPinnae": true,
+    "rise": 0.151,
+    "curve": 0.75
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      154.37,
+      120.9,
+      60.56,
+      79.44
+    ],
+    "minRgba": [
+      39,
+      67,
+      28,
+      0
+    ],
+    "maxRgba": [
+      255,
+      215,
+      179,
+      255
+    ],
+    "alphaCoverageGe050": 0.31153,
+    "samples": {
+      "topLeft": [
+        53,
+        86,
+        55,
+        0
+      ],
+      "center": [
+        207,
+        116,
+        33,
+        0
+      ],
+      "midRight": [
+        212,
+        118,
+        34,
+        0
+      ],
+      "bottomMid": [
+        247,
+        138,
+        39,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "75e5c866fb1906d2c6b3f1714c05de1a1c066e9abaf95035a9ead0961ea4ef01",
+  "leafNormalSha256": "8b819a1ac0152b87e068576cffe1fc92c47658e3f21f519cdf4b4a361d8c46d2",
+  "leafOrmSha256": "0c301d5e2010e868ccae485c3943708629056f77ef8ec32b3ae47537da62ddab"
+}

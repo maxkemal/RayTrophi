@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Eastern Hemlock",
+  "botanicalName": "Tsuga canadensis",
+  "slug": "eastern_hemlock",
+  "family": "needle/furrowed",
+  "shape": "needle",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 1,
+    "widths": [
+      0.92,
+      1,
+      0.73,
+      0.41,
+      0.074
+    ],
+    "arch": -0.31,
+    "forkStart": null,
+    "forkLift": 0.86,
+    "spire": true,
+    "tiers": 11,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.28,
+    "pairs": 16,
+    "rise": 0.12,
+    "tuft": 1,
+    "blunt": true,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.51,
+      "size": 0.015,
+      "width": 0.00083,
+      "aspect": 1.16,
+      "forks": 14,
+      "scale": 2.982456140350877
+    }
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#6f4838",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.84,
+    "barkScale": 1.16,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.32,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 23,
+    "radius": 0.59,
+    "bend": 0.17,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.084,
+    "spread": 0.276,
+    "lift": 0.24,
+    "twist": 0.24,
+    "branches": 43,
+    "forks": 8,
+    "density": 1.3,
+    "leafSize": 0.171,
+    "droop": 0.51,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "conifer:non_spruce_needle",
+    "crown:spire",
+    "crown:tiers=11"
+  ],
+  "firstBlocker": "conifer:non_spruce_needle",
+  "clusters": [
+    "conifer_non_spruce_needle",
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

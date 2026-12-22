@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Black Spruce",
+  "family": "needle/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.36,
+    "pairs": 17,
+    "rise": 0.24,
+    "tuft": 1,
+    "spruce": {
+      "min": 6,
+      "max": 15,
+      "length": 0.38,
+      "sweep": 0.62,
+      "depth": 0.96,
+      "aspect": 0.81,
+      "scale": 2.4203821656050954
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      49.2,
+      76.04,
+      67.11,
+      61.61
+    ],
+    "minRgba": [
+      21,
+      34,
+      31,
+      0
+    ],
+    "maxRgba": [
+      148,
+      171,
+      128,
+      255
+    ],
+    "alphaCoverageGe050": 0.24161,
+    "samples": {
+      "topLeft": [
+        43,
+        71,
+        65,
+        0
+      ],
+      "center": [
+        43,
+        71,
+        65,
+        0
+      ],
+      "midRight": [
+        43,
+        71,
+        65,
+        0
+      ],
+      "bottomMid": [
+        43,
+        71,
+        65,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "8341b9f64623e1b9e768e0361ba6dfaa48d7675237ebba71b0b74a7af46524df",
+  "leafNormalSha256": "9e22cde5291ed8e42e320d8bf4146a32bca01b3e42454e1947c22be82f96d47c",
+  "leafOrmSha256": "b5218338c6092e9879cadb73b047887f0b8bb36544e0a1c806c954e8137fb91c"
+}

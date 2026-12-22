@@ -6,6 +6,7 @@
 #define RT_PLANT_LIGHT_VIEW 1
 #endif
 #include "plant_card.glsl"
+#include "plant_vertex_tint.glsl"
 
 layout(location = 0) in vec3 inPosition;
 layout(location = 2) in uint inMaterialID;
@@ -99,5 +100,6 @@ void main() {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);  // outside the clip volume: dropped
     }
     vMaterialID = inMaterialID | blendBits;
+    if (hasPlantTint(inMaterialID)) vMaterialID &= 0xffffu;
     vTexCoord = card ? cardUV : vec2(inTexCoord.x, 1.0 - inTexCoord.y);
 }

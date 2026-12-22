@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Horse Chestnut",
+  "botanicalName": "Aesculus hippocastanum",
+  "slug": "horse_chestnut",
+  "family": "palmate/plate",
+  "shape": "palmate",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.83,
+    "widths": [
+      0.82,
+      1,
+      0.94,
+      0.75,
+      0.46
+    ],
+    "arch": 0.17,
+    "forkStart": null,
+    "forkLift": 0.93,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.532,
+    "fingers": 7,
+    "fingerWidth": 1.26,
+    "petiolule": 0.04,
+    "obovate": true,
+    "tooth": 0.125
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#766e63",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.36,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.35,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 19,
+    "radius": 0.62,
+    "bend": 0.39,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.19,
+    "spread": 0.556,
+    "lift": 0.63,
+    "twist": 0.54,
+    "branches": 19,
+    "forks": 9,
+    "density": 1.42,
+    "leafSize": 0.357,
+    "droop": 0.38,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:palmate",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:palmate",
+  "clusters": [
+    "leaf_shape:palmate",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

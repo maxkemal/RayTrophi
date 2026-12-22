@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Silver Wattle",
+  "family": "compound/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.355,
+    "pairs": 9,
+    "pinnae": 14,
+    "terminal": false,
+    "rise": 0.119,
+    "blade": "Silver Wattle"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      170.12,
+      166.53,
+      96.19,
+      74.68
+    ],
+    "minRgba": [
+      67,
+      92,
+      56,
+      0
+    ],
+    "maxRgba": [
+      255,
+      239,
+      167,
+      255
+    ],
+    "alphaCoverageGe050": 0.29286,
+    "samples": {
+      "topLeft": [
+        84,
+        113,
+        99,
+        0
+      ],
+      "center": [
+        213,
+        180,
+        70,
+        0
+      ],
+      "midRight": [
+        212,
+        179,
+        70,
+        0
+      ],
+      "bottomMid": [
+        252,
+        213,
+        83,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7ef9f60c2e7385c68e8d5020895635aafaacfade594cd076179730291223ea37",
+  "leafNormalSha256": "3d214ff1be841c81c939e3fa762b6d94268d42c01c0d742c3e20c0913c9ada0f",
+  "leafOrmSha256": "9a8213db16f7234ece8bbc82a23b3ca993005d20ee96e6b124da465abf37dce8"
+}

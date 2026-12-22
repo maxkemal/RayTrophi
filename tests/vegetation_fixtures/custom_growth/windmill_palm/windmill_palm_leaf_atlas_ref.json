@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Windmill Palm",
+  "family": "pleated/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.76,
+    "fingers": 26,
+    "split": 0.63,
+    "blade": "Windmill Palm"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      92.43,
+      125.01,
+      55.1,
+      77.81
+    ],
+    "minRgba": [
+      34,
+      61,
+      30,
+      0
+    ],
+    "maxRgba": [
+      149,
+      187,
+      80,
+      255
+    ],
+    "alphaCoverageGe050": 0.30515,
+    "samples": {
+      "topLeft": [
+        55,
+        86,
+        40,
+        0
+      ],
+      "center": [
+        99,
+        130,
+        57,
+        0
+      ],
+      "midRight": [
+        65,
+        96,
+        44,
+        0
+      ],
+      "bottomMid": [
+        131,
+        165,
+        70,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c7fbb161570a858d11bd04d60c1b5f736163ddbc9e63e02f05e13793d9924c35",
+  "leafNormalSha256": "0fe3b6009c0ee2deba9a7ff5a10d3d2b9f96f96213efbbddd1d0a70151b73f92",
+  "leafOrmSha256": "5b3892013e7aa57a695c4bf79bb5bc8b6306afc50810cca9489ac3dbbe951ac4"
+}

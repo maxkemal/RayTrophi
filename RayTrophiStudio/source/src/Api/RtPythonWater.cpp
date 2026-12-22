@@ -105,14 +105,18 @@ void registerWaterBindings(py::module_& module) {
     }, py::arg("camera_x") = 0.0f, py::arg("camera_y") = 0.0f, py::arg("camera_z") = 0.0f,
        "Return snapped cascade LOD slices, active/culled counts, and GPU body packing stats.");
 
-    water.def("wake_impulse", [](float x, float y, float z, float radiusMeters, float strength) {
+    water.def("add_wake", [](const py::dict& params) {
         json out;
-        return requireWater(
-            rtapi::waterWakeImpulse(Vec3(x, y, z), radiusMeters, strength, out), out);
-    }, py::arg("x"), py::arg("y"), py::arg("z"),
-       py::arg("radius_meters") = 1.0f,
-       py::arg("strength") = 0.5f,
-       "Queue a dynamic wake ripple impulse for the GPU SWE water solver.");
+        return requireWater(rtapi::waterAddWake(pyToJson(params), out), out);
+    }, py::arg("params"),
+       "W4b: add a scripted body to the dynamic wave field {position [x, z], radius_m, depth_m, "
+       "velocity [vx, vz], duration_s, ramp_s}; returns its id.");
+
+    water.def("dynamic_status", [](const py::dict& params) {
+        json out;
+        return requireWater(rtapi::waterDynamicStatus(pyToJson(params), out), out);
+    }, py::arg("params") = py::dict(),
+       "W4b: dynamic wave field state; {arm: true} copies it back, {points: [[x, z]]} samples it.");
 
     water.def("wave_probe", [](bool arm, uint64_t id, const std::vector<std::vector<double>>& points) {
         json out;
@@ -168,6 +172,17 @@ void registerWaterBindings(py::module_& module) {
         json out;
         return requireWater(rtapi::waterRebuildShore(out), out);
     }, "Re-bake the shore field from the scene now and return water.shore_status.");
+
+    water.def("river_flow", [](const py::dict& params) {
+        json out;
+        return requireWater(rtapi::waterRiverFlow(pyToJson(params), out), out);
+    }, py::arg("params") = py::dict(),
+       "W6a: river flow baked around bed and rocks; {id|name} = one river, {points: [[x, z]]} samples it.");
+
+    water.def("rebuild_river_flow", []() {
+        json out;
+        return requireWater(rtapi::waterRebuildRiverFlow(out), out);
+    }, "Re-bake every river's flow from the scene now and return water.river_flow.");
 }
 
 } // namespace rtpy

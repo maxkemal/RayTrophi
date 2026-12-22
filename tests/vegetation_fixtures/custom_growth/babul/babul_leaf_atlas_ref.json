@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Babul",
+  "family": "wattle/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.42,
+    "pairs": 5,
+    "pinnae": 12,
+    "terminal": false,
+    "divided": true,
+    "curve": 0.41
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      160.5,
+      151.7,
+      36.21,
+      91.91
+    ],
+    "minRgba": [
+      67,
+      88,
+      21,
+      0
+    ],
+    "maxRgba": [
+      255,
+      230,
+      58,
+      255
+    ],
+    "alphaCoverageGe050": 0.36042,
+    "samples": {
+      "topLeft": [
+        80,
+        106,
+        40,
+        0
+      ],
+      "center": [
+        215,
+        172,
+        26,
+        0
+      ],
+      "midRight": [
+        214,
+        171,
+        26,
+        0
+      ],
+      "bottomMid": [
+        255,
+        204,
+        31,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7531343a2d110aa6e4968e18be9e73f788b76e83fae654db73fd27e6ab63084a",
+  "leafNormalSha256": "a8d1c9b12c0de8a191b88ec1e76547808c34574fe4974aec3d60bca66f7d87b8",
+  "leafOrmSha256": "e64482427d865fead5ae86db5c04b3c8951be8f91e34713520749901ef2cb5d3"
+}

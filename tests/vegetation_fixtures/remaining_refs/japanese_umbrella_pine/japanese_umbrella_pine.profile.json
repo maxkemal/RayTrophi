@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Umbrella Pine",
+  "botanicalName": "Sciadopitys verticillata",
+  "slug": "japanese_umbrella_pine",
+  "family": "needle/fibrous",
+  "shape": "needle",
+  "barkType": "fibrous",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "whorled",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.994,
+    "widths": [
+      1,
+      0.86,
+      0.62,
+      0.36,
+      0.065
+    ],
+    "arch": 0.026,
+    "forkStart": null,
+    "forkLift": 0.36,
+    "spire": true,
+    "tiers": 11,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.416,
+    "pairs": 6,
+    "rise": 0.37,
+    "tuft": 2,
+    "branchlet": {
+      "layout": "whorl",
+      "length": 0.61,
+      "size": 0.11,
+      "width": 0.00172,
+      "aspect": 0.87,
+      "forks": 6,
+      "scale": 2.618025751072961
+    }
+  },
+  "bark": {
+    "barkType": "fibrous",
+    "bark": "#935839",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.25,
+    "barkScale": 0.74,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.16,
+    "lichen": 0.19,
+    "weathering": 0.49,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 19,
+    "radius": 0.416,
+    "bend": 0.056,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.092,
+    "spread": 0.248,
+    "lift": 0.33,
+    "twist": 0.186,
+    "branches": 49,
+    "forks": 8,
+    "density": 1.48,
+    "leafSize": 0.233,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:fibrous",
+    "conifer:non_spruce_needle",
+    "crown:spire",
+    "crown:tiers=11"
+  ],
+  "firstBlocker": "bark:fibrous",
+  "clusters": [
+    "bark_type:fibrous",
+    "conifer_non_spruce_needle",
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

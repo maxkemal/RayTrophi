@@ -7,12 +7,28 @@
 
 namespace Water {
 
-// Automatic shoreline wetness response above the water + wave runup line.
-struct ShorelineWetnessSample {
-    float wetness = 0.0f;         // 0 = dry, 1 = fully saturated
-    float albedoDarkening = 1.0f; // multiplier for wet rock/sand albedo
-    float roughnessScale = 1.0f;  // multiplier for wet surface roughness
+// W4a-3 wet sand: CPU mirror of water_shore_field.glsl waterShoreWetness
+// (the shaders are the authority; keep the two in step). Inputs are a shore
+// field sample at the point, the body's surf (ShoreWaveParams: Hb, T, run-up
+// R, water time / T) and the point's height above still water.
+struct ShoreSurfInput {
+    bool valid = false;        // inside a bound shore field
+    float depth = 0.0f;        // still-water depth, 0 on land
+    float sdf = 0.0f;          // distance to the waterline, < 0 over water
+    float breakerHeight = 0.0f;
+    float period = 0.0f;
+    float runup = 0.0f;
+    float phase = 0.0f;        // water time / T
 };
+struct ShoreWetnessSample {
+    float moisture = 0.0f;     // 0 dry .. 1 saturated
+    float film = 0.0f;         // 1 while a water sheet still covers the grains
+    float swashLevel = 0.0f;   // swash level above still water right now (m)
+    float reach = 0.0f;        // crest level the largest wave reaches here (m)
+    float secondsDry = -1.0f;  // since the newest wave left the point; -1 none / covered
+};
+ShoreWetnessSample evaluateShoreWetness(const ShoreSurfInput& in, float x, float z,
+                                        float heightAboveWater, float footprintMeters);
 
 // Dual-phase flow-map sampling parameters (Vlachos 2010).
 struct DualPhaseFlowSample {
@@ -27,36 +43,6 @@ struct DualPhaseFlowSample {
     float foamIntensity = 0.0f;
     float mistIntensity = 0.0f;
 };
-
-// Push constants for water_swe_step.comp (32 bytes, 16-byte aligned).
-struct alignas(16) GpuWaterSwePush {
-    uint32_t resolution = 256;
-    float cellSizeMeters = 0.25f;
-    float deltaTime = 0.016f;
-    float gravity = 9.81f;
-    float damping = 0.992f;
-    float waveSpeedClamp = 6.0f;
-    float minActiveDepth = 0.001f;
-    float pad0 = 0.0f;
-};
-
-// Push constants for water_foam_update.comp (32 bytes, 16-byte aligned).
-struct alignas(16) GpuWaterFoamPush {
-    uint32_t resolution = 256;
-    float cellSizeMeters = 0.25f;
-    float deltaTime = 0.016f;
-    float decayRate = 0.45f;
-    float shoreFoamDistance = 2.0f;
-    float shoreFoamIntensity = 0.65f;
-    float swashPhase = 0.0f;
-    float rapidSpeedThreshold = 2.2f;
-};
-
-// Computes automatic terrain/rock wetness band above the current water level.
-ShorelineWetnessSample evaluateShorelineWetness(float waterElevation,
-                                                float waveRunupMeters,
-                                                float surfaceY,
-                                                float wetBandHeightMeters = 0.45f);
 
 // Computes dual-phase flow UV offsets, slope, and waterfall/mist transition along a river segment.
 DualPhaseFlowSample evaluateRiverFlowAndWaterfall(const WaterRiverPoint& a,

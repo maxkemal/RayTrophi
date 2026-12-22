@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Gambel Oak",
+  "family": "oak/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.343,
+    "lobes": 5,
+    "depth": 0.53,
+    "pointed": false,
+    "ribs": 5
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      113.12,
+      134.3,
+      63.02,
+      128.67
+    ],
+    "minRgba": [
+      63,
+      79,
+      37,
+      0
+    ],
+    "maxRgba": [
+      221,
+      251,
+      118,
+      255
+    ],
+    "alphaCoverageGe050": 0.50459,
+    "samples": {
+      "topLeft": [
+        78,
+        98,
+        46,
+        0
+      ],
+      "center": [
+        100,
+        121,
+        57,
+        0
+      ],
+      "midRight": [
+        142,
+        167,
+        78,
+        0
+      ],
+      "bottomMid": [
+        157,
+        181,
+        85,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7af8e60baa6997f88e601fb7de8bfed157bced32002a045546e2d80be7cecd73",
+  "leafNormalSha256": "9370e69ee8133185a520fbb7d2219f1dae08ea0db11324e4171af1d9e3c109c2",
+  "leafOrmSha256": "a0a01d5f7e850b92ebc29a8b8192e0253ee02f6a9ed1d5b0352460a0767ad187"
+}

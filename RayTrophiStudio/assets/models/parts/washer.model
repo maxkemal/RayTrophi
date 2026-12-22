@@ -1,0 +1,9 @@
+# title: Washer
+# about: Flat ring
+# tags: spacer, ring, pul, rondela
+model washer mm
+let id=8.4  #: Hole diameter | 0.5..2000
+let d=id*1.9  #: Outer diameter | id*1.05..id*10
+let t=d*0.1  #: Thickness | d*0.005..d
+body = cyl d=d id=id h=t move=0,t/2,0
+mat body color=.7,.71,.73 rough=.3 metal=1

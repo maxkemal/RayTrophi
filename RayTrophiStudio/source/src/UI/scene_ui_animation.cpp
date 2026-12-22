@@ -54,7 +54,12 @@ void SceneUI::processAnimations(UIContext& ctx) {
     // pre-render scrub pose because the main thread's keyframe apply +
     // updateInstanceTransforms runs concurrently with the worker's TLAS
     // refit.
-    if (ctx.is_animation_mode && rendering_in_progress.load()) {
+    // A viewport-driven sequence save (g_seq_save_active) has no worker: it saves
+    // what this path poses, so it must not be skipped (keyed objects froze in every
+    // saved frame).
+    extern bool g_seq_save_active;
+    const bool sequence_save = g_seq_save_active;
+    if (ctx.is_animation_mode && rendering_in_progress.load() && !sequence_save) {
         return;
     }
 
@@ -62,10 +67,15 @@ void SceneUI::processAnimations(UIContext& ctx) {
     // Update if playing OR if timeline frame changed manually
     // We store the 'last processed frame' to avoid redundant updates when paused
     static int last_processed_frame = -1;
-    static float last_processed_time = -1.0f;
+    static bool was_sequence_save = false;
+    if (sequence_save && !was_sequence_save) last_processed_frame = -1;  // always pose the first saved frame
+    was_sequence_save = sequence_save;
 
-    // Force update if rendering animation (batch mode)
-    bool force_update = ctx.is_animation_mode || ctx.render_settings.start_animation_render;
+    // Force update if rendering animation (batch mode). Not during a sequence save:
+    // keyed lights/cameras report a change on every call, so forcing would reset the
+    // accumulation each UI tick and the frame would never converge.
+    bool force_update = !sequence_save &&
+        (ctx.is_animation_mode || ctx.render_settings.start_animation_render);
 
     if (!timeline.isPlaying() && ctx.scene.timeline.current_frame == last_processed_frame && !force_update) {
         return;

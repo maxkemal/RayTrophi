@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "European Silver Fir",
+  "family": "needle/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.38,
+    "pairs": 15,
+    "rise": 0.17,
+    "tuft": 1,
+    "blunt": true,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.515,
+      "size": 0.027,
+      "width": 0.0010400000000000001,
+      "aspect": 1.03,
+      "forks": 8,
+      "scale": 2.5495049504950495
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      43.51,
+      81.81,
+      63.81,
+      70.34
+    ],
+    "minRgba": [
+      22,
+      48,
+      32,
+      0
+    ],
+    "maxRgba": [
+      147,
+      179,
+      139,
+      255
+    ],
+    "alphaCoverageGe050": 0.27585,
+    "samples": {
+      "topLeft": [
+        35,
+        74,
+        58,
+        0
+      ],
+      "center": [
+        35,
+        74,
+        58,
+        0
+      ],
+      "midRight": [
+        35,
+        74,
+        58,
+        0
+      ],
+      "bottomMid": [
+        35,
+        74,
+        58,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "9cdd6768cd7e111dcd31ce54683e7d6f01ad980205fd69282f5a81f936e6adc8",
+  "leafNormalSha256": "cdadcbbae67145baf6e6f64a4009c9630bcc5c54b245951eb3563c2d6219d1bf",
+  "leafOrmSha256": "5b06426aaffcf4293a841025c5250ee17e399c8a3e4d861cbce35b004bb488c9"
+}

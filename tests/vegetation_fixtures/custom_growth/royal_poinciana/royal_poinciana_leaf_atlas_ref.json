@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Royal Poinciana",
+  "family": "flame/mottled",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.42,
+    "pairs": 9,
+    "pinnae": 15,
+    "terminal": false,
+    "rise": 0.146,
+    "blade": "Royal Poinciana"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      138.4,
+      71.9,
+      24.58,
+      89.72
+    ],
+    "minRgba": [
+      34,
+      43,
+      13,
+      0
+    ],
+    "maxRgba": [
+      255,
+      116,
+      42,
+      255
+    ],
+    "alphaCoverageGe050": 0.35183,
+    "samples": {
+      "topLeft": [
+        41,
+        79,
+        29,
+        0
+      ],
+      "center": [
+        212,
+        51,
+        15,
+        0
+      ],
+      "midRight": [
+        217,
+        52,
+        16,
+        0
+      ],
+      "bottomMid": [
+        255,
+        60,
+        18,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2d6a5da5187b1bb8e5af34d59724c69d80b26b659bb8f590bf5fd44ff5b9cc7a",
+  "leafNormalSha256": "543f9b5afb0e2b4698b099347ad7edaba8b77c6f85ef13dd0d9fccdd99dfb6f1",
+  "leafOrmSha256": "8cab2cfb0f3aeb8fe03eb7a217ab4bb48abdb55cf7c45a139c2d8c440b918933"
+}

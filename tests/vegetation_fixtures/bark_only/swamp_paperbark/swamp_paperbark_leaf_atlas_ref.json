@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Swamp Paperbark",
+  "family": "lance/paper",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.083,
+    "form": "lance",
+    "ribs": 6,
+    "teeth": 0,
+    "bend": 0.067
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      100.83,
+      124.55,
+      82.69,
+      127.7
+    ],
+    "minRgba": [
+      60,
+      79,
+      62,
+      0
+    ],
+    "maxRgba": [
+      182,
+      216,
+      119,
+      255
+    ],
+    "alphaCoverageGe050": 0.50078,
+    "samples": {
+      "topLeft": [
+        74,
+        96,
+        73,
+        0
+      ],
+      "center": [
+        93,
+        115,
+        78,
+        0
+      ],
+      "midRight": [
+        119,
+        145,
+        92,
+        0
+      ],
+      "bottomMid": [
+        134,
+        161,
+        93,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "72e75d79973745913c734707683dbd162976995afccc940fb8e409d6694dee18",
+  "leafNormalSha256": "9c04fbeb8cfcdc687fa4a0169087bec3547abce454ef6717ed9986540cd87fb0",
+  "leafOrmSha256": "b86b6b19404b03e3da787a890b127f44f75373cf3beb34b1a6b2d5891322978c"
+}

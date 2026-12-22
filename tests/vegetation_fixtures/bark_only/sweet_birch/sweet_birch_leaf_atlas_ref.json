@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sweet Birch",
+  "family": "oval/satin",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.286,
+    "form": "ovate",
+    "ribs": 14,
+    "teeth": 27,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      102.75,
+      125.87,
+      60.92,
+      147.21
+    ],
+    "minRgba": [
+      52,
+      70,
+      35,
+      0
+    ],
+    "maxRgba": [
+      203,
+      233,
+      110,
+      255
+    ],
+    "alphaCoverageGe050": 0.57728,
+    "samples": {
+      "topLeft": [
+        66,
+        88,
+        43,
+        0
+      ],
+      "center": [
+        91,
+        113,
+        55,
+        0
+      ],
+      "midRight": [
+        120,
+        145,
+        70,
+        0
+      ],
+      "bottomMid": [
+        152,
+        177,
+        84,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "81df42824021a406a1a3251a9b07b6184e9c3de85f6298fd4c7340f18b752dfa",
+  "leafNormalSha256": "00d97fc1387f846d1fbbd559fc699ef01d293f6494450a6b654a2a53c2c48b10",
+  "leafOrmSha256": "50fb9beeeca044f9937ab2e151097e3c7525a23ceea07362e313ad4c70988ed0"
+}

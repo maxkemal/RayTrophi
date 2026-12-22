@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Persian Silk Tree",
+  "family": "silk/fine",
+  "seed": 1,
+  "barkType": "fine",
+  "nativeBarkEntry": "fine",
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      115.57,
+      105.29,
+      95.3,
+      255
+    ],
+    "minRgba": [
+      26,
+      23,
+      21,
+      255
+    ],
+    "maxRgba": [
+      224,
+      198,
+      177,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        125,
+        117,
+        110,
+        255
+      ],
+      "center": [
+        129,
+        116,
+        103,
+        255
+      ],
+      "midRight": [
+        99,
+        89,
+        79,
+        255
+      ],
+      "bottomMid": [
+        109,
+        101,
+        93,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.02,
+      128.01,
+      252.43,
+      255
+    ],
+    "minRgba": [
+      16,
+      21,
+      180,
+      255
+    ],
+    "maxRgba": [
+      237,
+      238,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        141,
+        139,
+        254,
+        255
+      ],
+      "center": [
+        118,
+        118,
+        254,
+        255
+      ],
+      "midRight": [
+        128,
+        118,
+        255,
+        255
+      ],
+      "bottomMid": [
+        124,
+        120,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      244.66,
+      176.48,
+      0,
+      127.09
+    ],
+    "minRgba": [
+      119,
+      121,
+      0,
+      38
+    ],
+    "maxRgba": [
+      255,
+      235,
+      0,
+      201
+    ],
+    "alphaCoverageGe050": 0.47917,
+    "samples": {
+      "topLeft": [
+        251,
+        184,
+        0,
+        135
+      ],
+      "center": [
+        250,
+        185,
+        0,
+        134
+      ],
+      "midRight": [
+        248,
+        173,
+        0,
+        111
+      ],
+      "bottomMid": [
+        250,
+        179,
+        0,
+        128
+      ]
+    }
+  },
+  "barkAlbedoSha256": "524b847070fb97d4f8911b7f8473da58438c40d06e16bf9be5349a78f0c46dac",
+  "barkNormalSha256": "e88d7ca5c7416719af31328555581398a12807a40cd6116c24b346b3a211dd5d",
+  "barkOrmSha256": "7d51e1a6e4dfe3e2ec4304300dacdb962c521403a7fc816ee613896c210358fa"
+}

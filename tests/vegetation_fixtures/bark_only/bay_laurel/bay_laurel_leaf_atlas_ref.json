@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bay Laurel",
+  "family": "lance/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.191,
+    "form": "lance",
+    "ribs": 10,
+    "teeth": 0,
+    "bend": 0.067
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      70.64,
+      99.69,
+      51.33,
+      127.7
+    ],
+    "minRgba": [
+      26,
+      50,
+      26,
+      0
+    ],
+    "maxRgba": [
+      172,
+      208,
+      106,
+      255
+    ],
+    "alphaCoverageGe050": 0.50078,
+    "samples": {
+      "topLeft": [
+        35,
+        64,
+        33,
+        0
+      ],
+      "center": [
+        62,
+        91,
+        47,
+        0
+      ],
+      "midRight": [
+        88,
+        119,
+        61,
+        0
+      ],
+      "bottomMid": [
+        117,
+        146,
+        75,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "a994cfcd603db1e3e383d233f5c1298f7102f13b0d92f8a2f1068b3ea3addf39",
+  "leafNormalSha256": "3776423588036e1ad200e6a8ebd3f6c41ab1543e42079b2c935561c7ac186543",
+  "leafOrmSha256": "8aee28e09ec79efca0a886598516d63e90ec2b8b32c8afcf1d807aa25f71e191"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Cherry",
+  "family": "bloom/satin",
+  "seed": 1,
+  "barkType": "satin",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      115.82,
+      78.75,
+      64.04,
+      255
+    ],
+    "minRgba": [
+      40,
+      24,
+      17,
+      255
+    ],
+    "maxRgba": [
+      198,
+      194,
+      163,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        122,
+        84,
+        70,
+        255
+      ],
+      "center": [
+        123,
+        82,
+        66,
+        255
+      ],
+      "midRight": [
+        103,
+        68,
+        55,
+        255
+      ],
+      "bottomMid": [
+        118,
+        80,
+        66,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      127.99,
+      252.48,
+      255
+    ],
+    "minRgba": [
+      13,
+      18,
+      177,
+      255
+    ],
+    "maxRgba": [
+      237,
+      239,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        143,
+        142,
+        253,
+        255
+      ],
+      "center": [
+        123,
+        110,
+        254,
+        255
+      ],
+      "midRight": [
+        123,
+        126,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        129,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      245.94,
+      109.44,
+      0,
+      131.74
+    ],
+    "minRgba": [
+      112,
+      45,
+      0,
+      37
+    ],
+    "maxRgba": [
+      255,
+      165,
+      0,
+      209
+    ],
+    "alphaCoverageGe050": 0.7517,
+    "samples": {
+      "topLeft": [
+        252,
+        117,
+        0,
+        136
+      ],
+      "center": [
+        254,
+        119,
+        0,
+        140
+      ],
+      "midRight": [
+        250,
+        106,
+        0,
+        129
+      ],
+      "bottomMid": [
+        250,
+        112,
+        0,
+        139
+      ]
+    }
+  },
+  "barkAlbedoSha256": "6dae813ce67048bffc9676a8fdc23a34d8c5d171afe8eaa2d90bb55671bdd7ac",
+  "barkNormalSha256": "8189f3e83a08ff610cb295bb79dbfef36b1e81fcf96ecd7b599cbb9ecbc0a6bb",
+  "barkOrmSha256": "fc54f57b3e94b73eca285df759b59c71d88dd8477a37b370a58eef3e39f4c948"
+}

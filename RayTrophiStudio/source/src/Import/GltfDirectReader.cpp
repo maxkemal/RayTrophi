@@ -79,6 +79,7 @@ double gltfJsonNumber(const char* text) {
 #include <functional>
 #include <unordered_map>
 #include <unordered_set>
+#include "GltfPrimitiveBatch.h"
 
 namespace rtimport {
 
@@ -327,7 +328,8 @@ private:
     void emitPrimitive(const cgltf_node* node,
                        const cgltf_primitive& prim,
                        const std::string& name,
-                       const std::shared_ptr<Transform>& transform);
+                       const std::shared_ptr<Transform>& transform,
+                       GltfPrimitiveBatch* batch);
 
     std::string path_;
     const ImportOptions& opts_;
@@ -703,7 +705,8 @@ void GltfReader::buildMaterials() {
 void GltfReader::emitPrimitive(const cgltf_node* node,
                                const cgltf_primitive& prim,
                                const std::string& name,
-                               const std::shared_ptr<Transform>& transform) {
+                               const std::shared_ptr<Transform>& transform,
+                               GltfPrimitiveBatch* batch) {
     if (prim.type != cgltf_primitive_type_triangles) return;   // points/lines are not geometry here
 
     const cgltf_accessor* posAcc = nullptr;
@@ -968,6 +971,12 @@ void GltfReader::emitPrimitive(const cgltf_node* node,
     // skinned meshes — "SoA skinning is a later increment"). Diverging here
     // would change which meshes go flat as a side effect of swapping readers.
     const size_t faceCount = indices.size() / 3;
+    if (batch) {
+        batch->append(prim.material, triMesh);
+        out_.stats.vertex_count += vCount;
+        out_.stats.triangle_count += faceCount;
+        return;
+    }
     if (opts_.emitSingleFacadePerMesh && !skinned) {
         out_.objects.push_back(std::make_shared<Triangle>(triMesh, 0u));
     } else {
@@ -1161,12 +1170,21 @@ void GltfReader::buildMeshes() {
             staticTransform->setBase(nodeWorld);
         }
         const size_t objectsBefore = out_.objects.size();
+        GltfPrimitiveBatch batch;
+        const bool combine = opts_.emitSingleFacadePerMesh && !skinnedMesh &&
+                             GltfPrimitiveBatch::eligible(*node);
 
         for (cgltf_size p = 0; p < node->mesh->primitives_count; ++p) {
             const auto& prim = node->mesh->primitives[p];
             emitPrimitive(node, prim, name,
-                          primitiveIsSkinned(node, prim) ? transform : staticTransform);
+                          primitiveIsSkinned(node, prim) ? transform : staticTransform,
+                          combine ? &batch : nullptr);
         }
+        batch.finish([&](const std::shared_ptr<TriangleMesh>& mesh) {
+            out_.objects.push_back(std::make_shared<Triangle>(mesh, 0u));
+            meshesByGltfMesh_[node->mesh].push_back(mesh);
+            ++out_.stats.mesh_count;
+        });
 
         if (instanced) {
             // ★ The prototype STAYS in `objects`. Vulkan's flat scatter path takes

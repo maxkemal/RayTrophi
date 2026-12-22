@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Hinoki Cypress",
+  "family": "scale/fibrous",
+  "seed": 1,
+  "barkType": "fibrous",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      122.26,
+      72.11,
+      51.86,
+      255
+    ],
+    "minRgba": [
+      38,
+      21,
+      14,
+      255
+    ],
+    "maxRgba": [
+      255,
+      189,
+      152,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        124,
+        75,
+        55,
+        255
+      ],
+      "center": [
+        149,
+        87,
+        63,
+        255
+      ],
+      "midRight": [
+        121,
+        69,
+        48,
+        255
+      ],
+      "bottomMid": [
+        123,
+        71,
+        50,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.04,
+      128.06,
+      227.21,
+      255
+    ],
+    "minRgba": [
+      3,
+      6,
+      147,
+      255
+    ],
+    "maxRgba": [
+      253,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        156,
+        159,
+        248,
+        255
+      ],
+      "center": [
+        86,
+        82,
+        238,
+        255
+      ],
+      "midRight": [
+        115,
+        125,
+        254,
+        255
+      ],
+      "bottomMid": [
+        29,
+        104,
+        204,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      220.06,
+      233.92,
+      0,
+      116.55
+    ],
+    "minRgba": [
+      51,
+      178,
+      0,
+      4
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      221
+    ],
+    "alphaCoverageGe050": 0.31567,
+    "samples": {
+      "topLeft": [
+        236,
+        240,
+        0,
+        114
+      ],
+      "center": [
+        254,
+        244,
+        0,
+        135
+      ],
+      "midRight": [
+        235,
+        230,
+        0,
+        117
+      ],
+      "bottomMid": [
+        236,
+        233,
+        0,
+        115
+      ]
+    }
+  },
+  "barkAlbedoSha256": "9d105711535dd3e9d1ce9ab97a044c272da59496d34012cfb5e13dd12683c5ac",
+  "barkNormalSha256": "4e77feb2aa6952b3664ad749f5c6636b40884a043fd4c3cf9f23ed8e144a067a",
+  "barkOrmSha256": "beb099856636a349cf7098ed00ed9b7f64231baf622298f5e65a917f041e2776"
+}

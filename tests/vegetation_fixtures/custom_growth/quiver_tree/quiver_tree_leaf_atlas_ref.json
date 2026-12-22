@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Quiver Tree",
+  "family": "succulent/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.141,
+    "blade": "Quiver Tree"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      118.47,
+      140.63,
+      96.56,
+      146.46
+    ],
+    "minRgba": [
+      68,
+      88,
+      67,
+      0
+    ],
+    "maxRgba": [
+      179,
+      195,
+      124,
+      255
+    ],
+    "alphaCoverageGe050": 0.57437,
+    "samples": {
+      "topLeft": [
+        96,
+        121,
+        88,
+        0
+      ],
+      "center": [
+        115,
+        137,
+        94,
+        0
+      ],
+      "midRight": [
+        99,
+        120,
+        85,
+        0
+      ],
+      "bottomMid": [
+        165,
+        184,
+        116,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "dd239383001e3b1764c0155da66487a4d0552de0077bdc70ca9799ab16dd0675",
+  "leafNormalSha256": "afa0b787a9409b41751009025e21e0caefb478f58fcde0f9d71ac6ec8f90d473",
+  "leafOrmSha256": "f88d1c53bac1f2f5b99dec27bf7f8e5737280274a259acfaade5d5fadb957e16"
+}

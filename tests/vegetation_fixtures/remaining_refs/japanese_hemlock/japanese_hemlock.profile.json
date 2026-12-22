@@ -1,0 +1,100 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Hemlock",
+  "botanicalName": "Tsuga sieboldii",
+  "slug": "japanese_hemlock",
+  "family": "needle/plate",
+  "shape": "needle",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.995,
+    "widths": [
+      0.91,
+      1,
+      0.875,
+      0.528,
+      0.129
+    ],
+    "arch": -0.114,
+    "forkStart": null,
+    "forkLift": 1.092,
+    "spire": true,
+    "tiers": 11,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.386,
+    "pairs": 15,
+    "rise": 0.239,
+    "tuft": 1,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.574,
+      "size": 0.018,
+      "width": 0.000894,
+      "aspect": 1.05,
+      "forks": 11,
+      "scale": 2
+    }
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#635449",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.41,
+    "barkScale": 0.794,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.326,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 21.497,
+    "radius": 0.548,
+    "bend": 0.193,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.153,
+    "spread": 0.262,
+    "lift": 0.351,
+    "twist": 0.254,
+    "branches": 51,
+    "forks": 8,
+    "density": 1.64,
+    "leafSize": 0.287,
+    "droop": 0.422,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "conifer:non_spruce_needle",
+    "crown:spire",
+    "crown:tiers=11"
+  ],
+  "firstBlocker": "conifer:non_spruce_needle",
+  "clusters": [
+    "conifer_non_spruce_needle",
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

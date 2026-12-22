@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Polylepis pauta",
+  "family": "compound/scroll",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.339,
+    "pairs": 5,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.341,
+    "tooth": 0.088
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      76.38,
+      103.54,
+      58.45,
+      76.49
+    ],
+    "minRgba": [
+      39,
+      59,
+      36,
+      0
+    ],
+    "maxRgba": [
+      154,
+      195,
+      104,
+      255
+    ],
+    "alphaCoverageGe050": 0.29995,
+    "samples": {
+      "topLeft": [
+        50,
+        74,
+        44,
+        0
+      ],
+      "center": [
+        67,
+        93,
+        53,
+        0
+      ],
+      "midRight": [
+        66,
+        92,
+        52,
+        0
+      ],
+      "bottomMid": [
+        110,
+        141,
+        77,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "050a879f63055698f8c8a1533cf4d232d810dfbd0d4200f4afc2a9fb0cff5715",
+  "leafNormalSha256": "5107cd43f5c5b46f73f5a82ead963053e9b63cc73b406f1249252ffae44b1477",
+  "leafOrmSha256": "56765a92e47a9e1e55376b3fd54a95433d16141358842a981fe89cbe8cf2285a"
+}

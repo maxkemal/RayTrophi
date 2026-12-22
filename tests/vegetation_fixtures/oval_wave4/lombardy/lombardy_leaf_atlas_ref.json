@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Lombardy",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.49,
+    "form": "triangle",
+    "ribs": 6,
+    "teeth": 22,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      116.48,
+      141.05,
+      50.64,
+      135.3
+    ],
+    "minRgba": [
+      70,
+      90,
+      34,
+      0
+    ],
+    "maxRgba": [
+      211,
+      241,
+      83,
+      255
+    ],
+    "alphaCoverageGe050": 0.53057,
+    "samples": {
+      "topLeft": [
+        85,
+        109,
+        40,
+        0
+      ],
+      "center": [
+        105,
+        128,
+        46,
+        0
+      ],
+      "midRight": [
+        136,
+        163,
+        58,
+        0
+      ],
+      "bottomMid": [
+        156,
+        181,
+        64,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ad7ecae69c40343264348c73121d5acf12d19806cb5cdcabc30b982f652cf938",
+  "leafNormalSha256": "8e0907da3657dbf833e5e6b004bee5795c1a7861284f8a3eb55daca48d8d1ad0",
+  "leafOrmSha256": "13d9283702a4ce583922aa03918d90eba1e005ff1b3e90136e3235e885bb4645"
+}

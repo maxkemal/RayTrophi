@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Blue Spruce",
+  "family": "needle/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.39,
+    "pairs": 15,
+    "rise": 0.22,
+    "tuft": 1,
+    "spruce": {
+      "min": 16,
+      "max": 30,
+      "length": 0.54,
+      "sweep": 0.39,
+      "depth": 1,
+      "aspect": 0.81,
+      "scale": 1.8620689655172415
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      85.31,
+      137.04,
+      122.64,
+      56.11
+    ],
+    "minRgba": [
+      40,
+      53,
+      32,
+      0
+    ],
+    "maxRgba": [
+      192,
+      245,
+      221,
+      255
+    ],
+    "alphaCoverageGe050": 0.22005,
+    "samples": {
+      "topLeft": [
+        80,
+        134,
+        120,
+        0
+      ],
+      "center": [
+        80,
+        134,
+        120,
+        0
+      ],
+      "midRight": [
+        80,
+        134,
+        120,
+        0
+      ],
+      "bottomMid": [
+        80,
+        134,
+        120,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c2ae010d2d69ad98edcb3fded56adb68765d3742edf8596ebfdcb490d57b8a80",
+  "leafNormalSha256": "a9c790bd81f99810edd0bc0a5b2fa9fb121cccefb6da481d5d3efc7cbb65eae6",
+  "leafOrmSha256": "4fa5a6c605ba475d84b494de00e40355319bdd844ba95c7a3840280abff698f0"
+}

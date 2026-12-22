@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Dragon's Blood Tree",
+  "family": "sword/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.065,
+    "form": "sword",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0,
+    "blade": "Dragon's Blood Tree"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      74.26,
+      97.73,
+      67.95,
+      163.38
+    ],
+    "minRgba": [
+      33,
+      52,
+      38,
+      0
+    ],
+    "maxRgba": [
+      141,
+      167,
+      113,
+      255
+    ],
+    "alphaCoverageGe050": 0.64071,
+    "samples": {
+      "topLeft": [
+        43,
+        67,
+        48,
+        0
+      ],
+      "center": [
+        60,
+        83,
+        58,
+        0
+      ],
+      "midRight": [
+        73,
+        99,
+        69,
+        0
+      ],
+      "bottomMid": [
+        116,
+        139,
+        94,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "05978c130b6b490117619950405ee60e809a18e5129d62aef735895075b8b97f",
+  "leafNormalSha256": "35d57a316b3a1b9225f3d05444bf5adf5926a7d312bc7907b0e72131b824f464",
+  "leafOrmSha256": "7d07ff7cbea570cb4672887d5a97eef30d4f018428e9e87d08434c8e69e32f9a"
+}

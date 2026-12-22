@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Walking Palm",
+  "family": "frond/ringed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.065,
+    "form": "strap",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.133
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      72.39,
+      108.38,
+      48.58,
+      148.89
+    ],
+    "minRgba": [
+      35,
+      61,
+      29,
+      0
+    ],
+    "maxRgba": [
+      154,
+      206,
+      88,
+      255
+    ],
+    "alphaCoverageGe050": 0.58388,
+    "samples": {
+      "topLeft": [
+        46,
+        78,
+        36,
+        0
+      ],
+      "center": [
+        67,
+        102,
+        46,
+        0
+      ],
+      "midRight": [
+        85,
+        124,
+        55,
+        0
+      ],
+      "bottomMid": [
+        109,
+        150,
+        65,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c12b329d69921d90510c7aa01154c72c4fa3f02b65e9d948aa41e5c530789ef9",
+  "leafNormalSha256": "9fb6457b2a2e131f342cdd725d16ac2b93609a80189ee3dab596c4c39cbb3a01",
+  "leafOrmSha256": "b97ae270651875e3e8349477c4b96b0446513eb93af75fa6b37e5d01c266f27e"
+}

@@ -1,6 +1,8 @@
 #include "Api/RtApiVegetation.h"
 #include "../Vegetation/TreeProfiles.h"
 #include "../Vegetation/PlantCatalog.h"
+#include "../Vegetation/PlantTexturePaint.h"
+#include "../Vegetation/PlantGrowthVolume.h"
 #include "../Vegetation/BranchGuide.h"
 #include "PlantDrawAxes.h"
 #include "UI/VegetationUI.h"
@@ -12,6 +14,7 @@
 #include "RtApiInternal.h"
 #include "Vegetation/VegetationAsset.h"
 #include "Vegetation/VegetationDraft.h"
+#include "Vegetation/PlantSeason.h"
 #include "scene_ui.h"
 #include <SDL.h>
 #include <mutex>
@@ -25,6 +28,8 @@
 #include <fstream>
 #include <random>
 #include <set>
+#include <sstream>
+#include <map>
 #include <system_error>
 
 Vegetation::Draft& Vegetation::editorDraft() {
@@ -55,12 +60,16 @@ std::string dump(const json& value) { return value.dump(-1, ' ', false, json::er
 
 const std::vector<std::string>& parameterGroups() {
     static const std::vector<std::string> groups = {
-        "Quick edit", "Trunk and branches", "Leaves", "Bark", "Flowers and fruit"
+        "Quick edit", "Growth", "Season", "Volume pruning", "Trunk and branches", "Leaves",
+        "Bark", "Flowers and fruit"
     };
     return groups;
 }
 
 const char* parameterGroup(const std::string& name) {
+#define PLANT_NUMBER(key, lo, hi, integer, initial, section) if (name == #key) return section;
+#define PLANT_CHOICE(key, ...) if (name == #key) return "Growth";
+#include "Vegetation/PlantGrowthFields.inl"
     if (name == "meshQuality" || name == "seed" || name == "height" ||
         name == "spread" || name == "density") {
         return "Quick edit";
@@ -126,7 +135,7 @@ Result resolve(const std::string& species, const json& parameters, Vegetation::R
     for (auto it = parameters.begin(); it != parameters.end(); ++it) {
         const std::string& key = it.key();
         const json& value = it.value();
-        if (key == "branchSplines" || key == "branchEdits") {
+        if (key == "branchSplines" || key == "branchEdits" || key == "texturePaint") {
             continue;
         }
         const auto* field = findField(key);
@@ -150,6 +159,12 @@ Result resolve(const std::string& species, const json& parameters, Vegetation::R
     input.emplace_back("species", species);
     std::string error;
     if (!Vegetation::makeRecipe(input, recipe, error)) return refuse({}, error, out);
+    if (parameters.contains("texturePaint")) {
+        const auto why = Vegetation::TexturePaint::decode(parameters.at("texturePaint"), recipe);
+        if (!why.empty()) {
+            return refuse("texturePaint", why, out);
+        }
+    }
     if (parameters.contains("branchEdits")) {
         const auto why = Vegetation::Guides::decodeEdits(parameters["branchEdits"], recipe.branchEdits);
         if (!why.empty()) {
@@ -255,11 +270,21 @@ Result vegetationDraft(const json& request, json& out) {
 Result vegetationDraftWithSurface(const json& request, json& out,
                                   Vegetation::PlantDrawSurface* surface) {
     out = json::object();
-    constexpr auto actions = "expected open, get, set, reset, undo, redo, shuffle, mesh, scene, axes, branch, fan_out, focus or restore";
+    constexpr auto actions = "expected open, get, mesh_brush, set, reset, undo, redo, shuffle, "
+                             "mesh, scene, axes, branch, fan_out, focus or restore";
     if (!request.is_object() || (request.contains("action") && !request["action"].is_string())) {
         return refuse("action", actions, out);
     }
     const auto action = request.value("action", "get");
+    if (action == "mesh_brush") {
+        const auto& brush = ui.paint_mode_state.brush;
+        const auto unit = [](float v) { return std::clamp(v, 0.f, 1.f); };
+        out = {{"rgb", {unit(brush.color.x), unit(brush.color.y), unit(brush.color.z)}},
+               {"radius", std::clamp(double(brush.radius) / 1024.0, 0.002, 0.125)},
+               {"opacity", unit(brush.strength * brush.flow)}, {"falloff", unit(brush.falloff)},
+               {"spacing", std::clamp(brush.spacing, 0.05f, 1.f)}};
+        return Result::success();
+    }
     if (action != "open" && action != "get" && action != "set" && action != "reset" &&
         action != "undo" && action != "redo" && action != "shuffle" &&
         action != "axes" && action != "branch" && action != "fan_out" &&
@@ -354,6 +379,7 @@ Result vegetationDraftWithSurface(const json& request, json& out,
                     return refuse("branchSplines", "Cannot build the drawing surface.", out);
                 }
                 surface->positions = std::move(wood.position);
+                Vegetation::Volume::apply(mesh, surface->positions);
             }
             json axes = json::array();
             for (const auto& limb : tree.limbs) {
@@ -362,7 +388,8 @@ Result vegetationDraftWithSurface(const json& request, json& out,
                 }
                 json points = json::array();
                 for (const auto& p : woodAxis(mesh, tree, limb)) {
-                    points.push_back({p.x, p.y, p.z});
+                    const auto shown = Vegetation::Volume::point(mesh, p);
+                    points.push_back({shown.x, shown.y, shown.z});
                 }
                 if (surface) {
                     const auto index = size_t(&limb - tree.limbs.data());
@@ -480,6 +507,9 @@ Result vegetationDraftWithSurface(const json& request, json& out,
                     overrides[key] = used[key];
                 }
             }
+            if (used.contains("texturePaint")) {
+                overrides["texturePaint"] = used["texturePaint"];
+            }
             if (used.contains("branchEdits")) {
                 overrides["branchEdits"] = used["branchEdits"];
             }
@@ -541,7 +571,7 @@ Result readPreset(const fs::path& path, json& doc, json& out) {
     }
     doc = readJson(path);
     if (!doc.is_object() || !doc.contains("version") || doc["version"] != 1 ||
-        text(doc, "generator") != Vegetation::generatorFor(text(doc, "species")) ||
+        !Vegetation::compatiblePreset(text(doc, "species"), text(doc, "generator")) ||
         text(doc, "species").empty() || !doc.contains("parameters") ||
         !doc["parameters"].is_object()) {
         return refuse("preset", "invalid recipe or incompatible generator/version", out);
@@ -679,16 +709,116 @@ Result vegetationLoadPreset(const json& request, json& out) {
                             {"species", doc["species"]}, {"parameters", doc["parameters"]}}, out);
 }
 
-Result vegetationSpecies(json& out) {
-    const auto& species = Vegetation::catalogNames();
+#include "../Vegetation/PlantPreferences.inl"
+
+namespace {
+struct TreeDetails {
+    const char* name;
+    const char* botanical;
+    double height;
+    std::vector<std::string> tags;
+};
+
+std::string catalogKey(std::string text) {
+    for (auto& c : text) {
+        if (c >= 'A' && c <= 'Z') {
+            c += 'a' - 'A';
+        } else if (c == '-' || c == '_') {
+            c = ' ';
+        }
+    }
+    return text;
+}
+} // namespace
+
+Result vegetationSpecies(json& out, const std::string& search, const std::string& category,
+                         const std::string& sort) {
+    if (category != "all" && category != "tree" && category != "shrub" &&
+        category != "grass" && category != "flower" && category != "fern" &&
+        category != "landscape") {
+        return refuse("category", "choose all, tree, shrub, grass, flower, fern or landscape", out);
+    }
+    if (sort != "catalog" && sort != "name" && sort != "height_asc" && sort != "height_desc") {
+        return refuse("sort", "choose catalog, name, height_asc or height_desc", out);
+    }
+    static const TreeDetails trees[] = {
+#include "../Vegetation/PlantCatalogData.inl"
+    };
+    static const auto index = [] {
+        std::map<std::string, const TreeDetails*> result;
+        for (const auto& tree : trees) {
+            result.emplace(tree.name, &tree);
+        }
+        return result;
+    }();
+    std::istringstream stream(catalogKey(search));
+    std::vector<std::string> words;
+    for (std::string word; stream >> word;) {
+        words.push_back(word);
+    }
+    std::vector<std::string> species;
+    json details = json::object();
     json forms = json::object();
     json generators = json::object();
-    for (const auto& name : species) {
+    for (const auto& name : Vegetation::catalogNames()) {
         const auto* form = Vegetation::nativeForm(name);
-        forms[name] = form ? form : Vegetation::growthFormName(Vegetation::treeProfile(name).form);
+        const std::string kind = form ? form : "tree";
+        if (category != "all" && category != kind) {
+            continue;
+        }
+        const std::string growth = form ? form :
+            Vegetation::growthFormName(Vegetation::treeProfile(name).form);
+        const auto it = index.find(name);
+        const auto* tree = it == index.end() ? nullptr : it->second;
+        std::string key = name + " " + kind + " " + growth;
+        const auto* mapped = form ? Vegetation::nativeMetadata(name) : nullptr;
+        if (mapped) {
+            key += " " + mapped->at("botanical_name").get<std::string>();
+            key += " " + mapped->at("base_species").get<std::string>();
+            for (const auto& tag : mapped->at("tags")) {
+                key += " " + tag.get<std::string>();
+            }
+        }
+        if (tree) {
+            key += std::string(" ") + tree->botanical;
+            for (const auto& tag : tree->tags) {
+                key += " " + tag;
+            }
+        }
+        key = catalogKey(std::move(key));
+        if (!std::all_of(words.begin(), words.end(), [&](const auto& word) {
+                return key.find(word) != std::string::npos;
+            })) {
+            continue;
+        }
+        species.push_back(name);
+        details[name] = {{"category", kind}, {"botanical_name", tree ? tree->botanical : ""},
+                         {"height_m", tree ? json(tree->height) : json(nullptr)},
+                         {"tags", tree ? json(tree->tags) : json::array({kind})}};
+        if (mapped) {
+            details[name].update(*mapped);
+        }
+        forms[name] = growth;
         generators[name] = Vegetation::generatorFor(name);
     }
+    if (sort != "catalog") {
+        std::sort(species.begin(), species.end(), [&](const auto& a, const auto& b) {
+            if (sort != "name") {
+                const auto lhs = index.find(a);
+                const auto rhs = index.find(b);
+                if ((lhs == index.end()) != (rhs == index.end())) {
+                    return lhs != index.end();
+                }
+                if (lhs != index.end() && lhs->second->height != rhs->second->height) {
+                    return sort == "height_asc" ? lhs->second->height < rhs->second->height
+                                                : lhs->second->height > rhs->second->height;
+                }
+            }
+            return a < b;
+        });
+    }
     out = {{"species", species}, {"generator", Vegetation::kUpstreamRevision},
+           {"details", std::move(details)},
            {"generators", std::move(generators)},
            {"growth_forms", std::move(forms)}};
     return Result::success();
@@ -705,6 +835,9 @@ Result vegetationParameters(const std::string& species, json& out) {
     if (const Result r = resolve(species, json::object(), recipe, out); !r.ok) return r;
     json defaults = recipeJson(recipe);
     defaults["meshQuality"] = recipe.meshQuality;
+#define PLANT_NUMBER(key, lo, hi, integer, initial, section) defaults[#key] = initial;
+#define PLANT_CHOICE(key, initial, ...) defaults[#key] = initial;
+#include "Vegetation/PlantGrowthFields.inl"
     const auto generated = [&species](const std::string& name, const Vegetation::RecipeValue& value) {
         Vegetation::Recipe trial;
         std::string error;
@@ -729,7 +862,7 @@ Result vegetationParameters(const std::string& species, json& out) {
             entry["min"] = field.lo;
             entry["max"] = field.hi;
             entry["integer"] = field.integer;
-            // Some parameters belong to a feature that is not ported, such as pinnae.
+            // Only expose numeric controls supported by the selected species.
             if (field.name == "cardLeaves" || !generated(field.name, field.hi)) {
                 entry["available"] = json::array({entry["default"]});
             }
@@ -743,19 +876,27 @@ Result vegetationParameters(const std::string& species, json& out) {
             if (available.size() != choices.size()) entry["available"] = available;
             entry["choices"] = std::move(choices);
         }
-        const bool pine = Vegetation::treeProfile(species).form == Vegetation::GrowthForm::Conifer;
+        const auto& tree = Vegetation::treeProfile(species);
+        const bool pine = tree.form == Vegetation::GrowthForm::Conifer;
+        const auto* compound = tree.blade ? tree.blade->compound : nullptr;
         const auto& key = field.name;
-        const bool needles = key == "needleBundle" || key == "needleRise" || key == "leafPairs";
+        const bool unavailableShoot = (key == "needleBundle" && !pine) ||
+            (key == "needleRise" && !pine && !(compound && compound->spray)) ||
+            (key == "leafPairs" && !pine && !compound) ||
+            ((key == "terminalLeaf" || key == "pinnae") && !compound);
         const bool broad = key == "leafRibs" || key == "leafTeeth" || key == "leafLobes" ||
                            key == "lobeDepth" || key == "margin" || key == "toothDepth";
-        if ((pine && broad) || (!pine && needles) || key == "leafFingers" ||
-            key == "scaleRows" || key == "terminalLeaf" || key == "pinnae") {
+        if ((pine && broad) || unavailableShoot || key == "leafFingers" || key == "scaleRows") {
             entry["available"] = json::array({entry["default"]});
         }
         list.push_back(std::move(entry));
     }
     const auto& profile = Vegetation::treeProfile(species);
     out = {{"species", species}, {"growth_form", Vegetation::growthFormName(profile.form)},
+           {"texture_paint", {{"parameter", "texturePaint"}, {"max_dabs", 512},
+                              {"max_layers", 8}, {"surface", "preview.surface"},
+                              {"blend", Vegetation::TexturePaint::modes},
+                              {"slots", {"bark", "leaf"}}, {"radius", {0.002, 0.125}}}},
            {"branch_edits", {{"parameter", "branchEdits"}, {"max_edits", 256},
                              {"at", {0.05, 1}}, {"delta_m", {-100, 100}}, {"prune", true},
                              {"prune_at", {0.02, 0.999}}}},
@@ -809,7 +950,7 @@ Result vegetationRecipe(const std::string& asset, json& out) {
     const std::string species = text(parameters, "species");
     parameters.erase("species");
     if (Vegetation::nativeForm(species)) {
-        if (text(source, "generator") != Vegetation::generatorFor(species)) {
+        if (!Vegetation::compatiblePreset(species, text(source, "generator"))) {
             return refuse("asset", "Incompatible plant generator version.", out);
         }
         Vegetation::Recipe checked;
@@ -820,6 +961,20 @@ Result vegetationRecipe(const std::string& asset, json& out) {
     }
     out = {{"asset", relative}, {"name", text(source, "name")}, {"species", species}, {"parameters", parameters}};
     return Result::success();
+}
+
+// Four reference texels per material channel, without exporting assets or scanning a map.
+static json barkSamples(const Vegetation::Image& image) {
+    const size_t n = image.size;
+    if (!n || image.rgba.size() != n * n * 4) {
+        return nullptr;
+    }
+    const auto pixel = [&](size_t x, size_t y) {
+        const auto* c = image.rgba.data() + 4 * (y * n + x);
+        return json::array({c[0], c[1], c[2], c[3]});
+    };
+    return {{"topLeft", pixel(0, 0)}, {"center", pixel(n / 2, n / 2)},
+            {"midRight", pixel(3 * n / 4, n / 2)}, {"bottomMid", pixel(n / 2, n - 1)}};
 }
 
 Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* cancel,
@@ -855,6 +1010,21 @@ Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* 
         }
         for (auto it = view.begin(); it != view.end(); ++it) {
             const std::string field = "preview." + it.key();
+            if (it.key() == "surface") {
+                const auto& points = it.value();
+                if (!points.is_array() || points.size() > 512) {
+                    return refuse(field, "expected up to 512 normalized screen points", out);
+                }
+                for (const auto& point : points) {
+                    if (!point.is_array() || point.size() != 2 ||
+                        !std::all_of(point.begin(), point.end(), [](const json& n) {
+                            return n.is_number() && n >= 0 && n <= 1;
+                        })) {
+                        return refuse(field, "expected [x,y] in [0,1] from top left", out);
+                    }
+                }
+                continue;
+            }
             if (it.key() == "reference") {
                 const auto& ref = it.value();
                 if (!ref.is_object()) {
@@ -925,6 +1095,9 @@ Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* 
                 zoom = value;
             }
         }
+        if (view.contains("surface") && impostor) {
+            return refuse("preview.surface", "use a mesh view for painting", out);
+        }
         if (view.contains("mip") && !impostor) {
             return refuse("preview.mip", "enable preview.impostor to select a mip", out);
         }
@@ -940,7 +1113,7 @@ Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* 
     if (const Result r = resolve(species, parameters, recipe, out); !r.ok) return r;
 
     const auto milliseconds = [](auto from, auto to) {
-        return std::round(std::chrono::duration<double, std::milli>(to - from).count());
+        return std::chrono::duration<double, std::milli>(to - from).count();
     };
     const auto begin = std::chrono::steady_clock::now();
     Vegetation::PreviewCache local;
@@ -964,7 +1137,28 @@ Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* 
                   {"leaves", plant.leaves}, {"limbs", plant.limbs.size()},
                   {"bounds_min", prepared.boundsMin}, {"bounds_max", prepared.boundsMax},
                   {"build_ms", milliseconds(begin, built)}};
+    stats["cache_hit"] = prepared.reused;
     stats["mesh_quality"] = recipe.meshQuality;
+    if (!plant.growth.stage.empty()) {
+        const auto& g = plant.growth;
+        stats["growth"] = {{"age", recipe.growthAge}, {"stage", g.stage},
+                           {"height", g.height}, {"radius", g.radius}, {"vigour", g.vigour},
+                           {"increment", g.increment}, {"stress", g.stress},
+                           {"annual_height", g.annualHeight}};
+    }
+    const auto season = Vegetation::Season::evaluate(recipe.species, recipe.seasonDay);
+    if (season.active) {
+        stats["season"] = {{"day", season.day}, {"stage", season.stage},
+                            {"height_fraction", season.heightFrac},
+                            {"leaf_fraction", season.leafFrac}, {"fall", season.fall},
+                            {"flush", season.flush}, {"resting", season.resting},
+                            {"evergreen", season.evergreen},
+                            {"fall_colour", season.fallColour}};
+    }
+    const auto paint = used.value("texturePaint", json::array());
+    stats["paint_dabs"] = Vegetation::TexturePaint::count(paint);
+    stats["paint_layers"] = paint.is_object() ? paint.at("layers").size()
+                                              : (paint.empty() ? 0 : 1);
     stats["spline_branches"] = recipe.branchSplines.size();
     stats["branch_edits"] = recipe.branchEdits.size();
     stats["wood_triangles"] = 0;
@@ -978,6 +1172,17 @@ Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* 
         stats[key] = stats.at(key).get<size_t>() + part.indices.size() / 3u;
     }
     stats["mesh_bytes"] = meshBytes;
+    if (!save && !preview && !cache && !recipe.native) {
+        for (const auto& mat : plant.materials) {
+            if (mat.slot == Vegetation::Slot::Bark) {
+                stats["bark_samples"] = {{"size", mat.albedo.size},
+                                         {"albedo", barkSamples(mat.albedo)},
+                                         {"normal", barkSamples(mat.normal)},
+                                         {"orm", barkSamples(mat.orm)}};
+                break;
+            }
+        }
+    }
     json done = {{"species", species}, {"recipe", used}, {"adjusted", adjusted},
                  {"stats", std::move(stats)}};
     if (!save) {
@@ -1004,12 +1209,28 @@ Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* 
                 const auto start = std::chrono::steady_clock::now();
                 const float scale = trueScale
                     ? zoom * model.cameraSpan(pitch, perspective) / sharedSpan : zoom;
+                const bool capture = &model == &prepared && request["preview"].contains("surface");
                 auto pixels = model.render(yaw, scale, !cache, cancel, pitch, perspective,
-                                           impostor, atlas, mip);
+                                           impostor, atlas, mip, capture);
                 if (pixels.empty()) {
                     return false;
                 }
                 target["preview_ms"] = milliseconds(start, std::chrono::steady_clock::now());
+                if (capture) {
+                    auto& hits = target["surface_hits"] = json::array();
+                    for (const auto& p : request["preview"]["surface"]) {
+                        const auto* hit = model.hit(p[0].get<float>(), p[1].get<float>());
+                        if (!hit) {
+                            hits.push_back(nullptr);
+                        } else {
+                            const bool bark = hit->slot == Vegetation::Slot::Bark;
+                            hits.push_back({{"slot", bark ? "bark" : "leaf"},
+                                            {"u", hit->u}, {"v", hit->v}});
+                        }
+                    }
+                }
+                target["preview_bytes"] = pixels.size();
+                target["preview_format"] = cache ? "rgb24" : "jpeg";
                 if (cache) {
                     model.rgb = std::move(pixels);
                     return true;
@@ -1024,7 +1245,9 @@ Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* 
                     }
                     return encoded;
                 };
+                const auto hexStart = std::chrono::steady_clock::now();
                 target["jpeg_hex"] = encode(pixels);
+                target["hex_ms"] = milliseconds(hexStart, std::chrono::steady_clock::now());
                 if (impostor) {
                     const auto tile = model.viewPng();
                     if (tile.empty()) {
@@ -1056,6 +1279,9 @@ Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* 
             if (!render(prepared, done) ||
                 (!reference.is_null() && !render(pinned, done["reference"]))) {
                 return refuse("preview", "Preview cancelled or image encoding failed", out);
+            }
+            if (!reference.is_null()) {
+                done["pair_ms"] = milliseconds(begin, std::chrono::steady_clock::now());
             }
         }
         out = std::move(done);

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Strawberry Guava",
+  "family": "oval/mottled",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.291,
+    "form": "obovate",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      70.49,
+      104.98,
+      53.37,
+      147.26
+    ],
+    "minRgba": [
+      27,
+      58,
+      29,
+      0
+    ],
+    "maxRgba": [
+      165,
+      202,
+      103,
+      255
+    ],
+    "alphaCoverageGe050": 0.57749,
+    "samples": {
+      "topLeft": [
+        36,
+        71,
+        36,
+        0
+      ],
+      "center": [
+        61,
+        94,
+        48,
+        0
+      ],
+      "midRight": [
+        89,
+        125,
+        63,
+        0
+      ],
+      "bottomMid": [
+        117,
+        150,
+        76,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0c7afd7e8ddbb978de0f0088fb263bd523665cd2c054cf35774e5d7f7d92d27e",
+  "leafNormalSha256": "b65a1b30a6b9e045d41ce7bc4caac96d66043fd941727d11fcc97bebcc8f5420",
+  "leafOrmSha256": "2e5036edd1e36381df7c89f697e2ef89098f3ceb1474de8463f1fa02485c6720"
+}

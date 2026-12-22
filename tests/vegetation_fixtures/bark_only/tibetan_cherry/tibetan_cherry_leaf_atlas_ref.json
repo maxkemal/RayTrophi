@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tibetan Cherry",
+  "family": "lance/satin",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "serrate",
+  "foliageProfile": {
+    "width": 0.185,
+    "form": "lance",
+    "ribs": 16,
+    "teeth": 29,
+    "bend": 0.069,
+    "petiole": 0.108,
+    "blade": "Tibetan Cherry"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      97.86,
+      125.34,
+      51.83,
+      121.9
+    ],
+    "minRgba": [
+      47,
+      71,
+      24,
+      0
+    ],
+    "maxRgba": [
+      234,
+      255,
+      126,
+      255
+    ],
+    "alphaCoverageGe050": 0.47802,
+    "samples": {
+      "topLeft": [
+        63,
+        91,
+        33,
+        0
+      ],
+      "center": [
+        89,
+        116,
+        47,
+        0
+      ],
+      "midRight": [
+        122,
+        150,
+        65,
+        0
+      ],
+      "bottomMid": [
+        145,
+        171,
+        78,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "fbbf3853e00893384215830d3de7b104ed95b5e61dd6ea57dca25a258f73ddcc",
+  "leafNormalSha256": "d05c84e99bbbe2352ba6bad1ad7ac67c217c9245ec16c8ee5558aecf13160a28",
+  "leafOrmSha256": "cad162697b4c51a8e56ad85b4789ceae947e59e795a1238792f587b7ce033275"
+}

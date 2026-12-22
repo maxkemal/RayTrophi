@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Polylepis",
+  "botanicalName": "Polylepis quadrijuga",
+  "slug": "polylepis",
+  "family": "compound/scroll",
+  "shape": "compound",
+  "barkType": "scroll",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.68,
+    "widths": [
+      0.9,
+      0.92,
+      0.82,
+      0.7,
+      0.31
+    ],
+    "arch": 0.027,
+    "forkStart": null,
+    "forkLift": 0.9,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.45,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.34,
+    "terminalWidth": 0.192
+  },
+  "bark": {
+    "barkType": "scroll",
+    "bark": "#763f2b",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.63,
+    "barkScale": 0.81,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.23,
+    "lichen": 0.43,
+    "weathering": 0.41,
+    "roughness": 0.76
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 6.4,
+    "radius": 0.265,
+    "bend": 0.92,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.33,
+    "spread": 0.545,
+    "lift": 0.61,
+    "twist": 0.95,
+    "branches": 16,
+    "forks": 8,
+    "density": 1.25,
+    "leafSize": 0.185,
+    "droop": 0.38,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:scroll",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "bark:scroll",
+  "clusters": [
+    "bark_type:scroll",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

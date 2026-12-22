@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Yellow Ipê",
+  "botanicalName": "Handroanthus ochraceus",
+  "slug": "yellow_ip",
+  "family": "bloom/furrowed",
+  "shape": "bloom",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [
+    {
+      "index": 9,
+      "char": "ê",
+      "codePoint": "U+00EA"
+    }
+  ],
+  "crownForm": {
+    "stem": 0.72,
+    "widths": [
+      0.73,
+      0.92,
+      1,
+      0.72,
+      0.29
+    ],
+    "arch": 0.14,
+    "forkStart": null,
+    "forkLift": 0.91,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.5,
+    "fingers": 5,
+    "fingerWidth": 0.82,
+    "petiolule": 0.15
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#a39a8a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.63,
+    "barkScale": 0.97,
+    "grooveScale": 1,
+    "grooveDepth": 0.49,
+    "scars": 0.43,
+    "lichen": 0.13,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9.7,
+    "radius": 0.364,
+    "bend": 0.46,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.32,
+    "spread": 0.48,
+    "lift": 0.71,
+    "twist": 0.54,
+    "branches": 14,
+    "forks": 7,
+    "density": 1.25,
+    "leafSize": 0.324,
+    "droop": 0.21,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom",
+    "name:non_ascii(U+00EA)"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom",
+    "name:utf8_escape_non_ascii"
+  ],
+  "ready": false
+}

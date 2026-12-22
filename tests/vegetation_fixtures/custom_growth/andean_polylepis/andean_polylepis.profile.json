@@ -1,0 +1,103 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Andean Polylepis",
+  "botanicalName": "Polylepis tarapacana",
+  "slug": "andean_polylepis",
+  "family": "compound/scroll",
+  "shape": "compound",
+  "barkType": "scroll",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "scroll",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.1,
+      "upper": 1.18,
+      "fork": 0.92,
+      "tip": 0.06
+    },
+    "blade": {
+      "rise": 0.21,
+      "tooth": 0.09,
+      "petiolule": 0.062,
+      "slender": 0.338,
+      "terminalWidth": 0.229
+    },
+    "defaults": {
+      "bark": "#995135",
+      "grooveScale": 0.82,
+      "grooveDepth": 1.11,
+      "lichen": 0.08,
+      "scars": 0.4,
+      "peelAmount": 0.96,
+      "peelLift": 1.12,
+      "leafCup": 0.19,
+      "spots": 0.133
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.51,
+    "pairs": 1,
+    "pinnae": 0,
+    "terminal": true,
+    "rise": 0.21,
+    "tooth": 0.09,
+    "petiolule": 0.062,
+    "slender": 0.338,
+    "terminalWidth": 0.229,
+    "blade": "Andean Polylepis"
+  },
+  "bark": {
+    "barkType": "scroll",
+    "bark": "#995135",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.28,
+    "barkScale": 1,
+    "grooveScale": 0.82,
+    "grooveDepth": 1.11,
+    "scars": 0.4,
+    "lichen": 0.08,
+    "weathering": 0.41,
+    "roughness": 0.76
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 4,
+    "radius": 0.208,
+    "bend": 0.97,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.135,
+    "spread": 0.72,
+    "lift": 0.57,
+    "twist": 1,
+    "branches": 14,
+    "forks": 7,
+    "density": 1.72,
+    "leafSize": 0.204,
+    "droop": 0.14,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:scroll",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "bark:scroll",
+  "clusters": [
+    "bark_type:scroll",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

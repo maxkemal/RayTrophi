@@ -1,0 +1,113 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sassafras",
+  "botanicalName": "Sassafras albidum",
+  "slug": "sassafras",
+  "family": "oval/reticulate",
+  "shape": "oval",
+  "barkType": "reticulate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.11,
+      "upper": 0.94,
+      "fork": 0.81,
+      "tip": 0.21
+    },
+    "blade": {
+      "petiole": 0.144
+    },
+    "defaults": {
+      "bark": "#74503b",
+      "grooveScale": 1.24,
+      "grooveDepth": 1.29,
+      "lichen": 0.085,
+      "scars": 0.25,
+      "leafTwist": 0.14,
+      "veins": 0.9,
+      "leafCurl": 0.085,
+      "spots": 0.13
+    }
+  },
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.88,
+    "widths": [
+      0.62,
+      0.91,
+      1,
+      0.75,
+      0.31
+    ],
+    "arch": 0.12,
+    "forkStart": null,
+    "forkLift": 0.93,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.411,
+    "form": "mixed",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.144,
+    "blade": "Sassafras"
+  },
+  "bark": {
+    "barkType": "reticulate",
+    "bark": "#74503b",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.43,
+    "barkScale": 0.71,
+    "grooveScale": 1.24,
+    "grooveDepth": 1.29,
+    "scars": 0.25,
+    "lichen": 0.085,
+    "weathering": 0.47,
+    "roughness": 0.89
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 11.5,
+    "radius": 0.292,
+    "bend": 0.33,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.29,
+    "spread": 0.444,
+    "lift": 0.72,
+    "twist": 0.56,
+    "branches": 16,
+    "forks": 8,
+    "density": 1.21,
+    "leafSize": 0.291,
+    "droop": 0.14,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "blade_form:mixed",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "blade_form:mixed",
+  "clusters": [
+    "blade_form:mixed",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

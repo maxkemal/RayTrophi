@@ -1,0 +1,18 @@
+# title: Railing
+# about: Posts, a hand rail, a foot rail and thin bars; long ones get more posts
+# tags: fence, balustrade, korkuluk, parmaklik, cit
+model railing m
+let l=2  #: Length | 0.05..500
+let h=1  #: Height | 0.02..50
+let t=min(l,h)*0.05  #: Post thickness | min(l,h)*0.01..min(l,h)*0.15
+let posts=min(200,1+ceil(l/h/2))  #: Posts | 2..max(2,min(200,l/t/4+1)) int
+let s=l-t*1.2
+let bars=min(24,max(1,floor(s/(posts-1)/h*8)-1))  #: Thin bars between two posts | 1..60 int
+let count=(posts-1)*(bars+1)
+let pitch=s/count
+let thin=min(t*0.35,pitch*0.6)
+post = box t,h-t/2,t at=-s/2,(h-t/2)/2,0 line=posts,s/(posts-1),0,0
+hand_rail = extrude -t*0.9,h-t t*0.9,h-t t*0.9,h-t*0.25 t*0.6,h -t*0.6,h -t*0.9,h-t*0.25 depth=l rot=0,90,0
+foot_rail = box s,t*0.6,t*0.6 at=0,h*0.1+t*0.3,0
+bar = box thin,h*0.9-t,thin at=pitch-s/2,h*0.1+(h*0.9-t)/2+t*0.1,0 line=count-1,pitch,0,0
+mat * color=.13,.13,.14 rough=.45 metal=1

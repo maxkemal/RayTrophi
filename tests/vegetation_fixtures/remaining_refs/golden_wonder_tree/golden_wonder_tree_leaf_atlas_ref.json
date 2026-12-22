@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Golden Wonder Tree",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.352,
+    "pairs": 7,
+    "pinnae": 0,
+    "terminal": false,
+    "slender": 0.345,
+    "compound": true,
+    "leafletWidth": 0.259,
+    "bloom": 0.519
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      144.46,
+      134.28,
+      45.87,
+      93.3
+    ],
+    "minRgba": [
+      44,
+      62,
+      23,
+      0
+    ],
+    "maxRgba": [
+      255,
+      246,
+      108,
+      255
+    ],
+    "alphaCoverageGe050": 0.36588,
+    "samples": {
+      "topLeft": [
+        52,
+        74,
+        28,
+        0
+      ],
+      "center": [
+        213,
+        170,
+        49,
+        0
+      ],
+      "midRight": [
+        217,
+        174,
+        50,
+        0
+      ],
+      "bottomMid": [
+        255,
+        213,
+        93,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "684bb36af60b0714806d20c7a70d765fa111f0ad0249102a3744cb3611fad7c3",
+  "leafNormalSha256": "88b4dba9aa741075f259917f53ac88c608498f597d7b804ebc455e142716f213",
+  "leafOrmSha256": "b5b541c987523ede6833d9b2c5d21ceef4f4523ad8703895c81be6010f4abdd5"
+}

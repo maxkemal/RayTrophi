@@ -1,0 +1,162 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 23 (missing_v2)",
+  "totalUniqueIsTree": 706,
+  "livePresetsDecoded": 97,
+  "missingCount": 609,
+  "readyCount": 43,
+  "top10SharedJobs": [
+    {
+      "cluster": "grow:species_custom",
+      "count": 125,
+      "singleBlockerUnlocks": 20,
+      "sampleSpecies": [
+        "Açaí Palm",
+        "African Baobab",
+        "American Sycamore",
+        "American Tulip Tree",
+        "Andean Oak",
+        "Andean Polylepis",
+        "Apple Tree",
+        "Argan Tree"
+      ]
+    },
+    {
+      "cluster": "arrangement:opposite",
+      "count": 89,
+      "singleBlockerUnlocks": 14,
+      "sampleSpecies": [
+        "African Tulip Tree",
+        "Andesanthus lepidotus",
+        "Arjun Tree",
+        "Beach Calophyllum",
+        "Bigleaf Maple",
+        "Bigtooth Maple",
+        "Black Ash",
+        "Black Elder"
+      ]
+    },
+    {
+      "cluster": "crown:tiers",
+      "count": 57,
+      "singleBlockerUnlocks": 2,
+      "sampleSpecies": [
+        "African Pencil Cedar",
+        "Alaska Yellow Cedar",
+        "American Holly",
+        "Antarctic Beech",
+        "Atlantic White Cedar",
+        "Austrian Pine",
+        "Balsam Fir",
+        "Bishop Pine"
+      ]
+    },
+    {
+      "cluster": "bark_type:fine",
+      "count": 55,
+      "singleBlockerUnlocks": 15,
+      "sampleSpecies": [
+        "African Tulip Tree",
+        "Amazon Grape",
+        "Bay Laurel",
+        "Bay Willow",
+        "Cape Beech",
+        "Cape Chestnut",
+        "Ceiba insignis",
+        "Cenostigma pyramidale"
+      ]
+    },
+    {
+      "cluster": "crown:spire",
+      "count": 55,
+      "singleBlockerUnlocks": 1,
+      "sampleSpecies": [
+        "African Pencil Cedar",
+        "Alaska Yellow Cedar",
+        "American Holly",
+        "Atlantic White Cedar",
+        "Austrian Pine",
+        "Balsam Fir",
+        "Bog Pine",
+        "Bunya Pine"
+      ]
+    },
+    {
+      "cluster": "leaf_shape:bloom",
+      "count": 46,
+      "singleBlockerUnlocks": 18,
+      "sampleSpecies": [
+        "Andesanthus lepidotus",
+        "Black Elder",
+        "Bohemian Whitebeam",
+        "Bowdichia virgilioides",
+        "Brazilwood",
+        "Buttercup Tree",
+        "Cape Chestnut",
+        "Cenostigma pyramidale"
+      ]
+    },
+    {
+      "cluster": "conifer_non_spruce_needle",
+      "count": 39,
+      "singleBlockerUnlocks": 0,
+      "sampleSpecies": [
+        "Bald Cypress",
+        "Balsam Fir",
+        "Bunya Pine",
+        "Chilean Plum Yew",
+        "Coast Redwood",
+        "Common Juniper",
+        "Dawn Redwood",
+        "Desert Oak"
+      ]
+    },
+    {
+      "cluster": "bark_type:block",
+      "count": 38,
+      "singleBlockerUnlocks": 18,
+      "sampleSpecies": [
+        "Almond-leaved Pear",
+        "American Persimmon",
+        "Andean Oak",
+        "Annona crassiflora",
+        "Atlas Cedar",
+        "Bishop Pine",
+        "Black Alder",
+        "Black Sapote"
+      ]
+    },
+    {
+      "cluster": "bark_type:fibrous",
+      "count": 34,
+      "singleBlockerUnlocks": 2,
+      "sampleSpecies": [
+        "African Pencil Cedar",
+        "Alaska Yellow Cedar",
+        "Atlantic White Cedar",
+        "Bald Cypress",
+        "Caranday Palm",
+        "Cherimoya",
+        "Chilean Cedar",
+        "Coast Redwood"
+      ]
+    },
+    {
+      "cluster": "bark_type:ringed",
+      "count": 34,
+      "singleBlockerUnlocks": 0,
+      "sampleSpecies": [
+        "Açaí Palm",
+        "Attalea butyracea",
+        "Bactris major",
+        "Baron’s Palm",
+        "Bismarck Palm",
+        "California Fan Palm",
+        "Canary Island Date Palm",
+        "Cecropia sciadophylla"
+      ]
+    }
+  ],
+  "familyCount": 160,
+  "outputFile": "missing_v2.json"
+}

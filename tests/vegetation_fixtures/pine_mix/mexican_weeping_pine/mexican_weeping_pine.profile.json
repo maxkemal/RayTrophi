@@ -1,0 +1,77 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mexican Weeping Pine",
+  "botanicalName": "Pinus patula",
+  "slug": "mexican_weeping_pine",
+  "family": "pine/plate",
+  "shape": "pine",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.31,
+    "pairs": 7,
+    "rise": 0.61,
+    "tuft": 3,
+    "pine": {
+      "needle": 0.19,
+      "length": 0.6946000000000001,
+      "weep": 0.6,
+      "scale": 3.0200000000000005,
+      "aspect": 0.94
+    }
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#955538",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.49,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.35,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 20,
+    "radius": 0.375,
+    "bend": 0.29,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.31,
+    "spread": 0.395,
+    "lift": 0.28,
+    "twist": 0.54,
+    "branches": 36,
+    "forks": 7,
+    "density": 1,
+    "leafSize": 0.23,
+    "droop": 0.52,
+    "irregularity": 0.78,
+    "needleLength": null
+  },
+  "blockers": [
+    "grow:species_custom"
+  ],
+  "firstBlocker": "grow:species_custom",
+  "clusters": [
+    "grow:species_custom"
+  ],
+  "ready": false
+}

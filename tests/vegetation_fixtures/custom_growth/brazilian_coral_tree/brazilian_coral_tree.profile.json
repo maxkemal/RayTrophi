@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Brazilian Coral Tree",
+  "botanicalName": "Erythrina speciosa",
+  "slug": "brazilian_coral_tree",
+  "family": "raceme/cork",
+  "shape": "raceme",
+  "barkType": "cork",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.813,
+    "widths": [
+      0.813,
+      1,
+      0.95,
+      0.768,
+      0.391
+    ],
+    "arch": -0.043,
+    "forkStart": null,
+    "forkLift": 0.985,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.434,
+    "fingers": 3,
+    "fingerWidth": 1.04,
+    "petiolule": 0.13
+  },
+  "bark": {
+    "barkType": "cork",
+    "bark": "#98876b",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.23,
+    "barkScale": 0.817,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.45,
+    "lichen": 0.17,
+    "weathering": 0.58,
+    "roughness": 0.97
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 6.34,
+    "radius": 0.231,
+    "bend": 0.427,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.18,
+    "spread": 0.482,
+    "lift": 0.711,
+    "twist": 0.713,
+    "branches": 15,
+    "forks": 5,
+    "density": 0.883,
+    "leafSize": 0.314,
+    "droop": 0.142,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:raceme",
+    "bark:cork",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:raceme",
+  "clusters": [
+    "leaf_shape:raceme",
+    "bark_type:cork",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

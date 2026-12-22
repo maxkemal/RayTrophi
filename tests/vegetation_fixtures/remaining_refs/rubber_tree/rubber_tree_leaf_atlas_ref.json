@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Rubber Tree",
+  "family": "palmate/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.48,
+    "fingers": 3,
+    "fingerWidth": 0.72
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      93.56,
+      116.91,
+      50.78,
+      58.61
+    ],
+    "minRgba": [
+      42,
+      74,
+      30,
+      0
+    ],
+    "maxRgba": [
+      191,
+      188,
+      87,
+      255
+    ],
+    "alphaCoverageGe050": 0.22985,
+    "samples": {
+      "topLeft": [
+        56,
+        91,
+        37,
+        0
+      ],
+      "center": [
+        82,
+        106,
+        46,
+        0
+      ],
+      "midRight": [
+        81,
+        105,
+        45,
+        0
+      ],
+      "bottomMid": [
+        145,
+        150,
+        69,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "938b83feeba7f34d06fa77fcb5b1b908f9a82e003e56db90df7ce226975b913a",
+  "leafNormalSha256": "e9e322a9afb9f5b1f9d2a2818273bae1aea5d8bf5e14417bab1ba9c8ecdf25c2",
+  "leafOrmSha256": "016859e8ab0340d6fb033649776625acd7ba6b367e42c58c982ee739d35d01c2"
+}

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Snowbell",
+  "family": "oval/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.282,
+    "form": "ellipse",
+    "ribs": 9,
+    "teeth": 8,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      162.08,
+      172.27,
+      127.75,
+      125.71
+    ],
+    "minRgba": [
+      51,
+      76,
+      33,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.49299,
+    "samples": {
+      "topLeft": [
+        65,
+        94,
+        41,
+        0
+      ],
+      "center": [
+        215,
+        207,
+        187,
+        0
+      ],
+      "midRight": [
+        219,
+        211,
+        191,
+        0
+      ],
+      "bottomMid": [
+        255,
+        246,
+        223,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "03126ff8dac185cdc9c4c4420941df259b5a07c5412df35521af53968c36efe6",
+  "leafNormalSha256": "da033ebabb238e2d2b0bf6b5f355ff121863edb83cea25b3de3ea67e66e28cd9",
+  "leafOrmSha256": "b4f6311471b84c7afabedb3bb338d386c1c40a2d5ebbfa26fa5469415b4dea0f"
+}

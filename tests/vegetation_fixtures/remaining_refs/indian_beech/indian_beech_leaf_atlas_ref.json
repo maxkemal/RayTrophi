@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Indian Beech",
+  "family": "compound/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.399,
+    "pairs": 3,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.303,
+    "terminalWidth": 0.188
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      146.51,
+      125.92,
+      106.22,
+      93.73
+    ],
+    "minRgba": [
+      35,
+      63,
+      26,
+      0
+    ],
+    "maxRgba": [
+      255,
+      191,
+      216,
+      255
+    ],
+    "alphaCoverageGe050": 0.36757,
+    "samples": {
+      "topLeft": [
+        46,
+        78,
+        32,
+        0
+      ],
+      "center": [
+        207,
+        137,
+        155,
+        0
+      ],
+      "midRight": [
+        212,
+        141,
+        159,
+        0
+      ],
+      "bottomMid": [
+        246,
+        164,
+        185,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "627b39099234fdfe2055926c1234fc2db1026247faf2fbdb1b3ae3b583d71255",
+  "leafNormalSha256": "cb8b4c11f84f85afdf61e3b6d71a152350567492e2d60ebecef5dde6300c8216",
+  "leafOrmSha256": "49add03ae1d4346790071ddca0f6621e221f78baae85a34f4ae1199c8dbb35e3"
+}

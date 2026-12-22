@@ -1,0 +1,72 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Madagascar Cycad",
+  "botanicalName": "Cycas thouarsii",
+  "slug": "madagascar_cycad",
+  "family": "frond/block",
+  "shape": "frond",
+  "barkType": "block",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.073,
+    "form": "strap",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.133
+  },
+  "bark": {
+    "barkType": "block",
+    "bark": "#736049",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.817,
+    "barkScale": 0.967,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.31,
+    "lichen": 0.239,
+    "weathering": 0.52,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 5.35,
+    "radius": 0.237,
+    "bend": 0.198,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.18,
+    "spread": 0.479,
+    "lift": 0.627,
+    "twist": 0.14,
+    "branches": 26,
+    "forks": 6,
+    "density": 1.23,
+    "leafSize": 0.157,
+    "droop": 0.351,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:frond",
+    "bark:block"
+  ],
+  "firstBlocker": "shape:frond",
+  "clusters": [
+    "leaf_shape:frond",
+    "bark_type:block"
+  ],
+  "ready": false
+}

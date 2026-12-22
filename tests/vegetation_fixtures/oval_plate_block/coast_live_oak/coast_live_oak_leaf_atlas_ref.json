@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Coast Live Oak",
+  "family": "oval/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "spiny",
+  "foliageProfile": {
+    "width": 0.296,
+    "form": "ovate",
+    "ribs": 8,
+    "teeth": 8,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      80.12,
+      107.43,
+      54.6,
+      147.19
+    ],
+    "minRgba": [
+      38,
+      60,
+      30,
+      0
+    ],
+    "maxRgba": [
+      168,
+      202,
+      103,
+      255
+    ],
+    "alphaCoverageGe050": 0.57722,
+    "samples": {
+      "topLeft": [
+        48,
+        74,
+        38,
+        0
+      ],
+      "center": [
+        70,
+        96,
+        49,
+        0
+      ],
+      "midRight": [
+        94,
+        124,
+        63,
+        0
+      ],
+      "bottomMid": [
+        123,
+        151,
+        77,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "da668a5a375d92e7f3ddc604aa1153e0ed8bf11d1af66c5dc017a5e8d1bdee16",
+  "leafNormalSha256": "17ee49c4bd34d56b85f834c7dc2bbee73049b1f1345b9d517c6c85b340047e55",
+  "leafOrmSha256": "c6b2a9eba71ed5cb8be64a7e3f50909909269a7a94afdc82080b1dae970d9f27"
+}

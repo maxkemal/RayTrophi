@@ -1,4 +1,5 @@
 #include "FoliageWindSystem.h"
+#include "../Vegetation/PlantWindClock.h"
 
 #include "Backend/IBackend.h"
 #include "Viewport/LowPowerGpuPolicy.h"
@@ -406,6 +407,10 @@ float FoliageWindSystem::hierarchicalWindMinHeight() {
 }
 
 float FoliageWindSystem::currentWindTime() {
+    const float preview = Vegetation::WindClock::frameTime.load(std::memory_order_relaxed);
+    if (preview >= 0.0f) {
+        return preview;
+    }
     return g_rasterGpuWindTime.load(std::memory_order_acquire);
 }
 

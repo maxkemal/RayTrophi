@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Silver Beech",
+  "family": "round/lenticel",
+  "seed": 1,
+  "barkType": "lenticel",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      116.66,
+      110.86,
+      95.61,
+      255
+    ],
+    "minRgba": [
+      32,
+      28,
+      12,
+      255
+    ],
+    "maxRgba": [
+      216,
+      227,
+      190,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        126,
+        120,
+        110,
+        255
+      ],
+      "center": [
+        117,
+        108,
+        94,
+        255
+      ],
+      "midRight": [
+        102,
+        93,
+        81,
+        255
+      ],
+      "bottomMid": [
+        146,
+        144,
+        125,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      127.99,
+      250.8,
+      255
+    ],
+    "minRgba": [
+      15,
+      21,
+      180,
+      255
+    ],
+    "maxRgba": [
+      237,
+      237,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        141,
+        141,
+        254,
+        255
+      ],
+      "center": [
+        121,
+        128,
+        255,
+        255
+      ],
+      "midRight": [
+        124,
+        128,
+        255,
+        255
+      ],
+      "bottomMid": [
+        177,
+        195,
+        224,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      243.52,
+      159.75,
+      0,
+      135.1
+    ],
+    "minRgba": [
+      104,
+      85,
+      0,
+      42
+    ],
+    "maxRgba": [
+      255,
+      219,
+      0,
+      217
+    ],
+    "alphaCoverageGe050": 0.8006,
+    "samples": {
+      "topLeft": [
+        252,
+        171,
+        0,
+        137
+      ],
+      "center": [
+        254,
+        173,
+        0,
+        134
+      ],
+      "midRight": [
+        250,
+        160,
+        0,
+        131
+      ],
+      "bottomMid": [
+        242,
+        160,
+        0,
+        154
+      ]
+    }
+  },
+  "barkAlbedoSha256": "076d69b12e947d0797165e6f2258d1253df3f13ff27f646dd6192f5fc9354a17",
+  "barkNormalSha256": "603f8f8c8b22abe7af6e2fb7036c16876b028ac27bba2b24b7962d36fd667992",
+  "barkOrmSha256": "1bd9e36927c3f74c025e9eab21340e64576b4eb4090685c45d222b44e40f3d8e"
+}

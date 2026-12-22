@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Subalpine Fir",
+  "family": "needle/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.344,
+    "pairs": 18,
+    "rise": 0.21,
+    "tuft": 1,
+    "blunt": true,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.504,
+      "size": 0.032,
+      "width": 0.0009599999999999999,
+      "aspect": 0.92,
+      "forks": 9,
+      "scale": 2.5454545454545454
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      63.38,
+      99.21,
+      90.64,
+      88.86
+    ],
+    "minRgba": [
+      33,
+      53,
+      32,
+      0
+    ],
+    "maxRgba": [
+      147,
+      199,
+      172,
+      255
+    ],
+    "alphaCoverageGe050": 0.34847,
+    "samples": {
+      "topLeft": [
+        53,
+        89,
+        83,
+        0
+      ],
+      "center": [
+        53,
+        89,
+        83,
+        0
+      ],
+      "midRight": [
+        53,
+        89,
+        83,
+        0
+      ],
+      "bottomMid": [
+        53,
+        89,
+        83,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0b06d5a4756249b1eacd3081db1e594d5a5b40309ea24434593653e57668bd9e",
+  "leafNormalSha256": "468e35d62a013fa32d9bd366eaab889f133efba2a7b0d69b58a2f663e2502253",
+  "leafOrmSha256": "0c5a81e9ef4b15cf5aeee0576e2d717b9a06d9077b458e4d01858d711fc530b9"
+}

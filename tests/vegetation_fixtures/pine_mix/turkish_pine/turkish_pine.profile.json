@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Turkish Pine",
+  "botanicalName": "Pinus brutia",
+  "slug": "turkish_pine",
+  "family": "pine/block",
+  "shape": "pine",
+  "barkType": "block",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.85,
+    "widths": [
+      0.8914599999999999,
+      0.9920866666666667,
+      0.79,
+      0.6913666666666667,
+      0.3316133333333333
+    ],
+    "arch": 0.07,
+    "forkStart": null,
+    "forkLift": 0.75,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.362,
+    "pairs": 7,
+    "rise": 0.46674000000000004,
+    "tuft": 2,
+    "pine": {
+      "needle": 0.125,
+      "length": 0.7338600000000001,
+      "weep": 0.35999999999999993,
+      "scale": 2.718,
+      "aspect": 0.94
+    }
+  },
+  "bark": {
+    "barkType": "block",
+    "bark": "#895039",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.81,
+    "barkScale": 1.1471428571428572,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.31,
+    "lichen": 0.12,
+    "weathering": 0.52,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 18,
+    "radius": 0.51,
+    "bend": 0.59,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.33,
+    "spread": 0.47,
+    "lift": 0.46,
+    "twist": 0.6653,
+    "branches": 17,
+    "forks": 7,
+    "density": 0.97,
+    "leafSize": 0.27,
+    "droop": 0.42,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:block"
+  ],
+  "firstBlocker": "bark:block",
+  "clusters": [
+    "bark_type:block"
+  ],
+  "ready": false
+}

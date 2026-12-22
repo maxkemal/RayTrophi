@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Northern White Cedar",
+  "family": "scale/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.48,
+    "pairs": 17,
+    "rise": 0.11,
+    "tuft": 1,
+    "branchlet": {
+      "layout": "fan",
+      "length": 0.34,
+      "size": 0.0047,
+      "width": 0.0012,
+      "aspect": 1.07,
+      "forks": 11,
+      "scale": 1
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      46.97,
+      84.8,
+      56.01,
+      57.99
+    ],
+    "minRgba": [
+      25,
+      48,
+      32,
+      0
+    ],
+    "maxRgba": [
+      121,
+      159,
+      90,
+      255
+    ],
+    "alphaCoverageGe050": 0.22739,
+    "samples": {
+      "topLeft": [
+        40,
+        79,
+        54,
+        0
+      ],
+      "center": [
+        40,
+        79,
+        54,
+        0
+      ],
+      "midRight": [
+        40,
+        79,
+        54,
+        0
+      ],
+      "bottomMid": [
+        40,
+        79,
+        54,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "53a4c0a9950a70308a5b291e860e692519dde5b1c3435e57c66ba87174531045",
+  "leafNormalSha256": "afc190c465d2c49222b5b81af244e6f7f6a875bb4ced21bb4d2b246f8a1ee3d2",
+  "leafOrmSha256": "77424b2062e1676ef34cadce792196a5e9a4527ceb32f4e424fe2639a7bdf15b"
+}

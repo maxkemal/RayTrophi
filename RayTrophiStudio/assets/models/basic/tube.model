@@ -1,0 +1,8 @@
+# title: Tube
+# about: Hollow cylinder open at both ends
+# tags: pipe, ring, sleeve, boru, tup
+model tube m
+let d=1  #: Outer diameter | 0.001..1000
+let wall=0.1  #: Wall thickness | 0.0002..d*0.49
+let h=1  #: Height | 0.001..1000
+body = cyl d=d id=d-2*wall h=h move=0,h/2,0

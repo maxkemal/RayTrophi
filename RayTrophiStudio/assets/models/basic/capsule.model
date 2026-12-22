@@ -1,0 +1,7 @@
+# title: Capsule
+# about: Cylinder with ball ends
+# tags: pill, collider, kapsul
+model capsule m
+let d=0.5  #: Diameter | 0.001..1000
+let h=1.5  #: Total height | d*1.01..1000
+body = capsule d=d h=h move=0,h/2,0

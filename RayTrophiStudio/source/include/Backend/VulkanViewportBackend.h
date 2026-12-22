@@ -231,6 +231,8 @@ protected:
     uint32_t m_rasterFsrSamples = 0;
     uint64_t m_rasterFsrGeometryGeneration = 0;
     bool m_rasterPreviousClipStored = false;
+    // Water wrote the motion and reactive targets this frame (W2b).
+    bool m_waterTemporalWritten = false;
 
     std::shared_ptr<struct RasterSkinningBatchState> m_rasterSkinningBatch;
 };

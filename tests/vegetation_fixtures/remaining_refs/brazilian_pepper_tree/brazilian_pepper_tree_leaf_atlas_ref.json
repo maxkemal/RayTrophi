@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Brazilian Pepper Tree",
+  "family": "citrus/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.277,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.33,
+    "tooth": 0.084,
+    "compound": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      87.97,
+      55.09,
+      32.53,
+      110.75
+    ],
+    "minRgba": [
+      33,
+      15,
+      12,
+      0
+    ],
+    "maxRgba": [
+      238,
+      99,
+      50,
+      255
+    ],
+    "alphaCoverageGe050": 0.43431,
+    "samples": {
+      "topLeft": [
+        40,
+        69,
+        34,
+        0
+      ],
+      "center": [
+        70,
+        18,
+        15,
+        0
+      ],
+      "midRight": [
+        69,
+        18,
+        15,
+        0
+      ],
+      "bottomMid": [
+        84,
+        21,
+        17,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "1bb71d88bb10d3b3868db6865addaec097e197e8a61133b2fa6a4820864b640b",
+  "leafNormalSha256": "853335fff824f94f7a825f3a4c47bef456e0658facbcba235ea350c2f56bf283",
+  "leafOrmSha256": "284dbe152f8d432057fb5bc8a3226efd254d33179c7c4826fe6fdc2c4b927d39"
+}

@@ -1,4 +1,6 @@
 #include "PlantCatalog.h"
+#include "PlantBloom.h"
+#include "PlantPath.h"
 #include "Vegetation/FernGenerator.h"
 #include "Vegetation/FlowerGenerator.h"
 #include "Vegetation/GrassTuft.h"
@@ -97,6 +99,32 @@ void describe(Fields& f, GrassTuftParams& p) {
     f.number("taper", p.taper, 0.0, 1.0);
     f.colour("rootColor", p.rootColor);
     f.colour("tipColor", p.tipColor);
+    int day = 0;
+    f.number("seasonDay", day, 0, 365);
+    if (f.input.contains("seasonDay") && f.input.at("seasonDay") != day) {
+        f.reject("seasonDay", "expected a whole day from 0 to 365");
+    }
+    if (f.schema) {
+        f.controls.back()["group"] = "Season";
+    }
+    if (day == 0) {
+        return;
+    }
+    // Temperate lawn. Preserve authored colours in JSON and tint only the
+    // evaluated copy, so scrubbing back to summer restores the exact preset.
+    const auto ramp = [day](float first, float last) {
+        const float t = std::clamp((day - first) / (last - first), 0.0f, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
+    };
+    const float dry = 1.0f - ramp(65, 145) * (1.0f - ramp(245, 330));
+    for (auto* c : {&p.rootColor, &p.tipColor}) {
+        const float green = (*c)[1];
+        (*c)[0] += dry * (green * 1.12f - (*c)[0]);
+        (*c)[0] = std::min((*c)[0], 1.0f);
+        (*c)[1] *= 1.0f - 0.28f * dry;
+        (*c)[2] += dry * (green * 0.30f - (*c)[2]);
+    }
+    p.bladeHeight = std::max(0.01f, p.bladeHeight * (1.0f - 0.36f * dry));
 }
 
 void describe(Fields& f, ShrubParams& p) {
@@ -153,7 +181,92 @@ void describe(Fields& f, FernParams& p) {
     f.colour("tipColor", p.tipColor);
 }
 
+void describe(Fields& f, PathParams& p) {
+    if (f.schema) {
+        f.controls.push_back({{"name", "path"}, {"type", "path"}, {"default", p.path},
+                              {"group", "Quick edit"}, {"inspector", "shape"}});
+    }
+    if (f.input.contains("path")) {
+        const auto& raw = f.input.at("path");
+        if (!raw.is_array() || raw.size() < 2 || raw.size() > 256) {
+            f.reject("path", "expected 2 to 256 local points");
+        } else {
+            const auto initial = p.path.front();
+            p.path.clear();
+            for (const auto& row : raw) {
+                if (!row.is_array() || (row.size() != 3 && row.size() != 6)) {
+                    f.reject("path", "expected [x,y,z] or [x,y,z,nx,ny,nz]");
+                    break;
+                }
+                auto point = initial;
+                for (size_t i = 0; i < row.size(); ++i) {
+                    if (!row[i].is_number()) {
+                        f.reject("path", "coordinates must be numbers");
+                        break;
+                    }
+                    point[i] = row[i].get<float>();
+                }
+                p.path.push_back(point);
+            }
+        }
+    }
+    f.values["path"] = p.path;
+    if (p.row != PathParams::Row::None) {
+        f.number("spacing", p.spacing, .12, 4);
+        f.number("variation", p.variation, 0, .4);
+        f.number("scatterWidth", p.scatterWidth, 0, 1);
+        f.colour("tint", p.tint);
+        if (p.row != PathParams::Row::Mixed) {
+            f.number("width", p.width, .2, 4);
+            f.number("height", p.height, .2, 4);
+            return;
+        }
+        f.number("scale", p.scale, .2, 3);
+        static const Json choices = {
+            "Compact Boxwood", "Spreading Juniper", "Wild Rose", "Tall Privet",
+            "Daisy", "Poppy", "Lavender", "Buttercup", "Sword Fern", "Lady Fern",
+            "Maidenhair Fern", "Short Meadow", "Sparse Tall", "Flat Lawn"};
+        for (size_t i = 0; i < p.sources.size(); ++i) {
+            const std::string key = "plant" + std::to_string(i + 1);
+            if (f.schema) {
+                f.controls.push_back({{"name", key}, {"type", "choice"}, {"choices", choices},
+                                      {"default", p.sources[i]}, {"group", "Quick edit"},
+                                      {"inspector", "shape"}});
+            }
+            if (f.input.contains(key)) {
+                const auto& value = f.input.at(key);
+                if (std::find(choices.begin(), choices.end(), value) == choices.end()) {
+                    f.reject(key, "choose a supported border plant");
+                } else {
+                    p.sources[i] = value.get<std::string>();
+                }
+            }
+            f.values[key] = p.sources[i];
+        }
+        return;
+    }
+    f.number("width", p.width, .08, 3);
+    if (p.ivy) {
+        f.number("offset", p.offset, .01, .25);
+    } else {
+        f.number("height", p.height, .15, 4);
+    }
+    f.number("spacing", p.spacing, .03, .6);
+    f.number("leafSize", p.leafSize, .015, .25);
+    f.colour("leafColor", p.leafColor);
+    f.colour("tipColor", p.tipColor);
+}
+
+template<class T>
+T mappedPreset(T preset, const char* values) {
+    const auto overrides = Json::parse(values);
+    Fields fields{overrides};
+    describe(fields, preset);
+    return preset;
+}
+
 struct Entry {
+    Json metadata;
     const char* name;
     const char* form;
     const char* version;
@@ -161,8 +274,12 @@ struct Entry {
 
     template<class T>
     Entry(const char* label, const char* kind, const char* revision, T preset,
-          std::string (*validate)(const T&), BuildResult (*buildPlant)(const T&))
+          std::string (*validate)(const T&), BuildResult (*buildPlant)(const T&),
+          const char* info = nullptr)
         : name(label), form(kind), version(revision) {
+        if (info) {
+            metadata = Json::parse(info);
+        }
         resolve = [preset, validate, buildPlant](Fields& f, Recipe& recipe, NativePlant& native) {
             auto p = preset;
             f.number("seed", p.seed, 0, 999999);
@@ -195,12 +312,12 @@ const std::vector<Entry>& entries() {
          shrubWildRosePreset(), validateShrubParams, buildShrub},
         {"Tall Privet", "shrub", kShrubGeneratorVersion,
          shrubTallPrivetPreset(), validateShrubParams, buildShrub},
-        {"Daisy", "flower", kFlowerGeneratorVersion,
-         flowerDaisyPreset(), validateFlowerParams, buildFlower},
-        {"Poppy", "flower", kFlowerGeneratorVersion,
-         flowerPoppyPreset(), validateFlowerParams, buildFlower},
-        {"Lavender", "flower", kFlowerGeneratorVersion,
-         flowerLavenderPreset(), validateFlowerParams, buildFlower},
+        {"Daisy", "flower", kDaisyVersion,
+         flowerDaisyPreset(), validateFlowerParams, buildDaisy},
+        {"Poppy", "flower", kPoppyVersion,
+         flowerPoppyPreset(), validateFlowerParams, buildPoppy},
+        {"Lavender", "flower", kLavenderVersion,
+         flowerLavenderPreset(), validateFlowerParams, buildLavender},
         {"Buttercup", "flower", kFlowerGeneratorVersion,
          flowerButtercupPreset(), validateFlowerParams, buildFlower},
         {"Sword Fern", "fern", kFernGeneratorVersion,
@@ -209,6 +326,15 @@ const std::vector<Entry>& entries() {
          fernLadyPreset(), validateFernParams, buildFern},
         {"Maidenhair Fern", "fern", kFernGeneratorVersion,
          fernMaidenhairPreset(), validateFernParams, buildFern},
+#include "PlantApprox.inl"
+        {"Climbing Ivy", "landscape", kIvyVersion, pathPreset(true), validatePath, buildPath},
+        {"Boxwood Hedge", "landscape", kHedgeVersion, pathPreset(false), validatePath, buildPath},
+        {"Privet Hedgerow", "landscape", kPrivetVersion,
+         rowPreset(PathParams::Row::Privet), validatePath, buildPlantRow},
+        {"Wild Rose Hedgerow", "landscape", kRoseVersion,
+         rowPreset(PathParams::Row::Rose), validatePath, buildPlantRow},
+        {"Mixed Border", "landscape", kBorderVersion,
+         rowPreset(PathParams::Row::Mixed), validatePath, buildPlantRow},
     };
     return list;
 }
@@ -239,9 +365,24 @@ const char* nativeForm(const std::string& species) {
     return entry ? entry->form : nullptr;
 }
 
+const Json* nativeMetadata(const std::string& species) {
+    const auto* entry = lookup(species);
+    return entry && entry->metadata.is_object() ? &entry->metadata : nullptr;
+}
+
 const char* generatorFor(const std::string& species) {
     const auto* entry = lookup(species);
     return entry ? entry->version : kUpstreamRevision;
+}
+
+bool compatiblePreset(const std::string& species, const std::string& version) {
+    const std::string_view current = generatorFor(species);
+    const bool oldFlower = current == kLavenderVersion || current == kDaisyVersion ||
+                           current == kPoppyVersion;
+    return version == current ||
+           (oldFlower && version == kFlowerGeneratorVersion) ||
+           (current == kPlumeVersion && version == kGrassTuftGeneratorVersion) ||
+           (species == "Common Lilac (Approx)" && version == kShrubGeneratorVersion);
 }
 
 std::string resolveNative(const std::string& species, const Json& parameters,
@@ -288,6 +429,12 @@ std::string resolveNative(const std::string& species, const Json& parameters,
         *schema = {{"species", species}, {"growth_form", entry->form},
                    {"generator", entry->version}, {"groups", {"Quick edit", "Shape", "Colours"}},
                    {"parameters", std::move(f.controls)}};
+        if (std::string_view(entry->form) == "grass") {
+            (*schema)["groups"].push_back("Season");
+        }
+    }
+    if (f.values.contains("seasonDay") && f.values.at("seasonDay") == 0) {
+        f.values.erase("seasonDay");
     }
     native->json = f.values.dump();
     native->form = entry->form;

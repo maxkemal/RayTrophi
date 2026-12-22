@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pitch Pine",
+  "family": "pine/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.341,
+    "pairs": 8,
+    "rise": 0.47157000000000004,
+    "tuft": 3,
+    "pine": {
+      "needle": 0.098,
+      "length": 0.48622000000000004,
+      "weep": 0.1919999999999999,
+      "scale": 2.114,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      70.16,
+      97.88,
+      48.45,
+      62.12
+    ],
+    "minRgba": [
+      34,
+      49,
+      24,
+      0
+    ],
+    "maxRgba": [
+      144,
+      185,
+      103,
+      255
+    ],
+    "alphaCoverageGe050": 0.2436,
+    "samples": {
+      "topLeft": [
+        67,
+        95,
+        46,
+        0
+      ],
+      "center": [
+        67,
+        95,
+        46,
+        0
+      ],
+      "midRight": [
+        67,
+        95,
+        46,
+        0
+      ],
+      "bottomMid": [
+        67,
+        95,
+        46,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7288c016ac70126c388a7bfdc3858d3f2bde20fd4576089edc1b85921bb2c264",
+  "leafNormalSha256": "8a651ae1f768db6542abfcfd45710840a369a72eb3173ddf71794900e982cdee",
+  "leafOrmSha256": "91ec65d3b7abe661665a8204506141955dc1aa5116be43eefe03d7d4516dbae1"
+}

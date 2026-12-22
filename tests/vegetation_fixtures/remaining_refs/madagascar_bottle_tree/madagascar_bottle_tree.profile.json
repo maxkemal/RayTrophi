@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Madagascar Bottle Tree",
+  "botanicalName": "Moringa drouhardii",
+  "slug": "madagascar_bottle_tree",
+  "family": "compound/satin",
+  "shape": "compound",
+  "barkType": "satin",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.809,
+    "widths": [
+      0.723,
+      0.977,
+      1,
+      0.709,
+      0.236
+    ],
+    "arch": -0.072,
+    "forkStart": null,
+    "forkLift": 1.034,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": [
+      1.54,
+      1.65,
+      1.35,
+      0.85,
+      0.21
+    ]
+  },
+  "foliageProfile": {
+    "width": 0.485,
+    "pairs": 6,
+    "pinnae": 3,
+    "terminal": true,
+    "divided": true,
+    "terminalWidth": 0.081
+  },
+  "bark": {
+    "barkType": "satin",
+    "bark": "#c3b7a3",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.372,
+    "barkScale": 1.661,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.19,
+    "lichen": 0.084,
+    "weathering": 0.19,
+    "roughness": 0.42
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 8.92,
+    "radius": 0.438,
+    "bend": 0.233,
+    "lean": 0,
+    "flare": 0.156,
+    "start": 0.533,
+    "spread": 0.341,
+    "lift": 0.691,
+    "twist": 0.53,
+    "branches": 12,
+    "forks": 5,
+    "density": 0.656,
+    "leafSize": 0.283,
+    "droop": 0.117,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:satin",
+    "compound:bipinnate(pinnae=3)",
+    "crown:bole=1.54,1.65,1.35,0.85,0.21"
+  ],
+  "firstBlocker": "bark:satin",
+  "clusters": [
+    "bark_type:satin",
+    "compound_bipinnate_divided",
+    "crown:bole"
+  ],
+  "ready": false
+}

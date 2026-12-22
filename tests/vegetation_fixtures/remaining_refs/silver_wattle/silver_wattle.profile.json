@@ -1,0 +1,113 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Silver Wattle",
+  "botanicalName": "Acacia dealbata",
+  "slug": "silver_wattle",
+  "family": "compound/smooth",
+  "shape": "compound",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "flower",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.11,
+      "upper": 0.94,
+      "fork": 0.81,
+      "tip": 0.21
+    },
+    "blade": {
+      "rise": 0.119,
+      "pinnae": 14
+    },
+    "defaults": {
+      "bark": "#777567",
+      "grooveScale": 1.17,
+      "grooveDepth": 0.81,
+      "lichen": 0.1,
+      "scars": 0.23,
+      "leafTwist": 0.23,
+      "leafCurl": 0.12,
+      "spots": 0.045,
+      "veins": 0.63
+    }
+  },
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.78,
+    "widths": [
+      0.87,
+      1,
+      0.88,
+      0.71,
+      0.35
+    ],
+    "arch": 0.12,
+    "forkStart": null,
+    "forkLift": 0.81,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.355,
+    "pairs": 9,
+    "pinnae": 14,
+    "terminal": false,
+    "rise": 0.119,
+    "blade": "Silver Wattle"
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#777567",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.85,
+    "barkScale": 0.79,
+    "grooveScale": 1.17,
+    "grooveDepth": 0.81,
+    "scars": 0.23,
+    "lichen": 0.1,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 13,
+    "radius": 0.272,
+    "bend": 0.58,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.253,
+    "spread": 0.526,
+    "lift": 0.61,
+    "twist": 0.7,
+    "branches": 16,
+    "forks": 7,
+    "density": 1.38,
+    "leafSize": 0.341,
+    "droop": 0.21,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "compound:bipinnate(pinnae=14)",
+    "organ:flower"
+  ],
+  "firstBlocker": "compound:bipinnate(pinnae=14)",
+  "clusters": [
+    "compound_bipinnate_divided",
+    "organ:flower"
+  ],
+  "ready": false
+}

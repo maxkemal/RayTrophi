@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Rhizophora racemosa",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.252,
+    "form": "pointed",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.102
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      67.09,
+      97.12,
+      39.75,
+      137.32
+    ],
+    "minRgba": [
+      29,
+      53,
+      25,
+      0
+    ],
+    "maxRgba": [
+      154,
+      194,
+      69,
+      255
+    ],
+    "alphaCoverageGe050": 0.53851,
+    "samples": {
+      "topLeft": [
+        39,
+        67,
+        31,
+        0
+      ],
+      "center": [
+        60,
+        89,
+        37,
+        0
+      ],
+      "midRight": [
+        79,
+        111,
+        44,
+        0
+      ],
+      "bottomMid": [
+        105,
+        138,
+        51,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0637788b5a9f3d0f84af1be02924520d96e7942ffc614506f970c4891c4ff494",
+  "leafNormalSha256": "299b1bfc95a6498e2a5c877e63cd8997443ff1262b3ba7948ff6a9daf3ee49f3",
+  "leafOrmSha256": "09f48f9b2cacf6f89c1b336b48e061dc0057be594b40c5a4273e0c19ec717897"
+}

@@ -1,0 +1,18 @@
+# title: Dagger
+# about: Short pointed blade with a disc guard, standing on its pommel
+# tags: hancer, bicak, knife
+model dagger m
+let l=0.24  #: Blade length | 0.01..10
+let w=l*0.14  #: Blade width | l*0.06..l*0.3
+let t=w*0.2  #: Blade thickness | w*0.08..w*0.35
+let grip=l*0.42  #: Grip length | l*0.25..l*0.8
+let p=w*0.3
+let g=p*2+grip
+blade = extrude -w/2,0 -w*0.08,-t/2 w*0.08,-t/2 w/2,0 w*0.08,t/2 -w*0.08,t/2 depth=l+w*0.2 top=.03 rot=-90,0,0 move=0,g+(l+w*0.2)/2,0
+guard = hull -w*0.75,g+w*0.08,0,w*0.12 w*0.75,g+w*0.08,0,w*0.12 0,g+w*0.08,-w*0.1,w*0.16 0,g+w*0.08,w*0.1,w*0.16
+grip = revolve 0,p w*0.22,p ~w*0.32,p*2+grip*0.45 w*0.2,g+w*0.05 0,g+w*0.05
+ring = torus d=w*0.5 t=w*0.1 at=0,p*2+grip*0.25,0 line=3,0,grip*0.22,0
+pommel = sphere p*1.3,p,p*1.1 at=0,p,0
+mat blade color=.62,.63,.66 rough=.3 metal=1
+mat grip color=.2,.11,.06 rough=.75
+mat * color=.72,.55,.28 rough=.3 metal=1

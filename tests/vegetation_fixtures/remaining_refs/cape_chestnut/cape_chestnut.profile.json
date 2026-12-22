@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cape Chestnut",
+  "botanicalName": "Calodendrum capense",
+  "slug": "cape_chestnut",
+  "family": "bloom/fine",
+  "shape": "bloom",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.722,
+    "widths": [
+      0.743,
+      0.99,
+      0.94,
+      0.81,
+      0.398
+    ],
+    "arch": 0.136,
+    "forkStart": null,
+    "forkLift": 0.77,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.314,
+    "form": "oblong",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0,
+    "bloom": 0.45
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#838077",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.72,
+    "barkScale": 0.89,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.26,
+    "lichen": 0.31,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 14.1,
+    "radius": 0.473,
+    "bend": 0.258,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.266,
+    "spread": 0.539,
+    "lift": 0.698,
+    "twist": 0.408,
+    "branches": 17,
+    "forks": 8,
+    "density": 1.342,
+    "leafSize": 0.29,
+    "droop": 0.19,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom",
+    "bark:fine"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom",
+    "bark_type:fine"
+  ],
+  "ready": false
+}

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Raulí",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.191,
+    "form": "oblong",
+    "ribs": 15,
+    "teeth": 26,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      101.87,
+      134.59,
+      62.59,
+      154.62
+    ],
+    "minRgba": [
+      51,
+      81,
+      37,
+      0
+    ],
+    "maxRgba": [
+      209,
+      244,
+      114,
+      255
+    ],
+    "alphaCoverageGe050": 0.60635,
+    "samples": {
+      "topLeft": [
+        65,
+        99,
+        46,
+        0
+      ],
+      "center": [
+        91,
+        122,
+        57,
+        0
+      ],
+      "midRight": [
+        119,
+        153,
+        71,
+        0
+      ],
+      "bottomMid": [
+        152,
+        182,
+        85,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "13678ad40983a724f46ccfe1b3978c693c929fd9260b131fdc166ea9017cff60",
+  "leafNormalSha256": "ee2ba162cc20392abee30e223239a2558ef2872c6ee53c0808ec396d1181c92a",
+  "leafOrmSha256": "ff86b69868ee1d7312b2d439bd33b04819a9f7958ee0f16e2f1dc642a533ee3e"
+}

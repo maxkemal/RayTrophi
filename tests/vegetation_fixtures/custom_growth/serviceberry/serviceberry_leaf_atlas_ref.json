@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Serviceberry",
+  "family": "bloom/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.32,
+    "form": "obovate",
+    "ribs": 8,
+    "teeth": 21,
+    "bend": 0,
+    "bloom": 0.54
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      191.11,
+      173.62,
+      148.79,
+      120.43
+    ],
+    "minRgba": [
+      114,
+      89,
+      57,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.47226,
+    "samples": {
+      "topLeft": [
+        134,
+        104,
+        67,
+        0
+      ],
+      "center": [
+        237,
+        235,
+        225,
+        0
+      ],
+      "midRight": [
+        205,
+        203,
+        194,
+        0
+      ],
+      "bottomMid": [
+        255,
+        255,
+        255,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "f81105fb910f4441785baf82f9fa5635b6ad484e11514c95ddf9dc2f3801b356",
+  "leafNormalSha256": "1ad06e00fc8267224c3c6f3589984e7b9de554eb086b22caee1d42ff44a20bd6",
+  "leafOrmSha256": "8227201cd8900e5d1ac12aabefb3e6e2575c427d09187227bf3b52afd4c0ba18"
+}

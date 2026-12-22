@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Italian Stone Pine",
+  "family": "pine/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.42,
+    "pairs": 9,
+    "rise": 0.54,
+    "tuft": 2,
+    "pine": {
+      "needle": 0.125,
+      "length": 0.548432,
+      "weep": 0,
+      "scale": 2.416,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      41.16,
+      73.97,
+      40.64,
+      69.02
+    ],
+    "minRgba": [
+      19,
+      37,
+      21,
+      0
+    ],
+    "maxRgba": [
+      143,
+      159,
+      76,
+      255
+    ],
+    "alphaCoverageGe050": 0.27066,
+    "samples": {
+      "topLeft": [
+        35,
+        69,
+        39,
+        0
+      ],
+      "center": [
+        35,
+        69,
+        39,
+        0
+      ],
+      "midRight": [
+        35,
+        69,
+        39,
+        0
+      ],
+      "bottomMid": [
+        35,
+        69,
+        39,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "93af106bfc766f87961c790321999fe350c1505920378cce0199683a9c26649f",
+  "leafNormalSha256": "66e49ba37a0a658600fa1715e34927848d257e45b6eee7e1015671c656e7fd55",
+  "leafOrmSha256": "60134832a29e53b632285e27a4d874c036af6a1435d8f2f6284efd37031f92e8"
+}

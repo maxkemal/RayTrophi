@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pōhutukawa",
+  "family": "brush/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      88.08,
+      71.1,
+      60.74,
+      255
+    ],
+    "minRgba": [
+      10,
+      7,
+      5,
+      255
+    ],
+    "maxRgba": [
+      225,
+      196,
+      167,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        102,
+        87,
+        78,
+        255
+      ],
+      "center": [
+        117,
+        94,
+        80,
+        255
+      ],
+      "midRight": [
+        91,
+        72,
+        61,
+        255
+      ],
+      "bottomMid": [
+        96,
+        79,
+        70,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.2,
+      128.12,
+      208.24,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      140,
+      255
+    ],
+    "maxRgba": [
+      254,
+      254,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        240,
+        132,
+        188,
+        255
+      ],
+      "center": [
+        73,
+        58,
+        219,
+        255
+      ],
+      "midRight": [
+        90,
+        89,
+        243,
+        255
+      ],
+      "bottomMid": [
+        208,
+        87,
+        217,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      208.58,
+      160.79,
+      0,
+      108.77
+    ],
+    "minRgba": [
+      51,
+      98,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      227,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.37576,
+    "samples": {
+      "topLeft": [
+        246,
+        165,
+        0,
+        134
+      ],
+      "center": [
+        254,
+        170,
+        0,
+        165
+      ],
+      "midRight": [
+        251,
+        157,
+        0,
+        123
+      ],
+      "bottomMid": [
+        247,
+        161,
+        0,
+        130
+      ]
+    }
+  },
+  "barkAlbedoSha256": "609011fb5bd3278e0457cf3fdc47803803defbeb2cf52984b75c92c0fd0c63f2",
+  "barkNormalSha256": "5de25ae6eb7e8b74605f7f13c9b354b26edde4214a2de22be51d0bb4ee1e0177",
+  "barkOrmSha256": "a6ec03c2c14719b887d16e4fe0e3f0deae8df5676e0fd973b2dc7d82ad1cb76e"
+}

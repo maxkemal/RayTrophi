@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cape Beech",
+  "botanicalName": "Myrsine melanophloeos",
+  "slug": "cape_beech",
+  "family": "oval/fine",
+  "shape": "oval",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.98,
+    "widths": [
+      0.6779999999999999,
+      0.8887384615384615,
+      1,
+      0.7925538461538463,
+      0.2583692307692308
+    ],
+    "arch": 0.049,
+    "forkStart": null,
+    "forkLift": 1.05,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.214,
+    "form": "obovate",
+    "ribs": 14,
+    "teeth": 0,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#766a5e",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 0.9328571428571428,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.26,
+    "lichen": 0.26,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 13,
+    "radius": 0.33,
+    "bend": 0.13,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.26,
+    "spread": 0.34,
+    "lift": 0.85,
+    "twist": 0.35710000000000003,
+    "branches": 18,
+    "forks": 7,
+    "density": 1.46,
+    "leafSize": 0.21,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:fine"
+  ],
+  "firstBlocker": "bark:fine",
+  "clusters": [
+    "bark_type:fine"
+  ],
+  "ready": false
+}

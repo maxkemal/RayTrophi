@@ -39,10 +39,61 @@ struct WaterSkyLighting {
     Vec3 sunRadiance = Vec3(0.0f);        // directional colour x intensity (0 = none)
     Vec3 fallbackSky = Vec3(0.0f);        // constant sky radiance when envView is null
     const char* source = "none";          // "ibl" | "color" | "fallback" (water.status)
+    // W2b: the scene's own shadow of that sun. The cascade atlas RayFusion's
+    // surfaces read (null = this frame has none) and the cloud shadow map.
+    static constexpr uint32_t kMaxSunCascades = 4;
+    VkImageView sunShadowAtlas = VK_NULL_HANDLE;
+    VkSampler sunShadowSampler = VK_NULL_HANDLE; // depth compare
+    uint32_t sunCascadeCount = 0;
+    float sunCascadeViewProj[kMaxSunCascades][16] = {}; // column-major, orthographic
+    float sunCascadeRect[kMaxSunCascades][4] = {};
+    float sunShadowTexel = 0.0f;
+    float sunShadowBias = 0.0f;
+    float sunShadowNormalOffset = 0.0f;
+    const char* sunShadowSource = "none"; // "atlas" or why there is none (water.status)
+    VkImageView cloudShadowMap = VK_NULL_HANDLE; // GENERAL layout
+    VkSampler cloudShadowSampler = VK_NULL_HANDLE;
+    float cloudShadowCenter[2] = {};
+    float cloudShadowExtent = 0.0f;       // metres across
+};
+
+// Where the surface pass leaves what TAA and FSR need about water (W2b).
+// Scene-extent region of images the viewport owns.
+struct WaterTemporalTargets {
+    VkImageView motionView = VK_NULL_HANDLE;   // RG16F, the scene's motion attachment
+    VkImageView reactiveView = VK_NULL_HANDLE; // R8, 0 = no water
+    // False when the scene pass left nothing usable in the motion image this
+    // frame: the water pass then clears it to "reproject with the camera".
+    bool motionHoldsScene = false;
+    const float* viewProjUnjittered = nullptr;
+    const float* prevViewProjUnjittered = nullptr; // null = no accepted previous frame
+};
+
+// What the last raster frame with water did (water.status raster_frame).
+struct WaterRasterFrameInfo {
+    bool drawn = false;
+    bool previousFrame = false;  // motion vectors were written against one
+    bool motionCleared = false;  // the scene pass had left no motion this frame
+    bool depthMerged = false;    // water depth went into the scene depth
+    const char* temporal = "none"; // "fsr" | "taa" | "none": who read them
 };
 
 // Last sky the raster water was drawn with (read by water.status).
 WaterSkyLighting lastRasterWaterSky();
+WaterRasterFrameInfo lastRasterWaterFrame();
+
+// W4a-3 wet sand: what the scene's opaque raster shading needs to read the
+// shore field (water_shore_field.glsl waterShoreWetness). `view` is bindable
+// once the field texture exists on the device (fixed per device); `active`
+// only while a field is baked and its body has surf.
+struct SceneShoreBinding {
+    VkImageView view = VK_NULL_HANDLE;
+    VkSampler sampler = VK_NULL_HANDLE;
+    bool active = false;
+    float region[4] = {};  // originX, originZ, 1/sizeX, 1/sizeZ
+    float wave[4] = {};    // Hb, T, run-up R, water time / T (ShoreWaveParams)
+    float elevation = 0.0f;
+};
 
 // Standalone Vulkan compute renderer for Water V4.
 // Owns FFT wave/foam GPU images and the underwater meniscus/fog post-process.
@@ -79,8 +130,10 @@ public:
 
     // Draws the camera-centered 3D clipmap water surface using Single-Layer Water
     // shading (PC: water_raster_slw_frag.spv, Android: mobile variant).
-    // Call after the opaque HDR render pass ends (and before underwater/post passes).
-    void recordSurfaceDrawPass(VkCommandBuffer cmd,
+    // Call after the opaque HDR render pass ends and BEFORE TAA / FSR, with the
+    // frame's jittered viewProj. Returns true if water was drawn, i.e. the
+    // motion and reactive targets were written.
+    bool recordSurfaceDrawPass(VkCommandBuffer cmd,
                                VkImage hdrColorImage,
                                VkImageView hdrColorView,
                                VkImage depthImage,
@@ -90,8 +143,21 @@ public:
                                const Vec3& cameraPos,
                                const float* viewProj16,
                                const WaterSkyLighting& sky,
+                               const WaterTemporalTargets& temporal,
                                float nearPlane,
                                float farPlane);
+
+    // Writes the depth of the water just drawn into the scene depth (nearer
+    // wins). After the Hi-Z build, before TAA / FSR / fog / DoF. Skipped with
+    // the camera in or under the water: the underwater pass measures its fog
+    // with the scene depth behind the surface. `temporalName` is for status.
+    bool recordDepthMerge(VkCommandBuffer cmd,
+                          VkImageView depthView,
+                          uint32_t width,
+                          uint32_t height,
+                          const Vec3& cameraPos,
+                          float nearPlane,
+                          const char* temporalName);
 
     // Evaluates camera submersion / meniscus and composites water_underwater.spv
     // directly into hdrColorImage (via owned scratch images for Android compatibility).
@@ -125,6 +191,10 @@ public:
                               VkBuffer& outBodyParamsBuffer,
                               VkImageView& outShoreFieldView,
                               VkSampler& outShoreSampler);
+
+    // W4a-3: the shore field for the scene's raster surfaces (global() only;
+    // empty for another device or before the texture exists).
+    SceneShoreBinding sceneShoreBinding(VkDevice device) const;
 
     VkImageView animatedWavesView() const;
     VkImageView foamView() const;

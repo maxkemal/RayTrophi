@@ -66,6 +66,8 @@
 #include "EmbreeBVH.h"
 #ifndef RT_PLAYER
 #include "Vegetation/VegetationScene.h"
+#include "../Vegetation/PlantWindClock.h"
+#include "Vegetation/PlantWind.h"
 #endif
 #include "ParallelBVHNode.h"
 #include "scene_ui_guides.hpp"  // Viewport guides (safe areas, letterbox, grids)
@@ -89,6 +91,7 @@
 #include "TerrainManager.h"
 #include "WaterSystem.h"      // Added for WaterManager
 #include "Water/WaterInteractionQueue.h"
+#include "Water/WaterRiverFlowBake.h"
 #include "Water/WaterShoreBake.h"
 #include "Water/WaterWorld.h"
 #include "VDBVolumeManager.h"
@@ -114,6 +117,7 @@
 #include <InstanceManager.h>
 #include "DllLoadPolicy.h"
 #include "Atmosphere/AtmosphereLocalWeather.h"
+#include "../Atmosphere/StudioAtmosphere.h"
 #include "Atmosphere/LightningStrikeResolver.h"
 
 // ★★★ Ilk CUDA hatasi mandali (OptixWrapper.cpp). Cokme kaydina DURUM olarak
@@ -979,9 +983,9 @@ static std::string vramReadingForLog() {
 // shows Rendered. Both GPU backends live on the same card; without this the
 // render backend's upload hits VK_ERROR_OUT_OF_DEVICE_MEMORY next to a
 // multi-GB AS nobody traces.
-static void yieldViewportVramToRenderBackend(const char* reason) {
+static void yieldViewportVramToRenderBackend(const char* reason, bool allowReuse = true) {
     auto* vp = dedicatedVulkanViewportBackend();
-    if (!vp || vp->isRayFusionSceneASYielded()) return;
+    if (!vp || (allowReuse && vp->isRayFusionSceneASYielded())) return;
     const std::string before = vramReadingForLog();
     // ★★★★★ The simulation compute context is bound to THIS (viewport) device,
     //   and while the timeline is playing it dispatches on it every frame. The
@@ -1014,7 +1018,7 @@ static void yieldViewportVramToRenderBackend(const char* reason) {
     // (simDeviceIsMine=0 -> NanoVDB fallback); clearing them here is what makes
     // that fallback start from a grid nobody is still writing to.
     scene.invalidateSimulationDenseGpuAddresses();
-    vp->yieldRayFusionSceneAS();
+    vp->yieldRayFusionSceneAS(allowReuse);
     SCENE_LOG_INFO(std::string("[Viewport] VRAM yielded to render backend (") + reason +
                    "): " + before + " -> " + vramReadingForLog());
 }
@@ -1027,6 +1031,7 @@ static bool g_vulkan_pressure_recreate_forced = false;
 
 static void shutdownAndResetBackendSafe(const char* reason) {
     if (!g_backend) return;
+    RTPERF_FRAME_SCOPE("backend.shutdown");
     try {
         scene.simulation_world.compute().synchronize();
     } catch (const std::exception& e) {
@@ -1623,6 +1628,7 @@ bool installPrebuiltOptixBackend(std::unique_ptr<Backend::IBackend> new_backend)
 }
 
 bool initializeVulkanIfAvailable() {
+    RTPERF_FRAME_SCOPE("backend.vulkan.initialize");
     if (g_vulkan_device_lost || !viewportRebuildGateOpen()) {
         SCENE_LOG_WARN("[VulkanTransition] RT initialization deferred: device recovery gate.");
         return false;
@@ -1953,6 +1959,7 @@ int main(int argc, char* argv[]) try {
     };
 
     auto syncActiveRenderBackendScene = [&](bool forceFullSync = false) -> bool {
+        RTPERF_FRAME_SCOPE("backend.scene_sync");
         if (!g_backend) {
             return false;
         }
@@ -2585,7 +2592,7 @@ int main(int argc, char* argv[]) try {
                 const long long nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
                     std::chrono::steady_clock::now().time_since_epoch()).count();
                 if (nowMs - s_lastPressureRecreateMs > 60000) s_pressureRecreates = 0;
-                yieldViewportVramToRenderBackend("memory_pressure");
+                yieldViewportVramToRenderBackend("memory_pressure", false);
                 if (s_pressureRecreates >= 1) {
                     SCENE_LOG_ERROR("[Vulkan] Memory pressure persists after a clean backend recreate (" +
                                     vramReadingForLog() + "). Not recreating again: the scene does not fit "
@@ -2676,11 +2683,13 @@ int main(int argc, char* argv[]) try {
                         g_geometry_dirty || g_materials_dirty || g_texture_pool_dirty ||
                         g_gas_volumes_dirty || g_world_dirty || g_lights_dirty ||
                         g_camera_dirty || g_vulkan_rebuild_pending;
-                    const bool forceFull =
-                        (currentIsVulkan && sceneDirty) ||
-                        g_needs_optix_sync.load(std::memory_order_acquire);
-                    if (forceFull) {
-                        (void)syncActiveRenderBackendScene(currentIsVulkan);
+                    const bool needsSync = g_needs_optix_sync.load(std::memory_order_acquire);
+                    const bool geometryStale = currentIsVulkan &&
+                        (g_geometry_dirty || g_vulkan_rebuild_pending ||
+                         g_render_backend_synced_geometry_generation.load(std::memory_order_acquire) !=
+                         g_scene_geometry_generation.load(std::memory_order_acquire));
+                    if (geometryStale || needsSync || (currentIsVulkan && sceneDirty)) {
+                        (void)syncActiveRenderBackendScene(geometryStale || (currentIsVulkan && needsSync));
                     }
                 }
                 render_settings.backend_changed = false;
@@ -2784,6 +2793,7 @@ int main(int argc, char* argv[]) try {
             }
 
             // Now safe to destroy existing backend
+            RTPERF_FRAME_SCOPE("backend.switch_setup");
             shutdownAndResetBackendSafe(g_vulkan_pressure_recreate_forced
                                             ? "memory_pressure_recreate" : "backend_switch");
             g_vulkan_pressure_recreate_forced = false;
@@ -2953,7 +2963,9 @@ int main(int argc, char* argv[]) try {
                 if (scene.camera) {
                     g_viewport_backend->syncCamera(*scene.camera);
                 }
-                if (ui.viewport_settings.shading_mode != 2) {
+                if (ui.viewport_settings.shading_mode != 2 &&
+                    !g_viewport_backend->hasValidRasterCache(
+                        g_scene_geometry_generation.load(std::memory_order_acquire))) {
                     g_viewport_raster_rebuild_pending = true;
                 }
                 applyPendingDeleteVisibilityToBackend(scene, g_viewport_backend.get());
@@ -3771,8 +3783,14 @@ int main(int argc, char* argv[]) try {
             Water::serviceShoreBake(scene,
                 std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(),
                 sceneLoadActive);
+            // W6a: the flow of every river around its bed and rocks.
+            Water::serviceRiverFlowBake(scene,
+                std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(),
+                sceneLoadActive);
             static uint64_t water_shore_seen = 0;
-            const uint64_t water_shore_version = Water::WaterInteractionQueue::global().shoreFieldVersion();
+            // Both counters only grow, so their sum moves whenever either does.
+            const uint64_t water_shore_version = Water::WaterInteractionQueue::global().shoreFieldVersion() +
+                                                 Water::RiverFlowRegistry::global().version();
             if (water_shore_version != water_shore_seen) {
                 water_shore_seen = water_shore_version;
                 start_render = true;
@@ -3808,7 +3826,9 @@ int main(int argc, char* argv[]) try {
             }
         }
 
-        bool timeline_drives_wind = false;
+        bool timeline_drives_wind = timeline_playing && !sceneLoadActive &&
+            g_solid_viewport_active && PlantWind::active(
+                scene.world.objects, g_scene_geometry_generation.load(std::memory_order_acquire));
         if (!sceneLoadActive) {
             for (const auto& group : InstanceManager::getInstance().getGroups()) {
                 if (group.wind_settings.enabled && !group.instances.empty()) {
@@ -4298,7 +4318,12 @@ int main(int argc, char* argv[]) try {
         // accumulation, which also marks RayFusion for a redraw.
         {
             const float fps = static_cast<float>(std::max(1, render_settings.animation_fps));
-            const float cloudTime = static_cast<float>(scene.timeline.current_frame) / fps;
+            const float cloudTime = AppRuntime::studioAtmosphereFrame(
+                ui_ctx, Game::playtestActive() ? Game::studioPlayerAnimationTime(
+                    (render_settings.animation_playback_frame - render_settings.animation_start_frame) / fps)
+                    : scene.timeline.current_frame / fps,
+                ImGui::GetIO().DeltaTime, !timeline_playing &&
+                !render_settings.is_final_render_mode && !Game::playtestActive(), start_render);
             // Body shared with the Player (Core/VulkanSceneSync::pushCloudState).
             static AppRuntime::CloudPushState s_cloudPush;
             const bool cloudsPushed = AppRuntime::pushCloudState(
@@ -4340,6 +4365,7 @@ int main(int argc, char* argv[]) try {
         // start_render. Consume the backend contract immediately after UI
         // mutations, before the render block for this frame.
         if (g_solid_viewport_active) {
+            start_render |= Vegetation::WindClock::tick(AppRuntime::studioWindTime());
             Backend::IBackend* rasterWakeBackend =
                 getActiveViewportBackendForShading(ui.viewport_settings.shading_mode);
             if (rasterWakeBackend && rasterWakeBackend->needsViewportRender()) {
@@ -6244,6 +6270,7 @@ int main(int argc, char* argv[]) try {
                         // GPU -> CPU MODE SYNC: Update CPU vertices from GPU state
                         // ===============================================================
                         if (g_cpu_sync_pending) {
+                            RTPERF_FRAME_SCOPE("backend.cpu.geometry_sync");
                             ui.addViewportMessage("Syncing CPU data...", 5.0f);
 
                             // Update all CPU vertices from their Transform handles.

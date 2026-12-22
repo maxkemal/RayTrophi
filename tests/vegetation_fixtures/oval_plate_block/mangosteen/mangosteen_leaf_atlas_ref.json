@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mangosteen",
+  "family": "oval/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.273,
+    "form": "ellipse",
+    "ribs": 16,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      65.72,
+      98.41,
+      49.79,
+      147.86
+    ],
+    "minRgba": [
+      21,
+      50,
+      25,
+      0
+    ],
+    "maxRgba": [
+      165,
+      199,
+      101,
+      255
+    ],
+    "alphaCoverageGe050": 0.57986,
+    "samples": {
+      "topLeft": [
+        31,
+        64,
+        32,
+        0
+      ],
+      "center": [
+        56,
+        87,
+        44,
+        0
+      ],
+      "midRight": [
+        80,
+        114,
+        58,
+        0
+      ],
+      "bottomMid": [
+        114,
+        146,
+        74,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "f5a98e23f4b4e0f2b658cd98d6df739c7e4a0d5a4d6c9a7663680f54b7099930",
+  "leafNormalSha256": "152deee2afeed835a4c5f3ff5ddad5f613381d333d8648a671148cfe4f9e73bb",
+  "leafOrmSha256": "20933e3ea05b3adaba8882e4a7d91035f77d1972faea3a7eafd1fc6a4c16b48c"
+}

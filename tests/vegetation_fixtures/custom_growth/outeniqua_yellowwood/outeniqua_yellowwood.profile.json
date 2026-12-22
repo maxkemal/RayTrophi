@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Outeniqua Yellowwood",
+  "botanicalName": "Afrocarpus falcatus",
+  "slug": "outeniqua_yellowwood",
+  "family": "lance/plate",
+  "shape": "lance",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": true,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.9,
+    "widths": [
+      0.64,
+      0.94,
+      1,
+      0.73,
+      0.21
+    ],
+    "arch": 0.016,
+    "forkStart": null,
+    "forkLift": 0.78,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.081,
+    "form": "lance",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.145,
+    "blade": "Outeniqua Yellowwood",
+    "petiole": 0.027
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#897564",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.87,
+    "barkScale": 1,
+    "grooveScale": 1.3,
+    "grooveDepth": 1.08,
+    "scars": 0.38,
+    "lichen": 0.195,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 25,
+    "radius": 0.61,
+    "bend": 0.2,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.419,
+    "spread": 0.426,
+    "lift": 0.53,
+    "twist": 0.44,
+    "branches": 26,
+    "forks": 9,
+    "density": 1.74,
+    "leafSize": 0.291,
+    "droop": 0.14,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "grow:species_custom",
+    "maps:species_custom"
+  ],
+  "firstBlocker": "grow:species_custom",
+  "clusters": [
+    "grow:species_custom",
+    "maps:species_custom"
+  ],
+  "ready": false
+}

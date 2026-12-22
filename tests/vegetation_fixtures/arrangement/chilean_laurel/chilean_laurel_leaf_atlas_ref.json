@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chilean Laurel",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.211,
+    "form": "oblong",
+    "ribs": 11,
+    "teeth": 15,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      72.67,
+      107.79,
+      58.07,
+      154.61
+    ],
+    "minRgba": [
+      29,
+      61,
+      34,
+      0
+    ],
+    "maxRgba": [
+      162,
+      199,
+      103,
+      255
+    ],
+    "alphaCoverageGe050": 0.60633,
+    "samples": {
+      "topLeft": [
+        39,
+        75,
+        42,
+        0
+      ],
+      "center": [
+        64,
+        99,
+        53,
+        0
+      ],
+      "midRight": [
+        89,
+        125,
+        67,
+        0
+      ],
+      "bottomMid": [
+        121,
+        154,
+        80,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "1cf9bc3a3570291d640e5a291a67d594d4cc218f44497b4e33e5cfe6cca38233",
+  "leafNormalSha256": "d095a11a9c127758476a4d87e24b827851cb5d3abb79b46e146d55791473d397",
+  "leafOrmSha256": "e5b9d05a400455ed1255953cf49cd4435a809037e7630eb14efbe9b5a196f5eb"
+}

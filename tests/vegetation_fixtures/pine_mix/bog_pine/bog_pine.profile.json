@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bog Pine",
+  "botanicalName": "Pinus uncinata",
+  "slug": "bog_pine",
+  "family": "pine/plate",
+  "shape": "pine",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.992,
+    "widths": [
+      0.753,
+      0.951,
+      0.92,
+      0.644,
+      0.119
+    ],
+    "arch": -0.074,
+    "forkStart": null,
+    "forkLift": 0.951,
+    "spire": true,
+    "tiers": 9,
+    "lowerDrop": 0.152,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.39,
+    "pairs": 9,
+    "rise": 0.38,
+    "tuft": 2,
+    "pine": {
+      "length": 0.386,
+      "needle": 0.044,
+      "scale": 2.075268817204301,
+      "aspect": 0.74,
+      "weep": 0
+    }
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#574e46",
+    "youngBark": "#685549",
+    "barkTransition": 1,
+    "ridges": 1.57,
+    "barkScale": 0.89,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.236,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 13.8,
+    "radius": 0.228,
+    "bend": 0.094,
+    "lean": 0,
+    "flare": 0.84,
+    "start": 0.272,
+    "spread": 0.172,
+    "lift": 0.319,
+    "twist": 0.224,
+    "branches": 31,
+    "forks": 6,
+    "density": 1.28,
+    "leafSize": 0.186,
+    "droop": 0.115,
+    "irregularity": 0.49,
+    "needleLength": null
+  },
+  "blockers": [
+    "crown:spire",
+    "crown:tiers=9"
+  ],
+  "firstBlocker": "crown:spire",
+  "clusters": [
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

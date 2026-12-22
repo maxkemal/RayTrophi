@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Siberian Larch",
+  "family": "needle/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.374,
+    "pairs": 9,
+    "rise": 0.3,
+    "tuft": 5,
+    "branchlet": {
+      "layout": "larch",
+      "length": 0.58,
+      "size": 0.031,
+      "width": 0.00062,
+      "aspect": 0.93,
+      "forks": 8,
+      "scale": 2.761904761904762
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      125.56,
+      150.95,
+      55.67,
+      89.92
+    ],
+    "minRgba": [
+      80,
+      52,
+      31,
+      0
+    ],
+    "maxRgba": [
+      175,
+      221,
+      111,
+      255
+    ],
+    "alphaCoverageGe050": 0.35262,
+    "samples": {
+      "topLeft": [
+        124,
+        149,
+        50,
+        0
+      ],
+      "center": [
+        124,
+        149,
+        50,
+        0
+      ],
+      "midRight": [
+        124,
+        149,
+        50,
+        0
+      ],
+      "bottomMid": [
+        124,
+        149,
+        50,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "86e6af7a01e3251fc073b39d14b8756936e98c62f805d374c3de80a6ead742ba",
+  "leafNormalSha256": "3890017f927d0b45f76ed1e56ac81e52dd12eb2ded19719e79ab2968a0661dae",
+  "leafOrmSha256": "ed665cd7a681b972548e438137bbff30a0764d7ffe17f36a3c5e5c17c09ebbf9"
+}

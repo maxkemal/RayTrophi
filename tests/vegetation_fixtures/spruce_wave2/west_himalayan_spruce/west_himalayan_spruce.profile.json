@@ -1,0 +1,79 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "West Himalayan Spruce",
+  "botanicalName": "Picea smithiana",
+  "slug": "west_himalayan_spruce",
+  "family": "needle/scaly",
+  "shape": "needle",
+  "barkType": "scaly",
+  "barkPatternSource": "ptt/src/bark-patterns.js:401-424",
+  "barkPatternHorizontal": false,
+  "flags": [
+    "thickNeedles (max>=24mm -> fewer secondary forks)",
+    "longNeedles (max>30mm -> aspect=0.96)",
+    "crownForm.forkStart=null -> default 0.17"
+  ],
+  "spruceProfile": {
+    "min": 33,
+    "max": 55,
+    "length": 0.84,
+    "sweep": 0.73,
+    "depth": 1,
+    "aspect": 0.96
+  },
+  "crownForm": {
+    "stem": 1,
+    "widths": [
+      0.98,
+      0.914,
+      0.639,
+      0.34,
+      0.072
+    ],
+    "arch": -0.36,
+    "forkStart": null,
+    "forkStartFallbackPerGrowJs": 0.17,
+    "forkLift": 0.46,
+    "spire": true,
+    "tiers": 13,
+    "lowerDrop": 0
+  },
+  "foliage": {
+    "pairs": 19,
+    "tuft": 1,
+    "width": 0.348,
+    "rise": 0.31,
+    "bend": null,
+    "resolution": 512
+  },
+  "bark": {
+    "barkType": "scaly",
+    "bark": "#71675e",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.42,
+    "barkScale": 1.16,
+    "grooveScale": 1.19,
+    "grooveDepth": 1,
+    "scars": 0.28,
+    "lichen": 0.33,
+    "weathering": 0.43,
+    "roughness": 0.83
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 29,
+    "radius": 0.651,
+    "bend": 0.093,
+    "flare": 0.65,
+    "start": 0.141,
+    "spread": 0.244,
+    "lift": 0.312,
+    "twist": 0.196,
+    "branches": 46,
+    "forks": 8,
+    "density": 1.27,
+    "leafSize": 0.266,
+    "droop": 0.736
+  }
+}

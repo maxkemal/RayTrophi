@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Antarctic Beech",
+  "botanicalName": "Nothofagus antarctica",
+  "slug": "antarctic_beech",
+  "family": "oval/satin",
+  "shape": "oval",
+  "barkType": "satin",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.84,
+    "widths": [
+      1.0911911111111112,
+      0.9566133333333334,
+      1,
+      0.6032977777777778,
+      0.22424888888888891
+    ],
+    "arch": 0.08,
+    "forkStart": null,
+    "forkLift": 0.56,
+    "spire": false,
+    "tiers": 5,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.347,
+    "form": "ovate",
+    "ribs": 7,
+    "teeth": 12,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "satin",
+    "bark": "#786d61",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 0.9566666666666668,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.19,
+    "lichen": 0.26,
+    "weathering": 0.19,
+    "roughness": 0.42
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9,
+    "radius": 0.35,
+    "bend": 0.82,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.18,
+    "spread": 0.53,
+    "lift": 0.41,
+    "twist": 0.8194,
+    "branches": 16,
+    "forks": 7,
+    "density": 1.02,
+    "leafSize": 0.14,
+    "droop": 0.18,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:satin",
+    "crown:tiers=5"
+  ],
+  "firstBlocker": "bark:satin",
+  "clusters": [
+    "bark_type:satin",
+    "crown:tiers"
+  ],
+  "ready": false
+}

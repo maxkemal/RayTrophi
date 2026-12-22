@@ -84,7 +84,15 @@
     "src/Api/RtApiTemplates.cpp",
     "src/Api/RtIpcTemplates.cpp",
     "src/Api/RtApiVegetation.cpp",
-    "src/Api/RtIpcVegetation.cpp"
+    "src/Api/RtIpcVegetation.cpp",
+    "src/Api/RtApiModelGen.cpp",
+    "src/Api/RtApiModelLibrary.cpp",
+    "src/Api/RtIpcModelGen.cpp",
+    "src/Api/RtApiMeshBoolean.cpp",
+    "src/Api/RtIpcMeshBoolean.cpp",
+    "src/Api/RtApiPropertyKeys.cpp",
+    "src/Api/RtIpcPropertyKeys.cpp",
+    "src/MeshEdit/MeshBoolean.cpp"
   ],
   "baseline": {
     "cuda_optix": 0,

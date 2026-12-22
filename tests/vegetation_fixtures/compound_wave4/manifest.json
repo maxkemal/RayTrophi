@@ -1,0 +1,297 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 17 (compound_wave4)",
+  "families": [
+    "compound/plate",
+    "compound/furrowed"
+  ],
+  "excludesPrior": [
+    "Carob",
+    "Neem",
+    "Chinese Pistache",
+    "African Blackwood",
+    "Mopane",
+    "Sweet Thorn",
+    "Indian Rosewood",
+    "Wild Plum",
+    "Honey Locust",
+    "Magonia pubescens",
+    "Crabwood",
+    "Tamarind",
+    "Schinopsis brasiliensis",
+    "Mockernut Hickory"
+  ],
+  "remainingNotExported": [
+    "Spanish Cedar",
+    "South American Cedar",
+    "Loxopterygium huasango"
+  ],
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "upstreamRefs": {
+    "compoundDefaults": "ptt/src/foliage.js:394-397 (pairs ??= 6, terminal ??= true)",
+    "broadleafSpray": "ptt/src/foliage.js:428-515",
+    "atlasDispatch": "ptt/src/maps.js:874-882 (shape === compound -> leaflet())",
+    "forkStartBeginTable": "ptt/src/grow.js:2305-2325 (0.61 emergent, 0.5 umbrella/willow/baobab/poinciana/blackPine, 0.35 oak/gum/olive/banyan, 0.17 default)"
+  },
+  "species": [
+    {
+      "species": "Myracrodruon urundeuva",
+      "slug": "myracrodruon_urundeuva",
+      "family": "compound/plate",
+      "buttress": null,
+      "bole": null,
+      "pairs": 5,
+      "terminal": true,
+      "width": 0.27,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "slender=0.34"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 9887,
+          "barkVertices": 26257,
+          "barkTriangles": 39328,
+          "leafVertices": 59322,
+          "leafTriangles": 39548,
+          "totalTriangles": 78876
+        },
+        "7": {
+          "leaves": 9844,
+          "barkVertices": 26342,
+          "barkTriangles": 39488,
+          "leafVertices": 59064,
+          "leafTriangles": 39376,
+          "totalTriangles": 78864
+        },
+        "42": {
+          "leaves": 9813,
+          "barkVertices": 26257,
+          "barkTriangles": 39328,
+          "leafVertices": 58878,
+          "leafTriangles": 39252,
+          "totalTriangles": 78580
+        }
+      }
+    },
+    {
+      "species": "Tonka Bean Tree",
+      "slug": "tonka_bean_tree",
+      "family": "compound/plate",
+      "buttress": true,
+      "bole": null,
+      "pairs": 4,
+      "terminal": false,
+      "width": 0.354,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "crownForm.buttress=true (enables buttress roots)",
+        "terminal=false (even-pinnate)",
+        "slender=0.321",
+        "stagger=0.317"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 17041,
+          "barkVertices": 34321,
+          "barkTriangles": 50144,
+          "leafVertices": 102246,
+          "leafTriangles": 68164,
+          "totalTriangles": 118308
+        },
+        "7": {
+          "leaves": 17251,
+          "barkVertices": 34321,
+          "barkTriangles": 50144,
+          "leafVertices": 103506,
+          "leafTriangles": 69004,
+          "totalTriangles": 119148
+        },
+        "42": {
+          "leaves": 17047,
+          "barkVertices": 34321,
+          "barkTriangles": 50144,
+          "leafVertices": 102282,
+          "leafTriangles": 68188,
+          "totalTriangles": 118332
+        }
+      }
+    },
+    {
+      "species": "African Mahogany",
+      "slug": "african_mahogany",
+      "family": "compound/plate",
+      "buttress": null,
+      "bole": null,
+      "pairs": 4,
+      "terminal": false,
+      "width": 0.42,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "terminal=false (even-pinnate)",
+        "stagger=0.07",
+        "rise=0.21",
+        "blade=\"African Mahogany\""
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 19253,
+          "barkVertices": 34321,
+          "barkTriangles": 50144,
+          "leafVertices": 115518,
+          "leafTriangles": 77012,
+          "totalTriangles": 127156
+        },
+        "7": {
+          "leaves": 19059,
+          "barkVertices": 34321,
+          "barkTriangles": 50144,
+          "leafVertices": 114354,
+          "leafTriangles": 76236,
+          "totalTriangles": 126380
+        },
+        "42": {
+          "leaves": 19265,
+          "barkVertices": 34321,
+          "barkTriangles": 50144,
+          "leafVertices": 115590,
+          "leafTriangles": 77060,
+          "totalTriangles": 127204
+        }
+      }
+    },
+    {
+      "species": "Bigleaf Mahogany",
+      "slug": "bigleaf_mahogany",
+      "family": "compound/furrowed",
+      "buttress": true,
+      "bole": null,
+      "pairs": 5,
+      "terminal": false,
+      "width": 0.274,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "crownForm.buttress=true (enables buttress roots)",
+        "terminal=false (even-pinnate)",
+        "slender=0.344",
+        "curve=0.223"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 23378,
+          "barkVertices": 40557,
+          "barkTriangles": 58336,
+          "leafVertices": 140268,
+          "leafTriangles": 93512,
+          "totalTriangles": 151848
+        },
+        "7": {
+          "leaves": 23517,
+          "barkVertices": 40557,
+          "barkTriangles": 58336,
+          "leafVertices": 141102,
+          "leafTriangles": 94068,
+          "totalTriangles": 152404
+        },
+        "42": {
+          "leaves": 23311,
+          "barkVertices": 40557,
+          "barkTriangles": 58336,
+          "leafVertices": 139866,
+          "leafTriangles": 93244,
+          "totalTriangles": 151580
+        }
+      }
+    },
+    {
+      "species": "Andean Cedar",
+      "slug": "andean_cedar",
+      "family": "compound/furrowed",
+      "buttress": true,
+      "bole": null,
+      "pairs": 8,
+      "terminal": false,
+      "width": 0.343,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "crownForm.buttress=true (enables buttress roots)",
+        "terminal=false (even-pinnate)",
+        "slender=0.325",
+        "curve=0.17"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 10009,
+          "barkVertices": 22603,
+          "barkTriangles": 34240,
+          "leafVertices": 60054,
+          "leafTriangles": 40036,
+          "totalTriangles": 74276
+        },
+        "7": {
+          "leaves": 9935,
+          "barkVertices": 22688,
+          "barkTriangles": 34400,
+          "leafVertices": 59610,
+          "leafTriangles": 39740,
+          "totalTriangles": 74140
+        },
+        "42": {
+          "leaves": 9985,
+          "barkVertices": 22603,
+          "barkTriangles": 34240,
+          "leafVertices": 59910,
+          "leafTriangles": 39940,
+          "totalTriangles": 74180
+        }
+      }
+    },
+    {
+      "species": "Longan",
+      "slug": "longan",
+      "family": "compound/furrowed",
+      "buttress": null,
+      "bole": null,
+      "pairs": 4,
+      "terminal": false,
+      "width": 0.364,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "terminal=false (even-pinnate)",
+        "slender=0.277",
+        "stagger=0.096",
+        "curve=0.19"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 21505,
+          "barkVertices": 37442,
+          "barkTriangles": 53824,
+          "leafVertices": 129030,
+          "leafTriangles": 86020,
+          "totalTriangles": 139844
+        },
+        "7": {
+          "leaves": 21569,
+          "barkVertices": 37442,
+          "barkTriangles": 53824,
+          "leafVertices": 129414,
+          "leafTriangles": 86276,
+          "totalTriangles": 140100
+        },
+        "42": {
+          "leaves": 21512,
+          "barkVertices": 37357,
+          "barkTriangles": 53664,
+          "leafVertices": 129072,
+          "leafTriangles": 86048,
+          "totalTriangles": 139712
+        }
+      }
+    }
+  ]
+}

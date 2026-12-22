@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cupuaçu",
+  "family": "oval/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.182,
+    "form": "oblong",
+    "ribs": 12,
+    "teeth": 0,
+    "bend": 0.121
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      65.17,
+      94.88,
+      42.13,
+      152.39
+    ],
+    "minRgba": [
+      26,
+      52,
+      23,
+      0
+    ],
+    "maxRgba": [
+      151,
+      184,
+      82,
+      255
+    ],
+    "alphaCoverageGe050": 0.59761,
+    "samples": {
+      "topLeft": [
+        36,
+        66,
+        29,
+        0
+      ],
+      "center": [
+        57,
+        85,
+        38,
+        0
+      ],
+      "midRight": [
+        75,
+        106,
+        47,
+        0
+      ],
+      "bottomMid": [
+        106,
+        135,
+        60,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "cae54196a2a4598e18fdb0afe46eee8eb3490696c97e3db9be7e0616f0b685e2",
+  "leafNormalSha256": "6fc0a521b62b8d87cee9694da2e6f0976f1ec822b17c9f6422e0544f5c6c4034",
+  "leafOrmSha256": "7e7570a8b6cda72083425b6de751a0a7c1ccf511b3c3488cf9d2dddf22c168ca"
+}

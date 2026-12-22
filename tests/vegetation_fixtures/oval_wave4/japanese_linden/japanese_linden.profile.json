@@ -1,0 +1,82 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Linden",
+  "botanicalName": "Tilia japonica",
+  "slug": "japanese_linden",
+  "family": "oval/furrowed",
+  "nonAscii": [],
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nativeBarkEntry": null,
+  "margin": "native",
+  "foliageShape": "oval",
+  "foliageProfile": {
+    "width": 0.414,
+    "form": "cordate",
+    "ribs": 8,
+    "teeth": 27,
+    "bend": 0,
+    "pointedHeart": true,
+    "petiole": 0.151
+  },
+  "crownForm": {
+    "stem": 0.78,
+    "widths": [
+      0.9707305263157896,
+      1.0333684210526315,
+      0.95,
+      0.6959747368421052,
+      0.31730947368421053
+    ],
+    "arch": 0.13,
+    "forkStart": null,
+    "forkLift": 1.1,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "blockers": [],
+  "notes": [
+    "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+    "foliage.pointedHeart=true",
+    "additional foliage keys: form=\"cordate\""
+  ],
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#726253",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.1471428571428572,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.26,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 19,
+    "radius": 0.51,
+    "bend": 0.47,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.24,
+    "spread": 0.48,
+    "lift": 0.64,
+    "twist": 0.5849,
+    "branches": 21,
+    "forks": 8,
+    "density": 1.39,
+    "leafSize": 0.21,
+    "droop": 0.21,
+    "irregularity": 0.5
+  }
+}

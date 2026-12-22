@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "White Mangrove",
+  "family": "oval/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.321,
+    "form": "oblong",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0.056
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      98.01,
+      127.55,
+      49.85,
+      154.59
+    ],
+    "minRgba": [
+      57,
+      81,
+      30,
+      0
+    ],
+    "maxRgba": [
+      228,
+      255,
+      115,
+      255
+    ],
+    "alphaCoverageGe050": 0.60623,
+    "samples": {
+      "topLeft": [
+        72,
+        100,
+        37,
+        0
+      ],
+      "center": [
+        89,
+        118,
+        46,
+        0
+      ],
+      "midRight": [
+        119,
+        151,
+        61,
+        0
+      ],
+      "bottomMid": [
+        135,
+        166,
+        68,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0777f0750155332e153b58d8727662cdd3fdfbe1d693523f7f1921179c3f735b",
+  "leafNormalSha256": "57bb89ff94f979d174cb3afd063690612090950611637e4c3d84766242714c8b",
+  "leafOrmSha256": "8974880e4f06020e7caae1c896441aa821d663dc16285f4efc135a32f3e5dc49"
+}

@@ -17,6 +17,7 @@ layout(location = 8) flat out vec3 vWorldToObject2;
 layout(location = 9) flat out float vObjectRandom;
 layout(location = 10) out vec4 vPreviousClip;
 layout(location = 11) out vec4 vCurrentClip;
+layout(location = 12) out vec3 vPlantTint;
 
 layout(std430, set = 0, binding = 27) readonly buffer SnowField {
     vec4 frame[24];
@@ -192,6 +193,8 @@ void objectCap(int instance) {
 }
 
 void main() {
+    // Both object caps and terrain share the material fragment stage with foliage.
+    vPlantTint = vec3(1.0);
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     if (field.frame[11].x < 0.5 || field.frame[11].y != 2.0 ||
         field.frame[15].x < 0.5 || field.frame[15].w < 0.5 ||

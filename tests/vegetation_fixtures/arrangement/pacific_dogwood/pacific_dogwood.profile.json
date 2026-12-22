@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pacific Dogwood",
+  "botanicalName": "Cornus nuttallii",
+  "slug": "pacific_dogwood",
+  "family": "bloom/fine",
+  "shape": "bloom",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.76,
+    "widths": [
+      0.84,
+      1,
+      0.92,
+      0.76,
+      0.31
+    ],
+    "arch": 0.095,
+    "forkStart": null,
+    "forkLift": 0.87,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.311,
+    "form": "pointed",
+    "ribs": 6,
+    "teeth": 0,
+    "bend": 0.043,
+    "arcuate": true
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#938a80",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.79,
+    "barkScale": 0.93,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.26,
+    "lichen": 0.297,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9.4,
+    "radius": 0.214,
+    "bend": 0.414,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.21,
+    "spread": 0.49,
+    "lift": 0.49,
+    "twist": 0.74,
+    "branches": 21,
+    "forks": 7,
+    "density": 1.13,
+    "leafSize": 0.254,
+    "droop": 0.259,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom",
+    "bark:fine",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom",
+    "bark_type:fine",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Eastern Redbud",
+  "family": "redbud/shaggy",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.455,
+    "petiole": 0.174,
+    "blade": "Eastern Redbud"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      164.95,
+      113.33,
+      107.49,
+      102.43
+    ],
+    "minRgba": [
+      76,
+      74,
+      35,
+      0
+    ],
+    "maxRgba": [
+      255,
+      197,
+      221,
+      255
+    ],
+    "alphaCoverageGe050": 0.4017,
+    "samples": {
+      "topLeft": [
+        92,
+        120,
+        43,
+        0
+      ],
+      "center": [
+        213,
+        89,
+        156,
+        0
+      ],
+      "midRight": [
+        219,
+        92,
+        160,
+        0
+      ],
+      "bottomMid": [
+        255,
+        106,
+        188,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c47545d82d20827471badaca45fb2c2a730cb644fc6f7124cf432cc808726e03",
+  "leafNormalSha256": "13d4e56ecc25222e6e5e4680a52cc0b682e53dc32ea9851c2126d14a9646e2b2",
+  "leafOrmSha256": "70a7aa60747efd82562140565fcd6c20664eabedc29e8090c328fc394663020c"
+}

@@ -1,0 +1,13 @@
+# title: Door Frame
+# about: Frame that the door leaf stands in, with a stop strip
+# tags: kapi, kasa, pervaz, jamb
+model door_frame m
+let w=0.95  #: Width | 0.05..50
+let h=2.1  #: Height | w*0.6..w*8
+let f=w*0.06  #: Frame width | w*0.01..w*0.2
+let dp=0.12  #: Depth | w*0.02..w*0.5
+frame = box w,h,dp at=0,h/2,0
+- box w-2*f,(h-f)*2,dp*3 at=0,-h/2,0
+stop = box w-f,h-f/2,dp*0.3 at=0,(h-f/2)/2,-dp*0.2
+- box w-3*f,(h-1.5*f)*2,dp at=0,-(h-f/2)/2,0
+mat * color=.8,.78,.74 rough=.6

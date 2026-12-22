@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Guiana Chestnut",
+  "family": "brush/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.474,
+    "fingers": 6,
+    "fingerWidth": 0.89,
+    "petiolule": 0.12,
+    "bloom": 0.36
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      140.23,
+      160.2,
+      112.05,
+      71.9
+    ],
+    "minRgba": [
+      30,
+      68,
+      31,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      213,
+      255
+    ],
+    "alphaCoverageGe050": 0.28197,
+    "samples": {
+      "topLeft": [
+        36,
+        82,
+        37,
+        0
+      ],
+      "center": [
+        222,
+        214,
+        179,
+        0
+      ],
+      "midRight": [
+        225,
+        217,
+        182,
+        0
+      ],
+      "bottomMid": [
+        255,
+        254,
+        196,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2dabe839b5783967526dd5e1951ee886b0cd6d8c4fc5fd7ad73e827d33233a5a",
+  "leafNormalSha256": "cb62b36b8694db6f2cf70ecab52736f17fb94f255b7eef6b443fd7aeaf17ba4b",
+  "leafOrmSha256": "4097a688cf036aff041ab4955a60c57e4d268dc7b2147ba8409def581c4a31ce"
+}

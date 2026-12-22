@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Vine Maple",
+  "family": "maple/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.546,
+    "lobes": 9,
+    "depth": 0.26,
+    "tooth": 0.036,
+    "palm": "rounded",
+    "petiole": 0.18
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      113.87,
+      144.88,
+      70.58,
+      99.82
+    ],
+    "minRgba": [
+      62,
+      90,
+      45,
+      0
+    ],
+    "maxRgba": [
+      232,
+      255,
+      126,
+      255
+    ],
+    "alphaCoverageGe050": 0.39145,
+    "samples": {
+      "topLeft": [
+        78,
+        110,
+        55,
+        0
+      ],
+      "center": [
+        101,
+        132,
+        65,
+        0
+      ],
+      "midRight": [
+        98,
+        128,
+        63,
+        0
+      ],
+      "bottomMid": [
+        165,
+        195,
+        93,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "4df873e9440178218817e66d8a0bbf10f0c196c4ab3b5af59a1b995c898b3c44",
+  "leafNormalSha256": "c54ad054962755953337badf5840d3f28ada8710df6a6a839ad4ab02058d77b4",
+  "leafOrmSha256": "322140abc173378ee6bd2ce35ee1ffb0f0ed7cb91ab960a2e9a3ff8a7f731de1"
+}

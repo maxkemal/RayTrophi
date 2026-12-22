@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Parapiptadenia rigida",
+  "botanicalName": "Parapiptadenia rigida",
+  "slug": "parapiptadenia_rigida",
+  "family": "compound/furrowed",
+  "shape": "compound",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.903,
+    "widths": [
+      0.752,
+      0.98,
+      1,
+      0.756,
+      0.369
+    ],
+    "arch": 0.043,
+    "forkStart": null,
+    "forkLift": 0.92,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.381,
+    "pairs": 5,
+    "pinnae": 7,
+    "terminal": false,
+    "divided": true
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#76614e",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.468,
+    "barkScale": 1.341,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.289,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 18.46,
+    "radius": 0.453,
+    "bend": 0.181,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.457,
+    "spread": 0.381,
+    "lift": 0.626,
+    "twist": 0.448,
+    "branches": 18,
+    "forks": 7,
+    "density": 1.046,
+    "leafSize": 0.242,
+    "droop": 0.174,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "compound:bipinnate(pinnae=7)"
+  ],
+  "firstBlocker": "compound:bipinnate(pinnae=7)",
+  "clusters": [
+    "compound_bipinnate_divided"
+  ],
+  "ready": false
+}

@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cherrybark Oak",
+  "botanicalName": "Quercus pagoda",
+  "slug": "cherrybark_oak",
+  "family": "oak/shaggy",
+  "shape": "oak",
+  "barkType": "shaggy",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.99,
+    "widths": [
+      0.7228965517241379,
+      0.9622924137931035,
+      0.96,
+      0.6821062068965518,
+      0.21758896551724136
+    ],
+    "arch": 0.067,
+    "forkStart": null,
+    "forkLift": 0.65,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.379,
+    "lobes": 5,
+    "depth": 0.53,
+    "pointed": true,
+    "ribs": 5
+  },
+  "bark": {
+    "barkType": "shaggy",
+    "bark": "#5e534b",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.3852380952380954,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.36,
+    "lichen": 0.26,
+    "weathering": 0.65,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 29,
+    "radius": 0.71,
+    "bend": 0.16,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.38,
+    "spread": 0.42,
+    "lift": 0.53,
+    "twist": 0.37720000000000004,
+    "branches": 18,
+    "forks": 8,
+    "density": 1.16,
+    "leafSize": 0.28,
+    "droop": 0.32,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:shaggy"
+  ],
+  "firstBlocker": "bark:shaggy",
+  "clusters": [
+    "bark_type:shaggy"
+  ],
+  "ready": false
+}

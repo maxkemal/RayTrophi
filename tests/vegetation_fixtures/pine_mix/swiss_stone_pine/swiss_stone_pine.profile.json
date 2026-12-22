@@ -1,0 +1,77 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Swiss Stone Pine",
+  "botanicalName": "Pinus cembra",
+  "slug": "swiss_stone_pine",
+  "family": "pine/plate",
+  "shape": "pine",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.39,
+    "pairs": 5,
+    "rise": 0.43,
+    "tuft": 5,
+    "pine": {
+      "needle": 0.072,
+      "length": 0.5170239999999999,
+      "weep": 0,
+      "scale": 2.416,
+      "aspect": 0.94
+    }
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#725745",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.46,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.35,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 16,
+    "radius": 0.39,
+    "bend": 0.21,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.12,
+    "spread": 0.269,
+    "lift": 0.34,
+    "twist": 0.54,
+    "branches": 35,
+    "forks": 7,
+    "density": 1.52,
+    "leafSize": 0.214,
+    "droop": 0.18,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "grow:species_custom"
+  ],
+  "firstBlocker": "grow:species_custom",
+  "clusters": [
+    "grow:species_custom"
+  ],
+  "ready": false
+}

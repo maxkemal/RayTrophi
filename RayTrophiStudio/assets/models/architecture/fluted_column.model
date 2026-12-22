@@ -1,0 +1,19 @@
+# title: Fluted Column
+# about: Tapered column with grooves along the shaft
+# tags: pillar, kolon, sutun, greek, classical, yivli
+model fluted_column m
+let h=3  #: Height | 0.01..500
+let d=0.34  #: Shaft diameter at the bottom | h*0.04..h*0.25
+let top=d*0.84  #: Shaft diameter at the top | d*0.6..d
+let flutes=20  #: Grooves | 6..48 int
+let b=d*0.2
+let r=d/2
+let t=top/2
+let g=2*pi/flutes*0.75
+plinth = box d*1.45,b,d*1.45 move=0,b/2,0
+base = revolve 0,b*0.9 r*1.3,b*0.9 r*1.3,b ~r*1.42,b*1.35 r*1.3,b*1.7 r*1.2,b*1.7 ~r*1.12,b*1.9 r*1.18,b*2.1 ~r*1.25,b*2.35 r*1.18,b*2.6 r*1.05,b*2.6 r,b*2.9 0,b*2.9
+shaft = revolve 0,b*2 r,b*2.7 t,h-b*2.4 0,h-b*2
+- pipe r*(1+g*0.12),b*3.6,0 t*(1+g*0.12),h-b*3.4,0 d=r*g d2=t*g ring=flutes
+capital = revolve 0,h-b*2.7 t*0.99,h-b*2.7 t*1.1,h-b*2.55 ~t*1.16,h-b*2.4 t*1.1,h-b*2.25 t*1.04,h-b*2.2 t*1.04,h-b*1.8 ~t*1.12,h-b*1.3 t*1.38,h-b 0,h-b*0.9
+abacus = box top*1.55,b,top*1.55 move=0,h-b/2,0
+mat * color=.86,.84,.79 rough=.65

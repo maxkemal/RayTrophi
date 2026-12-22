@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Polylepis",
+  "family": "compound/scroll",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.45,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.34,
+    "terminalWidth": 0.192
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      75.54,
+      91.84,
+      61.54,
+      84.5
+    ],
+    "minRgba": [
+      39,
+      53,
+      37,
+      0
+    ],
+    "maxRgba": [
+      151,
+      171,
+      111,
+      255
+    ],
+    "alphaCoverageGe050": 0.33138,
+    "samples": {
+      "topLeft": [
+        50,
+        66,
+        46,
+        0
+      ],
+      "center": [
+        66,
+        82,
+        56,
+        0
+      ],
+      "midRight": [
+        65,
+        81,
+        55,
+        0
+      ],
+      "bottomMid": [
+        108,
+        124,
+        81,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c8e8b505f9763702b185a9b91546d8d6357641a7f0bb7c1409bf687912b65a0b",
+  "leafNormalSha256": "2a7c391b02917af4ad208c7c1a9bb202a4b4f48950106fc87e481d5310a480ff",
+  "leafOrmSha256": "8c83c90d664c794d804218d3062e7625dd8251cceac0f49cbb2cc89be1113d6e"
+}

@@ -117,6 +117,12 @@ public:
     
     // Main draw function - call from scene_ui
     void draw(UIContext& ctx);
+
+    // Per-frame playback step: advances the clock, publishes the playhead to
+    // RenderSettings/SceneData and applies keyframes. SceneUI::draw calls it once
+    // per frame whether or not the timeline panel is visible; draw() must never
+    // advance time itself. A second call in the same UI frame does nothing.
+    void updatePlayback(UIContext& ctx);
     
     // Public state (for external access)
     int getCurrentFrame() const { return current_frame; }
@@ -134,6 +140,7 @@ public:
     int getStartFrame() const { return start_frame; }
     int getEndFrame() const { return end_frame; }
     bool isPlaying() const { return is_playing; }
+    bool isLooping() const { return loop_enabled; }
     void setPlayback(UIContext& context, bool playing);
     void pausePlayback() { is_playing = false; }
     void resetForProjectLoad() {
@@ -197,6 +204,10 @@ public:
     }
 
 private:
+    // ===== PLAYBACK (updatePlayback only) =====
+    void advancePlayhead(UIContext& ctx);
+    void applyKeyframesAtPlayhead(UIContext& ctx);
+
     // ===== DRAWING FUNCTIONS =====
     void drawPlaybackControls(UIContext& ctx);
     void drawSelectedAnimGraphInspector(UIContext& ctx);
@@ -288,7 +299,7 @@ private:
     int graph_drag_mode = 0;              // 0=none 1=key 2=in-handle 3=out-handle
     bool graph_key_dragged_ = false;
     // Graph edits (value/handle drags, interp changes) happen at an unchanged
-    // current_frame, so draw()'s "frame changed?" gate would skip re-applying
+    // current_frame, so updatePlayback()'s "frame changed?" gate would skip re-applying
     // keyframes to the scene; this flag forces one re-apply pass.
     bool anim_reapply_requested_ = false;
     

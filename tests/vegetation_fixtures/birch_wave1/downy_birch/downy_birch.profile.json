@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Downy Birch",
+  "botanicalName": "Betula pubescens",
+  "isTree": true,
+  "slug": "downy_birch",
+  "nonAscii": [],
+  "family": "oval/paper",
+  "shape": "oval",
+  "barkType": "paper",
+  "growPath": "generic broadleaf (no species-specific branch in grow.js)",
+  "specialGrowth": {
+    "isSilverBirchPath": false,
+    "isMultiStemBirchPath": false,
+    "isMountainBirchPath": false,
+    "growCustom": false,
+    "spire": false,
+    "tiers": 0,
+    "habit": "natural",
+    "organ": "native",
+    "arrangement": "native",
+    "branchCards": "off"
+  },
+  "barkDispatch": {
+    "recipeBarkType": "paper",
+    "nativeBarkEntry": null,
+    "dispatchesSpeciesCase": false,
+    "hasGenericPaperCaseInUpstream": false,
+    "bandsEnabledInGrowJs": true,
+    "note": "No generic case 'paper' in bark-patterns.js; falls through default return at line 521"
+  },
+  "crownForm": {
+    "stem": 0.86,
+    "widths": [
+      0.88,
+      0.99,
+      0.78,
+      0.57,
+      0.21
+    ],
+    "arch": 0.09,
+    "forkStart": null,
+    "forkStartFallbackPerGrowJs": 0.17,
+    "forkLift": 0.79,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliage": {
+    "shape": "oval",
+    "margin": "native",
+    "resolution": 512,
+    "leafSize": 0.148,
+    "droop": 0.42,
+    "density": 1.3,
+    "profile": {
+      "width": 0.426,
+      "form": "ovate",
+      "ribs": 7,
+      "teeth": 19,
+      "bend": 0
+    }
+  },
+  "bark": {
+    "barkType": "paper",
+    "bark": "#d4cec2",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.75,
+    "barkScale": 0.97,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.17,
+    "lichen": 0.12,
+    "weathering": 0.26,
+    "roughness": 0.72
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 14,
+    "radius": 0.245,
+    "bend": 0.44,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.23,
+    "spread": 0.338,
+    "lift": 0.73,
+    "twist": 0.49,
+    "branches": 18,
+    "forks": 8,
+    "density": 1.3,
+    "leafSize": 0.148,
+    "droop": 0.42,
+    "irregularity": 0.5
+  },
+  "deviations": [
+    "bark-patterns.js has NO generic case 'paper'; nativeBark['Downy Birch']=null != 'paper' -> falls through with NO structure relief/stain!",
+    "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)"
+  ]
+}

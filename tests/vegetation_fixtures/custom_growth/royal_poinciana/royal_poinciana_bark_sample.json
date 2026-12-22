@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Royal Poinciana",
+  "family": "flame/mottled",
+  "seed": 1,
+  "barkType": "mottled",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      123.84,
+      106.94,
+      88.45,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        138,
+        121,
+        102,
+        255
+      ],
+      "center": [
+        115,
+        89,
+        65,
+        255
+      ],
+      "midRight": [
+        129,
+        104,
+        81,
+        255
+      ],
+      "bottomMid": [
+        108,
+        88,
+        68,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128.03,
+      250.52,
+      255
+    ],
+    "minRgba": [
+      9,
+      9,
+      156,
+      255
+    ],
+    "maxRgba": [
+      246,
+      246,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        171,
+        156,
+        244,
+        255
+      ],
+      "center": [
+        140,
+        94,
+        250,
+        255
+      ],
+      "midRight": [
+        122,
+        127,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        99,
+        252,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      241.47,
+      151.89,
+      0,
+      133.41
+    ],
+    "minRgba": [
+      85,
+      77,
+      0,
+      43
+    ],
+    "maxRgba": [
+      255,
+      246,
+      0,
+      250
+    ],
+    "alphaCoverageGe050": 0.65773,
+    "samples": {
+      "topLeft": [
+        231,
+        168,
+        0,
+        126
+      ],
+      "center": [
+        252,
+        140,
+        0,
+        127
+      ],
+      "midRight": [
+        251,
+        140,
+        0,
+        135
+      ],
+      "bottomMid": [
+        250,
+        138,
+        0,
+        127
+      ]
+    }
+  },
+  "barkAlbedoSha256": "4987b4fc7a78c429368f4ca8c24e608feb1b0961c704988e20227965be172f60",
+  "barkNormalSha256": "ccc6065f1da5ed640ecf13a41ef82ffad900e6cae1cddce6690d264323167faf",
+  "barkOrmSha256": "386d8235d262f85cc6700b068f54c3d654ac9269f01bdc200ad761c589939048"
+}

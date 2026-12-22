@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Silver Beech",
+  "family": "round/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.368,
+    "form": "round",
+    "ribs": 6,
+    "teeth": 7,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      82.45,
+      115.52,
+      56.56,
+      141.24
+    ],
+    "minRgba": [
+      40,
+      69,
+      33,
+      0
+    ],
+    "maxRgba": [
+      181,
+      217,
+      110,
+      255
+    ],
+    "alphaCoverageGe050": 0.55388,
+    "samples": {
+      "topLeft": [
+        51,
+        85,
+        40,
+        0
+      ],
+      "center": [
+        72,
+        104,
+        51,
+        0
+      ],
+      "midRight": [
+        106,
+        141,
+        70,
+        0
+      ],
+      "bottomMid": [
+        124,
+        156,
+        78,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "68960a56813810f80f57c45bbbd41fda3635714f9b399db9400db9514fc497a2",
+  "leafNormalSha256": "55a42bc45af614eb8eb64deaf3689385f49648ec826d2c83a07ec25809bdf623",
+  "leafOrmSha256": "839cc439b137ae67f1825617b8e8cea3dd86be2342944c35307d7cc1efa46b13"
+}

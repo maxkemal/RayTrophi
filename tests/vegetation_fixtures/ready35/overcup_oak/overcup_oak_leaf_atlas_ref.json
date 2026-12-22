@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Overcup Oak",
+  "family": "oak/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.342,
+    "lobes": 4,
+    "depth": 0.51,
+    "pointed": false,
+    "ribs": 4
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      104.35,
+      129.66,
+      61.29,
+      127.25
+    ],
+    "minRgba": [
+      53,
+      74,
+      35,
+      0
+    ],
+    "maxRgba": [
+      220,
+      252,
+      118,
+      255
+    ],
+    "alphaCoverageGe050": 0.49902,
+    "samples": {
+      "topLeft": [
+        67,
+        92,
+        43,
+        0
+      ],
+      "center": [
+        91,
+        116,
+        55,
+        0
+      ],
+      "midRight": [
+        137,
+        165,
+        78,
+        0
+      ],
+      "bottomMid": [
+        152,
+        178,
+        84,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "f2b592f19b6610d5c98bd893ae9a51c58ad15eccb3fe80cb03cbfb36ed5131f4",
+  "leafNormalSha256": "2e6aa0c794fd74a32549523fb8b747bd36f17c6af621f2d2ab9d2ff0058df5fa",
+  "leafOrmSha256": "6c969b19876f4e77b4acb56ce60545c7176d1a62e8279022e529fb35fb29fe6d"
+}

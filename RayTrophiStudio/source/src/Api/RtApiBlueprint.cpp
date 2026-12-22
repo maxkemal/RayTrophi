@@ -244,7 +244,10 @@ static Result applyBlueprintWithSource(const json& document, std::string_view so
         json names = json::array();
         for (const auto& mesh : compiled.meshes) {
             const auto& name = mesh->nodeName;
-            if (objectExists(name) || g_ctx->scene.isEditorPendingDeleteObjectName(name)) {
+            if (g_ctx->scene.isEditorPendingDeleteObjectName(name)) {
+                return Result::fail("mesh name belongs to a deleted object until the project is saved; use another name: " + name);
+            }
+            if (objectExists(name)) {
                 return Result::fail("mesh name already exists: " + name);
             }
             mesh->prefabSourceId = sourceId;

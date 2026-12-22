@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Rio Grande Cherry",
+  "botanicalName": "Eugenia involucrata",
+  "slug": "rio_grande_cherry",
+  "family": "citrus/mottled",
+  "shape": "citrus",
+  "barkType": "mottled",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.825,
+    "widths": [
+      0.812,
+      0.958,
+      1,
+      0.728,
+      0.416
+    ],
+    "arch": 0.044,
+    "forkStart": null,
+    "forkLift": 0.874,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.238,
+    "form": "pointed",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0.075
+  },
+  "bark": {
+    "barkType": "mottled",
+    "bark": "#996344",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.598,
+    "barkScale": 0.82,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.215,
+    "weathering": 0.3,
+    "roughness": 0.66
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 6.45,
+    "radius": 0.162,
+    "bend": 0.245,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.214,
+    "spread": 0.399,
+    "lift": 0.593,
+    "twist": 0.539,
+    "branches": 16,
+    "forks": 6,
+    "density": 1.05,
+    "leafSize": 0.203,
+    "droop": 0.254,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:citrus",
+    "bark:mottled",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:citrus",
+  "clusters": [
+    "leaf_shape:citrus",
+    "bark_type:mottled",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

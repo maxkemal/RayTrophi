@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bunya Pine",
+  "family": "needle/scaly",
+  "seed": 1,
+  "barkType": "scaly",
+  "nativeBarkEntry": "scaly",
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      73.9,
+      66.19,
+      55.25,
+      255
+    ],
+    "minRgba": [
+      10,
+      8,
+      6,
+      255
+    ],
+    "maxRgba": [
+      207,
+      217,
+      178,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        66,
+        58,
+        50,
+        255
+      ],
+      "center": [
+        74,
+        64,
+        54,
+        255
+      ],
+      "midRight": [
+        54,
+        46,
+        38,
+        255
+      ],
+      "bottomMid": [
+        64,
+        53,
+        43,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.04,
+      128.08,
+      235.32,
+      255
+    ],
+    "minRgba": [
+      2,
+      5,
+      146,
+      255
+    ],
+    "maxRgba": [
+      252,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        154,
+        99,
+        249,
+        255
+      ],
+      "center": [
+        116,
+        77,
+        244,
+        255
+      ],
+      "midRight": [
+        128,
+        89,
+        249,
+        255
+      ],
+      "bottomMid": [
+        110,
+        42,
+        220,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      230.19,
+      213.12,
+      0,
+      127.77
+    ],
+    "minRgba": [
+      58,
+      141,
+      0,
+      7
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      239
+    ],
+    "alphaCoverageGe050": 0.47908,
+    "samples": {
+      "topLeft": [
+        231,
+        220,
+        0,
+        116
+      ],
+      "center": [
+        254,
+        224,
+        0,
+        134
+      ],
+      "midRight": [
+        245,
+        211,
+        0,
+        102
+      ],
+      "bottomMid": [
+        215,
+        213,
+        0,
+        102
+      ]
+    }
+  },
+  "barkAlbedoSha256": "e5af67ee01877a4014af8b15219d95c33e4636a17881a2e69cbdc2d515a10f9c",
+  "barkNormalSha256": "2780c498542f284acb332b4df51be72055c0bca98b1d17e19d2f1ddbbcbc63d3",
+  "barkOrmSha256": "63398afe38f5e0e7328f1037fcef97ac1ed736fe42b9130b24b2e15210d74543"
+}

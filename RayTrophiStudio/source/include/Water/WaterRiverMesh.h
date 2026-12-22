@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Water/WaterRiverCurve.h"
 #include "Water/WaterTypes.h"
 #include "Vec3.h"
 
@@ -8,7 +9,7 @@
 
 namespace Water {
 
-// 48-byte, 16-byte aligned river ribbon vertex consumed by water_river.vert/frag.
+// 64-byte river ribbon vertex consumed by water_river.vert/frag.
 struct alignas(16) WaterRiverVertex {
     float posX = 0.0f;
     float posY = 0.0f;
@@ -24,32 +25,31 @@ struct alignas(16) WaterRiverVertex {
     float speed = 1.0f;
     float foamPotential = 0.0f;
     float waterfallFactor = 0.0f;
-};
 
-// Automatically detected base of a waterfall for plunge-pool foam rings & VFX mist.
-struct WaterPlungePool {
-    Vec3 position = Vec3(0.0f);
-    float radiusMeters = 3.0f;
-    float intensity = 1.0f;
+    float widthMeters = 1.0f;
+    float along01 = 0.0f;  // along / river length: u of the baked flow field (W6a)
+    float fallSeconds = 0.0f;   // W6b: since the lip of the last fall (RiverRing)
+    float fallenMeters = 0.0f;
 };
+static_assert(sizeof(WaterRiverVertex) == 64, "water_river.vert vertex layout");
 
 struct WaterRiverMeshData {
     std::vector<WaterRiverVertex> vertices;
     std::vector<uint32_t> indices;
-    std::vector<WaterPlungePool> plungePools;
     float totalLengthMeters = 0.0f;
     bool valid() const { return !vertices.empty() && !indices.empty(); }
 };
 
 struct WaterRiverMeshOptions {
-    uint32_t subdivisionsPerSegment = 12;
-    uint32_t widthSegments = 4;
+    // 0 = by width (a quad about kRiverRingSpacingMeters across, 4..32): the
+    // vertex shader raises the water in front of rocks and carries wakes.
+    uint32_t widthSegments = 0;
     float bankSkirtDropMeters = 0.12f; // slight edge burial prevents bank light leaks
 };
 
-// Generates a smooth, watertight indexed ribbon mesh with hydrology attributes,
-// waterfall curtain flags, and plunge-pool markers from a River WaterBody.
-WaterRiverMeshData buildRiverRibbonMesh(const WaterBody& riverBody,
+// Watertight indexed ribbon over the rings of the river's curve, with
+// hydrology attributes. Falls: the ribbon is the main sheet, WaterFalls.h adds the rest.
+WaterRiverMeshData buildRiverRibbonMesh(const RiverCurve& curve,
                                         const WaterRiverMeshOptions& options = {});
 
 } // namespace Water

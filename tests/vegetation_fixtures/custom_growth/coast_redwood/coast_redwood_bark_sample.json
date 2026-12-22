@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Coast Redwood",
+  "family": "needle/fibrous",
+  "seed": 1,
+  "barkType": "fibrous",
+  "nativeBarkEntry": "fibrous",
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      113.01,
+      65.44,
+      48.97,
+      255
+    ],
+    "minRgba": [
+      18,
+      9,
+      5,
+      255
+    ],
+    "maxRgba": [
+      255,
+      177,
+      144,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        123,
+        75,
+        59,
+        255
+      ],
+      "center": [
+        118,
+        65,
+        46,
+        255
+      ],
+      "midRight": [
+        117,
+        65,
+        48,
+        255
+      ],
+      "bottomMid": [
+        117,
+        70,
+        54,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.89,
+      127.96,
+      223,
+      255
+    ],
+    "minRgba": [
+      2,
+      6,
+      143,
+      255
+    ],
+    "maxRgba": [
+      254,
+      250,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        198,
+        151,
+        231,
+        255
+      ],
+      "center": [
+        185,
+        118,
+        241,
+        255
+      ],
+      "midRight": [
+        225,
+        123,
+        210,
+        255
+      ],
+      "bottomMid": [
+        122,
+        85,
+        247,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      217.56,
+      234.89,
+      0,
+      114.31
+    ],
+    "minRgba": [
+      52,
+      180,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      227
+    ],
+    "alphaCoverageGe050": 0.3915,
+    "samples": {
+      "topLeft": [
+        247,
+        242,
+        0,
+        140
+      ],
+      "center": [
+        236,
+        241,
+        0,
+        113
+      ],
+      "midRight": [
+        235,
+        231,
+        0,
+        116
+      ],
+      "bottomMid": [
+        250,
+        237,
+        0,
+        127
+      ]
+    }
+  },
+  "barkAlbedoSha256": "e7c84961e4e77388e6699395e00feae1fe73482e400ec9843268f2b0119bbbf5",
+  "barkNormalSha256": "95f214857015ab513c70dd02071d4a4b52cc836aaf35da02a2648257d19a7da7",
+  "barkOrmSha256": "32d550e5a512cee43739911ad7fbd87715e1f0156d3f87d830ca28698f9f1927"
+}

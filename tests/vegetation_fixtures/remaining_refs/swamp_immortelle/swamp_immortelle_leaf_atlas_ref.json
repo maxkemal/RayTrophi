@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Swamp Immortelle",
+  "family": "flame/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.503,
+    "pairs": 1,
+    "pinnae": 0,
+    "terminal": true,
+    "compound": true,
+    "slender": 0.355,
+    "terminalWidth": 0.277,
+    "rise": 0.21,
+    "petiolule": 0.15,
+    "bloom": 0.225
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      135.37,
+      66.98,
+      31.21,
+      86.49
+    ],
+    "minRgba": [
+      44,
+      41,
+      18,
+      0
+    ],
+    "maxRgba": [
+      255,
+      107,
+      52,
+      255
+    ],
+    "alphaCoverageGe050": 0.33918,
+    "samples": {
+      "topLeft": [
+        52,
+        74,
+        36,
+        0
+      ],
+      "center": [
+        196,
+        49,
+        21,
+        0
+      ],
+      "midRight": [
+        200,
+        49,
+        22,
+        0
+      ],
+      "bottomMid": [
+        236,
+        57,
+        25,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "47a3ca58176f9a9ad397afc2c7b846f1b6537e06714caf64bef9c5a241b7a172",
+  "leafNormalSha256": "8250a9d185901b2b0ee0367a4143d087df0d468ff261340af8e3bf4408f340c6",
+  "leafOrmSha256": "2a1613d2bcc91cbf09a038b83ae40f9a63f3214f601b0d150b714814389d5434"
+}

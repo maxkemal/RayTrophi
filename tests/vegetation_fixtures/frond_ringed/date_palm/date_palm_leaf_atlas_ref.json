@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Date Palm",
+  "family": "frond/ringed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.049,
+    "form": "lance",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.041,
+    "blade": "Date Palm",
+    "petiole": 0.027
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      91.54,
+      120.17,
+      90.63,
+      134.15
+    ],
+    "minRgba": [
+      50,
+      74,
+      60,
+      0
+    ],
+    "maxRgba": [
+      192,
+      223,
+      155,
+      255
+    ],
+    "alphaCoverageGe050": 0.5261,
+    "samples": {
+      "topLeft": [
+        67,
+        96,
+        76,
+        0
+      ],
+      "center": [
+        96,
+        124,
+        93,
+        0
+      ],
+      "midRight": [
+        127,
+        160,
+        118,
+        0
+      ],
+      "bottomMid": [
+        126,
+        153,
+        110,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "9286eaa6bb4526124c541847e68904e2153cd5985cdca7d98d96ca4536170d0f",
+  "leafNormalSha256": "c958f1e5f1570c8b44465a4cdbe622d5ae89bf34083d6d067c65636b5cff6b18",
+  "leafOrmSha256": "751dd5306d98c7df9bd421e1ac198ee68fd02ec6839a5524232e4c9daf76eb98"
+}

@@ -1,0 +1,79 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Italian Stone Pine",
+  "botanicalName": "Pinus pinea",
+  "slug": "italian_stone_pine",
+  "family": "pine/block",
+  "shape": "pine",
+  "barkType": "block",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.42,
+    "pairs": 9,
+    "rise": 0.54,
+    "tuft": 2,
+    "pine": {
+      "needle": 0.125,
+      "length": 0.548432,
+      "weep": 0,
+      "scale": 2.416,
+      "aspect": 0.94
+    }
+  },
+  "bark": {
+    "barkType": "block",
+    "bark": "#945339",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.58,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.31,
+    "lichen": 0.23,
+    "weathering": 0.52,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 16,
+    "radius": 0.57,
+    "bend": 0.27,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.62,
+    "spread": 0.53,
+    "lift": 0.54,
+    "twist": 0.63,
+    "branches": 18,
+    "forks": 9,
+    "density": 1.58,
+    "leafSize": 0.227,
+    "droop": 0.16,
+    "irregularity": 0.64,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:block",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "bark:block",
+  "clusters": [
+    "bark_type:block",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

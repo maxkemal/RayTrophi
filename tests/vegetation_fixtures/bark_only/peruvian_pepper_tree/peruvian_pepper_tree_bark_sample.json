@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Peruvian Pepper Tree",
+  "family": "compound/shaggy",
+  "seed": 1,
+  "barkType": "shaggy",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      102.8,
+      80.54,
+      59.37,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      2,
+      255
+    ],
+    "maxRgba": [
+      255,
+      199,
+      160,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        124,
+        99,
+        75,
+        255
+      ],
+      "center": [
+        109,
+        85,
+        62,
+        255
+      ],
+      "midRight": [
+        100,
+        80,
+        60,
+        255
+      ],
+      "bottomMid": [
+        74,
+        52,
+        34,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.07,
+      128.17,
+      217.79,
+      255
+    ],
+    "minRgba": [
+      2,
+      4,
+      142,
+      255
+    ],
+    "maxRgba": [
+      254,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        230,
+        133,
+        204,
+        255
+      ],
+      "center": [
+        63,
+        81,
+        226,
+        255
+      ],
+      "midRight": [
+        96,
+        103,
+        248,
+        255
+      ],
+      "bottomMid": [
+        250,
+        111,
+        158,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      215.01,
+      225.34,
+      0,
+      124.54
+    ],
+    "minRgba": [
+      51,
+      151,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.47756,
+    "samples": {
+      "topLeft": [
+        245,
+        220,
+        0,
+        160
+      ],
+      "center": [
+        237,
+        242,
+        0,
+        121
+      ],
+      "midRight": [
+        247,
+        231,
+        0,
+        132
+      ],
+      "bottomMid": [
+        188,
+        226,
+        0,
+        105
+      ]
+    }
+  },
+  "barkAlbedoSha256": "c714adf8144684dba7dfa8c93d1433c97d912998918820ec9e6876139d307c00",
+  "barkNormalSha256": "123b0d9de9d84b77c467a06ab4392c87839d36cd82e11e53ef3c62bb672dbb61",
+  "barkOrmSha256": "93cdf12aff09a7261f2de24c0b52cda29972a67db45d57f6a321f708b8585b31"
+}

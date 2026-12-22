@@ -1,0 +1,42 @@
+[
+  {
+    "sourceId": 106,
+    "baseSpecies": "Compact Boxwood",
+    "parameters": {
+      "stemCount": 15,
+      "branchesPerStem": 4,
+      "height": 1.52,
+      "spread": 0.6,
+      "baseRadius": 0.23,
+      "stemRadius": 0.015,
+      "droop": 0.23,
+      "irregularity": 0.41,
+      "leafDensity": 1.25,
+      "leafSize": 0.185,
+      "leafAspect": 0.72,
+      "barkColor": "#705337",
+      "leafColor": "#387331",
+      "tipColor": "#799df5"
+    }
+  },
+  {
+    "sourceId": 107,
+    "baseSpecies": "Tall Privet",
+    "parameters": {
+      "stemCount": 26,
+      "branchesPerStem": 5,
+      "height": 1.25,
+      "spread": 0.45,
+      "baseRadius": 0.24,
+      "stemRadius": 0.009,
+      "droop": 0.1,
+      "irregularity": 0.4,
+      "leafDensity": 1.7,
+      "leafSize": 0.054,
+      "leafAspect": 0.2,
+      "barkColor": "#755d45",
+      "leafColor": "#446040",
+      "tipColor": "#9ea989"
+    }
+  }
+]

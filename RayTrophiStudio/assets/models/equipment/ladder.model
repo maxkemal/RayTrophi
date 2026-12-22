@@ -1,0 +1,12 @@
+# title: Ladder
+# about: Straight ladder with round rungs, standing upright
+# tags: merdiven
+model ladder m
+let h=3  #: Height | 0.1..100
+let w=h*0.15  #: Width | h*0.05..h*0.5
+let rungs=10  #: Rungs | 2..80 int
+let t=min(w*0.14,h/rungs*0.3)
+let p=h/rungs
+side = box t,h,t*1.7 bevel=t*0.1 at=w/2-t/2,h/2,0 mirror=x
+rung = cyl d=t*0.8 h=w-t axis=x at=0,p/2,0 line=rungs,0,p,0
+mat * color=.45,.29,.17 rough=.5

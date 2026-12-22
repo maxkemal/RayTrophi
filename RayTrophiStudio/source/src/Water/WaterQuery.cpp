@@ -1,5 +1,7 @@
 #include "Water/WaterQuery.h"
 
+#include "Water/WaterRiverCurve.h"
+#include "Water/WaterRiverFlow.h"
 #include "Water/WaterSpectrum.h"
 #include "Water/WaterWaveSet.h"
 
@@ -27,56 +29,41 @@ bool insideBounds3D(const WaterBody& body, const Vec3& p) {
            p.z >= body.boundsMin.z && p.z <= body.boundsMax.z;
 }
 
-bool sampleRiverAt(const WaterBody& body,
+// The river surface at a point, on the SAME curve the ribbon mesh draws and,
+// when one is baked, the same flow field its shader reads (W6a).
+bool sampleRiverAt(const RiverCurve& curve,
                    float worldX,
                    float worldZ,
                    float& outElevation,
                    float& outDepth,
                    float& outFoam,
                    Vec3& outFlow) {
-    const size_t n = body.riverPoints.size();
-    if (n < 2) {
+    RiverProjection hit;
+    if (!projectToRiver(curve, worldX, worldZ, hit)) {
         return false;
     }
-
-    float bestDistSq = std::numeric_limits<float>::max();
-    bool hit = false;
-    const size_t segCount = body.riverClosed ? n : (n - 1);
-
-    for (size_t i = 0; i < segCount; ++i) {
-        const WaterRiverPoint& a = body.riverPoints[i];
-        const WaterRiverPoint& b = body.riverPoints[(i + 1) % n];
-
-        const float abx = b.position.x - a.position.x;
-        const float abz = b.position.z - a.position.z;
-        const float abLenSq = abx * abx + abz * abz;
-        if (abLenSq < 1e-6f) {
-            continue;
-        }
-        const float t = std::clamp(((worldX - a.position.x) * abx +
-                                    (worldZ - a.position.z) * abz) / abLenSq, 0.0f, 1.0f);
-        const float cx = a.position.x + abx * t;
-        const float cz = a.position.z + abz * t;
-        const float dx = worldX - cx;
-        const float dz = worldZ - cz;
-        const float distSq = dx * dx + dz * dz;
-        const float halfW = 0.5f * (a.width + (b.width - a.width) * t);
-
-        if (distSq <= halfW * halfW && distSq < bestDistSq) {
-            bestDistSq = distSq;
-            hit = true;
-            outElevation = a.position.y + (b.position.y - a.position.y) * t;
-            const float centerDepth = a.depth + (b.depth - a.depth) * t;
-            const float bankFactor = std::sqrt(distSq) / (std::max)(halfW, 1e-4f);
-            outDepth = centerDepth * (1.0f - bankFactor * bankFactor);
-            outFoam = a.foamPotential + (b.foamPotential - a.foamPotential) * t;
-
-            const float speed = a.flowSpeed + (b.flowSpeed - a.flowSpeed) * t;
-            const float invLen = 1.0f / std::sqrt(abLenSq);
-            outFlow = Vec3(abx * invLen * speed, 0.0f, abz * invLen * speed);
-        }
+    const RiverRing& r = hit.ring;
+    outElevation = r.center.y;
+    float along = r.speed, cross = 0.0f;
+    const std::shared_ptr<const RiverFlowField> field = RiverFlowRegistry::global().findFor(curve);
+    if (field) {
+        const RiverFlowSample f = field->sample(r.along / (std::max)(curve.length, 1e-3f), hit.cross01);
+        outElevation += f.height;
+        outDepth = f.depth;
+        outFoam = f.foam;
+        along = f.along;
+        cross = f.cross;
+    } else {
+        const float bank = 2.0f * hit.cross01 - 1.0f;
+        outDepth = r.depth * (1.0f - bank * bank);
+        outFoam = r.foam;
     }
-    return hit;
+    // right = horizontal, tangent = (right.z, -right.x) in XZ. `along` runs
+    // down the slope: on a fall it is nearly all vertical (W6b).
+    const float level = along * std::sqrt((std::max)(1.0f - r.tangent.y * r.tangent.y, 0.0f));
+    outFlow = Vec3(r.right.z * level + r.right.x * cross, r.tangent.y * along,
+                   -r.right.x * level + r.right.z * cross);
+    return true;
 }
 
 } // namespace
@@ -89,6 +76,7 @@ using SamplerCache = std::vector<std::unique_ptr<WaterWaveSetSampler>>;
 
 WaterQuerySample queryWithSets(const WaterWorld& world,
                                const WaterWaveSetTable& sets,
+                               const RiverCurveTable& rivers,
                                SamplerCache& samplers,
                                const Vec3& worldPos,
                                const WaterQueryOptions& options) {
@@ -133,7 +121,8 @@ WaterQuerySample queryWithSets(const WaterWorld& world,
             if (!insideBoundsXZ(body, worldPos.x, worldPos.z)) {
                 continue;
             }
-            if (!sampleRiverAt(body, worldPos.x, worldPos.z, baseElev, depth, riverFoam, flow)) {
+            const std::shared_ptr<const RiverCurve> curve = rivers.find(body.id);
+            if (!curve || !sampleRiverAt(*curve, worldPos.x, worldPos.z, baseElev, depth, riverFoam, flow)) {
                 continue;
             }
         } else if (body.kind == WaterBodyKind::Volume) {
@@ -202,8 +191,9 @@ WaterQuerySample queryWaterAt(const WaterWorld& world,
                               const Vec3& worldPos,
                               const WaterQueryOptions& options) {
     const std::shared_ptr<const WaterWaveSetTable> sets = acquireWaterWaveSets(world);
+    const std::shared_ptr<const RiverCurveTable> rivers = acquireRiverCurves(world);
     SamplerCache samplers;
-    return queryWithSets(world, *sets, samplers, worldPos, options);
+    return queryWithSets(world, *sets, *rivers, samplers, worldPos, options);
 }
 
 void queryWaterBatch(const WaterWorld& world,
@@ -211,10 +201,11 @@ void queryWaterBatch(const WaterWorld& world,
                      std::vector<WaterQuerySample>& out,
                      const WaterQueryOptions& options) {
     const std::shared_ptr<const WaterWaveSetTable> sets = acquireWaterWaveSets(world);
+    const std::shared_ptr<const RiverCurveTable> rivers = acquireRiverCurves(world);
     SamplerCache samplers;
     out.resize(worldPositions.size());
     for (size_t i = 0; i < worldPositions.size(); ++i) {
-        out[i] = queryWithSets(world, *sets, samplers, worldPositions[i], options);
+        out[i] = queryWithSets(world, *sets, *rivers, samplers, worldPositions[i], options);
     }
 }
 

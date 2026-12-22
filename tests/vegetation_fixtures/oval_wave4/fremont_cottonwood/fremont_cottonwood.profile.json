@@ -1,0 +1,80 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Fremont Cottonwood",
+  "botanicalName": "Populus fremontii",
+  "slug": "fremont_cottonwood",
+  "family": "oval/furrowed",
+  "nonAscii": [],
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nativeBarkEntry": null,
+  "margin": "native",
+  "foliageShape": "oval",
+  "foliageProfile": {
+    "width": 0.451,
+    "form": "triangle",
+    "ribs": 8,
+    "teeth": 15,
+    "bend": 0,
+    "petiole": 0.207
+  },
+  "crownForm": {
+    "stem": 0.75,
+    "widths": [
+      1.170952380952381,
+      1.0529119047619047,
+      0.85,
+      0.5852952380952381,
+      0.22384285714285715
+    ],
+    "arch": 0.1,
+    "forkStart": null,
+    "forkLift": 0.93,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "blockers": [],
+  "notes": [
+    "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+    "additional foliage keys: form=\"triangle\""
+  ],
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#817563",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.4804761904761905,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.26,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 21,
+    "radius": 0.79,
+    "bend": 0.53,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.21,
+    "spread": 0.64,
+    "lift": 0.48,
+    "twist": 0.6251,
+    "branches": 17,
+    "forks": 9,
+    "density": 1.23,
+    "leafSize": 0.22,
+    "droop": 0.25,
+    "irregularity": 0.5
+  }
+}

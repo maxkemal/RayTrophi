@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Quince 'Vranja'",
+  "family": "bloom/scaly",
+  "seed": 1,
+  "barkType": "scaly",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      112.3,
+      95,
+      77.17,
+      255
+    ],
+    "minRgba": [
+      16,
+      11,
+      8,
+      255
+    ],
+    "maxRgba": [
+      255,
+      224,
+      183,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        68,
+        51,
+        38,
+        255
+      ],
+      "center": [
+        121,
+        98,
+        81,
+        255
+      ],
+      "midRight": [
+        101,
+        81,
+        66,
+        255
+      ],
+      "bottomMid": [
+        143,
+        124,
+        106,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.66,
+      128.56,
+      230.81,
+      255
+    ],
+    "minRgba": [
+      5,
+      5,
+      149,
+      255
+    ],
+    "maxRgba": [
+      251,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        115,
+        176,
+        245,
+        255
+      ],
+      "center": [
+        103,
+        99,
+        249,
+        255
+      ],
+      "midRight": [
+        121,
+        115,
+        254,
+        255
+      ],
+      "bottomMid": [
+        158,
+        178,
+        241,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      221.26,
+      213.33,
+      0,
+      136.22
+    ],
+    "minRgba": [
+      55,
+      137,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.70552,
+    "samples": {
+      "topLeft": [
+        157,
+        232,
+        0,
+        53
+      ],
+      "center": [
+        254,
+        224,
+        0,
+        155
+      ],
+      "midRight": [
+        248,
+        211,
+        0,
+        140
+      ],
+      "bottomMid": [
+        242,
+        217,
+        0,
+        157
+      ]
+    }
+  },
+  "barkAlbedoSha256": "a8cb5f57b2be0b1eb865062ca8e5b1a9310d5308266289f7fe00dfe375b43a90",
+  "barkNormalSha256": "7550d347ab15a11f6054b602f5519656cfc13b53855e050a8c8046c187998bea",
+  "barkOrmSha256": "c8d943ef5185777424e1bc5800bdf5876d7996961440b8d0aca18fa4dcd5cbf7"
+}

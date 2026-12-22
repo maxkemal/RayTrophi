@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Himalayan Horse Chestnut",
+  "family": "palmate/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.63,
+    "fingers": 7,
+    "fingerWidth": 0.84,
+    "petiolule": 0.066
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      84.68,
+      113.39,
+      47.54,
+      68.29
+    ],
+    "minRgba": [
+      36,
+      59,
+      24,
+      0
+    ],
+    "maxRgba": [
+      189,
+      226,
+      97,
+      255
+    ],
+    "alphaCoverageGe050": 0.2678,
+    "samples": {
+      "topLeft": [
+        49,
+        76,
+        31,
+        0
+      ],
+      "center": [
+        73,
+        100,
+        42,
+        0
+      ],
+      "midRight": [
+        72,
+        99,
+        41,
+        0
+      ],
+      "bottomMid": [
+        133,
+        164,
+        70,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "34b3f7f4d6b25742686e188ffb9ae31f0820656a81603df9a717bbf114e26496",
+  "leafNormalSha256": "1925b83d46c9c9f9cd5afcefc7f0c43a8b5b516e8cb097f93e26afbeac4f115d",
+  "leafOrmSha256": "6375c3c835b23154c99b3be60bd919e8e43f8ed3bd76a9379a82bac395eb64f8"
+}

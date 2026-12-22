@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Umbu Tree",
+  "botanicalName": "Spondias tuberosa",
+  "slug": "umbu_tree",
+  "family": "citrus/plate",
+  "shape": "citrus",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.634,
+    "widths": [
+      1,
+      0.979,
+      0.965,
+      0.785,
+      0.473
+    ],
+    "arch": 0.087,
+    "forkStart": null,
+    "forkLift": 0.672,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.334,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.337,
+    "compound": true,
+    "petiolule": 0.083,
+    "rise": 0.096
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#806f60",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.13,
+    "barkScale": 0.883,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.196,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 5.46,
+    "radius": 0.307,
+    "bend": 0.637,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.109,
+    "spread": 0.758,
+    "lift": 0.347,
+    "twist": 0.807,
+    "branches": 23,
+    "forks": 7,
+    "density": 1.393,
+    "leafSize": 0.213,
+    "droop": 0.233,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:citrus"
+  ],
+  "firstBlocker": "shape:citrus",
+  "clusters": [
+    "leaf_shape:citrus"
+  ],
+  "ready": false
+}

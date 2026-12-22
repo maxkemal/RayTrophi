@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Red Angelim",
+  "family": "compound/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.353,
+    "pairs": 5,
+    "pinnae": 8,
+    "terminal": false,
+    "divided": true,
+    "stagger": 0.33,
+    "alternatePinnules": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      72.07,
+      100.6,
+      48.43,
+      82.71
+    ],
+    "minRgba": [
+      33,
+      54,
+      26,
+      0
+    ],
+    "maxRgba": [
+      146,
+      186,
+      90,
+      255
+    ],
+    "alphaCoverageGe050": 0.32434,
+    "samples": {
+      "topLeft": [
+        44,
+        69,
+        33,
+        0
+      ],
+      "center": [
+        62,
+        89,
+        43,
+        0
+      ],
+      "midRight": [
+        61,
+        88,
+        42,
+        0
+      ],
+      "bottomMid": [
+        107,
+        140,
+        67,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7de1409d1d5d2ecf29e6a93c751a5b98af8d9321f9edb9f611c5e512fdd71496",
+  "leafNormalSha256": "e2ba00575e6c63b9786708d7f7de5b07373acaccc63f62a86aec541e2716b967",
+  "leafOrmSha256": "2a98f8aeab76d7a43ed796045f351d701db1617125adb9d164eac57471fc8f81"
+}

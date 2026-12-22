@@ -1,0 +1,97 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Royal Poinciana",
+  "botanicalName": "Delonix regia",
+  "slug": "royal_poinciana",
+  "family": "flame/mottled",
+  "shape": "flame",
+  "barkType": "mottled",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.21,
+      "upper": 0.95,
+      "fork": 0.59,
+      "tip": -0.18
+    },
+    "blade": {
+      "rise": 0.146,
+      "pinnae": 15
+    },
+    "defaults": {
+      "bark": "#90816f",
+      "grooveScale": 1.23,
+      "grooveDepth": 0.62,
+      "lichen": 0.094,
+      "scars": 0.32,
+      "leafTwist": 0.18,
+      "spots": 0.05,
+      "veins": 0.71
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.42,
+    "pairs": 9,
+    "pinnae": 15,
+    "terminal": false,
+    "rise": 0.146,
+    "blade": "Royal Poinciana"
+  },
+  "bark": {
+    "barkType": "mottled",
+    "bark": "#90816f",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.82,
+    "barkScale": 1,
+    "grooveScale": 1.23,
+    "grooveDepth": 0.62,
+    "scars": 0.32,
+    "lichen": 0.094,
+    "weathering": 0.3,
+    "roughness": 0.66
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9,
+    "radius": 0.36,
+    "bend": 0.46,
+    "lean": 0,
+    "flare": 0.68,
+    "start": 0.35,
+    "spread": 0.8,
+    "lift": 0.51,
+    "twist": 0.61,
+    "branches": 20,
+    "forks": 8,
+    "density": 1.34,
+    "leafSize": 0.266,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:flame",
+    "bark:mottled",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:flame",
+  "clusters": [
+    "leaf_shape:flame",
+    "bark_type:mottled",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

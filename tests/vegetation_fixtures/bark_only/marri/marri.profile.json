@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Marri",
+  "botanicalName": "Corymbia calophylla",
+  "slug": "marri",
+  "family": "lance/block",
+  "shape": "lance",
+  "barkType": "block",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.75,
+    "widths": [
+      1.0733333333333333,
+      1.0055666666666665,
+      0.85,
+      0.6165333333333334,
+      0.25020000000000003
+    ],
+    "arch": 0.1,
+    "forkStart": null,
+    "forkLift": 0.93,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.177,
+    "form": "lance",
+    "ribs": 22,
+    "teeth": 0,
+    "bend": 0.17,
+    "adultLength": 0.13,
+    "blade": "Marri",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "bark": {
+    "barkType": "block",
+    "bark": "#75604d",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.81,
+    "barkScale": 1.4804761904761905,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.31,
+    "lichen": 0.26,
+    "weathering": 0.52,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 24,
+    "radius": 0.79,
+    "bend": 0.53,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.31,
+    "spread": 0.54,
+    "lift": 0.48,
+    "twist": 0.6251,
+    "branches": 20,
+    "forks": 9,
+    "density": 1.23,
+    "leafSize": 0.28,
+    "droop": 0.25,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:block"
+  ],
+  "firstBlocker": "bark:block",
+  "clusters": [
+    "bark_type:block"
+  ],
+  "ready": false
+}

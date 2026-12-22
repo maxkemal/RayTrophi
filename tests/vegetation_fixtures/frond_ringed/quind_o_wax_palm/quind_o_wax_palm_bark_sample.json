@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Quindío Wax Palm",
+  "family": "frond/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      168.51,
+      167.58,
+      154.81,
+      255
+    ],
+    "minRgba": [
+      30,
+      29,
+      25,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        217,
+        228,
+        221,
+        255
+      ],
+      "center": [
+        192,
+        190,
+        175,
+        255
+      ],
+      "midRight": [
+        155,
+        152,
+        139,
+        255
+      ],
+      "bottomMid": [
+        173,
+        176,
+        165,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      123.71,
+      248.55,
+      255
+    ],
+    "minRgba": [
+      30,
+      22,
+      165,
+      255
+    ],
+    "maxRgba": [
+      229,
+      246,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        134,
+        235,
+        196,
+        255
+      ],
+      "center": [
+        130,
+        93,
+        250,
+        255
+      ],
+      "midRight": [
+        123,
+        119,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        232,
+        200,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      235.93,
+      189.31,
+      0,
+      123.09
+    ],
+    "minRgba": [
+      77,
+      129,
+      0,
+      31
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      203
+    ],
+    "alphaCoverageGe050": 0.52744,
+    "samples": {
+      "topLeft": [
+        252,
+        195,
+        0,
+        151
+      ],
+      "center": [
+        254,
+        198,
+        0,
+        137
+      ],
+      "midRight": [
+        251,
+        186,
+        0,
+        125
+      ],
+      "bottomMid": [
+        250,
+        189,
+        0,
+        140
+      ]
+    }
+  },
+  "barkAlbedoSha256": "6ddc890180dbd8bb0132afe997bc8f47c5a3dc3adcf31e20fa54a82fe981f5e1",
+  "barkNormalSha256": "fc936b3864c076f5033fd868a107baf07471deb124c3bcebe581ad901dd20679",
+  "barkOrmSha256": "481ed447accaba5c821d8a0bd463d9ce6758121f84ad44e8ee724c5220035267"
+}

@@ -1,7 +1,7 @@
 # RayTrophi — Native Vegetation Studio
 ## Uzun vadeli mimari, entegrasyon sözleşmesi ve uygulama yol haritası
 
-> **Durum** · x64 Release üzerinde 3 referans ağaç ve 14 yerel tür, varyant RTP ve 128 örnekli dağıtım doğrulandı. Katalog galerisi ve taslak koruması artımlı derleme bekliyor. Uzak kart geçişi ve rüzgâr için görsel kabul açık. [TreeGen katkı takibi](VEG_TREEGEN_CONTRIBUTIONS.md) ve [devir notları](VEG_HANDOFF.md).
+> **Durum** · Parti 19 ile 73 ağaç ve 14 yerel bitki. Bağımsız parite 227/227 geçti. Yeni derlemede canlı IPC ve huşların görsel kabulü bekliyor. West Himalayan Spruce uzak kartı kayboluyor. [TreeGen katkı takibi](VEG_TREEGEN_CONTRIBUTIONS.md) ve [devir notları](VEG_HANDOFF.md).
 
 **VEG5 görünüm hedefi** · Antigravity ile çiçeklerin taç yaprağı, merkezi ve sapını, çimlerin dip ve uç tonlarını ayrı değerlendirin. Mevsime bağlı ton değişimi, yaprak dokusu ve form çeşitliliğini yakında ve scatter uzaklığında karşılaştırın. Tek renkli geçici görünümler bu fazda nihai kabul sayılmamalı.
 

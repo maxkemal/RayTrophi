@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "American Hophornbeam",
+  "family": "oval/shaggy",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.263,
+    "form": "pointed",
+    "ribs": 13,
+    "teeth": 32,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      97.5,
+      126.01,
+      50.47,
+      138.33
+    ],
+    "minRgba": [
+      52,
+      75,
+      28,
+      0
+    ],
+    "maxRgba": [
+      187,
+      223,
+      94,
+      255
+    ],
+    "alphaCoverageGe050": 0.54247,
+    "samples": {
+      "topLeft": [
+        65,
+        92,
+        35,
+        0
+      ],
+      "center": [
+        88,
+        116,
+        46,
+        0
+      ],
+      "midRight": [
+        112,
+        143,
+        58,
+        0
+      ],
+      "bottomMid": [
+        142,
+        173,
+        72,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2d8751476a2bd351488916f254cfb533f19abc20f8b418e756724098e2be916e",
+  "leafNormalSha256": "de575d8d72b67d2943006aeb553efa27d8da1d9c9513c3147039399fb266f90e",
+  "leafOrmSha256": "73bcf6402c14577996ba709627eda9b9f6e1cbe52cb98c361c5aaa7e5d02b197"
+}

@@ -1,0 +1,154 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 18 (compound_wave5)",
+  "families": [
+    "compound/furrowed",
+    "compound/plate"
+  ],
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "upstreamRefs": {
+    "compoundDefaults": "ptt/src/foliage.js:394-397 (pairs ??= 6, terminal ??= true)",
+    "broadleafSpray": "ptt/src/foliage.js:428-515",
+    "atlasDispatch": "ptt/src/maps.js:874-882 (shape === compound -> leaflet())",
+    "forkStartBeginTable": "ptt/src/grow.js:2305-2325 (0.61 emergent, 0.5 umbrella/willow/baobab/poinciana/blackPine, 0.35 oak/gum/olive/banyan, 0.17 default)"
+  },
+  "species": [
+    {
+      "species": "Spanish Cedar",
+      "slug": "spanish_cedar",
+      "family": "compound/furrowed",
+      "buttress": null,
+      "bole": null,
+      "growCustom": false,
+      "pairs": 8,
+      "terminal": false,
+      "width": 0.294,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "terminal=false (even-pinnate)",
+        "slender=0.334",
+        "curve=0.145",
+        "stagger=0.083"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 15463,
+          "barkVertices": 31581,
+          "barkTriangles": 46368,
+          "leafVertices": 92778,
+          "leafTriangles": 61852,
+          "totalTriangles": 108220
+        },
+        "7": {
+          "leaves": 15315,
+          "barkVertices": 31581,
+          "barkTriangles": 46368,
+          "leafVertices": 91890,
+          "leafTriangles": 61260,
+          "totalTriangles": 107628
+        },
+        "42": {
+          "leaves": 15265,
+          "barkVertices": 31581,
+          "barkTriangles": 46368,
+          "leafVertices": 91590,
+          "leafTriangles": 61060,
+          "totalTriangles": 107428
+        }
+      }
+    },
+    {
+      "species": "South American Cedar",
+      "slug": "south_american_cedar",
+      "family": "compound/furrowed",
+      "buttress": true,
+      "bole": null,
+      "growCustom": false,
+      "pairs": 7,
+      "terminal": false,
+      "width": 0.287,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "crownForm.buttress=true (enables buttress roots)",
+        "terminal=false (even-pinnate)",
+        "slender=0.329",
+        "curve=0.32",
+        "stagger=0.09"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 15934,
+          "barkVertices": 30211,
+          "barkTriangles": 44480,
+          "leafVertices": 95604,
+          "leafTriangles": 63736,
+          "totalTriangles": 108216
+        },
+        "7": {
+          "leaves": 16012,
+          "barkVertices": 30211,
+          "barkTriangles": 44480,
+          "leafVertices": 96072,
+          "leafTriangles": 64048,
+          "totalTriangles": 108528
+        },
+        "42": {
+          "leaves": 15830,
+          "barkVertices": 30296,
+          "barkTriangles": 44640,
+          "leafVertices": 94980,
+          "leafTriangles": 63320,
+          "totalTriangles": 107960
+        }
+      }
+    },
+    {
+      "species": "Loxopterygium huasango",
+      "slug": "loxopterygium_huasango",
+      "family": "compound/plate",
+      "buttress": null,
+      "bole": null,
+      "growCustom": false,
+      "pairs": 4,
+      "terminal": true,
+      "width": 0.32,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "petiolule=0.1",
+        "slender=0.318",
+        "terminalWidth=0.209",
+        "rise=0.087"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 10236,
+          "barkVertices": 26186,
+          "barkTriangles": 38976,
+          "leafVertices": 61416,
+          "leafTriangles": 40944,
+          "totalTriangles": 79920
+        },
+        "7": {
+          "leaves": 10194,
+          "barkVertices": 26101,
+          "barkTriangles": 38816,
+          "leafVertices": 61164,
+          "leafTriangles": 40776,
+          "totalTriangles": 79592
+        },
+        "42": {
+          "leaves": 10192,
+          "barkVertices": 26186,
+          "barkTriangles": 38976,
+          "leafVertices": 61152,
+          "leafTriangles": 40768,
+          "totalTriangles": 79744
+        }
+      }
+    }
+  ]
+}

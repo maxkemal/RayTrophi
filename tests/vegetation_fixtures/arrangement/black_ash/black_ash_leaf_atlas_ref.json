@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Black Ash",
+  "family": "compound/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.371,
+    "pairs": 5,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.327,
+    "tooth": 0.108
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      101.3,
+      133.71,
+      63.92,
+      73.08
+    ],
+    "minRgba": [
+      48,
+      78,
+      38,
+      0
+    ],
+    "maxRgba": [
+      213,
+      248,
+      117,
+      255
+    ],
+    "alphaCoverageGe050": 0.2866,
+    "samples": {
+      "topLeft": [
+        64,
+        97,
+        47,
+        0
+      ],
+      "center": [
+        89,
+        120,
+        58,
+        0
+      ],
+      "midRight": [
+        87,
+        119,
+        57,
+        0
+      ],
+      "bottomMid": [
+        151,
+        181,
+        86,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "36781dfbe1586bd23dec89faecc81854379e9b36f6c0ac8c2d2c73b929983eba",
+  "leafNormalSha256": "adf149011ee5185fc30ca544cecfc9ddf0287cfb2c601888b437f7ab4ccb4255",
+  "leafOrmSha256": "1ef78c57af3b89a0dc3680b92e787e87baa2a8ce0dcf106231f3cadc664df857"
+}

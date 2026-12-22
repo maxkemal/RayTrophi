@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Atlantic White Cedar",
+  "family": "scale/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.407,
+    "scales": true,
+    "rows": 10,
+    "rise": 0.21,
+    "branchlet": {
+      "layout": "fan",
+      "length": 0.49,
+      "size": 0.0043,
+      "width": 0.00114,
+      "aspect": 1.06,
+      "forks": 12,
+      "scale": 2.6923076923076925
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      42.61,
+      94.34,
+      80.88,
+      54.08
+    ],
+    "minRgba": [
+      23,
+      53,
+      32,
+      0
+    ],
+    "maxRgba": [
+      119,
+      177,
+      145,
+      255
+    ],
+    "alphaCoverageGe050": 0.21209,
+    "samples": {
+      "topLeft": [
+        37,
+        89,
+        77,
+        0
+      ],
+      "center": [
+        37,
+        89,
+        77,
+        0
+      ],
+      "midRight": [
+        37,
+        89,
+        77,
+        0
+      ],
+      "bottomMid": [
+        37,
+        89,
+        77,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "4cec1bafc1d719ea00064a4bf045a56330cf305bc076d87ffdde084d80808d04",
+  "leafNormalSha256": "6f22e7e36f9085f86c6e8e9dc1a8a28cef16a5746be78856763afdb6e7ea45ca",
+  "leafOrmSha256": "6559e8ab725b749a19fcd720d8fc37e9ae9de98742ffed00ba7f73211cb5d929"
+}

@@ -399,11 +399,15 @@ void step(const World& world, float x, float z, float dt, bool automatic, bool r
     const bool restart = field.type == 0 || shelterChanged ||
         (!automatic && (field.automatic || field.type != weather.type || field.amount != amount));
     field.elapsed += std::clamp(dt, 0.f, 0.25f);
-    if (!restart && field.elapsed < (reduced ? 0.25f : 0.1f)) {
+    // The Studio camera can move while timeline time is held. Scroll the
+    // grids without advancing water flow, thaw or track filling on edits.
+    const bool scrollOnly = dt == 0.0f && !restart &&
+        (std::abs(x - field.x) >= 0.25f || std::abs(z - field.z) >= 0.25f);
+    if (!restart && !scrollOnly && field.elapsed < (reduced ? 0.25f : 0.1f)) {
         return;
     }
     RTPERF_FRAME_SCOPE("atmosphere.surface.update");
-    const float delta = field.elapsed;
+    const float delta = scrollOnly ? 0.0f : field.elapsed;
     if (restart || field.type != weather.type) {
         field.hasFoot = false;
         field.trail.contacts.clear();
@@ -411,7 +415,9 @@ void step(const World& world, float x, float z, float dt, bool automatic, bool r
         field.npcSkipped = 0;
         field.npcUpdates = 0;
     }
-    field.elapsed = 0;
+    if (!scrollOnly) {
+        field.elapsed = 0;
+    }
     field.x = x;
     field.z = z;
     field.time += delta;

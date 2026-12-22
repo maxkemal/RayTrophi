@@ -1,4 +1,5 @@
 #include "Paint/MeshPaintAdapter.h"
+#include "Paint/BrushMath.h"
 #include "Paint/PaintHeightNormalMath.h"
 #include "Paint/PaintRoughnessSeed.h"
 #include "PaintTextureRestore.h"
@@ -529,22 +530,7 @@ float computeBrushWeight(float distance_px, float radius_px, float falloff) {
 // normalised (0 = brush centre, 1 = brush edge). The elliptical footprint
 // path uses this so the unit-circle metric stays exact regardless of axis
 // scaling.
-float computeBrushWeightNormalized(float dist_norm, float radius_px, float falloff) {
-    if (radius_px <= 0.0f) {
-        return 0.0f;
-    }
-    if (radius_px <= 1.0f) {
-        const float scale = radius_px / (radius_px + 0.75f);
-        return std::clamp(1.0f - dist_norm * scale, 0.0f, 1.0f);
-    }
-    const float normalized = std::clamp(dist_norm, 0.0f, 1.0f);
-    const float inner = std::clamp(1.0f - falloff, 0.0f, 1.0f);
-    if (normalized <= inner) {
-        return 1.0f;
-    }
-    const float t = std::clamp((normalized - inner) / std::max(0.001f, 1.0f - inner), 0.0f, 1.0f);
-    return 1.0f - (t * t * (3.0f - 2.0f * t));
-}
+using BrushMath::computeBrushWeightNormalized;
 
 // World-space lengths of ∂P/∂U and ∂P/∂V across the active UV set on `tri`.
 // Tells the caller "1 unit of U covers `out_world_per_u` world units, 1 unit
@@ -654,11 +640,7 @@ Vec2 uvFromBarycentric(const std::array<Vec2, 3>& tri_uvs, float w0, float w1, f
         tri_uvs[0].v * w0 + tri_uvs[1].v * w1 + tri_uvs[2].v * w2);
 }
 
-void blendPixelChannel(uint8_t& dst, uint8_t target, float alpha) {
-    const float current = static_cast<float>(dst);
-    const float blended = current + (static_cast<float>(target) - current) * std::clamp(alpha, 0.0f, 1.0f);
-    dst = static_cast<uint8_t>(std::clamp(blended, 0.0f, 255.0f));
-}
+using BrushMath::blendPixelChannel;
 
 void blendScalarPixel(CompactVec4& dst, uint8_t target, float alpha) {
     blendPixelChannel(dst.r, target, alpha);

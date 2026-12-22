@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Balsam Fir",
+  "botanicalName": "Abies balsamea",
+  "slug": "balsam_fir",
+  "family": "needle/smooth",
+  "shape": "needle",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 1,
+    "widths": [
+      0.9782526315789474,
+      1.0434736842105263,
+      0.71,
+      0.3921757894736842,
+      0.05478315789473684
+    ],
+    "arch": -0.03,
+    "forkStart": null,
+    "forkLift": 0.33,
+    "spire": true,
+    "tiers": 15,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.392,
+    "pairs": 15,
+    "rise": 0.14,
+    "tuft": 1,
+    "blunt": true,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.545,
+      "size": 0.024,
+      "width": 0.00103,
+      "aspect": 0.95,
+      "forks": 8,
+      "scale": 2.18
+    }
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#81796a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 0.9328571428571428,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.26,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 19,
+    "radius": 0.33,
+    "bend": 0.045,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.08,
+    "spread": 0.19,
+    "lift": 0.33,
+    "twist": 0.30015000000000003,
+    "branches": 47,
+    "forks": 9,
+    "density": 1.73,
+    "leafSize": 0.25,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "conifer:non_spruce_needle",
+    "crown:spire",
+    "crown:tiers=15"
+  ],
+  "firstBlocker": "conifer:non_spruce_needle",
+  "clusters": [
+    "conifer_non_spruce_needle",
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

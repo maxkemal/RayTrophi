@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cherimoya",
+  "family": "oval/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.294,
+    "form": "ovate",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      104.01,
+      133.11,
+      62.36,
+      147.25
+    ],
+    "minRgba": [
+      65,
+      89,
+      39,
+      0
+    ],
+    "maxRgba": [
+      179,
+      214,
+      107,
+      255
+    ],
+    "alphaCoverageGe050": 0.57744,
+    "samples": {
+      "topLeft": [
+        78,
+        107,
+        48,
+        0
+      ],
+      "center": [
+        94,
+        122,
+        57,
+        0
+      ],
+      "midRight": [
+        119,
+        150,
+        71,
+        0
+      ],
+      "bottomMid": [
+        136,
+        166,
+        81,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2c542daa168c74d0d57cf8bea2874623f36398224e516934f1f628820ccb8a52",
+  "leafNormalSha256": "17ee49c4bd34d56b85f834c7dc2bbee73049b1f1345b9d517c6c85b340047e55",
+  "leafOrmSha256": "1eb13784a1027b58c183ea278f7e08572f62c66f1bd7175eb9c140b23a944d75"
+}

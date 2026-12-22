@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "European Aspen",
+  "family": "round/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.51,
+    "form": "round",
+    "ribs": 7,
+    "teeth": 15,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      116.73,
+      139.8,
+      65.63,
+      141.25
+    ],
+    "minRgba": [
+      66,
+      90,
+      38,
+      0
+    ],
+    "maxRgba": [
+      228,
+      245,
+      126,
+      255
+    ],
+    "alphaCoverageGe050": 0.55393,
+    "samples": {
+      "topLeft": [
+        81,
+        108,
+        47,
+        0
+      ],
+      "center": [
+        104,
+        127,
+        59,
+        0
+      ],
+      "midRight": [
+        142,
+        166,
+        80,
+        0
+      ],
+      "bottomMid": [
+        162,
+        180,
+        90,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "45464385e1c37533e372f16da746f821efb12880b93d08e5ec5e49658ab18fe2",
+  "leafNormalSha256": "78929be06f723bd1ac290f6c0d69401731e8da7aee3375f24eee111cd4e53888",
+  "leafOrmSha256": "85d827368456e60374c90e3061781cc3be5dceebddf55569a213412546f56b48"
+}

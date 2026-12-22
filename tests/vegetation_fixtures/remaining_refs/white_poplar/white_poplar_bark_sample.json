@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "White Poplar",
+  "family": "maple/lenticel",
+  "seed": 1,
+  "barkType": "lenticel",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      185.45,
+      184.83,
+      168.47,
+      255
+    ],
+    "minRgba": [
+      51,
+      50,
+      26,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        209,
+        214,
+        203,
+        255
+      ],
+      "center": [
+        195,
+        192,
+        175,
+        255
+      ],
+      "midRight": [
+        169,
+        166,
+        150,
+        255
+      ],
+      "bottomMid": [
+        188,
+        188,
+        173,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      127.97,
+      248.84,
+      255
+    ],
+    "minRgba": [
+      10,
+      15,
+      168,
+      255
+    ],
+    "maxRgba": [
+      243,
+      244,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        146,
+        145,
+        253,
+        255
+      ],
+      "center": [
+        118,
+        128,
+        255,
+        255
+      ],
+      "midRight": [
+        123,
+        128,
+        255,
+        255
+      ],
+      "bottomMid": [
+        139,
+        188,
+        239,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      242.17,
+      161.68,
+      0,
+      133.51
+    ],
+    "minRgba": [
+      89,
+      90,
+      0,
+      34
+    ],
+    "maxRgba": [
+      255,
+      219,
+      0,
+      217
+    ],
+    "alphaCoverageGe050": 0.79336,
+    "samples": {
+      "topLeft": [
+        252,
+        171,
+        0,
+        137
+      ],
+      "center": [
+        254,
+        173,
+        0,
+        134
+      ],
+      "midRight": [
+        250,
+        160,
+        0,
+        131
+      ],
+      "bottomMid": [
+        245,
+        165,
+        0,
+        141
+      ]
+    }
+  },
+  "barkAlbedoSha256": "6b9b58c2d67f9616a77f2ccc2a33552c2e9bf3ff05f572b1f5b99e6993c3492d",
+  "barkNormalSha256": "85dc4d81389bc421454086d3a0f39ec2bf9d278759f12aada22a5f46ac263ca4",
+  "barkOrmSha256": "2ec68a49eafe8c18c4299300b4e8869e837406e090affb1ae50b401c3776e09c"
+}

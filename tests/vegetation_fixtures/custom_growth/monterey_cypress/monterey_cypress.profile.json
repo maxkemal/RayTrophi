@@ -1,0 +1,83 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Monterey Cypress",
+  "botanicalName": "Hesperocyparis macrocarpa",
+  "slug": "monterey_cypress",
+  "family": "needle/furrowed",
+  "shape": "needle",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.38,
+    "scales": true,
+    "rows": 8,
+    "rise": 0.28,
+    "blade": "Monterey Cypress",
+    "branchlet": {
+      "layout": "cypress",
+      "length": 0.486,
+      "size": 0.0055,
+      "width": 0.00122,
+      "aspect": 1.22,
+      "forks": 12,
+      "scale": 1.5187499999999998
+    },
+    "pairs": 14
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#827362",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.55,
+    "barkScale": 1,
+    "grooveScale": 1.19,
+    "grooveDepth": 1.22,
+    "scars": 0.39,
+    "lichen": 0.12,
+    "weathering": 0.77,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 13,
+    "radius": 0.62,
+    "bend": 0.65,
+    "lean": 0,
+    "flare": 0.89,
+    "start": 0.19,
+    "spread": 0.642,
+    "lift": 0.51,
+    "twist": 0.87,
+    "branches": 14,
+    "forks": 9,
+    "density": 1.53,
+    "leafSize": 0.32,
+    "droop": 0.04,
+    "irregularity": 0.78,
+    "needleLength": null
+  },
+  "blockers": [
+    "conifer:non_spruce_needle",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "conifer:non_spruce_needle",
+  "clusters": [
+    "conifer_non_spruce_needle",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Silk Floss Tree",
+  "botanicalName": "Ceiba speciosa",
+  "slug": "silk_floss_tree",
+  "family": "floss/smooth",
+  "shape": "floss",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "smooth",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.16,
+      "upper": 1.16,
+      "fork": 0.7,
+      "tip": 0.035
+    },
+    "blade": {
+      "petiole": 0.119,
+      "fingerWidth": 0.82,
+      "petiolule": 0.058
+    },
+    "defaults": {
+      "bark": "#748153",
+      "grooveScale": 0.94,
+      "grooveDepth": 0.88,
+      "lichen": 0.044,
+      "scars": 0.29,
+      "veins": 0.94,
+      "leafFold": 0.11,
+      "spots": 0.103
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.58,
+    "fingers": 5,
+    "petiole": 0.119,
+    "fingerWidth": 0.82,
+    "petiolule": 0.058,
+    "blade": "Silk Floss Tree"
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#748153",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.73,
+    "barkScale": 1,
+    "grooveScale": 0.94,
+    "grooveDepth": 0.88,
+    "scars": 0.29,
+    "lichen": 0.044,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 14,
+    "radius": 0.62,
+    "bend": 0.41,
+    "lean": 0,
+    "flare": 0.51,
+    "start": 0.4,
+    "spread": 0.57,
+    "lift": 0.53,
+    "twist": 0.54,
+    "branches": 16,
+    "forks": 8,
+    "density": 1.47,
+    "leafSize": 0.275,
+    "droop": 0.2,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:floss",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:floss",
+  "clusters": [
+    "leaf_shape:floss",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

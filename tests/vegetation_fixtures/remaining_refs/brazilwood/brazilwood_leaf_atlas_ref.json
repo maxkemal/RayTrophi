@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Brazilwood",
+  "family": "bloom/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.401,
+    "pairs": 5,
+    "pinnae": 7,
+    "terminal": false,
+    "divided": true,
+    "stagger": 0.21,
+    "compound": true,
+    "bloom": 0.26
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      131.07,
+      132,
+      60.9,
+      92.9
+    ],
+    "minRgba": [
+      23,
+      54,
+      31,
+      0
+    ],
+    "maxRgba": [
+      255,
+      251,
+      130,
+      255
+    ],
+    "alphaCoverageGe050": 0.3643,
+    "samples": {
+      "topLeft": [
+        28,
+        65,
+        36,
+        0
+      ],
+      "center": [
+        213,
+        175,
+        69,
+        0
+      ],
+      "midRight": [
+        217,
+        179,
+        70,
+        0
+      ],
+      "bottomMid": [
+        255,
+        218,
+        112,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0f3b307b7e907d253d28be64aba8899c67357da993fdd645cac7ba4bf03b0479",
+  "leafNormalSha256": "1c5dd9601f5d442a0bb5cecc0d80c16e2974e80514f214641b91dc1a745a7318",
+  "leafOrmSha256": "33ff7a4a22bbc403d33df6c0be9a2d2463ba9492f7aa4624add5ebdf0062d48f"
+}

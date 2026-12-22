@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ceiba trischistandra",
+  "family": "palmate/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.38,
+    "fingers": 5,
+    "fingerWidth": 0.898,
+    "petiolule": 0.13,
+    "obovate": true,
+    "tooth": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      109.54,
+      120.45,
+      51.47,
+      76.29
+    ],
+    "minRgba": [
+      67,
+      77,
+      35,
+      0
+    ],
+    "maxRgba": [
+      193,
+      206,
+      81,
+      255
+    ],
+    "alphaCoverageGe050": 0.29918,
+    "samples": {
+      "topLeft": [
+        83,
+        94,
+        43,
+        0
+      ],
+      "center": [
+        99,
+        110,
+        47,
+        0
+      ],
+      "midRight": [
+        98,
+        109,
+        47,
+        0
+      ],
+      "bottomMid": [
+        142,
+        153,
+        62,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7df7937de4906c83a781c7aae7c5f12e6bafd7d2c94aa52f1445b8900fccca49",
+  "leafNormalSha256": "5d2f88c57b04a47d32c941a5cbd255d15870dfa255720d51bef33cdfb3b0176b",
+  "leafOrmSha256": "0e12089c49c589d03bdc780492f6b064da2bb6b29de1630c26fe5aae7fe939a4"
+}

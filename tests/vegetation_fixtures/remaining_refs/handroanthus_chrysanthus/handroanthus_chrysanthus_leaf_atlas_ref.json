@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Handroanthus chrysanthus",
+  "family": "bloom/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.503,
+    "fingers": 5,
+    "fingerWidth": 0.929,
+    "petiolule": 0.13,
+    "serrated": true,
+    "tooth": 0.058,
+    "bloom": 0.92
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      159.76,
+      148.49,
+      50.75,
+      85.29
+    ],
+    "minRgba": [
+      67,
+      77,
+      20,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      101,
+      255
+    ],
+    "alphaCoverageGe050": 0.33447,
+    "samples": {
+      "topLeft": [
+        80,
+        92,
+        42,
+        0
+      ],
+      "center": [
+        213,
+        179,
+        43,
+        0
+      ],
+      "midRight": [
+        217,
+        182,
+        44,
+        0
+      ],
+      "bottomMid": [
+        255,
+        222,
+        87,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "a5b72ce4c76c5ab3fcabe90747deec5af57e7dab92d9a8eb646495559c73168f",
+  "leafNormalSha256": "e1a2202353e56f869fff15fcd06889b4e4c7e0fc2075b0d490a948bf333079d6",
+  "leafOrmSha256": "070ed073fe9e2d4cddfa1196a5709b34f8a4c339996ca4227a40ed9f327a82f4"
+}

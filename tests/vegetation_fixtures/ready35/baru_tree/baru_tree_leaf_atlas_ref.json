@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Baru Tree",
+  "family": "compound/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.324,
+    "pairs": 5,
+    "pinnae": 0,
+    "terminal": false,
+    "slender": 0.349,
+    "stagger": 0.26
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      74.67,
+      103.29,
+      48.36,
+      89.16
+    ],
+    "minRgba": [
+      33,
+      57,
+      28,
+      0
+    ],
+    "maxRgba": [
+      156,
+      190,
+      85,
+      255
+    ],
+    "alphaCoverageGe050": 0.34964,
+    "samples": {
+      "topLeft": [
+        44,
+        72,
+        35,
+        0
+      ],
+      "center": [
+        65,
+        92,
+        43,
+        0
+      ],
+      "midRight": [
+        63,
+        91,
+        43,
+        0
+      ],
+      "bottomMid": [
+        113,
+        143,
+        65,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "1d655b1daf8b9c60a2978c8f40784152a9cd9d9b3d40f495ede040f12f75302b",
+  "leafNormalSha256": "fe039b51292f003066f9bcc2f72ab7a24d90d0f9661dc4e4ff6f90d4aaa1f420",
+  "leafOrmSha256": "2e92a7dc6eb2467d7bba7dfcbdd7ec3c4c86d5da23815d8148954c1bc41bb711"
+}

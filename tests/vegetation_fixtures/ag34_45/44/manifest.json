@@ -1,0 +1,128 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 44 (remaining trees re-classified against 195-tree baseline)",
+  "totalTrees": 445,
+  "readyWithCurrent195Cpp": 41,
+  "blockedCount": 404,
+  "withExistingFixture": 445,
+  "newlyUnlockableByFamily": [
+    {
+      "family": "oval/block",
+      "count": 8
+    },
+    {
+      "family": "oval/lenticel",
+      "count": 7
+    },
+    {
+      "family": "oval/fine",
+      "count": 6
+    },
+    {
+      "family": "oval/mottled",
+      "count": 5
+    },
+    {
+      "family": "pine/block",
+      "count": 3
+    },
+    {
+      "family": "oak/cork",
+      "count": 2
+    },
+    {
+      "family": "lance/furrowed",
+      "count": 2
+    },
+    {
+      "family": "oak/plate",
+      "count": 2
+    },
+    {
+      "family": "oval/diamond",
+      "count": 1
+    },
+    {
+      "family": "compound/shaggy",
+      "count": 1
+    },
+    {
+      "family": "lance/fine",
+      "count": 1
+    },
+    {
+      "family": "compound/smooth",
+      "count": 1
+    },
+    {
+      "family": "lance/plate",
+      "count": 1
+    },
+    {
+      "family": "compound/reticulate",
+      "count": 1
+    }
+  ],
+  "topFirstBlockers": [
+    {
+      "blocker": "shape:bloom",
+      "count": 45
+    },
+    {
+      "blocker": "conifer:non_spruce_needle",
+      "count": 37
+    },
+    {
+      "blocker": "shape:maple",
+      "count": 33
+    },
+    {
+      "blocker": "grow:species_custom",
+      "count": 32
+    },
+    {
+      "blocker": "shape:frond",
+      "count": 32
+    },
+    {
+      "blocker": "arrangement:opposite",
+      "count": 27
+    },
+    {
+      "blocker": "organ:flower",
+      "count": 22
+    },
+    {
+      "blocker": "shape:palmate",
+      "count": 18
+    },
+    {
+      "blocker": "compound:bipinnate",
+      "count": 16
+    },
+    {
+      "blocker": "crown:spire",
+      "count": 16
+    },
+    {
+      "blocker": "shape:scale",
+      "count": 14
+    },
+    {
+      "blocker": "shape:citrus",
+      "count": 10
+    },
+    {
+      "blocker": "shape:round",
+      "count": 9
+    },
+    {
+      "blocker": "shape:raceme",
+      "count": 9
+    },
+    {
+      "blocker": "shape:pleated",
+      "count": 8
+    }
+  ]
+}

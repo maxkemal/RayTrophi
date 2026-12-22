@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Narrow-leaved Paperbark",
+  "botanicalName": "Melaleuca alternifolia",
+  "slug": "narrow_leaved_paperbark",
+  "family": "lance/scroll",
+  "shape": "lance",
+  "barkType": "scroll",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.98,
+    "widths": [
+      0.6995857142857144,
+      0.9031842857142857,
+      1,
+      0.7791042857142858,
+      0.24940285714285715
+    ],
+    "arch": 0.049,
+    "forkStart": null,
+    "forkLift": 1.05,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.052,
+    "form": "strap",
+    "ribs": 3,
+    "teeth": 0,
+    "bend": 0.067
+  },
+  "bark": {
+    "barkType": "scroll",
+    "bark": "#cbbda0",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 0.7423809523809524,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.23,
+    "lichen": 0.26,
+    "weathering": 0.41,
+    "roughness": 0.76
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7,
+    "radius": 0.17,
+    "bend": 0.13,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.19,
+    "spread": 0.35,
+    "lift": 0.85,
+    "twist": 0.35710000000000003,
+    "branches": 22,
+    "forks": 8,
+    "density": 1.72,
+    "leafSize": 0.279,
+    "droop": 0.36,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:scroll"
+  ],
+  "firstBlocker": "bark:scroll",
+  "clusters": [
+    "bark_type:scroll"
+  ],
+  "ready": false
+}

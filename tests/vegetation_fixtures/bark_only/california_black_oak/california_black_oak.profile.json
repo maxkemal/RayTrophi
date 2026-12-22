@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "California Black Oak",
+  "botanicalName": "Quercus kelloggii",
+  "slug": "california_black_oak",
+  "family": "oak/cork",
+  "shape": "oak",
+  "barkType": "cork",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.85,
+    "widths": [
+      0.96396,
+      1.03292,
+      0.79,
+      0.6621999999999999,
+      0.30328000000000005
+    ],
+    "arch": 0.07,
+    "forkStart": null,
+    "forkLift": 0.75,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.387,
+    "lobes": 5,
+    "depth": 0.66,
+    "pointed": true,
+    "ribs": 5,
+    "deepSinus": true,
+    "sweep": 0.142,
+    "petiole": 0.168
+  },
+  "bark": {
+    "barkType": "cork",
+    "bark": "#4c433b",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.81,
+    "barkScale": 1.3376190476190477,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.45,
+    "lichen": 0.26,
+    "weathering": 0.58,
+    "roughness": 0.97
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 20,
+    "radius": 0.67,
+    "bend": 0.59,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.26,
+    "spread": 0.54,
+    "lift": 0.46,
+    "twist": 0.6653,
+    "branches": 16,
+    "forks": 7,
+    "density": 0.97,
+    "leafSize": 0.23,
+    "droop": 0.42,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:cork"
+  ],
+  "firstBlocker": "bark:cork",
+  "clusters": [
+    "bark_type:cork"
+  ],
+  "ready": false
+}

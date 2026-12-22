@@ -1,0 +1,372 @@
+[
+  {
+    "modelId": "au_crown_1",
+    "spec": {
+      "arms": 3,
+      "height": 0.825,
+      "reach": 0.42,
+      "drop": 0.21,
+      "bend": 0.39,
+      "basal": false,
+      "fill": false
+    },
+    "count": 11,
+    "sampleSpecies": "Jarrah",
+    "species": [
+      "Jarrah",
+      "Tasmanian Blue Gum",
+      "Red Stringybark",
+      "Manna Gum",
+      "Tallowwood",
+      "Grey Ironbark",
+      "Forest Red Gum",
+      "Sugar Gum",
+      "Mountain Gum",
+      "Red Tingle",
+      "Silky Oak"
+    ]
+  },
+  {
+    "modelId": "au_crown_2",
+    "spec": {
+      "arms": 4,
+      "height": 0.78,
+      "reach": 0.49,
+      "drop": 0.23,
+      "bend": 0.8,
+      "basal": false,
+      "fill": false
+    },
+    "count": 14,
+    "sampleSpecies": "Yellow Box",
+    "species": [
+      "Yellow Box",
+      "Mugga Ironbark",
+      "Messmate",
+      "Broad-leaved Ironbark",
+      "Candlebark",
+      "Swamp Gum",
+      "White Box",
+      "Grey Box",
+      "Narrow-leaved Peppermint",
+      "Broad-leaved Peppermint",
+      "Red Bloodwood",
+      "Blakely’s Red Gum",
+      "Desert Oak",
+      "Sheoak"
+    ]
+  },
+  {
+    "modelId": "au_crown_3",
+    "spec": {
+      "arms": 3,
+      "height": 0.865,
+      "reach": 0.38,
+      "drop": 0.175,
+      "bend": 0.24,
+      "basal": false,
+      "fill": false
+    },
+    "count": 11,
+    "sampleSpecies": "Mountain Ash Eucalypt",
+    "species": [
+      "Mountain Ash Eucalypt",
+      "Spotted Gum",
+      "Alpine Ash",
+      "Karri",
+      "Blackbutt",
+      "Sydney Blue Gum",
+      "Mountain Grey Gum",
+      "Rose Gum",
+      "Lemon-scented Gum",
+      "Queensland Kauri",
+      "Yellow Tingle"
+    ]
+  },
+  {
+    "modelId": "au_crown_4",
+    "spec": {
+      "arms": 3,
+      "height": 0.82,
+      "reach": 0.32,
+      "drop": 0.13,
+      "bend": 0.48,
+      "basal": false,
+      "fill": true
+    },
+    "count": 1,
+    "sampleSpecies": "Broad-leaved Paperbark",
+    "species": [
+      "Broad-leaved Paperbark"
+    ]
+  },
+  {
+    "modelId": "au_crown_5",
+    "spec": {
+      "arms": 3,
+      "height": 0.79,
+      "reach": 0.51,
+      "drop": 0.21,
+      "bend": 0.66,
+      "basal": false,
+      "fill": false
+    },
+    "count": 1,
+    "sampleSpecies": "Ghost Gum",
+    "species": [
+      "Ghost Gum"
+    ]
+  },
+  {
+    "modelId": "au_crown_6",
+    "spec": {
+      "arms": 7,
+      "height": 0.69,
+      "reach": 0.72,
+      "drop": 0.25,
+      "bend": 0.66,
+      "basal": true,
+      "fill": false
+    },
+    "count": 1,
+    "sampleSpecies": "Red Mallee",
+    "species": [
+      "Red Mallee"
+    ]
+  },
+  {
+    "modelId": "au_crown_7",
+    "spec": {
+      "arms": 4,
+      "height": 0.72,
+      "reach": 0.5,
+      "drop": 0.24,
+      "bend": 1.19,
+      "basal": false,
+      "fill": false
+    },
+    "count": 5,
+    "sampleSpecies": "Scribbly Gum",
+    "species": [
+      "Scribbly Gum",
+      "Black Box",
+      "Brown Stringybark",
+      "Sydney Red Gum",
+      "Wandoo"
+    ]
+  },
+  {
+    "modelId": "au_crown_8",
+    "spec": {
+      "arms": 4,
+      "height": 0.72,
+      "reach": 0.47,
+      "drop": 0.21,
+      "bend": 1.14,
+      "basal": false,
+      "fill": true
+    },
+    "count": 1,
+    "sampleSpecies": "Old Man Banksia",
+    "species": [
+      "Old Man Banksia"
+    ]
+  },
+  {
+    "modelId": "au_crown_9",
+    "spec": {
+      "arms": 4,
+      "height": 0.8,
+      "reach": 0.52,
+      "drop": 0.13,
+      "bend": 0.61,
+      "basal": false,
+      "fill": false
+    },
+    "count": 1,
+    "sampleSpecies": "Salmon Gum",
+    "species": [
+      "Salmon Gum"
+    ]
+  },
+  {
+    "modelId": "au_crown_10",
+    "spec": {
+      "arms": 5,
+      "height": 0.73,
+      "reach": 0.55,
+      "drop": 0.21,
+      "bend": 1,
+      "basal": false,
+      "fill": false
+    },
+    "count": 3,
+    "sampleSpecies": "Marri",
+    "species": [
+      "Marri",
+      "Yellow Gum",
+      "Rough-barked Apple"
+    ]
+  },
+  {
+    "modelId": "au_crown_11",
+    "spec": {
+      "arms": 5,
+      "height": 0.71,
+      "reach": 0.42,
+      "drop": 0.18,
+      "bend": 0.68,
+      "basal": true,
+      "fill": true
+    },
+    "count": 3,
+    "sampleSpecies": "Swamp Paperbark",
+    "species": [
+      "Swamp Paperbark",
+      "Narrow-leaved Paperbark",
+      "Dwarf Apple"
+    ]
+  },
+  {
+    "modelId": "au_crown_12",
+    "spec": {
+      "arms": 5,
+      "height": 0.78,
+      "reach": 0.64,
+      "drop": 0.28,
+      "bend": 0.94,
+      "basal": false,
+      "fill": false
+    },
+    "count": 1,
+    "sampleSpecies": "River Red Gum",
+    "species": [
+      "River Red Gum"
+    ]
+  },
+  {
+    "modelId": "au_crown_13",
+    "spec": {
+      "arms": 6,
+      "height": 0.71,
+      "reach": 0.55,
+      "drop": 0.33,
+      "bend": 0.69,
+      "basal": false,
+      "fill": true
+    },
+    "count": 1,
+    "sampleSpecies": "Moreton Bay Fig",
+    "species": [
+      "Moreton Bay Fig"
+    ]
+  },
+  {
+    "modelId": "au_crown_14",
+    "spec": {
+      "arms": 5,
+      "height": 0.74,
+      "reach": 0.43,
+      "drop": 0.22,
+      "bend": 0.55,
+      "basal": false,
+      "fill": true
+    },
+    "count": 7,
+    "sampleSpecies": "Golden Wattle",
+    "species": [
+      "Golden Wattle",
+      "Coast Banksia",
+      "Illawarra Flame Tree",
+      "Lilly Pilly",
+      "Silver Wattle",
+      "Coral Gum",
+      "Firewood Banksia"
+    ]
+  },
+  {
+    "modelId": "au_crown_15",
+    "spec": {
+      "arms": 3,
+      "height": 0.69,
+      "reach": 0.46,
+      "drop": 0.14,
+      "bend": 1.26,
+      "basal": true,
+      "fill": false
+    },
+    "count": 1,
+    "sampleSpecies": "Snow Gum",
+    "species": [
+      "Snow Gum"
+    ]
+  },
+  {
+    "modelId": "au_crown_16",
+    "spec": {
+      "arms": 4,
+      "height": 0.7,
+      "reach": 0.41,
+      "drop": 0.15,
+      "bend": 0.54,
+      "basal": false,
+      "fill": true
+    },
+    "count": 1,
+    "sampleSpecies": "Mulga",
+    "species": [
+      "Mulga"
+    ]
+  },
+  {
+    "modelId": "au_crown_17",
+    "spec": {
+      "arms": 4,
+      "height": 0.61,
+      "reach": 0.48,
+      "drop": 0.1,
+      "bend": 0.94,
+      "basal": false,
+      "fill": false
+    },
+    "count": 1,
+    "sampleSpecies": "Australian Boab",
+    "species": [
+      "Australian Boab"
+    ]
+  },
+  {
+    "modelId": "au_crown_18",
+    "spec": {
+      "arms": 5,
+      "height": 0.78,
+      "reach": 0.41,
+      "drop": 0.35,
+      "bend": 0.76,
+      "basal": false,
+      "fill": true
+    },
+    "count": 1,
+    "sampleSpecies": "Red Flowering Gum",
+    "species": [
+      "Red Flowering Gum"
+    ]
+  },
+  {
+    "modelId": "au_crown_19",
+    "spec": {
+      "arms": 4,
+      "height": 0.64,
+      "reach": 0.51,
+      "drop": 0.18,
+      "bend": 1.4,
+      "basal": true,
+      "fill": true
+    },
+    "count": 1,
+    "sampleSpecies": "Coastal Tea Tree",
+    "species": [
+      "Coastal Tea Tree"
+    ]
+  }
+]

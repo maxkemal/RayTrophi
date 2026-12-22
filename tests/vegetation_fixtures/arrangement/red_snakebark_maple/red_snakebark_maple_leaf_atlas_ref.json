@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Red Snakebark Maple",
+  "family": "maple/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.456,
+    "lobes": 3,
+    "depth": 0.36,
+    "tooth": 0.023
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      108.39,
+      135.51,
+      63.62,
+      93.06
+    ],
+    "minRgba": [
+      56,
+      79,
+      37,
+      0
+    ],
+    "maxRgba": [
+      216,
+      249,
+      117,
+      255
+    ],
+    "alphaCoverageGe050": 0.36496,
+    "samples": {
+      "topLeft": [
+        74,
+        102,
+        48,
+        0
+      ],
+      "center": [
+        101,
+        128,
+        60,
+        0
+      ],
+      "midRight": [
+        109,
+        136,
+        64,
+        0
+      ],
+      "bottomMid": [
+        154,
+        182,
+        85,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "189d1a76606a57ddaccc86407af0e49c4e3845f3ad854e4f4a8939fdff2b5a4e",
+  "leafNormalSha256": "3db6830112217d6ae9c19a7900caa2b546ff0c9b1523c87b0ae0f29453eb20fe",
+  "leafOrmSha256": "725f5fa04310098e5fe14e479515632cd0459d3ac7feffefb53acae25192753d"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Solitary Açaí Palm",
+  "family": "frond/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      138.53,
+      138.36,
+      127.19,
+      255
+    ],
+    "minRgba": [
+      25,
+      23,
+      21,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        178,
+        187,
+        181,
+        255
+      ],
+      "center": [
+        157,
+        156,
+        144,
+        255
+      ],
+      "midRight": [
+        127,
+        125,
+        114,
+        255
+      ],
+      "bottomMid": [
+        142,
+        144,
+        136,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      123.5,
+      247.94,
+      255
+    ],
+    "minRgba": [
+      22,
+      21,
+      164,
+      255
+    ],
+    "maxRgba": [
+      229,
+      247,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        134,
+        236,
+        194,
+        255
+      ],
+      "center": [
+        130,
+        92,
+        250,
+        255
+      ],
+      "midRight": [
+        123,
+        119,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        233,
+        199,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      235.44,
+      188.63,
+      0,
+      123.76
+    ],
+    "minRgba": [
+      76,
+      119,
+      0,
+      31
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      213
+    ],
+    "alphaCoverageGe050": 0.53651,
+    "samples": {
+      "topLeft": [
+        252,
+        195,
+        0,
+        151
+      ],
+      "center": [
+        254,
+        198,
+        0,
+        137
+      ],
+      "midRight": [
+        251,
+        186,
+        0,
+        125
+      ],
+      "bottomMid": [
+        250,
+        189,
+        0,
+        140
+      ]
+    }
+  },
+  "barkAlbedoSha256": "50d3f0fcdc5c55d5ae7b06aaef84e4d0e33343c05085ad8dde14dc63aea464b1",
+  "barkNormalSha256": "72ea1035a8c529138cc2c8c952b83608666d85c2a621b352f48687f2480177e2",
+  "barkOrmSha256": "dfc424b0744d1b8f6e8b41f7f1c1e29828b6d5c425b99161af8ffb5dec284343"
+}

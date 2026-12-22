@@ -308,6 +308,10 @@ uint32_t requiredCapabilities(const std::string& method) {
     // export, and a scene-write agent could export without a file capability.
     // autosave_set persists a preference that decides when the app writes
     // the recovery file, so it is gated like the write itself.
+    // Text models: build and patch place an object and can write a picture of it.
+    if (method == "model.build" || method == "model.patch" || method == "model.add" || method == "model.set") return SceneWrite | FilesWrite;
+    if (method == "model.view" || method == "model.save") return Read | FilesWrite;
+    if (method == "model.inspect" || method == "model.help" || method == "model.library") return Read;
     // Plant generator: build writes library files and may place the result in the scene.
     if (method == "vegetation.build") return SceneWrite | FilesWrite;
     if (method == "vegetation.repair") return SceneWrite | FilesRead | FilesWrite;
@@ -315,6 +319,7 @@ uint32_t requiredCapabilities(const std::string& method) {
     if (method == "vegetation.scene_apply") return SceneWrite;
     if (method == "vegetation.scatter") return SceneWrite;
     if (method == "vegetation.draft") return SceneWrite;
+    if (method == "vegetation.catalog_preferences") return FilesRead | FilesWrite;
     if (method == "vegetation.presets") return FilesRead;
     if (method == "vegetation.load_preset") return SceneWrite | FilesRead;
     if (method == "vegetation.save_preset") return SceneWrite | FilesWrite;
@@ -394,7 +399,8 @@ uint32_t requiredCapabilities(const std::string& method) {
     // Runtime physics queries against the live Jolt world; the writers (add/remove_constraint,
     // set_constraint_motor, apply_impulse, set_velocity) stay in the physics. namespace class.
     // list_constraints is Read through the ".list" heuristic; the two below need naming.
-    if (method == "physics.raycast" || method == "physics.overlap_sphere") return Read;
+    if (method == "physics.raycast" || method == "physics.overlap_sphere" ||
+        method == "physics.get_fluid_coupling") return Read;
     if (method == "physics.collider.proxy_set.list" ||
         method == "physics.collider.proxy_set.get" ||
         method == "physics.collider.proxy_set.sample" ||
@@ -523,7 +529,7 @@ uint32_t requiredCapabilities(const std::string& method) {
     if (method == "mesh.extrude" || method == "mesh.inset" || method == "mesh.bevel" ||
         method == "mesh.loop_cut" || method == "mesh.dissolve_edges" ||
         method == "mesh.dissolve_vertices" || method == "mesh.merge_vertices" ||
-        method == "mesh.weld_vertices") return SceneWrite;
+        method == "mesh.weld_vertices" || method == "mesh.boolean") return SceneWrite;
     if (method == "rig.preview_bind" || method == "rig.preview_fit" ||
         method == "rig.preflight" || method == "rig.weight_stats" ||
         method == "rig.suggest_joint_profile" ||
@@ -614,6 +620,7 @@ uint32_t requiredCapabilities(const std::string& method) {
     // a GPU copy (no scene state), like scatter.wind_probe.
     if (method == "water.query" || method == "water.query_batch" || method == "water.cascade_info" ||
         method == "water.shore_status" || method == "water.wave_probe" ||
+        method == "water.dynamic_status" || method == "water.river_flow" ||
         method == "water.rt_status")
         return Read;
     const bool read_method = method == "version" || method == "project.path" ||

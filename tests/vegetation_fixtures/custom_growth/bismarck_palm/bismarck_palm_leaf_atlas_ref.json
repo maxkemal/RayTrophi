@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bismarck Palm",
+  "family": "pleated/ringed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.76,
+    "fingers": 33,
+    "split": 0.36,
+    "blade": "Bismarck Palm"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      149.25,
+      171.94,
+      168.36,
+      86.9
+    ],
+    "minRgba": [
+      77,
+      99,
+      99,
+      0
+    ],
+    "maxRgba": [
+      220,
+      245,
+      237,
+      255
+    ],
+    "alphaCoverageGe050": 0.34077,
+    "samples": {
+      "topLeft": [
+        103,
+        127,
+        126,
+        0
+      ],
+      "center": [
+        153,
+        174,
+        170,
+        0
+      ],
+      "midRight": [
+        120,
+        143,
+        141,
+        0
+      ],
+      "bottomMid": [
+        196,
+        218,
+        211,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "dceea52b3447d37acb38d2560fd39e33e404587c66172cf3ced99ae57da60b23",
+  "leafNormalSha256": "ddc76af04cef15007bea68394b9d8cb00a9c9cd8e33213ce4429391c1c17aee0",
+  "leafOrmSha256": "65ea0c2e58de8b13d27e4a1958ea56d5a25f7161a029536f42c4405d86ea2997"
+}

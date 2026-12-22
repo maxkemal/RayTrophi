@@ -1,0 +1,21 @@
+# title: Street Lamp
+# about: Classic lamp post with a glass lantern
+# tags: sokak lambasi, direk, lantern, fener
+model street_lamp m
+let h=3.6  #: Height | 0.1..100
+let d=h*0.026  #: Post thickness | h*0.01..h*0.05
+let base=d*3.2  #: Base diameter | d*1.6..h*0.25
+let head=h*0.1  #: Lantern width | h*0.05..h*0.2
+let lh=head*1.3
+let y=h-lh-head*0.75
+base = revolve 0,0 base/2,0 base/2,h*0.02 base*0.42,h*0.028 base*0.36,h*0.09 ~base*0.3,h*0.13 d*0.62,h*0.16 d*0.5,h*0.18 0,h*0.18
+post = cyl d=d d2=d*0.7 h=y-h*0.1 at=0,(y-h*0.1)/2+h*0.1,0
+collar = torus d=d*1.0 t=d*0.45 at=0,h*0.18,0
+upper = torus d=d*0.8 t=d*0.4 at=0,y*0.93,0
+cup = cyl d=head*0.4 d2=head*0.92 h=head*0.25 sides=6 at=0,y+head*0.1,0
+glass = cyl d=head*0.8 d2=head*1.08 h=lh sides=6 at=0,y+head*0.2+lh/2,0
+rib = pipe head*0.4,y+head*0.18,0 head*0.54,y+head*0.22+lh,0 d=head*0.07 ring=6
+roof = cyl d=head*1.35 d2=head*0.25 h=head*0.42 sides=6 at=0,y+head*0.4+lh,0
+finial = sphere d=head*0.2 at=0,h-head*0.1,0
+mat glass color=1,.93,.75 rough=.1 glass=.6
+mat * color=.08,.08,.09 rough=.45 metal=1

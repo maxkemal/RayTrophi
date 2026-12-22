@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Qualea parviflora",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.231,
+    "form": "oblong",
+    "ribs": 11,
+    "teeth": 0,
+    "bend": 0.047,
+    "bloom": 0.197
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      117,
+      105.47,
+      106.84,
+      129.07
+    ],
+    "minRgba": [
+      51,
+      69,
+      28,
+      0
+    ],
+    "maxRgba": [
+      224,
+      173,
+      237,
+      255
+    ],
+    "alphaCoverageGe050": 0.50614,
+    "samples": {
+      "topLeft": [
+        60,
+        81,
+        33,
+        0
+      ],
+      "center": [
+        151,
+        107,
+        162,
+        0
+      ],
+      "midRight": [
+        156,
+        111,
+        167,
+        0
+      ],
+      "bottomMid": [
+        194,
+        150,
+        205,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "3263ec82074e204d1c03e41cb886286ac51c5b3aef0ed70baa32b4be1b6e4b41",
+  "leafNormalSha256": "e86f2290b29d19f50c8c34c95d74121ceb886d8a638f9f73af7fc4391fad147e",
+  "leafOrmSha256": "a0b3bf9c32c916957ee4ac722062ba293eea42bddc652fbf94f2d703dfcf5c71"
+}

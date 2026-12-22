@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tasmanian Blue Gum",
+  "family": "lance/ribbon",
+  "seed": 1,
+  "barkType": "ribbon",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      152.16,
+      129.02,
+      105.97,
+      255
+    ],
+    "minRgba": [
+      18,
+      13,
+      9,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      254,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        149,
+        126,
+        106,
+        255
+      ],
+      "center": [
+        193,
+        160,
+        132,
+        255
+      ],
+      "midRight": [
+        131,
+        104,
+        82,
+        255
+      ],
+      "bottomMid": [
+        129,
+        105,
+        84,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128.03,
+      246.05,
+      255
+    ],
+    "minRgba": [
+      11,
+      13,
+      165,
+      255
+    ],
+    "maxRgba": [
+      245,
+      245,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        145,
+        140,
+        253,
+        255
+      ],
+      "center": [
+        111,
+        107,
+        252,
+        255
+      ],
+      "midRight": [
+        126,
+        119,
+        255,
+        255
+      ],
+      "bottomMid": [
+        156,
+        129,
+        252,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      239.3,
+      172.85,
+      0,
+      145.83
+    ],
+    "minRgba": [
+      87,
+      94,
+      0,
+      36
+    ],
+    "maxRgba": [
+      255,
+      248,
+      0,
+      243
+    ],
+    "alphaCoverageGe050": 0.8423,
+    "samples": {
+      "topLeft": [
+        250,
+        178,
+        0,
+        146
+      ],
+      "center": [
+        254,
+        189,
+        0,
+        159
+      ],
+      "midRight": [
+        251,
+        167,
+        0,
+        129
+      ],
+      "bottomMid": [
+        224,
+        169,
+        0,
+        128
+      ]
+    }
+  },
+  "barkAlbedoSha256": "92bf8bf6d221417a693ccc371677ab2c1a22815018ad892500fcff86b53a1d55",
+  "barkNormalSha256": "9ce167f6839c546205c94bde6980c3d1ac51d373bcd269f5e68b8325f023f5d2",
+  "barkOrmSha256": "257be4e78ff497b40fd9aae54669803f88d49d017a9f843469f6169c1f62ad79"
+}

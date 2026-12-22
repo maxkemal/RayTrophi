@@ -1,0 +1,97 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Lancewood",
+  "family": "lance/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.1257672,
+    "form": "strap",
+    "ribs": 14,
+    "teeth": 14,
+    "bend": 0,
+    "juvenile": true,
+    "petiole": 0.065,
+    "blade": "Lancewood",
+    "youth": 0.14
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      95.5,
+      102.26,
+      57.63,
+      149.42
+    ],
+    "minRgba": [
+      46,
+      56,
+      34,
+      0
+    ],
+    "maxRgba": [
+      204,
+      198,
+      105,
+      255
+    ],
+    "alphaCoverageGe050": 0.58595,
+    "samples": {
+      "topLeft": [
+        66,
+        77,
+        45,
+        0
+      ],
+      "center": [
+        94,
+        101,
+        57,
+        0
+      ],
+      "midRight": [
+        131,
+        135,
+        74,
+        0
+      ],
+      "bottomMid": [
+        151,
+        150,
+        81,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "f5c057e233646ef1bf28619c9d2812e7230710315c54612925213522a64a7d0d",
+  "leafNormalSha256": "ff29b5adda657ecf9d4d11d907ef6f2078c20a3e5573cda110f621a0b6c5d766",
+  "leafOrmSha256": "96f3e253ad18ab698b41cd4492e2213d125322a4b6fdf46377c64abf4cd8cf68"
+}

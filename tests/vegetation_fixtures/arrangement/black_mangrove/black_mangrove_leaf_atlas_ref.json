@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Black Mangrove",
+  "family": "lance/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.169,
+    "form": "lance",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0.111
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      105.9,
+      113.37,
+      57.68,
+      127.73
+    ],
+    "minRgba": [
+      64,
+      71,
+      37,
+      0
+    ],
+    "maxRgba": [
+      192,
+      203,
+      101,
+      255
+    ],
+    "alphaCoverageGe050": 0.50089,
+    "samples": {
+      "topLeft": [
+        79,
+        87,
+        45,
+        0
+      ],
+      "center": [
+        96,
+        104,
+        53,
+        0
+      ],
+      "midRight": [
+        118,
+        126,
+        64,
+        0
+      ],
+      "bottomMid": [
+        139,
+        147,
+        74,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c9e9b3506dfd60098b40ebc6c0439bf33bee13a82949f5ca55024f76ca336b94",
+  "leafNormalSha256": "f1bc176ba068cf705a1ba7edd07233837cebf8953fa96c6077ca1c9d79ad4a2b",
+  "leafOrmSha256": "648ad06a0f6ab6f9e91271ce025a7495f875e4adb81264a5b32d797eec97ae53"
+}

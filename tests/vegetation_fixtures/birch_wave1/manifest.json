@@ -1,0 +1,818 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 19 (birch_wave1)",
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "upstreamRefs": {
+    "growFlags": "ptt/src/grow.js:689,721-725 (mountainBirch, silverBirch, paperBirch, riverBirch, himalayan, birch)",
+    "growMultiStem": "ptt/src/grow.js:984,1013-1036 (birch/mountainBirch share root collar, 2 extra leaders -> 3 stems total)",
+    "growCrownProfile": "ptt/src/grow.js:2121,2127-2128,2165 (silverBirch vs birch vs riverBirch 0.76x profile)",
+    "growRiseAndLean": "ptt/src/grow.js:2216-2217,2232-2233,2251 (silverBirch arch=0.13+0.16*(1-u)*droop)",
+    "growForkAndShoot": "ptt/src/grow.js:2356-2361,2486-2495,2523-2526 (silverBirch 8-seg weeping shoot vs birch 3-seg)",
+    "barkPriority": "ptt/src/bark-patterns.js:60-64,180,328-367 (no generic case paper; only nativeBark species dispatch)",
+    "foliageDefaults": "ptt/src/foliage.js:97,147,157,175-177,317-321",
+    "forkStartBeginTable": "ptt/src/grow.js:2305-2325 (0.17 default for birches)"
+  },
+  "species": [
+    {
+      "species": "Silver Birch",
+      "botanicalName": "Betula pendula",
+      "slug": "silver_birch",
+      "family": "oval/paper",
+      "nonAscii": [],
+      "growPath": "silverBirch (single trunk, weeping 8-seg shoots)",
+      "nativeBarkEntry": "paper",
+      "barkDispatchesSpeciesCase": true,
+      "droop": 0.52,
+      "deviations": [
+        "silverBirch path: custom profile/rise/arch/forkDir.y, 0.68x shoot step, weeping 8-seg shoot (curve=0.21)"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 15175,
+          "barkVertices": 63605,
+          "barkTriangles": 93244,
+          "leafVertices": 91050,
+          "leafTriangles": 60700,
+          "totalTriangles": 153944,
+          "barkBounds": {
+            "min": [
+              -3.2831623554229736,
+              0,
+              -3.016209125518799
+            ],
+            "max": [
+              3.386392116546631,
+              14.107373237609863,
+              3.540653705596924
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.474923610687256,
+              3.7318217754364014,
+              -3.1952385902404785
+            ],
+            "max": [
+              3.6263039112091064,
+              14.189990043640137,
+              3.8046066761016846
+            ]
+          }
+        },
+        "7": {
+          "leaves": 15261,
+          "barkVertices": 63520,
+          "barkTriangles": 93084,
+          "leafVertices": 91566,
+          "leafTriangles": 61044,
+          "totalTriangles": 154128,
+          "barkBounds": {
+            "min": [
+              -3.264315605163574,
+              0,
+              -3.3326797485351562
+            ],
+            "max": [
+              3.3731696605682373,
+              14.004742622375488,
+              2.640136241912842
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.559608221054077,
+              3.4287312030792236,
+              -3.633101463317871
+            ],
+            "max": [
+              3.594043254852295,
+              14.318548202514648,
+              2.884035110473633
+            ]
+          }
+        },
+        "42": {
+          "leaves": 15213,
+          "barkVertices": 63520,
+          "barkTriangles": 93084,
+          "leafVertices": 91278,
+          "leafTriangles": 60852,
+          "totalTriangles": 153936,
+          "barkBounds": {
+            "min": [
+              -3.588392972946167,
+              0,
+              -3.06684947013855
+            ],
+            "max": [
+              2.688852548599243,
+              14.12890338897705,
+              2.6048381328582764
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.74282169342041,
+              3.340216636657715,
+              -3.3035178184509277
+            ],
+            "max": [
+              2.957172393798828,
+              14.396273612976074,
+              2.8589634895324707
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Paper Birch",
+      "botanicalName": "Betula papyrifera",
+      "slug": "paper_birch",
+      "family": "oval/paper",
+      "nonAscii": [],
+      "growPath": "birch (3-stem clump, riverBirch/himalayan special side offsets)",
+      "nativeBarkEntry": "paper",
+      "barkDispatchesSpeciesCase": true,
+      "droop": 0.37,
+      "deviations": [
+        "birch multi-stem clump (3 leaders sharing root collar, grow.js:1013-1036); paperBirch shoot droop *= 0.31*v"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 18022,
+          "barkVertices": 34497,
+          "barkTriangles": 50472,
+          "leafVertices": 108132,
+          "leafTriangles": 72088,
+          "totalTriangles": 122560,
+          "barkBounds": {
+            "min": [
+              -4.773865699768066,
+              0,
+              -4.66644287109375
+            ],
+            "max": [
+              4.680528163909912,
+              17.71663475036621,
+              4.62864875793457
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.029761791229248,
+              4.481906414031982,
+              -4.975978851318359
+            ],
+            "max": [
+              5.0202765464782715,
+              18.018373489379883,
+              4.847964763641357
+            ]
+          }
+        },
+        "7": {
+          "leaves": 17672,
+          "barkVertices": 34497,
+          "barkTriangles": 50472,
+          "leafVertices": 106032,
+          "leafTriangles": 70688,
+          "totalTriangles": 121160,
+          "barkBounds": {
+            "min": [
+              -5.130336761474609,
+              0,
+              -3.2407712936401367
+            ],
+            "max": [
+              5.5224151611328125,
+              17.46689224243164,
+              3.7361040115356445
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.411892890930176,
+              4.303897857666016,
+              -3.575263023376465
+            ],
+            "max": [
+              5.797713279724121,
+              17.510934829711914,
+              4.028514385223389
+            ]
+          }
+        },
+        "42": {
+          "leaves": 17831,
+          "barkVertices": 34497,
+          "barkTriangles": 50472,
+          "leafVertices": 106986,
+          "leafTriangles": 71324,
+          "totalTriangles": 121796,
+          "barkBounds": {
+            "min": [
+              -5.487904071807861,
+              0,
+              -4.109789848327637
+            ],
+            "max": [
+              5.2829766273498535,
+              17.459558486938477,
+              4.09881067276001
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.692051410675049,
+              4.204020977020264,
+              -4.374577045440674
+            ],
+            "max": [
+              5.596105098724365,
+              17.545612335205078,
+              4.513482570648193
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Downy Birch",
+      "botanicalName": "Betula pubescens",
+      "slug": "downy_birch",
+      "family": "oval/paper",
+      "nonAscii": [],
+      "growPath": "generic broadleaf (no species-specific branch in grow.js)",
+      "nativeBarkEntry": null,
+      "barkDispatchesSpeciesCase": false,
+      "droop": 0.42,
+      "deviations": [
+        "bark-patterns.js has NO generic case 'paper'; nativeBark['Downy Birch']=null != 'paper' -> falls through with NO structure relief/stain!",
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 19099,
+          "barkVertices": 33786,
+          "barkTriangles": 49176,
+          "leafVertices": 114594,
+          "leafTriangles": 76396,
+          "totalTriangles": 125572,
+          "barkBounds": {
+            "min": [
+              -5.391242980957031,
+              0,
+              -4.1784348487854
+            ],
+            "max": [
+              4.0052008628845215,
+              13.89550495147705,
+              4.4725847244262695
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.5497002601623535,
+              4.163691520690918,
+              -4.350884914398193
+            ],
+            "max": [
+              4.235287666320801,
+              14.053932189941406,
+              4.660373687744141
+            ]
+          }
+        },
+        "7": {
+          "leaves": 19163,
+          "barkVertices": 33871,
+          "barkTriangles": 49336,
+          "leafVertices": 114978,
+          "leafTriangles": 76652,
+          "totalTriangles": 125988,
+          "barkBounds": {
+            "min": [
+              -4.681304931640625,
+              0,
+              -5.57830810546875
+            ],
+            "max": [
+              5.538918495178223,
+              13.966569900512695,
+              4.272043228149414
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.820889949798584,
+              3.439744710922241,
+              -5.788355350494385
+            ],
+            "max": [
+              5.732236862182617,
+              14.204161643981934,
+              4.30102014541626
+            ]
+          }
+        },
+        "42": {
+          "leaves": 19071,
+          "barkVertices": 33616,
+          "barkTriangles": 48856,
+          "leafVertices": 114426,
+          "leafTriangles": 76284,
+          "totalTriangles": 125140,
+          "barkBounds": {
+            "min": [
+              -5.063706398010254,
+              0,
+              -4.341418266296387
+            ],
+            "max": [
+              3.8862950801849365,
+              13.666747093200684,
+              4.210336208343506
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.290102958679199,
+              3.9303526878356934,
+              -4.545063018798828
+            ],
+            "max": [
+              4.033557891845703,
+              13.925148010253906,
+              4.366011619567871
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "River Birch",
+      "botanicalName": "Betula nigra",
+      "slug": "river_birch",
+      "family": "oval/paper",
+      "nonAscii": [],
+      "growPath": "birch (3-stem clump, riverBirch/himalayan special side offsets)",
+      "nativeBarkEntry": "paper",
+      "barkDispatchesSpeciesCase": true,
+      "droop": 0.44,
+      "deviations": [
+        "birch multi-stem clump (3 leaders sharing root collar, grow.js:1013-1036); riverBirch profile *= 0.76, branchHeight=0.04",
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 22660,
+          "barkVertices": 40456,
+          "barkTriangles": 57900,
+          "leafVertices": 135960,
+          "leafTriangles": 90640,
+          "totalTriangles": 148540,
+          "barkBounds": {
+            "min": [
+              -6.769296646118164,
+              0,
+              -5.0762104988098145
+            ],
+            "max": [
+              7.424683570861816,
+              15.927642822265625,
+              4.975637435913086
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.95141077041626,
+              4.104361534118652,
+              -5.148756504058838
+            ],
+            "max": [
+              7.6624674797058105,
+              16.118276596069336,
+              5.210872650146484
+            ]
+          }
+        },
+        "7": {
+          "leaves": 22666,
+          "barkVertices": 40541,
+          "barkTriangles": 58060,
+          "leafVertices": 135996,
+          "leafTriangles": 90664,
+          "totalTriangles": 148724,
+          "barkBounds": {
+            "min": [
+              -6.10333251953125,
+              0,
+              -5.667324066162109
+            ],
+            "max": [
+              7.455902099609375,
+              15.61716079711914,
+              3.9552395343780518
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.394710063934326,
+              4.260134696960449,
+              -5.80700159072876
+            ],
+            "max": [
+              7.78953742980957,
+              15.947967529296875,
+              4.27014684677124
+            ]
+          }
+        },
+        "42": {
+          "leaves": 22623,
+          "barkVertices": 40371,
+          "barkTriangles": 57740,
+          "leafVertices": 135738,
+          "leafTriangles": 90492,
+          "totalTriangles": 148232,
+          "barkBounds": {
+            "min": [
+              -7.250181674957275,
+              0,
+              -3.838628053665161
+            ],
+            "max": [
+              6.708047866821289,
+              15.81435489654541,
+              5.2875261306762695
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.507599353790283,
+              3.987988233566284,
+              -4.061607360839844
+            ],
+            "max": [
+              7.0748820304870605,
+              16.06781768798828,
+              5.559011459350586
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Gray Birch",
+      "botanicalName": "Betula populifolia",
+      "slug": "gray_birch",
+      "family": "oval/paper",
+      "nonAscii": [],
+      "growPath": "generic broadleaf (no species-specific branch in grow.js)",
+      "nativeBarkEntry": null,
+      "barkDispatchesSpeciesCase": false,
+      "droop": 0.12,
+      "deviations": [
+        "bark-patterns.js has NO generic case 'paper'; nativeBark['Gray Birch']=null != 'paper' -> falls through with NO structure relief/stain!",
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 17658,
+          "barkVertices": 29765,
+          "barkTriangles": 43992,
+          "leafVertices": 105948,
+          "leafTriangles": 70632,
+          "totalTriangles": 114624,
+          "barkBounds": {
+            "min": [
+              -3.1234917640686035,
+              0,
+              -3.983985185623169
+            ],
+            "max": [
+              3.6801819801330566,
+              11.862281799316406,
+              2.9475185871124268
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.2762033939361572,
+              4.49354362487793,
+              -4.106670379638672
+            ],
+            "max": [
+              3.7734198570251465,
+              12.042076110839844,
+              3.1119384765625
+            ]
+          }
+        },
+        "7": {
+          "leaves": 17932,
+          "barkVertices": 29765,
+          "barkTriangles": 43992,
+          "leafVertices": 107592,
+          "leafTriangles": 71728,
+          "totalTriangles": 115720,
+          "barkBounds": {
+            "min": [
+              -3.4001641273498535,
+              0,
+              -2.746073007583618
+            ],
+            "max": [
+              3.458601951599121,
+              12.21300220489502,
+              3.7755696773529053
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.529052734375,
+              3.8825290203094482,
+              -2.8787357807159424
+            ],
+            "max": [
+              3.6221790313720703,
+              12.327716827392578,
+              3.9547786712646484
+            ]
+          }
+        },
+        "42": {
+          "leaves": 17795,
+          "barkVertices": 29595,
+          "barkTriangles": 43672,
+          "leafVertices": 106770,
+          "leafTriangles": 71180,
+          "totalTriangles": 114852,
+          "barkBounds": {
+            "min": [
+              -4.329169273376465,
+              0,
+              -3.1555042266845703
+            ],
+            "max": [
+              3.000371217727661,
+              11.93299388885498,
+              2.7070109844207764
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.467965126037598,
+              4.283292770385742,
+              -3.2981691360473633
+            ],
+            "max": [
+              3.1227691173553467,
+              12.145604133605957,
+              2.85848069190979
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Erman’s Birch",
+      "botanicalName": "Betula ermanii",
+      "slug": "erman_s_birch",
+      "family": "oval/paper",
+      "nonAscii": [
+        {
+          "index": 5,
+          "char": "’",
+          "codePoint": "U+2019"
+        }
+      ],
+      "growPath": "generic broadleaf (no species-specific branch in grow.js)",
+      "nativeBarkEntry": null,
+      "barkDispatchesSpeciesCase": false,
+      "droop": 0.42,
+      "deviations": [
+        "non-ASCII name: U+2019 '’' at index 5",
+        "bark-patterns.js has NO generic case 'paper'; nativeBark['Erman’s Birch']=null != 'paper' -> falls through with NO structure relief/stain!",
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 10378,
+          "barkVertices": 27638,
+          "barkTriangles": 41176,
+          "leafVertices": 62268,
+          "leafTriangles": 41512,
+          "totalTriangles": 82688,
+          "barkBounds": {
+            "min": [
+              -5.844691753387451,
+              0,
+              -6.650514125823975
+            ],
+            "max": [
+              6.172147274017334,
+              14.387702941894531,
+              6.633543968200684
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.068702697753906,
+              4.262295246124268,
+              -6.947681903839111
+            ],
+            "max": [
+              6.332479953765869,
+              14.606721878051758,
+              6.825793266296387
+            ]
+          }
+        },
+        "7": {
+          "leaves": 10368,
+          "barkVertices": 27553,
+          "barkTriangles": 41016,
+          "leafVertices": 62208,
+          "leafTriangles": 41472,
+          "totalTriangles": 82488,
+          "barkBounds": {
+            "min": [
+              -6.2634148597717285,
+              0,
+              -4.743087291717529
+            ],
+            "max": [
+              7.071565628051758,
+              14.194878578186035,
+              6.335144519805908
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.4984354972839355,
+              3.47387433052063,
+              -4.965806007385254
+            ],
+            "max": [
+              7.294036388397217,
+              14.440876960754395,
+              6.5679144859313965
+            ]
+          }
+        },
+        "42": {
+          "leaves": 10421,
+          "barkVertices": 27638,
+          "barkTriangles": 41176,
+          "leafVertices": 62526,
+          "leafTriangles": 41684,
+          "totalTriangles": 82860,
+          "barkBounds": {
+            "min": [
+              -6.742445468902588,
+              0,
+              -5.375304222106934
+            ],
+            "max": [
+              4.730522632598877,
+              14.057258605957031,
+              5.307823181152344
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.881877422332764,
+              4.03381872177124,
+              -5.691578388214111
+            ],
+            "max": [
+              4.985962867736816,
+              14.233116149902344,
+              5.669957160949707
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Heart-leaved Paper Birch",
+      "botanicalName": "Betula cordifolia",
+      "slug": "heart_leaved_paper_birch",
+      "family": "oval/paper",
+      "nonAscii": [],
+      "growPath": "generic broadleaf (no species-specific branch in grow.js)",
+      "nativeBarkEntry": null,
+      "barkDispatchesSpeciesCase": false,
+      "droop": 0.12,
+      "deviations": [
+        "bark-patterns.js has NO generic case 'paper'; nativeBark['Heart-leaved Paper Birch']=null != 'paper' -> falls through with NO structure relief/stain!",
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 19694,
+          "barkVertices": 33033,
+          "barkTriangles": 48568,
+          "leafVertices": 118164,
+          "leafTriangles": 78776,
+          "totalTriangles": 127344,
+          "barkBounds": {
+            "min": [
+              -5.256039142608643,
+              0,
+              -6.758289337158203
+            ],
+            "max": [
+              6.145516395568848,
+              18.660497665405273,
+              4.886325836181641
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.49301290512085,
+              7.438772201538086,
+              -6.936208248138428
+            ],
+            "max": [
+              6.287304878234863,
+              18.9014949798584,
+              5.161838531494141
+            ]
+          }
+        },
+        "7": {
+          "leaves": 20057,
+          "barkVertices": 33118,
+          "barkTriangles": 48728,
+          "leafVertices": 120342,
+          "leafTriangles": 80228,
+          "totalTriangles": 128956,
+          "barkBounds": {
+            "min": [
+              -5.737181663513184,
+              0,
+              -4.498260021209717
+            ],
+            "max": [
+              6.15376615524292,
+              18.91226577758789,
+              6.40404748916626
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.924918174743652,
+              6.509653568267822,
+              -4.723984241485596
+            ],
+            "max": [
+              6.466151714324951,
+              19.081083297729492,
+              6.674047470092773
+            ]
+          }
+        },
+        "42": {
+          "leaves": 19842,
+          "barkVertices": 32948,
+          "barkTriangles": 48408,
+          "leafVertices": 119052,
+          "leafTriangles": 79368,
+          "totalTriangles": 127776,
+          "barkBounds": {
+            "min": [
+              -7.391716957092285,
+              0,
+              -5.257684707641602
+            ],
+            "max": [
+              5.589972019195557,
+              18.923585891723633,
+              4.420590400695801
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.598419666290283,
+              7.115222930908203,
+              -5.474410057067871
+            ],
+            "max": [
+              5.767628192901611,
+              19.098825454711914,
+              4.7358856201171875
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "missingCatalogEntries": []
+}

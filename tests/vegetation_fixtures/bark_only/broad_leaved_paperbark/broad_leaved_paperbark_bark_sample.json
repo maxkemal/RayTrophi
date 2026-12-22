@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Broad-leaved Paperbark",
+  "family": "lance/scroll",
+  "seed": 1,
+  "barkType": "scroll",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      164.19,
+      144.14,
+      116.6,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        200,
+        184,
+        157,
+        255
+      ],
+      "center": [
+        141,
+        115,
+        86,
+        255
+      ],
+      "midRight": [
+        113,
+        94,
+        72,
+        255
+      ],
+      "bottomMid": [
+        189,
+        168,
+        139,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.1,
+      128.19,
+      224.75,
+      255
+    ],
+    "minRgba": [
+      3,
+      3,
+      144,
+      255
+    ],
+    "maxRgba": [
+      253,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        172,
+        160,
+        243,
+        255
+      ],
+      "center": [
+        89,
+        229,
+        195,
+        255
+      ],
+      "midRight": [
+        123,
+        102,
+        252,
+        255
+      ],
+      "bottomMid": [
+        77,
+        65,
+        226,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      223.62,
+      173.1,
+      0,
+      139.33
+    ],
+    "minRgba": [
+      61,
+      111,
+      0,
+      4
+    ],
+    "maxRgba": [
+      255,
+      243,
+      0,
+      229
+    ],
+    "alphaCoverageGe050": 0.76979,
+    "samples": {
+      "topLeft": [
+        251,
+        183,
+        0,
+        153
+      ],
+      "center": [
+        242,
+        173,
+        0,
+        135
+      ],
+      "midRight": [
+        245,
+        164,
+        0,
+        125
+      ],
+      "bottomMid": [
+        250,
+        177,
+        0,
+        162
+      ]
+    }
+  },
+  "barkAlbedoSha256": "35e3bcfd6ae78e4a4a46c4eda2b8bc7951eff6d008817a866583bb96a460d0f8",
+  "barkNormalSha256": "e528a3490fcbb6eaac92cb0de330b09aa59a26b8b875388f8539fdde401b0ca4",
+  "barkOrmSha256": "c94c8b2a637d42d1b7519297788fb603b210ef63f017469199565f0e8afed247"
+}

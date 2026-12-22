@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Paper Birch",
+  "family": "oval/paper",
+  "seed": 1,
+  "resolution": 512,
+  "foliageProfile": {
+    "width": 0.395,
+    "form": "ovate",
+    "ribs": 8,
+    "teeth": 26,
+    "bend": 0,
+    "blade": "Paper Birch",
+    "petiole": 0.104
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      115.36,
+      140.67,
+      64.53,
+      143.02
+    ],
+    "minRgba": [
+      70,
+      92,
+      39,
+      0
+    ],
+    "maxRgba": [
+      203,
+      232,
+      116,
+      255
+    ],
+    "alphaCoverageGe050": 0.56086,
+    "samples": {
+      "topLeft": [
+        86,
+        111,
+        47,
+        0
+      ],
+      "center": [
+        104,
+        128,
+        58,
+        0
+      ],
+      "midRight": [
+        133,
+        159,
+        75,
+        0
+      ],
+      "bottomMid": [
+        154,
+        178,
+        87,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "1b40cfc7fef6b5f46767024658f6bf299b2141d3474a371905a495f5785a703f",
+  "leafNormalSha256": "43153afb30bc7dbd7bc5a70329bd196f065c71d51e68ec34304af82ff411bbcf",
+  "leafOrmSha256": "3a5a7e9d5556b116646f6cfe29232b7b1697d61c78776ec3a557c2ddd5a54e25"
+}

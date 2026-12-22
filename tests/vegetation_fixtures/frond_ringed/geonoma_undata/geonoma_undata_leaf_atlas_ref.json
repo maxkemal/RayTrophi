@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Geonoma undata",
+  "family": "frond/ringed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.139,
+    "form": "strap",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.133
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      82.9,
+      115.56,
+      73.55,
+      148.89
+    ],
+    "minRgba": [
+      43,
+      69,
+      42,
+      0
+    ],
+    "maxRgba": [
+      168,
+      208,
+      139,
+      255
+    ],
+    "alphaCoverageGe050": 0.58388,
+    "samples": {
+      "topLeft": [
+        56,
+        87,
+        54,
+        0
+      ],
+      "center": [
+        78,
+        109,
+        70,
+        0
+      ],
+      "midRight": [
+        96,
+        131,
+        84,
+        0
+      ],
+      "bottomMid": [
+        120,
+        155,
+        102,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "730818e82c6a151d3c681a90f73cfb1a17c3b02437eff64173e8e30f32d0aadc",
+  "leafNormalSha256": "9fb6457b2a2e131f342cdd725d16ac2b93609a80189ee3dab596c4c39cbb3a01",
+  "leafOrmSha256": "b97ae270651875e3e8349477c4b96b0446513eb93af75fa6b37e5d01c266f27e"
+}

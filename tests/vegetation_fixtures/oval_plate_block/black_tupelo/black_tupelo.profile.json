@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Black Tupelo",
+  "botanicalName": "Nyssa sylvatica",
+  "slug": "black_tupelo",
+  "family": "oval/block",
+  "shape": "oval",
+  "barkType": "block",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.21,
+      "upper": 0.95,
+      "fork": 0.59,
+      "tip": -0.18
+    },
+    "blade": {
+      "petiole": 0.135
+    },
+    "defaults": {
+      "bark": "#61574a",
+      "grooveScale": 1.24,
+      "grooveDepth": 1.22,
+      "lichen": 0.12,
+      "scars": 0.24,
+      "leafRoughness": 0.34,
+      "leafCup": 0.081,
+      "veins": 0.87,
+      "spots": 0.098
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.3,
+    "form": "obovate",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.135,
+    "blade": "Black Tupelo"
+  },
+  "bark": {
+    "barkType": "block",
+    "bark": "#61574a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.48,
+    "barkScale": 1,
+    "grooveScale": 1.24,
+    "grooveDepth": 1.22,
+    "scars": 0.24,
+    "lichen": 0.12,
+    "weathering": 0.52,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 16,
+    "radius": 0.395,
+    "bend": 0.25,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.215,
+    "spread": 0.47,
+    "lift": 0.34,
+    "twist": 0.61,
+    "branches": 26,
+    "forks": 8,
+    "density": 1.33,
+    "leafSize": 0.215,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:block",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "bark:block",
+  "clusters": [
+    "bark_type:block",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

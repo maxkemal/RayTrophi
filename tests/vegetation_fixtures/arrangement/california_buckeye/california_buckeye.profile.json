@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "California Buckeye",
+  "botanicalName": "Aesculus californica",
+  "slug": "california_buckeye",
+  "family": "palmate/smooth",
+  "shape": "palmate",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.61,
+    "widths": [
+      1,
+      0.986,
+      0.92,
+      0.71,
+      0.32
+    ],
+    "arch": 0.165,
+    "forkStart": null,
+    "forkLift": 0.795,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.486,
+    "fingers": 5,
+    "fingerWidth": 0.811,
+    "petiolule": 0.12,
+    "serrated": true,
+    "tooth": 0.071
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#97948d",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.09,
+    "barkScale": 0.87,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.27,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7.18,
+    "radius": 0.389,
+    "bend": 0.725,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.111,
+    "spread": 0.727,
+    "lift": 0.48,
+    "twist": 0.83,
+    "branches": 18,
+    "forks": 8,
+    "density": 1.22,
+    "leafSize": 0.298,
+    "droop": 0.345,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:palmate",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:palmate",
+  "clusters": [
+    "leaf_shape:palmate",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

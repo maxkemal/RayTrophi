@@ -1,0 +1,72 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chrysalidocarpus decipiens",
+  "botanicalName": "Chrysalidocarpus decipiens",
+  "slug": "chrysalidocarpus_decipiens",
+  "family": "frond/ringed",
+  "shape": "frond",
+  "barkType": "ringed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.071,
+    "form": "strap",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.133
+  },
+  "bark": {
+    "barkType": "ringed",
+    "bark": "#98958c",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.52,
+    "barkScale": 1.14,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0,
+    "lichen": 0.186,
+    "weathering": 0.42,
+    "roughness": 0.74
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 8.49,
+    "radius": 0.318,
+    "bend": 0.086,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.346,
+    "spread": 0.512,
+    "lift": 0.541,
+    "twist": 0.132,
+    "branches": 20,
+    "forks": 8,
+    "density": 1.17,
+    "leafSize": 0.273,
+    "droop": 0.631,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:frond",
+    "bark:ringed"
+  ],
+  "firstBlocker": "shape:frond",
+  "clusters": [
+    "leaf_shape:frond",
+    "bark_type:ringed"
+  ],
+  "ready": false
+}

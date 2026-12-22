@@ -95,6 +95,8 @@
 #include "RtPythonBoneAttachment.h"
 #include "RtPythonStreaming.h"
 #include "RtPythonVegetation.h"
+#include "RtPythonModelGen.h"
+#include "RtPythonPropertyKeys.h"
 #include "RtPythonWater.h"
 #include "RtPythonExternalBody.h"
 #include "RtPythonGame.h"
@@ -5436,6 +5438,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     registerClipBindingPython(anim);
     rtpy::registerPhysicalAnimationBindings(anim);
     rtpy::registerBoneAttachmentBindings(anim);
+    rtpy::registerPropertyKeyBindings(anim);
     anim.def("insert_key", [](const std::string& object_name, const std::string& channel,
                               int frame, const py::handle& value) {
         requireResult(rtapi::insertKeyframe(object_name, channel, frame, vec3FromPython(value)));
@@ -8087,6 +8090,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
 
     rtpy::registerStreamingBindings(module, viewport);
     rtpy::registerVegetationBindings(module);
+    rtpy::registerModelGenBindings(module);
     rtpy::registerWaterBindings(module);
 
     viewport.def("set_raster_gpu_instancing", [](bool enabled) {

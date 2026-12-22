@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Lenga Beech",
+  "family": "round/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "scalloped",
+  "foliageProfile": {
+    "width": 0.38,
+    "form": "round",
+    "ribs": 6,
+    "teeth": 12,
+    "bend": 0,
+    "petiole": 0.084,
+    "blade": "Lenga Beech"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      162.62,
+      59.4,
+      20.98,
+      156.74
+    ],
+    "minRgba": [
+      99,
+      26,
+      14,
+      0
+    ],
+    "maxRgba": [
+      255,
+      141,
+      35,
+      255
+    ],
+    "alphaCoverageGe050": 0.61467,
+    "samples": {
+      "topLeft": [
+        121,
+        34,
+        17,
+        0
+      ],
+      "center": [
+        147,
+        52,
+        19,
+        0
+      ],
+      "midRight": [
+        198,
+        79,
+        25,
+        0
+      ],
+      "bottomMid": [
+        217,
+        95,
+        26,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2c862dbd36421e6111a0e5932ba274a6c513ae43db8c82c7ba1faa650e40ece5",
+  "leafNormalSha256": "05abb8b84d03b1e64a3ad317cb2200a3a6f70dccdc36d51ebcee733fe666cd31",
+  "leafOrmSha256": "d6eb039482b308fdb0431beb8c008656fc16c8a0eb0f1664c2b61316eac58bf6"
+}

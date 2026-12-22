@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Canary Island Pine",
+  "family": "pine/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.451,
+    "pairs": 6,
+    "rise": 0.44627000000000006,
+    "tuft": 3,
+    "pine": {
+      "needle": 0.253,
+      "length": 1.13,
+      "weep": 0,
+      "scale": 2.897435897435897,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      85.37,
+      121.15,
+      57.28,
+      77.99
+    ],
+    "minRgba": [
+      42,
+      54,
+      28,
+      0
+    ],
+    "maxRgba": [
+      153,
+      204,
+      112,
+      255
+    ],
+    "alphaCoverageGe050": 0.30583,
+    "samples": {
+      "topLeft": [
+        82,
+        118,
+        54,
+        0
+      ],
+      "center": [
+        82,
+        118,
+        54,
+        0
+      ],
+      "midRight": [
+        82,
+        118,
+        54,
+        0
+      ],
+      "bottomMid": [
+        82,
+        118,
+        54,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ec2114d88ab533c5685416439cf64d4a814c6ef8cf7e623795d828bafd1bb3cd",
+  "leafNormalSha256": "f3dc78277c1ca05db0360433c863fae5cd3326e7816425d034d70f35cf203051",
+  "leafOrmSha256": "c6bb28486f4668791b06be2b8060ee12f3941cc1790a108c252bd7f32760417c"
+}

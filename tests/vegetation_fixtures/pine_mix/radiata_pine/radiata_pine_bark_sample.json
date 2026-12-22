@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Radiata Pine",
+  "family": "pine/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      70.96,
+      56.19,
+      46.84,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      1,
+      255
+    ],
+    "maxRgba": [
+      190,
+      186,
+      156,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        78,
+        63,
+        54,
+        255
+      ],
+      "center": [
+        92,
+        73,
+        61,
+        255
+      ],
+      "midRight": [
+        47,
+        34,
+        27,
+        255
+      ],
+      "bottomMid": [
+        83,
+        66,
+        57,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.28,
+      128.04,
+      215,
+      255
+    ],
+    "minRgba": [
+      2,
+      2,
+      139,
+      255
+    ],
+    "maxRgba": [
+      254,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        238,
+        138,
+        190,
+        255
+      ],
+      "center": [
+        78,
+        74,
+        232,
+        255
+      ],
+      "midRight": [
+        8,
+        154,
+        161,
+        255
+      ],
+      "bottomMid": [
+        156,
+        76,
+        240,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      211.6,
+      226.87,
+      0,
+      113.06
+    ],
+    "minRgba": [
+      50,
+      157,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.3861,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        182,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "4c28402355794d5a4b08d6c39396fb9f9a02f645730b28f8b3b0e6b0bdb6a6d9",
+  "barkNormalSha256": "63740f5bff521da147cd60477f8f5601369fa4bfe0f382343bd84a8c6cdffa2a",
+  "barkOrmSha256": "a8ce7074ba44a029918690adaabfc219855b34882d4f762e7930ef87dffa3ed1"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chinese Fringetree",
+  "family": "brush/shaggy",
+  "seed": 1,
+  "barkType": "shaggy",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      110.61,
+      98.18,
+      85.63,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      255,
+      239,
+      229,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        133,
+        119,
+        107,
+        255
+      ],
+      "center": [
+        116,
+        102,
+        89,
+        255
+      ],
+      "midRight": [
+        107,
+        96,
+        86,
+        255
+      ],
+      "bottomMid": [
+        79,
+        62,
+        49,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.2,
+      128.2,
+      214.35,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      141,
+      255
+    ],
+    "maxRgba": [
+      254,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        233,
+        133,
+        200,
+        255
+      ],
+      "center": [
+        60,
+        78,
+        223,
+        255
+      ],
+      "midRight": [
+        93,
+        101,
+        247,
+        255
+      ],
+      "bottomMid": [
+        251,
+        110,
+        156,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      212.86,
+      224.35,
+      0,
+      125.49
+    ],
+    "minRgba": [
+      51,
+      142,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.48791,
+    "samples": {
+      "topLeft": [
+        245,
+        220,
+        0,
+        160
+      ],
+      "center": [
+        237,
+        242,
+        0,
+        121
+      ],
+      "midRight": [
+        246,
+        231,
+        0,
+        132
+      ],
+      "bottomMid": [
+        188,
+        226,
+        0,
+        105
+      ]
+    }
+  },
+  "barkAlbedoSha256": "d777424f957fb1031607fe70469f63d05451277c3907e06f7bac3a8f09d03f9a",
+  "barkNormalSha256": "19671c6d717a0781af34e74f2185b18ccce8fa149dff82c37aeef764cd3de7f4",
+  "barkOrmSha256": "a5296ca9d377b1b519e568db5bb333a3c5bbe23161bfbb2477cca6955bd06b6c"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Attalea colenda",
+  "family": "frond/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      132.64,
+      128.43,
+      115.64,
+      255
+    ],
+    "minRgba": [
+      48,
+      43,
+      34,
+      255
+    ],
+    "maxRgba": [
+      216,
+      216,
+      181,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        141,
+        140,
+        130,
+        255
+      ],
+      "center": [
+        132,
+        126,
+        113,
+        255
+      ],
+      "midRight": [
+        114,
+        108,
+        96,
+        255
+      ],
+      "bottomMid": [
+        135,
+        131,
+        120,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.02,
+      128.03,
+      249.88,
+      255
+    ],
+    "minRgba": [
+      4,
+      5,
+      146,
+      255
+    ],
+    "maxRgba": [
+      249,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        159,
+        158,
+        248,
+        255
+      ],
+      "center": [
+        110,
+        134,
+        254,
+        255
+      ],
+      "midRight": [
+        117,
+        116,
+        254,
+        255
+      ],
+      "bottomMid": [
+        137,
+        148,
+        253,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      244.57,
+      168.23,
+      0,
+      130.64
+    ],
+    "minRgba": [
+      82,
+      103,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      204
+    ],
+    "alphaCoverageGe050": 0.66687,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        133
+      ],
+      "center": [
+        254,
+        178,
+        0,
+        132
+      ],
+      "midRight": [
+        248,
+        165,
+        0,
+        126
+      ],
+      "bottomMid": [
+        250,
+        171,
+        0,
+        137
+      ]
+    }
+  },
+  "barkAlbedoSha256": "f4401e5435506115546e0c2308439bce1a632a478501dfa3ed549c9c8429841d",
+  "barkNormalSha256": "dbc8bfa9577f3b8c242f988da6e3f6d822179b7ca7a184a58dad22a4240c73b0",
+  "barkOrmSha256": "0b29145aaaccbf7980897ec0f23e930bd495f1cb4f9f9d4076c817d35ce9031a"
+}

@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Rambutan",
+  "family": "compound/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.386,
+    "pairs": 3,
+    "pinnae": 0,
+    "terminal": false,
+    "slender": 0.283,
+    "stagger": 0.089
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      78.13,
+      108.85,
+      55.01,
+      85.96
+    ],
+    "minRgba": [
+      33,
+      60,
+      30,
+      0
+    ],
+    "maxRgba": [
+      168,
+      202,
+      103,
+      255
+    ],
+    "alphaCoverageGe050": 0.3371,
+    "samples": {
+      "topLeft": [
+        44,
+        75,
+        38,
+        0
+      ],
+      "center": [
+        67,
+        97,
+        49,
+        0
+      ],
+      "midRight": [
+        66,
+        95,
+        48,
+        0
+      ],
+      "bottomMid": [
+        121,
+        151,
+        77,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "efd0289f6e7aba9a1b418868e31f40c2da05f808ec94e4e7e0881eee353cec4a",
+  "leafNormalSha256": "1bd9c738832ce6086c461644745ee04435131ee50b430ecffdd956286d68ac35",
+  "leafOrmSha256": "82688c6e7fb25e00f4b13e8de121399977197df8c0645c5121076a9ae196174e"
+}

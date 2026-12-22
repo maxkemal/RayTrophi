@@ -1,0 +1,112 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Eastern Cottonwood",
+  "botanicalName": "Populus deltoides",
+  "slug": "eastern_cottonwood",
+  "family": "oval/diamond",
+  "shape": "oval",
+  "barkType": "diamond",
+  "margin": "scalloped",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "diamond",
+  "inGrowJs": false,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.1,
+      "upper": 1.18,
+      "fork": 0.92,
+      "tip": 0.06
+    },
+    "blade": {
+      "petiole": 0.212
+    },
+    "defaults": {
+      "bark": "#807669",
+      "grooveScale": 1.35,
+      "grooveDepth": 1.37,
+      "lichen": 0.18,
+      "scars": 0.31,
+      "margin": "scalloped",
+      "toothDepth": 0.075,
+      "leafTwist": 0.31,
+      "leafFold": 0.088,
+      "veins": 0.82
+    }
+  },
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.91,
+    "widths": [
+      0.61,
+      0.96,
+      0.86,
+      0.51,
+      0.17
+    ],
+    "arch": 0.085,
+    "forkStart": null,
+    "forkLift": 0.9,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.526,
+    "form": "triangle",
+    "ribs": 7,
+    "teeth": 14,
+    "bend": 0,
+    "petiole": 0.212,
+    "blade": "Eastern Cottonwood"
+  },
+  "bark": {
+    "barkType": "diamond",
+    "bark": "#807669",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.63,
+    "barkScale": 1,
+    "grooveScale": 1.35,
+    "grooveDepth": 1.37,
+    "scars": 0.31,
+    "lichen": 0.18,
+    "weathering": 0.52,
+    "roughness": 0.85
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 25,
+    "radius": 0.61,
+    "bend": 0.25,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.29,
+    "spread": 0.44,
+    "lift": 0.61,
+    "twist": 0.45,
+    "branches": 22,
+    "forks": 8,
+    "density": 1.25,
+    "leafSize": 0.2,
+    "droop": 0.24,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:diamond"
+  ],
+  "firstBlocker": "bark:diamond",
+  "clusters": [
+    "bark_type:diamond"
+  ],
+  "ready": false
+}

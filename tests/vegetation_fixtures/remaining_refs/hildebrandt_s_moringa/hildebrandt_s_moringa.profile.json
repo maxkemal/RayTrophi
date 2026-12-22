@@ -1,0 +1,105 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Hildebrandt’s Moringa",
+  "botanicalName": "Moringa hildebrandtii",
+  "slug": "hildebrandt_s_moringa",
+  "family": "compound/smooth",
+  "shape": "compound",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [
+    {
+      "index": 11,
+      "char": "’",
+      "codePoint": "U+2019"
+    }
+  ],
+  "crownForm": {
+    "stem": 0.856,
+    "widths": [
+      0.628,
+      0.816,
+      1,
+      0.811,
+      0.417
+    ],
+    "arch": -0.033,
+    "forkStart": null,
+    "forkLift": 1.03,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": [
+      1.21,
+      1.15,
+      0.92,
+      0.6,
+      0.27
+    ]
+  },
+  "foliageProfile": {
+    "width": 0.547,
+    "pairs": 5,
+    "pinnae": 4,
+    "terminal": true,
+    "divided": true,
+    "terminalWidth": 0.081
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#c7bca4",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.521,
+    "barkScale": 1.259,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.039,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 4.37,
+    "radius": 0.142,
+    "bend": 0.11,
+    "lean": 0,
+    "flare": 0.113,
+    "start": 0.59,
+    "spread": 0.299,
+    "lift": 0.647,
+    "twist": 0.403,
+    "branches": 8,
+    "forks": 3,
+    "density": 0.632,
+    "leafSize": 0.293,
+    "droop": 0.16,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "compound:bipinnate(pinnae=4)",
+    "crown:bole=1.21,1.15,0.92,0.6,0.27",
+    "name:non_ascii(U+2019)"
+  ],
+  "firstBlocker": "compound:bipinnate(pinnae=4)",
+  "clusters": [
+    "compound_bipinnate_divided",
+    "crown:bole",
+    "name:utf8_escape_non_ascii"
+  ],
+  "ready": false
+}

@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Yellow Box",
+  "family": "lance/box",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.091,
+    "form": "lance",
+    "ribs": 16,
+    "teeth": 0,
+    "bend": 0.15,
+    "adultLength": 0.11,
+    "blade": "Yellow Box",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      101.85,
+      121.31,
+      86.37,
+      105.89
+    ],
+    "minRgba": [
+      44,
+      56,
+      43,
+      0
+    ],
+    "maxRgba": [
+      180,
+      198,
+      129,
+      255
+    ],
+    "alphaCoverageGe050": 0.41525,
+    "samples": {
+      "topLeft": [
+        73,
+        95,
+        72,
+        0
+      ],
+      "center": [
+        92,
+        112,
+        81,
+        0
+      ],
+      "midRight": [
+        111,
+        131,
+        92,
+        0
+      ],
+      "bottomMid": [
+        140,
+        158,
+        106,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "aa35232b6e38342a68d200816d089c9cde3e1cae6573e149b3db4ab4fdb56464",
+  "leafNormalSha256": "e76fb48ca69857e97ac315f2f08401781583dd8af8349d3f0c639795e08055fd",
+  "leafOrmSha256": "0f89a209fa03ed13dae00b8d91cd6a414a0ca005be639b45df3f897f6c717a5e"
+}

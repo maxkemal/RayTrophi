@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bowdichia virgilioides",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      87.58,
+      72.37,
+      56.77,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      219,
+      205,
+      169,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        96,
+        81,
+        66,
+        255
+      ],
+      "center": [
+        114,
+        94,
+        74,
+        255
+      ],
+      "midRight": [
+        58,
+        44,
+        33,
+        255
+      ],
+      "bottomMid": [
+        102,
+        86,
+        69,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.99,
+      128.03,
+      223.15,
+      255
+    ],
+    "minRgba": [
+      3,
+      3,
+      142,
+      255
+    ],
+    "maxRgba": [
+      253,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        230,
+        137,
+        203,
+        255
+      ],
+      "center": [
+        87,
+        83,
+        240,
+        255
+      ],
+      "midRight": [
+        11,
+        153,
+        170,
+        255
+      ],
+      "bottomMid": [
+        151,
+        86,
+        246,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      216.07,
+      226.7,
+      0,
+      113.22
+    ],
+    "minRgba": [
+      50,
+      154,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.38832,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        187,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "8846095a2d81aba2652b4b664b9c8aa8d706b28d9e5f8b08be9c5b324d3de2c3",
+  "barkNormalSha256": "815d02a972144b78fa6cd051d418754ad162de54e2d9dc9e43fdd4226ba54316",
+  "barkOrmSha256": "876ad9ff324b739e20648d76d8c875262c75ad2b051f0e3f48cabe6293cb7d74"
+}

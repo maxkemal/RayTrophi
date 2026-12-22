@@ -1,0 +1,9 @@
+# title: Slot Bar
+# about: Flat bar with half round ends, also a cutter for long holes
+# tags: obround, oblong, kanal, yuva, oval
+model slot m
+let w=0.4  #: Width | 0.001..1000
+let l=1  #: Total length | w*1.001..2000
+let h=0.2  #: Height | 0.001..1000
+let s=(l-w)/2
+body = extrude -s,-w/2 s,-w/2 ~l/2,0 s,w/2 -s,w/2 ~-l/2,0 depth=h rot=90,0,0 move=0,h/2,0

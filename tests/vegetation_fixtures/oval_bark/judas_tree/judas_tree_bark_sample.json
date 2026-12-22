@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Judas Tree",
+  "family": "oval/fine",
+  "seed": 1,
+  "barkType": "fine",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      115.34,
+      114.57,
+      109.23,
+      255
+    ],
+    "minRgba": [
+      32,
+      29,
+      25,
+      255
+    ],
+    "maxRgba": [
+      221,
+      218,
+      209,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        118,
+        121,
+        118,
+        255
+      ],
+      "center": [
+        121,
+        119,
+        112,
+        255
+      ],
+      "midRight": [
+        102,
+        99,
+        93,
+        255
+      ],
+      "bottomMid": [
+        128,
+        128,
+        124,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      252.77,
+      255
+    ],
+    "minRgba": [
+      13,
+      18,
+      170,
+      255
+    ],
+    "maxRgba": [
+      239,
+      243,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        135,
+        130,
+        255,
+        255
+      ],
+      "center": [
+        120,
+        109,
+        253,
+        255
+      ],
+      "midRight": [
+        130,
+        123,
+        255,
+        255
+      ],
+      "bottomMid": [
+        117,
+        116,
+        254,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      244.2,
+      182.44,
+      0,
+      123.02
+    ],
+    "minRgba": [
+      98,
+      126,
+      0,
+      26
+    ],
+    "maxRgba": [
+      255,
+      248,
+      0,
+      199
+    ],
+    "alphaCoverageGe050": 0.3541,
+    "samples": {
+      "topLeft": [
+        244,
+        192,
+        0,
+        122
+      ],
+      "center": [
+        254,
+        190,
+        0,
+        133
+      ],
+      "midRight": [
+        251,
+        177,
+        0,
+        113
+      ],
+      "bottomMid": [
+        250,
+        183,
+        0,
+        131
+      ]
+    }
+  },
+  "barkAlbedoSha256": "b1368d3853214d12ebf0a06be164f374597e109597d5a1712e7cd7d423fee39e",
+  "barkNormalSha256": "a1a303c307029b355660e65eccb3ea74bf7c63bcc4897bede60a6aaa909c7e9f",
+  "barkOrmSha256": "3c89506e8d1a53c46793818271d1ce2cd743d3828937420fe081abf4483faab9"
+}

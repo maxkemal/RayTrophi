@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sessile Oak",
+  "family": "oak/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.357,
+    "lobes": 5,
+    "depth": 0.39,
+    "pointed": false,
+    "ribs": 5
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      101.31,
+      128.99,
+      55.34,
+      128.81
+    ],
+    "minRgba": [
+      49,
+      73,
+      28,
+      0
+    ],
+    "maxRgba": [
+      217,
+      249,
+      115,
+      255
+    ],
+    "alphaCoverageGe050": 0.50512,
+    "samples": {
+      "topLeft": [
+        63,
+        91,
+        36,
+        0
+      ],
+      "center": [
+        88,
+        115,
+        49,
+        0
+      ],
+      "midRight": [
+        132,
+        162,
+        72,
+        0
+      ],
+      "bottomMid": [
+        150,
+        178,
+        81,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "dbc440a2217ce040976ca4d25cefe3965504fff26289372964bbc6685cef9f88",
+  "leafNormalSha256": "9370e69ee8133185a520fbb7d2219f1dae08ea0db11324e4171af1d9e3c109c2",
+  "leafOrmSha256": "a0a01d5f7e850b92ebc29a8b8192e0253ee02f6a9ed1d5b0352460a0767ad187"
+}

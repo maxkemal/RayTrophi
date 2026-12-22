@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Salmon Gum",
+  "botanicalName": "Eucalyptus salmonophloia",
+  "slug": "salmon_gum",
+  "family": "lance/satin",
+  "shape": "lance",
+  "barkType": "satin",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.79,
+    "widths": [
+      1.008,
+      0.9638399999999999,
+      0.76,
+      0.51792,
+      0.248
+    ],
+    "arch": 0.074,
+    "forkStart": null,
+    "forkLift": 0.81,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.115,
+    "form": "lance",
+    "ribs": 17,
+    "teeth": 0,
+    "bend": 0.23,
+    "adultLength": 0.1,
+    "blade": "Salmon Gum",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "bark": {
+    "barkType": "satin",
+    "bark": "#c58260",
+    "youngBark": "#d39773",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 2.11,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.19,
+    "lichen": 0.12,
+    "weathering": 0.19,
+    "roughness": 0.42
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 17,
+    "radius": 0.51,
+    "bend": 0.46,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.406,
+    "spread": 0.47,
+    "lift": 0.67,
+    "twist": 0.5782,
+    "branches": 16,
+    "forks": 8,
+    "density": 1.44,
+    "leafSize": 0.24,
+    "droop": 0.39,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:satin"
+  ],
+  "firstBlocker": "bark:satin",
+  "clusters": [
+    "bark_type:satin"
+  ],
+  "ready": false
+}

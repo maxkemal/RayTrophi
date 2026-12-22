@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Soursop",
+  "family": "oval/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.216,
+    "form": "oblong",
+    "ribs": 10,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      68.48,
+      99.4,
+      50.88,
+      154.61
+    ],
+    "minRgba": [
+      24,
+      51,
+      26,
+      0
+    ],
+    "maxRgba": [
+      163,
+      199,
+      102,
+      255
+    ],
+    "alphaCoverageGe050": 0.60633,
+    "samples": {
+      "topLeft": [
+        34,
+        65,
+        33,
+        0
+      ],
+      "center": [
+        59,
+        88,
+        45,
+        0
+      ],
+      "midRight": [
+        85,
+        117,
+        60,
+        0
+      ],
+      "bottomMid": [
+        116,
+        147,
+        75,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "a5cf57e298fcd5bc797123ffab6a04ea3016499d26b6613dab2e865f3811397c",
+  "leafNormalSha256": "5ad7a7572cb82282c71265ceb0ba8d081e9d0bf3d1ba4bf2d8b838ca67a14952",
+  "leafOrmSha256": "073d8e8f6257f2c122ab463fe77df2b98dcb583a94708c30bd34a8cf295b8f91"
+}

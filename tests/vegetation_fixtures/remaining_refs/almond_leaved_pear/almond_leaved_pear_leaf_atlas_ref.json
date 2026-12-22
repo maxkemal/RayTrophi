@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Almond-leaved Pear",
+  "family": "lance/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.188,
+    "form": "lance",
+    "ribs": 8,
+    "teeth": 5,
+    "bend": 0.067
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      160.8,
+      170.95,
+      127.26,
+      115.63
+    ],
+    "minRgba": [
+      48,
+      72,
+      32,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.45345,
+    "samples": {
+      "topLeft": [
+        61,
+        90,
+        40,
+        0
+      ],
+      "center": [
+        215,
+        207,
+        187,
+        0
+      ],
+      "midRight": [
+        221,
+        212,
+        192,
+        0
+      ],
+      "bottomMid": [
+        255,
+        246,
+        223,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "be24d3305e1fc0d19f77fe92e00fec8cfdea8754193052b78ad003a3f2e80177",
+  "leafNormalSha256": "183497feb16503a7229dde26d58c35311acbd87ff34cfbd3a4121870498c2f65",
+  "leafOrmSha256": "cac8d26bfc1e3589729a6ca6f8d0526f3a7a1cb6badfa48e8d984cb132286094"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Swiss Stone Pine",
+  "family": "pine/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      89.13,
+      69.96,
+      55.07,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      2,
+      255
+    ],
+    "maxRgba": [
+      226,
+      208,
+      173,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        96,
+        72,
+        55,
+        255
+      ],
+      "center": [
+        113,
+        87,
+        70,
+        255
+      ],
+      "midRight": [
+        94,
+        72,
+        57,
+        255
+      ],
+      "bottomMid": [
+        97,
+        76,
+        62,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.38,
+      128.05,
+      219.72,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      141,
+      255
+    ],
+    "maxRgba": [
+      253,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        215,
+        108,
+        218,
+        255
+      ],
+      "center": [
+        84,
+        81,
+        238,
+        255
+      ],
+      "midRight": [
+        140,
+        92,
+        249,
+        255
+      ],
+      "bottomMid": [
+        74,
+        97,
+        239,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      209.56,
+      221.25,
+      0,
+      105.86
+    ],
+    "minRgba": [
+      50,
+      150,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.30692,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        247,
+        225,
+        0,
+        125
+      ]
+    }
+  },
+  "barkAlbedoSha256": "25c71fda20d19c3ca6904a4ef7cb7a1aadecabd5836a9594e759eae574bfd8dd",
+  "barkNormalSha256": "9823d96a56b98d83b59f1c63a2bb802399d245ed5ff0e5dbb5023ed569cd76bc",
+  "barkOrmSha256": "a4f527f575d35e9724f091e8e87a01e274db39c377b38ac0674a4d67ff4cad7f"
+}

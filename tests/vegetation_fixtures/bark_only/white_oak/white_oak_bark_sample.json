@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "White Oak",
+  "family": "oak/shaggy",
+  "seed": 1,
+  "barkType": "shaggy",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      121.01,
+      114.68,
+      100.29,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      3,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        146,
+        141,
+        127,
+        255
+      ],
+      "center": [
+        128,
+        120,
+        106,
+        255
+      ],
+      "midRight": [
+        118,
+        113,
+        102,
+        255
+      ],
+      "bottomMid": [
+        87,
+        74,
+        58,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.03,
+      128.17,
+      219.49,
+      255
+    ],
+    "minRgba": [
+      2,
+      4,
+      143,
+      255
+    ],
+    "maxRgba": [
+      253,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        227,
+        133,
+        208,
+        255
+      ],
+      "center": [
+        66,
+        83,
+        229,
+        255
+      ],
+      "midRight": [
+        98,
+        105,
+        249,
+        255
+      ],
+      "bottomMid": [
+        250,
+        111,
+        160,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      215.81,
+      224.36,
+      0,
+      125.48
+    ],
+    "minRgba": [
+      51,
+      142,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.48783,
+    "samples": {
+      "topLeft": [
+        245,
+        220,
+        0,
+        160
+      ],
+      "center": [
+        237,
+        242,
+        0,
+        121
+      ],
+      "midRight": [
+        247,
+        231,
+        0,
+        132
+      ],
+      "bottomMid": [
+        188,
+        226,
+        0,
+        105
+      ]
+    }
+  },
+  "barkAlbedoSha256": "0380e9028effa832447cfccc90b6f178584d4f7d2d3fc5965864cc1e823759b5",
+  "barkNormalSha256": "297ea6be9aa8171d01ebfd75f032174d07cffff52d02486e6b8246e54b8f63c6",
+  "barkOrmSha256": "43e791f6b8417efcd4a7f042d3a5e115b53ff6e304ae4c2062d2f946fbadb3df"
+}

@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Monarch Birch",
+  "family": "oval/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.435,
+    "form": "cordate",
+    "ribs": 14,
+    "teeth": 28,
+    "bend": 0,
+    "pointedHeart": true,
+    "petiole": 0.096
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      112.81,
+      136.41,
+      67.7,
+      122.94
+    ],
+    "minRgba": [
+      64,
+      83,
+      43,
+      0
+    ],
+    "maxRgba": [
+      220,
+      250,
+      118,
+      255
+    ],
+    "alphaCoverageGe050": 0.48211,
+    "samples": {
+      "topLeft": [
+        80,
+        102,
+        53,
+        0
+      ],
+      "center": [
+        102,
+        125,
+        62,
+        0
+      ],
+      "midRight": [
+        145,
+        172,
+        84,
+        0
+      ],
+      "bottomMid": [
+        158,
+        183,
+        88,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "634de07920b90d48db5a6bb115e2a088ac20d1996ffe2580a54e36395eb2b6a5",
+  "leafNormalSha256": "eece1b7dc111e45137225861fabef88e8fbfd4c6a066c9d188bcaaba7245efe9",
+  "leafOrmSha256": "6d5bbbe245f8ba29ba5dc7c58f0f12dec844698a9820a5a3a5a60cca87eb0c41"
+}

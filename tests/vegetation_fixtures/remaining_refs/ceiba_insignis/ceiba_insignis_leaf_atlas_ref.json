@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ceiba insignis",
+  "family": "floss/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.51,
+    "fingers": 5,
+    "fingerWidth": 0.812,
+    "petiolule": 0.13,
+    "bloom": 0.219
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      135.45,
+      131.97,
+      119.57,
+      83.16
+    ],
+    "minRgba": [
+      37,
+      58,
+      28,
+      0
+    ],
+    "maxRgba": [
+      255,
+      239,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.32613,
+    "samples": {
+      "topLeft": [
+        45,
+        69,
+        34,
+        0
+      ],
+      "center": [
+        203,
+        173,
+        186,
+        0
+      ],
+      "midRight": [
+        207,
+        176,
+        190,
+        0
+      ],
+      "bottomMid": [
+        245,
+        208,
+        225,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "129e617d5f9314f7e717f82a891ebbcc218ca88cff0f9e7605c7fe990981f8f7",
+  "leafNormalSha256": "e1a2202353e56f869fff15fcd06889b4e4c7e0fc2075b0d490a948bf333079d6",
+  "leafOrmSha256": "070ed073fe9e2d4cddfa1196a5709b34f8a4c339996ca4227a40ed9f327a82f4"
+}

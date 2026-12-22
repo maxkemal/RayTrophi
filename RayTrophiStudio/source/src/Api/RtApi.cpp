@@ -78,6 +78,7 @@
 #include "Fluid/FluidSimulationSystem.h" // Faz 5.3b: rt.fluid
 #include "Fluid/APICFluidSolver.h"  // Faz 5.3b: rt.fluid
 #include "Api/RtApiCore.h"
+#include "../Atmosphere/StudioAtmosphere.h"
 
 // Defined by Core/Main.cpp and scene_ui_stylize.cpp.
 extern SceneUI ui;
@@ -566,6 +567,9 @@ void clearEventCallbacks() {
 }
 
 void notifySceneLoaded() {
+#ifndef RT_PLAYER
+    AppRuntime::invalidateStudioAtmosphere();
+#endif
     g_scene_loaded_pending = true;
 }
 

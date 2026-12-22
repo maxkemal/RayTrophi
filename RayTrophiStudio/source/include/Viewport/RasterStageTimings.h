@@ -138,7 +138,8 @@ public:
     // 2026-12-15: 18 -> 20 (AerialFroxel, CloudScene).
     // 2026-12-20: 20 -> 25 (WaterWaves, TransientVfx, WaterSurfaceFsr,
     // WaterSurface, WaterUnderwater).
-    static constexpr std::size_t kStageCount = 25; // RasterStage::Count
+    // 2026-12-22: 25 -> 24 (W2b: one water draw for both paths, WaterSurfaceFsr gone).
+    static constexpr std::size_t kStageCount = 24; // RasterStage::Count
 
     void reset(std::uint64_t lastRecordedGpuFrame);
     // One frame. `gpuAvailable` false means this frame's marks had not retired

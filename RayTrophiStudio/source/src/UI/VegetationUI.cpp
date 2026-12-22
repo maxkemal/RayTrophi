@@ -9,6 +9,9 @@
 #include "Api/RtApiCamera.h"
 #include "Api/RtApiScene.h"
 #include "Api/RtApiScatter.h"
+#include "Api/RtApiViewport.h"
+#include "../Vegetation/PlantWindClock.h"
+#include "../Atmosphere/StudioAtmosphere.h"
 #include "InstanceGroup.h"
 #include "InstanceManager.h"
 #include "Api/RtApiTerrain.h"
@@ -16,6 +19,7 @@
 #include "ProjectManager.h"
 #include "UI/AuthoringKit.h"
 #include "Vegetation/VegetationAsset.h"
+#include "../Vegetation/PlantTexturePaint.h"
 #include "Vegetation/VegetationDraft.h"
 #include <SDL.h>
 #include "imgui.h"
@@ -93,12 +97,15 @@ State state;
 std::atomic<bool> cancel{false};
 std::future<Finished> running;
 
+#include "PlantPreviewTiming.h"
+
 struct PreviewPane {
     Vegetation::PreviewCache cache;
     SDL_Texture* image = nullptr;
     json recipe;
     double buildMs = 0;
     std::string metrics;
+    std::vector<float> annualHeight;
     size_t triangles = 0;
     ImU32 skyTop = 0;
     ImU32 skyBottom = 0;
@@ -115,6 +122,7 @@ struct PreviewPane {
     }
 
     bool upload(const json& result) {
+        const auto uploadStart = PlantPreviewTiming::Clock::now();
         constexpr int size = Vegetation::PreviewCache::rasterSize;
         if (!renderer || cache.rgb.size() != size * size * 3u) {
             SDL_SetError("Renderer unavailable or incomplete preview");
@@ -127,6 +135,7 @@ struct PreviewPane {
         if (!image || SDL_UpdateTexture(image, nullptr, cache.rgb.data(), size * 3)) {
             return false;
         }
+        const auto uploadEnd = PlantPreviewTiming::Clock::now();
         const auto pixel = [&](size_t offset) {
             return IM_COL32(cache.rgb[offset], cache.rgb[offset + 1], cache.rgb[offset + 2], 255);
         };
@@ -149,7 +158,18 @@ struct PreviewPane {
                       stats["bounds_max"][1].get<double>() - stats["bounds_min"][1].get<double>(),
                       stats["triangles"].get<long long>(), stats["leaves"].get<long long>(),
                       buildMs, result["preview_ms"].get<double>());
-        metrics = text;
+        metrics = text + PlantPreviewTiming::upload(result, uploadStart, uploadEnd);
+        annualHeight.clear();
+        if (stats.contains("growth")) {
+            const auto& g = stats.at("growth");
+            annualHeight = g.at("annual_height").get<std::vector<float>>();
+            char summary[128];
+            std::snprintf(summary, sizeof(summary), "\n%s / %d yr\nGrowth %.2f m/yr\nStress %.0f%%",
+                          g.at("stage").get_ref<const std::string&>().c_str(),
+                          g.at("age").get<int>(), g.at("increment").get<double>(),
+                          g.at("stress").get<double>() * 100);
+            metrics += summary;
+        }
         return true;
     }
 };
@@ -180,7 +200,10 @@ struct LiveView {
 };
 LiveView live;
 
+void releasePlantBrush();
+
 void releasePreview() {
+    releasePlantBrush();
     live.a.releaseImage(live.owner);
     live.b.releaseImage(live.owner);
     live.reference = nullptr;
@@ -204,6 +227,7 @@ void collectPreview() {
         return;
     }
     Finished frame = live.job.get();
+    plantTiming.collect(frame.out);
     if (live.stop || !state.visible) {
         return;
     }
@@ -231,6 +255,9 @@ void collectPreview() {
     live.error.clear();
 }
 
+bool capturePaintSurface();
+bool paintPreviewInput(ImVec2 origin, float side);
+
 void schedulePreview() {
     if (live.reference.is_null() && !live.job.valid() && !live.a.cache.plant.parts.empty()) {
         live.a.cache = {};
@@ -249,6 +276,9 @@ void schedulePreview() {
     } else {
         request["preview"]["pitch"] = live.pitch;
         request["preview"]["perspective"] = live.perspective;
+        if (capturePaintSurface()) {
+            request["preview"]["surface"] = json::array();
+        }
     }
     if (!live.reference.is_null()) {
         request["preview"]["reference"] = live.reference;
@@ -286,7 +316,9 @@ void schedulePreview() {
     live.stop = false;
     live.dirty = false;
     live.submitted = live.revision;
+    plantTiming.submitted = PlantPreviewTiming::Clock::now();
     live.job = std::async(std::launch::async, [request = std::move(request)] {
+        plantTiming.started = PlantPreviewTiming::Clock::now();
         Finished frame;
         try {
             frame.result = rtapi::vegetationBuild(request, frame.out, &live.stop,
@@ -294,6 +326,7 @@ void schedulePreview() {
         } catch (const std::exception& error) {
             frame.result = rtapi::Result::fail(error.what());
         }
+        plantTiming.finished = PlantPreviewTiming::Clock::now();
         return frame;
     });
 }
@@ -313,7 +346,8 @@ void drawPane(const char* id, const PreviewPane& pane, float side, bool beside, 
     } else {
         draw->AddRectFilled(origin, end, ImGui::GetColorU32(ImGuiCol_FrameBg));
     }
-    if (live.enabled && !(live.impostor && live.atlas) &&
+    const bool painting = &pane == &live.b && paintPreviewInput(origin, side);
+    if (!painting && live.enabled && !(live.impostor && live.atlas) &&
         ImGui::IsItemActive() && ImGui::IsMouseDragging(0)) {
         const auto delta = ImGui::GetIO().MouseDelta;
         live.yaw = std::remainder(live.yaw + delta.x * 0.8f, 360.0f);
@@ -321,7 +355,7 @@ void drawPane(const char* id, const PreviewPane& pane, float side, bool beside, 
             live.pitch = std::clamp(live.pitch + delta.y * 0.5f, -90.0f, 90.0f);
         }
     }
-    if (ImGui::IsItemHovered()) {
+    if (!painting && ImGui::IsItemHovered()) {
         ImGui::BeginTooltip();
         if (live.ready) {
             ImGui::TextUnformatted(pane.metrics.c_str());
@@ -479,6 +513,9 @@ void drawPreview() {
     drawViewSettings();
     drawComparisonButtons();
     drawPreviewStatus();
+    if (live.ready && !live.dirty && !live.job.valid() && !live.reference.is_null()) {
+        plantTiming.draw();
+    }
     const bool pair = !live.reference.is_null();
     if (horizontal) {
         ImGui::EndChild();
@@ -617,6 +654,11 @@ void selectSpecies(const std::string& species) {
 std::string searchKey(const std::string& text);
 
 #include "PlantCatalogPanel.h"
+#include "PlantTextureBrush.h"
+
+void releasePlantBrush() {
+    textureBrush.release();
+}
 
 void refreshSaved() {
     json out;
@@ -657,6 +699,9 @@ void openRecipe(const std::string& asset, bool scene = false) {
         const std::string& name = field["name"].get_ref<const std::string&>();
         if (out["parameters"].contains(name) && out["parameters"][name] != field["default"])
             overrides[name] = out["parameters"][name];
+    }
+    if (out["parameters"].contains("texturePaint")) {
+        overrides["texturePaint"] = out["parameters"]["texturePaint"];
     }
     if (out["parameters"].contains("branchEdits")) {
         overrides["branchEdits"] = out["parameters"]["branchEdits"];
@@ -790,7 +835,24 @@ std::string label(const std::string& name) {
     return out;
 }
 
+#include "PlantGrowthControls.h"
+#include "PlantWindControls.h"
+
 std::string fieldTitle(const std::string& name) {
+    if (name == "seasonDay") return "Day of year (0 = off)";
+    if (name == "growthAge") return "Age (years)";
+    if (name == "growthWater") return "Water (mm/week)";
+    if (name == "growthSunAngle") return "Sun azimuth (deg)";
+    if (name == "growthSoil") return "Soil";
+    if (name == "growthTerrain") return "Terrain";
+    if (name == "growthSunlight") return "Sunlight (%)";
+    if (name == "growthFertility") return "Fertility (%)";
+    if (name == "growthWind") return "Exposure to wind (%)";
+    if (name == "heightCap") return "Height (m)";
+    if (name == "widthCap") return "Width (m)";
+    if (name == "depthCap") return "Depth (m)";
+    if (name == "cutHeight") return "Cut height (m)";
+    if (name == "regrowthYears") return "Years since cut";
     if (name == "spread") {
         return "Crown spread";
     }
@@ -807,17 +869,24 @@ const json* fieldOptions(const json& field) {
     return field.contains("choices") ? &field["choices"] : nullptr;
 }
 
+#include "PlantPathPanel.h"
+
 void drawField(const json& field) {
     const std::string name = field["name"].get<std::string>();
     const std::string type = field["type"].get<std::string>();
     const json& standard = field["default"];
     const bool changed = state.values.contains(name);
     json value = changed ? state.values[name] : standard;
+    if (name == "path") {
+        drawPlantPath(value, standard);
+        return;
+    }
 
     const json* options = fieldOptions(field);
 
     bool reset = false;
     Form::FieldMeta meta;
+    meta.tooltip = plantFieldHelp(name);
     meta.modified = changed;
     meta.on_reset = [&reset] { reset = true; };
     const std::string title = fieldTitle(name);
@@ -1222,6 +1291,24 @@ void drawParameters(bool material) {
                                (wideWorkspace() && section == "Trunk and branches");
         if (!Form::beginCard(section.c_str(), section.c_str(), options)) {
             continue;
+        }
+        if (section == "Volume pruning") {
+            ImGui::TextWrapped("Zero leaves an axis free. Width and depth span the whole tree. "
+                               "The outer 20%% bends inward. Roots can extend below ground.");
+            ImGui::TextWrapped("Cut height 0 restores the crown. Set years to 0 for a fresh "
+                               "cut. Below 0.6 m shoots spread from the stump.");
+        } else if (section == "Season") {
+            ImGui::TextWrapped("Day 1-365. Try 120 for spring, 190 for summer, "
+                               "290 for autumn and 15 for winter. Zero restores the preset.");
+            ImGui::BeginDisabled(growthControls.playing);
+            seasonControls.draw();
+            ImGui::EndDisabled();
+        } else if (section == "Growth") {
+            ImGui::TextWrapped("Set age to 1-500 years to apply site conditions. "
+                               "Zero restores the original tree. Pin A to compare ages.");
+            ImGui::BeginDisabled(seasonControls.playing);
+            growthControls.draw();
+            ImGui::EndDisabled();
         }
         if (modified && ImGui::SmallButton("Reset section")) {
             // The same recipe group may be split between Shape and Material.
@@ -1701,6 +1788,9 @@ static void drawInspector() {
             SceneEditGesture gesture;
             drawDraftHistory();
             if (loadSchema(state.species)) {
+                if (material) {
+                    textureBrush.draw();
+                }
                 drawParameters(material);
             }
             ImGui::EndDisabled();
@@ -1717,6 +1807,9 @@ static void drawInspector() {
             ImGui::EndDisabled();
         }
         ImGui::BeginDisabled(running.valid());
+        if (!state.draft.meshView) {
+            drawPlantWind();
+        }
         drawDistribution();
         ImGui::EndDisabled();
         ImGui::EndTabItem();
@@ -1736,6 +1829,9 @@ static void drawLibrary() {
         }
     } else if (!state.draft.meshView) {
         sceneEdit.controls();
+        ImGui::BeginDisabled(running.valid());
+        drawPlantWind();
+        ImGui::EndDisabled();
     }
     ImGui::BeginDisabled(running.valid());
     if (loadSchema(state.species)) {
@@ -1883,8 +1979,9 @@ void draw(bool active, unsigned rightDock, unsigned dockspace) {
         }
         report(status, "Created shared plant variants. Undo restores the original source.");
     }
-    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) ||
-        (!ImGui::IsMouseDown(ImGuiMouseButton_Left) && !ImGui::IsAnyItemActive())) {
+    if (!growthControls.playing && !seasonControls.playing &&
+        (ImGui::IsMouseClicked(ImGuiMouseButton_Left) ||
+        (!ImGui::IsMouseDown(ImGuiMouseButton_Left) && !ImGui::IsAnyItemActive()))) {
         state.draft.finishGesture();
     }
     catalogCards.update(state.visible);
@@ -1892,6 +1989,8 @@ void draw(bool active, unsigned rightDock, unsigned dockspace) {
         releasePreview();
     }
     collectPreview();
+    growthControls.tick();
+    seasonControls.tick();
     if (!state.visible) {
         if (live.owner || live.job.valid() || !live.b.cache.plant.parts.empty() ||
             !live.a.cache.plant.parts.empty() || !live.reference.is_null()) {

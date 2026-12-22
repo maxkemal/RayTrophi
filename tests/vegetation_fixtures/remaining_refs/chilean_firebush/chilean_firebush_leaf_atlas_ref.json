@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chilean Firebush",
+  "family": "firebush/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.25,
+    "form": "pointed",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.095,
+    "blade": "Chilean Firebush"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      132.91,
+      63.78,
+      27.2,
+      94.99
+    ],
+    "minRgba": [
+      23,
+      48,
+      13,
+      0
+    ],
+    "maxRgba": [
+      255,
+      95,
+      53,
+      255
+    ],
+    "alphaCoverageGe050": 0.37252,
+    "samples": {
+      "topLeft": [
+        27,
+        58,
+        33,
+        0
+      ],
+      "center": [
+        212,
+        56,
+        16,
+        0
+      ],
+      "midRight": [
+        211,
+        56,
+        16,
+        0
+      ],
+      "bottomMid": [
+        255,
+        67,
+        19,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "cd55827762cba9b75f8b3054a205022e0c7d853dff65d90c9c5859debf638dae",
+  "leafNormalSha256": "6b89e15e6a3000e41961b0c1e52f00f4f528110d34e132b7eebc985dd53ac06e",
+  "leafOrmSha256": "41125a8105e3b8cc9ed6ffdda05b291c9607499cbc4624dc576061a3965a0049"
+}

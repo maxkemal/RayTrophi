@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sacred Fir",
+  "family": "needle/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.357,
+    "pairs": 16,
+    "rise": 0.27,
+    "tuft": 1,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.538,
+      "size": 0.028,
+      "width": 0.000991,
+      "aspect": 0.954,
+      "forks": 8,
+      "scale": 2.8770053475935833
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      33.91,
+      70.83,
+      51.12,
+      68.58
+    ],
+    "minRgba": [
+      18,
+      42,
+      31,
+      0
+    ],
+    "maxRgba": [
+      147,
+      143,
+      93,
+      255
+    ],
+    "alphaCoverageGe050": 0.26895,
+    "samples": {
+      "topLeft": [
+        28,
+        66,
+        49,
+        0
+      ],
+      "center": [
+        28,
+        66,
+        49,
+        0
+      ],
+      "midRight": [
+        28,
+        66,
+        49,
+        0
+      ],
+      "bottomMid": [
+        28,
+        66,
+        49,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "e28b96c4f6af82112dbc2041db706f349d8f67609754aa495bafe12212f95c8d",
+  "leafNormalSha256": "653c247e1cbea88b36a93fbc21cab5f9278a48ea598263bcfb869417c0fb867a",
+  "leafOrmSha256": "3ffb590287c1b048b42c4544141c5a5afe1775dfe535bec31582c618c12ce54e"
+}

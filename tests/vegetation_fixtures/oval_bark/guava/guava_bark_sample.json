@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Guava",
+  "family": "oval/mottled",
+  "seed": 1,
+  "barkType": "mottled",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      156.33,
+      115.66,
+      83.49,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      237,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        176,
+        130,
+        95,
+        255
+      ],
+      "center": [
+        146,
+        96,
+        61,
+        255
+      ],
+      "midRight": [
+        164,
+        112,
+        75,
+        255
+      ],
+      "bottomMid": [
+        137,
+        94,
+        63,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.03,
+      128.06,
+      244.81,
+      255
+    ],
+    "minRgba": [
+      5,
+      5,
+      149,
+      255
+    ],
+    "maxRgba": [
+      248,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        190,
+        168,
+        232,
+        255
+      ],
+      "center": [
+        146,
+        77,
+        243,
+        255
+      ],
+      "midRight": [
+        119,
+        126,
+        255,
+        255
+      ],
+      "bottomMid": [
+        132,
+        84,
+        247,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      236.96,
+      151.03,
+      0,
+      134.19
+    ],
+    "minRgba": [
+      78,
+      62,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      246,
+      0,
+      232
+    ],
+    "alphaCoverageGe050": 0.66903,
+    "samples": {
+      "topLeft": [
+        230,
+        168,
+        0,
+        126
+      ],
+      "center": [
+        252,
+        140,
+        0,
+        127
+      ],
+      "midRight": [
+        251,
+        140,
+        0,
+        135
+      ],
+      "bottomMid": [
+        250,
+        138,
+        0,
+        127
+      ]
+    }
+  },
+  "barkAlbedoSha256": "cc46a6c10de9d217b75511b5b2e29f01d011a35e63934d8921f26e935d97ac19",
+  "barkNormalSha256": "9551f85d8bbf8cc513309c05980f334294458619f749b12ee0a5dfcf5b7851d6",
+  "barkOrmSha256": "4413109d2154b493c72269a61e40e8fc80db097d1a725436182f19722de802ff"
+}

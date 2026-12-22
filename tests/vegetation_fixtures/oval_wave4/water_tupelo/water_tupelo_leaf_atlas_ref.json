@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Water Tupelo",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.294,
+    "form": "ovate",
+    "ribs": 10,
+    "teeth": 6,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      95.58,
+      122.28,
+      56.73,
+      147.26
+    ],
+    "minRgba": [
+      44,
+      66,
+      30,
+      0
+    ],
+    "maxRgba": [
+      208,
+      240,
+      112,
+      255
+    ],
+    "alphaCoverageGe050": 0.57749,
+    "samples": {
+      "topLeft": [
+        57,
+        83,
+        38,
+        0
+      ],
+      "center": [
+        84,
+        109,
+        51,
+        0
+      ],
+      "midRight": [
+        115,
+        143,
+        66,
+        0
+      ],
+      "bottomMid": [
+        147,
+        175,
+        82,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "bebf6b2038c303eda659bc0a0f23b0a60f6ba23fff7e8cf0c12cc51d45553521",
+  "leafNormalSha256": "5ad7a7572cb82282c71265ceb0ba8d081e9d0bf3d1ba4bf2d8b838ca67a14952",
+  "leafOrmSha256": "7d2186fe1f6791bde620b275f3fcfec3fa18694b7cd7c33f137299eeeba70221"
+}

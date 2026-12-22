@@ -1,0 +1,97 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Himalayan Rhododendron",
+  "botanicalName": "Rhododendron arboreum",
+  "slug": "himalayan_rhododendron",
+  "family": "rhododendron/plate",
+  "shape": "rhododendron",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.1,
+      "upper": 1.18,
+      "fork": 0.92,
+      "tip": 0.06
+    },
+    "blade": {
+      "petiole": 0.073
+    },
+    "defaults": {
+      "bark": "#806750",
+      "grooveScale": 0.74,
+      "grooveDepth": 0.85,
+      "lichen": 0.16,
+      "scars": 0.23,
+      "leafCup": 0.19,
+      "leafRoughness": 0.3,
+      "spots": 0.083,
+      "underside": "#ceb690",
+      "undersideMix": 0.58
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.18,
+    "form": "obovate",
+    "ribs": 14,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.073,
+    "blade": "Himalayan Rhododendron"
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#806750",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.25,
+    "barkScale": 1,
+    "grooveScale": 0.74,
+    "grooveDepth": 0.85,
+    "scars": 0.23,
+    "lichen": 0.16,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7,
+    "radius": 0.31,
+    "bend": 0.65,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.18,
+    "spread": 0.57,
+    "lift": 0.68,
+    "twist": 0.54,
+    "branches": 18,
+    "forks": 7,
+    "density": 1.28,
+    "leafSize": 0.26,
+    "droop": 0.27,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:rhododendron",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:rhododendron",
+  "clusters": [
+    "leaf_shape:rhododendron",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

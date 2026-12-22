@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Satranala Palm",
+  "family": "pleated/ringed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.731,
+    "fingers": 55,
+    "split": 0.637
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      121.28,
+      146.26,
+      76.82,
+      88.27
+    ],
+    "minRgba": [
+      51,
+      84,
+      42,
+      0
+    ],
+    "maxRgba": [
+      189,
+      208,
+      111,
+      255
+    ],
+    "alphaCoverageGe050": 0.34616,
+    "samples": {
+      "topLeft": [
+        107,
+        134,
+        70,
+        0
+      ],
+      "center": [
+        119,
+        143,
+        75,
+        0
+      ],
+      "midRight": [
+        104,
+        131,
+        68,
+        0
+      ],
+      "bottomMid": [
+        172,
+        190,
+        102,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "864c612f7ee8df9056c44e35ccd7a69a175a0ccfebae84663114cad5332e441b",
+  "leafNormalSha256": "4fe4fbc41bb23cf593ee0a2c3311e0d9d4755b0f3908fb74e489035f4a21a6b6",
+  "leafOrmSha256": "92db6393762249094946ffa7db3d7a4be3716a69b8515d1f6234c6b27fcc768e"
+}

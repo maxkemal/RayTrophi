@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Larch",
+  "family": "needle/scaly",
+  "seed": 1,
+  "barkType": "scaly",
+  "nativeBarkEntry": "scaly",
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      110.2,
+      70.36,
+      56.55,
+      255
+    ],
+    "minRgba": [
+      18,
+      10,
+      7,
+      255
+    ],
+    "maxRgba": [
+      255,
+      179,
+      147,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        117,
+        79,
+        67,
+        255
+      ],
+      "center": [
+        129,
+        83,
+        68,
+        255
+      ],
+      "midRight": [
+        104,
+        66,
+        53,
+        255
+      ],
+      "bottomMid": [
+        122,
+        81,
+        68,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      127.87,
+      128.03,
+      235.09,
+      255
+    ],
+    "minRgba": [
+      4,
+      5,
+      149,
+      255
+    ],
+    "maxRgba": [
+      252,
+      250,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        98,
+        144,
+        250,
+        255
+      ],
+      "center": [
+        96,
+        103,
+        248,
+        255
+      ],
+      "midRight": [
+        117,
+        108,
+        253,
+        255
+      ],
+      "bottomMid": [
+        120,
+        93,
+        250,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      227.9,
+      208.79,
+      0,
+      134.6
+    ],
+    "minRgba": [
+      62,
+      130,
+      0,
+      10
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      236
+    ],
+    "alphaCoverageGe050": 0.66584,
+    "samples": {
+      "topLeft": [
+        246,
+        222,
+        0,
+        136
+      ],
+      "center": [
+        254,
+        224,
+        0,
+        150
+      ],
+      "midRight": [
+        248,
+        211,
+        0,
+        132
+      ],
+      "bottomMid": [
+        250,
+        217,
+        0,
+        152
+      ]
+    }
+  },
+  "barkAlbedoSha256": "06b3a369b1c7e94feaa05ab79618ebfbbc063a7c4334e60765e7203d5120fa32",
+  "barkNormalSha256": "e829e60cd3d8390473a9a2eee6ec9f526d964769c4ef20777528523a4b7881d7",
+  "barkOrmSha256": "8fb1e4f992c0518d4e58db69b260c0eb0eef3774a4d5f2a61edb1c9f5188ba5e"
+}

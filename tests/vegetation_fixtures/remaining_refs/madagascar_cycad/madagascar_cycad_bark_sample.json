@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Madagascar Cycad",
+  "family": "frond/block",
+  "seed": 1,
+  "barkType": "block",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      84.16,
+      70.05,
+      52.6,
+      255
+    ],
+    "minRgba": [
+      2,
+      2,
+      1,
+      255
+    ],
+    "maxRgba": [
+      230,
+      211,
+      171,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        69,
+        51,
+        34,
+        255
+      ],
+      "center": [
+        117,
+        99,
+        77,
+        255
+      ],
+      "midRight": [
+        106,
+        89,
+        68,
+        255
+      ],
+      "bottomMid": [
+        46,
+        33,
+        21,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.09,
+      128.08,
+      216.2,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      142,
+      255
+    ],
+    "maxRgba": [
+      254,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        206,
+        86,
+        220,
+        255
+      ],
+      "center": [
+        97,
+        83,
+        242,
+        255
+      ],
+      "midRight": [
+        111,
+        94,
+        249,
+        255
+      ],
+      "bottomMid": [
+        167,
+        107,
+        247,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      202.36,
+      229.77,
+      0,
+      98.13
+    ],
+    "minRgba": [
+      51,
+      156,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      250
+    ],
+    "alphaCoverageGe050": 0.26656,
+    "samples": {
+      "topLeft": [
+        192,
+        227,
+        0,
+        65
+      ],
+      "center": [
+        254,
+        244,
+        0,
+        131
+      ],
+      "midRight": [
+        251,
+        231,
+        0,
+        155
+      ],
+      "bottomMid": [
+        154,
+        227,
+        0,
+        28
+      ]
+    }
+  },
+  "barkAlbedoSha256": "2a28521544960d6fd0807df09f32a2108e3b2d7127de0ee341a474f50da1b99f",
+  "barkNormalSha256": "1bb1aae3c54d67a5e378dc783c6c7d6441bb9ac1c27abe15c4ad479c515bbcfd",
+  "barkOrmSha256": "a9c0c32b252b79952cf19fbbc4bb2358f57c606bf83d3a1aebe8c62cf112471d"
+}

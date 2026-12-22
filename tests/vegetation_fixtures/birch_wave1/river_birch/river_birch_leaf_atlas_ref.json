@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "River Birch",
+  "family": "oval/paper",
+  "seed": 1,
+  "resolution": 512,
+  "foliageProfile": {
+    "width": 0.415,
+    "form": "diamond",
+    "ribs": 9,
+    "teeth": 24,
+    "bend": 0,
+    "blade": "River Birch",
+    "petiole": 0.121
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      100.19,
+      135.84,
+      61.95,
+      110.32
+    ],
+    "minRgba": [
+      50,
+      80,
+      30,
+      0
+    ],
+    "maxRgba": [
+      202,
+      244,
+      127,
+      255
+    ],
+    "alphaCoverageGe050": 0.43262,
+    "samples": {
+      "topLeft": [
+        63,
+        98,
+        38,
+        0
+      ],
+      "center": [
+        88,
+        122,
+        54,
+        0
+      ],
+      "midRight": [
+        118,
+        156,
+        74,
+        0
+      ],
+      "bottomMid": [
+        148,
+        184,
+        93,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "efc15004c5661498e40501652230a596efdfc8e1cfb0ef395073f5c3f250b5a1",
+  "leafNormalSha256": "9a99f7d81e5b42b6bba578621dfa7dd129ec60a44582d73bd2b8f8194869365d",
+  "leafOrmSha256": "abc84aeb1b98094694cda5412a0af7cf80524f547d55643703f0c7172e120a04"
+}

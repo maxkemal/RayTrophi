@@ -87,6 +87,9 @@
 #include "RtIpcBoneAttachment.h"
 #include "RtIpcStreaming.h"
 #include "RtIpcVegetation.h"
+#include "RtIpcModelGen.h"
+#include "RtIpcMeshBoolean.h"
+#include "RtIpcPropertyKeys.h"
 #include "RtIpcWater.h"
 #include "RtIpcGame.h"
 #include "Api/RtApiBatchV2.h"
@@ -7362,6 +7365,24 @@ json dispatchMethod(const std::string& method, const json& params) {
         if (dispatchVegetationIpc(method, params,
                 [](RtIpcVegetationQuery query) { return enqueueQuery(std::move(query)); }, vegetation_result))
             return vegetation_result;
+    }
+    {
+        json model_result;
+        if (dispatchModelGenIpc(method, params,
+                [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, model_result))
+            return model_result;
+    }
+    {
+        json boolean_result;
+        if (dispatchMeshBooleanIpc(method, params,
+                [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, boolean_result))
+            return boolean_result;
+    }
+    {
+        json property_keys_result;
+        if (dispatchPropertyKeysIpc(method, params,
+                [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, property_keys_result))
+            return property_keys_result;
     }
     {
         json water_result;

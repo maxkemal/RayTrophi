@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Vachellia macracantha",
+  "family": "wattle/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      64.19,
+      57.84,
+      51.07,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      1,
+      255
+    ],
+    "maxRgba": [
+      174,
+      172,
+      148,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        71,
+        66,
+        60,
+        255
+      ],
+      "center": [
+        84,
+        76,
+        67,
+        255
+      ],
+      "midRight": [
+        42,
+        36,
+        30,
+        255
+      ],
+      "bottomMid": [
+        75,
+        69,
+        63,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.01,
+      128.04,
+      222.87,
+      255
+    ],
+    "minRgba": [
+      3,
+      3,
+      142,
+      255
+    ],
+    "maxRgba": [
+      253,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        231,
+        137,
+        202,
+        255
+      ],
+      "center": [
+        86,
+        83,
+        239,
+        255
+      ],
+      "midRight": [
+        11,
+        153,
+        169,
+        255
+      ],
+      "bottomMid": [
+        151,
+        86,
+        245,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      216,
+      227.04,
+      0,
+      112.88
+    ],
+    "minRgba": [
+      50,
+      165,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      252
+    ],
+    "alphaCoverageGe050": 0.38366,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        187,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "8055c20a2d0108fbdc7f150e2d050a506355e0b37f47cb2afd144f4a48e598c6",
+  "barkNormalSha256": "3872ebe87f38536dcbb89b004fa61df3dcca87fa42510ac03146e951123887b5",
+  "barkOrmSha256": "1f1515eed4a4733b218295bf8d0e0efdb088c0bef286c7963ac852d11c700ad0"
+}

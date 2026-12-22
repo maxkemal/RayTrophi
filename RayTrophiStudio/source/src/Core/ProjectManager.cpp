@@ -10,6 +10,7 @@
 #include "Vegetation/PlantSourceIO.h"
 #ifndef RT_PLAYER
 #include "Vegetation/VegetationScene.h"
+#include "ModelGen/ModelScene.h"
 #include "Vegetation/VegetationMaterials.h"
 #endif
 #include "Prefab/LinkedPrefab.h"
@@ -1422,6 +1423,9 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   }
 
   g_project.clear();
+#ifndef RT_PLAYER
+  ModelScene::clear();
+#endif
   m_package_files.clear();
   clearEmbeddedTextureCache();
   RayTrophi::Core::clearEmbeddedTextureViews();
@@ -4403,6 +4407,7 @@ bool ProjectManager::writeGeometryBinary(
     Prefab::saveLinkedMesh(prefabSources, ordinal, *pm);
 #ifndef RT_PLAYER
     Vegetation::saveSceneMesh(prefabSources, ordinal, pm);
+    ModelScene::saveMesh(prefabSources, ordinal, *pm);
     if (ordinal >= sceneMeshCount)
       prefabSources[std::to_string(ordinal)]["vegetation_detached"] = true;
 #endif
@@ -4759,6 +4764,7 @@ bool ProjectManager::readGeometryBinary(std::istream &in, SceneData &scene,
       Prefab::loadLinkedMesh(prefabSources, mg, triMesh);
 #ifndef RT_PLAYER
       Vegetation::loadSceneMesh(prefabSources, mg, triMesh);
+      ModelScene::loadMesh(prefabSources, mg, *triMesh);
 #endif
       if (tr_idx < transforms.size()) {
         triMesh->transform = transforms[tr_idx];
@@ -4870,7 +4876,8 @@ bool ProjectManager::readGeometryBinary(std::istream &in, SceneData &scene,
       const bool emit_flat =
           (g_dense_mesh_as_hittable || !triMesh->prefabSourceId.empty() ||
            (prefabSources.contains(std::to_string(mg)) &&
-            prefabSources.at(std::to_string(mg)).contains("vegetation"))) && numTriangles >= 1;
+            (prefabSources.at(std::to_string(mg)).contains("vegetation") ||
+             prefabSources.at(std::to_string(mg)).contains("model")))) && numTriangles >= 1;
       if (has_skin && !real_has_skin)
         SCENE_LOG_INFO(std::string("[open-flat] mesh-group node='") + nodeName +
                        "' phantom skin stripped -> FLAT");

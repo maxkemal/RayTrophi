@@ -1,0 +1,14 @@
+# title: Wall with Opening
+# about: Wall with one rectangular opening for a door or a window
+# tags: duvar, kapi boslugu, room
+model wall_opening m
+let w=4  #: Wall length | 0.05..1000
+let h=2.7  #: Wall height | 0.05..200
+let t=0.2  #: Wall thickness | 0.001..min(w,h)*0.5
+let ow=min(w*0.5,1)  #: Opening width | w*0.01..w*0.95
+let oh=h*0.78  #: Opening height | h*0.01..h*0.95
+let sill=0  #: Opening height above the floor | 0..(h-oh)*0.95
+let x=0  #: Opening offset from the middle | (ow-w)/2*0.98..(w-ow)/2*0.98
+wall = box w,h,t at=0,h/2,0
+- box ow,oh,t*3 at=x,sill+oh/2-h/2,0
+mat * color=.85,.83,.79 rough=.85

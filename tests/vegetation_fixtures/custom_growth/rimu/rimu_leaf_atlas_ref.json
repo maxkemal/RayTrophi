@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Rimu",
+  "family": "scale/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.319,
+    "scales": true,
+    "rows": 13,
+    "rise": 0.52,
+    "branchlet": {
+      "layout": "awl",
+      "length": 0.69,
+      "size": 0.004900000000000001,
+      "width": 0.00076,
+      "aspect": 1.14,
+      "forks": 17,
+      "scale": 2.9999999999999996
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      67.27,
+      104,
+      68.23,
+      75.34
+    ],
+    "minRgba": [
+      36,
+      54,
+      32,
+      0
+    ],
+    "maxRgba": [
+      146,
+      199,
+      121,
+      255
+    ],
+    "alphaCoverageGe050": 0.29546,
+    "samples": {
+      "topLeft": [
+        62,
+        99,
+        66,
+        0
+      ],
+      "center": [
+        62,
+        99,
+        66,
+        0
+      ],
+      "midRight": [
+        62,
+        99,
+        66,
+        0
+      ],
+      "bottomMid": [
+        62,
+        99,
+        66,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "aed7a5342930e3d411f0902729ab47691e5c284b87afa098112ea8c7f84edc9a",
+  "leafNormalSha256": "519707c93aad7f02f35d6ac0a6dea42bf350adf3d22305ada448c438a9df02f8",
+  "leafOrmSha256": "a6a94951c71b113f809d8481f338c2705af68229fa51b47d377b3f30bd4baa00"
+}

@@ -1,0 +1,118 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Manna Gum",
+  "botanicalName": "Eucalyptus viminalis",
+  "slug": "manna_gum",
+  "family": "lance/ribbon",
+  "shape": "lance",
+  "barkType": "ribbon",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.12,
+      "upper": 1.16,
+      "fork": 0.77,
+      "tip": -0.36
+    },
+    "blade": {
+      "petiole": 0.091,
+      "bend": 0.217
+    },
+    "defaults": {
+      "bark": "#a5947e",
+      "grooveScale": 1.26,
+      "grooveDepth": 0.77,
+      "lichen": 0.058,
+      "scars": 0.22,
+      "barkTransition": 0.24,
+      "youngBark": "#e3dbce",
+      "peelAmount": 0.79,
+      "peelLift": 0.98,
+      "leafTwist": 0.43,
+      "veins": 0.86,
+      "spots": 0.107
+    }
+  },
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.94,
+    "widths": [
+      0.76,
+      0.96,
+      0.99,
+      0.54,
+      0.24
+    ],
+    "arch": 0.085,
+    "forkStart": null,
+    "forkLift": 0.71,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.094,
+    "form": "lance",
+    "ribs": 19,
+    "teeth": 0,
+    "bend": 0.217,
+    "adultLength": 0.17,
+    "petiole": 0.091,
+    "blade": "Manna Gum",
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "bark": {
+    "barkType": "ribbon",
+    "bark": "#a5947e",
+    "youngBark": "#e1dbca",
+    "barkTransition": 0.17,
+    "ridges": 1.22,
+    "barkScale": 0.81,
+    "grooveScale": 1.26,
+    "grooveDepth": 0.77,
+    "scars": 0.22,
+    "lichen": 0.058,
+    "weathering": 0.39,
+    "roughness": 0.74
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 27,
+    "radius": 0.64,
+    "bend": 0.35,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.33,
+    "spread": 0.43,
+    "lift": 0.53,
+    "twist": 0.65,
+    "branches": 17,
+    "forks": 9,
+    "density": 1.05,
+    "leafSize": 0.269,
+    "droop": 0.58,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:ribbon"
+  ],
+  "firstBlocker": "bark:ribbon",
+  "clusters": [
+    "bark_type:ribbon"
+  ],
+  "ready": false
+}

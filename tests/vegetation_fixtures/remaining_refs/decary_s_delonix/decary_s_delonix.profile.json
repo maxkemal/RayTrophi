@@ -1,0 +1,105 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Decary’s Delonix",
+  "botanicalName": "Delonix decaryi",
+  "slug": "decary_s_delonix",
+  "family": "raceme/plate",
+  "shape": "raceme",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [
+    {
+      "index": 6,
+      "char": "’",
+      "codePoint": "U+2019"
+    }
+  ],
+  "crownForm": {
+    "stem": 0.766,
+    "widths": [
+      0.934,
+      1,
+      0.855,
+      0.753,
+      0.492
+    ],
+    "arch": 0.118,
+    "forkStart": null,
+    "forkLift": 0.649,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": [
+      1.63,
+      1.44,
+      1.18,
+      0.85,
+      0.48
+    ]
+  },
+  "foliageProfile": {
+    "width": 0.523,
+    "pairs": 3,
+    "pinnae": 14,
+    "terminal": false,
+    "divided": true,
+    "compound": true
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#908779",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.064,
+    "barkScale": 1.131,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.25,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 6.3,
+    "radius": 0.382,
+    "bend": 0.432,
+    "lean": 0,
+    "flare": 0.128,
+    "start": 0.393,
+    "spread": 0.615,
+    "lift": 0.352,
+    "twist": 0.716,
+    "branches": 14,
+    "forks": 6,
+    "density": 0.814,
+    "leafSize": 0.223,
+    "droop": 0.203,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:raceme",
+    "crown:bole=1.63,1.44,1.18,0.85,0.48",
+    "name:non_ascii(U+2019)"
+  ],
+  "firstBlocker": "shape:raceme",
+  "clusters": [
+    "leaf_shape:raceme",
+    "crown:bole",
+    "name:utf8_escape_non_ascii"
+  ],
+  "ready": false
+}

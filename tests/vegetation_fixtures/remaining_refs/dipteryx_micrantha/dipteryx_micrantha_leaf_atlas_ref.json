@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Dipteryx micrantha",
+  "family": "compound/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.269,
+    "pairs": 5,
+    "pinnae": 0,
+    "terminal": false,
+    "slender": 0.349,
+    "stagger": 0.368
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      64.02,
+      96.22,
+      49.1,
+      89.26
+    ],
+    "minRgba": [
+      29,
+      56,
+      33,
+      0
+    ],
+    "maxRgba": [
+      135,
+      173,
+      77,
+      255
+    ],
+    "alphaCoverageGe050": 0.35004,
+    "samples": {
+      "topLeft": [
+        38,
+        70,
+        40,
+        0
+      ],
+      "center": [
+        55,
+        86,
+        45,
+        0
+      ],
+      "midRight": [
+        54,
+        85,
+        44,
+        0
+      ],
+      "bottomMid": [
+        97,
+        130,
+        60,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "6cb3bc959bb9d7cd6f14d6346c3a7b7a9c5ca64d41038cbc0ff9898895d47447",
+  "leafNormalSha256": "9c70ef0cac6501e37cc3d138b7db898582d8321fef1c0a91c573b19b125ccf73",
+  "leafOrmSha256": "4da679697abdfc13f3299104e1e38fe509a7bd0da07510793b5cc03bc6da17f5"
+}

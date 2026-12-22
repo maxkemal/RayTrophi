@@ -1,4 +1,9 @@
 #include "Core/PlayerAtmosphere.h"
+#ifndef RT_PLAYER
+#include "../Atmosphere/StudioAtmosphere.h"
+#include <atomic>
+extern std::atomic<std::uint64_t> g_scene_geometry_generation;
+#endif
 #include "Atmosphere/LensWeatherService.h"
 #include "Atmosphere/WeatherSurfaceField.h"
 #include "Core/RuntimeProjectHost.h"
@@ -959,6 +964,15 @@ Json atmospherePresetPatch(const std::string& name, bool nishita) {
              {"lightning_per_minute", 0.0}, {"fog_density", 0.0016},
              {"surface", "wet"}, {"amount", 0.65}};
         if (nishita) p["hour"] = 14.5;
+    } else if (name == "snow") {
+        p = {{"coverage", 0.92}, {"cloud_thickness_m", 2400.0}, {"wind_mps", 4.0},
+             {"temperature_c", -6.0}, {"rain_mm_h", 8.0}, {"form", "snow"},
+             {"valley_fog", 0.30}, {"valley_enabled", true}, {"storm_enabled", false},
+             {"lightning_per_minute", 0.0}, {"fog_density", 0.0012},
+             {"surface", "snow"}, {"amount", 0.40}, {"auto_surface", true}};
+        if (nishita) {
+            p["hour"] = 11.0;
+        }
     } else if (name == "storm") {
         p = {{"coverage", 0.96}, {"cloud_thickness_m", 6200.0}, {"wind_mps", 24.0},
              {"rain_mm_h", 48.0}, {"form", "rain"}, {"valley_fog", 0.50},
@@ -979,8 +993,10 @@ Json atmospherePresetPatch(const std::string& name, bool nishita) {
 
 Json playerAtmosphereCommand(UIContext& ctx, const std::string& operation, const Json& patch,
                              Json& preference, const std::function<void()>& save) {
-    require(session.owner == &ctx && !ctx.active_model_path.empty(),
-            "Open a project before editing atmosphere");
+    require(session.owner == &ctx, "Initialize atmosphere before editing");
+#ifdef RT_PLAYER
+    require(!ctx.active_model_path.empty(), "Open a project before editing atmosphere");
+#endif
     require(patch.is_object(), "Atmosphere config must be an object");
     if (operation.rfind("atmosphere.field_", 0) == 0) {
         return atmosphere::surface::command(operation, patch);
@@ -1137,10 +1153,13 @@ Json playerAtmosphereCommand(UIContext& ctx, const std::string& operation, const
     out["nishita"] = ctx.renderer.world.getMode() == WORLD_MODE_NISHITA;
     out["can_undo"] = session.undo.has_value();
     out["presets"] = {"clear", "golden_hour", "scattered", "misty_valley",
-                      "overcast", "rainy", "storm", "clear_night"};
+                      "overcast", "rainy", "snow", "storm", "clear_night"};
     out["warning"] = session.warning;
     out["saved_quality"] = preference.contains("quality") && preference["quality"].is_string()
         ? preference["quality"].get<std::string>() : "scene";
     return out;
 }
+#ifndef RT_PLAYER
+#include "../Atmosphere/StudioAtmosphere.inl"
+#endif
 } // namespace AppRuntime

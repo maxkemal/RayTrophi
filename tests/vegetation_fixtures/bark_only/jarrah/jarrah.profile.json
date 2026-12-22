@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Jarrah",
+  "botanicalName": "Eucalyptus marginata",
+  "slug": "jarrah",
+  "family": "lance/box",
+  "shape": "lance",
+  "barkType": "box",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.83,
+    "widths": [
+      0.78,
+      1,
+      0.88,
+      0.69,
+      0.32
+    ],
+    "arch": 0.061,
+    "forkStart": null,
+    "forkLift": 0.8,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.094,
+    "form": "lance",
+    "ribs": 19,
+    "teeth": 0,
+    "bend": 0.235,
+    "adultLength": 0.13,
+    "blade": "Jarrah",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "bark": {
+    "barkType": "box",
+    "bark": "#624f40",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.6,
+    "barkScale": 0.84,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.35,
+    "weathering": 0.5,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 33,
+    "radius": 0.77,
+    "bend": 0.28,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.395,
+    "spread": 0.34,
+    "lift": 0.57,
+    "twist": 0.71,
+    "branches": 17,
+    "forks": 7,
+    "density": 1.36,
+    "leafSize": 0.265,
+    "droop": 0.45,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:box"
+  ],
+  "firstBlocker": "bark:box",
+  "clusters": [
+    "bark_type:box"
+  ],
+  "ready": false
+}

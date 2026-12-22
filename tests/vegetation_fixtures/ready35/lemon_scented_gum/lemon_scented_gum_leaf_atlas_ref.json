@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Lemon-scented Gum",
+  "family": "lance/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.088,
+    "form": "lance",
+    "ribs": 23,
+    "teeth": 0,
+    "bend": 0.25,
+    "adultLength": 0.17,
+    "blade": "Lemon-scented Gum",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      94.44,
+      121.52,
+      67.51,
+      98.42
+    ],
+    "minRgba": [
+      40,
+      56,
+      32,
+      0
+    ],
+    "maxRgba": [
+      197,
+      232,
+      124,
+      255
+    ],
+    "alphaCoverageGe050": 0.38595,
+    "samples": {
+      "topLeft": [
+        65,
+        92,
+        52,
+        0
+      ],
+      "center": [
+        84,
+        110,
+        62,
+        0
+      ],
+      "midRight": [
+        122,
+        153,
+        85,
+        0
+      ],
+      "bottomMid": [
+        130,
+        159,
+        86,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "8aafece86be9e8b3b83a8836a58768545f894c2a6e4b630c4c277ed17424c9d8",
+  "leafNormalSha256": "2d4cc0e03d66f67a8fe984329f018db1946a4c675274a11108159f35b1d0b7b9",
+  "leafOrmSha256": "455e3fb4c381f0d6bd68665e1e3ca953a1946a44018b035f58178ef1bfdd58ec"
+}

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chilean Myrtle",
+  "family": "oval/mottled",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.294,
+    "form": "ellipse",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      71.11,
+      99.62,
+      50.99,
+      147.86
+    ],
+    "minRgba": [
+      27,
+      51,
+      26,
+      0
+    ],
+    "maxRgba": [
+      165,
+      200,
+      102,
+      255
+    ],
+    "alphaCoverageGe050": 0.57986,
+    "samples": {
+      "topLeft": [
+        37,
+        65,
+        33,
+        0
+      ],
+      "center": [
+        61,
+        88,
+        45,
+        0
+      ],
+      "midRight": [
+        89,
+        120,
+        61,
+        0
+      ],
+      "bottomMid": [
+        117,
+        147,
+        75,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "fdc7cde40377ee0aeb8e1ceaa2e82be09f9a8b6a4d03f80ebfed6d7ed52b2620",
+  "leafNormalSha256": "b65a1b30a6b9e045d41ce7bc4caac96d66043fd941727d11fcc97bebcc8f5420",
+  "leafOrmSha256": "2e5036edd1e36381df7c89f697e2ef89098f3ceb1474de8463f1fa02485c6720"
+}

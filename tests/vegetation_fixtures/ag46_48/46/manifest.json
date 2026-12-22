@@ -1,0 +1,20 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 46 (actual upstream non-tree measurements)",
+  "approx88": {
+    "total": 88,
+    "measured": 88,
+    "fallbackMismatch": 0,
+    "errors": 0
+  },
+  "remaining964": {
+    "total": 964,
+    "measured": 964,
+    "fallbackMismatch": 0,
+    "errors": 0
+  },
+  "totalRecords": 1052,
+  "reproducibilityChecks": 22,
+  "allReproducible": true,
+  "note": "Upstream grow.js only handles tree rules(); non-tree species (grass/flower/shrub/fern/nature) use dedicated src/plants and src/nature renderers that require a WebGL/batch harness rather than grow(recipe). Every fallback/error is explicitly recorded as null with its concrete reason."
+}

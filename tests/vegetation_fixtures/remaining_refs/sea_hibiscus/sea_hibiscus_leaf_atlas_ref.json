@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sea Hibiscus",
+  "family": "bloom/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.464,
+    "form": "cordate",
+    "ribs": 8,
+    "teeth": 24,
+    "bend": 0.09,
+    "pointedHeart": true,
+    "petiole": 0.164,
+    "bloom": 0.128
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      141.32,
+      148.22,
+      92.83,
+      103.6
+    ],
+    "minRgba": [
+      41,
+      67,
+      36,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      194,
+      255
+    ],
+    "alphaCoverageGe050": 0.40628,
+    "samples": {
+      "topLeft": [
+        49,
+        81,
+        43,
+        0
+      ],
+      "center": [
+        213,
+        193,
+        125,
+        0
+      ],
+      "midRight": [
+        217,
+        197,
+        128,
+        0
+      ],
+      "bottomMid": [
+        255,
+        236,
+        169,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "8d4c7cdab226ca64764a2a79222eb990d98034587e2ca8a9de7b7a11832c3b12",
+  "leafNormalSha256": "a078e67fd70df453bc8a31d9e7e74fc7b682b8fcfe924b3995c5c4fe8e53b40b",
+  "leafOrmSha256": "8a2a778a3ca837e5bf854aeee950ed02b9a1643426a7b0da36f78d9bceb2e182"
+}

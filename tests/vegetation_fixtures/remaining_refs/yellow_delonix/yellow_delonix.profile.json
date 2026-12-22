@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Yellow Delonix",
+  "botanicalName": "Delonix floribunda",
+  "slug": "yellow_delonix",
+  "family": "wattle/mottled",
+  "shape": "wattle",
+  "barkType": "mottled",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.756,
+    "widths": [
+      0.913,
+      1,
+      0.922,
+      0.591,
+      0.341
+    ],
+    "arch": 0.023,
+    "forkStart": null,
+    "forkLift": 0.82,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.488,
+    "pairs": 9,
+    "pinnae": 5,
+    "terminal": false,
+    "divided": true,
+    "compound": true,
+    "leafletWidth": 0.118
+  },
+  "bark": {
+    "barkType": "mottled",
+    "bark": "#a06146",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.023,
+    "barkScale": 1.292,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.165,
+    "weathering": 0.3,
+    "roughness": 0.66
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 10.47,
+    "radius": 0.27,
+    "bend": 0.348,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.469,
+    "spread": 0.49,
+    "lift": 0.561,
+    "twist": 0.606,
+    "branches": 14,
+    "forks": 6,
+    "density": 0.883,
+    "leafSize": 0.256,
+    "droop": 0.18,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:wattle",
+    "bark:mottled"
+  ],
+  "firstBlocker": "shape:wattle",
+  "clusters": [
+    "leaf_shape:wattle",
+    "bark_type:mottled"
+  ],
+  "ready": false
+}

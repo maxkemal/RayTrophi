@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Quindío Wax Palm",
+  "family": "frond/ringed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.038,
+    "form": "strap",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.065
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      85,
+      103.85,
+      60.3,
+      148.87
+    ],
+    "minRgba": [
+      44,
+      61,
+      37,
+      0
+    ],
+    "maxRgba": [
+      177,
+      198,
+      109,
+      255
+    ],
+    "alphaCoverageGe050": 0.5838,
+    "samples": {
+      "topLeft": [
+        59,
+        78,
+        47,
+        0
+      ],
+      "center": [
+        85,
+        104,
+        60,
+        0
+      ],
+      "midRight": [
+        111,
+        131,
+        75,
+        0
+      ],
+      "bottomMid": [
+        123,
+        142,
+        79,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2166e64d2240ecfd78c83538b34402975e753c3cd454b1d7d27228416b7d7816",
+  "leafNormalSha256": "fd80115e91b9b992d881990ad40e7e6ffb29d5d5e313794a316d8d38be3c9136",
+  "leafOrmSha256": "0e42ad68eb2c3b2cf04274600726a3577ff678fe31b36fefe38c37a5862b4c4a"
+}

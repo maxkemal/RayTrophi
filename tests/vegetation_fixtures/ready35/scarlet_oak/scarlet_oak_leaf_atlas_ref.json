@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Scarlet Oak",
+  "family": "oak/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.363,
+    "lobes": 4,
+    "depth": 0.77,
+    "pointed": true,
+    "ribs": 4,
+    "deepSinus": true,
+    "sweep": 0.12,
+    "petiole": 0.201
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      100.52,
+      125.41,
+      60.89,
+      90.71
+    ],
+    "minRgba": [
+      47,
+      68,
+      34,
+      0
+    ],
+    "maxRgba": [
+      225,
+      255,
+      122,
+      255
+    ],
+    "alphaCoverageGe050": 0.35571,
+    "samples": {
+      "topLeft": [
+        62,
+        87,
+        43,
+        0
+      ],
+      "center": [
+        88,
+        112,
+        55,
+        0
+      ],
+      "midRight": [
+        121,
+        149,
+        72,
+        0
+      ],
+      "bottomMid": [
+        150,
+        176,
+        84,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "50519b2bad82e0bd14ca08af3a3a80b7c86aec5e916f4547b51fcda44a7bb5fe",
+  "leafNormalSha256": "779255468a6043c26abe47fab32fe0d866af51b3733c70105b05143d553474d2",
+  "leafOrmSha256": "f193462851b9f624e6a5d18a8abd57bdab0a56088dd30638cd5f389309c74d26"
+}

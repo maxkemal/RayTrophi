@@ -1,0 +1,17 @@
+# title: Planter Box
+# about: Wooden plant box with corner posts, filled with soil
+# tags: saksi, ciceklik, bahce
+model planter m
+let w=1  #: Width | 0.05..50
+let d=w*0.45  #: Depth | w*0.2..w*2
+let h=w*0.42  #: Height | w*0.1..w*2
+let rows=3  #: Boards on top of each other | 1..10 int
+let s=min(min(w,d),h)
+let t=s*0.08  #: Board thickness | s*0.03..s*0.15
+let p=h*0.9/rows
+long_board = box w-t,p*0.94,t bevel=min(p,t)*0.08 at=0,h*0.04+p/2,d/2-t*0.6 line=rows,0,p,0 mirror=z
+short_board = box t,p*0.94,d-t bevel=min(p,t)*0.08 at=w/2-t*0.6,h*0.04+p/2,0 line=rows,0,p,0 mirror=x
+post = box t*1.8,h,t*1.8 bevel=t*0.15 at=w/2-t*0.9,h/2,d/2-t*0.9 mirror=xz
+soil = box w-t*1.5,h*0.78,d-t*1.5 at=0,h*0.05+h*0.39,0
+mat soil color=.09,.06,.04 rough=1
+mat * color=.45,.29,.17 rough=.5

@@ -39,6 +39,9 @@ constexpr Feature kUnportedFeatures[] = {
 };
 
 bool isField(std::string_view key) {
+#define PLANT_NUMBER(name, ...) if (key == #name) return true;
+#define PLANT_CHOICE(name, ...) if (key == #name) return true;
+#include "Vegetation/PlantGrowthFields.inl"
     if (key == "meshQuality") {
         return true;
     }
@@ -134,6 +137,9 @@ const std::vector<RecipeField>& recipeFields() {
     };
     static const std::vector<RecipeField> fields = {
         {"meshQuality", Kind::Choice, 0.0, 0.0, false, texts({"reference", "game", "scatter"})},
+#define PLANT_NUMBER(name, lo, hi, integer, ...) {#name, Kind::Number, lo, hi, integer, {}},
+#define PLANT_CHOICE(name, initial, ...) {#name, Kind::Choice, 0, 0, false, texts({__VA_ARGS__})},
+#include "Vegetation/PlantGrowthFields.inl"
 #define VEG_NUMBER(name, lo, hi, integer) {#name, Kind::Number, lo, hi, integer, {}},
 #define VEG_OPTIONAL(name, lo, hi, integer) {#name, Kind::OptionalNumber, lo, hi, integer, {}},
 #define VEG_NUMBER_CHOICE(name, ...) {#name, Kind::NumberChoice, 0.0, 0.0, true, numbers({__VA_ARGS__})},
@@ -205,6 +211,10 @@ bool makeRecipe(const RecipeInput& input, Recipe& out, std::string& error) {
 #define VEG_SPECIES(name)
 #include "Vegetation/PttRecipeFields.inl"
     VEG_CHECK(meshQuality, choice(*value, {"reference", "game", "scatter"}, r.meshQuality))
+#define PLANT_NUMBER(name, lo, hi, integer, ...) \
+    VEG_CHECK(name, number(*value, lo, hi, integer, r.name) && r.name == std::get<double>(*value))
+#define PLANT_CHOICE(name, initial, ...) VEG_CHECK(name, choice(*value, {__VA_ARGS__}, r.name))
+#include "Vegetation/PlantGrowthFields.inl"
 #undef VEG_CHECK
 
     // Full recipes saved by upstream v2.4 carried one roughness for bark and leaves.
@@ -235,6 +245,9 @@ std::string toJson(const Recipe& recipe, int indent) {
 #define VEG_SOURCE(name) field(#name, valueText(recipe.name));
 #define VEG_SPECIES(name) field(#name, valueText(recipe.name));
 #include "Vegetation/PttRecipeFields.inl"
+    if (!recipe.texturePaint.empty()) {
+        field("texturePaint", recipe.texturePaint);
+    }
     if (!recipe.branchEdits.empty()) {
         std::string edits = "[";
         for (const auto& e : recipe.branchEdits) {
@@ -296,6 +309,11 @@ std::string toJson(const Recipe& recipe, int indent) {
     if (recipe.meshQuality != "reference") {
         field("meshQuality", jsonText(recipe.meshQuality));
     }
+#define PLANT_NUMBER(name, lo, hi, integer, initial, group) \
+    if (recipe.name != initial) field(#name, valueText(recipe.name));
+#define PLANT_CHOICE(name, initial, ...) \
+    if (recipe.name != initial) field(#name, jsonText(recipe.name));
+#include "Vegetation/PlantGrowthFields.inl"
     if (indent > 0) out += '\n';
     return out + '}';
 }

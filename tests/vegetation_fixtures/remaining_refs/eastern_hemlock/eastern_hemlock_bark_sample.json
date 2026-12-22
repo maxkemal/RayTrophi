@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Eastern Hemlock",
+  "family": "needle/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      89.86,
+      61.92,
+      48.72,
+      255
+    ],
+    "minRgba": [
+      4,
+      2,
+      1,
+      255
+    ],
+    "maxRgba": [
+      221,
+      216,
+      177,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        97,
+        66,
+        53,
+        255
+      ],
+      "center": [
+        115,
+        76,
+        60,
+        255
+      ],
+      "midRight": [
+        58,
+        36,
+        27,
+        255
+      ],
+      "bottomMid": [
+        103,
+        69,
+        56,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.34,
+      128.03,
+      213.69,
+      255
+    ],
+    "minRgba": [
+      2,
+      2,
+      138,
+      255
+    ],
+    "maxRgba": [
+      254,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        239,
+        138,
+        189,
+        255
+      ],
+      "center": [
+        78,
+        73,
+        231,
+        255
+      ],
+      "midRight": [
+        8,
+        154,
+        160,
+        255
+      ],
+      "bottomMid": [
+        157,
+        76,
+        240,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      210.65,
+      225.9,
+      0,
+      113.98
+    ],
+    "minRgba": [
+      50,
+      149,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.3983,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        182,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "69446a4c1295d4bf1631908fb281f0d97e4b34ba44bea9415f6b3a6c27c9d77f",
+  "barkNormalSha256": "e04707419b24c2fa7029ba01dda84af2f874073b858a6947c798f19a5690a173",
+  "barkOrmSha256": "eec5e714cf77a575dd224c01ff769dc37eb606bd5199bbd213bb680d10f68cb4"
+}

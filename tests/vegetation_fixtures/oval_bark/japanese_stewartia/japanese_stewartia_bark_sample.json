@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Stewartia",
+  "family": "oval/mottled",
+  "seed": 1,
+  "barkType": "mottled",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      145.02,
+      106.91,
+      78.13,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      221,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        162,
+        119,
+        88,
+        255
+      ],
+      "center": [
+        135,
+        88,
+        57,
+        255
+      ],
+      "midRight": [
+        151,
+        103,
+        70,
+        255
+      ],
+      "bottomMid": [
+        126,
+        87,
+        59,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.03,
+      128.06,
+      244.81,
+      255
+    ],
+    "minRgba": [
+      5,
+      5,
+      149,
+      255
+    ],
+    "maxRgba": [
+      248,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        190,
+        168,
+        232,
+        255
+      ],
+      "center": [
+        146,
+        77,
+        243,
+        255
+      ],
+      "midRight": [
+        119,
+        126,
+        255,
+        255
+      ],
+      "bottomMid": [
+        132,
+        84,
+        247,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      236.96,
+      151.03,
+      0,
+      134.19
+    ],
+    "minRgba": [
+      78,
+      62,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      246,
+      0,
+      232
+    ],
+    "alphaCoverageGe050": 0.66903,
+    "samples": {
+      "topLeft": [
+        230,
+        168,
+        0,
+        126
+      ],
+      "center": [
+        252,
+        140,
+        0,
+        127
+      ],
+      "midRight": [
+        251,
+        140,
+        0,
+        135
+      ],
+      "bottomMid": [
+        250,
+        138,
+        0,
+        127
+      ]
+    }
+  },
+  "barkAlbedoSha256": "3540b5c4dc031d530c93785d9a495053bb020b7db7ad8187c277ce3b1f004afd",
+  "barkNormalSha256": "9551f85d8bbf8cc513309c05980f334294458619f749b12ee0a5dfcf5b7851d6",
+  "barkOrmSha256": "4413109d2154b493c72269a61e40e8fc80db097d1a725436182f19722de802ff"
+}

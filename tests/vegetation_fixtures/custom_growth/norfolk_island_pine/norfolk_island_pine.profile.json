@@ -1,0 +1,81 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Norfolk Island Pine",
+  "botanicalName": "Araucaria heterophylla",
+  "slug": "norfolk_island_pine",
+  "family": "needle/scaly",
+  "shape": "needle",
+  "barkType": "scaly",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "scaly",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.31,
+    "pairs": 14,
+    "rise": 0.34,
+    "tuft": 1,
+    "branchlet": {
+      "layout": "awl",
+      "length": 0.76,
+      "size": 0.012,
+      "width": 0.0021000000000000003,
+      "aspect": 0.95,
+      "forks": 15,
+      "scale": 3.762376237623762
+    }
+  },
+  "bark": {
+    "barkType": "scaly",
+    "bark": "#69594e",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.32,
+    "barkScale": 1,
+    "grooveScale": 0.84,
+    "grooveDepth": 0.64,
+    "scars": 0.28,
+    "lichen": 0.35,
+    "weathering": 0.43,
+    "roughness": 0.83
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 24,
+    "radius": 0.47,
+    "bend": 0.04,
+    "lean": 0,
+    "flare": 0.38,
+    "start": 0.18,
+    "spread": 0.29,
+    "lift": 0.44,
+    "twist": 0.11,
+    "branches": 55,
+    "forks": 10,
+    "density": 1.16,
+    "leafSize": 0.202,
+    "droop": 0.24,
+    "irregularity": 0.16,
+    "needleLength": null
+  },
+  "blockers": [
+    "conifer:non_spruce_needle",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "conifer:non_spruce_needle",
+  "clusters": [
+    "conifer_non_spruce_needle",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

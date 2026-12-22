@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Umbrella Pine",
+  "family": "needle/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.416,
+    "pairs": 6,
+    "rise": 0.37,
+    "tuft": 2,
+    "branchlet": {
+      "layout": "whorl",
+      "length": 0.61,
+      "size": 0.11,
+      "width": 0.00172,
+      "aspect": 0.87,
+      "forks": 6,
+      "scale": 2.618025751072961
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      37.31,
+      83.8,
+      48.17,
+      43.46
+    ],
+    "minRgba": [
+      23,
+      53,
+      32,
+      0
+    ],
+    "maxRgba": [
+      141,
+      167,
+      81,
+      255
+    ],
+    "alphaCoverageGe050": 0.17041,
+    "samples": {
+      "topLeft": [
+        32,
+        80,
+        47,
+        0
+      ],
+      "center": [
+        32,
+        80,
+        47,
+        0
+      ],
+      "midRight": [
+        32,
+        80,
+        47,
+        0
+      ],
+      "bottomMid": [
+        32,
+        80,
+        47,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "8b0c3d3bfab838d419aa6d4b5714d6c0bee2fcd64b6e7a29937b385989767069",
+  "leafNormalSha256": "537bc757e21ba92b00912d09ce26b2b9504a73141c7d10aa22be8f53c97f95ed",
+  "leafOrmSha256": "797f288d044f8e6bbc7948c59eb8ba8d81be1613247c6d01520e942777428ac8"
+}

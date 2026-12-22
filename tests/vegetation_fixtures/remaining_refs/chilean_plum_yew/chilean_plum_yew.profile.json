@@ -1,0 +1,100 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chilean Plum Yew",
+  "botanicalName": "Prumnopitys andina",
+  "slug": "chilean_plum_yew",
+  "family": "needle/smooth",
+  "shape": "needle",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.99,
+    "widths": [
+      1.0796470588235294,
+      0.8526552941176471,
+      0.61,
+      0.3072564705882353,
+      0.036814117647058824
+    ],
+    "arch": -0.049,
+    "forkStart": null,
+    "forkLift": 0.42,
+    "spire": true,
+    "tiers": 11,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.431,
+    "pairs": 12,
+    "rise": 0.26068,
+    "tuft": 1,
+    "branchlet": {
+      "layout": "yew",
+      "length": 0.53,
+      "size": 0.019,
+      "width": 0.00124,
+      "aspect": 1.07,
+      "forks": 13,
+      "scale": 2.3043478260869565
+    }
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#837f74",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 1.04,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.26,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 17,
+    "radius": 0.42,
+    "bend": 0.074,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.19,
+    "spread": 0.33,
+    "lift": 0.26,
+    "twist": 0.31958000000000003,
+    "branches": 31,
+    "forks": 9,
+    "density": 1.6605,
+    "leafSize": 0.23,
+    "droop": 0.21,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "conifer:non_spruce_needle",
+    "crown:spire",
+    "crown:tiers=11"
+  ],
+  "firstBlocker": "conifer:non_spruce_needle",
+  "clusters": [
+    "conifer_non_spruce_needle",
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

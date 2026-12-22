@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pagoda Dogwood",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.29,
+    "form": "pointed",
+    "ribs": 6,
+    "teeth": 0,
+    "bend": 0,
+    "bloom": 0.13
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      146.74,
+      160.66,
+      122.81,
+      120.97
+    ],
+    "minRgba": [
+      48,
+      74,
+      35,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.47438,
+    "samples": {
+      "topLeft": [
+        57,
+        87,
+        41,
+        0
+      ],
+      "center": [
+        213,
+        209,
+        184,
+        0
+      ],
+      "midRight": [
+        217,
+        213,
+        187,
+        0
+      ],
+      "bottomMid": [
+        255,
+        251,
+        227,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "5a09341fc6bed7f1c37cb8d5523495f727516beae222fcb403b19eb775f957b9",
+  "leafNormalSha256": "6b9a6b944203448902a06d7d767bf3795e2a601588571345bee69591e3a68180",
+  "leafOrmSha256": "ecb6b315a9c8ec4d8d5c9001abdb8feae6016134e405e6ba41a9cff1858145a9"
+}

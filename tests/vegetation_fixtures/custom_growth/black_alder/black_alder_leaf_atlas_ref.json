@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Black Alder",
+  "family": "round/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "double",
+  "foliageProfile": {
+    "width": 0.41,
+    "form": "notched",
+    "ribs": 7,
+    "teeth": 20,
+    "bend": 0,
+    "petiole": 0.134,
+    "blade": "Black Alder"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      72.79,
+      115.3,
+      39.37,
+      144.65
+    ],
+    "minRgba": [
+      28,
+      65,
+      23,
+      0
+    ],
+    "maxRgba": [
+      190,
+      240,
+      81,
+      255
+    ],
+    "alphaCoverageGe050": 0.56724,
+    "samples": {
+      "topLeft": [
+        38,
+        81,
+        28,
+        0
+      ],
+      "center": [
+        63,
+        104,
+        35,
+        0
+      ],
+      "midRight": [
+        101,
+        148,
+        50,
+        0
+      ],
+      "bottomMid": [
+        120,
+        162,
+        55,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "55c3182f7049ce5d3f40fed896a0509ed4eec25d792f2cf783a8bc251e9c13f3",
+  "leafNormalSha256": "692766db79132f69be2a55939af6ed8046e9fb66f02ec9ec652f6e4b695ca81b",
+  "leafOrmSha256": "ef9ece20cd67a04c514b0b07fc8cc4644860aef9df95fad752b2c46c1d0f93a0"
+}

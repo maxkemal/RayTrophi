@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chilean Hazelnut",
+  "family": "compound/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      119.87,
+      103.2,
+      82.39,
+      255
+    ],
+    "minRgba": [
+      43,
+      34,
+      19,
+      255
+    ],
+    "maxRgba": [
+      213,
+      222,
+      184,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        127,
+        111,
+        91,
+        255
+      ],
+      "center": [
+        118,
+        100,
+        79,
+        255
+      ],
+      "midRight": [
+        102,
+        86,
+        67,
+        255
+      ],
+      "bottomMid": [
+        121,
+        104,
+        84,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      253.79,
+      255
+    ],
+    "minRgba": [
+      17,
+      18,
+      169,
+      255
+    ],
+    "maxRgba": [
+      236,
+      237,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        141,
+        141,
+        254,
+        255
+      ],
+      "center": [
+        121,
+        130,
+        255,
+        255
+      ],
+      "midRight": [
+        124,
+        123,
+        255,
+        255
+      ],
+      "bottomMid": [
+        132,
+        137,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      248.38,
+      167.83,
+      0,
+      131.02
+    ],
+    "minRgba": [
+      105,
+      95,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      204
+    ],
+    "alphaCoverageGe050": 0.67074,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        133
+      ],
+      "center": [
+        254,
+        178,
+        0,
+        132
+      ],
+      "midRight": [
+        250,
+        165,
+        0,
+        126
+      ],
+      "bottomMid": [
+        250,
+        171,
+        0,
+        137
+      ]
+    }
+  },
+  "barkAlbedoSha256": "66204f2311e87c2eec21c45e7f0c7052ba3547738f39c00ebb999a26ed0f0498",
+  "barkNormalSha256": "db810dcb9eb5e428803af1e44726a9085f2a2fd0c80cb3b61db971bf8c41c046",
+  "barkOrmSha256": "429e05959337bbeb61dedd23530f7f23c81a9250d2071b860f019a425dd5121f"
+}

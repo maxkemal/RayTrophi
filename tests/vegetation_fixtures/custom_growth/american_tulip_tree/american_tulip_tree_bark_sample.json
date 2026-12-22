@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "American Tulip Tree",
+  "family": "tulip/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      90.78,
+      82.51,
+      64.97,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      236,
+      207,
+      173,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        106,
+        101,
+        83,
+        255
+      ],
+      "center": [
+        76,
+        65,
+        48,
+        255
+      ],
+      "midRight": [
+        92,
+        83,
+        65,
+        255
+      ],
+      "bottomMid": [
+        68,
+        58,
+        43,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.68,
+      128.08,
+      217.89,
+      255
+    ],
+    "minRgba": [
+      2,
+      6,
+      145,
+      255
+    ],
+    "maxRgba": [
+      254,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        227,
+        133,
+        207,
+        255
+      ],
+      "center": [
+        190,
+        142,
+        238,
+        255
+      ],
+      "midRight": [
+        41,
+        108,
+        218,
+        255
+      ],
+      "bottomMid": [
+        19,
+        123,
+        194,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      213.51,
+      227,
+      0,
+      108.91
+    ],
+    "minRgba": [
+      52,
+      169,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      245
+    ],
+    "alphaCoverageGe050": 0.36672,
+    "samples": {
+      "topLeft": [
+        246,
+        231,
+        0,
+        133
+      ],
+      "center": [
+        176,
+        240,
+        0,
+        68
+      ],
+      "midRight": [
+        251,
+        224,
+        0,
+        114
+      ],
+      "bottomMid": [
+        162,
+        231,
+        0,
+        71
+      ]
+    }
+  },
+  "barkAlbedoSha256": "87e1fa4c010bc6a33d03e9244142e42eb61b410441de6223da46030deeb8055e",
+  "barkNormalSha256": "93075f1c2af044aaab7c254e2320c2172ad946ce915fcebc2bff56010ea3a6aa",
+  "barkOrmSha256": "46de32bb9bb831328d2c413d8a0c193cb0ceb99fb66195b48cc3781fd339cfab"
+}

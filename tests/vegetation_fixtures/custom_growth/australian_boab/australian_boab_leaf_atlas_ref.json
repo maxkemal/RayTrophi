@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Australian Boab",
+  "family": "palmate/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.51,
+    "fingers": 5,
+    "fingerWidth": 0.89,
+    "petiolule": 0.05
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      121.6,
+      135.48,
+      45.35,
+      68.18
+    ],
+    "minRgba": [
+      75,
+      88,
+      26,
+      0
+    ],
+    "maxRgba": [
+      212,
+      227,
+      85,
+      255
+    ],
+    "alphaCoverageGe050": 0.26736,
+    "samples": {
+      "topLeft": [
+        93,
+        108,
+        33,
+        0
+      ],
+      "center": [
+        110,
+        124,
+        41,
+        0
+      ],
+      "midRight": [
+        109,
+        123,
+        40,
+        0
+      ],
+      "bottomMid": [
+        156,
+        170,
+        61,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "d99d2133a9555203aa2a6d1a5e9fe57cacbf6cae5d43e55a30695f002df774d7",
+  "leafNormalSha256": "5d2f88c57b04a47d32c941a5cbd255d15870dfa255720d51bef33cdfb3b0176b",
+  "leafOrmSha256": "0e12089c49c589d03bdc780492f6b064da2bb6b29de1630c26fe5aae7fe939a4"
+}

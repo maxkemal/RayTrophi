@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cenostigma pyramidale",
+  "botanicalName": "Cenostigma pyramidale",
+  "slug": "cenostigma_pyramidale",
+  "family": "bloom/fine",
+  "shape": "bloom",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.846,
+    "widths": [
+      0.709,
+      0.939,
+      1,
+      0.787,
+      0.377
+    ],
+    "arch": -0.052,
+    "forkStart": null,
+    "forkLift": 0.975,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.347,
+    "pairs": 3,
+    "pinnae": 4,
+    "terminal": false,
+    "divided": true,
+    "compound": true,
+    "bloom": 0.327
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#8b7961",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.15,
+    "barkScale": 0.812,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.26,
+    "lichen": 0.182,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 6.18,
+    "radius": 0.167,
+    "bend": 0.398,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.095,
+    "spread": 0.371,
+    "lift": 0.779,
+    "twist": 0.613,
+    "branches": 16,
+    "forks": 6,
+    "density": 1.043,
+    "leafSize": 0.203,
+    "droop": 0.123,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom",
+    "bark:fine"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom",
+    "bark_type:fine"
+  ],
+  "ready": false
+}

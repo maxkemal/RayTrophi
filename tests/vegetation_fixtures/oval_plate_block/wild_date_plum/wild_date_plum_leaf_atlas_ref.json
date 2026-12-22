@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Wild Date Plum",
+  "family": "oval/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.228,
+    "form": "ellipse",
+    "ribs": 12,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      81.86,
+      109.18,
+      57.56,
+      147.86
+    ],
+    "minRgba": [
+      39,
+      62,
+      34,
+      0
+    ],
+    "maxRgba": [
+      167,
+      200,
+      103,
+      255
+    ],
+    "alphaCoverageGe050": 0.57986,
+    "samples": {
+      "topLeft": [
+        50,
+        77,
+        42,
+        0
+      ],
+      "center": [
+        72,
+        98,
+        52,
+        0
+      ],
+      "midRight": [
+        96,
+        125,
+        66,
+        0
+      ],
+      "bottomMid": [
+        124,
+        152,
+        79,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "41ba32649d6e906c2cecee362e8ef1794b4ca5a74b91bd7fece0c0cde15eabcf",
+  "leafNormalSha256": "cf571a8f9b3ac0a6a8745602ae1412b118c093e7b5fecbcc13223d8b05429509",
+  "leafOrmSha256": "36fbe81289ba822937d6031c70c8cc537af98f0e6ed1783bff7e650eecb3f64a"
+}

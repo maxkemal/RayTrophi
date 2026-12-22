@@ -1,0 +1,17 @@
+# title: Stool
+# about: Round seat on splayed legs with a ring of rungs
+# tags: tabure, bar
+model stool m
+let d=0.34  #: Seat diameter | 0.02..10
+let h=0.65  #: Height | d*0.6..d*4
+let legs=4  #: Legs | 3..8 int
+let splay=d*0.12  #: Splay of the legs | d*0.02..d*0.6
+let t=d*0.1  #: Leg thickness | d*0.05..d*0.16
+let th=d*0.12
+let r=d*0.34
+seat = cyl d=d h=th round=th*0.35 at=0,h-th/2,0
+leg = pipe r+splay,-t*0.4,0 r,h-th*0.6,0 d=t*0.75 d2=t ring=legs
+ring = torus d=2*(r+splay*0.65) t=t*0.5 at=0,h*0.35,0
+cut ground = box d*6,t*4,d*6 at=0,-t*2,0
+mat ring color=.08,.08,.09 rough=.45 metal=1
+mat * color=.45,.29,.17 rough=.5

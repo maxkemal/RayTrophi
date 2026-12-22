@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Swamp Paperbark",
+  "botanicalName": "Melaleuca ericifolia",
+  "slug": "swamp_paperbark",
+  "family": "lance/paper",
+  "shape": "lance",
+  "barkType": "paper",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.66,
+    "widths": [
+      1.11872,
+      1.0826666666666667,
+      0.91,
+      0.66048,
+      0.3338666666666667
+    ],
+    "arch": 0.098,
+    "forkStart": null,
+    "forkLift": 1.32,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.083,
+    "form": "lance",
+    "ribs": 6,
+    "teeth": 0,
+    "bend": 0.067
+  },
+  "bark": {
+    "barkType": "paper",
+    "bark": "#b6a187",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.73,
+    "barkScale": 0.7661904761904762,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.17,
+    "lichen": 0.26,
+    "weathering": 0.26,
+    "roughness": 0.72
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 6,
+    "radius": 0.19,
+    "bend": 0.75,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.14,
+    "spread": 0.47,
+    "lift": 0.77,
+    "twist": 0.7725000000000001,
+    "branches": 21,
+    "forks": 8,
+    "density": 1.65,
+    "leafSize": 0.258,
+    "droop": 0.4,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:paper_missing_generic"
+  ],
+  "firstBlocker": "bark:paper_missing_generic",
+  "clusters": [
+    "bark_paper_generic_fallback"
+  ],
+  "ready": false
+}

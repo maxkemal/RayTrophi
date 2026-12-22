@@ -3,6 +3,7 @@
 #include "Api/GrainGeneratorApi.h"
 #include "GrainGenerator.h"
 #include "MaterialManager.h"
+#include "ui_modern.h"
 #include <imgui.h>
 
 #include <algorithm>
@@ -14,6 +15,7 @@ namespace {
 
 struct Editor {
     bool requested = false;
+    bool reveal = false;
     RayTrophiSim::GrainGeneratorSettings settings;
     char name[64] = "Grain";
     float minimum = 0.02f;
@@ -48,7 +50,7 @@ void materialPicker(const char* label, std::string& selected) {
 } // namespace
 
 void requestOpen() {
-    editor.requested = true;
+    editor.requested = editor.reveal = true;
     editor.message.clear();
 }
 
@@ -59,6 +61,12 @@ bool consumeOpenRequest() {
 }
 
 void drawPanel(UIContext&) {
+    if (editor.reveal) {
+        ImGui::SetNextItemOpen(true);
+        editor.reveal = false;
+    }
+    if (!UIWidgets::BeginSection("Grains / Crystals", ImVec4(0.92f, 0.56f, 0.38f, 1.0f), false)) return;
+    ImGui::PushID("GrainGenerator");
     auto& settings = editor.settings;
     const char* labels[] = {"Rock / Sand", "Voronoi Fragments", "Snow Crystal", "Mineral Crystal"};
     const char* types[] = {"rock", "voronoi", "snow", "crystal"};
@@ -175,6 +183,8 @@ void drawPanel(UIContext&) {
         ImGui::TextWrapped("%s", editor.message.c_str());
         ImGui::PopStyleColor();
     }
+    ImGui::PopID();
+    UIWidgets::EndSection();
 }
 
 } // namespace GrainGeneratorUI

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Virola surinamensis",
+  "family": "lance/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.169,
+    "form": "oblong",
+    "ribs": 14,
+    "teeth": 0,
+    "bend": 0.059
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      76.22,
+      102.65,
+      56.85,
+      154.6
+    ],
+    "minRgba": [
+      37,
+      59,
+      35,
+      0
+    ],
+    "maxRgba": [
+      155,
+      190,
+      98,
+      255
+    ],
+    "alphaCoverageGe050": 0.60627,
+    "samples": {
+      "topLeft": [
+        48,
+        73,
+        43,
+        0
+      ],
+      "center": [
+        68,
+        94,
+        52,
+        0
+      ],
+      "midRight": [
+        92,
+        121,
+        65,
+        0
+      ],
+      "bottomMid": [
+        114,
+        142,
+        74,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "fff3ece403a35f09e0d77dba637e716386854eee5bb5ead36d4a82a9e937f7dc",
+  "leafNormalSha256": "b34c2dcccf928a6d62b1715b4756f4c2f7f460287fc35814de812e0d99b937e0",
+  "leafOrmSha256": "4cf78405d76b5a50bfa5dc556194e3510497eac579482bfe2a18594c8a458992"
+}

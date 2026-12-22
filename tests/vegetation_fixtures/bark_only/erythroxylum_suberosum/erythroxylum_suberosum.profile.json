@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Erythroxylum suberosum",
+  "botanicalName": "Erythroxylum suberosum",
+  "slug": "erythroxylum_suberosum",
+  "family": "oval/cork",
+  "shape": "oval",
+  "barkType": "cork",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.802,
+    "widths": [
+      0.712,
+      1,
+      0.908,
+      0.662,
+      0.352
+    ],
+    "arch": -0.045,
+    "forkStart": null,
+    "forkLift": 0.983,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.28,
+    "form": "obovate",
+    "ribs": 6,
+    "teeth": 0,
+    "bend": 0.038
+  },
+  "bark": {
+    "barkType": "cork",
+    "bark": "#735241",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.944,
+    "barkScale": 0.839,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.45,
+    "lichen": 0.138,
+    "weathering": 0.58,
+    "roughness": 0.97
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 4.91,
+    "radius": 0.183,
+    "bend": 0.497,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.226,
+    "spread": 0.394,
+    "lift": 0.678,
+    "twist": 0.744,
+    "branches": 13,
+    "forks": 5,
+    "density": 0.827,
+    "leafSize": 0.225,
+    "droop": 0.132,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:cork"
+  ],
+  "firstBlocker": "bark:cork",
+  "clusters": [
+    "bark_type:cork"
+  ],
+  "ready": false
+}

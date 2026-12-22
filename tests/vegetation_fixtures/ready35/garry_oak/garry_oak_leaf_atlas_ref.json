@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Garry Oak",
+  "family": "oak/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.368,
+    "lobes": 5,
+    "depth": 0.56,
+    "pointed": false,
+    "ribs": 5
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      98.96,
+      124.86,
+      56.53,
+      128.6
+    ],
+    "minRgba": [
+      46,
+      68,
+      30,
+      0
+    ],
+    "maxRgba": [
+      216,
+      248,
+      116,
+      255
+    ],
+    "alphaCoverageGe050": 0.5043,
+    "samples": {
+      "topLeft": [
+        60,
+        86,
+        37,
+        0
+      ],
+      "center": [
+        86,
+        111,
+        50,
+        0
+      ],
+      "midRight": [
+        130,
+        158,
+        73,
+        0
+      ],
+      "bottomMid": [
+        149,
+        176,
+        81,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "3b8fb11574875735b82b318c8f5d3fda1f517db56e366ad696ee7d5a9b3b68bf",
+  "leafNormalSha256": "9370e69ee8133185a520fbb7d2219f1dae08ea0db11324e4171af1d9e3c109c2",
+  "leafOrmSha256": "a0a01d5f7e850b92ebc29a8b8192e0253ee02f6a9ed1d5b0352460a0767ad187"
+}

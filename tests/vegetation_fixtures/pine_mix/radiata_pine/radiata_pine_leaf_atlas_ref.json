@@ -1,0 +1,100 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Radiata Pine",
+  "family": "pine/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.434,
+    "pairs": 8,
+    "rise": 0.53,
+    "tuft": 3,
+    "tipSpray": true,
+    "pine": {
+      "needle": 0.121,
+      "length": 1.1071319999999998,
+      "weep": 0,
+      "scale": 3.9259999999999997,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      84.99,
+      81.9,
+      50.44,
+      78.17
+    ],
+    "minRgba": [
+      18,
+      40,
+      28,
+      0
+    ],
+    "maxRgba": [
+      163,
+      162,
+      75,
+      255
+    ],
+    "alphaCoverageGe050": 0.30655,
+    "samples": {
+      "topLeft": [
+        32,
+        70,
+        49,
+        0
+      ],
+      "center": [
+        128,
+        86,
+        49,
+        0
+      ],
+      "midRight": [
+        127,
+        85,
+        49,
+        0
+      ],
+      "bottomMid": [
+        154,
+        103,
+        59,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "aaf8cec8954968aa79d7d1726ec314255782fbadf88c0354bfb4525854f9bd57",
+  "leafNormalSha256": "836bd98aeb95cea6c27b458d2542ca243f8a587e67ff01f1d35845ec498becf6",
+  "leafOrmSha256": "0b6d6267c71026cbec501d55279bdbbc9028b66a39d4209c8d43d44dc3d53760"
+}

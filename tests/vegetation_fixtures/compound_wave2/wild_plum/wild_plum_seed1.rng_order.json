@@ -1,0 +1,59 @@
+{
+  "streamCount": 7,
+  "totalDraws": 275533,
+  "limbsTotal": 1162,
+  "limbsByLevel": {
+    "0": 1,
+    "1": 27,
+    "2": 162,
+    "terminal": 972
+  },
+  "firstStreams": [
+    {
+      "seed": 1,
+      "draws": 18776
+    },
+    {
+      "seed": 894,
+      "draws": 191164
+    },
+    {
+      "seed": 14,
+      "draws": 65536
+    },
+    {
+      "seed": 1327217884,
+      "draws": 54
+    },
+    {
+      "seed": 572199062,
+      "draws": 3
+    },
+    {
+      "seed": 46356912,
+      "draws": 0
+    },
+    {
+      "seed": 4128,
+      "draws": 0
+    }
+  ],
+  "lastStreams": [
+    {
+      "seed": 1327217884,
+      "draws": 54
+    },
+    {
+      "seed": 572199062,
+      "draws": 3
+    },
+    {
+      "seed": 46356912,
+      "draws": 0
+    },
+    {
+      "seed": 4128,
+      "draws": 0
+    }
+  ]
+}

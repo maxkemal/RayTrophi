@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "White Oak",
+  "family": "oak/shaggy",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.329,
+    "ribs": 5,
+    "rounded": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      97.61,
+      124.07,
+      54.48,
+      128.77
+    ],
+    "minRgba": [
+      54,
+      78,
+      33,
+      0
+    ],
+    "maxRgba": [
+      190,
+      221,
+      100,
+      255
+    ],
+    "alphaCoverageGe050": 0.505,
+    "samples": {
+      "topLeft": [
+        68,
+        94,
+        40,
+        0
+      ],
+      "center": [
+        87,
+        112,
+        49,
+        0
+      ],
+      "midRight": [
+        122,
+        151,
+        67,
+        0
+      ],
+      "bottomMid": [
+        135,
+        161,
+        72,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "d47252c67ab723b5fe1a172fef13db7787f69bc5e1b1bccd253757ab1bdf7cd2",
+  "leafNormalSha256": "9370e69ee8133185a520fbb7d2219f1dae08ea0db11324e4171af1d9e3c109c2",
+  "leafOrmSha256": "a0a01d5f7e850b92ebc29a8b8192e0253ee02f6a9ed1d5b0352460a0767ad187"
+}

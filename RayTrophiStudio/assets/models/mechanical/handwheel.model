@@ -1,0 +1,16 @@
+# title: Handwheel
+# about: Round rim on spokes with a hub and a bore
+# tags: valve, wheel, volan, vana, direksiyon
+model handwheel mm
+let d=160  #: Rim diameter at the middle of the rim | 5..5000
+let t=d*0.09  #: Rim thickness | d*0.01..d*0.25
+let spokes=5  #: Spokes | 2..24 int
+let hub=d*0.24  #: Hub diameter | d*0.1..d*0.6
+let bore=hub*0.45  #: Bore diameter | hub*0.05..hub*0.85
+let h=max(t*1.3,hub*0.5)
+rim = torus d=d t=t at=0,h/2,0
+hub = cyl d=hub h=h bevel=h*0.05 at=0,h/2,0
+spoke = pipe hub*0.45,h/2,0 d/2,h/2,0 d=t*0.6 ring=spokes
+cut bore = cyl d=bore h=3*h
+mat rim color=.1,.1,.11 rough=.45
+mat * color=.6,.62,.65 rough=.35 metal=1

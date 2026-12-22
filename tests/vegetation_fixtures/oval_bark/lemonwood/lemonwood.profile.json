@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Lemonwood",
+  "botanicalName": "Calycophyllum spruceanum",
+  "slug": "lemonwood",
+  "family": "oval/mottled",
+  "shape": "oval",
+  "barkType": "mottled",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.906,
+    "widths": [
+      0.747,
+      0.915,
+      1,
+      0.86,
+      0.419
+    ],
+    "arch": 0.039,
+    "forkStart": null,
+    "forkLift": 0.85,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.237,
+    "form": "ellipse",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0.07
+  },
+  "bark": {
+    "barkType": "mottled",
+    "bark": "#a66b47",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.375,
+    "barkScale": 1.67,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.081,
+    "weathering": 0.3,
+    "roughness": 0.66
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 19,
+    "radius": 0.437,
+    "bend": 0.156,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.523,
+    "spread": 0.318,
+    "lift": 0.612,
+    "twist": 0.334,
+    "branches": 23,
+    "forks": 7,
+    "density": 1.113,
+    "leafSize": 0.184,
+    "droop": 0.179,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:mottled",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "bark:mottled",
+  "clusters": [
+    "bark_type:mottled",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

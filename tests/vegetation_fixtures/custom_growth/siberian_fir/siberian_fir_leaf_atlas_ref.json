@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Siberian Fir",
+  "family": "needle/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.36,
+    "pairs": 15,
+    "rise": 0.15,
+    "tuft": 1,
+    "blade": "Siberian Fir",
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.53,
+      "size": 0.026,
+      "width": 0.000855,
+      "aspect": 0.9,
+      "forks": 9,
+      "scale": 3.231707317073171
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      30.99,
+      70.31,
+      48.04,
+      69.61
+    ],
+    "minRgba": [
+      14,
+      38,
+      27,
+      0
+    ],
+    "maxRgba": [
+      153,
+      138,
+      90,
+      255
+    ],
+    "alphaCoverageGe050": 0.27299,
+    "samples": {
+      "topLeft": [
+        24,
+        65,
+        45,
+        0
+      ],
+      "center": [
+        24,
+        65,
+        45,
+        0
+      ],
+      "midRight": [
+        24,
+        65,
+        45,
+        0
+      ],
+      "bottomMid": [
+        24,
+        65,
+        45,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "1955215479fc84e26a0d191ba80cb84088aa156b2c07277481eb71be9054e9cd",
+  "leafNormalSha256": "2f409d7a5a7e5d97ff4cbc265d4d3e73424d062c9e465abb15f81923bc518338",
+  "leafOrmSha256": "1d51f3a1d761bf782271a26e06b72bb8b5e979ec091a886debdfa338081dda21"
+}

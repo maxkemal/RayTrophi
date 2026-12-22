@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Common Hawthorn",
+  "family": "bloom/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      80.85,
+      73.15,
+      60.02,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      2,
+      255
+    ],
+    "maxRgba": [
+      201,
+      211,
+      173,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        81,
+        68,
+        56,
+        255
+      ],
+      "center": [
+        95,
+        82,
+        71,
+        255
+      ],
+      "midRight": [
+        79,
+        68,
+        58,
+        255
+      ],
+      "bottomMid": [
+        119,
+        127,
+        96,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.5,
+      128.1,
+      212.95,
+      255
+    ],
+    "minRgba": [
+      2,
+      2,
+      139,
+      255
+    ],
+    "maxRgba": [
+      254,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        222,
+        107,
+        210,
+        255
+      ],
+      "center": [
+        78,
+        75,
+        232,
+        255
+      ],
+      "midRight": [
+        142,
+        86,
+        247,
+        255
+      ],
+      "bottomMid": [
+        128,
+        43,
+        222,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      205.66,
+      218.45,
+      0,
+      108.12
+    ],
+    "minRgba": [
+      50,
+      142,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.3303,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        247,
+        195,
+        0,
+        152
+      ]
+    }
+  },
+  "barkAlbedoSha256": "8499b51adf0724aadbfef58a9aca2d651282e2b45afddfacd9d393b3caee9abb",
+  "barkNormalSha256": "ffba2fe127a4bd9d4b2c47cd41bbf92e0bc23db694e9536311971fb56a02fc7e",
+  "barkOrmSha256": "49473bb322b851e572eccc388a55df8eb346c780dce7c8ab33f23487895b3476"
+}

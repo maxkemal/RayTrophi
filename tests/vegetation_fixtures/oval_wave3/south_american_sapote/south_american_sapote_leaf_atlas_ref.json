@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "South American Sapote",
+  "family": "oval/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.481,
+    "form": "cordate",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0.182,
+    "pointedHeart": true,
+    "petiole": 0.199
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      80.45,
+      111.53,
+      58.01,
+      109.42
+    ],
+    "minRgba": [
+      35,
+      66,
+      37,
+      0
+    ],
+    "maxRgba": [
+      202,
+      224,
+      108,
+      255
+    ],
+    "alphaCoverageGe050": 0.42909,
+    "samples": {
+      "topLeft": [
+        47,
+        83,
+        46,
+        0
+      ],
+      "center": [
+        71,
+        103,
+        54,
+        0
+      ],
+      "midRight": [
+        93,
+        125,
+        64,
+        0
+      ],
+      "bottomMid": [
+        128,
+        153,
+        76,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "717917625f5abfd09689156e493f25adbcbfbddb7ddcd83c029227453837fba7",
+  "leafNormalSha256": "8d9aacf3e452f42c11d52027ada04b016897dad2fdc9d79df0084b46c31edd4c",
+  "leafOrmSha256": "6554d0a7e93589b38c83f6355565c2a2c21e5b0d3426b3ab9625b17c9563ea6b"
+}

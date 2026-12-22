@@ -4,6 +4,7 @@
 #include "Transform.h"
 #include "TriangleMesh.h"
 #include "Vegetation/PlantCard.h"
+#include "Vegetation/PlantWind.h"
 #include "json.hpp"
 
 #include <algorithm>
@@ -82,6 +83,7 @@ public:
         }
         auto key = "plant:" + plant.at("source_id").get<std::string>();
         PlantCard::restore(mesh, plant);
+        PlantWind::restore(mesh, plant);
         current->meshes.emplace(key, mesh);
         return row->contains("vegetation_detached") && row->at("vegetation_detached") == true;
     }

@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Korean Fir",
+  "family": "needle/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.321,
+    "pairs": 12,
+    "rise": 0.198,
+    "tuft": 1,
+    "blunt": true,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.428,
+      "size": 0.019,
+      "width": 0.00102,
+      "aspect": 1.09,
+      "forks": 8,
+      "scale": 2.038095238095238
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      90.42,
+      87.54,
+      53.54,
+      82.68
+    ],
+    "minRgba": [
+      32,
+      54,
+      33,
+      0
+    ],
+    "maxRgba": [
+      150,
+      187,
+      112,
+      255
+    ],
+    "alphaCoverageGe050": 0.32425,
+    "samples": {
+      "topLeft": [
+        52,
+        89,
+        57,
+        0
+      ],
+      "center": [
+        117,
+        78,
+        46,
+        0
+      ],
+      "midRight": [
+        116,
+        77,
+        45,
+        0
+      ],
+      "bottomMid": [
+        141,
+        94,
+        55,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "1f5639ff7917162512c9513f525f97fd8b6e16dc7bfb477abbfbe0570a6b499d",
+  "leafNormalSha256": "3a8a48a926a0e015d101f5bbfff9cb29a505f3346fcf12f7796ee8cc57035660",
+  "leafOrmSha256": "b5775267c567f9eb6b84f6a2575f5a0dbbb2b44a9d145ff4562403c3779fa633"
+}

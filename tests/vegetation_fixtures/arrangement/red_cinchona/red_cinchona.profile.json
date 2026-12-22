@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Red Cinchona",
+  "botanicalName": "Cinchona pubescens",
+  "slug": "red_cinchona",
+  "family": "bloom/fine",
+  "shape": "bloom",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.883,
+    "widths": [
+      0.669,
+      0.921,
+      1,
+      0.881,
+      0.372
+    ],
+    "arch": 0.088,
+    "forkStart": null,
+    "forkLift": 0.932,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.376,
+    "form": "obovate",
+    "ribs": 10,
+    "teeth": 0,
+    "bend": 0.079,
+    "bloom": 0.204
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#835039",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.896,
+    "barkScale": 1.044,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.26,
+    "lichen": 0.216,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 14.9,
+    "radius": 0.375,
+    "bend": 0.156,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.442,
+    "spread": 0.341,
+    "lift": 0.634,
+    "twist": 0.489,
+    "branches": 19,
+    "forks": 6,
+    "density": 1.173,
+    "leafSize": 0.287,
+    "droop": 0.141,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom",
+    "bark:fine",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom",
+    "bark_type:fine",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

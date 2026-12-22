@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Longstalk Holly",
+  "family": "bloom/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "wavy",
+  "foliageProfile": {
+    "width": 0.246,
+    "form": "ellipse",
+    "ribs": 8,
+    "teeth": 4,
+    "bend": 0.028,
+    "petiole": 0.122,
+    "acuminate": 0.212,
+    "axillary": "longstalk"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      47.47,
+      68.9,
+      45.86,
+      73.46
+    ],
+    "minRgba": [
+      24,
+      14,
+      20,
+      0
+    ],
+    "maxRgba": [
+      255,
+      109,
+      71,
+      255
+    ],
+    "alphaCoverageGe050": 0.28807,
+    "samples": {
+      "topLeft": [
+        29,
+        70,
+        45,
+        0
+      ],
+      "center": [
+        30,
+        73,
+        46,
+        0
+      ],
+      "midRight": [
+        29,
+        72,
+        46,
+        0
+      ],
+      "bottomMid": [
+        149,
+        17,
+        24,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "310f1884477f4717a712111346f047d4f8e21198f059b55d6ba50dc285db0b57",
+  "leafNormalSha256": "d52b9ebce2315c08f69e291c8152e884940c5d5c484de929fd0375181d740885",
+  "leafOrmSha256": "b08d5b05509cfb53cd285de845aeefbac8652e8df250371528307bb4557b145b"
+}

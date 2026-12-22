@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chilean Firebush",
+  "botanicalName": "Embothrium coccineum",
+  "slug": "chilean_firebush",
+  "family": "firebush/fine",
+  "shape": "firebush",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "fine",
+  "inGrowJs": false,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.1,
+      "upper": 1.18,
+      "fork": 0.92,
+      "tip": 0.06
+    },
+    "blade": {
+      "petiole": 0.095
+    },
+    "defaults": {
+      "bark": "#837765",
+      "grooveScale": 1.25,
+      "grooveDepth": 0.69,
+      "lichen": 0.18,
+      "scars": 0.29,
+      "leafFold": 0.126,
+      "leafCup": 0.1,
+      "veins": 0.87,
+      "spots": 0.11
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.25,
+    "form": "pointed",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.095,
+    "blade": "Chilean Firebush"
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#837765",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.58,
+    "barkScale": 1,
+    "grooveScale": 1.25,
+    "grooveDepth": 0.69,
+    "scars": 0.29,
+    "lichen": 0.18,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9,
+    "radius": 0.218,
+    "bend": 0.37,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.15,
+    "spread": 0.42,
+    "lift": 0.69,
+    "twist": 0.54,
+    "branches": 21,
+    "forks": 7,
+    "density": 1.22,
+    "leafSize": 0.205,
+    "droop": 0.18,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:firebush",
+    "bark:fine"
+  ],
+  "firstBlocker": "shape:firebush",
+  "clusters": [
+    "leaf_shape:firebush",
+    "bark_type:fine"
+  ],
+  "ready": false
+}

@@ -1,4 +1,5 @@
 #include "Vegetation/GrassTuft.h"
+#include "PlantBloom.h"
 
 #include <algorithm>
 #include <cmath>
@@ -202,6 +203,77 @@ void emitBlade(const GrassTuftParams& params, uint32_t bladeIndex, uint32_t segm
     part.indices.push_back(tip);
 }
 
+struct Plume {
+    uint32_t stems;
+    float length;
+    float width;
+    float arc;
+    float spread;
+};
+
+// Reuse the actual terminal point of a blade as the base of its inflorescence.
+// The spine and seed sprays share a centreline at both mesh qualities.
+void emitPlume(Part& part, const GrassTuftParams& p, const Plume& shape, uint32_t id) {
+    const bool low = p.detail == GrassTuftDetail::Low;
+    const size_t offset = part.position.size() - 3;
+    const float x = part.position[offset];
+    const float y = part.position[offset + 1];
+    const float z = part.position[offset + 2];
+    const float yaw = kTwoPi * unitFloat(p.seed, id, 2);
+    const float scale = p.bladeHeight * (0.86f + 0.28f * unitFloat(p.seed, id, 20));
+    const float len = shape.length * scale;
+    const float width = shape.width * scale;
+    const float arc = shape.arc * (0.75f + 0.5f * unitFloat(p.seed, id, 21));
+    const float phase = kTwoPi * unitFloat(p.seed, id, 22);
+    const auto ribbon = [&](float t0, float t1, float angle, float radius,
+                            float spread, int rows, float shade) {
+        const float dx = std::cos(angle);
+        const float dz = std::sin(angle);
+        for (int j = 0; j <= rows; ++j) {
+            const float q = float(j) / rows;
+            const float t = t0 + q * (t1 - t0);
+            const float bend = len * arc * t * t;
+            const float cx = x + bend * std::cos(yaw) + dx * spread * q;
+            const float cz = z + bend * std::sin(yaw) + dz * spread * q;
+            const float cy = y + len * (t - 0.28f * arc * t * t);
+            const float w = radius * (0.09f + 0.91f * std::sin(kPi * q));
+            const auto index = static_cast<uint32_t>(part.position.size() / 3);
+            const float brightness = shade * (0.79f + 0.21f * t);
+            float nx = -dx;
+            float nz = -dz;
+            const float slope = 2.f * arc * t;
+            float ny = (slope * std::cos(angle - yaw) + spread / (len * (t1 - t0))) /
+                       (1.f - 0.28f * slope);
+            normalizeOrUp(nx, ny, nz);
+            for (int sign : {-1, 1}) {
+                pushVec3(part.position, cx - sign * dz * w, cy, cz + sign * dx * w);
+                pushVec3(part.normal, nx, ny, nz);
+                pushVec3(part.color, p.tipColor[0] * brightness, p.tipColor[1] * brightness,
+                         p.tipColor[2] * brightness);
+                part.uv.push_back(sign > 0 ? 1.f : 0.f);
+                part.uv.push_back(1.f - q);
+            }
+            if (j) {
+                part.indices.insert(part.indices.end(),
+                    {index - 2, index - 1, index + 1, index - 2, index + 1, index});
+            }
+        }
+    };
+    for (int i = 0; i < 2; ++i) {
+        ribbon(0, 1, phase + i * kPi * 0.5f, width * (low ? 0.62f : 0.36f),
+               0, low ? 4 : 8, 1.f);
+    }
+    const int sprays = low ? 4 : 14;
+    for (int j = 0; j < sprays; ++j) {
+        const float t = j * 0.81f / sprays;
+        const float fan = width * shape.spread * (1.f - t) *
+                          (0.82f + 0.35f * unitFloat(p.seed, id, 30 + j));
+        ribbon(t, t + 0.32f * (1.f - 0.59f * t), phase + j * 2.4f,
+               width * (low ? 0.37f : 0.23f), fan, low ? 2 : 3,
+               0.79f + 0.38f * unitFloat(p.seed, id, 50 + j));
+    }
+}
+
 } // namespace
 
 GrassTuftParams grassTuftFlatLawnPreset(uint64_t seed) {
@@ -340,9 +412,9 @@ std::string validateGrassTuftParams(const GrassTuftParams& params) {
     return {};
 }
 
-BuildResult buildGrassTuft(const GrassTuftParams& params) {
+static BuildResult generateTuft(const GrassTuftParams& params, const Plume* plume) {
     BuildResult result;
-    result.generatorVersion = kGrassTuftGeneratorVersion;
+    result.generatorVersion = plume ? kPlumeVersion : kGrassTuftGeneratorVersion;
 
     const std::string error = validateGrassTuftParams(params);
     if (!error.empty()) {
@@ -362,13 +434,54 @@ BuildResult buildGrassTuft(const GrassTuftParams& params) {
     part.uv.reserve(static_cast<size_t>(params.bladeCount) * vertsPerBlade * 2u);
     part.indices.reserve(static_cast<size_t>(params.bladeCount) * trisPerBlade * 3u);
 
+    auto stalk = params;
+    stalk.tilt *= 0.62f;
+    stalk.tiltSpread *= 0.65f;
+    stalk.bend *= 0.46f;
+    stalk.heightVariation *= 0.58f;
+    stalk.bladeHeight *= 1.11f;
+    const uint32_t heads = plume ? (std::min)(plume->stems, (params.bladeCount + 3) / 4) : 0;
     for (uint32_t i = 0; i < params.bladeCount; ++i) {
-        emitBlade(params, i, segments, part);
+        if (i < heads) {
+            emitBlade(stalk, i, segments, part);
+            emitPlume(part, params, *plume, i);
+        } else {
+            emitBlade(params, i, segments, part);
+        }
     }
 
-    result.leaves = params.bladeCount;
+    result.leaves = params.bladeCount + heads;
     result.parts.push_back(std::move(part));
     return result;
+}
+
+BuildResult buildGrassTuft(const GrassTuftParams& p) {
+    return generateTuft(p, nullptr);
+}
+
+BuildResult buildFountainGrass(const GrassTuftParams& p) {
+    constexpr Plume shape{23, 0.25f, 0.024f, 0.79f, 0.78f};
+    return generateTuft(p, &shape);
+}
+
+BuildResult buildSilverGrass(const GrassTuftParams& p) {
+    constexpr Plume shape{16, 0.29f, 0.021f, 0.55f, 2.3f};
+    return generateTuft(p, &shape);
+}
+
+BuildResult buildMuhly(const GrassTuftParams& p) {
+    constexpr Plume shape{40, 0.32f, 0.009f, 0.45f, 5.6f};
+    return generateTuft(p, &shape);
+}
+
+BuildResult buildReed(const GrassTuftParams& p) {
+    constexpr Plume shape{12, 0.19f, 0.022f, 0.63f, 1.56f};
+    return generateTuft(p, &shape);
+}
+
+BuildResult buildPampas(const GrassTuftParams& p) {
+    constexpr Plume shape{14, 0.36f, 0.038f, 0.37f, 1.33f};
+    return generateTuft(p, &shape);
 }
 
 } // namespace Vegetation

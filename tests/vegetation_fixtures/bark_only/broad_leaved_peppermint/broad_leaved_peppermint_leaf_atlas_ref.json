@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Broad-leaved Peppermint",
+  "family": "lance/stringybark",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.164,
+    "form": "lance",
+    "ribs": 16,
+    "teeth": 0,
+    "bend": 0.18,
+    "adultLength": 0.12,
+    "blade": "Broad-leaved Peppermint",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      118.9,
+      136.45,
+      119.26,
+      107.96
+    ],
+    "minRgba": [
+      51,
+      62,
+      52,
+      0
+    ],
+    "maxRgba": [
+      237,
+      255,
+      230,
+      255
+    ],
+    "alphaCoverageGe050": 0.42339,
+    "samples": {
+      "topLeft": [
+        88,
+        105,
+        91,
+        0
+      ],
+      "center": [
+        110,
+        127,
+        111,
+        0
+      ],
+      "midRight": [
+        157,
+        178,
+        157,
+        0
+      ],
+      "bottomMid": [
+        164,
+        183,
+        162,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "1407726b0e261362c940802194406e40c6b716574aba1efe8a7aef9df5f5324c",
+  "leafNormalSha256": "bbcec1abee3e0005babc968576243421e5f61249f75e5e4d69c0ab56c1f9c02b",
+  "leafOrmSha256": "9204c429a7d393ae5aeefbd2d49fde1ebcae57dc94e73c44e3439ad73b0ce439"
+}

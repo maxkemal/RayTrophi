@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Broad-leaved Ironbark",
+  "botanicalName": "Eucalyptus fibrosa",
+  "slug": "broad_leaved_ironbark",
+  "family": "lance/ironbark",
+  "shape": "lance",
+  "barkType": "ironbark",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.75,
+    "widths": [
+      0.7731511111111111,
+      1.0295555555555556,
+      0.83,
+      0.8831044444444445,
+      0.2634488888888889
+    ],
+    "arch": 0.121,
+    "forkStart": null,
+    "forkLift": 0.93,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.183,
+    "form": "lance",
+    "ribs": 17,
+    "teeth": 0,
+    "bend": 0.15,
+    "adultLength": 0.13,
+    "blade": "Broad-leaved Ironbark",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "bark": {
+    "barkType": "ironbark",
+    "bark": "#513d38",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.81,
+    "barkScale": 1.159047619047619,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.21,
+    "lichen": 0.12,
+    "weathering": 0.32,
+    "roughness": 0.8
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 18,
+    "radius": 0.52,
+    "bend": 0.94,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.28,
+    "spread": 0.46,
+    "lift": 0.55,
+    "twist": 0.8998,
+    "branches": 15,
+    "forks": 7,
+    "density": 1.02,
+    "leafSize": 0.28,
+    "droop": 0.35,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:ironbark"
+  ],
+  "firstBlocker": "bark:ironbark",
+  "clusters": [
+    "bark_type:ironbark"
+  ],
+  "ready": false
+}

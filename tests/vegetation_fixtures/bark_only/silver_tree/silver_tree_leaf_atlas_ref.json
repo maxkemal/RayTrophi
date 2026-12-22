@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Silver Tree",
+  "family": "lance/satin",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.151,
+    "form": "lance",
+    "ribs": 6,
+    "teeth": 0,
+    "bend": 0.04
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      155.26,
+      170.76,
+      155.24,
+      127.72
+    ],
+    "minRgba": [
+      103,
+      118,
+      105,
+      0
+    ],
+    "maxRgba": [
+      253,
+      255,
+      251,
+      255
+    ],
+    "alphaCoverageGe050": 0.50087,
+    "samples": {
+      "topLeft": [
+        124,
+        141,
+        126,
+        0
+      ],
+      "center": [
+        142,
+        157,
+        143,
+        0
+      ],
+      "midRight": [
+        181,
+        197,
+        181,
+        0
+      ],
+      "bottomMid": [
+        193,
+        208,
+        193,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "180bf280dea77d8099541f521186621941235b9208946fd6e06747c75d761c18",
+  "leafNormalSha256": "66c02caeea7d8372a4bda3b5ef644f71d7ccbd584a086b9d4672b5190d41cec2",
+  "leafOrmSha256": "dc70c38acebac3e98125a19ad34c7cbe59c8b39ffb8f9bbd67ffb7de0f6e89c7"
+}

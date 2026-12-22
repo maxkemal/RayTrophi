@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bunya Pine",
+  "family": "needle/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.278,
+    "scales": true,
+    "rows": 14,
+    "rise": 0.65,
+    "branchlet": {
+      "layout": "lance",
+      "length": 0.85,
+      "size": 0.027,
+      "width": 0.0048,
+      "aspect": 1.08,
+      "forks": 10,
+      "scale": 2.689873417721519
+    },
+    "pairs": 14
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      43.82,
+      81.84,
+      45.24,
+      59.08
+    ],
+    "minRgba": [
+      23,
+      47,
+      27,
+      0
+    ],
+    "maxRgba": [
+      133,
+      165,
+      66,
+      255
+    ],
+    "alphaCoverageGe050": 0.2317,
+    "samples": {
+      "topLeft": [
+        37,
+        77,
+        45,
+        0
+      ],
+      "center": [
+        37,
+        77,
+        45,
+        0
+      ],
+      "midRight": [
+        37,
+        77,
+        45,
+        0
+      ],
+      "bottomMid": [
+        37,
+        77,
+        45,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "5af9fbbe4385799e2f80b094a9aa6f85c303a5ff324b1a97654e803924792d6a",
+  "leafNormalSha256": "fec4abf81fbc92700bb1bdcd3eaa0eaf45567597f389daddb568ca25ee28bc18",
+  "leafOrmSha256": "3da38202c3f63a273d66d3df9b207728e34bee06c9d8e24d8e6b13ba0559519e"
+}

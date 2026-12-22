@@ -1,0 +1,82 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Large-leaved Lime",
+  "botanicalName": "Tilia platyphyllos",
+  "slug": "large_leaved_lime",
+  "family": "oval/furrowed",
+  "nonAscii": [],
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nativeBarkEntry": null,
+  "margin": "native",
+  "foliageShape": "oval",
+  "foliageProfile": {
+    "width": 0.437,
+    "form": "cordate",
+    "ribs": 9,
+    "teeth": 29,
+    "bend": 0,
+    "pointedHeart": true,
+    "petiole": 0.154
+  },
+  "crownForm": {
+    "stem": 0.78,
+    "widths": [
+      1.007552,
+      1.0536,
+      0.95,
+      0.681408,
+      0.30355200000000004
+    ],
+    "arch": 0.13,
+    "forkStart": null,
+    "forkLift": 1.1,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "blockers": [],
+  "notes": [
+    "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+    "foliage.pointedHeart=true",
+    "additional foliage keys: form=\"cordate\""
+  ],
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#7a6d5a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.4447619047619047,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.26,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 25,
+    "radius": 0.76,
+    "bend": 0.47,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.22,
+    "spread": 0.51,
+    "lift": 0.64,
+    "twist": 0.5849,
+    "branches": 22,
+    "forks": 8,
+    "density": 1.39,
+    "leafSize": 0.24,
+    "droop": 0.21,
+    "irregularity": 0.5
+  }
+}

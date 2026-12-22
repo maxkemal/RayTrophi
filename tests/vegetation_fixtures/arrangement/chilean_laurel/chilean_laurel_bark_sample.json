@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chilean Laurel",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      111.83,
+      103,
+      84.45,
+      255
+    ],
+    "minRgba": [
+      5,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      255,
+      249,
+      215,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        122,
+        113,
+        96,
+        255
+      ],
+      "center": [
+        144,
+        130,
+        108,
+        255
+      ],
+      "midRight": [
+        73,
+        61,
+        48,
+        255
+      ],
+      "bottomMid": [
+        153,
+        150,
+        128,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.01,
+      128.04,
+      223.7,
+      255
+    ],
+    "minRgba": [
+      3,
+      3,
+      142,
+      255
+    ],
+    "maxRgba": [
+      253,
+      250,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        228,
+        137,
+        206,
+        255
+      ],
+      "center": [
+        89,
+        85,
+        241,
+        255
+      ],
+      "midRight": [
+        12,
+        153,
+        172,
+        255
+      ],
+      "bottomMid": [
+        222,
+        145,
+        212,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      216.08,
+      223.95,
+      0,
+      115.62
+    ],
+    "minRgba": [
+      50,
+      149,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.42039,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        188,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        222,
+        0,
+        177
+      ]
+    }
+  },
+  "barkAlbedoSha256": "c0bec2836397554baea56e318391491f5094739091d88355fa05740c829397d0",
+  "barkNormalSha256": "61b5f7f55d1d32f8ce8ec5d7db6bcf529333fbe78c9ed52acef39655986d1a9e",
+  "barkOrmSha256": "91ae5573978287e56a7428008015294381dcdd2005cbd033e724f36a01b8ca8f"
+}

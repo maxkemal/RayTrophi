@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Southern Magnolia",
+  "family": "magnolia/lenticel",
+  "seed": 1,
+  "barkType": "lenticel",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      126.17,
+      120.79,
+      115.89,
+      255
+    ],
+    "minRgba": [
+      30,
+      27,
+      24,
+      255
+    ],
+    "maxRgba": [
+      209,
+      195,
+      188,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        140,
+        138,
+        137,
+        255
+      ],
+      "center": [
+        131,
+        125,
+        119,
+        255
+      ],
+      "midRight": [
+        113,
+        106,
+        100,
+        255
+      ],
+      "bottomMid": [
+        83,
+        75,
+        69,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      254.31,
+      255
+    ],
+    "minRgba": [
+      25,
+      38,
+      195,
+      255
+    ],
+    "maxRgba": [
+      226,
+      221,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        137,
+        137,
+        254,
+        255
+      ],
+      "center": [
+        123,
+        131,
+        255,
+        255
+      ],
+      "midRight": [
+        125,
+        123,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        129,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      246.51,
+      163.43,
+      0,
+      130.67
+    ],
+    "minRgba": [
+      127,
+      109,
+      0,
+      28
+    ],
+    "maxRgba": [
+      255,
+      219,
+      0,
+      196
+    ],
+    "alphaCoverageGe050": 0.75125,
+    "samples": {
+      "topLeft": [
+        252,
+        171,
+        0,
+        135
+      ],
+      "center": [
+        254,
+        173,
+        0,
+        137
+      ],
+      "midRight": [
+        250,
+        160,
+        0,
+        127
+      ],
+      "bottomMid": [
+        222,
+        163,
+        0,
+        114
+      ]
+    }
+  },
+  "barkAlbedoSha256": "8f9d47a78517bf38da230200b8d8d686364e81b1a4752d9418691650f7f43664",
+  "barkNormalSha256": "bc7c686b84baa9e75a5822d80db5dd2ab13ec81e771472542de6bac6d2dbb443",
+  "barkOrmSha256": "b0814281a9f533fb0018dfc464388397f4405005fce3dce182016a50a866ced9"
+}

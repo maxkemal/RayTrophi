@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ceroxylon vogelianum",
+  "family": "frond/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      149.89,
+      157.7,
+      126.33,
+      255
+    ],
+    "minRgba": [
+      27,
+      27,
+      21,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        193,
+        214,
+        180,
+        255
+      ],
+      "center": [
+        171,
+        179,
+        143,
+        255
+      ],
+      "midRight": [
+        137,
+        143,
+        113,
+        255
+      ],
+      "bottomMid": [
+        154,
+        165,
+        135,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      126.71,
+      252.29,
+      255
+    ],
+    "minRgba": [
+      41,
+      48,
+      191,
+      255
+    ],
+    "maxRgba": [
+      217,
+      231,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        133,
+        210,
+        225,
+        255
+      ],
+      "center": [
+        129,
+        109,
+        254,
+        255
+      ],
+      "midRight": [
+        125,
+        123,
+        255,
+        255
+      ],
+      "bottomMid": [
+        130,
+        205,
+        229,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      238.85,
+      188.83,
+      0,
+      123.56
+    ],
+    "minRgba": [
+      99,
+      125,
+      0,
+      31
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      213
+    ],
+    "alphaCoverageGe050": 0.53409,
+    "samples": {
+      "topLeft": [
+        252,
+        195,
+        0,
+        151
+      ],
+      "center": [
+        254,
+        198,
+        0,
+        137
+      ],
+      "midRight": [
+        251,
+        186,
+        0,
+        125
+      ],
+      "bottomMid": [
+        250,
+        189,
+        0,
+        140
+      ]
+    }
+  },
+  "barkAlbedoSha256": "4aacd7c8221f07a57f7167a41dfcd76e4be359d9a0306ff58625e0c7bbd7a6b4",
+  "barkNormalSha256": "660005788df0a4fdbb5439deb32c58140b2efe7613de2b3b9088b0e9d0c052c5",
+  "barkOrmSha256": "b30e8050fb042ea2543261583b8a959b278d08e841fec13743322acd704e440f"
+}

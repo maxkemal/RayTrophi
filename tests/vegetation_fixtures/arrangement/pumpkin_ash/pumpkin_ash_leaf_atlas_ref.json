@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pumpkin Ash",
+  "family": "compound/diamond",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.438,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.32,
+    "tooth": 0.049
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      107.94,
+      136.8,
+      66.36,
+      77.72
+    ],
+    "minRgba": [
+      56,
+      81,
+      40,
+      0
+    ],
+    "maxRgba": [
+      216,
+      250,
+      118,
+      255
+    ],
+    "alphaCoverageGe050": 0.30478,
+    "samples": {
+      "topLeft": [
+        72,
+        101,
+        50,
+        0
+      ],
+      "center": [
+        95,
+        123,
+        60,
+        0
+      ],
+      "midRight": [
+        94,
+        122,
+        59,
+        0
+      ],
+      "bottomMid": [
+        154,
+        183,
+        87,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "77d44d9515af769d6742998c99a6ffb81e9760c76a042d00d28cad126c1067be",
+  "leafNormalSha256": "189ecd22513ffdfa72e38bab5ee185e0ccd87cc86e2a27f3e60f53f1ae481193",
+  "leafOrmSha256": "0eb7c56430c86c8bbcc45e38770ac0ab7ef0daddea66eb8c28008a7fb87dd266"
+}

@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Golden Trumpet Tree",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "fingers": 5,
+    "width": 0.54,
+    "bloom": 0.72,
+    "petiolule": 0.104
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      147.18,
+      150.9,
+      52.33,
+      87.1
+    ],
+    "minRgba": [
+      48,
+      76,
+      29,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      114,
+      255
+    ],
+    "alphaCoverageGe050": 0.34157,
+    "samples": {
+      "topLeft": [
+        57,
+        91,
+        34,
+        0
+      ],
+      "center": [
+        213,
+        185,
+        55,
+        0
+      ],
+      "midRight": [
+        217,
+        188,
+        56,
+        0
+      ],
+      "bottomMid": [
+        255,
+        227,
+        98,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "6692e1128ece558246b8e97f1b4ddf34eb749290262a611468e412ab22af6652",
+  "leafNormalSha256": "e1a2202353e56f869fff15fcd06889b4e4c7e0fc2075b0d490a948bf333079d6",
+  "leafOrmSha256": "070ed073fe9e2d4cddfa1196a5709b34f8a4c339996ca4227a40ed9f327a82f4"
+}

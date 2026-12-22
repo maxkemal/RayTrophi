@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Hymenaea stigonocarpa",
+  "family": "compound/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.467,
+    "pairs": 1,
+    "pinnae": 0,
+    "terminal": false,
+    "bifoliate": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      80.71,
+      102.76,
+      58.62,
+      97.79
+    ],
+    "minRgba": [
+      41,
+      58,
+      32,
+      0
+    ],
+    "maxRgba": [
+      141,
+      169,
+      98,
+      255
+    ],
+    "alphaCoverageGe050": 0.3835,
+    "samples": {
+      "topLeft": [
+        51,
+        72,
+        40,
+        0
+      ],
+      "center": [
+        71,
+        92,
+        52,
+        0
+      ],
+      "midRight": [
+        71,
+        92,
+        52,
+        0
+      ],
+      "bottomMid": [
+        118,
+        143,
+        83,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "00f691cc07c1db1b32fcc4acae06bcaf7cd4ec8ea212cda47e06c957b36323c7",
+  "leafNormalSha256": "ce5a485b14085261e4744e5997854f4ba02463c2fbd2972e3ae1ec322765374e",
+  "leafOrmSha256": "e8cd1209504b7de6562f75f616b74609440d8b8c48931128155222eaefd92451"
+}

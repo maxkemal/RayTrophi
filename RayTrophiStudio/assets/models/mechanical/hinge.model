@@ -1,0 +1,19 @@
+# title: Hinge
+# about: Open hinge with two leaves, countersunk screw holes and a pin
+# tags: mentese, door
+model hinge mm
+let h=80  #: Height | 5..3000
+let w=30  #: Width of one leaf | h*0.1..h*2
+let t=2.5  #: Leaf thickness | min(w,h)*0.01..min(w,h)*0.12
+let screws=3  #: Screws in each leaf | 1..8 int
+let hole=min(w,h/screws)*0.15  #: Screw hole diameter | min(w,h/screws)*0.02..min(w,h/screws)*0.25
+let sink=hole+min(hole*0.8,t)
+let pitch=h/screws
+let pin=t*2.4
+left = box w,h,t at=-w/2,h/2,0
+- hole d=hole csink=sink on=front line=screws,0,0,pitch move=0,0,-pitch*(screws-1)/2
+right = box w,h,t at=w/2,h/2,0
+- hole d=hole csink=sink on=front line=screws,0,0,pitch move=0,0,-pitch*(screws-1)/2
+knuckle = cyl d=pin h=h*0.19 round=t*0.1 at=0,h*0.1,0 line=5,0,h*0.2,0
+pin = cyl d=pin*0.6 h=h*0.98 at=0,h/2,0
+mat * color=.72,.6,.35 rough=.35 metal=1

@@ -1,0 +1,13 @@
+# title: Knob
+# about: Grip with flutes around its edge and a blind bore below
+# tags: control, dial, topuz, dugme
+model knob mm
+let d=40  #: Diameter | 2..2000
+let h=22  #: Height | d*0.1..d*3
+let flutes=12  #: Flutes | 3..48 int
+let bore=d*0.2  #: Bore diameter | d*0.02..d*0.5
+let r=min(d*0.05,d*1.1/flutes)
+body = cyl d=d h=h round=min(d,h)*0.06 move=0,h/2,0
+- cyl d=2*r h=h*3 ring=flutes,d/2+r*0.35
+- hole d=bore depth=h*0.6 on=bottom
+mat * color=.12,.12,.13 rough=.5

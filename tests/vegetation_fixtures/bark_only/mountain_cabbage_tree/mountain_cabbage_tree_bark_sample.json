@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mountain Cabbage Tree",
+  "family": "lance/cork",
+  "seed": 1,
+  "barkType": "cork",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      112.49,
+      102.69,
+      88.67,
+      255
+    ],
+    "minRgba": [
+      7,
+      5,
+      4,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      240,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        127,
+        116,
+        102,
+        255
+      ],
+      "center": [
+        154,
+        142,
+        125,
+        255
+      ],
+      "midRight": [
+        125,
+        114,
+        99,
+        255
+      ],
+      "bottomMid": [
+        120,
+        109,
+        94,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.77,
+      128.18,
+      213.12,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      141,
+      255
+    ],
+    "maxRgba": [
+      254,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        232,
+        124,
+        200,
+        255
+      ],
+      "center": [
+        89,
+        69,
+        234,
+        255
+      ],
+      "midRight": [
+        127,
+        74,
+        243,
+        255
+      ],
+      "bottomMid": [
+        30,
+        108,
+        206,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      204.31,
+      244.52,
+      0,
+      105.93
+    ],
+    "minRgba": [
+      50,
+      173,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      247
+    ],
+    "alphaCoverageGe050": 0.32796,
+    "samples": {
+      "topLeft": [
+        236,
+        246,
+        0,
+        109
+      ],
+      "center": [
+        254,
+        255,
+        0,
+        158
+      ],
+      "midRight": [
+        251,
+        247,
+        0,
+        137
+      ],
+      "bottomMid": [
+        224,
+        248,
+        0,
+        132
+      ]
+    }
+  },
+  "barkAlbedoSha256": "a049de8dd91b742d6c03433f47c6d2ffaad89d3c7a0382f6fa08a4d0f1789732",
+  "barkNormalSha256": "ae52e291692ff49bb3aeea87f0abecb767b6891020cc29ece869369a3204074e",
+  "barkOrmSha256": "815aedabc8c5eefdac843c434175fb0a6a26fa14b167a0049b4b9f4997685dae"
+}

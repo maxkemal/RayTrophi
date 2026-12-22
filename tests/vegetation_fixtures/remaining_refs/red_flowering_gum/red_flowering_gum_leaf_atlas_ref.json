@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Red Flowering Gum",
+  "family": "lance/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.187,
+    "form": "lance",
+    "ribs": 18,
+    "teeth": 0,
+    "bend": 0.15,
+    "adultLength": 0.14,
+    "blade": "Red Flowering Gum",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      152.22,
+      78.34,
+      44.58,
+      88.9
+    ],
+    "minRgba": [
+      29,
+      34,
+      22,
+      0
+    ],
+    "maxRgba": [
+      255,
+      217,
+      116,
+      255
+    ],
+    "alphaCoverageGe050": 0.34863,
+    "samples": {
+      "topLeft": [
+        47,
+        73,
+        41,
+        0
+      ],
+      "center": [
+        221,
+        44,
+        29,
+        0
+      ],
+      "midRight": [
+        232,
+        46,
+        30,
+        0
+      ],
+      "bottomMid": [
+        255,
+        55,
+        36,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "4a52d7ccd03934fc325f87fac7be7f40f0b57ffd84a0986ab58b6688489c26c1",
+  "leafNormalSha256": "5d4f165996c55927ea93c517d77cfb5892ed2cc0006f5f8cfee2328580564396",
+  "leafOrmSha256": "8076852f71e1376dcfe6bf9d45956bb1ad8ed2407f78ecd07f72dd8e0ed817bb"
+}

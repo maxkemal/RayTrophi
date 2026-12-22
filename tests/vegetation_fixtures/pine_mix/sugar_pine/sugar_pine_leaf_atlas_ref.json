@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sugar Pine",
+  "family": "pine/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.407,
+    "pairs": 7,
+    "rise": 0.4563900000000001,
+    "tuft": 5,
+    "pine": {
+      "needle": 0.082,
+      "length": 0.9965999999999999,
+      "weep": 0.168,
+      "scale": 4.529999999999999,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      90.06,
+      89.32,
+      58.33,
+      86.24
+    ],
+    "minRgba": [
+      27,
+      48,
+      32,
+      0
+    ],
+    "maxRgba": [
+      150,
+      188,
+      118,
+      255
+    ],
+    "alphaCoverageGe050": 0.33818,
+    "samples": {
+      "topLeft": [
+        53,
+        94,
+        68,
+        0
+      ],
+      "center": [
+        117,
+        78,
+        46,
+        0
+      ],
+      "midRight": [
+        116,
+        77,
+        45,
+        0
+      ],
+      "bottomMid": [
+        141,
+        94,
+        55,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "9a01c648c27fc15bb5f5e287ad68f82daa9756c63bd499fac3047a9c53835d75",
+  "leafNormalSha256": "3178e4ed7167343fe3712099971f728a6a6c66d2cc1f1a5151e9b93c2e67768a",
+  "leafOrmSha256": "cddef79bfb7a8eaeab19f1d6ea88eae93c7898e50a254b4da532a0a670196d52"
+}

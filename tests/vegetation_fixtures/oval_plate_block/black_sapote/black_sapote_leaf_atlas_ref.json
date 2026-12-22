@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Black Sapote",
+  "family": "oval/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.232,
+    "form": "oblong",
+    "ribs": 13,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      78.67,
+      108.99,
+      54.47,
+      154.61
+    ],
+    "minRgba": [
+      36,
+      62,
+      30,
+      0
+    ],
+    "maxRgba": [
+      166,
+      201,
+      102,
+      255
+    ],
+    "alphaCoverageGe050": 0.60633,
+    "samples": {
+      "topLeft": [
+        47,
+        77,
+        38,
+        0
+      ],
+      "center": [
+        71,
+        100,
+        50,
+        0
+      ],
+      "midRight": [
+        93,
+        125,
+        63,
+        0
+      ],
+      "bottomMid": [
+        124,
+        155,
+        78,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "fced3418f29061f548ba5737a1632af8d8ec8fd777e325f0a7034aa599dc7987",
+  "leafNormalSha256": "de575d8d72b67d2943006aeb553efa27d8da1d9c9513c3147039399fb266f90e",
+  "leafOrmSha256": "311921147a8ba4e339847b7345d744e2bf8390163751fa9f553e49353da8f38d"
+}

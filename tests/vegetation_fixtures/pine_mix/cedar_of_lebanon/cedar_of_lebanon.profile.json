@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cedar of Lebanon",
+  "botanicalName": "Cedrus libani",
+  "slug": "cedar_of_lebanon",
+  "family": "pine/furrowed",
+  "shape": "pine",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.91,
+    "widths": [
+      1,
+      0.94,
+      0.86,
+      0.63,
+      0.34
+    ],
+    "arch": 0.055,
+    "forkStart": null,
+    "forkLift": 0.49,
+    "spire": true,
+    "tiers": 5,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.354,
+    "pairs": 8,
+    "rise": 0.36,
+    "tuft": 5,
+    "branchlet": {
+      "layout": "spur",
+      "length": 0.73,
+      "size": 0.032,
+      "width": 0.00095,
+      "aspect": 0.89,
+      "forks": 10,
+      "scale": 2.597864768683274
+    }
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#5c4d41",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.76,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.35,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 21,
+    "radius": 0.74,
+    "bend": 0.28,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.19,
+    "spread": 0.535,
+    "lift": 0.24,
+    "twist": 0.54,
+    "branches": 27,
+    "forks": 8,
+    "density": 1.21,
+    "leafSize": 0.281,
+    "droop": 0.136,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "crown:spire",
+    "crown:tiers=5"
+  ],
+  "firstBlocker": "crown:spire",
+  "clusters": [
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

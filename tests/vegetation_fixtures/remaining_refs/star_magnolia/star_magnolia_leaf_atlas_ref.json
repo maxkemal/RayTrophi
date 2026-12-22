@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Star Magnolia",
+  "family": "oval/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.222,
+    "form": "obovate",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      165.05,
+      173.58,
+      131.38,
+      125.42
+    ],
+    "minRgba": [
+      58,
+      79,
+      41,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.49186,
+    "samples": {
+      "topLeft": [
+        72,
+        97,
+        49,
+        0
+      ],
+      "center": [
+        215,
+        207,
+        187,
+        0
+      ],
+      "midRight": [
+        219,
+        211,
+        191,
+        0
+      ],
+      "bottomMid": [
+        255,
+        246,
+        223,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "a5c515f548376766b613c784c84934f4004b6c8a6f5f0dca5dc592a92ce3a67f",
+  "leafNormalSha256": "b03939425904d39a817262e39ee941617abe3c95c8be035846c1203d46e75773",
+  "leafOrmSha256": "ff0f49ff58f9aadbf49b4067585c742791834167d6702c634af15f65e9f5a9fc"
+}

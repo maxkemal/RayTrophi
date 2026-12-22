@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Satranala Palm",
+  "family": "pleated/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      130.54,
+      120.32,
+      103.71,
+      255
+    ],
+    "minRgba": [
+      23,
+      20,
+      17,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      253,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        167,
+        162,
+        147,
+        255
+      ],
+      "center": [
+        148,
+        136,
+        117,
+        255
+      ],
+      "midRight": [
+        119,
+        108,
+        93,
+        255
+      ],
+      "bottomMid": [
+        133,
+        125,
+        110,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      125.5,
+      250.61,
+      255
+    ],
+    "minRgba": [
+      33,
+      34,
+      177,
+      255
+    ],
+    "maxRgba": [
+      224,
+      241,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        133,
+        224,
+        211,
+        255
+      ],
+      "center": [
+        129,
+        102,
+        252,
+        255
+      ],
+      "midRight": [
+        124,
+        121,
+        255,
+        255
+      ],
+      "bottomMid": [
+        130,
+        220,
+        215,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      237.5,
+      188.89,
+      0,
+      123.5
+    ],
+    "minRgba": [
+      87,
+      126,
+      0,
+      31
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      212
+    ],
+    "alphaCoverageGe050": 0.53333,
+    "samples": {
+      "topLeft": [
+        252,
+        195,
+        0,
+        151
+      ],
+      "center": [
+        254,
+        198,
+        0,
+        137
+      ],
+      "midRight": [
+        251,
+        186,
+        0,
+        125
+      ],
+      "bottomMid": [
+        250,
+        189,
+        0,
+        140
+      ]
+    }
+  },
+  "barkAlbedoSha256": "4b7fa91906b073b8a919e30ff3dba4f4ab1f7666678472238d0ad50b0187db3e",
+  "barkNormalSha256": "4e5f38f198233a46b751575831e202980cf448e0e3614f57c20c03de3ab375ca",
+  "barkOrmSha256": "8f6339813d4d0a4cf34b2989f560ddfbc6cb802e31f151d659d8b6b31b447f06"
+}

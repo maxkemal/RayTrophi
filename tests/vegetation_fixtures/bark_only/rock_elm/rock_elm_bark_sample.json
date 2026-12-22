@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Rock Elm",
+  "family": "oval/shaggy",
+  "seed": 1,
+  "barkType": "shaggy",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      96.64,
+      83.33,
+      65.39,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      2,
+      255
+    ],
+    "maxRgba": [
+      255,
+      207,
+      178,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        117,
+        103,
+        83,
+        255
+      ],
+      "center": [
+        103,
+        88,
+        69,
+        255
+      ],
+      "midRight": [
+        95,
+        83,
+        67,
+        255
+      ],
+      "bottomMid": [
+        70,
+        54,
+        38,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.97,
+      128.16,
+      220.2,
+      255
+    ],
+    "minRgba": [
+      2,
+      4,
+      143,
+      255
+    ],
+    "maxRgba": [
+      253,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        227,
+        133,
+        208,
+        255
+      ],
+      "center": [
+        66,
+        83,
+        229,
+        255
+      ],
+      "midRight": [
+        98,
+        105,
+        249,
+        255
+      ],
+      "bottomMid": [
+        250,
+        111,
+        160,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      216.4,
+      225.49,
+      0,
+      124.38
+    ],
+    "minRgba": [
+      51,
+      151,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.47596,
+    "samples": {
+      "topLeft": [
+        245,
+        220,
+        0,
+        160
+      ],
+      "center": [
+        237,
+        242,
+        0,
+        121
+      ],
+      "midRight": [
+        247,
+        231,
+        0,
+        132
+      ],
+      "bottomMid": [
+        188,
+        226,
+        0,
+        105
+      ]
+    }
+  },
+  "barkAlbedoSha256": "0bf890e47720c7a748efdbee46b4c087600d6d2389dec116348b4994a59a876c",
+  "barkNormalSha256": "48caf8e0df294e1bb90a40919196371c4403e18a885d3e82850a0fd87b022185",
+  "barkOrmSha256": "8b552b4f1ac7c037a6059e7ac671426b46dc8ec25511dde9fdf329eeee20993b"
+}

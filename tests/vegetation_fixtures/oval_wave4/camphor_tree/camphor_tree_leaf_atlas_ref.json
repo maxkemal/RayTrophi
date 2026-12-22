@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Camphor Tree",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.254,
+    "form": "ovate",
+    "ribs": 6,
+    "teeth": 0,
+    "bend": 0,
+    "arcuate": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      71.8,
+      104.49,
+      56.41,
+      147.25
+    ],
+    "minRgba": [
+      27,
+      55,
+      32,
+      0
+    ],
+    "maxRgba": [
+      186,
+      221,
+      114,
+      255
+    ],
+    "alphaCoverageGe050": 0.57744,
+    "samples": {
+      "topLeft": [
+        38,
+        71,
+        40,
+        0
+      ],
+      "center": [
+        62,
+        93,
+        51,
+        0
+      ],
+      "midRight": [
+        109,
+        145,
+        77,
+        0
+      ],
+      "bottomMid": [
+        118,
+        149,
+        78,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "20fb8c03175141d400b0497be3c8f1ab03c2f21e552ab8379dde39abbfe3d8ca",
+  "leafNormalSha256": "eec33a1d23be2e61d9bb0c6837947b28b8fa6f5b77da2a1309b79a4845450e29",
+  "leafOrmSha256": "78085f952ade35c298cc288d796ddd7b38368cc0b1622f2e743b98ae00da3bf0"
+}

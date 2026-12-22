@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Dragon's Blood Tree",
+  "family": "sword/fine",
+  "seed": 1,
+  "barkType": "fine",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      138.61,
+      125.38,
+      109.27,
+      255
+    ],
+    "minRgba": [
+      15,
+      12,
+      9,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      224,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        157,
+        147,
+        132,
+        255
+      ],
+      "center": [
+        146,
+        130,
+        112,
+        255
+      ],
+      "midRight": [
+        72,
+        62,
+        52,
+        255
+      ],
+      "bottomMid": [
+        108,
+        96,
+        82,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.02,
+      128.04,
+      250.62,
+      255
+    ],
+    "minRgba": [
+      12,
+      12,
+      162,
+      255
+    ],
+    "maxRgba": [
+      245,
+      244,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        157,
+        147,
+        250,
+        255
+      ],
+      "center": [
+        138,
+        110,
+        253,
+        255
+      ],
+      "midRight": [
+        198,
+        110,
+        232,
+        255
+      ],
+      "bottomMid": [
+        127,
+        123,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      239.13,
+      175.62,
+      0,
+      117.95
+    ],
+    "minRgba": [
+      85,
+      97,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      236,
+      0,
+      211
+    ],
+    "alphaCoverageGe050": 0.34742,
+    "samples": {
+      "topLeft": [
+        248,
+        184,
+        0,
+        130
+      ],
+      "center": [
+        248,
+        185,
+        0,
+        123
+      ],
+      "midRight": [
+        229,
+        171,
+        0,
+        74
+      ],
+      "bottomMid": [
+        236,
+        174,
+        0,
+        98
+      ]
+    }
+  },
+  "barkAlbedoSha256": "6d7dfd726831c87043561a204c989ca1e54dd43e015c4f18a1240e39f29692a8",
+  "barkNormalSha256": "734826b56d2eda2602417ce8d8d424d96a703c2fe19dba48cb6aae9d4fbb537b",
+  "barkOrmSha256": "99d4fa5ee0a1d5a74f490113c40601d4f2028239e7117014a614608ed0263704"
+}

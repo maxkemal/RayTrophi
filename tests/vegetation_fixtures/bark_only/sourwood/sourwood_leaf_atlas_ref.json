@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sourwood",
+  "family": "lance/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.191,
+    "form": "lance",
+    "ribs": 12,
+    "teeth": 26,
+    "bend": 0.067
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      99.85,
+      133.6,
+      62.38,
+      127.74
+    ],
+    "minRgba": [
+      47,
+      78,
+      36,
+      0
+    ],
+    "maxRgba": [
+      207,
+      242,
+      113,
+      255
+    ],
+    "alphaCoverageGe050": 0.50093,
+    "samples": {
+      "topLeft": [
+        61,
+        97,
+        45,
+        0
+      ],
+      "center": [
+        90,
+        123,
+        57,
+        0
+      ],
+      "midRight": [
+        120,
+        155,
+        72,
+        0
+      ],
+      "bottomMid": [
+        150,
+        181,
+        85,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ba1dbdfd14242c6fcb63976c8fcf3c3ff7214877e66a7782b5551b097eb9d263",
+  "leafNormalSha256": "043e879f4f78f6aabcc668bee2892407aa082b547638bfab84664b7d512ea5d7",
+  "leafOrmSha256": "68db5f95522ed81e609cdb596415125ccfa9257f3801f48ecd66fa2fdb9a1964"
+}

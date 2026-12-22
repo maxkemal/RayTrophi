@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Galápagos Tree Daisy",
+  "family": "oval/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.283,
+    "form": "pointed",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.074
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      92.09,
+      125.29,
+      77.33,
+      138.19
+    ],
+    "minRgba": [
+      47,
+      78,
+      47,
+      0
+    ],
+    "maxRgba": [
+      185,
+      219,
+      139,
+      255
+    ],
+    "alphaCoverageGe050": 0.54193,
+    "samples": {
+      "topLeft": [
+        60,
+        95,
+        57,
+        0
+      ],
+      "center": [
+        86,
+        118,
+        73,
+        0
+      ],
+      "midRight": [
+        109,
+        143,
+        89,
+        0
+      ],
+      "bottomMid": [
+        134,
+        164,
+        104,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "71b5439166e09fb12d813946e8ba480fe689bcf706f74c98a1209e984e118c9c",
+  "leafNormalSha256": "b46968ed36011eb16eee4a56a149e8d1a3279855d3d588bafe6a199d8ac0397b",
+  "leafOrmSha256": "bf170e68014e701e28e9e07677bae1f5d2c5b47fa21fbb020dbef07b2028bc5f"
+}

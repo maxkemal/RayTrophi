@@ -1,0 +1,89 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pseudobombax longiflorum",
+  "botanicalName": "Pseudobombax longiflorum",
+  "slug": "pseudobombax_longiflorum",
+  "family": "palmate/satin",
+  "shape": "palmate",
+  "barkType": "satin",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.876,
+    "widths": [
+      0.643,
+      0.86,
+      1,
+      0.754,
+      0.319
+    ],
+    "arch": -0.021,
+    "forkStart": null,
+    "forkLift": 1.034,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.52,
+    "fingers": 7,
+    "fingerWidth": 0.83,
+    "petiolule": 0.13
+  },
+  "bark": {
+    "barkType": "satin",
+    "bark": "#7e8655",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.714,
+    "barkScale": 1.26,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.19,
+    "lichen": 0.107,
+    "weathering": 0.19,
+    "roughness": 0.42
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 11.22,
+    "radius": 0.353,
+    "bend": 0.352,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.33,
+    "spread": 0.392,
+    "lift": 0.729,
+    "twist": 0.568,
+    "branches": 11,
+    "forks": 5,
+    "density": 0.872,
+    "leafSize": 0.371,
+    "droop": 0.194,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:palmate",
+    "bark:satin"
+  ],
+  "firstBlocker": "shape:palmate",
+  "clusters": [
+    "leaf_shape:palmate",
+    "bark_type:satin"
+  ],
+  "ready": false
+}

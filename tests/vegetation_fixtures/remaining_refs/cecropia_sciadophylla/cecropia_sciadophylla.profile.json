@@ -1,0 +1,89 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cecropia sciadophylla",
+  "botanicalName": "Cecropia sciadophylla",
+  "slug": "cecropia_sciadophylla",
+  "family": "palmate/ringed",
+  "shape": "palmate",
+  "barkType": "ringed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.959,
+    "widths": [
+      0.803,
+      1,
+      0.843,
+      0.541,
+      0.232
+    ],
+    "arch": 0.059,
+    "forkStart": null,
+    "forkLift": 0.681,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.548,
+    "fingers": 10,
+    "fingerWidth": 0.765,
+    "petiolule": 0.13
+  },
+  "bark": {
+    "barkType": "ringed",
+    "bark": "#96938a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.415,
+    "barkScale": 1.91,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0,
+    "lichen": 0.128,
+    "weathering": 0.42,
+    "roughness": 0.74
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 14.9,
+    "radius": 0.263,
+    "bend": 0.148,
+    "lean": 0,
+    "flare": 0.083,
+    "start": 0.529,
+    "spread": 0.439,
+    "lift": 0.653,
+    "twist": 0.415,
+    "branches": 10,
+    "forks": 3,
+    "density": 0.99,
+    "leafSize": 0.4,
+    "droop": 0.143,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:palmate",
+    "bark:ringed"
+  ],
+  "firstBlocker": "shape:palmate",
+  "clusters": [
+    "leaf_shape:palmate",
+    "bark_type:ringed"
+  ],
+  "ready": false
+}

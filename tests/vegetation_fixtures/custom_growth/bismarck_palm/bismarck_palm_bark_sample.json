@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bismarck Palm",
+  "family": "pleated/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      138.21,
+      124.6,
+      109.68,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        126,
+        116,
+        105,
+        255
+      ],
+      "center": [
+        151,
+        136,
+        119,
+        255
+      ],
+      "midRight": [
+        110,
+        97,
+        84,
+        255
+      ],
+      "bottomMid": [
+        137,
+        123,
+        109,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.18,
+      127.93,
+      239.72,
+      255
+    ],
+    "minRgba": [
+      9,
+      11,
+      166,
+      255
+    ],
+    "maxRgba": [
+      247,
+      245,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        216,
+        190,
+        195,
+        255
+      ],
+      "center": [
+        121,
+        55,
+        232,
+        255
+      ],
+      "midRight": [
+        107,
+        113,
+        252,
+        255
+      ],
+      "bottomMid": [
+        77,
+        87,
+        237,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      231.75,
+      180.23,
+      0,
+      128.87
+    ],
+    "minRgba": [
+      99,
+      114,
+      0,
+      48
+    ],
+    "maxRgba": [
+      255,
+      250,
+      0,
+      212
+    ],
+    "alphaCoverageGe050": 0.5512,
+    "samples": {
+      "topLeft": [
+        222,
+        197,
+        0,
+        120
+      ],
+      "center": [
+        238,
+        198,
+        0,
+        139
+      ],
+      "midRight": [
+        246,
+        175,
+        0,
+        114
+      ],
+      "bottomMid": [
+        250,
+        175,
+        0,
+        128
+      ]
+    }
+  },
+  "barkAlbedoSha256": "95aa279c6a8a48e45c55bdb09109a9a879d324f2b26e9b1f3da7e8f327d9c754",
+  "barkNormalSha256": "4c18cb1636617e2662d918a136a8162c7cc0272e17302c34ded1497862a50193",
+  "barkOrmSha256": "8a45280a2b0cb7707d0f0f1bb77457e7965ef5771336db1f3b4a845bafff6cfa"
+}

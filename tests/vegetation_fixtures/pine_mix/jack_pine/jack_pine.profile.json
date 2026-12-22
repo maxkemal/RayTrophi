@@ -1,0 +1,79 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Jack Pine",
+  "botanicalName": "Pinus banksiana",
+  "slug": "jack_pine",
+  "family": "pine/block",
+  "shape": "pine",
+  "barkType": "block",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.34,
+    "pairs": 9,
+    "rise": 0.32,
+    "tuft": 2,
+    "pine": {
+      "needle": 0.034,
+      "length": 0.39531799999999995,
+      "weep": 0,
+      "scale": 2.114,
+      "aspect": 0.74
+    }
+  },
+  "bark": {
+    "barkType": "block",
+    "bark": "#81523a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.43,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.31,
+    "lichen": 0.35,
+    "weathering": 0.52,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 14,
+    "radius": 0.239,
+    "bend": 0.74,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.34,
+    "spread": 0.316,
+    "lift": 0.45,
+    "twist": 0.86,
+    "branches": 21,
+    "forks": 6,
+    "density": 1.08,
+    "leafSize": 0.187,
+    "droop": 0.21,
+    "irregularity": 0.94,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:block",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "bark:block",
+  "clusters": [
+    "bark_type:block",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

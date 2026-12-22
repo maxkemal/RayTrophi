@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Buttercup Tree",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      109.12,
+      100.38,
+      88.21,
+      255
+    ],
+    "minRgba": [
+      5,
+      4,
+      3,
+      255
+    ],
+    "maxRgba": [
+      255,
+      253,
+      232,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        121,
+        114,
+        104,
+        255
+      ],
+      "center": [
+        143,
+        132,
+        117,
+        255
+      ],
+      "midRight": [
+        72,
+        62,
+        52,
+        255
+      ],
+      "bottomMid": [
+        128,
+        120,
+        109,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.76,
+      128.03,
+      229.71,
+      255
+    ],
+    "minRgba": [
+      3,
+      4,
+      146,
+      255
+    ],
+    "maxRgba": [
+      252,
+      249,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        221,
+        136,
+        214,
+        255
+      ],
+      "center": [
+        94,
+        91,
+        245,
+        255
+      ],
+      "midRight": [
+        14,
+        152,
+        179,
+        255
+      ],
+      "bottomMid": [
+        147,
+        94,
+        249,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      219.5,
+      226.68,
+      0,
+      113.23
+    ],
+    "minRgba": [
+      58,
+      154,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.38847,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        191,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "a5fc9f215463c354f7cfb09eeb0c98afad91c026b5961d1e3fc879a00bf02ed3",
+  "barkNormalSha256": "088fcb897b708f8b3463c4dc84d3cc5f11fb238ed12194afb8afc7a9b88b986b",
+  "barkOrmSha256": "b890201faefd0a00f3de76696fa838cd18eb16bb9d45e2093e952fa018dba7d3"
+}

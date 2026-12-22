@@ -1,0 +1,104 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mataī",
+  "botanicalName": "Prumnopitys taxifolia",
+  "slug": "mata",
+  "family": "needle/plate",
+  "shape": "needle",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [
+    {
+      "index": 4,
+      "char": "ī",
+      "codePoint": "U+012B"
+    }
+  ],
+  "crownForm": {
+    "stem": 0.99,
+    "widths": [
+      0.7263913043478261,
+      0.9645756521739131,
+      0.96,
+      0.6805452173913045,
+      0.2166104347826087
+    ],
+    "arch": 0.067,
+    "forkStart": null,
+    "forkLift": 0.65,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.386,
+    "pairs": 13,
+    "rise": 0.24808000000000002,
+    "tuft": 1,
+    "branchlet": {
+      "layout": "yew",
+      "length": 0.57,
+      "size": 0.014,
+      "width": 0.00099,
+      "aspect": 1.08,
+      "forks": 16,
+      "scale": 2.8499999999999996
+    }
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#41403c",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.3495238095238096,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.26,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 23,
+    "radius": 0.68,
+    "bend": 0.16,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.44,
+    "spread": 0.39,
+    "lift": 0.53,
+    "twist": 0.37720000000000004,
+    "branches": 18,
+    "forks": 9,
+    "density": 1.4267999999999998,
+    "leafSize": 0.2,
+    "droop": 0.32,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "conifer:non_spruce_needle",
+    "name:non_ascii(U+012B)"
+  ],
+  "firstBlocker": "conifer:non_spruce_needle",
+  "clusters": [
+    "conifer_non_spruce_needle",
+    "name:utf8_escape_non_ascii"
+  ],
+  "ready": false
+}

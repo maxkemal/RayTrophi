@@ -1,0 +1,72 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tasmanian Tree Fern",
+  "botanicalName": "Dicksonia antarctica",
+  "slug": "tasmanian_tree_fern",
+  "family": "fern/fibrous",
+  "shape": "fern",
+  "barkType": "fibrous",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.154,
+    "pairs": 17,
+    "blade": "Tasmanian Tree Fern"
+  },
+  "bark": {
+    "barkType": "fibrous",
+    "bark": "#65452e",
+    "youngBark": "#896642",
+    "barkTransition": 1,
+    "ridges": 1.76,
+    "barkScale": 0.55,
+    "grooveScale": 0.95,
+    "grooveDepth": 1.31,
+    "scars": 0,
+    "lichen": 0.258,
+    "weathering": 0.49,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 5,
+    "radius": 0.238,
+    "bend": 0.18,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.09,
+    "spread": 0.554,
+    "lift": 0.45,
+    "twist": 0.16,
+    "branches": 31,
+    "forks": 9,
+    "density": 1.46,
+    "leafSize": 0.289,
+    "droop": 0.55,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:fern",
+    "bark:fibrous",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:fern",
+  "clusters": [
+    "leaf_shape:fern",
+    "bark_type:fibrous",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

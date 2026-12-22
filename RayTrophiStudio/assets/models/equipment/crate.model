@@ -1,0 +1,24 @@
+# title: Crate
+# about: Wooden shipping crate with planks, a frame and diagonal braces
+# tags: sandik, kasa, box, kutu
+model crate m
+let w=0.8  #: Width | 0.02..20
+let h=w  #: Height | w*0.4..w*2
+let d=w  #: Depth | w*0.4..w*2
+let planks=5  #: Planks on a side | 2..12 int
+let s=min(min(w,h),d)
+let f=s*0.1  #: Frame width | s*0.05..s*0.15
+let t=f*0.35
+let iw=w-2*t
+let id=d-2*t
+let p=h/planks
+core = box iw-t,h-t,id-t at=0,h/2,0
+plank = box iw,p*0.96,id bevel=t*0.12 at=0,p/2,0 line=planks,0,p,0
+post_front = box f,h,t*2 at=w/2-f/2,h/2,d/2-t mirror=xz
+post_side = box t*2,h,f at=w/2-t,h/2,d/2-f/2 mirror=xz
+rail_front = box w,f,t*1.9 at=0,f/2,d/2-t*1.05 line=2,0,h-f,0 mirror=z
+rail_side = box t*1.9,f,d at=w/2-t*1.05,f/2,0 line=2,0,h-f,0 mirror=x
+brace_front = pipe f*0.6-w/2,f*0.6,d/2-t*1.1 w/2-f*0.6,h-f*0.6,d/2-t*1.1 box=t*1.6,f*0.8 mirror=z
+brace_side = pipe w/2-t*1.1,f*0.6,f*0.6-d/2 w/2-t*1.1,h-f*0.6,d/2-f*0.6 box=t*1.6,f*0.8 mirror=x
+mat plank,core color=.55,.4,.25 rough=.75
+mat * color=.42,.28,.16 rough=.7

@@ -1,0 +1,9 @@
+# title: Angle Profile
+# about: L shaped bar along z
+# tags: steel, l beam, kosebent, l profil
+model angle m
+let w=0.1  #: Width | 0.001..1000
+let h=0.1  #: Height | 0.001..1000
+let l=1  #: Length | 0.001..1000
+let t=0.01  #: Thickness | min(w,h)*0.005..min(w,h)*0.9
+body = extrude -w/2,0 w/2,0 w/2,t t-w/2,t t-w/2,h -w/2,h depth=l

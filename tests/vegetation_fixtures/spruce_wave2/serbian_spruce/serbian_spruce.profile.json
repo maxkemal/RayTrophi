@@ -1,0 +1,77 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Serbian Spruce",
+  "botanicalName": "Picea omorika",
+  "slug": "serbian_spruce",
+  "family": "needle/scaly",
+  "shape": "needle",
+  "barkType": "scaly",
+  "barkPatternSource": "ptt/src/bark-patterns.js:401-424",
+  "barkPatternHorizontal": false,
+  "flags": [
+    "crownForm.forkStart=null -> default 0.17"
+  ],
+  "spruceProfile": {
+    "min": 8,
+    "max": 20,
+    "length": 0.52,
+    "sweep": 0.63,
+    "depth": 0.49,
+    "aspect": 0.81
+  },
+  "crownForm": {
+    "stem": 1,
+    "widths": [
+      0.9505565217391304,
+      1.0280869565217392,
+      0.71,
+      0.39848434782608694,
+      0.0566295652173913
+    ],
+    "arch": -0.03,
+    "forkStart": null,
+    "forkStartFallbackPerGrowJs": 0.17,
+    "forkLift": 0.33,
+    "spire": true,
+    "tiers": 15,
+    "lowerDrop": 0
+  },
+  "foliage": {
+    "pairs": 13,
+    "tuft": 1,
+    "width": 0.359,
+    "rise": 0.24052,
+    "bend": null,
+    "resolution": 512
+  },
+  "bark": {
+    "barkType": "scaly",
+    "bark": "#746254",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 0.9923809523809524,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.28,
+    "lichen": 0.26,
+    "weathering": 0.43,
+    "roughness": 0.83
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 23,
+    "radius": 0.38,
+    "bend": 0.045,
+    "flare": 0.65,
+    "start": 0.12,
+    "spread": 0.14,
+    "lift": 0.33,
+    "twist": 0.30015000000000003,
+    "branches": 51,
+    "forks": 9,
+    "density": 1.73,
+    "leafSize": 0.25,
+    "droop": 0.12
+  }
+}

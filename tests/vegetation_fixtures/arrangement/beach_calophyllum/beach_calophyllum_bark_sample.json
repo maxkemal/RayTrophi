@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Beach Calophyllum",
+  "family": "oval/reticulate",
+  "seed": 1,
+  "barkType": "reticulate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      72.82,
+      62.61,
+      50.4,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      198,
+      206,
+      171,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        86,
+        76,
+        64,
+        255
+      ],
+      "center": [
+        69,
+        55,
+        42,
+        255
+      ],
+      "midRight": [
+        81,
+        69,
+        56,
+        255
+      ],
+      "bottomMid": [
+        82,
+        69,
+        55,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.72,
+      127.97,
+      215.26,
+      255
+    ],
+    "minRgba": [
+      2,
+      4,
+      142,
+      255
+    ],
+    "maxRgba": [
+      254,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        241,
+        143,
+        184,
+        255
+      ],
+      "center": [
+        219,
+        150,
+        213,
+        255
+      ],
+      "midRight": [
+        120,
+        111,
+        254,
+        255
+      ],
+      "bottomMid": [
+        7,
+        127,
+        167,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      202.61,
+      229.88,
+      0,
+      99.58
+    ],
+    "minRgba": [
+      50,
+      158,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      239
+    ],
+    "alphaCoverageGe050": 0.29534,
+    "samples": {
+      "topLeft": [
+        241,
+        232,
+        0,
+        124
+      ],
+      "center": [
+        207,
+        238,
+        0,
+        93
+      ],
+      "midRight": [
+        251,
+        226,
+        0,
+        133
+      ],
+      "bottomMid": [
+        235,
+        228,
+        0,
+        139
+      ]
+    }
+  },
+  "barkAlbedoSha256": "ba39833b9650b825cd50ac3d60b6c9d3a54397421294903c7111a3deac97a04b",
+  "barkNormalSha256": "1cfac9c45e48f3ffe7574d5c4333a1bb83a1887be5d80aa92be32cedd74c72fe",
+  "barkOrmSha256": "3e00f71fff2661a3e25bacfe638920388725ffa9bfdf19f5cc9fcb01b4aed719"
+}

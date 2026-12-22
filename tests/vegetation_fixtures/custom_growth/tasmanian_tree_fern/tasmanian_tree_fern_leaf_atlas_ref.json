@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tasmanian Tree Fern",
+  "family": "fern/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.154,
+    "pairs": 17,
+    "blade": "Tasmanian Tree Fern"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      78.4,
+      120.61,
+      54.41,
+      83.05
+    ],
+    "minRgba": [
+      35,
+      71,
+      33,
+      0
+    ],
+    "maxRgba": [
+      176,
+      225,
+      100,
+      255
+    ],
+    "alphaCoverageGe050": 0.32567,
+    "samples": {
+      "topLeft": [
+        58,
+        102,
+        47,
+        0
+      ],
+      "center": [
+        73,
+        114,
+        51,
+        0
+      ],
+      "midRight": [
+        98,
+        142,
+        64,
+        0
+      ],
+      "bottomMid": [
+        121,
+        163,
+        73,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "f108ede65cd93a68d6bd3b52ad4a1b9010e3d4641e7de0cadfb1f779f9746983",
+  "leafNormalSha256": "d85c179eca553c7e9562d18a52a419ca6f4dd76aee1819c76b551b4b1e2146b3",
+  "leafOrmSha256": "c4c61697b586ba15b86b2c975f81a5231c74f5b944e104760d376a57c27f551f"
+}

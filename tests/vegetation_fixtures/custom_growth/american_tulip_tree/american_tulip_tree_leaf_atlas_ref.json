@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "American Tulip Tree",
+  "family": "tulip/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.55,
+    "petiole": 0.19,
+    "blade": "American Tulip Tree"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      204.04,
+      157.48,
+      38.06,
+      130.6
+    ],
+    "minRgba": [
+      144,
+      95,
+      13,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      104,
+      255
+    ],
+    "alphaCoverageGe050": 0.51217,
+    "samples": {
+      "topLeft": [
+        174,
+        119,
+        19,
+        0
+      ],
+      "center": [
+        196,
+        149,
+        35,
+        0
+      ],
+      "midRight": [
+        237,
+        192,
+        52,
+        0
+      ],
+      "bottomMid": [
+        241,
+        207,
+        64,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "116c2be206353c3149e2ba448f86465fbcffa2ab66d31ebe3405198e1878d393",
+  "leafNormalSha256": "a17d60440962a939fd926aae410648840099ab2b8ea8961adee7a0539d0e3339",
+  "leafOrmSha256": "0685f6eb7d8a38867fcb2b0dfe694d4d964b5f76b2e76e1b1bddf1235d6752c5"
+}

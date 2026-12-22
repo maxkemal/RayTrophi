@@ -1,0 +1,81 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Douglas Fir",
+  "botanicalName": "Pseudotsuga menziesii",
+  "slug": "douglas_fir",
+  "family": "needle/furrowed",
+  "shape": "needle",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "furrowed",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.4,
+    "pairs": 13,
+    "rise": 0.22,
+    "tuft": 1,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.71,
+      "size": 0.028,
+      "width": 0.00098,
+      "aspect": 1.05,
+      "forks": 12,
+      "scale": 4.080459770114943
+    }
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#584336",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.86,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.35,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 29,
+    "radius": 0.75,
+    "bend": 0.3,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.21,
+    "spread": 0.19,
+    "lift": 0.23,
+    "twist": 0.54,
+    "branches": 47,
+    "forks": 7,
+    "density": 1.11,
+    "leafSize": 0.174,
+    "droop": 0.23,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "conifer:non_spruce_needle",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "conifer:non_spruce_needle",
+  "clusters": [
+    "conifer_non_spruce_needle",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

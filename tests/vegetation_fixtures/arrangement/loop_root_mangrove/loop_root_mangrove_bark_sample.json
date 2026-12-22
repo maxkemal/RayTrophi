@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Loop-root Mangrove",
+  "family": "oval/box",
+  "seed": 1,
+  "barkType": "box",
+  "nativeBarkEntry": "box",
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      64.05,
+      54.98,
+      49.5,
+      255
+    ],
+    "minRgba": [
+      10,
+      8,
+      6,
+      255
+    ],
+    "maxRgba": [
+      157,
+      147,
+      127,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        67,
+        59,
+        55,
+        255
+      ],
+      "center": [
+        73,
+        61,
+        54,
+        255
+      ],
+      "midRight": [
+        59,
+        49,
+        43,
+        255
+      ],
+      "bottomMid": [
+        42,
+        33,
+        28,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.04,
+      128.01,
+      241.47,
+      255
+    ],
+    "minRgba": [
+      5,
+      6,
+      150,
+      255
+    ],
+    "maxRgba": [
+      250,
+      250,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        155,
+        148,
+        250,
+        255
+      ],
+      "center": [
+        103,
+        95,
+        248,
+        255
+      ],
+      "midRight": [
+        128,
+        110,
+        254,
+        255
+      ],
+      "bottomMid": [
+        95,
+        64,
+        233,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      233.92,
+      224.92,
+      0,
+      121.95
+    ],
+    "minRgba": [
+      73,
+      163,
+      0,
+      15
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      213
+    ],
+    "alphaCoverageGe050": 0.39481,
+    "samples": {
+      "topLeft": [
+        244,
+        231,
+        0,
+        122
+      ],
+      "center": [
+        252,
+        234,
+        0,
+        132
+      ],
+      "midRight": [
+        248,
+        221,
+        0,
+        111
+      ],
+      "bottomMid": [
+        168,
+        227,
+        0,
+        77
+      ]
+    }
+  },
+  "barkAlbedoSha256": "fc21af3bd1b69e143d0a0eccb3ff6ec1143bf61218dcef013d2e5c7973b0c437",
+  "barkNormalSha256": "09113f07ec30126df83f8fc4647f92ad98ca18ba926c00af3e13145380bb9bdc",
+  "barkOrmSha256": "9167ca6ee6a9bc429d21a7ae0f753aadae1ead4a53eaeb1016d278379ae62cc1"
+}

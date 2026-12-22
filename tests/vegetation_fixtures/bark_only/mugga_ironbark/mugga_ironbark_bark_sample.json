@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mugga Ironbark",
+  "family": "lance/ironbark",
+  "seed": 1,
+  "barkType": "ironbark",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      36.09,
+      30.09,
+      27.34,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      127,
+      117,
+      105,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        49,
+        42,
+        40,
+        255
+      ],
+      "center": [
+        62,
+        53,
+        50,
+        255
+      ],
+      "midRight": [
+        22,
+        18,
+        16,
+        255
+      ],
+      "bottomMid": [
+        22,
+        17,
+        15,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.12,
+      128.39,
+      217.03,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      139,
+      255
+    ],
+    "maxRgba": [
+      254,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        180,
+        187,
+        228,
+        255
+      ],
+      "center": [
+        85,
+        75,
+        235,
+        255
+      ],
+      "midRight": [
+        249,
+        113,
+        162,
+        255
+      ],
+      "bottomMid": [
+        128,
+        43,
+        223,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      190.04,
+      210.1,
+      0,
+      88.87
+    ],
+    "minRgba": [
+      50,
+      151,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      239
+    ],
+    "alphaCoverageGe050": 0.30687,
+    "samples": {
+      "topLeft": [
+        238,
+        211,
+        0,
+        128
+      ],
+      "center": [
+        254,
+        214,
+        0,
+        179
+      ],
+      "midRight": [
+        153,
+        214,
+        0,
+        59
+      ],
+      "bottomMid": [
+        163,
+        217,
+        0,
+        32
+      ]
+    }
+  },
+  "barkAlbedoSha256": "d483e676ad2dd5ae8052f1b000219d15c72e4d114b218d180e0cbc78ba3e991f",
+  "barkNormalSha256": "b7124ab674f71329140e186de63ef664168aafaa165932a99abed9fde18956e8",
+  "barkOrmSha256": "81e66adf95433eb5c5ae9f1e97c24eaa764b263ed9eb8b9b273bf49365ca2ce8"
+}

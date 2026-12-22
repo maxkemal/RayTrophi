@@ -1,0 +1,80 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "White Alder",
+  "botanicalName": "Alnus rhombifolia",
+  "slug": "white_alder",
+  "family": "oval/smooth",
+  "nonAscii": [],
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nativeBarkEntry": null,
+  "margin": "serrate",
+  "foliageShape": "oval",
+  "foliageProfile": {
+    "width": 0.323,
+    "form": "diamond",
+    "ribs": 11,
+    "teeth": 23,
+    "bend": 0
+  },
+  "crownForm": {
+    "stem": 0.94,
+    "widths": [
+      0.68376,
+      0.94674,
+      1,
+      0.7168599999999999,
+      0.241
+    ],
+    "arch": 0.097,
+    "forkStart": null,
+    "forkLift": 0.91,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "blockers": [],
+  "notes": [
+    "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+    "alder genus (check multi-stem / generic grow.js path)",
+    "additional foliage keys: form=\"diamond\""
+  ],
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#9c9883",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 1.0876190476190477,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.26,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 20,
+    "radius": 0.46,
+    "bend": 0.26,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.24,
+    "spread": 0.46,
+    "lift": 0.67,
+    "twist": 0.44420000000000004,
+    "branches": 21,
+    "forks": 8,
+    "density": 1.32,
+    "leafSize": 0.19,
+    "droop": 0.17,
+    "irregularity": 0.5
+  }
+}

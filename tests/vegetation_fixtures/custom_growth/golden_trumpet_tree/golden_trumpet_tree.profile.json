@@ -1,0 +1,72 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Golden Trumpet Tree",
+  "botanicalName": "Handroanthus chrysotrichus",
+  "slug": "golden_trumpet_tree",
+  "family": "bloom/furrowed",
+  "shape": "bloom",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "fingers": 5,
+    "width": 0.54,
+    "bloom": 0.72,
+    "petiolule": 0.104
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#73543a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.3,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.35,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9,
+    "radius": 0.3,
+    "bend": 0.59,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.36,
+    "spread": 0.57,
+    "lift": 0.62,
+    "twist": 0.54,
+    "branches": 17,
+    "forks": 7,
+    "density": 1.32,
+    "leafSize": 0.182,
+    "droop": 0.09,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

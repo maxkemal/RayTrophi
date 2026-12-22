@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Water Oak",
+  "family": "oval/reticulate",
+  "seed": 1,
+  "barkType": "reticulate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      67.27,
+      61.39,
+      54.45,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      196,
+      207,
+      171,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        78,
+        73,
+        69,
+        255
+      ],
+      "center": [
+        63,
+        53,
+        45,
+        255
+      ],
+      "midRight": [
+        74,
+        67,
+        60,
+        255
+      ],
+      "bottomMid": [
+        74,
+        66,
+        60,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.7,
+      127.98,
+      217.54,
+      255
+    ],
+    "minRgba": [
+      2,
+      4,
+      142,
+      255
+    ],
+    "maxRgba": [
+      254,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        239,
+        143,
+        188,
+        255
+      ],
+      "center": [
+        216,
+        150,
+        217,
+        255
+      ],
+      "midRight": [
+        120,
+        112,
+        254,
+        255
+      ],
+      "bottomMid": [
+        8,
+        127,
+        170,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      203.8,
+      229.62,
+      0,
+      99.82
+    ],
+    "minRgba": [
+      50,
+      157,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      242
+    ],
+    "alphaCoverageGe050": 0.29828,
+    "samples": {
+      "topLeft": [
+        241,
+        232,
+        0,
+        124
+      ],
+      "center": [
+        207,
+        238,
+        0,
+        93
+      ],
+      "midRight": [
+        251,
+        226,
+        0,
+        133
+      ],
+      "bottomMid": [
+        235,
+        228,
+        0,
+        139
+      ]
+    }
+  },
+  "barkAlbedoSha256": "69381f795c3a90e6e8e4e912581f06c6375f295579bedb7d78cc8f83f941572a",
+  "barkNormalSha256": "e0f96b45fa2b462e096300d9de28b4ef6f42c910672fdb27d8ca84070c4e2aa0",
+  "barkOrmSha256": "daf2b3f1de251d9e5793bf556ffcc06c80b66e7bfd6619defea1dcd87d472427"
+}

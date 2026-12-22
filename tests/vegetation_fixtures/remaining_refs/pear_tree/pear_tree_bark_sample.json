@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pear Tree",
+  "family": "apple/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      84.43,
+      70.98,
+      61.42,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      2,
+      255
+    ],
+    "maxRgba": [
+      210,
+      219,
+      181,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        90,
+        76,
+        69,
+        255
+      ],
+      "center": [
+        107,
+        87,
+        77,
+        255
+      ],
+      "midRight": [
+        54,
+        41,
+        34,
+        255
+      ],
+      "bottomMid": [
+        96,
+        80,
+        72,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.72,
+      128.03,
+      231.62,
+      255
+    ],
+    "minRgba": [
+      4,
+      5,
+      146,
+      255
+    ],
+    "maxRgba": [
+      251,
+      247,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        217,
+        136,
+        218,
+        255
+      ],
+      "center": [
+        97,
+        94,
+        246,
+        255
+      ],
+      "midRight": [
+        16,
+        152,
+        183,
+        255
+      ],
+      "bottomMid": [
+        145,
+        99,
+        250,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      220.34,
+      225.61,
+      0,
+      114.23
+    ],
+    "minRgba": [
+      60,
+      149,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.4018,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        192,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "fdb72dce9252c1c434587d988c7ea891b6cee30615cd12fe39de10067ec2214e",
+  "barkNormalSha256": "5bed5234f1017f6e52d36b8e29fcedf7b5c54996751fc8a4764b26f506d969fe",
+  "barkOrmSha256": "8902f9da85d7f89ee23c7744e7280e3787663d152eb5c942c4b36bf081b9600a"
+}

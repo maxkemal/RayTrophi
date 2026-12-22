@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bog Pine",
+  "family": "pine/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.39,
+    "pairs": 9,
+    "rise": 0.38,
+    "tuft": 2,
+    "pine": {
+      "length": 0.386,
+      "needle": 0.044,
+      "scale": 2.075268817204301,
+      "aspect": 0.74,
+      "weep": 0
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      42.58,
+      82.65,
+      51.13,
+      66.72
+    ],
+    "minRgba": [
+      19,
+      42,
+      27,
+      0
+    ],
+    "maxRgba": [
+      147,
+      171,
+      87,
+      255
+    ],
+    "alphaCoverageGe050": 0.26163,
+    "samples": {
+      "topLeft": [
+        36,
+        78,
+        50,
+        0
+      ],
+      "center": [
+        36,
+        78,
+        50,
+        0
+      ],
+      "midRight": [
+        36,
+        78,
+        50,
+        0
+      ],
+      "bottomMid": [
+        36,
+        78,
+        50,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "8f8f7828159ca01b675cb7abdbbc81e089d2177a6fbc9cf3b91e9228277bbad4",
+  "leafNormalSha256": "9f52afa77e0dcb54db7ff0d409fed6ee1e98617cd59b1033a700cc8350df31f9",
+  "leafOrmSha256": "c098a17afb15e0abb6b8140d9ce2504b4d05279ee0b1c3852cceac858336eaa0"
+}

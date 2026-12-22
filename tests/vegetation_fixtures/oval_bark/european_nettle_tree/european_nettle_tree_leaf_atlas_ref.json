@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "European Nettle Tree",
+  "family": "oval/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.237,
+    "form": "pointed",
+    "ribs": 4,
+    "teeth": 25,
+    "bend": 0.055
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      91.18,
+      116.05,
+      52.2,
+      138.21
+    ],
+    "minRgba": [
+      48,
+      69,
+      32,
+      0
+    ],
+    "maxRgba": [
+      185,
+      213,
+      92,
+      255
+    ],
+    "alphaCoverageGe050": 0.54199,
+    "samples": {
+      "topLeft": [
+        60,
+        84,
+        39,
+        0
+      ],
+      "center": [
+        82,
+        106,
+        48,
+        0
+      ],
+      "midRight": [
+        117,
+        144,
+        64,
+        0
+      ],
+      "bottomMid": [
+        132,
+        157,
+        69,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "294b4e4890e646867d693e833e5505e94e9edfde66094b263526b3e5e5f687ed",
+  "leafNormalSha256": "0476b51162f826cf5b6c5a6a07e8333ab78587f56b61d69caa391179e7cd1f2b",
+  "leafOrmSha256": "f56d500b41fe4a67e8a5b36362bbbb3b9266d83103d76c99ffefa5b74e034a2e"
+}

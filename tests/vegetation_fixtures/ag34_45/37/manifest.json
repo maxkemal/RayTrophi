@@ -1,0 +1,32 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 37",
+  "kinds": [
+    "flower"
+  ],
+  "totalEntries": 188,
+  "exactPresetCount": 0,
+  "approxPresetCount": 16,
+  "pendingEngineCount": 172,
+  "colorOnlyClonesSkipped": 0,
+  "validationErrors": 0,
+  "localNameCollisions": [
+    {
+      "sourceId": 1684,
+      "displayName": "Daisy",
+      "botanicalName": "Bellis perennis",
+      "proposedKey": "flower:1684"
+    }
+  ],
+  "sampleMatrix": [
+    {
+      "kind": "flower",
+      "sampleSpecies": "Sweet Violet",
+      "sourceId": 1573,
+      "lod": "supported (ScatterLod Low/High + meshQuality)",
+      "windWeights": "supported (FoliageWindBake height-based)",
+      "winterSummer": "recommended (seasonDay currently wired for trees only)",
+      "snowRainSurface": "recommended (world surface_field exists; non-tree material tinting unverified)"
+    }
+  ]
+}

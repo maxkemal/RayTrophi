@@ -1,0 +1,117 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Surinam Cherry",
+  "botanicalName": "Eugenia uniflora",
+  "slug": "surinam_cherry",
+  "family": "oval/mottled",
+  "shape": "oval",
+  "barkType": "mottled",
+  "margin": "native",
+  "organ": "fruit",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": true,
+  "inFoliageJs": false,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.21,
+      "upper": 1.05,
+      "fork": 0.76,
+      "tip": -0.08
+    },
+    "blade": {
+      "petiole": 0.061
+    },
+    "defaults": {
+      "bark": "#986f5a",
+      "grooveScale": 1.32,
+      "grooveDepth": 0.73,
+      "lichen": 0.078,
+      "scars": 0.23,
+      "leafCup": 0.148,
+      "leafTwist": 0.153,
+      "leafRoughness": 0.33,
+      "spots": 0.079
+    }
+  },
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.88,
+    "widths": [
+      0.88,
+      1,
+      0.88,
+      0.64,
+      0.2
+    ],
+    "arch": 0.096,
+    "forkStart": null,
+    "forkLift": 0.88,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.291,
+    "form": "ovate",
+    "ribs": 11,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.061,
+    "blade": "Surinam Cherry"
+  },
+  "bark": {
+    "barkType": "mottled",
+    "bark": "#986f5a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 0.66,
+    "grooveScale": 1.32,
+    "grooveDepth": 0.73,
+    "scars": 0.23,
+    "lichen": 0.078,
+    "weathering": 0.3,
+    "roughness": 0.66
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 6.2,
+    "radius": 0.195,
+    "bend": 0.47,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.137,
+    "spread": 0.461,
+    "lift": 0.65,
+    "twist": 0.56,
+    "branches": 19,
+    "forks": 8,
+    "density": 1.49,
+    "leafSize": 0.183,
+    "droop": 0.14,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:mottled",
+    "organ:fruit",
+    "arrangement:opposite",
+    "maps:species_custom"
+  ],
+  "firstBlocker": "bark:mottled",
+  "clusters": [
+    "bark_type:mottled",
+    "organ:fruit",
+    "arrangement:opposite",
+    "maps:species_custom"
+  ],
+  "ready": false
+}

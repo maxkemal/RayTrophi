@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Coastal Sandalwood",
+  "family": "oval/block",
+  "seed": 1,
+  "barkType": "block",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      64.8,
+      62.03,
+      57.49,
+      255
+    ],
+    "minRgba": [
+      2,
+      1,
+      1,
+      255
+    ],
+    "maxRgba": [
+      199,
+      210,
+      176,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        52,
+        45,
+        38,
+        255
+      ],
+      "center": [
+        88,
+        87,
+        84,
+        255
+      ],
+      "midRight": [
+        80,
+        78,
+        74,
+        255
+      ],
+      "bottomMid": [
+        34,
+        29,
+        23,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      127.97,
+      128.03,
+      238.76,
+      255
+    ],
+    "minRgba": [
+      6,
+      8,
+      158,
+      255
+    ],
+    "maxRgba": [
+      251,
+      246,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        172,
+        104,
+        245,
+        255
+      ],
+      "center": [
+        113,
+        106,
+        252,
+        255
+      ],
+      "midRight": [
+        120,
+        112,
+        254,
+        255
+      ],
+      "bottomMid": [
+        146,
+        118,
+        253,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      213.49,
+      229.7,
+      0,
+      98.2
+    ],
+    "minRgba": [
+      69,
+      155,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      253
+    ],
+    "alphaCoverageGe050": 0.26721,
+    "samples": {
+      "topLeft": [
+        192,
+        227,
+        0,
+        65
+      ],
+      "center": [
+        254,
+        244,
+        0,
+        131
+      ],
+      "midRight": [
+        251,
+        231,
+        0,
+        155
+      ],
+      "bottomMid": [
+        160,
+        227,
+        0,
+        28
+      ]
+    }
+  },
+  "barkAlbedoSha256": "4c950250e7a718063ef73884575bfc925f768c45458ead7a591f777abde0694f",
+  "barkNormalSha256": "578f2555db25480152889331a7b6880cacef42a53d342d7eb45875de1b27a73e",
+  "barkOrmSha256": "575bcb85beae9609be1a7bf16e69e40343d64dc2ddbc5890af7060c6fc954aa3"
+}

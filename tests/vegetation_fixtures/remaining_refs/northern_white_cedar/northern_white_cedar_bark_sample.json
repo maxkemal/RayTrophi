@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Northern White Cedar",
+  "family": "scale/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      105.4,
+      78.06,
+      66,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      255,
+      198,
+      175,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        118,
+        90,
+        78,
+        255
+      ],
+      "center": [
+        139,
+        103,
+        88,
+        255
+      ],
+      "midRight": [
+        70,
+        49,
+        39,
+        255
+      ],
+      "bottomMid": [
+        124,
+        94,
+        82,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.17,
+      128.05,
+      218.25,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      140,
+      255
+    ],
+    "maxRgba": [
+      254,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        236,
+        138,
+        194,
+        255
+      ],
+      "center": [
+        81,
+        77,
+        235,
+        255
+      ],
+      "midRight": [
+        9,
+        154,
+        164,
+        255
+      ],
+      "bottomMid": [
+        154,
+        80,
+        243,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      213.5,
+      227.12,
+      0,
+      112.79
+    ],
+    "minRgba": [
+      50,
+      165,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      252
+    ],
+    "alphaCoverageGe050": 0.3825,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        184,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "72e0ff3c495fd22f9ae52b64b42fb9dacd35ea8a45929d4ad35d717efdaf7ea2",
+  "barkNormalSha256": "585907ea4fa5f36b84e3814252bf4eb494fe352a10ac66b9b45831341e82c7b0",
+  "barkOrmSha256": "1ab1f503852fbf5bc5d6adcd0ef678e2bfe9bc774b9f43a09b8048bd16aa87d9"
+}

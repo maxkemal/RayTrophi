@@ -53,7 +53,10 @@ FlatMeshValidation validateFlatMesh(const TriangleMesh& mesh) {
         }
         const Vec3 e1 = positions[ib] - positions[ia];
         const Vec3 e2 = positions[ic] - positions[ia];
-        if (e1.cross(e2).length_squared() <= 1e-14f) ++out.degenerate_triangles;
+        // Relative to the edges: an absolute area limit refused healthy triangles below about
+        // 0.3 mm, so small mechanical parts could not be created at their real size.
+        const double limit = 1e-12 * double(e1.length_squared()) * double(e2.length_squared());
+        if (!(double(e1.cross(e2).length_squared()) > limit)) ++out.degenerate_triangles;
     }
 
     out.valid = out.non_finite_vertices == 0 && out.non_finite_normals == 0 &&

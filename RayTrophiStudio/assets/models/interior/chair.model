@@ -1,0 +1,22 @@
+# title: Chair
+# about: Four-legged chair with a slatted, leaning back
+# tags: seat, sandalye
+model chair m
+let w=0.45  #: Width | 0.02..10
+let d=w  #: Depth | w*0.6..w*1.6
+let seat=w  #: Seat height | w*0.4..w*2.5
+let back=w*1.05  #: Height of the back above the seat | w*0.4..w*2.5
+let slats=4  #: Slats in the back | 1..12 int
+let lean=back*0.14  #: Lean of the back | back*0.01..back*0.4
+let t=w*0.09  #: Leg thickness | w*0.04..w*0.16
+let th=t*0.8
+seat = box w,th,d bevel=th*0.25 at=0,seat-th/2,0
+front_leg = box t,seat-th*0.8,t bevel=t*0.08 at=w/2-t*0.7,(seat-th*0.8)/2,d/2-t*0.7 mirror=x
+back_leg = box t,seat-th*0.8,t bevel=t*0.08 at=w/2-t*0.7,(seat-th*0.8)/2,t*0.7-d/2 mirror=x
+rail = box w-2*t,t*0.9,t*0.4 at=0,seat-th*0.8-t*0.45,d/2-t*0.7 mirror=z
+side_rail = box t*0.4,t*0.9,d-2*t at=w/2-t*0.7,seat-th*0.8-t*0.45,0 mirror=x
+post = pipe w/2-t*0.7,seat-th*0.6,t*0.7-d/2 w/2-t*0.7,seat+back,t*0.7-d/2-lean box=t*0.8,t*0.8 mirror=x
+let p=back/(slats+0.4)
+slat = pipe t-w/2,0,0 w/2-t,0,0 box=t*0.35,p*0.6 move=0,seat+p*0.85,t*0.7-d/2-lean*p*0.85/back line=slats,0,p*0.98,-lean*p*0.98/back
+mat seat color=.45,.29,.17 rough=.5
+mat * color=.27,.16,.09 rough=.5

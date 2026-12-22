@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Indian Gooseberry",
+  "botanicalName": "Phyllanthus emblica",
+  "slug": "indian_gooseberry",
+  "family": "citrus/plate",
+  "shape": "citrus",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": true,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.723,
+    "widths": [
+      0.746,
+      0.981,
+      0.939,
+      0.714,
+      0.353
+    ],
+    "arch": 0.139,
+    "forkStart": null,
+    "forkLift": 0.968,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.237,
+    "pairs": 12,
+    "pinnae": 0,
+    "terminal": false,
+    "compound": true,
+    "stagger": 0.48,
+    "slender": 0.369
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#908477",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.39,
+    "barkScale": 1.236,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.378,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9.587,
+    "radius": 0.276,
+    "bend": 0.416,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.261,
+    "spread": 0.477,
+    "lift": 0.697,
+    "twist": 0.562,
+    "branches": 15,
+    "forks": 7,
+    "density": 1.316,
+    "leafSize": 0.265,
+    "droop": 0.456,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:citrus",
+    "maps:species_custom"
+  ],
+  "firstBlocker": "shape:citrus",
+  "clusters": [
+    "leaf_shape:citrus",
+    "maps:species_custom"
+  ],
+  "ready": false
+}

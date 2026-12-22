@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Camel Thorn",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.399,
+    "pairs": 2,
+    "pinnae": 8,
+    "terminal": false,
+    "divided": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      102.36,
+      117.94,
+      42.67,
+      65.8
+    ],
+    "minRgba": [
+      58,
+      70,
+      23,
+      0
+    ],
+    "maxRgba": [
+      185,
+      206,
+      79,
+      255
+    ],
+    "alphaCoverageGe050": 0.25802,
+    "samples": {
+      "topLeft": [
+        72,
+        87,
+        30,
+        0
+      ],
+      "center": [
+        90,
+        105,
+        38,
+        0
+      ],
+      "midRight": [
+        89,
+        104,
+        37,
+        0
+      ],
+      "bottomMid": [
+        136,
+        154,
+        58,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ffba08747b1ff3fbdc5f29a7da2df1340484206b48adfae9fed8065f888c2747",
+  "leafNormalSha256": "5bae1e03064cf7d9bef03f56e76e2d658cdcbd7026c49a3350029cc37d8029b2",
+  "leafOrmSha256": "a19ab3b31da6a931c95e5eb78ff0f09a92cac2ffa4e439b8b2ebc1d7e94ca9f2"
+}

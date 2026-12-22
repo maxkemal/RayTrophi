@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cork Oak",
+  "botanicalName": "Quercus suber",
+  "slug": "cork_oak",
+  "family": "oval/cork",
+  "shape": "oval",
+  "barkType": "cork",
+  "margin": "spiny",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.16,
+      "upper": 1.16,
+      "fork": 0.7,
+      "tip": 0.035
+    },
+    "blade": {
+      "petiole": 0.092
+    },
+    "defaults": {
+      "bark": "#766956",
+      "grooveScale": 0.92,
+      "grooveDepth": 1.4,
+      "lichen": 0.19,
+      "scars": 0.35,
+      "margin": "spiny",
+      "toothDepth": 0.095,
+      "leafCup": 0.18,
+      "leafRoughness": 0.47,
+      "underside": "#c9ccae",
+      "undersideMix": 0.6,
+      "branches": 25,
+      "forks": 9,
+      "spread": 0.67
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.31,
+    "form": "ellipse",
+    "ribs": 7,
+    "teeth": 7,
+    "bend": 0,
+    "petiole": 0.092,
+    "blade": "Cork Oak"
+  },
+  "bark": {
+    "barkType": "cork",
+    "bark": "#766956",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.98,
+    "barkScale": 1.47,
+    "grooveScale": 0.92,
+    "grooveDepth": 1.4,
+    "scars": 0.35,
+    "lichen": 0.19,
+    "weathering": 0.79,
+    "roughness": 0.97
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 8,
+    "radius": 0.51,
+    "bend": 0.92,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.22,
+    "spread": 0.67,
+    "lift": 0.58,
+    "twist": 0.91,
+    "branches": 25,
+    "forks": 9,
+    "density": 1.56,
+    "leafSize": 0.164,
+    "droop": 0.14,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:cork",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "bark:cork",
+  "clusters": [
+    "bark_type:cork",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

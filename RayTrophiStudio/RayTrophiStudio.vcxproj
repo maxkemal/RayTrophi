@@ -598,12 +598,16 @@
     <ClInclude Include="source\include\Api\RtApiWater.h" />
     <ClInclude Include="source\include\Water\WaterCascadeManager.h" />
     <ClInclude Include="source\include\Water\WaterGpuAbi.h" />
-    <ClInclude Include="source\include\Water\WaterPhysicsBridge.h" />
     <ClInclude Include="source\include\Water\WaterQuery.h" />
     <ClInclude Include="source\include\Water\WaterRtSurface.h" />
     <ClInclude Include="source\include\Water\WaterSpectrum.h" />
     <ClInclude Include="source\include\Water\WaterGpuResources.h" />
     <ClInclude Include="source\include\Water\WaterRiverMesh.h" />
+    <ClInclude Include="source\include\Water\WaterRiverCurve.h" />
+    <ClInclude Include="source\include\Water\WaterRiverFlow.h" />
+    <ClInclude Include="source\include\Water\WaterFalls.h" />
+    <ClInclude Include="source\include\Water\WaterRiverFlowBake.h" />
+    <ClInclude Include="source\src\Water\WaterSceneGround.h" />
     <ClInclude Include="source\include\Water\WaterInteractionQueue.h" />
     <ClInclude Include="source\include\Water\WaterShoreBake.h" />
     <ClInclude Include="source\include\Water\WaterShoreField.h" />
@@ -612,6 +616,7 @@
     <ClInclude Include="source\include\Water\WaterUnderwater.h" />
     <ClInclude Include="source\include\Water\WaterVulkanRenderer.h" />
     <ClInclude Include="source\include\Water\WaterWaveSet.h" />
+    <ClInclude Include="source\include\Water\WaterDynamicWaves.h" />
     <ClInclude Include="source\include\Water\WaterWorld.h" />
     <ClInclude Include="source\include\UI\VegetationUI.h" />
     <ClInclude Include="source\include\Vegetation\PttFoliage.h" />
@@ -621,6 +626,21 @@
     <ClInclude Include="source\include\Vegetation\PlantSourceIO.h" />
     <ClInclude Include="source\include\Vegetation\VegetationScatter.h" />
     <ClInclude Include="source\src\Api\RtIpcVegetation.h" />
+    <ClInclude Include="source\include\ModelGen\ModelGen.h" />
+    <ClInclude Include="source\src\ModelGen\ModelGenInternal.h" />
+    <ClInclude Include="source\include\Api\RtApiModelGen.h" />
+    <ClInclude Include="source\include\Api\RtApiModelLibrary.h" />
+    <ClInclude Include="source\include\ModelGen\ModelScene.h" />
+    <ClInclude Include="source\include\UI\ModelLibraryUI.h" />
+    <ClInclude Include="source\src\Api\RtIpcModelGen.h" />
+    <ClInclude Include="source\src\Api\RtPythonModelGen.h" />
+    <ClInclude Include="source\include\MeshEdit\MeshBoolean.h" />
+    <ClInclude Include="source\include\MeshEdit\ClosedSurface.h" />
+    <ClInclude Include="source\include\Api\RtApiMeshBoolean.h" />
+    <ClInclude Include="source\src\Api\RtIpcMeshBoolean.h" />
+    <ClInclude Include="source\src\Api\RtIpcPropertyKeys.h" />
+    <ClInclude Include="source\src\Api\RtPythonPropertyKeys.h" />
+    <ClInclude Include="source\include\UI\MeshBooleanUI.h" />
     <ClInclude Include="source\src\Api\RtIpcWater.h" />
     <ClInclude Include="source\src\Api\RtPythonVegetation.h" />
     <ClInclude Include="source\src\Api\RtPythonWater.h" />
@@ -2452,6 +2472,9 @@
     <ClCompile Include="source\src\Vegetation\FlowerGenerator.cpp" />
     <ClCompile Include="source\src\Vegetation\FernGenerator.cpp" />
     <ClCompile Include="source\src\Vegetation\PlantCatalog.cpp" />
+    <ClCompile Include="source\src\Vegetation\PlantPath.cpp" />
+    <ClCompile Include="source\src\Vegetation\PlantPathRow.cpp" />
+    <ClCompile Include="source\src\Vegetation\PlantPathScene.cpp" />
     <ClCompile Include="source\src\Vegetation\PttGrow.cpp" />
     <ClCompile Include="source\src\Vegetation\PttNoise.cpp" />
     <ClCompile Include="source\src\Vegetation\PttWood.cpp" />
@@ -2460,13 +2483,241 @@
     <ClCompile Include="source\src\Api\RtIpcVegetation.cpp" />
     <ClCompile Include="source\src\Api\RtIpcWater.cpp" />
     <ClCompile Include="source\src\Api\RtPythonVegetation.cpp" />
+    <ClCompile Include="external\manifold\src\boolean3.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\boolean_result.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\constructors.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\csg_tree.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\edge_op.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\execution_impl.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\face_op.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\impl.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\manifold.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\minkowski.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\polygon.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\properties.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\quickhull.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\sdf.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\smoothing.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\sort.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\subdivision.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="external\manifold\src\tree2d.cpp">
+      <ObjectFileName>$(IntDir)Manifold\</ObjectFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <OpenMPSupport>false</OpenMPSupport>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;_USE_MATH_DEFINES;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="source\src\ModelGen\Source.cpp">
+      <ObjectFileName>$(IntDir)ModelGen\</ObjectFileName>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="source\src\ModelGen\Operators.cpp">
+      <ObjectFileName>$(IntDir)ModelGen\</ObjectFileName>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="source\src\ModelGen\Build.cpp">
+      <ObjectFileName>$(IntDir)ModelGen\</ObjectFileName>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="source\src\ModelGen\Preview.cpp">
+      <ObjectFileName>$(IntDir)ModelGen\</ObjectFileName>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiModelGen.cpp" />
+    <ClCompile Include="source\src\Api\RtApiModelLibrary.cpp" />
+    <ClCompile Include="source\src\UI\ModelLibraryUI.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcModelGen.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonModelGen.cpp" />
+    <ClCompile Include="source\src\MeshEdit\MeshBoolean.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;MANIFOLD_PAR=-1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\manifold\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiMeshBoolean.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcMeshBoolean.cpp" />
+    <ClCompile Include="source\src\Api\RtApiPropertyKeys.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcPropertyKeys.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonPropertyKeys.cpp" />
+    <ClCompile Include="source\src\UI\MeshBooleanUI.cpp" />
     <ClCompile Include="source\src\Api\RtPythonWater.cpp" />
     <ClCompile Include="source\src\Water\WaterCascadeManager.cpp" />
-    <ClCompile Include="source\src\Water\WaterPhysicsBridge.cpp" />
     <ClCompile Include="source\src\Water\WaterQuery.cpp" />
     <ClCompile Include="source\src\Water\WaterSpectrum.cpp" />
     <ClCompile Include="source\src\Water\WaterGpuResources.cpp" />
     <ClCompile Include="source\src\Water\WaterRiverMesh.cpp" />
+    <ClCompile Include="source\src\Water\WaterRiverCurve.cpp" />
+    <ClCompile Include="source\src\Water\WaterRiverFlow.cpp" />
+    <ClCompile Include="source\src\Water\WaterFalls.cpp" />
+    <ClCompile Include="source\src\Water\WaterRiverFlowBake.cpp" />
     <ClCompile Include="source\src\Water\WaterInteractionQueue.cpp" />
     <ClCompile Include="source\src\Water\WaterShoreBake.cpp" />
     <ClCompile Include="source\src\Water\WaterShoreField.cpp" />
@@ -2474,6 +2725,8 @@
     <ClCompile Include="source\src\Water\WaterUnderwater.cpp" />
     <ClCompile Include="source\src\Water\WaterVulkanRenderer.cpp" />
     <ClCompile Include="source\src\Water\WaterVulkanWaves.cpp" />
+    <ClCompile Include="source\src\Water\WaterVulkanDynamic.cpp" />
+    <ClCompile Include="source\src\Water\WaterDynamicWaves.cpp" />
     <ClCompile Include="source\src\Water\WaterRtSurface.cpp" />
     <ClCompile Include="source\src\Water\WaterWaveSet.cpp" />
     <ClCompile Include="source\src\Water\WaterWorld.cpp" />
@@ -3857,6 +4110,12 @@
     <Copy SourceFiles="@(RayTrophiPrefabAsset)" Condition="'@(RayTrophiPrefabAsset)' != ''"
           DestinationFolder="$(OutDir)assets\prefabs" SkipUnchangedFiles="true" />
   </Target>
+  <Target Name="CopyModelLibrary" AfterTargets="Build" Condition="Exists('$(ProjectDir)assets\models')">
+    <ItemGroup>
+      <RayTrophiModelAsset Include="$(ProjectDir)assets\models\**\*.model" />
+    </ItemGroup>
+    <Copy SourceFiles="@(RayTrophiModelAsset)" DestinationFiles="@(RayTrophiModelAsset->'$(OutDir)assets\models\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
   <Target Name="CopyTemplatePackages" AfterTargets="Build" Condition="Exists('$(ProjectDir)assets\templates')">
     <ItemGroup>
       <RayTrophiTemplateAsset Include="$(ProjectDir)assets\templates\**\*" />
@@ -4397,6 +4656,7 @@
     <ClInclude Include="source\include\Audio\AudioPcm.h" />
     <ClInclude Include="source\include\Audio\AudioOffline.h" />
     <ClInclude Include="source\include\Audio\AudioCapture.h" />
+    <ClInclude Include="source\include\Audio\AudioWaterVoices.h" />
     <ClInclude Include="source\include\Audio\AudioWorkspaceState.h" />
     <ClInclude Include="source\include\UI\AudioWorkspaceUI.h" />
     <ClInclude Include="source\include\UI\AudioIcon.h" />
@@ -4884,6 +5144,11 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
     
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Scene\AudioWaterVoices.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Physics\Fluid\MatterAudioTelemetry.cpp">

@@ -1,0 +1,13 @@
+# title: Round Table
+# about: Round top on a turned central foot
+# tags: masa, pedestal, cafe
+model round_table m
+let d=0.9  #: Diameter | 0.05..50
+let h=0.74  #: Height | d*0.3..d*2
+let th=d*0.035  #: Top thickness | d*0.01..d*0.08
+let foot=d*0.55  #: Foot diameter | d*0.3..d*0.95
+let c=d*0.08  #: Column thickness | d*0.03..d*0.2
+top = cyl d=d h=th round=th*0.3 at=0,h-th/2,0
+foot = revolve 0,0 foot/2,0 foot/2,th*0.6 ~foot*0.32,th*1.3 c*0.55,h*0.18 c*0.45,h*0.3 ~c*0.7,h*0.42 c*0.45,h*0.55 c*0.5,h*0.8 c*0.9,h-th*0.5 0,h-th*0.5
+mat top color=.45,.29,.17 rough=.5
+mat * color=.27,.16,.09 rough=.5

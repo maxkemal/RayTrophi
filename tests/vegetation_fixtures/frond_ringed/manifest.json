@@ -1,0 +1,2878 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 28 (frond_ringed)",
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "totalSpecies": 25,
+  "readyCount": 0,
+  "portPendingCount": 25,
+  "errorCount": 0,
+  "exportedSpecies": [
+    {
+      "species": "Açaí Palm",
+      "botanicalName": "Euterpe oleracea",
+      "slug": "a_a_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed",
+        "grow:species_custom",
+        "name:non_ascii(U+00E7,U+00ED)"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 4140,
+          "barkVertices": 13082,
+          "barkTriangles": 23144,
+          "leafVertices": 24840,
+          "leafTriangles": 16560,
+          "totalTriangles": 39704,
+          "barkBounds": {
+            "min": [
+              -4.2248711585998535,
+              0,
+              -3.400420904159546
+            ],
+            "max": [
+              4.203403472900391,
+              12.61151123046875,
+              3.295971155166626
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.7339863777160645,
+              3.6018433570861816,
+              -3.8931093215942383
+            ],
+            "max": [
+              4.742810249328613,
+              12.681914329528809,
+              3.6984670162200928
+            ]
+          }
+        },
+        "7": {
+          "leaves": 4140,
+          "barkVertices": 13082,
+          "barkTriangles": 23144,
+          "leafVertices": 24840,
+          "leafTriangles": 16560,
+          "totalTriangles": 39704,
+          "barkBounds": {
+            "min": [
+              -4.294227123260498,
+              0,
+              -3.3749301433563232
+            ],
+            "max": [
+              4.654818058013916,
+              12.656915664672852,
+              3.9251723289489746
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.960886478424072,
+              3.1613194942474365,
+              -3.924875259399414
+            ],
+            "max": [
+              5.044299125671387,
+              12.765342712402344,
+              4.384629249572754
+            ]
+          }
+        },
+        "42": {
+          "leaves": 4140,
+          "barkVertices": 13082,
+          "barkTriangles": 23144,
+          "leafVertices": 24840,
+          "leafTriangles": 16560,
+          "totalTriangles": 39704,
+          "barkBounds": {
+            "min": [
+              -4.811181545257568,
+              0,
+              -3.287203550338745
+            ],
+            "max": [
+              4.328584671020508,
+              12.680004119873047,
+              3.583203077316284
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.366391181945801,
+              3.0193138122558594,
+              -3.8253860473632812
+            ],
+            "max": [
+              4.879161357879639,
+              12.785076141357422,
+              4.023460865020752
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Attalea butyracea",
+      "botanicalName": "Attalea butyracea",
+      "slug": "attalea_butyracea",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 4088,
+          "barkVertices": 10662,
+          "barkTriangles": 19120,
+          "leafVertices": 24528,
+          "leafTriangles": 16352,
+          "totalTriangles": 35472,
+          "barkBounds": {
+            "min": [
+              -6.875951766967773,
+              0,
+              -6.645232200622559
+            ],
+            "max": [
+              6.41532564163208,
+              12.445650100708008,
+              5.699418067932129
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.9232401847839355,
+              2.078389883041382,
+              -6.74351692199707
+            ],
+            "max": [
+              6.519908428192139,
+              12.693281173706055,
+              5.822706699371338
+            ]
+          }
+        },
+        "7": {
+          "leaves": 4088,
+          "barkVertices": 10662,
+          "barkTriangles": 19120,
+          "leafVertices": 24528,
+          "leafTriangles": 16352,
+          "totalTriangles": 35472,
+          "barkBounds": {
+            "min": [
+              -6.602263927459717,
+              0,
+              -6.524871349334717
+            ],
+            "max": [
+              6.04569149017334,
+              12.57420825958252,
+              6.674337387084961
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.660003185272217,
+              2.7343273162841797,
+              -6.58725643157959
+            ],
+            "max": [
+              6.164900302886963,
+              12.752120971679688,
+              6.8391618728637695
+            ]
+          }
+        },
+        "42": {
+          "leaves": 4088,
+          "barkVertices": 10662,
+          "barkTriangles": 19120,
+          "leafVertices": 24528,
+          "leafTriangles": 16352,
+          "totalTriangles": 35472,
+          "barkBounds": {
+            "min": [
+              -6.406952381134033,
+              0,
+              -7.091475963592529
+            ],
+            "max": [
+              6.013828277587891,
+              12.589306831359863,
+              6.295102119445801
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.537513256072998,
+              1.3356704711914062,
+              -7.171220302581787
+            ],
+            "max": [
+              6.176036357879639,
+              12.812420845031738,
+              6.351346492767334
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Bactris major",
+      "botanicalName": "Bactris major",
+      "slug": "bactris_major",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 5586,
+          "barkVertices": 15971,
+          "barkTriangles": 28148,
+          "leafVertices": 33516,
+          "leafTriangles": 22344,
+          "totalTriangles": 50492,
+          "barkBounds": {
+            "min": [
+              -1.8342138528823853,
+              0,
+              -2.2065961360931396
+            ],
+            "max": [
+              2.3184821605682373,
+              4.454381942749023,
+              2.3491556644439697
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -1.9510220289230347,
+              1.7471412420272827,
+              -2.3105077743530273
+            ],
+            "max": [
+              2.3756346702575684,
+              4.523927688598633,
+              2.414316177368164
+            ]
+          }
+        },
+        "7": {
+          "leaves": 5586,
+          "barkVertices": 15971,
+          "barkTriangles": 28148,
+          "leafVertices": 33516,
+          "leafTriangles": 22344,
+          "totalTriangles": 50492,
+          "barkBounds": {
+            "min": [
+              -2.1516592502593994,
+              0,
+              -2.0643720626831055
+            ],
+            "max": [
+              2.266355276107788,
+              4.389424800872803,
+              2.203535556793213
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.2064437866210938,
+              1.7530498504638672,
+              -2.136035203933716
+            ],
+            "max": [
+              2.330944061279297,
+              4.461162567138672,
+              2.2704319953918457
+            ]
+          }
+        },
+        "42": {
+          "leaves": 5586,
+          "barkVertices": 15971,
+          "barkTriangles": 28148,
+          "leafVertices": 33516,
+          "leafTriangles": 22344,
+          "totalTriangles": 50492,
+          "barkBounds": {
+            "min": [
+              -2.4807968139648438,
+              0,
+              -2.502589464187622
+            ],
+            "max": [
+              2.2882888317108154,
+              4.451101779937744,
+              2.034308671951294
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.5507428646087646,
+              1.4400666952133179,
+              -2.5627496242523193
+            ],
+            "max": [
+              2.3597769737243652,
+              4.501464366912842,
+              2.1325173377990723
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Baron’s Palm",
+      "botanicalName": "Chrysalidocarpus baronii",
+      "slug": "baron_s_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed",
+        "name:non_ascii(U+2019)"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 4896,
+          "barkVertices": 15761,
+          "barkTriangles": 27740,
+          "leafVertices": 29376,
+          "leafTriangles": 19584,
+          "totalTriangles": 47324,
+          "barkBounds": {
+            "min": [
+              -2.9284231662750244,
+              0,
+              -3.0309131145477295
+            ],
+            "max": [
+              2.1952927112579346,
+              3.8801331520080566,
+              2.6931228637695312
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.9614315032958984,
+              -0.05644131824374199,
+              -3.0644948482513428
+            ],
+            "max": [
+              2.2733821868896484,
+              3.917863368988037,
+              2.7318413257598877
+            ]
+          }
+        },
+        "7": {
+          "leaves": 4896,
+          "barkVertices": 15761,
+          "barkTriangles": 27740,
+          "leafVertices": 29376,
+          "leafTriangles": 19584,
+          "totalTriangles": 47324,
+          "barkBounds": {
+            "min": [
+              -2.7377264499664307,
+              0,
+              -2.2493181228637695
+            ],
+            "max": [
+              2.447782516479492,
+              3.659714698791504,
+              2.923537254333496
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.779444932937622,
+              -0.14973320066928864,
+              -2.291445016860962
+            ],
+            "max": [
+              2.491863965988159,
+              3.7163188457489014,
+              2.9482412338256836
+            ]
+          }
+        },
+        "42": {
+          "leaves": 4896,
+          "barkVertices": 15761,
+          "barkTriangles": 27740,
+          "leafVertices": 29376,
+          "leafTriangles": 19584,
+          "totalTriangles": 47324,
+          "barkBounds": {
+            "min": [
+              -2.521954298019409,
+              0,
+              -2.7776167392730713
+            ],
+            "max": [
+              2.1074728965759277,
+              3.729252338409424,
+              3.0257620811462402
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.5600221157073975,
+              0.08026780188083649,
+              -2.818892240524292
+            ],
+            "max": [
+              2.141922950744629,
+              3.7799203395843506,
+              3.0698437690734863
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Canary Island Date Palm",
+      "botanicalName": "Phoenix canariensis",
+      "slug": "canary_island_date_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed",
+        "grow:species_custom"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 9288,
+          "barkVertices": 26624,
+          "barkTriangles": 48512,
+          "leafVertices": 55728,
+          "leafTriangles": 37152,
+          "totalTriangles": 85664,
+          "barkBounds": {
+            "min": [
+              -4.727562427520752,
+              0,
+              -4.58733606338501
+            ],
+            "max": [
+              4.740753173828125,
+              10.804944038391113,
+              4.404477596282959
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.895055770874023,
+              2.248234272003174,
+              -4.758307933807373
+            ],
+            "max": [
+              4.9816131591796875,
+              11.04161262512207,
+              4.648453235626221
+            ]
+          }
+        },
+        "7": {
+          "leaves": 9288,
+          "barkVertices": 26624,
+          "barkTriangles": 48512,
+          "leafVertices": 55728,
+          "leafTriangles": 37152,
+          "totalTriangles": 85664,
+          "barkBounds": {
+            "min": [
+              -5.179126262664795,
+              0,
+              -4.640069484710693
+            ],
+            "max": [
+              4.645198345184326,
+              10.901138305664062,
+              4.877591133117676
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.401326656341553,
+              2.396632194519043,
+              -4.7872138023376465
+            ],
+            "max": [
+              4.8205246925354,
+              11.133342742919922,
+              5.011551856994629
+            ]
+          }
+        },
+        "42": {
+          "leaves": 9288,
+          "barkVertices": 26624,
+          "barkTriangles": 48512,
+          "leafVertices": 55728,
+          "leafTriangles": 37152,
+          "totalTriangles": 85664,
+          "barkBounds": {
+            "min": [
+              -4.615105628967285,
+              0,
+              -4.945230007171631
+            ],
+            "max": [
+              4.836864948272705,
+              10.993548393249512,
+              4.297399044036865
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.795107364654541,
+              1.7431635856628418,
+              -5.077428817749023
+            ],
+            "max": [
+              5.03166389465332,
+              11.199297904968262,
+              4.488951206207275
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Ceroxylon vogelianum",
+      "botanicalName": "Ceroxylon vogelianum",
+      "slug": "ceroxylon_vogelianum",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 1386,
+          "barkVertices": 7264,
+          "barkTriangles": 13404,
+          "leafVertices": 8316,
+          "leafTriangles": 5544,
+          "totalTriangles": 18948,
+          "barkBounds": {
+            "min": [
+              -4.594898700714111,
+              0,
+              -5.093509674072266
+            ],
+            "max": [
+              5.467115879058838,
+              19.513137817382812,
+              4.825634479522705
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.007000923156738,
+              11.103489875793457,
+              -5.417746067047119
+            ],
+            "max": [
+              5.657968997955322,
+              19.87682342529297,
+              5.3120503425598145
+            ]
+          }
+        },
+        "7": {
+          "leaves": 1386,
+          "barkVertices": 7264,
+          "barkTriangles": 13404,
+          "leafVertices": 8316,
+          "leafTriangles": 5544,
+          "totalTriangles": 18948,
+          "barkBounds": {
+            "min": [
+              -5.44080114364624,
+              0,
+              -5.374253749847412
+            ],
+            "max": [
+              5.134634494781494,
+              19.043621063232422,
+              5.733057498931885
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.830752849578857,
+              11.278590202331543,
+              -5.698572158813477
+            ],
+            "max": [
+              5.347779273986816,
+              19.38364601135254,
+              6.066220760345459
+            ]
+          }
+        },
+        "42": {
+          "leaves": 1386,
+          "barkVertices": 7264,
+          "barkTriangles": 13404,
+          "leafVertices": 8316,
+          "leafTriangles": 5544,
+          "totalTriangles": 18948,
+          "barkBounds": {
+            "min": [
+              -4.687166690826416,
+              0,
+              -4.444079875946045
+            ],
+            "max": [
+              4.501327991485596,
+              19.652015686035156,
+              5.208338737487793
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.058592319488525,
+              10.118380546569824,
+              -4.886567115783691
+            ],
+            "max": [
+              5.073060989379883,
+              19.959489822387695,
+              5.497954368591309
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Chilean Wine Palm",
+      "botanicalName": "Jubaea chilensis",
+      "slug": "chilean_wine_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed",
+        "grow:species_custom"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 7040,
+          "barkVertices": 22714,
+          "barkTriangles": 41472,
+          "leafVertices": 42240,
+          "leafTriangles": 28160,
+          "totalTriangles": 69632,
+          "barkBounds": {
+            "min": [
+              -5.578564643859863,
+              0,
+              -5.330444812774658
+            ],
+            "max": [
+              5.630985736846924,
+              16.029052734375,
+              5.179959774017334
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.782605171203613,
+              5.797479629516602,
+              -5.40714168548584
+            ],
+            "max": [
+              5.84684944152832,
+              16.28168296813965,
+              5.465793609619141
+            ]
+          }
+        },
+        "7": {
+          "leaves": 7040,
+          "barkVertices": 22714,
+          "barkTriangles": 41472,
+          "leafVertices": 42240,
+          "leafTriangles": 28160,
+          "totalTriangles": 69632,
+          "barkBounds": {
+            "min": [
+              -6.099010467529297,
+              0,
+              -5.670220851898193
+            ],
+            "max": [
+              5.4156694412231445,
+              15.99724006652832,
+              5.7612624168396
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.265011310577393,
+              5.982824802398682,
+              -5.797237396240234
+            ],
+            "max": [
+              5.629441738128662,
+              16.220815658569336,
+              5.934550762176514
+            ]
+          }
+        },
+        "42": {
+          "leaves": 7040,
+          "barkVertices": 22714,
+          "barkTriangles": 41472,
+          "leafVertices": 42240,
+          "leafTriangles": 28160,
+          "totalTriangles": 69632,
+          "barkBounds": {
+            "min": [
+              -5.604830741882324,
+              0,
+              -5.9479804039001465
+            ],
+            "max": [
+              5.748016834259033,
+              16.05922508239746,
+              5.290227890014648
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.742613315582275,
+              5.127106666564941,
+              -6.075087070465088
+            ],
+            "max": [
+              5.975341320037842,
+              16.278757095336914,
+              5.5255045890808105
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Chrysalidocarpus decipiens",
+      "botanicalName": "Chrysalidocarpus decipiens",
+      "slug": "chrysalidocarpus_decipiens",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 2680,
+          "barkVertices": 9190,
+          "barkTriangles": 16656,
+          "leafVertices": 16080,
+          "leafTriangles": 10720,
+          "totalTriangles": 27376,
+          "barkBounds": {
+            "min": [
+              -4.506815433502197,
+              0,
+              -4.033646106719971
+            ],
+            "max": [
+              3.8766374588012695,
+              8.454347610473633,
+              3.8052592277526855
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.568195819854736,
+              2.1772704124450684,
+              -4.126120090484619
+            ],
+            "max": [
+              3.9824862480163574,
+              8.579792022705078,
+              3.913944721221924
+            ]
+          }
+        },
+        "7": {
+          "leaves": 2680,
+          "barkVertices": 9190,
+          "barkTriangles": 16656,
+          "leafVertices": 16080,
+          "leafTriangles": 10720,
+          "totalTriangles": 27376,
+          "barkBounds": {
+            "min": [
+              -4.384836196899414,
+              0,
+              -4.110954284667969
+            ],
+            "max": [
+              3.930453300476074,
+              8.758553504943848,
+              4.273830413818359
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.455775260925293,
+              2.5590927600860596,
+              -4.1944098472595215
+            ],
+            "max": [
+              4.0303568840026855,
+              8.892240524291992,
+              4.34466552734375
+            ]
+          }
+        },
+        "42": {
+          "leaves": 2680,
+          "barkVertices": 9190,
+          "barkTriangles": 16656,
+          "leafVertices": 16080,
+          "leafTriangles": 10720,
+          "totalTriangles": 27376,
+          "barkBounds": {
+            "min": [
+              -3.616345167160034,
+              0,
+              -4.351564407348633
+            ],
+            "max": [
+              3.7948179244995117,
+              8.683958053588867,
+              4.18944787979126
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.7358412742614746,
+              1.644691824913025,
+              -4.455068111419678
+            ],
+            "max": [
+              3.9209964275360107,
+              8.805564880371094,
+              4.228754043579102
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Coconut Palm",
+      "botanicalName": "Cocos nucifera",
+      "slug": "coconut_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed",
+        "grow:species_custom"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 3400,
+          "barkVertices": 9840,
+          "barkTriangles": 17716,
+          "leafVertices": 20400,
+          "leafTriangles": 13600,
+          "totalTriangles": 31316,
+          "barkBounds": {
+            "min": [
+              -3.6942574977874756,
+              0,
+              -5.199735641479492
+            ],
+            "max": [
+              6.719874858856201,
+              13.112621307373047,
+              4.553645610809326
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.684236764907837,
+              4.481250762939453,
+              -5.245564937591553
+            ],
+            "max": [
+              6.795491695404053,
+              13.165878295898438,
+              4.727004528045654
+            ]
+          }
+        },
+        "7": {
+          "leaves": 3400,
+          "barkVertices": 9840,
+          "barkTriangles": 17716,
+          "leafVertices": 20400,
+          "leafTriangles": 13600,
+          "totalTriangles": 31316,
+          "barkBounds": {
+            "min": [
+              -4.01602029800415,
+              0,
+              -5.002406120300293
+            ],
+            "max": [
+              5.744879722595215,
+              13.266664505004883,
+              5.393582820892334
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.9768753051757812,
+              4.864596366882324,
+              -5.051401615142822
+            ],
+            "max": [
+              5.78525972366333,
+              13.391834259033203,
+              5.52120304107666
+            ]
+          }
+        },
+        "42": {
+          "leaves": 3400,
+          "barkVertices": 9840,
+          "barkTriangles": 17716,
+          "leafVertices": 20400,
+          "leafTriangles": 13600,
+          "totalTriangles": 31316,
+          "barkBounds": {
+            "min": [
+              -3.5003626346588135,
+              0,
+              -5.569472789764404
+            ],
+            "max": [
+              6.371854305267334,
+              13.081768989562988,
+              4.788658142089844
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.626495361328125,
+              3.8525683879852295,
+              -5.602925777435303
+            ],
+            "max": [
+              6.464707851409912,
+              13.20190715789795,
+              4.772367000579834
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Date Palm",
+      "botanicalName": "Phoenix dactylifera",
+      "slug": "date_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed",
+        "grow:species_custom"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 7680,
+          "barkVertices": 12870,
+          "barkTriangles": 22816,
+          "leafVertices": 46080,
+          "leafTriangles": 30720,
+          "totalTriangles": 53536,
+          "barkBounds": {
+            "min": [
+              -4.959411144256592,
+              0,
+              -4.923923492431641
+            ],
+            "max": [
+              4.834779739379883,
+              13.884211540222168,
+              4.343876838684082
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.16231632232666,
+              6.335695266723633,
+              -5.121222496032715
+            ],
+            "max": [
+              5.081596851348877,
+              14.176288604736328,
+              4.662060737609863
+            ]
+          }
+        },
+        "7": {
+          "leaves": 7680,
+          "barkVertices": 12870,
+          "barkTriangles": 22816,
+          "leafVertices": 46080,
+          "leafTriangles": 30720,
+          "totalTriangles": 53536,
+          "barkBounds": {
+            "min": [
+              -4.885142803192139,
+              0,
+              -4.747093200683594
+            ],
+            "max": [
+              4.531129837036133,
+              13.684914588928223,
+              5.029770374298096
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.10949182510376,
+              6.915335655212402,
+              -4.945799350738525
+            ],
+            "max": [
+              4.770579814910889,
+              13.985698699951172,
+              5.260706901550293
+            ]
+          }
+        },
+        "42": {
+          "leaves": 7680,
+          "barkVertices": 12870,
+          "barkTriangles": 22816,
+          "leafVertices": 46080,
+          "leafTriangles": 30720,
+          "totalTriangles": 53536,
+          "barkBounds": {
+            "min": [
+              -4.92239236831665,
+              0,
+              -5.218605041503906
+            ],
+            "max": [
+              4.581012725830078,
+              13.586749076843262,
+              4.590599060058594
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.167403697967529,
+              5.946376323699951,
+              -5.434442520141602
+            ],
+            "max": [
+              4.828548908233643,
+              13.869174003601074,
+              4.79262638092041
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Ecuador Ivory Palm",
+      "botanicalName": "Phytelephas aequatorialis",
+      "slug": "ecuador_ivory_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 3634,
+          "barkVertices": 9742,
+          "barkTriangles": 17580,
+          "leafVertices": 21804,
+          "leafTriangles": 14536,
+          "totalTriangles": 32116,
+          "barkBounds": {
+            "min": [
+              -3.8753554821014404,
+              0,
+              -4.051332473754883
+            ],
+            "max": [
+              3.9456725120544434,
+              6.557286262512207,
+              3.8058085441589355
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.9293015003204346,
+              2.3116142749786377,
+              -4.096081733703613
+            ],
+            "max": [
+              3.9951751232147217,
+              6.666719913482666,
+              3.8247032165527344
+            ]
+          }
+        },
+        "7": {
+          "leaves": 3634,
+          "barkVertices": 9742,
+          "barkTriangles": 17580,
+          "leafVertices": 21804,
+          "leafTriangles": 14536,
+          "totalTriangles": 32116,
+          "barkBounds": {
+            "min": [
+              -4.029371738433838,
+              0,
+              -3.8500447273254395
+            ],
+            "max": [
+              3.9928205013275146,
+              6.750464916229248,
+              4.159079074859619
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.0757904052734375,
+              2.854311943054199,
+              -3.912379503250122
+            ],
+            "max": [
+              4.031469821929932,
+              6.827465534210205,
+              4.2126665115356445
+            ]
+          }
+        },
+        "42": {
+          "leaves": 3634,
+          "barkVertices": 9742,
+          "barkTriangles": 17580,
+          "leafVertices": 21804,
+          "leafTriangles": 14536,
+          "totalTriangles": 32116,
+          "barkBounds": {
+            "min": [
+              -3.4256434440612793,
+              0,
+              -3.5094003677368164
+            ],
+            "max": [
+              3.1906676292419434,
+              6.6839141845703125,
+              3.845799684524536
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.508777379989624,
+              2.0338683128356934,
+              -3.5842926502227783
+            ],
+            "max": [
+              3.282414674758911,
+              6.743846893310547,
+              3.895146369934082
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Geonoma undata",
+      "botanicalName": "Geonoma undata",
+      "slug": "geonoma_undata",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 814,
+          "barkVertices": 7534,
+          "barkTriangles": 13884,
+          "leafVertices": 4884,
+          "leafTriangles": 3256,
+          "totalTriangles": 17140,
+          "barkBounds": {
+            "min": [
+              -1.8987587690353394,
+              0,
+              -2.193169355392456
+            ],
+            "max": [
+              2.234273910522461,
+              3.6415328979492188,
+              1.9085779190063477
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -1.9811269044876099,
+              0.771844208240509,
+              -2.220612049102783
+            ],
+            "max": [
+              2.2797529697418213,
+              3.7309887409210205,
+              1.9998456239700317
+            ]
+          }
+        },
+        "7": {
+          "leaves": 814,
+          "barkVertices": 7534,
+          "barkTriangles": 13884,
+          "leafVertices": 4884,
+          "leafTriangles": 3256,
+          "totalTriangles": 17140,
+          "barkBounds": {
+            "min": [
+              -2.125742197036743,
+              0,
+              -2.1728646755218506
+            ],
+            "max": [
+              2.2078194618225098,
+              3.4795775413513184,
+              2.295657157897949
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.1994435787200928,
+              0.9044696092605591,
+              -2.2306742668151855
+            ],
+            "max": [
+              2.2590503692626953,
+              3.5419976711273193,
+              2.362116575241089
+            ]
+          }
+        },
+        "42": {
+          "leaves": 814,
+          "barkVertices": 7534,
+          "barkTriangles": 13884,
+          "leafVertices": 4884,
+          "leafTriangles": 3256,
+          "totalTriangles": 17140,
+          "barkBounds": {
+            "min": [
+              -1.9260106086730957,
+              0,
+              -1.8906192779541016
+            ],
+            "max": [
+              1.7744415998458862,
+              3.6925277709960938,
+              2.064845561981201
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.012488603591919,
+              0.42129844427108765,
+              -1.9566025733947754
+            ],
+            "max": [
+              1.8743022680282593,
+              3.7519736289978027,
+              2.1302897930145264
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Golden Cane Palm",
+      "botanicalName": "Chrysalidocarpus lutescens",
+      "slug": "golden_cane_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 5304,
+          "barkVertices": 15964,
+          "barkTriangles": 28080,
+          "leafVertices": 31824,
+          "leafTriangles": 21216,
+          "totalTriangles": 49296,
+          "barkBounds": {
+            "min": [
+              -2.447334051132202,
+              0,
+              -3.1687886714935303
+            ],
+            "max": [
+              3.4069793224334717,
+              5.406697750091553,
+              3.0327680110931396
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.481757402420044,
+              0.6168115735054016,
+              -3.2067229747772217
+            ],
+            "max": [
+              3.4428369998931885,
+              5.478959560394287,
+              3.078552722930908
+            ]
+          }
+        },
+        "7": {
+          "leaves": 5304,
+          "barkVertices": 15964,
+          "barkTriangles": 28080,
+          "leafVertices": 31824,
+          "leafTriangles": 21216,
+          "totalTriangles": 49296,
+          "barkBounds": {
+            "min": [
+              -3.8660316467285156,
+              0,
+              -3.571810483932495
+            ],
+            "max": [
+              3.323892116546631,
+              5.288179397583008,
+              3.2813143730163574
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.9001994132995605,
+              0.5232682824134827,
+              -3.5868828296661377
+            ],
+            "max": [
+              3.362680435180664,
+              5.331625461578369,
+              3.330078601837158
+            ]
+          }
+        },
+        "42": {
+          "leaves": 5304,
+          "barkVertices": 15964,
+          "barkTriangles": 28080,
+          "leafVertices": 31824,
+          "leafTriangles": 21216,
+          "totalTriangles": 49296,
+          "barkBounds": {
+            "min": [
+              -2.6739282608032227,
+              0,
+              -2.5540730953216553
+            ],
+            "max": [
+              2.4875786304473877,
+              5.269017696380615,
+              2.6034581661224365
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.724665880203247,
+              0.2762720286846161,
+              -2.6868464946746826
+            ],
+            "max": [
+              2.5345048904418945,
+              5.31654691696167,
+              2.7193636894226074
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Heart of Palm",
+      "botanicalName": "Euterpe edulis",
+      "slug": "heart_of_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 1904,
+          "barkVertices": 7816,
+          "barkTriangles": 14328,
+          "leafVertices": 11424,
+          "leafTriangles": 7616,
+          "totalTriangles": 21944,
+          "barkBounds": {
+            "min": [
+              -2.9202334880828857,
+              0,
+              -3.410588026046753
+            ],
+            "max": [
+              3.3433029651641846,
+              12.072802543640137,
+              2.999385356903076
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.0910966396331787,
+              7.360880374908447,
+              -3.4709420204162598
+            ],
+            "max": [
+              3.4417617321014404,
+              12.21363639831543,
+              3.068958044052124
+            ]
+          }
+        },
+        "7": {
+          "leaves": 1904,
+          "barkVertices": 7816,
+          "barkTriangles": 14328,
+          "leafVertices": 11424,
+          "leafTriangles": 7616,
+          "totalTriangles": 21944,
+          "barkBounds": {
+            "min": [
+              -3.189688205718994,
+              0,
+              -3.279101848602295
+            ],
+            "max": [
+              3.428209066390991,
+              12.176468849182129,
+              3.4642114639282227
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.3433921337127686,
+              7.65383768081665,
+              -3.4259865283966064
+            ],
+            "max": [
+              3.5119564533233643,
+              12.311936378479004,
+              3.5860841274261475
+            ]
+          }
+        },
+        "42": {
+          "leaves": 1904,
+          "barkVertices": 7816,
+          "barkTriangles": 14328,
+          "leafVertices": 11424,
+          "leafTriangles": 7616,
+          "totalTriangles": 21944,
+          "barkBounds": {
+            "min": [
+              -2.948110818862915,
+              0,
+              -2.900726556777954
+            ],
+            "max": [
+              2.6289544105529785,
+              12.135403633117676,
+              3.1179134845733643
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.0895180702209473,
+              6.899647235870361,
+              -3.0637779235839844
+            ],
+            "max": [
+              2.8505992889404297,
+              12.269062995910645,
+              3.2562954425811768
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "High Plateau Coconut",
+      "botanicalName": "Beccariophoenix alfredii",
+      "slug": "high_plateau_coconut",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 3124,
+          "barkVertices": 9558,
+          "barkTriangles": 17272,
+          "leafVertices": 18744,
+          "leafTriangles": 12496,
+          "totalTriangles": 29768,
+          "barkBounds": {
+            "min": [
+              -5.7462639808654785,
+              0,
+              -5.342576503753662
+            ],
+            "max": [
+              5.161543369293213,
+              12.067914962768555,
+              4.859236717224121
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.763768196105957,
+              3.3361430168151855,
+              -5.415870666503906
+            ],
+            "max": [
+              5.252506732940674,
+              12.16328239440918,
+              4.942402362823486
+            ]
+          }
+        },
+        "7": {
+          "leaves": 3124,
+          "barkVertices": 9558,
+          "barkTriangles": 17272,
+          "leafVertices": 18744,
+          "leafTriangles": 12496,
+          "totalTriangles": 29768,
+          "barkBounds": {
+            "min": [
+              -5.671359062194824,
+              0,
+              -5.371086120605469
+            ],
+            "max": [
+              4.9700541496276855,
+              12.158050537109375,
+              5.414175510406494
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.6658430099487305,
+              3.780834436416626,
+              -5.423147678375244
+            ],
+            "max": [
+              5.047046661376953,
+              12.220562934875488,
+              5.423004627227783
+            ]
+          }
+        },
+        "42": {
+          "leaves": 3124,
+          "barkVertices": 9558,
+          "barkTriangles": 17272,
+          "leafVertices": 18744,
+          "leafTriangles": 12496,
+          "totalTriangles": 29768,
+          "barkBounds": {
+            "min": [
+              -4.873154640197754,
+              0,
+              -5.755296230316162
+            ],
+            "max": [
+              5.041843891143799,
+              12.078934669494629,
+              5.346014499664307
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.995163917541504,
+              2.5851237773895264,
+              -5.815983772277832
+            ],
+            "max": [
+              5.147789001464844,
+              12.146515846252441,
+              5.369415760040283
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Iriartea deltoidea",
+      "botanicalName": "Iriartea deltoidea",
+      "slug": "iriartea_deltoidea",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed",
+        "grow:species_custom"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 1400,
+          "barkVertices": 9031,
+          "barkTriangles": 16248,
+          "leafVertices": 8400,
+          "leafTriangles": 5600,
+          "totalTriangles": 21848,
+          "barkBounds": {
+            "min": [
+              -5.771957874298096,
+              0,
+              -6.154265403747559
+            ],
+            "max": [
+              6.911772727966309,
+              18.180187225341797,
+              6.062490940093994
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.977398872375488,
+              8.367422103881836,
+              -6.504107475280762
+            ],
+            "max": [
+              7.097621440887451,
+              18.572282791137695,
+              6.287671089172363
+            ]
+          }
+        },
+        "7": {
+          "leaves": 1400,
+          "barkVertices": 9031,
+          "barkTriangles": 16248,
+          "leafVertices": 8400,
+          "leafTriangles": 5600,
+          "totalTriangles": 21848,
+          "barkBounds": {
+            "min": [
+              -5.609554767608643,
+              0,
+              -6.162485599517822
+            ],
+            "max": [
+              5.0551042556762695,
+              17.92486572265625,
+              6.049694061279297
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.038954257965088,
+              8.030241012573242,
+              -6.368319034576416
+            ],
+            "max": [
+              5.455783843994141,
+              18.348913192749023,
+              6.350551605224609
+            ]
+          }
+        },
+        "42": {
+          "leaves": 1400,
+          "barkVertices": 9031,
+          "barkTriangles": 16248,
+          "leafVertices": 8400,
+          "leafTriangles": 5600,
+          "totalTriangles": 21848,
+          "barkBounds": {
+            "min": [
+              -5.538692951202393,
+              0,
+              -5.6795759201049805
+            ],
+            "max": [
+              7.131850242614746,
+              17.66118049621582,
+              5.6285552978515625
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.850953102111816,
+              8.039793968200684,
+              -6.061755657196045
+            ],
+            "max": [
+              7.328761577606201,
+              18.008384704589844,
+              5.861390590667725
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Madagascar Cane Palm",
+      "botanicalName": "Chrysalidocarpus madagascariensis",
+      "slug": "madagascar_cane_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 2912,
+          "barkVertices": 10681,
+          "barkTriangles": 19152,
+          "leafVertices": 17472,
+          "leafTriangles": 11648,
+          "totalTriangles": 30800,
+          "barkBounds": {
+            "min": [
+              -5.026352405548096,
+              0,
+              -3.4850716590881348
+            ],
+            "max": [
+              3.4757890701293945,
+              11.272862434387207,
+              4.358370304107666
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.097618103027344,
+              4.5399699211120605,
+              -3.5965752601623535
+            ],
+            "max": [
+              3.5766305923461914,
+              11.41574764251709,
+              4.472330093383789
+            ]
+          }
+        },
+        "7": {
+          "leaves": 2912,
+          "barkVertices": 10681,
+          "barkTriangles": 19152,
+          "leafVertices": 17472,
+          "leafTriangles": 11648,
+          "totalTriangles": 30800,
+          "barkBounds": {
+            "min": [
+              -4.561325550079346,
+              0,
+              -3.280508041381836
+            ],
+            "max": [
+              3.4779105186462402,
+              11.347004890441895,
+              4.027928829193115
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.610517501831055,
+              3.9897141456604004,
+              -3.3906681537628174
+            ],
+            "max": [
+              3.5550832748413086,
+              11.45250415802002,
+              4.076906681060791
+            ]
+          }
+        },
+        "42": {
+          "leaves": 2912,
+          "barkVertices": 10681,
+          "barkTriangles": 19152,
+          "leafVertices": 17472,
+          "leafTriangles": 11648,
+          "totalTriangles": 30800,
+          "barkBounds": {
+            "min": [
+              -4.465577125549316,
+              0,
+              -3.2878940105438232
+            ],
+            "max": [
+              4.042718410491943,
+              11.425056457519531,
+              4.476730823516846
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.591092109680176,
+              4.033548355102539,
+              -3.3972225189208984
+            ],
+            "max": [
+              4.141313076019287,
+              11.557840347290039,
+              4.5904927253723145
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Madagascar Window Palm",
+      "botanicalName": "Beccariophoenix madagascariensis",
+      "slug": "madagascar_window_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 3500,
+          "barkVertices": 10110,
+          "barkTriangles": 18196,
+          "leafVertices": 21000,
+          "leafTriangles": 14000,
+          "totalTriangles": 32196,
+          "barkBounds": {
+            "min": [
+              -5.276301383972168,
+              0,
+              -5.0601911544799805
+            ],
+            "max": [
+              4.86573600769043,
+              9.907358169555664,
+              4.364840984344482
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.280799388885498,
+              1.7698264122009277,
+              -5.099554061889648
+            ],
+            "max": [
+              4.908263206481934,
+              10.004626274108887,
+              4.406276702880859
+            ]
+          }
+        },
+        "7": {
+          "leaves": 3500,
+          "barkVertices": 10110,
+          "barkTriangles": 18196,
+          "leafVertices": 21000,
+          "leafTriangles": 14000,
+          "totalTriangles": 32196,
+          "barkBounds": {
+            "min": [
+              -5.072328567504883,
+              0,
+              -5.001150608062744
+            ],
+            "max": [
+              4.615579128265381,
+              9.973028182983398,
+              5.011403560638428
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.060519695281982,
+              2.1557867527008057,
+              -5.018934726715088
+            ],
+            "max": [
+              4.635700225830078,
+              10.091231346130371,
+              5.082329273223877
+            ]
+          }
+        },
+        "42": {
+          "leaves": 3500,
+          "barkVertices": 10110,
+          "barkTriangles": 18196,
+          "leafVertices": 21000,
+          "leafTriangles": 14000,
+          "totalTriangles": 32196,
+          "barkBounds": {
+            "min": [
+              -4.785423278808594,
+              0,
+              -5.408096790313721
+            ],
+            "max": [
+              4.621096134185791,
+              9.901728630065918,
+              4.824526309967041
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.855520248413086,
+              1.115330457687378,
+              -5.432131290435791
+            ],
+            "max": [
+              4.691521167755127,
+              9.977688789367676,
+              4.8358588218688965
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Majesty Palm",
+      "botanicalName": "Ravenea rivularis",
+      "slug": "majesty_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 2688,
+          "barkVertices": 9374,
+          "barkTriangles": 16964,
+          "leafVertices": 16128,
+          "leafTriangles": 10752,
+          "totalTriangles": 27716,
+          "barkBounds": {
+            "min": [
+              -5.408811569213867,
+              0,
+              -5.160986423492432
+            ],
+            "max": [
+              5.357034683227539,
+              14.564106941223145,
+              4.911870956420898
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.469413757324219,
+              7.338241100311279,
+              -5.227758407592773
+            ],
+            "max": [
+              5.407294750213623,
+              14.696901321411133,
+              5.023787498474121
+            ]
+          }
+        },
+        "7": {
+          "leaves": 2688,
+          "barkVertices": 9374,
+          "barkTriangles": 16964,
+          "leafVertices": 16128,
+          "leafTriangles": 10752,
+          "totalTriangles": 27716,
+          "barkBounds": {
+            "min": [
+              -5.714437484741211,
+              0,
+              -5.2267889976501465
+            ],
+            "max": [
+              5.15165901184082,
+              14.85693073272705,
+              5.652815341949463
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.762326240539551,
+              7.965152263641357,
+              -5.308187484741211
+            ],
+            "max": [
+              5.199939250946045,
+              14.9873046875,
+              5.719886302947998
+            ]
+          }
+        },
+        "42": {
+          "leaves": 2688,
+          "barkVertices": 9374,
+          "barkTriangles": 16964,
+          "leafVertices": 16128,
+          "leafTriangles": 10752,
+          "totalTriangles": 27716,
+          "barkBounds": {
+            "min": [
+              -4.55055570602417,
+              0,
+              -5.084779739379883
+            ],
+            "max": [
+              4.6505255699157715,
+              14.766822814941406,
+              5.348525524139404
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.65963888168335,
+              6.772552013397217,
+              -5.200663089752197
+            ],
+            "max": [
+              4.810971736907959,
+              14.887428283691406,
+              5.393093585968018
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Oenocarpus bataua",
+      "botanicalName": "Oenocarpus bataua",
+      "slug": "oenocarpus_bataua",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 2048,
+          "barkVertices": 8184,
+          "barkTriangles": 14944,
+          "leafVertices": 12288,
+          "leafTriangles": 8192,
+          "totalTriangles": 23136,
+          "barkBounds": {
+            "min": [
+              -4.848997592926025,
+              0,
+              -5.9323296546936035
+            ],
+            "max": [
+              5.592471599578857,
+              18.07134246826172,
+              5.702517509460449
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.254481315612793,
+              11.558062553405762,
+              -6.213311672210693
+            ],
+            "max": [
+              5.885429382324219,
+              18.345993041992188,
+              5.89039421081543
+            ]
+          }
+        },
+        "7": {
+          "leaves": 2048,
+          "barkVertices": 8184,
+          "barkTriangles": 14944,
+          "leafVertices": 12288,
+          "leafTriangles": 8192,
+          "totalTriangles": 23136,
+          "barkBounds": {
+            "min": [
+              -5.092162609100342,
+              0,
+              -5.277516841888428
+            ],
+            "max": [
+              5.7675557136535645,
+              18.272571563720703,
+              5.654930114746094
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.426029205322266,
+              12.14124870300293,
+              -5.629106044769287
+            ],
+            "max": [
+              6.027449607849121,
+              18.546852111816406,
+              5.979997634887695
+            ]
+          }
+        },
+        "42": {
+          "leaves": 2048,
+          "barkVertices": 8184,
+          "barkTriangles": 14944,
+          "leafVertices": 12288,
+          "leafTriangles": 8192,
+          "totalTriangles": 23136,
+          "barkBounds": {
+            "min": [
+              -4.765940189361572,
+              0,
+              -4.917464733123779
+            ],
+            "max": [
+              4.336191654205322,
+              18.183456420898438,
+              4.9538469314575195
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.186257839202881,
+              11.003742218017578,
+              -5.334192276000977
+            ],
+            "max": [
+              4.740878105163574,
+              18.443744659423828,
+              5.275096416473389
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Peach Palm",
+      "botanicalName": "Bactris gasipaes",
+      "slug": "peach_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 2812,
+          "barkVertices": 8736,
+          "barkTriangles": 15868,
+          "leafVertices": 16872,
+          "leafTriangles": 11248,
+          "totalTriangles": 27116,
+          "barkBounds": {
+            "min": [
+              -4.188504695892334,
+              0,
+              -3.785508155822754
+            ],
+            "max": [
+              3.70741605758667,
+              12.12195110321045,
+              3.5512232780456543
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.24644136428833,
+              5.4649434089660645,
+              -3.9302470684051514
+            ],
+            "max": [
+              3.8627548217773438,
+              12.2472505569458,
+              3.6372787952423096
+            ]
+          }
+        },
+        "7": {
+          "leaves": 2812,
+          "barkVertices": 8736,
+          "barkTriangles": 15868,
+          "leafVertices": 16872,
+          "leafTriangles": 11248,
+          "totalTriangles": 27116,
+          "barkBounds": {
+            "min": [
+              -4.159008979797363,
+              0,
+              -3.8749406337738037
+            ],
+            "max": [
+              3.6326911449432373,
+              12.33893871307373,
+              3.9356019496917725
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.209462642669678,
+              5.706774711608887,
+              -3.973337411880493
+            ],
+            "max": [
+              3.720008134841919,
+              12.474600791931152,
+              3.981215476989746
+            ]
+          }
+        },
+        "42": {
+          "leaves": 2812,
+          "barkVertices": 8736,
+          "barkTriangles": 15868,
+          "leafVertices": 16872,
+          "leafTriangles": 11248,
+          "totalTriangles": 27116,
+          "barkBounds": {
+            "min": [
+              -3.287848711013794,
+              0,
+              -4.085864067077637
+            ],
+            "max": [
+              3.6646077632904053,
+              12.26676082611084,
+              3.9135875701904297
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.477592706680298,
+              4.860520362854004,
+              -4.230064392089844
+            ],
+            "max": [
+              3.8280398845672607,
+              12.414532661437988,
+              3.975973606109619
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Queen Palm",
+      "botanicalName": "Syagrus romanzoffiana",
+      "slug": "queen_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 2888,
+          "barkVertices": 9006,
+          "barkTriangles": 16348,
+          "leafVertices": 17328,
+          "leafTriangles": 11552,
+          "totalTriangles": 27900,
+          "barkBounds": {
+            "min": [
+              -4.662945747375488,
+              0,
+              -4.169271945953369
+            ],
+            "max": [
+              4.022082328796387,
+              11.392171859741211,
+              3.880887269973755
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.718244552612305,
+              4.104772567749023,
+              -4.298707008361816
+            ],
+            "max": [
+              4.142827033996582,
+              11.49068546295166,
+              4.009103775024414
+            ]
+          }
+        },
+        "7": {
+          "leaves": 2888,
+          "barkVertices": 9006,
+          "barkTriangles": 16348,
+          "leafVertices": 17328,
+          "leafTriangles": 11552,
+          "totalTriangles": 27900,
+          "barkBounds": {
+            "min": [
+              -4.503742218017578,
+              0,
+              -4.271876811981201
+            ],
+            "max": [
+              4.059354782104492,
+              11.612211227416992,
+              4.2967143058776855
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.550313949584961,
+              4.327546119689941,
+              -4.356874465942383
+            ],
+            "max": [
+              4.1015143394470215,
+              11.732428550720215,
+              4.318846225738525
+            ]
+          }
+        },
+        "42": {
+          "leaves": 2888,
+          "barkVertices": 9006,
+          "barkTriangles": 16348,
+          "leafVertices": 17328,
+          "leafTriangles": 11552,
+          "totalTriangles": 27900,
+          "barkBounds": {
+            "min": [
+              -3.6696598529815674,
+              0,
+              -4.495315074920654
+            ],
+            "max": [
+              3.9645495414733887,
+              11.531156539916992,
+              4.285516738891602
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.8245279788970947,
+              3.4493353366851807,
+              -4.595162868499756
+            ],
+            "max": [
+              4.137221336364746,
+              11.661831855773926,
+              4.279012680053711
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Quindío Wax Palm",
+      "botanicalName": "Ceroxylon quindiuense",
+      "slug": "quind_o_wax_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed",
+        "grow:species_custom",
+        "name:non_ascii(U+00ED)"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 2754,
+          "barkVertices": 8368,
+          "barkTriangles": 15252,
+          "leafVertices": 16524,
+          "leafTriangles": 11016,
+          "totalTriangles": 26268,
+          "barkBounds": {
+            "min": [
+              -4.178514003753662,
+              0,
+              -3.937314033508301
+            ],
+            "max": [
+              4.067406177520752,
+              29.08464241027832,
+              3.8111824989318848
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.335484981536865,
+              21.657751083374023,
+              -4.116754055023193
+            ],
+            "max": [
+              4.198078155517578,
+              29.060094833374023,
+              4.004785537719727
+            ]
+          }
+        },
+        "7": {
+          "leaves": 2754,
+          "barkVertices": 8368,
+          "barkTriangles": 15252,
+          "leafVertices": 16524,
+          "leafTriangles": 11016,
+          "totalTriangles": 26268,
+          "barkBounds": {
+            "min": [
+              -4.358304977416992,
+              0,
+              -4.105600357055664
+            ],
+            "max": [
+              3.9627723693847656,
+              29.043493270874023,
+              4.363201141357422
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.514963626861572,
+              21.845056533813477,
+              -4.283705234527588
+            ],
+            "max": [
+              4.113041877746582,
+              29.025419235229492,
+              4.5148186683654785
+            ]
+          }
+        },
+        "42": {
+          "leaves": 2754,
+          "barkVertices": 8368,
+          "barkTriangles": 15252,
+          "leafVertices": 16524,
+          "leafTriangles": 11016,
+          "totalTriangles": 26268,
+          "barkBounds": {
+            "min": [
+              -3.6188857555389404,
+              0,
+              -3.5122950077056885
+            ],
+            "max": [
+              3.40198016166687,
+              29.02846908569336,
+              4.1511125564575195
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.799058198928833,
+              20.914104461669922,
+              -3.7406303882598877
+            ],
+            "max": [
+              3.6311070919036865,
+              29.013517379760742,
+              4.317483425140381
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Solitary Açaí Palm",
+      "botanicalName": "Euterpe precatoria",
+      "slug": "solitary_a_a_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed",
+        "name:non_ascii(U+00E7,U+00ED)"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 1716,
+          "barkVertices": 7632,
+          "barkTriangles": 14020,
+          "leafVertices": 10296,
+          "leafTriangles": 6864,
+          "totalTriangles": 20884,
+          "barkBounds": {
+            "min": [
+              -5.548478603363037,
+              0,
+              -5.373523235321045
+            ],
+            "max": [
+              5.494007110595703,
+              15.106392860412598,
+              5.131440162658691
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.745112895965576,
+              7.015102863311768,
+              -5.568760395050049
+            ],
+            "max": [
+              5.660468578338623,
+              15.356048583984375,
+              5.355627536773682
+            ]
+          }
+        },
+        "7": {
+          "leaves": 1716,
+          "barkVertices": 7632,
+          "barkTriangles": 14020,
+          "leafVertices": 10296,
+          "leafTriangles": 6864,
+          "totalTriangles": 20884,
+          "barkBounds": {
+            "min": [
+              -5.823614120483398,
+              0,
+              -5.603734970092773
+            ],
+            "max": [
+              5.442942142486572,
+              15.345422744750977,
+              5.946225643157959
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.0044426918029785,
+              7.387608051300049,
+              -5.764361381530762
+            ],
+            "max": [
+              5.569240570068359,
+              15.56852912902832,
+              6.1400346755981445
+            ]
+          }
+        },
+        "42": {
+          "leaves": 1716,
+          "barkVertices": 7632,
+          "barkTriangles": 14020,
+          "leafVertices": 10296,
+          "leafTriangles": 6864,
+          "totalTriangles": 20884,
+          "barkBounds": {
+            "min": [
+              -4.952066421508789,
+              0,
+              -4.6160712242126465
+            ],
+            "max": [
+              4.603753566741943,
+              15.22486686706543,
+              5.600473880767822
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.166520595550537,
+              6.1157002449035645,
+              -4.8626484870910645
+            ],
+            "max": [
+              4.920119285583496,
+              15.491177558898926,
+              5.75974178314209
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Walking Palm",
+      "botanicalName": "Socratea exorrhiza",
+      "slug": "walking_palm",
+      "family": "frond/ringed",
+      "blockers": [
+        "shape:frond",
+        "bark:ringed",
+        "grow:species_custom"
+      ],
+      "firstBlocker": "shape:frond",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 1144,
+          "barkVertices": 8209,
+          "barkTriangles": 14844,
+          "leafVertices": 6864,
+          "leafTriangles": 4576,
+          "totalTriangles": 19420,
+          "barkBounds": {
+            "min": [
+              -3.410677433013916,
+              0,
+              -2.59271502494812
+            ],
+            "max": [
+              3.6024932861328125,
+              13.90812873840332,
+              3.3228111267089844
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.708411455154419,
+              8.91032600402832,
+              -3.13767409324646
+            ],
+            "max": [
+              3.7567474842071533,
+              14.21898078918457,
+              3.64141583442688
+            ]
+          }
+        },
+        "7": {
+          "leaves": 1144,
+          "barkVertices": 8209,
+          "barkTriangles": 14844,
+          "leafVertices": 6864,
+          "leafTriangles": 4576,
+          "totalTriangles": 19420,
+          "barkBounds": {
+            "min": [
+              -2.600722312927246,
+              0,
+              -3.316467046737671
+            ],
+            "max": [
+              2.918369770050049,
+              13.73637580871582,
+              3.211874008178711
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.104545831680298,
+              8.767875671386719,
+              -3.578291416168213
+            ],
+            "max": [
+              3.3661699295043945,
+              14.028267860412598,
+              3.51918363571167
+            ]
+          }
+        },
+        "42": {
+          "leaves": 1144,
+          "barkVertices": 8209,
+          "barkTriangles": 14844,
+          "leafVertices": 6864,
+          "leafTriangles": 4576,
+          "totalTriangles": 19420,
+          "barkBounds": {
+            "min": [
+              -3.179124116897583,
+              0,
+              -3.332771062850952
+            ],
+            "max": [
+              3.5900843143463135,
+              13.788681030273438,
+              3.311323642730713
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.399226427078247,
+              8.68341064453125,
+              -3.551859140396118
+            ],
+            "max": [
+              3.894009590148926,
+              14.106301307678223,
+              3.540269374847412
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,17 @@
+# title: Pallet
+# about: Shipping pallet of boards on blocks
+# tags: palet, euro
+model pallet m
+let l=1.2  #: Length | 0.05..20
+let w=l*0.667  #: Width | l*0.4..l*1.5
+let boards=5  #: Boards on top | 2..14 int
+let h=l*0.12  #: Height | l*0.06..l*0.25
+let s=min(l,w)
+let t=h*0.15
+let b=s*0.13
+let p=(w-w/boards*0.72)/(boards-1)
+top = box l,t,w/boards*0.72 at=0,h-t/2,w/boards*0.36-w/2 line=boards,0,0,p
+cross = box b,t*1.1,w at=b/2-l/2,h-t*1.45,0 line=3,(l-b)/2,0,0
+block = box b,h-t*2.6,b at=b/2-l/2,h/2-t*0.4,b/2-w/2 line=3,(l-b)/2,0,0,3,0,0,(w-b)/2
+bottom = box l,t,b at=0,t/2,b/2-w/2 line=3,0,0,(w-b)/2
+mat * color=.6,.45,.29 rough=.85

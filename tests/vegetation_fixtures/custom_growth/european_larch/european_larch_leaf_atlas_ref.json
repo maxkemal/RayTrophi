@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "European Larch",
+  "family": "needle/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.37,
+    "pairs": 5,
+    "rise": 0.26,
+    "tuft": 6,
+    "branchlet": {
+      "layout": "larch",
+      "length": 0.59,
+      "size": 0.031,
+      "width": 0.00068,
+      "aspect": 0.92,
+      "forks": 7,
+      "scale": 3.2596685082872927
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      200.02,
+      124,
+      19.34,
+      68.38
+    ],
+    "minRgba": [
+      81,
+      53,
+      9,
+      0
+    ],
+    "maxRgba": [
+      255,
+      245,
+      69,
+      255
+    ],
+    "alphaCoverageGe050": 0.26817,
+    "samples": {
+      "topLeft": [
+        198,
+        117,
+        14,
+        0
+      ],
+      "center": [
+        198,
+        117,
+        14,
+        0
+      ],
+      "midRight": [
+        198,
+        117,
+        14,
+        0
+      ],
+      "bottomMid": [
+        198,
+        117,
+        14,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "1e50fd01184dc76853f9011a4cba1d5e5371bfa67834dae23e6ad90742c7d7c7",
+  "leafNormalSha256": "2aa21ac7a9ffca7fba2914ff634c6b473e0f88f755f41b59cde2efead6b5b489",
+  "leafOrmSha256": "ce0782719aed9249fe5ecdeff741bda686955a9771c39ac6cff31ecba681772e"
+}

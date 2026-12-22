@@ -99,7 +99,8 @@ struct VulkanViewportBackend::RasterFsrInputs {
 
     const char* create(VulkanRT::VulkanDevice& device, const std::string& shaderDir,
                        const VulkanRT::ImageHandle& sourceDepth,
-                       const VulkanRT::ImageHandle& sourceMotion, VkSampler sampler) {
+                       const VulkanRT::ImageHandle& sourceMotion,
+                       const VulkanRT::ImageHandle& waterReactive, VkSampler sampler) {
         const auto code = loadRasterFsrShader(shaderDir);
         if (code.empty()) {
             return "raster_fsr_inputs.spv is unavailable";
@@ -130,11 +131,11 @@ struct VulkanViewportBackend::RasterFsrInputs {
         appliedHeight = height;
 
         const VkDevice vk = device.getDevice();
-        std::array<VkDescriptorSetLayoutBinding, 5> bindings{};
+        std::array<VkDescriptorSetLayoutBinding, 6> bindings{};
         for (uint32_t i = 0; i < bindings.size(); ++i) {
             auto& binding = bindings[i];
             binding.binding = i;
-            binding.descriptorType = i < 2 ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER
+            binding.descriptorType = (i < 2 || i == 5) ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER
                                            : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
             binding.descriptorCount = 1;
             binding.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
@@ -149,7 +150,7 @@ struct VulkanViewportBackend::RasterFsrInputs {
         }
 
         const VkDescriptorPoolSize sizes[] = {
-            {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2},
+            {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 3},
             {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 3},
         };
         VkDescriptorPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
@@ -173,8 +174,9 @@ struct VulkanViewportBackend::RasterFsrInputs {
             {VK_NULL_HANDLE, depth.view, kGeneral},
             {VK_NULL_HANDLE, motion.view, kGeneral},
             {VK_NULL_HANDLE, reactive.view, kGeneral},
+            {sampler, waterReactive.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
         };
-        std::array<VkWriteDescriptorSet, 5> writes{};
+        std::array<VkWriteDescriptorSet, 6> writes{};
         for (uint32_t i = 0; i < writes.size(); ++i) {
             auto& write = writes[i];
             write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -430,6 +432,7 @@ bool VulkanViewportBackend::prepareRasterFsr(const std::string& shaderDir, float
             auto inputs = std::make_shared<RasterFsrInputs>();
             const auto error = inputs->create(*m_device, shaderDir,
                 m_interactiveViewport.depthImage, m_interactiveViewport.objectPreviousClipImage,
+                m_interactiveViewport.waterReactiveImage,
                 m_interactiveViewport.postSampler);
             if (error) {
                 m_rasterFsrInputFailure = error;
@@ -516,9 +519,10 @@ bool VulkanViewportBackend::recordRasterFsr(VkCommandBuffer cmd, bool frameRing,
     const bool cameraHistory =
         m_taaHasPrevViewProj && m_taaPrevDValid && forwardDot >= 0.7 &&
         m_taaPrevProjD[3][3] < 0.5 && m_rasterFsrGeometryGeneration == m_rasterBuiltGeometryGeneration;
-    const bool objectHistory = m_rasterUseGlobalInstBuffer &&
-        (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion());
-    push.historyFlags = (cameraHistory ? 1u : 0u) | (objectHistory ? 2u : 0u);
+    const bool objectHistory = m_waterTemporalWritten || (m_rasterUseGlobalInstBuffer &&
+        (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion()));
+    push.historyFlags = (cameraHistory ? 1u : 0u) | (objectHistory ? 2u : 0u) |
+                        (m_waterTemporalWritten ? 4u : 0u);
     inputs.record(cmd, push, depth, sourceMotion);
 
     rasterImageBarrier(cmd, hdr.image, kColor, kGeneral, kGeneral,

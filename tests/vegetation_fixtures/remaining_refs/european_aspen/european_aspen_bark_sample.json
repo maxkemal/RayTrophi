@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "European Aspen",
+  "family": "round/lenticel",
+  "seed": 1,
+  "barkType": "lenticel",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      140.68,
+      141.92,
+      119.2,
+      255
+    ],
+    "minRgba": [
+      40,
+      38,
+      30,
+      255
+    ],
+    "maxRgba": [
+      239,
+      228,
+      192,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        156,
+        162,
+        141,
+        255
+      ],
+      "center": [
+        145,
+        145,
+        121,
+        255
+      ],
+      "midRight": [
+        126,
+        125,
+        104,
+        255
+      ],
+      "bottomMid": [
+        140,
+        142,
+        120,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      127.99,
+      127.96,
+      249.2,
+      255
+    ],
+    "minRgba": [
+      9,
+      14,
+      167,
+      255
+    ],
+    "maxRgba": [
+      243,
+      245,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        147,
+        146,
+        252,
+        255
+      ],
+      "center": [
+        118,
+        128,
+        255,
+        255
+      ],
+      "midRight": [
+        122,
+        128,
+        255,
+        255
+      ],
+      "bottomMid": [
+        140,
+        189,
+        239,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      242.51,
+      163.14,
+      0,
+      132.17
+    ],
+    "minRgba": [
+      89,
+      102,
+      0,
+      34
+    ],
+    "maxRgba": [
+      255,
+      219,
+      0,
+      217
+    ],
+    "alphaCoverageGe050": 0.78793,
+    "samples": {
+      "topLeft": [
+        252,
+        171,
+        0,
+        137
+      ],
+      "center": [
+        254,
+        173,
+        0,
+        134
+      ],
+      "midRight": [
+        250,
+        160,
+        0,
+        131
+      ],
+      "bottomMid": [
+        245,
+        165,
+        0,
+        141
+      ]
+    }
+  },
+  "barkAlbedoSha256": "25584babed6db41a7f1715b1750cc1626e60a6a3d5378ed1b98e08b7a69b7783",
+  "barkNormalSha256": "542b7c8c9390eee7f9b2b00a178d0fa4b24b52df98c221feb93b9b3cfcb488d9",
+  "barkOrmSha256": "e23e99e73746917b00b28af16cff1964cd54a30297306ecc8da7e01cce29a4a4"
+}

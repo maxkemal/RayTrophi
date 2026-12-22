@@ -1,0 +1,7 @@
+# title: Torus
+# about: Round ring lying flat
+# tags: ring, donut, halka, simit
+model torus m
+let t=0.25  #: Thickness | 0.001..1000
+let d=1  #: Ring diameter at the middle of the thickness | t*1.02..2000
+body = torus d=d t=t move=0,t/2,0

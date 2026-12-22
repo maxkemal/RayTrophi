@@ -1,0 +1,12 @@
+# title: T Profile
+# about: T shaped bar along z, flange on top
+# tags: steel, t beam, t profil
+model t_beam m
+let w=0.1  #: Flange width | 0.001..1000
+let h=0.1  #: Height | 0.001..1000
+let l=1  #: Length | 0.001..1000
+let web=w*0.1  #: Web thickness | w*0.005..w*0.95
+let t=h*0.1  #: Flange thickness | h*0.005..h*0.95
+let a=w/2
+let b=web/2
+body = extrude -b,0 b,0 b,h-t a,h-t a,h -a,h -a,h-t -b,h-t depth=l

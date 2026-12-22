@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "American Holly",
+  "family": "oval/lenticel",
+  "seed": 1,
+  "barkType": "lenticel",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      126.54,
+      114.8,
+      102.71,
+      255
+    ],
+    "minRgba": [
+      36,
+      30,
+      21,
+      255
+    ],
+    "maxRgba": [
+      215,
+      225,
+      188,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        139,
+        130,
+        120,
+        255
+      ],
+      "center": [
+        130,
+        116,
+        104,
+        255
+      ],
+      "midRight": [
+        113,
+        100,
+        89,
+        255
+      ],
+      "bottomMid": [
+        126,
+        113,
+        102,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      127.97,
+      251.36,
+      255
+    ],
+    "minRgba": [
+      15,
+      23,
+      180,
+      255
+    ],
+    "maxRgba": [
+      237,
+      237,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        141,
+        141,
+        254,
+        255
+      ],
+      "center": [
+        121,
+        128,
+        255,
+        255
+      ],
+      "midRight": [
+        124,
+        128,
+        255,
+        255
+      ],
+      "bottomMid": [
+        137,
+        174,
+        246,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      244.08,
+      162.55,
+      0,
+      132.74
+    ],
+    "minRgba": [
+      106,
+      90,
+      0,
+      34
+    ],
+    "maxRgba": [
+      255,
+      219,
+      0,
+      217
+    ],
+    "alphaCoverageGe050": 0.79012,
+    "samples": {
+      "topLeft": [
+        252,
+        171,
+        0,
+        137
+      ],
+      "center": [
+        254,
+        173,
+        0,
+        134
+      ],
+      "midRight": [
+        250,
+        160,
+        0,
+        131
+      ],
+      "bottomMid": [
+        245,
+        165,
+        0,
+        141
+      ]
+    }
+  },
+  "barkAlbedoSha256": "27811c44076a181a1cc16364958f1c58ac10c5b87835fd2040ea5040f794f415",
+  "barkNormalSha256": "51363f54d9994863f514001ee152fe004072e755460094d1b37c8eb1dc89f12e",
+  "barkOrmSha256": "5c06537095905a74ff616d9a96d1dbff603a5fbebceba3cb4bd716eca7b81cd1"
+}

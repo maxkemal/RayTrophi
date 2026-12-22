@@ -1,0 +1,8 @@
+# title: Prism
+# about: Column with a chosen number of flat sides
+# tags: hexagon, octagon, column, prizma, altigen
+model prism m
+let sides=6  #: Sides | 3..64 int
+let d=1  #: Diameter across the corners | 0.001..1000
+let h=1  #: Height | 0.001..1000
+body = cyl d=d h=h sides=sides move=0,h/2,0

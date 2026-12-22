@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Danube Whitebeam",
+  "botanicalName": "Aria danubialis",
+  "slug": "danube_whitebeam",
+  "family": "bloom/plate",
+  "shape": "bloom",
+  "barkType": "plate",
+  "margin": "double",
+  "organ": "native",
+  "arrangement": "alternate",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.63,
+    "widths": [
+      0.885,
+      1,
+      0.899,
+      0.694,
+      0.335
+    ],
+    "arch": 0.191,
+    "forkStart": null,
+    "forkLift": 0.72,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0.262,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.384,
+    "form": "diamond",
+    "ribs": 8,
+    "teeth": 12,
+    "bend": 0.029,
+    "petiole": 0.15,
+    "axillary": "bloom"
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#57514a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.46,
+    "barkScale": 0.624,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.42,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 3.18,
+    "radius": 0.099,
+    "bend": 0.58,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.071,
+    "spread": 0.527,
+    "lift": 0.492,
+    "twist": 0.665,
+    "branches": 16,
+    "forks": 7,
+    "density": 1.59,
+    "leafSize": 0.203,
+    "droop": 0.21,
+    "irregularity": 0.719,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom"
+  ],
+  "ready": false
+}

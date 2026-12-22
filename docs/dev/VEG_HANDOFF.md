@@ -2,6 +2,662 @@
 
 > **Durum:** CANLI — yeni sohbet buradan başlar.
 
+## Güncel devir · 22 Aralık · Yüzey kökü rüzgârı ve peyzaj
+
+Ek kontrol. Studio'da 401 nesne kar dörtgeniyle küpün üstü gölgeler
+kapatıldığında da siyahtı. Ortak malzeme shader'ına eklenen vPlantTint
+kar vertex aşamasında eksikti. snow_patch.vert location 12 artık vec3(1).
+Kaynak ve x64 Release SPV doğrulandı. Kullanıcı Studio'yu yeniden açtıktan
+sonra katı cisimlerin üzerindeki siyah kar sorununun düzeldiğini doğruladı.
+Bulut saatine ve kaliteye dokunulmadı.
+
+Derleme ertelendi. 344 kaynak kaydı, son canlı 337. Landscape altında Follow
+mesh sarmaşık kılavuzu, Privet Hedgerow, Wild Rose Hedgerow ve Mixed Border var.
+PlantPathRow.cpp projeye eklendi. Geometri ve arayüz henüz canlı denenmedi.
+
+Surface Roots gözlemi üzerine FoliageWindBake yakın ve LOD için düz tabanlı
+zemin temasını önce kontrol ediyor. Mevcut vertex sözcüğünde seviye 3 sabit
+kök. Yalnız assetOrigin ile boyu en az 1,2 m olan kaynaklarda geometrik
+çıkarım yapılıyor. Kök etiketi taşınmıyor. CPU rüzgârı ve uzak kart ayrı.
+Altı SPV derlendi, spirv-val ve kaynak/x64 Release hash eşleşmesi geçti.
+MSVC /Zs, IPC tanımları, API include haritası, katalog üretimi ve iki
+revizyonda node scripts/vegetation/check_surface_root_wind.mjs geçti.
+
+Sonraki x64 Release sonrası önce açık Studio'da Surface Roots 1 ve yüksek
+rüzgârla Silver Birch, West Himalayan Spruce ve English Oak yakın/LOD/gölge
+kontrolü yap. Üst dalların hareketini, köklerin zeminde kalmasını ve çim ile
+çalıların etkilenmemesini kontrol et. Sonra scripts/test/test_vegetation_path.py,
+test_vegetation_catalog.py, VEG_PLANT_PATH.md ve önceki bahçe kuyruğu.
+TreeGen test yaması yerelde hazır. Dış gönderim için açık onay gerekli.
+
+## Önceki devir · 22 Aralık · Sarmaşık ve çit
+
+Kaynakta 341 kayıt, son canlı 337. Landscape içinde Climbing Ivy ve Boxwood Hedge
+eklendi. Bitki tarifinde sabit yerel yol saklanır. Spline değişikliğinde tekrar örnekle.
+Panel, rt.vegetation.path ve vegetation.path ortak servise bağlı. Parti 52–54
+çevrimdışı doğrulaması geçti. Metin tabanlı yetenek etiketleri kesin kabul edilmedi.
+Yeni iş 55–57 AJAN_KOORDINASYON §4 içinde. TreeGen katkı kaydı güncel.
+
+MSVC /Zs sekiz birim, katalog, API include haritası, IPC tanım üretimi ve Python
+sözdizimi geçti. Derleme ertelendi. Kullanıcı x64 Release sonrasında Studio açıkken
+önce python -B scripts/test/test_vegetation_path.py ve test_vegetation_catalog.py,
+ardından VEG_PLANT_PATH.md görsel kabulü ve önceki bahçe kontrolleri yapılacak.
+Gerçek duvar ve terrain, keskin virajlar, Undo, RTP ve uzak kart henüz doğrulanmadı.
+
+## Önceki devir · 22 Aralık · Bahçe seçkisi ve teslim denetimi
+
+Derleme ertelendi. Kaynakta 235 ağaç, 14 temel bitki, 90 yaklaşık önayar
+ile 339 kayıt var. Son canlı katalog 337. Ortanca ve biberiye yeni. Kaynak
+kimlikleri 106 ve 107. Yerel parametreler scripts/vegetation/garden_presets.json
+içinde. Eski 88 seçimin listesi ve Antigravity'nin dosyaları korundu.
+
+Bigleaf Hydrangea (Approx) yuvarlak mavi çiçek kümeleri, Rosemary (Approx)
+çiçeksiz dik sürgünler kullanır. tipColor ortancada çiçek, biberiyede genç
+yaprak rengidir. Poppy ve Common Poppy (Approx) dalgalı geniş taç yaprak,
+Daisy ve Oxeye Daisy (Approx) çentikli yaprak ve kabartmalı merkez kullanır.
+Fountain Grass, Chinese Silver Grass, Pink Muhly, Common Reed ve Pampas Grass
+başakları ayrı yükseklik, yay ve genişlik profilleriyle aynı gövdeye bağlı.
+Mevcut seasonDay tonlaması ve tipColor geçerli. Sürüm değişen önayarlar ve
+varlık tarifleri v1'den okunur. Eski sahne nesnesini ayrı kopyada yükselt.
+
+[Antigravity teslimi](VEG_SELECTION.md) 9 ağaç ve 9 bitki için incelendi.
+`node scripts/vegetation/check_garden_delivery.mjs` ile 51/51 geçerli
+tohum ölçümü eşleşti. Lavender adı English Oak'a düştü. English Lavender
+534 ile 1, 7 ve 42 yeniden ölçüldü. 36 mevsim satırında takvim etkin değil.
+Scatter maliyeti yakın modelden kopyalanmış, kart maliyeti sabit varsayım.
+Dokuz ağaç için bu turda yeni katalog kaydı açılmadı.
+
+MSVC /Zs /W4 dört dosyada ve catalog_expansion.py --check geçti.
+Kullanıcı x64 Release derleyip Studio açınca önce alttaki dört ağaç ve
+leylak/lavanta kontrolü, sonra `python -B scripts/test/test_vegetation_garden.py`
+ve tam katalog testi çalıştırılacak. Üç tohum, renk değişimi, tarif tekrarı,
+yakın/scatter maliyeti ve kart yönü otomatik. Yandan, üstten ve rüzgârda
+dal bağlantısı, salkım hacmi, başak titreşimi ve kart geçişi gözle kontrol edilecek.
+
+Sarmaşık yüzey takibi ile hat boyunca bitkisel çit düzenleme açık. Arazi,
+scatter ve yüzey boyama altyapısını kullan. İklimde STUDIO_ATMOSPHERE.md
+içindeki RoadValley karşılaştırmasının ışık ve yerel yağış farkları açık.
+
+## Önceki devir · 22 Aralık · Dört ağaç, leylak ve lavanta
+
+Kullanıcı derlemeyi erteledi. Son canlı sonuçlar aşağıdaki 337 öğelik
+derlemeye ait. Yeni kaynakta sayı değişmedi. Mountain Cabbage Tree'nin
+dokuz kökü yüzey kökü yerine dal kesitleriyle üretiliyor. Polylepis incana,
+pauta ve reticulata alçak çatallı iki yan gövde, eğrilik, gövde kesiti,
+ana dal yükselişi ve çatal başlangıcı kullanıyor. Önceki soyulma düzeltmesi
+aynı derlemede sınanmalı. 30 türün tamamı canlı karşılaştırma bekliyor.
+
+Common Lilac (Approx) karşılıklı yaprak ve konik salkım, Lavender dar
+yaprak ve başak kullanıyor. Mevcut parametreler korunuyor. Leylakta
+leafSize, leafDensity ve tipColor yaprak boyu, yoğunluk ve salkım rengini
+kontrol eder. Lavantada petalsPerHead, headRadius, petalWidth, petalCup,
+petalColor ve centerColor sırasıyla halka yoğunluğu, başak boyutu, çiçek
+genişliği, açısı, çiçek ve uç tomurcuk rengini etkiler. Sadece bu iki
+kayıtta yeni üretici kimliği var. Eski önayar ve varlık tarifleri okunabilir.
+v1 sahne nesnesine v2 geometriyi doğrudan yazma koruması devam ediyor.
+Eski nesneyi koruyup ayrı bir bitki olarak üret. Otomatik yükseltme yok.
+
+MSVC /Zs altı birimde geçti. `node scripts/vegetation/check_selection.mjs`
+12 sabit TreeGen referansını ve kök kesitlerini doğruladı.
+`python -B scripts/vegetation/catalog_expansion.py --check` geçti.
+Kullanıcı x64 Release derleyip Studio'yu açınca harici terminalde sırayla
+
+1. `python -B scripts/test/test_vegetation_selection.py` ile 4 × 3 ağaç,
+   iki çiçekli bitki, renk, tekrar üretim, scatter ve önizleme.
+2. `python -B scripts/test/test_vegetation_catalog.py --peeling`, ardından
+   --blackwood-bark30, --ag48 ve bayraksız tam katalog.
+3. `python -B scripts/test/test_vegetation_approx.py` ile 88 eşleme.
+4. Leylak ve lavantayı tohum 1, 7, 42 ile yandan ve üstten incele.
+   Dal bağlantıları, çiçek rengi, salkım ve başak okunurluğu, uzak kart,
+   rüzgâr ve yakın/uzak siluet tutarlılığını denetle. Eski tariften yeniden
+   üretim ve sahnedeki v1 nesnesini koruma ayrıca sınanmalı.
+
+## Önceki devir · 22 Aralık · 337 öğe canlı test ve seçici katalog
+
+Kullanıcının x64 Release derlemesinde harici IPC ile 337/337 önizleme
+üretildi. Projeye ekleme veya kayıt yapılmadı. 88/88 yaklaşık önayar,
+AG44 102/102, Blackwood ve Lombardy 3/3 geçti. Blackwood dahil Parti 30
+99/183, AG48 12/18. Tam testin üç tohum karşılaştırmasında 232 ağacın
+606/696 koşusu geçti. English Oak, Scots Pine ve Weeping Willow ayrı
+önizleme testinde. Tam test farklar nedeniyle başarısız.
+
+Kaynakta PttWood.cpp soyulan kabuklar için genişletildi. /Zs geçti.
+26 türde 78 koşunun eksik üçgen ve köşe sayılarıyla şerit hesabı tam
+örtüşüyor. Polylepis incana, pauta, reticulata özel gövde ve taç davranışını
+ayrıca incele. Mountain Cabbage Tree üç tohumda 864 üçgen ve 486 köşe eksik.
+Derleme sonrası sırayla `python -B scripts/test/test_vegetation_catalog.py`
+komutuna --peeling, --blackwood-bark30, --ag48 ekle, ardından bayraksız çalıştır.
+Eski seçenek engeli kaldırıldı. --peeling mevcut ikilide paper için geçti,
+scroll, shaggy ve fibrous için sıfır fark üreterek sorunu doğruladı.
+
+### Tür öncelikleri
+
+Türkiye'de yol, kırsal alan, bahçe ve park sahneleri için seçki önerisi.
+Kullanım sıklığı telemetrisi yok. Kalan 471 tür bir aktarım hedefi değil.
+
+1. Kavak aramasında Populus kullan. Lombardy (Populus nigra) sütun biçimli,
+   Balsam Poplar geniş taçlı. Fremont Cottonwood ve Eastern Cottonwood da
+   mevcut. Eksikler White Poplar (maple) ve European Aspen (round).
+2. İlk bahçe paketi Apple Tree, Pear Tree, Sweet Cherry Tree, Peach Tree,
+   Apricot Tree ve Almond Tree. Ortak apple formu, elmaya özel dallanma,
+   meyve bağları ve mevsim geçişleri birlikte doğrulansın. Tibetan Cherry
+   başka bir tür. Mediterranean Olive ayrı bir gövde ve taç işi.
+3. Blue Fescue, Common Reed ve Fountain Grass. Yakında dolgun tutam,
+   başak gereken türlerde başak ve uzakta rüzgârlı siluet aranacak.
+4. Çalıda Common Lilac önizlemesi neredeyse çıplak. Önce yaprak yoğunluğu,
+   çiçek salkımı, ardından Rosemary ve Bigleaf Hydrangea. Çiçekte Lavender
+   başak geometrisi, Common Poppy taç yaprakları ve Daisy öncelikli.
+
+Her seçki için 1/7/42, yakın model, scatter ve uzak kart, dört yönde renk,
+mevsim, rüzgâr ve sahne maliyeti denetlensin. IPC önizlemeleri bu turda
+örnek olarak incelendi. Viewport ve LOD görsel kabulü açık.
+
+## Önceki devir · 22 Aralık · Parti 46–48 ve Avustralya taçları
+
+[Teslim](VEG_AG46_48.md) doğrulayıcısı geçti. Rapordaki 229, teslim anındaki
+kaynak tabanı. Güncel kaynakta 235/706 ağaç, 14 temel bitki, 88 yaklaşık önayar,
+toplam 337 öğe var. 471 ağaç bekliyor. Son canlı sayım 149.
+
+Blackwood için özel sabitler yerine upstream'den üretilen taç profilleri
+kullanılıyor. Dipten çatallanma ve seyrek taç eklendi. Broad-leaved Paperbark,
+Mulga, Narrow-leaved Paperbark, Old Man Banksia, Queensland Kauri ve Swamp
+Paperbark eklendi. Banksia özel yaprak konturunu kullanıyor. Kalan 10
+ready_to_wire adayında adultLength ayrı gumScaffold yolunu açıyor. Bu yolu,
+gumRadius, özel sürgünleri ve gereken gumSkin desenlerini tamamlamadan ekleme.
+
+`node scripts/vegetation/check_bark30.mjs --ag48` sabit JS üreticisinde
+18 reçete/geometri ve 18 kabuk haritasını doğruladı. recipe_table ve
+growth_table --check geçti. Kullanıcı x64 Release derleyip Studio açınca
+aşağıdaki Blackwood testinden sonra `python -B scripts/test/test_vegetation_catalog.py --ag48`
+çalıştır. Ardından AG44, yaklaşık önayarlar ve tam katalog sırasını koru.
+Görsel kontrolde dip çatallarını, Kauri'nin seyrek tacını, Banksia yapraklarını
+ve rüzgâr/LOD geçişlerini incele. Parti 46'nın 964 kaydı tek tohumlu.
+Yeni ölçüm görevleri AJAN_KOORDINASYON §4 içinde.
+
+## Önceki devir · 22 Aralık · Parti 34–45 teslim incelemesi
+
+[Teslim](VEG_AG34_45.md) ile sabit 34 manifestindeki 1.563 ID ve ad eşleşti.
+Kaynakta 229/706 ağaç, 14 temel bitki ve 88 yaklaşık önayar var. Toplam 331.
+477 ağaç bekliyor. Son canlı sayım 149. Planlayıcı 195 ağaca sabit, yeniden
+üretme. Parti 44'teki 41 adaydan 34'ü trees44.json listesinde. Bur Oak,
+Shagbark Hickory, Lancewood, Hungarian Oak, Pyrenean Oak, Japanese Emperor Oak
+ve Chilean Hazelnut özel yaprak özelliklerini bekliyor.
+
+Çevrimdışı kontroller geçti. `python -B scripts/vegetation/catalog_expansion.py --check`
+kimlikleri, referans dosyalarını, renkten bağımsız parametre farklarını ve sınırları
+denetler. recipe_table.mjs ve growth_table.mjs --check geçti.
+`node scripts/vegetation/check_bark30.mjs --ag44` sabit TreeGen sürümünde
+102/102 reçete ve geometri eşleşmesi verdi. Bu koşuda kabuk haritası ölçülmedi.
+MSVC /Zs geçti. Kullanıcı x64 Release derlemesini yapınca açık Studio üzerinde
+harici IPC sırası şöyle.
+
+1. `python -B scripts/test/test_vegetation_catalog.py --blackwood-bark30`
+2. `python -B scripts/test/test_vegetation_catalog.py --ag44`
+3. `python -B scripts/test/test_vegetation_approx.py`
+4. Tam katalog testini bayraksız çalıştır. Dar ve geniş panelde farklı UI
+   ölçeklerinde klavye ve fareyle kart, liste, ad, araç ipucu ve aramayı dene.
+   Blue Fescue, California Poppy, bir çalı ve eğrelti için yakın/uzak siluet,
+   rüzgâr ve renkleri incele. Yaklaşık kayıtları birebir eşleşme sayma.
+
+[Görev sözleşmesindeki](VEG_AG34_45_TASK.md) eksik ölçümler ve yeni işler
+AJAN_KOORDINASYON §4 Parti 46–48 altında. Blackwood ve önceki açıklar aşağıda.
+
+## Önceki devir · 22 Aralık · Blackwood ve Parti 30
+
+Kaynakta 195/706 ağaç, 14 yerel bitki, toplam 209 öğe. 511 ağaç kaldı.
+Son canlı sayım 149. Windows derlemesi kullanıcı tarafından ertelendi.
+Blackwood önceki üç tohumda da başarısızdı. AustralianCrown.h şimdi dense
+taç için beş ana dalı, bağlanma sırasını ve gövde yarıçapını sağlıyor.
+PttGrow ve PttWood dal eğriliğini, açıyı ve kalınlığı uyguluyor.
+Kesilmiş ağaç mevcut yeniden sürgün yolunda kalıyor.
+
+[Parti 30 listesi](../../scripts/vegetation/bark30.json) 60 tür.
+Shaggy 18, fine 9, scroll 8, cork 7, block 5, mottled 4, diamond 3,
+satin 3, lenticel 2, fibrous 1. Block zaten vardı. Gövde kabartması
+yalnız coarse grubunda. 37 aday farklı Avustralya taçlarına bağlı.
+Bur Oak, Japanese Emperor Oak ve Lancewood için özel yaprak biçimleri
+bekliyor. TreeGen'in tür adına göre dışarıdan aldığı tabloları da kontrol et.
+Blackwood desteği diğer Avustralya taçlarını açmıyor.
+
+Yerel referans tekrarı `node scripts/vegetation/check_bark30.mjs` geçti.
+61 × 3 tarif/geometri, ayrıca seed 1 için 61 × 3 kabuk dokusu SHA-256.
+MSVC /Zs, üretici --check kontrolleri, mevsim ve API kontrolleri geçti.
+C++ canlı kabulü açık. Kullanıcı x64 Release derledikten sonra açık Studio
+ile harici terminalde önce şu iki testi çalıştır.
+
+```powershell
+python -B scripts/test/test_vegetation_catalog.py --blackwood-bark30
+python -B scripts/test/test_vegetation_catalog.py
+```
+
+İlk test 183 üretimi, seed 1 için albedo, normal ve ORM'nin dörder
+RGBA örneğini karşılaştırır. Blackwood için önceki ölçümler aşağıda.
+İkinci test tüm katalog ve önceki grupları kapsar. Kabuk dikişleri, dal
+birleşimleri ve eski Blackwood elle düzenlemeleri ayrıca gözle sınanmalı.
+
+## Önceki devir · 22 Aralık · Canlı IPC, katmanlar ve 30 yeni ağaç
+
+Studio 149 benzersiz öğe döndürdü. 135 ağaç ve 14 yerel bitki. Harici
+rt_ipc.py üzerinden save=false ile çalışıldı. Sahne ve taslak değiştirilmedi.
+`python -B scripts/test/test_vegetation_surface_paint.py` geçti. English Oak
+seed 7, 441 noktada 9 kabuk ve 56 yaprak isabeti. Ek IPC denemesinde beş
+karışım modu her iki hedefte farklı JPEG üretti, yüzey isabetleri korundu.
+8 katman ve 512 iz kabul edildi. Fare, Undo, RTP ve GLB kabulü açık.
+
+AG29_ORDER 69/72, AG31_ORDER 18/18. Yalnız bu 30 tür sınandı.
+1, 7 ve 42 için tarif alanları ve yaprak sayıları eşleşti. 29 türde
+üçgen, köşe sayısı ve sınırlar da geçti. Blackwood üç tohumda da farklı.
+
+| Tohum | Studio / referans üçgen | Studio / referans köşe |
+|---|---|---|
+| 1 | 156672 / 156992 | 189504 / 189759 |
+| 7 | 155160 / 155800 | 187391 / 187816 |
+| 42 | 155824 / 156624 | 188542 / 189052 |
+
+Öncelik Blackwood. Sabit 3f0e5cf src/plants/australian-trees.js içinde
+dense ve scaffold (506), grow.js içinde form, boleRadius ve fork yolları
+incelenmeli. Yerel genel taç bu beş ana dalı üretmiyor. Parti taramasında
+yalnız grow.js içinde tür adını aramak ithal edilen tabloları kaçırıyor.
+Üretici değişmedi. Sonraki kabulde üç tohumu yeniden karşılaştır.
+
+## Önceki devir · 22 Aralık · Katmanlı 3B boyama ve Parti 29–33
+
+Kaynakta 135/706 ağaç ve 14 yerel bitki, toplam 149 öğe. Kalan 571 ağaç.
+Canlı son sayım 108. [Teslim raporundaki](VEG_AG29_33.md) beş pakette
+476 farklı ad ve 1/7/42 için 1.428 tarif/özet eşleşmesi ayrıca doğrulandı.
+Parti 29'dan 24 ve Parti 31'den 6 tür kaydedildi. Listeler
+`scripts/test/test_vegetation_catalog.py` içindeki AG29_ORDER ve AG31_ORDER.
+Portföyün tamamı için geometri eşleşmesi henüz onaylanmadı. Parti 29'da
+özel okaliptüs yaprakları, ikincil loblar, uç yaprak dişleri, farklı yaprak
+biçimleri ve taç profili olmayan Mulga bekliyor. Sonraki toplu adaylar
+Parti 30 kabuk aileleri. Özel büyüme ve çiçek gereksinimini atlama.
+
+[Boyama akışı ve API](VEG_EDITOR_PARITY.md) ve [TreeGen kaydı](VEG_TREEGEN_CONTRIBUTIONS.md)
+güncel. Mesh Paint renk katmanları 3B B önizlemesi ve 2B atlas arasında ortak.
+UV tekrar eder. Tek yaprağa özgü projeksiyon, farklı PBR kanalları ve
+ana sahne viewport'unda doğrudan boyama bu kapsamda yok.
+
+Derleme ertelendi. MSVC /Zs, katalog ve büyüme tabloları, kayıt sırası,
+mevsim, API başlıkları ve IPC tanımları geçti. Shader değişmedi.
+Kullanıcı x64 Release Studio derledikten sonra açık oturumda harici terminalde
+`python -B scripts/test/test_vegetation_surface_paint.py`, ardından aşağıdaki
+önceki devirdeki testler. Katalog testi yeni 90 tür/tohum karşılaştırmasını
+da içerir. Görsel kabul için A sabitken B'de kabuk ve yaprak, Shift ile
+döndürme, Esc, Undo, katman sırası, alfa, RTP ve GLB, dar/geniş panel ve
+klavye/fare ile UI ölçeklerini kontrol et.
+
+## Önceki devir · 22 Aralık · Editör ve Parti 23–28
+
+Kaynakta 105/706 ağaç ve 14 yerel bitki var. Toplam 119, eksik 601 ağaç.
+Son canlı sayım 108. Parti 22 ve aşağıdaki sekiz ekleme henüz canlı sınanmadı.
+Chir Pine, Rocky Mountain Bristlecone Pine, Cashew, Durian, Mexican White Oak,
+Ombu, Roble Beech ve Sandpaper Tree eklendi. 133 tür için tarif ve referans
+özetlerinin 399 ad/tohum çifti kontrol edildi. C++ geometri eşleşmesi açık.
+[Koordinasyon §4](AJAN_KOORDINASYON.md) Parti 29–33 görevini Antigravity aldı.
+Önce 35 aday, toplam 476 referans hedefi. Referans teslimi katalog kabulü sayılmaz.
+
+[Editör notları](VEG_EDITOR_PARITY.md) ve [katkı kaydı](VEG_TREEGEN_CONTRIBUTIONS.md)
+güncel. Favoriler, kalıcı görünüm, alt tutamak, yeniden sürgün, Mesh Paint
+fırçasıyla 2B boyama ve A/B süreleri kaynakta. Windows derlemesi ertelendi.
+Recipe.h nedeniyle birden fazla Vegetation birimi yeniden derlenebilir.
+Shader değişmedi. MSVC sözdizimi kontrolü geçti.
+
+Kullanıcının x64 Release derlemesi sonrası Studio açıkken harici terminalde
+sırayla çalıştır. Tercih testi geçici değişiklik yapar ve ayarları geri yükler.
+
+```powershell
+python -B scripts/test/test_vegetation_catalog.py
+python -B scripts/test/test_plant_growth.py
+python -B scripts/test/rt_plant_editor.py --preferences
+python -B scripts/test/test_vegetation_compare.py
+```
+
+Rüzgâr için yalnız geçici, duraklatılmış Material oturumunda
+`python -B scripts/test/rt_plant_season_wind.py --wind`. Dar/geniş panel,
+DPI, klavye ve fare, yeniden başlatma, kesim yüzeyi, boya dikişi ve alfa,
+RTP/GLB ve West Himalayan Spruce ters ışık/LOD görsel kabulü hâlâ açık.
+
+## Önceki devir · 22 Aralık · Katalog ve Parti 22
+
+Kullanıcı Edit Mesh çalışması sırasında derlemeyi erteledi. Kaynakta
+97 ağaç ve 14 yerel bitki var. Son canlı sürümde 108 tür vardı.
+v2.20.0 tabanında 609 ağaç kaldı. Giant Yellow Fig, Wild Fig ve Cariniana
+legalis mevcut destek kökü yoluyla eklendi. scripts/vegetation/export_oval_buttress.mjs
+üç tür için 1/7/42 tohumlarıyla dokuz referans çifti üretti. Her eklemede
+recipe_table.mjs ve growth_table.mjs sırasıyla çalışır. İkisinin de
+--check kontrolü geçti. Şimdi recipe_table ayrıca PlantCatalogData.inl üretir.
+
+Antigravity görevi [ajan panosu §4](AJAN_KOORDINASYON.md#4-fikir--soru--iş-bölümü)
+Parti 22 / compound_wave6. Beş furrowed ve dört plate adayını denetleyecek.
+Katalogdaki tür sayısını sonuç gelmeden artırma. Sonraki derlemede harici
+`python -B scripts/test/test_vegetation_catalog.py` ile 111 kartı, üç yeni
+türün geometri paritesini, Lombardy düzeltmesini ve sorguları doğrula.
+Ardından aşağıdaki tek bitki rüzgâr testine geç. Yeni UI kabulü açık.
+
+## Güncel devir · 22 Aralık · Tek bitkide rüzgâr
+
+Studio ve Player x64 Release derlemesi bekliyor. Son açık sahnede kaydedilmemiş
+English Oak ve eski bağlı kopyası vardı. Otomatik silme veya taşıma yok.
+Eski Studio'da sabit kamerada frames_submitted iki saniye boyunca 3456 kaldı.
+Vulkan yeni rüzgâr pozunda artık önbellekteki kareyi kullanmıyor.
+
+Real-time wind → Enable wind seçili bitkinin kendi geometrisini kullanır.
+GPU wind açıksa 60 saniyelik önizlemeyi başlatır. Play wind tekrar başlatır.
+Follow atmosphere varsayılan olarak kapalı. Yerel yön ve şiddet tanımlanabilir.
+RTP bitki kaydındaki isteğe bağlı wind alanı Player tarafından da okunur.
+GPU culling veya raster GPU rüzgârı yoksa bitki durağan kalır. Rendered/CUDA
+için yeni deformasyon yolu eklenmedi. Bağlı scatter grupları bağımsızdır.
+
+IPC ve Python için vegetation.scene_get sonucundaki source_id başına plant:
+ekle. Bu değeri scatter.get_wind, scatter.set_wind ve hiyerarşik bitkilerde
+scatter.wind_probe (instance=0) çağrılarına group olarak ver. Negatif GPU
+kimlikleri geçicidir. Otomasyonlarda source_id kullan. Artık wind_copy yok.
+
+Kabul için yalnızca boş, geçici, duraklatılmış Material sahnesinde GPU wind
+açıkken harici terminalden `python -B scripts/test/rt_plant_season_wind.py --wind`.
+Meşe, ladin, şimşir ve çimde sabit kamera, Undo/Redo, oluşan nesne sayısı,
+konum ve ayarları denetler. Ayrıca dar/geniş panel, klavye/fare, gölge,
+Stop, zaman çizelgesi, RTP yeniden açma ve Player hareketini canlı doğrula.
+
+## Güncel devir · 22 Aralık · RoadValley ve ladin canlı kabul
+
+Kullanıcı iki x64 Release hedefini derledi. [Atmosfer ölçümleri](STUDIO_ATMOSPHERE.md)
+yağmur, kar ve rüzgâr tepkisinin yakın olduğunu gösterdi. Player görüntüsü daha
+koyu. Pozlama, ton eşleme, sis ve kamera sonrası işlemleri karşılaştır. Studio
+geçici docs/dev/.captures/veg-atm22/RoadValley.rtp üzerinde açık bırakıldı.
+Player test sonunda artık çalışmıyordu. Kapanış nedeni doğrulanmadı.
+
+West Himalayan Spruce, seed 1, tek bağlı kopya, rüzgâr kapalı, 1680×945,
+40° FOV, kamera +Z, hedef yükseklik 14 m, Nishita güneş yüksekliği 15°.
+Otomatik yolda 75/200/500/2600 m sırasıyla 160528/81802/38934/2 üçgen.
+2550 m LOD2 ve 2600 m kart, dönüşte aynı eşik. 410 m sabit zorlamada
+170° ve 350° için ortalama ekran parlaklığı LOD2 → kart sırasıyla
+62,5 → 61,5 ve 42,7 → 54,1. Eski beyaz parlama gözlenmedi.
+
+Gerçek geçiş ölçeğinde görsel kabul açık. Her mesafede önce nesneyi
+ele, ardından LOD2 ve kartı zorla. Merkez kırpmasında BT.709 ağırlıklı
+8 bit arka plan eksi nesne parlaklığı 30'u geçen pikselleri say.
+2600 m / 170° ortak 26 pikselde 80,2 → 78,9, alan 28 → 36 piksel.
+350° ortak 22 pikselde 124,7 → 85,0, alan 22 → 35. 2550 m / 350°
+ortak 18 pikselde 112,2 → 86,3, alan 18 → 32. Sonraki iş uzak mip
+alfa kapsamı, atmosfer ve arka ışık katkısını ayrı ölçmek. Tek bir genel
+parlaklık çarpanı yakın ve uzak sonuçları ters yönde etkiler.
+
+## Güncel devir · 22 Aralık · Ortak atmosfer
+
+Kullanıcı derlemeyi erteledi. Studio ve Player x64 Release derlemesi
+bekleniyor. Önce [ortak atmosfer kabulünü](STUDIO_ATMOSPHERE.md) uygula.
+Aşağıdaki eski manuel yüzey kısıtı kaldırıldı. Studio artık Player'ın
+aynı otomatik birikim ve döngü kodunu, hava panelini ve hazır ayarlarını
+kullanıyor. Yeni Studio IPC komutu `world.atmosphere`. Açık eski sürüm
+salt okuma denemesinde unknown method döndü. Yeni UI, gerçek kare süreleri,
+RTP açılışı ve iki uygulama arasındaki görsel eşitlik henüz doğrulanmadı.
+Sonra ladin, mevsimler ve rüzgâr kabulüne devam et.
+
+## Güncel devir · 22 Aralık · Kart ışığı, mevsim, GPU rüzgârı ve hava
+
+Kullanıcı x64 Release derleyip Studio'yu yeniden açacak. Codex uygulamayı
+başlatmasın. Değişiklikler için canlı kabul henüz yapılmadı. Açık eski sürümde
+West Himalayan Spruce için 410 m'de iki kart üçgeni, rüzgâr açıldığında bir
+bitki, 24 sentetik dal ve 18.622 yaprak adası görüldü. Grup ve test nesneleri
+kaldırıldı. Kamera, dünya, taslak, nesne listesi ve gölgeleme profili eşleşti.
+
+1. Material görünümünde önce aynı kamera ve fiziksel gökyüzünde 170° / 350° /
+   170° azimut dizisini tekrarla. LOD2 ile kartı sabit uzaklıkta zorlayarak
+   silüet, yaprak tonu ve parlaklık farkını karşılaştır. Ardından otomatik
+   2000–2600 m geçişini iki yönde izle. Kartta düz GGX, ortam ve RayFusion
+   yansıma ağırlığı kapalı. Tepe yüksekliğine göre gök ve yayınık ışık
+   değişiyor. Mevcut örnek başına LOD eşiği korunuyor, çift çizim yok.
+   Altı SPV glslc ve spirv-val ile geçti. Kaynak, Release shaders ve
+   shaders_vk11 kopyaları eşleşti. RTX 3060 cull testi geçti.
+2. Harici terminalde `python -B scripts/test/rt_plant_season_wind.py`.
+   Boş, duraklatılmış Material sahnede `--wind` ekle. Scene görünümünde
+   Real-time wind → Enable wind seçili bitkiye doğrudan uygulanır.
+   `wind_play`, `wind_status`, `wind_stop` için group olarak "*" ver.
+   Tüm etkin raster gruplarının saati 60 saniye boyunca önizlenir.
+   `viewport.set_gpu_wind` ve `scatter.set_wind` ortak ayar yollarıdır.
+   Duraklatılmış karede hareketi, duruşu, yeniden oynatmayı, atmosfer yönünü,
+   çim ve ağaç gölgelerini, Undo/Redo ve dar/geniş paneli ayrıca gözle.
+3. Compare → Live preview → Shape → Season → Play year, 1/7/30 günlük
+   adımlar. `seasonDay` 0 kapalı, 1–365 etkin. American Beech birebir
+   takvim, diğer ağaçlar yaklaşık profiller, çimler ılıman iklim eğrisi.
+   Silver Birch kışında sıfır yaprak, ladinde iğne korunumu, yaş ve hacim
+   ayarlarıyla birlikte üretim, klavye, fare, ölçek ve Undo denenmeli.
+4. Studio ve Player atmosferi ortak bulut paketini kullanıyor. Player
+   gerçek zamanla, Studio sahne karesiyle ilerliyor. Studio artık elle
+   verilen yüzey örtüsünde ortak WeatherSurfaceField adımını çalıştırıyor.
+   Player auto_surface ve saat döngüsü Studio'ya taşınmadı. Yağış için
+   ilk katman, kaplama, mm/h, yere ulaşma oranı ve sıcaklığı eşleştir.
+   `python -B scripts/test/rt_studio_weather_surface.py` salt okur.
+   `--exercise` yalnızca boş sahnede ıslaklık ve karı dener, ayarları geri alır.
+   `world.get_weather_effects.surface_field` salt okunur. Aynı RTP'de
+   kamera hareketi, zaman atlama, nesne karı ve yüzey performansı bekliyor.
+
+## Güncel devir · 22 Aralık · Studio canlı IPC sonuçları
+
+West Himalayan Spruce uzak kartı artık çiziliyor. Otomatik geçişte
+2000 m'de LOD2, 2600 m'de kart seçildi. Fiziksel gökyüzünde kamera +Z
+2600 m sabitken yalnız güneş azimutunu 170° → 350° → 170° değiştirince
+siluet belirgin → soluk → belirgin oldu. Renk kabulü açık. Sonraki iş
+[ölçümü](NEXT_BUILD_CHECKS.md) kullanarak kartın speküler ışığını,
+atmosferi ve gölgesini ayırmak. Shader değiştirilmedi.
+
+108 türün önizlemesi çalıştı. Parti 20 30/30, Parti 21 30/33.
+İkinci tam testte de yalnız Lombardy 1/7/42 ayrıştı. PttGrow.cpp içinde
+meşe yerine genel oval erişimi geri getirildi. /Zs geçti. Sonraki kullanıcı
+derlemesinde katalog testini tekrarla. Büyüme, hacim ve geçersiz girdi
+testleri geçti. Silver Birch 35 yaşta 6 × 3 × 3 m sınırlarıyla gerçek
+boy 5,80 m ve genişlik 2,90 m. Taslak, ışıklar, dünya, kamera ve görünüm
+geri doğrulandı. Geçici test nesneleri kaldırıldı. UI ve Player ayrı kabul.
+
+## Güncel devir · 22 Aralık · Parti 20–21, hacim budama ve büyüme
+
+Önce AGENTS.md ve ajan panosunu oku. Kullanıcı Claude'un çalışması nedeniyle
+derlemeyi erteledi. Studio başlatılmadı. Yeni kaynak kataloğu 94 ağaç ve
+14 yerel bitki. v2.20.0'daki 706 ağaçtan 612'si eksik. Son canlı katalog 87.
+Antigravity'nin iki paketinden 21 tür eklendi. Giant Yellow Fig, Wild Fig
+ve Cariniana legalis destek kökleri nedeniyle ayrıldı.
+
+Üretim tablolarını her tür eklemesinde önce recipe_table.mjs, sonra
+growth_table.mjs ile yenile. İki betikte de --check var. 63 referans çifti
+ve tablo sırası doğrulandı. Bu kontrol C++ parite çalışmasının yerini tutmaz.
+Yaş ve hacim alanları kapalıyken eski reçeteler korunur. Yeni arayüz ve
+IPC için [editör raporuna](VEG_EDITOR_PARITY.md) bak. TreeGen takibi güncel.
+
+Yeni x64 Release açılınca [kontrol listesi](NEXT_BUILD_CHECKS.md) ile devam et.
+Önce West Himalayan Spruce gerçek kart görünürlüğü ve ışık yönü. Ardından
+katalog, yaş, hacim, sahne ve Player. Önceki geçici test sahnesi kaldırıldı.
+Mevcut sahneyi kontrol et. Yeni çalışmayı kullanıcının taslağına yazma.
+
+## Güncel devir · Parti 19 canlı kabulü ve uzak kart · 21 Aralık
+
+Studio'da 87 tür ve 21 huş/tohum karşılaştırması geçti. Yedi önizleme,
+Silver Birch değişiklikleri ve ilk görüntünün yeniden üretilmesi doğrulandı.
+Kullanıcının fiziksel gökyüzü korundu. Geçici grup ve iki nesne silindi.
+Kamera ve taslak aynı. Antigravity Parti 20 için 10 tür teslim etti.
+
+Önce yeni x64 Release ile NEXT_BUILD_CHECKS.md başındaki piksel testini
+tekrarla. Vulkan malzeme yenilemesi kart işaretini ve renk bitlerini
+siliyordu. Kaynak düzeltildi, canlı kabul açık. LOD kararmasını kart
+görünür olduktan sonra güneşe karşı ve güneş arkadayken karşılaştır.
+
+## Yeni sohbet için başlangıç · Parti 19 · 21 Aralık gecesi
+
+Silver Birch, Paper Birch, Downy Birch, River Birch, Gray Birch,
+Erman’s Birch ve Heart-leaved Paper Birch önceki sıranın sonuna eklendi.
+73 ağaç ve 14 yerel bitkiyle 87 tür. ProcThreeTree v2.20.0'daki 706
+ağaçtan 633'ü eksik. Parti 19 taraması entegrasyon öncesini gösteriyor.
+Antigravity'ye §4'te Parti 20 için 12 oval/smooth adayı iletildi.
+Bağımsız parite 227/227 geçti. Önceki 204 örneğe 21 huş/tohum çifti
+ve düzenlenmiş Silver ve River Birch reçeteleri eklendi. Komut
+`scripts/vegetation/run_asset_test.ps1 -PineParity -BroadleafParity -OvalParity -CompoundParity -SpruceParity`.
+Studio kataloğu geçti. Player ve sahne kayıt/aç kabulü bekliyor.
+
+## Açık hata · Uzak kart kayboluyor
+
+Önce AGENTS.md, ajan panosu ve NEXT_BUILD_CHECKS.md başındaki ölçümü oku.
+West Himalayan Spruce gerçek Studio Material Preview'da LOD1 ve LOD2'de
+hafif koyulaşıyor. Uzakta iki üçgen sayılıyor ama kart görünmüyor.
+Öncelik kartın gerçekten piksel ürettiğini doğrulamak. Önizleme atlası
+ve cull komutu testleri tek başına yeterli değil. Player doğrulanmadı.
+Kullanıcının White Willow sahnesindeki izinli test bitti. Geçici nesneler
+kaldırıldı, kamera ve taslak geri doğrulandı. Oturum üzerinde yeni bir
+test başlatmadan güncel kullanıcı durumunu kontrol et.
+
+## Parti 16–18 entegre · 21 Aralık 2026
+
+66 ağaç ve 14 yerel bitki, toplam 80. Önceki ağaç sırası korundu.
+Beş ladin ve dokuz bileşik yapraklı ağaç eklendi. Standart compound/plate
+ve compound/furrowed grubunda 23/23 tamamlandı. Antigravity'nin üç
+manifestindeki 42 reçete ve geometri özeti yeniden üretilen referanslarla
+eşleşti. Dört destek kökü profili ve Loxopterygium'un 0.1 sap oranı korunuyor.
+
+ProcThreeTree v2.20.0 (3f0e5cf) ile bağımsız test 204/204 geçti.
+`scripts/vegetation/run_asset_test.ps1 -PineParity -BroadleafParity -OvalParity -CompoundParity -SpruceParity`
+önceki 158 örneği, 42 yeni tür/tohum çiftini ve dört ek düzenlemeyi kapsıyor.
+Güncel upstream incelemesi VEG_TREEGEN_CONTRIBUTIONS.md içinde.
+
+Kullanıcı derledi. Açık Studio'da harici IPC ile test_vegetation_catalog,
+orbit, compare, quality ve branches.check_build geçti. 80 tür doğrulandı.
+14 yeni türün seed 1 önizlemeleri incelendi. West Himalayan Spruce için
+needleBundle=2 görüntüyü değiştirdi, undo ilk JPEG'i birebir geri getirdi.
+İkinci undo ile taslak tekrar English Oak, parametreler boş, iki redo var.
+Sahneye veya kütüphaneye yazılmadı. 17 türde 816 kartın hiçbiri boş değildi.
+
+Studio Untitled Project durumundaydı. Masaüstü erişimi Windows hata 3
+verdi. Studio'yu kendin açma. Ana sahnede NEXT_BUILD_CHECKS.md içindeki
+panel, yakın kabuk, nokta düzenleme, rüzgâr, ara LOD, uzak kart ve Player
+görsel kontrollerini sürdür. Önce AGENTS.md ve ajan panosunu oku.
+
+## Önceki devir · 21 Aralık 2026 akşamı
+
+GLB ve Vulkan performans çalışmasından Vegetation Studio'ya dönüyoruz.
+Önce AGENTS.md, AJAN_KOORDINASYON.md §1–4, VEGETATION_STUDIO_ROADMAP.md,
+NEXT_BUILD_CHECKS.md ve VEG_TREEGEN_CONTRIBUTIONS.md oku. Eski başlıklar
+tarihçedir. Antigravity referans ve içerik, Codex çekirdek, katalog, UI,
+Python/IPC, test ve entegrasyon işlerini yürütüyor.
+
+**Mevcut durum** · 52 ağaç ve 14 yerel bitki, toplam 66. Son entegre paket
+Parti 15. Önceki çevrimdışı parite kaydı 158/158. Bugün recipe_table.mjs
+--check 97 alan ve 52 tür doğruladı. Studio yeniden açılınca harici terminalde
+`python -B scripts/test/test_vegetation_catalog.py` tam geçti (VEGETATION
+CATALOG IPC PASSED). Sonraki türler eklenince yeniden çalıştır. save=False,
+proje değişmez. Windows C++ derlemesini kullanıcı yapar. Kullanıcı o turda
+istemeden Studio başlatma. Bu devir için yeni derleme gerekmiyor.
+
+**Son teslimler** · tests/vegetation_fixtures altında üç manifest, 14 ayrı
+profil ve atlas referansı ile 42 reçete/özet çifti kontrol edildi. Tür, seed,
+üretici, yaprak ve iki geometri bölümünün köşe ve üçgen sayıları tutarlı.
+Bu kontrol C++ paritesi sağlamaz. Henüz bu 14 türü katalogda açık sayma.
+
+1. Parti 16 · spruce_wave2 · West Himalayan, Red, Engelmann, Serbian ve
+   Oriental Spruce. VEG_SPRUCE_WAVE2_BATCH.md içindeki iğne uzunluğu,
+   kalınlığı, yassılık ve türe özel kabuk önceliğini denetle.
+2. Parti 17 · compound_wave4 · Myracrodruon urundeuva, Tonka Bean Tree,
+   African Mahogany, Bigleaf Mahogany, Andean Cedar ve Longan.
+3. Parti 18 · compound_wave5 · Spanish Cedar, South American Cedar ve
+   Loxopterygium huasango. Son iki paket için VEG_COMPOUND_WAVE4_BATCH.md
+   ve VEG_COMPOUND_WAVE5_BATCH.md oku. Dört destek köklü türün buttress
+   alanını koru. Bole ve özel yaprakçık alanlarını üreticide denetle.
+
+**Sıradaki uygulama** · İlk olarak Parti 16, ardından 17–18 için ortak
+profil üreticilerini ve testleri genişlet. Mevcut tür sırasını koru. 1/7/42
+tohumlarında reçete, geometri, sınırlar, yaprak, doku ve alfa eşiklerini
+ProcThreeTree v2.20.0 ile karşılaştır. Eski örnekleri de çalıştır.
+Pariteyi geçen türleri sırayla aç. Tümü geçerse 66 ağaç + 14 yerel bitki
+olacak. Antigravity Parti 18'i bitirdi. Yeni görev vermeden panoyu oku.
+
+**Diğer açık işler** · Ana sahneyi kullan. VEG7b kayıt/aç kullanıcı kabulü
+geçti. Edit artık en çok 9 nokta gösteriyor ve Show all control points var.
+Yakın kabuk seçimi, nokta düzenleme, katalog, rüzgâr, ara LOD renkleri,
+uzak kart ve Player görsel kabulünü NEXT_BUILD_CHECKS ile sürdür.
+TreeGen katkı adaylarını her aşamada güncelle. Yayın için açık onay al.
+
+## Parti 15 · Bileşik yapraklar · 21 Aralık
+
+Honey Locust, Magonia pubescens, Crabwood, Tamarind, Schinopsis brasiliensis
+ve Mockernut Hickory önceki sırayı koruyarak kataloğa eklendi. 52 ağaç,
+14 diğer bitki. Crabwood profilindeki buttress alanı gövdenin alt %29'unda
+destek köklerini etkinleştiriyor. Altı türün 1, 7 ve 42 tohumlarında reçete,
+geometri, sınır ve doku karşılaştırmaları geçti.
+
+`scripts/vegetation/run_asset_test.ps1 -PineParity -BroadleafParity -OvalParity -CompoundParity -SpruceParity`
+158/158 geçti. Önceki 138 örneğe 18 tür/tohum ve 2 düzenlenmiş reçete eklendi.
+Studio ve Player derlenmedi. Canlı kabul NEXT_BUILD_CHECKS içinde bekliyor.
+Parti 16 beş ladinin referanslarını teslim etti. Parti 17 panoya yazıldı.
+
+## Ladinler · 21 Aralık
+
+Sitka Spruce ve White Spruce ortak katalogda. Toplam 46 ağaç, 14 diğer
+bitki. Sitka katmanları seed + 2639 akışından, White katmanları mevcut
+15 katlı taç profilinden üretilir. PttSpruce.h iğne atlasını oluşturur.
+Kabuk için tür deseninin önceliği VEG_SPRUCE_PORT.md içinde düzeltildi.
+
+`scripts/vegetation/run_asset_test.ps1 -PineParity -BroadleafParity -OvalParity -CompoundParity -SpruceParity`
+138/138 geçti. Önceki 130 örneğe iki ladin × üç tohum ve iki düzenlenmiş
+reçete eklendi. Studio ve Player derlenmedi. NEXT_BUILD_CHECKS içinde
+canlı kabul bekliyor. Parti 15'te altı bileşik yapraklı aday teslim edildi.
+Parti 16 ek ladin referansları için panoya yazıldı.
+
+## Bileşik yapraklar · 21 Aralık
+
+Carob, Neem, African Blackwood, Chinese Pistache, Mopane, Sweet Thorn,
+Indian Rosewood ve Wild Plum ortak kataloğa eklendi. 44 ağaç ve 14 diğer
+bitki var. Standart ve bileşik yaprakçık örneklemesi PttCompound.h içinde.
+Mevcut Leaves, Python ve IPC şemasında leafPairs, terminalLeaf ve pinnae
+kullanılır. needleRise yalnızca yükselişi kullanan profillerde açık.
+
+`scripts/vegetation/run_asset_test.ps1 -PineParity -BroadleafParity -OvalParity -CompoundParity`
+130/130 geçti. Önceki 102 örnek, 8 × 3 yeni referans ve 4 düzenlenmiş
+reçete karşılaştırıldı. Studio ve Player derlenmedi. Canlı kontroller
+NEXT_BUILD_CHECKS içinde. Parti 14 ladin raporu teslim edildi, Parti 15
+için ek bileşik yaprak adayları panoya yazıldı.
+
+## Ara LOD ve 18 yeni ağaç · 21 Aralık
+
+Katalog 36 ağaç ve 14 diğer bitki içeriyor. Yeni ağaçlar Gray Pine,
+Two-needle Pinyon, American Basswood, Siberian Elm, Chestnut Oak, Kermes Oak,
+Portuguese Oak, Southern Live Oak, Japanese Beech, American Beech, Sawtooth Oak,
+Fiddle-leaf Fig, Balsam Poplar, Wych Elm, English Holly, Red Alder,
+American Hornbeam ve Sacred Fig. ProcThreeTree v2.20.0 paritesi
+`scripts/vegetation/run_asset_test.ps1 -PineParity -BroadleafParity -OvalParity`
+ile 102/102 geçti (3 kontrol, 33 tür × 3 tohum). Genel forkStart yedeği
+0.17. American Beech ve Sacred Fig oluklu doku kullanıyor. Bu dalgadaki
+pürüzsüz kabuklarda gövde geometrisine kabartma uygulanmıyor.
+
+Scatter LOD1/2, kaynak düz ağdaki Cd renklerini LOD0 ile aynı biçimde taşıyor.
+English Oak yapraklarında 0.55 ve 0.22 oranlarında 125958 ve 50442 köşe,
+renk değişiminde önbellek yenileme, tekrar okuma ve QEM testi geçti.
+Studio ve Player canlı kabulü NEXT_BUILD_CHECKS'te bekliyor.
+Antigravity Parti 13 bileşik yaprak referanslarını teslim etti. Bu dört
+aday henüz katalogda yok. Parti 14 ladin incelemesi panoya yazıldı.
+
+## Geniş yapraklar ve Material Variation · 21 Aralık
+
+Black Oak, Mongolian Oak, Southern Red Oak, Turkey Oak, Humboldt Willow,
+Sweet Chestnut, White Willow ve Pin Oak ortak katalogda. 18 ağaç, 14 diğer
+bitki. Yeni söğütlerin dallanması yayvan. Pin Oak 11 katmanlı sivri taç
+kullanıyor. Sweet Chestnut için woodlandCrowns ile broadleaves.crown birlikte
+uygulanmalı. Bağımsız scripts/vegetation/run_asset_test.ps1 -PineParity
+-BroadleafParity 48/48 geçti. Üç kontrol ağacı, yedi çam ve sekiz geniş
+yapraklıyı kapsıyor. Sonraki aileler için oval ve bileşik yaprak pilotları
+referans verisi olarak bekliyor. Katalog kabulü için yine üç seed gerekli.
+
+Variation aynı ağacın yapraklarını Leaf ve Tips arasında renklendiriyor.
+English Oak seed 1 değerinde 0 ve 1 karşılaştırması aynı geometri ve albedo
+ile 228.786 köşenin 228.754'ünde farklı paketlenmiş renk üretti. Object Info
+Random ayrı bir nesne girdisi. Base Color yazan graph çıkışı önceliklidir.
+Vulkan Material kaynak mesh yolunda PlantVertexTint.h, bağlı ve Cd içeren
+bitkilerin GPU ID akışına 4/5/4 bit köşe çarpanını ekler. CPU ID korunur.
+Kartın atlası rengi zaten içerir. Sadeleştirilmiş ara mesh LOD renk aktarımı
+bu değişikliğin kapsamı dışında. 14 SPV doğrulandı ve 22 kopya eşleşti.
+
+Son x64 Release sonrası scripts/test/test_vegetation_catalog.py çalıştır.
+Material görünümünde Leaf ve Tips renklerini ayır, Variation 0/1 karşılaştır.
+Önizleme, Apply, undo, RTP açılışı, yakın scatter, ara LOD ve kart arasındaki
+renk farklarını kontrol et. Shadow/depth ve kullanıcı graph'ı da görsel kabul
+bekliyor. Android için SPV doğrulaması var, cihaz testi yapılmadı.
+
 ## Player ve uzak kartlar · 21 Aralık
 
 English Oak, treegen.rtp'nin tek örnekli düz arazi kopyası, 1920×1080 Player.
@@ -13,12 +669,14 @@ Sekiz ana ve sekiz ara açı Auto ile denendi. 52.042 üçgenlik LOD'dan iki
 azalıyor ve ara açıda desen seçiliyor. Yakın LOD eşiğini genişletme.
 Vulkan 1.2 ve 1.1 SPV doğrulandı ve dağıtıldı. Android cihaz testi yapılmadı.
 
-Parti 11 çamları yalnız RT_VEG_CANDIDATES altında. recipe_table.mjs --check
-on profili kapsıyor. Aleppo 7/42 tamamlandı. Yedi çam × üç seed için yerel
-v2.20.0 tekrarında reçete, yaprak sayısı ve geometri özetleri eşleşti.
-Windows test aşamasında scripts/vegetation/run_asset_test.ps1 -Candidates -Refresh
-ile üç kontrol ağacı ve 21 adayı karşılaştır. Eski Aleppo sınır sapması dahil
-C++ karşılaştırması geçmeden adayları ürün kataloğuna açma.
+Parti 11 · Aleppo, Chinese, Slash, Japanese Red, Japanese White, Limber ve
+Virginia Pine ortak katalogda. İlk üç ağacın sırası korundu. Bağımsız C++
+testinde ilk tur 21/24 geçti. Aleppo kabuk çatlakları için tür profili
+uygulandıktan sonra 24/24 geçti. Katalog açıldıktan sonra aday bayrağı
+olmadan scripts/vegetation/run_asset_test.ps1 -PineParity tekrar 24/24 geçti.
+Yedi çam için seed 1, 7, 42 ve üç kontrol ağacı için seed 1 kullanıldı.
+recipe_table.mjs --check 97 alan ve 10 türü doğruladı. Sonraki x64 Release
+Studio'da python -B scripts/test/test_vegetation_catalog.py çalıştır.
 
 treegen.rtp açılışında ilk raster karesinden önce hidrolik erozyon sırasında
 Vulkan write_invalid 0 görüldü. 566 eski çit bekleme etiketi. Hatalı GPU
@@ -43,7 +701,7 @@ Kök sabitliğinin görsel kontrolü açık. Studio boş projeye döndü.
 test_vegetation_catalog.py ve test_vegetation_quality.py geçti. Üç etkin
 ağaç × seed 1, 7, 42 için vegetation.build(save=False) ile fixture.mjs
 üçgen, köşe, yaprak ve dal sayılarında eşleşti. Altı sınır koordinatının
-en büyük mutlak farkı 0. Yedi aday isteği species: not available döndürdü.
+en büyük mutlak farkı 0. Bu canlı test Parti 11 katalog açılımından önceydi.
 
 Solid/Matcap uzak yönlü kart yerine mevcut mesh seviyesine döner.
 raster_cull ve raster_cull_regions Vulkan 1.2 ve 1.1 çıktılarının altı

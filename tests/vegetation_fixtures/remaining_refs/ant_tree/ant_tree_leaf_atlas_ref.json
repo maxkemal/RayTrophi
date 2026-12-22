@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ant Tree",
+  "family": "raceme/shaggy",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.271,
+    "form": "oblong",
+    "ribs": 20,
+    "teeth": 0,
+    "bend": 0.112,
+    "acuminate": 0.214
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      149.07,
+      75.29,
+      62.13,
+      124.78
+    ],
+    "minRgba": [
+      74,
+      35,
+      32,
+      0
+    ],
+    "maxRgba": [
+      252,
+      141,
+      103,
+      255
+    ],
+    "alphaCoverageGe050": 0.48934,
+    "samples": {
+      "topLeft": [
+        88,
+        95,
+        38,
+        0
+      ],
+      "center": [
+        184,
+        41,
+        75,
+        0
+      ],
+      "midRight": [
+        187,
+        42,
+        76,
+        0
+      ],
+      "bottomMid": [
+        221,
+        48,
+        90,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "82b1f343d75d1b74493ce05225e651e48b939b2609f8664d775a12746485ab83",
+  "leafNormalSha256": "4d38fa2f493912e7b212bd7a5f79f0d6beb96fd726d80a28ab4e65212abf34af",
+  "leafOrmSha256": "afdd61f9ee195d27a31aeffff386df191b958d2f7fe604cd10a6c24b1fa58e5a"
+}

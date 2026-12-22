@@ -1,0 +1,26 @@
+# title: Door Leaf
+# about: Panel door without a frame; the hinge edge is at x = 0, so turning the object opens it
+# tags: kapi, kanat, entrance
+model door_leaf m
+let lw=0.84  #: Width | 0.05..50
+let lh=2.04  #: Height | lw*0.6..lw*8
+let t=0.045  #: Thickness | lw*0.01..lw*0.12
+let rows=3  #: Panels on top of each other | 1..8 int
+let cols=2  #: Panels side by side | 1..4 int
+let side=1  #: Handle: 1 far from the hinge, 2 near it | 1..2 int
+let lap=0
+let gap=min(lw*0.12,lh*0.12)
+let pw=(lw-gap)/cols-gap*0.8
+let ph=(lh-gap)/rows-gap*0.8
+let m=min(pw,ph)*0.12
+let hx=lw/2+(3-2*side)*(lw/2-gap*0.45)
+let hy=min(lh*0.5,1.05)
+let u=min(gap,lh*0.05)
+leaf = box lw+lap,lh+lap/2,t at=lw/2,(lh+lap/2)/2,0
+- box pw,ph,t*0.5 at=-(cols-1)/2*(pw+gap*0.8),gap+ph/2-(lh+lap/2)/2,t/2 line=cols,pw+gap*0.8,0,0,rows,0,ph+gap*0.8,0 mirror=z
+panel = box pw-2*m,ph-2*m,t*0.8 bevel=min(m*0.6,t*0.14) at=lw/2-(cols-1)/2*(pw+gap*0.8),gap+ph/2,0 line=cols,pw+gap*0.8,0,0,rows,0,ph+gap*0.8,0
+plate = box u*0.5,u*2.4,t+u*0.12 at=hx,hy,0
+neck = cyl d=u*0.22 h=t+u*1.1 axis=z at=hx,hy,0
+handle = pipe hx,hy,t/2+u*0.5 hx-(3-2*side)*u*1.4,hy,t/2+u*0.5 d=u*0.24 mirror=z
+mat plate,neck,handle color=.7,.7,.72 rough=.25 metal=1
+mat leaf,panel color=.42,.27,.16 rough=.55

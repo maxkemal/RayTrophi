@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Madagascar Bottle Tree",
+  "family": "compound/satin",
+  "seed": 1,
+  "barkType": "satin",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      196.57,
+      187.84,
+      170.12,
+      255
+    ],
+    "minRgba": [
+      68,
+      58,
+      46,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        209,
+        205,
+        190,
+        255
+      ],
+      "center": [
+        210,
+        199,
+        180,
+        255
+      ],
+      "midRight": [
+        176,
+        166,
+        149,
+        255
+      ],
+      "bottomMid": [
+        202,
+        196,
+        180,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      254.32,
+      255
+    ],
+    "minRgba": [
+      31,
+      41,
+      205,
+      255
+    ],
+    "maxRgba": [
+      217,
+      217,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        136,
+        136,
+        254,
+        255
+      ],
+      "center": [
+        125,
+        118,
+        255,
+        255
+      ],
+      "midRight": [
+        125,
+        127,
+        255,
+        255
+      ],
+      "bottomMid": [
+        129,
+        128,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      247.9,
+      109.88,
+      0,
+      131.3
+    ],
+    "minRgba": [
+      148,
+      54,
+      0,
+      37
+    ],
+    "maxRgba": [
+      255,
+      165,
+      0,
+      209
+    ],
+    "alphaCoverageGe050": 0.7485,
+    "samples": {
+      "topLeft": [
+        252,
+        117,
+        0,
+        136
+      ],
+      "center": [
+        254,
+        119,
+        0,
+        140
+      ],
+      "midRight": [
+        250,
+        106,
+        0,
+        129
+      ],
+      "bottomMid": [
+        250,
+        112,
+        0,
+        139
+      ]
+    }
+  },
+  "barkAlbedoSha256": "2ea6407dbb3a7343088fc5a9901e2febe396c0889c9b2109e8d21576c9a321e1",
+  "barkNormalSha256": "109f65563b0618d406b091fb5df7564ffe420ab05b509797a70045c58f5205f4",
+  "barkOrmSha256": "9221c2ec453a05b93f5e3570ea724629a866f74afac94bfff20434c410f3f7aa"
+}

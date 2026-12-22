@@ -1,0 +1,85 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 41",
+  "kinds": [
+    "moss",
+    "marine",
+    "aquatic",
+    "climber",
+    "epiphyte",
+    "liverwort",
+    "marsh"
+  ],
+  "totalEntries": 83,
+  "exactPresetCount": 0,
+  "approxPresetCount": 0,
+  "pendingEngineCount": 83,
+  "colorOnlyClonesSkipped": 0,
+  "validationErrors": 0,
+  "localNameCollisions": [],
+  "sampleMatrix": [
+    {
+      "kind": "moss",
+      "sampleSpecies": "Cushion Moss",
+      "sourceId": 498,
+      "lod": "recommended (needs native generator first)",
+      "windWeights": "recommended",
+      "winterSummer": "recommended (seasonDay currently wired for trees only)",
+      "snowRainSurface": "recommended (world surface_field exists; non-tree material tinting unverified)"
+    },
+    {
+      "kind": "marine",
+      "sampleSpecies": "Giant Kelp",
+      "sourceId": 545,
+      "lod": "recommended (needs native generator first)",
+      "windWeights": "recommended",
+      "winterSummer": "recommended (seasonDay currently wired for trees only)",
+      "snowRainSurface": "recommended (world surface_field exists; non-tree material tinting unverified)"
+    },
+    {
+      "kind": "aquatic",
+      "sampleSpecies": "White Water Lily",
+      "sourceId": 549,
+      "lod": "recommended (needs native generator first)",
+      "windWeights": "recommended",
+      "winterSummer": "recommended (seasonDay currently wired for trees only)",
+      "snowRainSurface": "recommended (world surface_field exists; non-tree material tinting unverified)"
+    },
+    {
+      "kind": "climber",
+      "sampleSpecies": "English Ivy",
+      "sourceId": 557,
+      "lod": "recommended (needs native generator first)",
+      "windWeights": "recommended",
+      "winterSummer": "recommended (seasonDay currently wired for trees only)",
+      "snowRainSurface": "recommended (world surface_field exists; non-tree material tinting unverified)"
+    },
+    {
+      "kind": "epiphyte",
+      "sampleSpecies": "White Moth Orchid",
+      "sourceId": 592,
+      "lod": "recommended (needs native generator first)",
+      "windWeights": "recommended",
+      "winterSummer": "recommended (seasonDay currently wired for trees only)",
+      "snowRainSurface": "recommended (world surface_field exists; non-tree material tinting unverified)"
+    },
+    {
+      "kind": "liverwort",
+      "sampleSpecies": "Umbrella Liverwort",
+      "sourceId": 603,
+      "lod": "recommended (needs native generator first)",
+      "windWeights": "recommended",
+      "winterSummer": "recommended (seasonDay currently wired for trees only)",
+      "snowRainSurface": "recommended (world surface_field exists; non-tree material tinting unverified)"
+    },
+    {
+      "kind": "marsh",
+      "sampleSpecies": "Papyrus Sedge",
+      "sourceId": 616,
+      "lod": "recommended (needs native generator first)",
+      "windWeights": "recommended",
+      "winterSummer": "recommended (seasonDay currently wired for trees only)",
+      "snowRainSurface": "recommended (world surface_field exists; non-tree material tinting unverified)"
+    }
+  ]
+}

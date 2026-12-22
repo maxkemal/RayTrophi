@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Hackberry",
+  "botanicalName": "Celtis occidentalis",
+  "slug": "hackberry",
+  "family": "oval/cork",
+  "shape": "oval",
+  "barkType": "cork",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.72,
+    "widths": [
+      0.847090588235294,
+      0.9555535294117646,
+      1,
+      0.7884511764705883,
+      0.40494705882352944
+    ],
+    "arch": 0.15,
+    "forkStart": null,
+    "forkLift": 1.28,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.267,
+    "form": "hackberry",
+    "ribs": 7,
+    "teeth": 21,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "cork",
+    "bark": "#807b71",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.81,
+    "barkScale": 1.1828571428571428,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.45,
+    "lichen": 0.26,
+    "weathering": 0.58,
+    "roughness": 0.97
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 17,
+    "radius": 0.54,
+    "bend": 0.41,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.25,
+    "spread": 0.57,
+    "lift": 0.83,
+    "twist": 0.5447,
+    "branches": 17,
+    "forks": 9,
+    "density": 1.24,
+    "leafSize": 0.18,
+    "droop": 0.35,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:cork",
+    "blade_form:hackberry"
+  ],
+  "firstBlocker": "bark:cork",
+  "clusters": [
+    "bark_type:cork",
+    "blade_form:hackberry"
+  ],
+  "ready": false
+}

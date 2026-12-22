@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "California Black Oak",
+  "family": "oak/cork",
+  "seed": 1,
+  "barkType": "cork",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      59.69,
+      53.48,
+      46.68,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      204,
+      215,
+      178,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        65,
+        58,
+        51,
+        255
+      ],
+      "center": [
+        78,
+        70,
+        63,
+        255
+      ],
+      "midRight": [
+        64,
+        57,
+        50,
+        255
+      ],
+      "bottomMid": [
+        61,
+        54,
+        47,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.77,
+      128.18,
+      213.12,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      141,
+      255
+    ],
+    "maxRgba": [
+      254,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        232,
+        124,
+        200,
+        255
+      ],
+      "center": [
+        89,
+        69,
+        234,
+        255
+      ],
+      "midRight": [
+        127,
+        74,
+        243,
+        255
+      ],
+      "bottomMid": [
+        30,
+        108,
+        206,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      204.31,
+      244.52,
+      0,
+      105.93
+    ],
+    "minRgba": [
+      50,
+      173,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      247
+    ],
+    "alphaCoverageGe050": 0.32796,
+    "samples": {
+      "topLeft": [
+        236,
+        246,
+        0,
+        109
+      ],
+      "center": [
+        254,
+        255,
+        0,
+        158
+      ],
+      "midRight": [
+        251,
+        247,
+        0,
+        137
+      ],
+      "bottomMid": [
+        224,
+        248,
+        0,
+        132
+      ]
+    }
+  },
+  "barkAlbedoSha256": "9a8863a521e3962a69093927cdad07cbef0ea8874e750ade1b7c6d399983c25e",
+  "barkNormalSha256": "ae52e291692ff49bb3aeea87f0abecb767b6891020cc29ece869369a3204074e",
+  "barkOrmSha256": "815aedabc8c5eefdac843c434175fb0a6a26fa14b167a0049b4b9f4997685dae"
+}

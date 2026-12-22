@@ -1,0 +1,237 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 16 (spruce_wave2)",
+  "excludesPrior": [
+    "Sitka Spruce",
+    "White Spruce"
+  ],
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "upstreamRefs": {
+    "spruceProfile": "ptt/src/spruce.js:8-25",
+    "spruceShoot": "ptt/src/spruce.js:33-140",
+    "barkPatternPrimary": "ptt/src/bark-patterns.js:401-424 (species-specific overlapping-scale case; horizontal=false for all spruces)",
+    "barkPatternFallbackNote": "ptt/src/bark-patterns.js:501-508 is generic scaly fallback and is NOT reached for named spruces (diverged on Sitka/White)",
+    "forkStartBeginTable": "ptt/src/grow.js:2305-2325 (0.61 emergent, 0.5 umbrella/willow/baobab/poinciana/blackPine, 0.35 oak/gum/olive/banyan, 0.17 default)"
+  },
+  "species": [
+    {
+      "species": "West Himalayan Spruce",
+      "slug": "west_himalayan_spruce",
+      "spruceProfile": {
+        "min": 33,
+        "max": 55,
+        "length": 0.84,
+        "sweep": 0.73,
+        "depth": 1,
+        "aspect": 0.96
+      },
+      "barkPatternSource": "ptt/src/bark-patterns.js:401-424",
+      "flags": [
+        "thickNeedles (max>=24mm -> fewer secondary forks)",
+        "longNeedles (max>30mm -> aspect=0.96)",
+        "crownForm.forkStart=null -> default 0.17"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 16860,
+          "barkVertices": 63872,
+          "barkTriangles": 93088,
+          "leafVertices": 101160,
+          "leafTriangles": 67440,
+          "totalTriangles": 160528
+        },
+        "7": {
+          "leaves": 16874,
+          "barkVertices": 63872,
+          "barkTriangles": 93088,
+          "leafVertices": 101244,
+          "leafTriangles": 67496,
+          "totalTriangles": 160584
+        },
+        "42": {
+          "leaves": 16742,
+          "barkVertices": 63787,
+          "barkTriangles": 92928,
+          "leafVertices": 100452,
+          "leafTriangles": 66968,
+          "totalTriangles": 159896
+        }
+      }
+    },
+    {
+      "species": "Red Spruce",
+      "slug": "red_spruce",
+      "spruceProfile": {
+        "min": 8,
+        "max": 25,
+        "length": 0.56,
+        "sweep": 0.56,
+        "depth": 0.96,
+        "aspect": 0.81
+      },
+      "barkPatternSource": "ptt/src/bark-patterns.js:401-424",
+      "flags": [
+        "thickNeedles (max>=24mm -> fewer secondary forks)",
+        "crownForm.forkStart=null -> default 0.17"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 22064,
+          "barkVertices": 62377,
+          "barkTriangles": 90364,
+          "leafVertices": 132384,
+          "leafTriangles": 88256,
+          "totalTriangles": 178620
+        },
+        "7": {
+          "leaves": 22248,
+          "barkVertices": 62377,
+          "barkTriangles": 90364,
+          "leafVertices": 133488,
+          "leafTriangles": 88992,
+          "totalTriangles": 179356
+        },
+        "42": {
+          "leaves": 22124,
+          "barkVertices": 62292,
+          "barkTriangles": 90204,
+          "leafVertices": 132744,
+          "leafTriangles": 88496,
+          "totalTriangles": 178700
+        }
+      }
+    },
+    {
+      "species": "Engelmann Spruce",
+      "slug": "engelmann_spruce",
+      "spruceProfile": {
+        "min": 16,
+        "max": 30,
+        "length": 0.71,
+        "sweep": 0.48,
+        "depth": 1,
+        "aspect": 0.81
+      },
+      "barkPatternSource": "ptt/src/bark-patterns.js:401-424",
+      "flags": [
+        "thickNeedles (max>=24mm -> fewer secondary forks)",
+        "crownForm.forkStart=null -> default 0.17"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 20832,
+          "barkVertices": 64883,
+          "barkTriangles": 94400,
+          "leafVertices": 124992,
+          "leafTriangles": 83328,
+          "totalTriangles": 177728
+        },
+        "7": {
+          "leaves": 20719,
+          "barkVertices": 64968,
+          "barkTriangles": 94560,
+          "leafVertices": 124314,
+          "leafTriangles": 82876,
+          "totalTriangles": 177436
+        },
+        "42": {
+          "leaves": 20737,
+          "barkVertices": 65053,
+          "barkTriangles": 94720,
+          "leafVertices": 124422,
+          "leafTriangles": 82948,
+          "totalTriangles": 177668
+        }
+      }
+    },
+    {
+      "species": "Serbian Spruce",
+      "slug": "serbian_spruce",
+      "spruceProfile": {
+        "min": 8,
+        "max": 20,
+        "length": 0.52,
+        "sweep": 0.63,
+        "depth": 0.49,
+        "aspect": 0.81
+      },
+      "barkPatternSource": "ptt/src/bark-patterns.js:401-424",
+      "flags": [
+        "crownForm.forkStart=null -> default 0.17"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 28648,
+          "barkVertices": 76152,
+          "barkTriangles": 109684,
+          "leafVertices": 171888,
+          "leafTriangles": 114592,
+          "totalTriangles": 224276
+        },
+        "7": {
+          "leaves": 28551,
+          "barkVertices": 75982,
+          "barkTriangles": 109364,
+          "leafVertices": 171306,
+          "leafTriangles": 114204,
+          "totalTriangles": 223568
+        },
+        "42": {
+          "leaves": 28504,
+          "barkVertices": 76237,
+          "barkTriangles": 109844,
+          "leafVertices": 171024,
+          "leafTriangles": 114016,
+          "totalTriangles": 223860
+        }
+      }
+    },
+    {
+      "species": "Oriental Spruce",
+      "slug": "oriental_spruce",
+      "spruceProfile": {
+        "min": 6,
+        "max": 8,
+        "length": 0.53,
+        "sweep": 0.56,
+        "depth": 0.74,
+        "aspect": 0.81
+      },
+      "barkPatternSource": "ptt/src/bark-patterns.js:401-424",
+      "flags": [
+        "shortNeedles (max<=8mm -> frequency=0.95, denser sites)",
+        "crownForm.forkStart=null -> default 0.17"
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 24214,
+          "barkVertices": 67836,
+          "barkTriangles": 97996,
+          "leafVertices": 145284,
+          "leafTriangles": 96856,
+          "totalTriangles": 194852
+        },
+        "7": {
+          "leaves": 24427,
+          "barkVertices": 67921,
+          "barkTriangles": 98156,
+          "leafVertices": 146562,
+          "leafTriangles": 97708,
+          "totalTriangles": 195864
+        },
+        "42": {
+          "leaves": 24232,
+          "barkVertices": 67921,
+          "barkTriangles": 98156,
+          "leafVertices": 145392,
+          "leafTriangles": 96928,
+          "totalTriangles": 195084
+        }
+      }
+    }
+  ]
+}

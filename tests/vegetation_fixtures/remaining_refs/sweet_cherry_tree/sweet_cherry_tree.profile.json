@@ -1,0 +1,73 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sweet Cherry Tree",
+  "botanicalName": "Prunus avium",
+  "slug": "sweet_cherry_tree",
+  "family": "apple/satin",
+  "shape": "apple",
+  "barkType": "satin",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.272,
+    "form": "pointed",
+    "ribs": 11,
+    "teeth": 26,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "satin",
+    "bark": "#6a4434",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.19,
+    "lichen": 0.35,
+    "weathering": 0.19,
+    "roughness": 0.42
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 5.7,
+    "radius": 0.174,
+    "bend": 0.53,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.26,
+    "spread": 0.54,
+    "lift": 0.64,
+    "twist": 0.54,
+    "branches": 17,
+    "forks": 8,
+    "density": 1.18,
+    "leafSize": 0.169,
+    "droop": 0.21,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:apple",
+    "bark:satin"
+  ],
+  "firstBlocker": "shape:apple",
+  "clusters": [
+    "leaf_shape:apple",
+    "bark_type:satin"
+  ],
+  "ready": false
+}

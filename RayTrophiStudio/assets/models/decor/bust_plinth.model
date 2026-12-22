@@ -1,0 +1,16 @@
+# title: Display Plinth
+# about: Moulded pedestal for a statue or a vase
+# tags: kaide, pedestal, statue, heykel
+model bust_plinth m
+let h=1  #: Height | 0.05..50
+let w=h*0.38  #: Width | h*0.15..h*2
+let s=min(w,h)
+base = box w*1.25,s*0.16,w*1.25 bevel=s*0.02 move=0,s*0.08,0
+step = box w*1.12,s*0.12,w*1.12 bevel=s*0.05 move=0,s*0.18,0
+shaft = box w*0.92,h-s*0.2,w*0.92 move=0,h/2,0
+- box w*0.66,h-s*0.75,w at=0,0,w*0.92
+- box w*0.66,h-s*0.75,w at=0,0,-w*0.92
+- box w,h-s*0.75,w*0.66 at=w*0.92,0,0 mirror=x
+cornice = box w*1.1,s*0.12,w*1.1 bevel=s*0.05 move=0,h-s*0.14,0
+top = box w*1.2,s*0.1,w*1.2 bevel=s*0.015 move=0,h-s*0.05,0
+mat * color=.86,.84,.8 rough=.5

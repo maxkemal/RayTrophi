@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "White Poplar",
+  "family": "maple/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.446,
+    "lobes": 5,
+    "depth": 0.345,
+    "tooth": 0.024,
+    "palm": "rounded",
+    "petiole": 0.221
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      108.92,
+      127.55,
+      91.62,
+      88.79
+    ],
+    "minRgba": [
+      63,
+      80,
+      48,
+      0
+    ],
+    "maxRgba": [
+      225,
+      245,
+      205,
+      255
+    ],
+    "alphaCoverageGe050": 0.3482,
+    "samples": {
+      "topLeft": [
+        77,
+        98,
+        61,
+        0
+      ],
+      "center": [
+        98,
+        116,
+        82,
+        0
+      ],
+      "midRight": [
+        96,
+        115,
+        80,
+        0
+      ],
+      "bottomMid": [
+        149,
+        167,
+        133,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "eff521c13ed29796d122c44843d7639193274b379c0ea02af84377b6db1388e2",
+  "leafNormalSha256": "d1e37ed52130db9ac194cc9f56b919f259fe4b502fed1ff3685a538a0ce43805",
+  "leafOrmSha256": "d051c9843b3782d35786acfab6527f995eef073887a97256ccb18842be27ed6c"
+}

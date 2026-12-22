@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chinese Quince",
+  "family": "oval/mottled",
+  "seed": 1,
+  "barkType": "mottled",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      120.72,
+      106.7,
+      75.58,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      216,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        135,
+        120,
+        86,
+        255
+      ],
+      "center": [
+        112,
+        89,
+        55,
+        255
+      ],
+      "midRight": [
+        125,
+        104,
+        68,
+        255
+      ],
+      "bottomMid": [
+        105,
+        87,
+        58,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128.02,
+      251.62,
+      255
+    ],
+    "minRgba": [
+      14,
+      14,
+      166,
+      255
+    ],
+    "maxRgba": [
+      239,
+      242,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        165,
+        152,
+        247,
+        255
+      ],
+      "center": [
+        138,
+        99,
+        251,
+        255
+      ],
+      "midRight": [
+        123,
+        127,
+        255,
+        255
+      ],
+      "bottomMid": [
+        130,
+        104,
+        253,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      242.52,
+      151.62,
+      0,
+      133.63
+    ],
+    "minRgba": [
+      99,
+      74,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      246,
+      0,
+      232
+    ],
+    "alphaCoverageGe050": 0.66297,
+    "samples": {
+      "topLeft": [
+        232,
+        168,
+        0,
+        126
+      ],
+      "center": [
+        252,
+        140,
+        0,
+        127
+      ],
+      "midRight": [
+        251,
+        140,
+        0,
+        135
+      ],
+      "bottomMid": [
+        250,
+        138,
+        0,
+        127
+      ]
+    }
+  },
+  "barkAlbedoSha256": "e8f1f2fc7c0b13a9f2774f66b86ac9915c1985b040febe7d5356c2806989d486",
+  "barkNormalSha256": "ebf20c87401815887d94b44ea1c55de98884a87dc6d5344b7cf15883b21fa157",
+  "barkOrmSha256": "04ca4b2919cf447a7a7d7ccde72520c45bdeeb6e8b20fe19ce78aee18ef90219"
+}

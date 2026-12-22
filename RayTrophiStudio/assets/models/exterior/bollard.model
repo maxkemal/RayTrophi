@@ -1,0 +1,14 @@
+# title: Bollard
+# about: Street post with a rounded head and a reflective band
+# tags: baba, dubaci, post
+model bollard m
+let d=0.16  #: Diameter | 0.01..10
+let h=0.9  #: Height | d*2..d*20
+let band=h*0.08  #: Band height | h*0.02..h*0.3
+base = cyl d=d*1.5 h=d*0.2 bevel=d*0.04 move=0,d*0.1,0
+post = cyl d=d h=h-d*0.4 move=0,(h-d*0.4)/2,0
+neck = cyl d=d*0.88 h=d*0.3 at=0,h-d*0.38,0
+head = cyl d=d*1.08 h=d*0.3 round=d*0.14 at=0,h-d*0.15,0
+band = cyl d=d*1.03 h=band at=0,h*0.72,0
+mat band color=.9,.75,.1 rough=.3
+mat * color=.08,.08,.09 rough=.45 metal=1

@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Danube Whitebeam",
+  "family": "bloom/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "double",
+  "foliageProfile": {
+    "width": 0.384,
+    "form": "diamond",
+    "ribs": 8,
+    "teeth": 12,
+    "bend": 0.029,
+    "petiole": 0.15,
+    "axillary": "bloom"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      154.1,
+      163.84,
+      125.2,
+      107.74
+    ],
+    "minRgba": [
+      61,
+      82,
+      46,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      250,
+      255
+    ],
+    "alphaCoverageGe050": 0.4225,
+    "samples": {
+      "topLeft": [
+        72,
+        97,
+        55,
+        0
+      ],
+      "center": [
+        213,
+        206,
+        176,
+        0
+      ],
+      "midRight": [
+        219,
+        212,
+        181,
+        0
+      ],
+      "bottomMid": [
+        255,
+        249,
+        219,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "1b76d6d838a366c911b5223282be718fd8caad50a4b75b4325782745df87c3bb",
+  "leafNormalSha256": "5ab2d1d239779fe1b92eb5f50f2252c2cf6d96e4eccda9e619bf6ca7c34acf10",
+  "leafOrmSha256": "83f1fcac57e2e50d5998322657b6b92604d3f62e4a72bbb95d82b7b2889b371f"
+}

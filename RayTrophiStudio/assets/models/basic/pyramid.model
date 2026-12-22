@@ -1,0 +1,8 @@
+# title: Pyramid
+# about: Square pyramid, cut flat when the top is wider than zero
+# tags: obelisk, spike, piramit
+model pyramid m
+let w=1  #: Bottom width | 0.001..1000
+let top=0  #: Top width | 0..1000
+let h=1  #: Height | 0.001..1000
+body = cyl d=w*sqrt(2) d2=top*sqrt(2) h=h sides=4 rot=0,45,0 move=0,h/2,0

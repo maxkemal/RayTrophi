@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Stryphnodendron adstringens",
+  "family": "compound/block",
+  "seed": 1,
+  "barkType": "block",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      87.87,
+      71.36,
+      60.16,
+      255
+    ],
+    "minRgba": [
+      2,
+      2,
+      1,
+      255
+    ],
+    "maxRgba": [
+      242,
+      202,
+      178,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        73,
+        53,
+        40,
+        255
+      ],
+      "center": [
+        123,
+        102,
+        89,
+        255
+      ],
+      "midRight": [
+        111,
+        91,
+        79,
+        255
+      ],
+      "bottomMid": [
+        48,
+        34,
+        24,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.08,
+      128.1,
+      215.52,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      141,
+      255
+    ],
+    "maxRgba": [
+      254,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        207,
+        86,
+        218,
+        255
+      ],
+      "center": [
+        96,
+        82,
+        242,
+        255
+      ],
+      "midRight": [
+        111,
+        93,
+        249,
+        255
+      ],
+      "bottomMid": [
+        168,
+        106,
+        246,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      202.06,
+      230.03,
+      0,
+      97.88
+    ],
+    "minRgba": [
+      51,
+      160,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      246
+    ],
+    "alphaCoverageGe050": 0.26373,
+    "samples": {
+      "topLeft": [
+        192,
+        227,
+        0,
+        65
+      ],
+      "center": [
+        254,
+        244,
+        0,
+        131
+      ],
+      "midRight": [
+        251,
+        231,
+        0,
+        155
+      ],
+      "bottomMid": [
+        154,
+        227,
+        0,
+        28
+      ]
+    }
+  },
+  "barkAlbedoSha256": "ba63daa49f68571288f418cd8f972b90685dd027fb75e513959ec21e991e538b",
+  "barkNormalSha256": "c08f4f5829830f758037de688548f96ea3817856798969f1b95c4fe194c38fa7",
+  "barkOrmSha256": "f8564bed4caf70c241f887e2a3923a494b4039c88f56da0518c3e9066e605d7c"
+}

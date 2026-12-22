@@ -150,21 +150,17 @@ bool dispatchWaterIpc(const std::string& method,
         });
         return true;
     }
-    if (method == "water.wake_impulse") {
-        Vec3 pos(0.0f);
-        if (!readVec3(params, "position", pos)) {
-            output = {
-                {"__error", "position: expected [x, y, z]"},
-                {"code", "invalid_parameter"},
-                {"field", "position"}
-            };
-            return true;
-        }
-        const float radius = params.value("radius_meters", 1.0f);
-        const float strength = params.value("strength", 0.5f);
-        output = enqueue([pos, radius, strength](UIContext&) {
+    if (method == "water.add_wake") {
+        output = enqueue([params](UIContext&) {
             json out;
-            return reply(rtapi::waterWakeImpulse(pos, radius, strength, out), out);
+            return reply(rtapi::waterAddWake(params, out), out);
+        });
+        return true;
+    }
+    if (method == "water.dynamic_status") {
+        output = enqueue([params](UIContext&) {
+            json out;
+            return reply(rtapi::waterDynamicStatus(params, out), out);
         });
         return true;
     }
@@ -195,6 +191,20 @@ bool dispatchWaterIpc(const std::string& method,
         output = enqueue([](UIContext&) {
             json out;
             return reply(rtapi::waterRebuildShore(out), out);
+        });
+        return true;
+    }
+    if (method == "water.river_flow") {
+        output = enqueue([params](UIContext&) {
+            json out;
+            return reply(rtapi::waterRiverFlow(params, out), out);
+        });
+        return true;
+    }
+    if (method == "water.rebuild_river_flow") {
+        output = enqueue([](UIContext&) {
+            json out;
+            return reply(rtapi::waterRebuildRiverFlow(out), out);
         });
         return true;
     }

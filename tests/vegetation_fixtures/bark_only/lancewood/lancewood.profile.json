@@ -1,0 +1,113 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Lancewood",
+  "botanicalName": "Pseudopanax crassifolius",
+  "slug": "lancewood",
+  "family": "lance/fine",
+  "shape": "lance",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "fine",
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.03,
+      "upper": 1.12,
+      "fork": 0.82,
+      "tip": -0.29
+    },
+    "blade": {
+      "petiole": 0.065
+    },
+    "defaults": {
+      "bark": "#736956",
+      "grooveScale": 0.91,
+      "grooveDepth": 0.91,
+      "lichen": 0.18,
+      "scars": 0.25,
+      "leafFold": 0.18,
+      "leafTwist": 0.16,
+      "veins": 0.96,
+      "spots": 0.12
+    }
+  },
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.983,
+    "widths": [
+      0.57,
+      0.85,
+      1,
+      0.89,
+      0.42
+    ],
+    "arch": 0.143,
+    "forkStart": null,
+    "forkLift": 1.26,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.1257672,
+    "form": "strap",
+    "ribs": 14,
+    "teeth": 14,
+    "bend": 0,
+    "juvenile": true,
+    "petiole": 0.065,
+    "blade": "Lancewood",
+    "youth": 0.14
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#736956",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.85,
+    "barkScale": 0.62,
+    "grooveScale": 0.91,
+    "grooveDepth": 0.91,
+    "scars": 0.25,
+    "lichen": 0.18,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 10,
+    "radius": 0.173,
+    "bend": 0.117,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.49,
+    "spread": 0.244,
+    "lift": 0.79,
+    "twist": 0.26,
+    "branches": 12,
+    "forks": 6,
+    "density": 1.01,
+    "leafSize": 0.375,
+    "droop": 0.42,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:fine"
+  ],
+  "firstBlocker": "bark:fine",
+  "clusters": [
+    "bark_type:fine"
+  ],
+  "ready": false
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Garry Oak",
+  "family": "oak/reticulate",
+  "seed": 1,
+  "barkType": "reticulate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      85.87,
+      76.97,
+      64.78,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      222,
+      210,
+      176,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        103,
+        95,
+        84,
+        255
+      ],
+      "center": [
+        83,
+        69,
+        55,
+        255
+      ],
+      "midRight": [
+        97,
+        87,
+        74,
+        255
+      ],
+      "bottomMid": [
+        97,
+        86,
+        73,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.61,
+      127.98,
+      220.9,
+      255
+    ],
+    "minRgba": [
+      3,
+      5,
+      145,
+      255
+    ],
+    "maxRgba": [
+      253,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        236,
+        142,
+        193,
+        255
+      ],
+      "center": [
+        212,
+        149,
+        221,
+        255
+      ],
+      "midRight": [
+        121,
+        114,
+        254,
+        255
+      ],
+      "bottomMid": [
+        10,
+        127,
+        174,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      205.6,
+      229.95,
+      0,
+      99.51
+    ],
+    "minRgba": [
+      51,
+      158,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      241
+    ],
+    "alphaCoverageGe050": 0.29443,
+    "samples": {
+      "topLeft": [
+        241,
+        232,
+        0,
+        124
+      ],
+      "center": [
+        207,
+        238,
+        0,
+        93
+      ],
+      "midRight": [
+        251,
+        226,
+        0,
+        133
+      ],
+      "bottomMid": [
+        235,
+        228,
+        0,
+        139
+      ]
+    }
+  },
+  "barkAlbedoSha256": "12961b156501927b40be5233f5ff1efc1b89ecc15e3787f642841bb4e1de6e3c",
+  "barkNormalSha256": "7d0e7c0df16baa7a0d6734c8ecc90290446e762243803a2670b17bd3ede9ca29",
+  "barkOrmSha256": "f5bad66d4fefbe1b401faf2d855827c094a7f4d3cd5b350d1e736360f3ff3a6f"
+}

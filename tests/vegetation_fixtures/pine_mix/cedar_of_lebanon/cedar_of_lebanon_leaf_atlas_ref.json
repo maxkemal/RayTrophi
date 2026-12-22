@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cedar of Lebanon",
+  "family": "pine/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.354,
+    "pairs": 8,
+    "rise": 0.36,
+    "tuft": 5,
+    "branchlet": {
+      "layout": "spur",
+      "length": 0.73,
+      "size": 0.032,
+      "width": 0.00095,
+      "aspect": 0.89,
+      "forks": 10,
+      "scale": 2.597864768683274
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      64.25,
+      109.02,
+      84.9,
+      85.02
+    ],
+    "minRgba": [
+      33,
+      54,
+      32,
+      0
+    ],
+    "maxRgba": [
+      150,
+      201,
+      138,
+      255
+    ],
+    "alphaCoverageGe050": 0.33343,
+    "samples": {
+      "topLeft": [
+        53,
+        100,
+        81,
+        0
+      ],
+      "center": [
+        53,
+        100,
+        81,
+        0
+      ],
+      "midRight": [
+        53,
+        100,
+        81,
+        0
+      ],
+      "bottomMid": [
+        53,
+        100,
+        81,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "eb51d6ea71b3958be1ce9b0420534618a23b1bf89b34dd61c711e0366d1124d6",
+  "leafNormalSha256": "7c3f8a29e4b4fdf9f1682a9589dc002a1b9c216324b16569f2d175d7a3fa7b6d",
+  "leafOrmSha256": "ec03db44db660043aaba45906d5999f67871d76ceb263396af51cea112827c90"
+}

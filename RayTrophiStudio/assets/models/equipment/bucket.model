@@ -1,0 +1,15 @@
+# title: Bucket
+# about: Tapered metal bucket with a rolled rim and a handle
+# tags: kova, pail
+model bucket m
+let h=0.3  #: Height | 0.01..10
+let d=h*0.98  #: Diameter at the top | h*0.4..h*2.5
+let foot=d*0.72  #: Diameter at the bottom | d*0.5..d*0.95
+let t=d*0.012
+body = revolve 0,0 foot/2,0 d/2,h d/2-t,h foot/2-t,t*1.5 0,t*1.5
+rim = torus d=d t=d*0.035 at=0,h-d*0.0175,0
+ear = box d*0.06,d*0.12,d*0.1 bevel=d*0.01 at=d*0.5,h-d*0.1,0 mirror=x
+handle = pipe -d*0.515,h-d*0.1,0 ~0,h+d*0.42,0 d*0.515,h-d*0.1,0 d=d*0.022
+grip = cyl d=d*0.06 h=d*0.26 round=d*0.01 axis=x at=0,h+d*0.42,0
+mat grip color=.45,.29,.17 rough=.5
+mat * color=.62,.63,.66 rough=.3 metal=1

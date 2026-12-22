@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Alpine Ash",
+  "family": "lance/ribbon",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.119,
+    "form": "lance",
+    "ribs": 19,
+    "teeth": 0,
+    "bend": 0.21,
+    "adultLength": 0.17,
+    "blade": "Alpine Ash",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      92.08,
+      117.35,
+      82.33,
+      104.12
+    ],
+    "minRgba": [
+      38,
+      54,
+      41,
+      0
+    ],
+    "maxRgba": [
+      192,
+      225,
+      124,
+      255
+    ],
+    "alphaCoverageGe050": 0.40833,
+    "samples": {
+      "topLeft": [
+        65,
+        89,
+        73,
+        0
+      ],
+      "center": [
+        82,
+        107,
+        77,
+        0
+      ],
+      "midRight": [
+        124,
+        154,
+        100,
+        0
+      ],
+      "bottomMid": [
+        129,
+        157,
+        95,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ae63bbb0dafb985505db7eb4feac041ddc6f1bd106180a88c14b06ea8dd916ec",
+  "leafNormalSha256": "a08d63827a4482bbdcb7964ec136a6a1d9e59bb0a3ced04ec3833233b642b5ea",
+  "leafOrmSha256": "fc70e9b5146b54c99d50f85790f635efa5ebb7ddca31783b95a3aae02a4d014a"
+}

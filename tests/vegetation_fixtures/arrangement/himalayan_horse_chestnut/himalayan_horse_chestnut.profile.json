@@ -1,0 +1,89 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Himalayan Horse Chestnut",
+  "botanicalName": "Aesculus indica",
+  "slug": "himalayan_horse_chestnut",
+  "family": "palmate/plate",
+  "shape": "palmate",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.79,
+    "widths": [
+      0.78,
+      0.935,
+      1,
+      0.737,
+      0.308
+    ],
+    "arch": 0.183,
+    "forkStart": null,
+    "forkLift": 0.794,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.63,
+    "fingers": 7,
+    "fingerWidth": 0.84,
+    "petiolule": 0.066
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#7a7364",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.22,
+    "barkScale": 1.29,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.34,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 20.4,
+    "radius": 0.613,
+    "bend": 0.317,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.265,
+    "spread": 0.507,
+    "lift": 0.703,
+    "twist": 0.497,
+    "branches": 16,
+    "forks": 8,
+    "density": 1.26,
+    "leafSize": 0.356,
+    "droop": 0.36,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:palmate",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:palmate",
+  "clusters": [
+    "leaf_shape:palmate",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

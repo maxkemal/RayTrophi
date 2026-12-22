@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Fir",
+  "family": "needle/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.362,
+    "pairs": 16,
+    "rise": 0.298,
+    "tuft": 1,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.563,
+      "size": 0.032,
+      "width": 0.0012330000000000002,
+      "aspect": 0.977,
+      "forks": 9,
+      "scale": 2.5825688073394493
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      42.6,
+      82.49,
+      61.06,
+      77.1
+    ],
+    "minRgba": [
+      22,
+      47,
+      32,
+      0
+    ],
+    "maxRgba": [
+      147,
+      164,
+      110,
+      255
+    ],
+    "alphaCoverageGe050": 0.30236,
+    "samples": {
+      "topLeft": [
+        35,
+        76,
+        58,
+        0
+      ],
+      "center": [
+        35,
+        76,
+        58,
+        0
+      ],
+      "midRight": [
+        35,
+        76,
+        58,
+        0
+      ],
+      "bottomMid": [
+        35,
+        76,
+        58,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "fefc606d685b712a5b4fc5c09e5339a5aecaede1f7b4a06ae4b2fc42e1331f6e",
+  "leafNormalSha256": "09955453daa7151d195e6949163dfb89f1eae5f4cd2ebe940ac4e6b11b9a0d91",
+  "leafOrmSha256": "e5824e421b89ddaa635d8ce33af14073d3683614a08cd60b976f5490c28f296b"
+}

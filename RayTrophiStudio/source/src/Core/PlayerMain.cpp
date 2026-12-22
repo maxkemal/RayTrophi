@@ -49,6 +49,7 @@
 #include "UI/PlayerOperatorLoadingUI.h"
 #include "UI/PlayerRenderHud.h"
 #include "Water/WaterInteractionQueue.h"
+#include "Water/WaterRiverFlowBake.h"
 #include "Water/WaterShoreBake.h"
 #include "Water/WaterWorld.h"
 
@@ -1763,6 +1764,10 @@ int main(int argc, char *argv[]) {
     }
     // W4a: shore field from the static scene, re-baked when it changes.
     Water::serviceShoreBake(state->scene,
+        std::chrono::duration<double>(Clock::now().time_since_epoch()).count(),
+        AppRuntime::playerSceneLoad().busy());
+    // W6a: the flow of every river around its bed and rocks.
+    Water::serviceRiverFlowBake(state->scene,
         std::chrono::duration<double>(Clock::now().time_since_epoch()).count(),
         AppRuntime::playerSceneLoad().busy());
     if (AppRuntime::playerSceneLoad().busy() &&

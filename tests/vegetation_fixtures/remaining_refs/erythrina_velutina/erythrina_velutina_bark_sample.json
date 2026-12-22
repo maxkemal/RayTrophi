@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Erythrina velutina",
+  "family": "bloom/fine",
+  "seed": 1,
+  "barkType": "fine",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      127.91,
+      120.26,
+      109.28,
+      255
+    ],
+    "minRgba": [
+      36,
+      31,
+      25,
+      255
+    ],
+    "maxRgba": [
+      245,
+      229,
+      209,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        131,
+        127,
+        118,
+        255
+      ],
+      "center": [
+        134,
+        124,
+        112,
+        255
+      ],
+      "midRight": [
+        113,
+        104,
+        93,
+        255
+      ],
+      "bottomMid": [
+        142,
+        134,
+        124,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.02,
+      128,
+      245.81,
+      255
+    ],
+    "minRgba": [
+      4,
+      5,
+      147,
+      255
+    ],
+    "maxRgba": [
+      251,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        145,
+        132,
+        254,
+        255
+      ],
+      "center": [
+        111,
+        87,
+        247,
+        255
+      ],
+      "midRight": [
+        134,
+        117,
+        254,
+        255
+      ],
+      "bottomMid": [
+        104,
+        101,
+        250,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      238.87,
+      182.38,
+      0,
+      123.08
+    ],
+    "minRgba": [
+      71,
+      126,
+      0,
+      26
+    ],
+    "maxRgba": [
+      255,
+      248,
+      0,
+      199
+    ],
+    "alphaCoverageGe050": 0.35553,
+    "samples": {
+      "topLeft": [
+        244,
+        192,
+        0,
+        122
+      ],
+      "center": [
+        254,
+        190,
+        0,
+        133
+      ],
+      "midRight": [
+        251,
+        177,
+        0,
+        113
+      ],
+      "bottomMid": [
+        250,
+        183,
+        0,
+        131
+      ]
+    }
+  },
+  "barkAlbedoSha256": "43c5e7bce13cebac95111ea25d9ab31d08c5fd617133ee8a4c5e0088ad87f9a6",
+  "barkNormalSha256": "18fcf2c55a84782af0e469f2616a76a7374d8311fe3a74ae1edb46c12525fe60",
+  "barkOrmSha256": "85ee830d9314c04b281059f0b13780721f56b04d78e5e497904fb5080f0db534"
+}

@@ -15,6 +15,7 @@
 #include "Api/RtApiScene.h"
 #include "Api/RtApiScatter.h"
 #include "Api/RtApiWorld.h"
+#include "../Atmosphere/StudioAtmosphere.h"
 #include "json.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -500,6 +501,12 @@ void SceneUI::drawWorldContent(UIContext& ctx) {
     // ═══════════════════════════════════════════════════════════
     // Solid Color Mode
     // ═══════════════════════════════════════════════════════════
+#ifndef RT_PLAYER
+    if (UIWidgets::BeginSection("Live Atmosphere", ImVec4(0.45f, 0.78f, 0.86f, 1.0f))) {
+        PlayerConsole::studioAtmospherePanel();
+        UIWidgets::EndSection();
+    }
+#endif
     if (current_mode == WORLD_MODE_COLOR) {
         if (UIWidgets::BeginSection("Background", ImVec4(0.6f, 0.4f, 0.8f, 1.0f))) {
             // Color

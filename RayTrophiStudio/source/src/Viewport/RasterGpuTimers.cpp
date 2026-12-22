@@ -26,7 +26,6 @@ const char* rasterStageName(RasterStage stage) {
         case RasterStage::VolumeSdf:    return "volume_sdf";
         case RasterStage::Transmission: return "transmission";
         case RasterStage::TransientVfx: return "transient_vfx";
-        case RasterStage::WaterSurfaceFsr: return "water_surface_fsr";
         case RasterStage::Taa:          return "taa";
         case RasterStage::AerialFroxel: return "aerial_froxel";
         case RasterStage::WaterSurface: return "water_surface";

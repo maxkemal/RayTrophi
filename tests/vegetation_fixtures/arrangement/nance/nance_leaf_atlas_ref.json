@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Nance",
+  "family": "brush/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.289,
+    "form": "ovate",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0.066
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      151.04,
+      134.26,
+      49.34,
+      110.96
+    ],
+    "minRgba": [
+      47,
+      69,
+      32,
+      0
+    ],
+    "maxRgba": [
+      255,
+      204,
+      94,
+      255
+    ],
+    "alphaCoverageGe050": 0.43512,
+    "samples": {
+      "topLeft": [
+        56,
+        82,
+        37,
+        0
+      ],
+      "center": [
+        223,
+        175,
+        86,
+        0
+      ],
+      "midRight": [
+        221,
+        174,
+        86,
+        0
+      ],
+      "bottomMid": [
+        255,
+        188,
+        41,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "bca250694815944aba25a18cebb001dd2736b9e8de724f2c46cda4b99fe0bc19",
+  "leafNormalSha256": "e9d24715a395ef60144ad0867a418c59bea034e0753faabced1b30472479b87d",
+  "leafOrmSha256": "f15f683a64de45f4f8b8b6dd2e7f4536ca8f176b7a4edf1871d3660098c73898"
+}

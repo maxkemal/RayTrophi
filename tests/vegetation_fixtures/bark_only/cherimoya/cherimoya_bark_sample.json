@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cherimoya",
+  "family": "oval/fibrous",
+  "seed": 1,
+  "barkType": "fibrous",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      88.41,
+      68.86,
+      56.21,
+      255
+    ],
+    "minRgba": [
+      27,
+      19,
+      14,
+      255
+    ],
+    "maxRgba": [
+      208,
+      216,
+      178,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        88,
+        69,
+        58,
+        255
+      ],
+      "center": [
+        105,
+        81,
+        66,
+        255
+      ],
+      "midRight": [
+        86,
+        63,
+        50,
+        255
+      ],
+      "bottomMid": [
+        87,
+        65,
+        53,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.03,
+      128.04,
+      233.65,
+      255
+    ],
+    "minRgba": [
+      5,
+      9,
+      153,
+      255
+    ],
+    "maxRgba": [
+      252,
+      249,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        150,
+        153,
+        250,
+        255
+      ],
+      "center": [
+        93,
+        90,
+        244,
+        255
+      ],
+      "midRight": [
+        118,
+        126,
+        255,
+        255
+      ],
+      "bottomMid": [
+        39,
+        107,
+        216,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      223.47,
+      233.32,
+      0,
+      117.15
+    ],
+    "minRgba": [
+      58,
+      161,
+      0,
+      4
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      232
+    ],
+    "alphaCoverageGe050": 0.32568,
+    "samples": {
+      "topLeft": [
+        236,
+        240,
+        0,
+        114
+      ],
+      "center": [
+        254,
+        244,
+        0,
+        135
+      ],
+      "midRight": [
+        236,
+        230,
+        0,
+        117
+      ],
+      "bottomMid": [
+        236,
+        233,
+        0,
+        115
+      ]
+    }
+  },
+  "barkAlbedoSha256": "873bfceedb794e89c566b897aa4c7832a1166910fd995776281f37b8883aea9b",
+  "barkNormalSha256": "d5dbb043cb1a679b97445b4c9092e867559aec6b1d02ee747fc034b7b51553b5",
+  "barkOrmSha256": "b38021f35933ac06a0405f4d00668110262265c36951bcca0133c5e89e2fc449"
+}

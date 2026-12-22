@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Whitebark Pine",
+  "family": "pine/shaggy",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.313,
+    "pairs": 8,
+    "rise": 0.47801000000000005,
+    "tuft": 5,
+    "pine": {
+      "needle": 0.058,
+      "length": 0.3171,
+      "weep": 0.1919999999999999,
+      "scale": 1.51,
+      "aspect": 0.74
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      60.78,
+      91.94,
+      60.71,
+      70.51
+    ],
+    "minRgba": [
+      30,
+      47,
+      31,
+      0
+    ],
+    "maxRgba": [
+      144,
+      186,
+      114,
+      255
+    ],
+    "alphaCoverageGe050": 0.27651,
+    "samples": {
+      "topLeft": [
+        56,
+        88,
+        59,
+        0
+      ],
+      "center": [
+        56,
+        88,
+        59,
+        0
+      ],
+      "midRight": [
+        56,
+        88,
+        59,
+        0
+      ],
+      "bottomMid": [
+        56,
+        88,
+        59,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0ad710cfdf4cf5b38cbf2ec0c000a5dec6f12a70ab6a9d27e89ca993034a1844",
+  "leafNormalSha256": "354a30cf223d9d2566c39546c14b841ad0c9fbd4ca32e313e3a2b3be12515490",
+  "leafOrmSha256": "cf803485692e634f44120d0441f4cd2b7d5f147f6d437b90225e1ceb0690b8e6"
+}

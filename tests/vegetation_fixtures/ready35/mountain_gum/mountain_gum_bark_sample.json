@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mountain Gum",
+  "family": "lance/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      199.3,
+      183.3,
+      165.1,
+      255
+    ],
+    "minRgba": [
+      54,
+      66,
+      28,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        213,
+        202,
+        190,
+        255
+      ],
+      "center": [
+        205,
+        181,
+        158,
+        255
+      ],
+      "midRight": [
+        186,
+        163,
+        142,
+        255
+      ],
+      "bottomMid": [
+        213,
+        200,
+        184,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      254.42,
+      255
+    ],
+    "minRgba": [
+      55,
+      56,
+      223,
+      255
+    ],
+    "maxRgba": [
+      203,
+      198,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        135,
+        133,
+        255,
+        255
+      ],
+      "center": [
+        128,
+        124,
+        255,
+        255
+      ],
+      "midRight": [
+        125,
+        125,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        125,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      249.46,
+      169.82,
+      0,
+      134.34
+    ],
+    "minRgba": [
+      188,
+      103,
+      0,
+      107
+    ],
+    "maxRgba": [
+      255,
+      241,
+      0,
+      178
+    ],
+    "alphaCoverageGe050": 0.99216,
+    "samples": {
+      "topLeft": [
+        252,
+        181,
+        0,
+        134
+      ],
+      "center": [
+        254,
+        171,
+        0,
+        134
+      ],
+      "midRight": [
+        251,
+        159,
+        0,
+        130
+      ],
+      "bottomMid": [
+        250,
+        176,
+        0,
+        134
+      ]
+    }
+  },
+  "barkAlbedoSha256": "e603221bb485c685f23764ccba375bf76ad722f05a4c29e5cb97211ccc0c88e3",
+  "barkNormalSha256": "b005fc79b90dcd3daddf20565cbbdbee0eff81928592a408701a5f23d8f547b6",
+  "barkOrmSha256": "3796aa339ed18780f956d987d2979daa4ffbfc7eee3287db38a9ffd72830feef"
+}

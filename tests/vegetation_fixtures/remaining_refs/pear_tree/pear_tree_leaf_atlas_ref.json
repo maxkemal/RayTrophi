@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pear Tree",
+  "family": "apple/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.344,
+    "form": "ovate",
+    "ribs": 10,
+    "teeth": 19,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      89.2,
+      111,
+      42.99,
+      146.41
+    ],
+    "minRgba": [
+      49,
+      55,
+      22,
+      0
+    ],
+    "maxRgba": [
+      205,
+      232,
+      92,
+      255
+    ],
+    "alphaCoverageGe050": 0.57414,
+    "samples": {
+      "topLeft": [
+        59,
+        85,
+        32,
+        0
+      ],
+      "center": [
+        60,
+        68,
+        27,
+        0
+      ],
+      "midRight": [
+        60,
+        68,
+        27,
+        0
+      ],
+      "bottomMid": [
+        72,
+        82,
+        33,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "bc7a0d73483b2b6a2bc6df66ffa23b4b6bfdba44f57b9b3883546f97a3d75fdf",
+  "leafNormalSha256": "bb81f3ace7aea985c9f6025fcbef3a3cb6234b98d704c3d01076c9fc653ff00a",
+  "leafOrmSha256": "003388abb5cdfe87d21e75e17b94b50410b186ea655b3eb998e7ac20c5a81bdc"
+}

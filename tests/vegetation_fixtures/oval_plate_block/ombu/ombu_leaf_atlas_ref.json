@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ombu",
+  "family": "oval/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.221,
+    "form": "ovate",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.065,
+    "petiole": 0.214
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      77.86,
+      109.47,
+      48.11,
+      123.72
+    ],
+    "minRgba": [
+      37,
+      64,
+      28,
+      0
+    ],
+    "maxRgba": [
+      169,
+      209,
+      92,
+      255
+    ],
+    "alphaCoverageGe050": 0.48519,
+    "samples": {
+      "topLeft": [
+        48,
+        79,
+        35,
+        0
+      ],
+      "center": [
+        71,
+        102,
+        45,
+        0
+      ],
+      "midRight": [
+        95,
+        130,
+        57,
+        0
+      ],
+      "bottomMid": [
+        119,
+        152,
+        67,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "d288e5d505880093f5a35c7bc8fcde7277e859f135887bcb8748bba86459e74c",
+  "leafNormalSha256": "4ab497b9d862624167790bfa09852824090843ac745e8a78ba219011893f2f4a",
+  "leafOrmSha256": "e2bf0ced2930c3ff4206bb0a4d4fa17006e3896275908c23f5208a0a522eacf8"
+}

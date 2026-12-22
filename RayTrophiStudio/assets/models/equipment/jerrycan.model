@@ -1,0 +1,16 @@
+# title: Jerrycan
+# about: Fuel can with pressed sides, three handles and a cap
+# tags: bidon, benzin, fuel, canister
+model jerrycan m
+let h=0.47  #: Height | 0.02..10
+let w=h*0.73  #: Width | h*0.5..h*1.2
+let d=h*0.35  #: Depth | h*0.2..h*0.7
+let b=h*0.86
+let s=min(w,d)
+body = box w,b,d round=s*0.14 at=0,b/2,0
+- pipe w*0.3-w/2,b*0.2-b/2,d/2+s*0.03 w*0.7-w/2,b*0.8-b/2,d/2+s*0.03 d=s*0.13 mirror=xz
+handle = pipe w*0.02-w*0.3,b-s*0.05,0 w*0.02-w*0.3,h*0.955,0 w*0.2,h*0.955,0 w*0.2,b-s*0.05,0 d=h*0.035 bend=h*0.03 move=0,0,-d*0.27 line=3,0,0,d*0.27
+neck = cyl d=s*0.3 h=h*0.12 at=w*0.36,b+h*0.03,0
+cap = cyl d=s*0.38 h=h*0.05 bevel=h*0.006 at=w*0.36,b+h*0.1,0
+mat cap color=.08,.08,.09 rough=.45 metal=1
+mat * color=.2,.25,.13 rough=.5

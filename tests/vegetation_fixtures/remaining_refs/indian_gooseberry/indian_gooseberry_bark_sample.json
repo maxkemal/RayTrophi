@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Indian Gooseberry",
+  "family": "citrus/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      110.7,
+      102.2,
+      90.37,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      3,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        122,
+        109,
+        96,
+        255
+      ],
+      "center": [
+        142,
+        133,
+        121,
+        255
+      ],
+      "midRight": [
+        119,
+        109,
+        99,
+        255
+      ],
+      "bottomMid": [
+        123,
+        116,
+        107,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.37,
+      128.06,
+      221.14,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      142,
+      255
+    ],
+    "maxRgba": [
+      253,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        213,
+        109,
+        221,
+        255
+      ],
+      "center": [
+        85,
+        83,
+        239,
+        255
+      ],
+      "midRight": [
+        140,
+        94,
+        250,
+        255
+      ],
+      "bottomMid": [
+        75,
+        118,
+        243,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      210.28,
+      220.98,
+      0,
+      106.1
+    ],
+    "minRgba": [
+      50,
+      146,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.30942,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        247,
+        225,
+        0,
+        125
+      ]
+    }
+  },
+  "barkAlbedoSha256": "42c053f8be1a15e94e17650a39f082af4baaac7646a0f307235972cec1bb5975",
+  "barkNormalSha256": "a220371f89cfc1b7a1dc4ddf78d87ae8292842dac59217405a627ced7f232277",
+  "barkOrmSha256": "768f7b7322e518e0ab36ee4bf24ecec9075ee0c99c6e9bedf57860bafbba5b0e"
+}

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Turkish Hazel",
+  "botanicalName": "Corylus colurna",
+  "slug": "turkish_hazel",
+  "family": "oval/cork",
+  "shape": "oval",
+  "barkType": "cork",
+  "margin": "serrate",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.99,
+    "widths": [
+      1.0911764705882352,
+      0.8573823529411765,
+      0.61,
+      0.3054117647058824,
+      0.03635294117647059
+    ],
+    "arch": -0.049,
+    "forkStart": null,
+    "forkLift": 0.42,
+    "spire": true,
+    "tiers": 11,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.413,
+    "form": "cordate",
+    "ribs": 9,
+    "teeth": 28,
+    "bend": 0,
+    "pointedHeart": true
+  },
+  "bark": {
+    "barkType": "cork",
+    "bark": "#827866",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.81,
+    "barkScale": 1.0995238095238096,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.45,
+    "lichen": 0.26,
+    "weathering": 0.58,
+    "roughness": 0.97
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 17,
+    "radius": 0.47,
+    "bend": 0.074,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.21,
+    "spread": 0.37,
+    "lift": 0.26,
+    "twist": 0.31958000000000003,
+    "branches": 23,
+    "forks": 8,
+    "density": 1.35,
+    "leafSize": 0.19,
+    "droop": 0.21,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:cork",
+    "crown:spire",
+    "crown:tiers=11"
+  ],
+  "firstBlocker": "bark:cork",
+  "clusters": [
+    "bark_type:cork",
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

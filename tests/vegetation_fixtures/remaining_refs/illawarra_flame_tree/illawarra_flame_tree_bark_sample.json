@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Illawarra Flame Tree",
+  "family": "bloom/fine",
+  "seed": 1,
+  "barkType": "fine",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      117.7,
+      119.03,
+      99.12,
+      255
+    ],
+    "minRgba": [
+      33,
+      30,
+      23,
+      255
+    ],
+    "maxRgba": [
+      224,
+      226,
+      187,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        120,
+        125,
+        107,
+        255
+      ],
+      "center": [
+        123,
+        122,
+        101,
+        255
+      ],
+      "midRight": [
+        104,
+        103,
+        84,
+        255
+      ],
+      "bottomMid": [
+        130,
+        132,
+        111,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      251.7,
+      255
+    ],
+    "minRgba": [
+      10,
+      14,
+      164,
+      255
+    ],
+    "maxRgba": [
+      243,
+      246,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        137,
+        130,
+        255,
+        255
+      ],
+      "center": [
+        119,
+        106,
+        253,
+        255
+      ],
+      "midRight": [
+        131,
+        123,
+        255,
+        255
+      ],
+      "bottomMid": [
+        115,
+        114,
+        254,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      243.23,
+      181.96,
+      0,
+      123.49
+    ],
+    "minRgba": [
+      90,
+      116,
+      0,
+      26
+    ],
+    "maxRgba": [
+      255,
+      248,
+      0,
+      199
+    ],
+    "alphaCoverageGe050": 0.36369,
+    "samples": {
+      "topLeft": [
+        244,
+        192,
+        0,
+        122
+      ],
+      "center": [
+        254,
+        190,
+        0,
+        133
+      ],
+      "midRight": [
+        251,
+        177,
+        0,
+        113
+      ],
+      "bottomMid": [
+        250,
+        183,
+        0,
+        131
+      ]
+    }
+  },
+  "barkAlbedoSha256": "c4df2346e25a11f435d825d76779e758d30803815009867e9569ef6dc9f987ed",
+  "barkNormalSha256": "4b05f671931b74ad47176f8fdf59067c228ad55b03577cc8a4449f2dc8c3d832",
+  "barkOrmSha256": "eaf7c63a8956a51031d59aba5999ef687b2e3e485dd3683a1108f3ba8a0c2af0"
+}

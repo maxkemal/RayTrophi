@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sausage Tree",
+  "family": "compound/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.434,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.363,
+    "tooth": 0.054
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      102.01,
+      130.29,
+      60.43,
+      86.24
+    ],
+    "minRgba": [
+      49,
+      73,
+      34,
+      0
+    ],
+    "maxRgba": [
+      214,
+      247,
+      116,
+      255
+    ],
+    "alphaCoverageGe050": 0.33821,
+    "samples": {
+      "topLeft": [
+        64,
+        93,
+        43,
+        0
+      ],
+      "center": [
+        90,
+        117,
+        54,
+        0
+      ],
+      "midRight": [
+        88,
+        115,
+        53,
+        0
+      ],
+      "bottomMid": [
+        151,
+        179,
+        84,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c09e48bb8e1420ddfb1fa8f7efe7e50097eb4255b596b0cd6878f948f2bfe817",
+  "leafNormalSha256": "205ca88e4aae1b036b4311da09791c51cf12762c895463cf28bb875aa447a58a",
+  "leafOrmSha256": "2b2afdbd0311bd30565a50e1a7405f3e0e10e824255b392d23b838702902e765"
+}

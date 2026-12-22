@@ -1,0 +1,97 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chilean Hazelnut",
+  "family": "compound/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.359,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": true,
+    "blade": "Chilean Hazelnut",
+    "stagger": 0.062,
+    "rise": 0.116,
+    "tooth": 0.208,
+    "terminalTeeth": 8
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      79.39,
+      113.64,
+      52.65,
+      91.76
+    ],
+    "minRgba": [
+      35,
+      65,
+      27,
+      0
+    ],
+    "maxRgba": [
+      175,
+      212,
+      106,
+      255
+    ],
+    "alphaCoverageGe050": 0.35984,
+    "samples": {
+      "topLeft": [
+        47,
+        81,
+        35,
+        0
+      ],
+      "center": [
+        69,
+        102,
+        46,
+        0
+      ],
+      "midRight": [
+        67,
+        100,
+        46,
+        0
+      ],
+      "bottomMid": [
+        122,
+        154,
+        76,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7eb4fcf4ec14213cece3b2a971c491961dedbf85a890989c49c2e22d67d43836",
+  "leafNormalSha256": "2aa7dd224cbaac6c647c970d2249913ad4e0805e65349d7cc993aac2aad14e1e",
+  "leafOrmSha256": "604c5d12ac8e90d547e0bcb571620c6ba2c8efa349b37288ff5c6cac74814052"
+}

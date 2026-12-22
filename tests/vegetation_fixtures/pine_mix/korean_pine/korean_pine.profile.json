@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Korean Pine",
+  "botanicalName": "Pinus koraiensis",
+  "slug": "korean_pine",
+  "family": "pine/plate",
+  "shape": "pine",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.99,
+    "widths": [
+      1.0524,
+      0.8414839999999999,
+      0.61,
+      0.311616,
+      0.037904
+    ],
+    "arch": -0.049,
+    "forkStart": null,
+    "forkLift": 0.42,
+    "spire": true,
+    "tiers": 11,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.377,
+    "pairs": 8,
+    "rise": 0.46329000000000004,
+    "tuft": 5,
+    "pine": {
+      "needle": 0.094,
+      "length": 0.9814999999999999,
+      "weep": 0,
+      "scale": 3.7749999999999995,
+      "aspect": 0.94
+    }
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#504947",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.2185714285714286,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.26,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 25,
+    "radius": 0.57,
+    "bend": 0.074,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.21,
+    "spread": 0.29,
+    "lift": 0.26,
+    "twist": 0.31958000000000003,
+    "branches": 29,
+    "forks": 8,
+    "density": 1.35,
+    "leafSize": 0.26,
+    "droop": 0.21,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "crown:spire",
+    "crown:tiers=11"
+  ],
+  "firstBlocker": "crown:spire",
+  "clusters": [
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

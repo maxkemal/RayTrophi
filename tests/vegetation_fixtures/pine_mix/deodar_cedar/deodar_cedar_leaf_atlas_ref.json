@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Deodar Cedar",
+  "family": "pine/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.4,
+    "pairs": 5,
+    "rise": 0.33,
+    "tuft": 6,
+    "branchlet": {
+      "layout": "spur",
+      "length": 0.75,
+      "size": 0.041,
+      "width": 0.00094,
+      "aspect": 0.9,
+      "forks": 8,
+      "scale": 4.261363636363637
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      58.64,
+      98.69,
+      78.17,
+      78.41
+    ],
+    "minRgba": [
+      33,
+      54,
+      32,
+      0
+    ],
+    "maxRgba": [
+      147,
+      184,
+      155,
+      255
+    ],
+    "alphaCoverageGe050": 0.3075,
+    "samples": {
+      "topLeft": [
+        48,
+        91,
+        71,
+        0
+      ],
+      "center": [
+        48,
+        91,
+        71,
+        0
+      ],
+      "midRight": [
+        48,
+        91,
+        71,
+        0
+      ],
+      "bottomMid": [
+        48,
+        91,
+        71,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7c703a52eb277ec7094775bdd9eea15f3fd6dbb6a102d383644ab9a4bd26521d",
+  "leafNormalSha256": "095ec448ecc4f5b15bd139a98b31e956fd9f9d9802e301fa010b3b735d659023",
+  "leafOrmSha256": "49e47d3b51d3a41be5c14ef4a58de90cd1800f544fdeae82cb4cb54cdc6494ab"
+}

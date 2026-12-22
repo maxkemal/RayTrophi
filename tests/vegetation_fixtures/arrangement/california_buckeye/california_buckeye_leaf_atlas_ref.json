@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "California Buckeye",
+  "family": "palmate/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.486,
+    "fingers": 5,
+    "fingerWidth": 0.811,
+    "petiolule": 0.12,
+    "serrated": true,
+    "tooth": 0.071
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      84.09,
+      107.77,
+      47.43,
+      62.42
+    ],
+    "minRgba": [
+      45,
+      61,
+      28,
+      0
+    ],
+    "maxRgba": [
+      164,
+      205,
+      87,
+      255
+    ],
+    "alphaCoverageGe050": 0.24477,
+    "samples": {
+      "topLeft": [
+        58,
+        77,
+        35,
+        0
+      ],
+      "center": [
+        75,
+        97,
+        43,
+        0
+      ],
+      "midRight": [
+        74,
+        96,
+        42,
+        0
+      ],
+      "bottomMid": [
+        117,
+        147,
+        63,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "da8855788651e9a925c82a5387daa7f7a04f03c645e88c9d3bbe4271f2186f1a",
+  "leafNormalSha256": "5d2f88c57b04a47d32c941a5cbd255d15870dfa255720d51bef33cdfb3b0176b",
+  "leafOrmSha256": "0e12089c49c589d03bdc780492f6b064da2bb6b29de1630c26fe5aae7fe939a4"
+}

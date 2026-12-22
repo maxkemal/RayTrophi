@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Yellow Delonix",
+  "family": "wattle/mottled",
+  "seed": 1,
+  "barkType": "mottled",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      137.55,
+      81.24,
+      56.59,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      208,
+      167,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        154,
+        91,
+        64,
+        255
+      ],
+      "center": [
+        127,
+        67,
+        41,
+        255
+      ],
+      "midRight": [
+        143,
+        79,
+        51,
+        255
+      ],
+      "bottomMid": [
+        120,
+        66,
+        43,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.02,
+      128.04,
+      248.51,
+      255
+    ],
+    "minRgba": [
+      7,
+      8,
+      154,
+      255
+    ],
+    "maxRgba": [
+      246,
+      249,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        180,
+        162,
+        239,
+        255
+      ],
+      "center": [
+        142,
+        87,
+        247,
+        255
+      ],
+      "midRight": [
+        121,
+        127,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        92,
+        250,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      239.8,
+      151.69,
+      0,
+      133.56
+    ],
+    "minRgba": [
+      84,
+      77,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      246,
+      0,
+      232
+    ],
+    "alphaCoverageGe050": 0.66213,
+    "samples": {
+      "topLeft": [
+        231,
+        168,
+        0,
+        126
+      ],
+      "center": [
+        252,
+        140,
+        0,
+        127
+      ],
+      "midRight": [
+        251,
+        140,
+        0,
+        135
+      ],
+      "bottomMid": [
+        250,
+        138,
+        0,
+        127
+      ]
+    }
+  },
+  "barkAlbedoSha256": "f63c8f4727e399a8806373fbbe2d039505e3217af6e15a730b2753de0da01a0e",
+  "barkNormalSha256": "05d9e90808d8c10548fcccdf9196a82cbc5cd29f13ef5cebd7f6216a82babb3b",
+  "barkOrmSha256": "effcd192bbb6aa063d34b0ace97955f6da5e3b10da3de4f03a1a35f0728ea66d"
+}

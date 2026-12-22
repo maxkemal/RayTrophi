@@ -1,0 +1,71 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Brazil Nut Tree",
+  "botanicalName": "Bertholletia excelsa",
+  "slug": "brazil_nut_tree",
+  "family": "oval/furrowed",
+  "shape": "oval",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.23,
+    "form": "oblong",
+    "ribs": 15,
+    "teeth": 0,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#736252",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.56,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.35,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 30,
+    "radius": 0.87,
+    "bend": 0.18,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.62,
+    "spread": 0.47,
+    "lift": 0.68,
+    "twist": 0.54,
+    "branches": 16,
+    "forks": 9,
+    "density": 1.45,
+    "leafSize": 0.247,
+    "droop": 0.14,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "grow:species_custom"
+  ],
+  "firstBlocker": "grow:species_custom",
+  "clusters": [
+    "grow:species_custom"
+  ],
+  "ready": false
+}

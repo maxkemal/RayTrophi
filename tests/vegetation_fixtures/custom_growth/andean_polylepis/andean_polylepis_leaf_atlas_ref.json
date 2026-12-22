@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Andean Polylepis",
+  "family": "compound/scroll",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.51,
+    "pairs": 1,
+    "pinnae": 0,
+    "terminal": true,
+    "rise": 0.21,
+    "tooth": 0.09,
+    "petiolule": 0.062,
+    "slender": 0.338,
+    "terminalWidth": 0.229,
+    "blade": "Andean Polylepis"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      96.95,
+      113.93,
+      51.18,
+      67.61
+    ],
+    "minRgba": [
+      54,
+      68,
+      26,
+      0
+    ],
+    "maxRgba": [
+      185,
+      206,
+      105,
+      255
+    ],
+    "alphaCoverageGe050": 0.26513,
+    "samples": {
+      "topLeft": [
+        68,
+        85,
+        33,
+        0
+      ],
+      "center": [
+        87,
+        103,
+        45,
+        0
+      ],
+      "midRight": [
+        85,
+        101,
+        44,
+        0
+      ],
+      "bottomMid": [
+        134,
+        151,
+        75,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7bbc50aa789a88f7236213e85980975e1ba9d6cb43b3d1a2b47ff8b8fe12ee69",
+  "leafNormalSha256": "1255fc4fdfd8dcff641a4c803847a0f9f6ba12fdc0ae5c2d8f79694e95fb3b8f",
+  "leafOrmSha256": "d41ceee316f65b76a99aa864d67b3d66664e492eb423b768f6ff58f4aae5a00d"
+}

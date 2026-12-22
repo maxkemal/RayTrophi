@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Linden",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.414,
+    "form": "cordate",
+    "ribs": 8,
+    "teeth": 27,
+    "bend": 0,
+    "pointedHeart": true,
+    "petiole": 0.151
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      107.12,
+      135.31,
+      61.52,
+      115.73
+    ],
+    "minRgba": [
+      58,
+      82,
+      36,
+      0
+    ],
+    "maxRgba": [
+      218,
+      250,
+      117,
+      255
+    ],
+    "alphaCoverageGe050": 0.45384,
+    "samples": {
+      "topLeft": [
+        73,
+        102,
+        45,
+        0
+      ],
+      "center": [
+        97,
+        124,
+        56,
+        0
+      ],
+      "midRight": [
+        141,
+        172,
+        79,
+        0
+      ],
+      "bottomMid": [
+        155,
+        183,
+        85,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "f5ec89a2d9443e8952fd87510f5d707941200473dc52d9227026912d06d9bc4a",
+  "leafNormalSha256": "9aa53de6187c724be3e3005d7888b7f91956831de0a753a167c519585f5a71a0",
+  "leafOrmSha256": "8026b7906e43f69463a0531ac64b3a5b6b231c76bd7709270b4a214d470148bf"
+}

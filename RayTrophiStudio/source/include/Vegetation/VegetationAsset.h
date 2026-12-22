@@ -12,11 +12,19 @@ namespace Vegetation {
 
 // One owner at a time. Camera changes reuse the last fully generated plant.
 struct PreviewCache {
+    bool reused = false;
     BuildResult plant;
     std::array<float, 3> boundsMin{}, boundsMax{};
     uint64_t triangles = 0;
     uint64_t vertices = 0;
     std::vector<uint8_t> rgb;
+    struct Surface {
+        float u = -1.f;
+        float v = -1.f;
+        Slot slot = Slot::Bark;
+    };
+    std::vector<Surface> surface;
+    const Surface* hit(float x, float y) const;
     static constexpr int size = 320; // JPEG thumbnail
     static constexpr int rasterSize = size * 2; // Raw editor preview
     float span() const;
@@ -49,7 +57,7 @@ struct PreviewCache {
     std::vector<uint8_t> render(float degrees, float zoom, bool jpeg,
                                 const std::atomic<bool>* cancel, float pitch = 0.0f,
                                 bool perspective = false, bool impostor = false,
-                                bool atlas = false, int mip = 0);
+                                bool atlas = false, int mip = 0, bool captureSurface = false);
 };
 
 struct AssetRequest {

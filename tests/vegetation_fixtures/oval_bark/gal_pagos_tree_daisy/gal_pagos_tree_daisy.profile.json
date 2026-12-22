@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Galápagos Tree Daisy",
+  "botanicalName": "Scalesia pedunculata",
+  "slug": "gal_pagos_tree_daisy",
+  "family": "oval/fine",
+  "shape": "oval",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [
+    {
+      "index": 3,
+      "char": "á",
+      "codePoint": "U+00E1"
+    }
+  ],
+  "crownForm": {
+    "stem": 0.839,
+    "widths": [
+      0.731,
+      0.963,
+      1,
+      0.803,
+      0.384
+    ],
+    "arch": 0.11,
+    "forkStart": null,
+    "forkLift": 0.763,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.283,
+    "form": "pointed",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.074
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#827f75",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.71,
+    "barkScale": 1.176,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.26,
+    "lichen": 0.577,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 10.54,
+    "radius": 0.271,
+    "bend": 0.364,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.426,
+    "spread": 0.485,
+    "lift": 0.564,
+    "twist": 0.57,
+    "branches": 19,
+    "forks": 6,
+    "density": 1.337,
+    "leafSize": 0.257,
+    "droop": 0.164,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:fine",
+    "name:non_ascii(U+00E1)"
+  ],
+  "firstBlocker": "bark:fine",
+  "clusters": [
+    "bark_type:fine",
+    "name:utf8_escape_non_ascii"
+  ],
+  "ready": false
+}

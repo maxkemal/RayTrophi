@@ -1,0 +1,100 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Wollemi Pine",
+  "botanicalName": "Wollemia nobilis",
+  "slug": "wollemi_pine",
+  "family": "needle/scaly",
+  "shape": "needle",
+  "barkType": "scaly",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "scaly",
+  "inGrowJs": false,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 1,
+    "widths": [
+      0.73,
+      0.97,
+      1,
+      0.72,
+      0.09
+    ],
+    "arch": -0.185,
+    "forkStart": null,
+    "forkLift": 0.33,
+    "spire": true,
+    "tiers": 12,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.391,
+    "pairs": 15,
+    "rise": 0.09,
+    "tuft": 1,
+    "branchlet": {
+      "layout": "ranks",
+      "length": 0.62,
+      "size": 0.049,
+      "width": 0.0038,
+      "aspect": 0.74,
+      "forks": 0,
+      "scale": 1.8181818181818181
+    }
+  },
+  "bark": {
+    "barkType": "scaly",
+    "bark": "#654334",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.68,
+    "barkScale": 1,
+    "grooveScale": 0.89,
+    "grooveDepth": 1,
+    "scars": 0.28,
+    "lichen": 0.092,
+    "weathering": 0.43,
+    "roughness": 0.83
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 22,
+    "radius": 0.52,
+    "bend": 0.13,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.22,
+    "spread": 0.196,
+    "lift": 0.15,
+    "twist": 0.54,
+    "branches": 43,
+    "forks": 7,
+    "density": 1.34,
+    "leafSize": 0.341,
+    "droop": 0.52,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "conifer:non_spruce_needle",
+    "crown:spire",
+    "crown:tiers=12"
+  ],
+  "firstBlocker": "conifer:non_spruce_needle",
+  "clusters": [
+    "conifer_non_spruce_needle",
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

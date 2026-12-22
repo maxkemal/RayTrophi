@@ -111,9 +111,9 @@ void LeafMesher::spray(const ShootSite& site) {
     const GrowthLimb& limb = tree_.limbs[discard_ ? 0 : static_cast<size_t>(site.limb)];
     const Vec3* line = &tree_.points[limb.firstPoint];
     const int last = limb.segments;
-    const bool pine = profile_.form == GrowthForm::Conifer;
+    const bool conifer = profile_.form == GrowthForm::Conifer;
     const bool willow = profile_.form == GrowthForm::Weeping;
-    const double rate = pine || willow ? 17.0 : 19.0;
+    const double rate = profile_.spire() ? 9.0 : (conifer || willow || profile_.blade) ? 17.0 : 19.0;
     const double variation = j();
     const double count = jsRound((p_.density / p_.leafSpacing) * tree_.leafSpacing * rate *
                                  (willow ? 1.86 : 1.0) * (1.0 + variation * 0.25) * site.density);
@@ -126,9 +126,9 @@ void LeafMesher::spray(const ShootSite& site) {
     const Vec3 tangent = Vec3(line[last]).sub(line[0]).normalize();
     Vec3 flank{}, normal{};
     double shootSize = 0.0;
-    if (pine) {
+    if (conifer) {
         // Editing height keeps the authored spray length.
-        const double scale = profile_.pine.scale;
+        const double scale = profile_.spruce ? profile_.spruce->scale : profile_.pine.scale;
         shootSize = (std::min)(0.14 * p_.height, p_.leafSize * scale);
         const Vec3 up = std::abs(tangent.y) > 0.95 ? Vec3{0.0, 0.0, 1.0} : kUp;
         flank.crossVectors(tangent, up).normalize();
@@ -136,19 +136,19 @@ void LeafMesher::spray(const ShootSite& site) {
             flank.applyAxisAngle(tangent, 0.37 * std::sin(phase));
             normal.crossVectors(flank, tangent);
             const double span = line[0].distanceTo(line[last]);
-            shootSize = (std::min)(shootSize * 1.12, shootSize * 0.86 + span * 0.72) *
+            shootSize = (std::min)(shootSize * (profile_.spruce ? 1.24 : 1.12), shootSize * 0.86 + span * 0.72) *
                         (0.96 + 0.12 * std::cos(phase));
         } else {
             normal.crossVectors(tangent, flank);
         }
     }
     const double tintNoise = j();
-    const double localTint = site.light * (1.0 + tintNoise * (pine ? 0.09 : 0.21));
-    const double first = site.first >= 0 ? site.first : (pine && native ? 0.24 : 0.045);
+    const double localTint = site.light * (1.0 + tintNoise * (conifer ? 0.09 : 0.21));
+    const double first = site.first >= 0 ? site.first : (conifer && !profile_.spruce && native ? 0.24 : 0.045);
     for (int i = 0; i < count; ++i) {
         const double node = std::floor(static_cast<double>(i) / group);
         const double along = group == 1 ? i + draw() : ((node + 0.5) * count) / std::ceil(count / group);
-        const bool leader = pine && native && i == count - 1;
+        const bool leader = conifer && native && i == count - 1;
         const double t = leader ? 1.0 : first + ((1.0 - first) * along) / count;
         // Do not repopulate a cut stem with all its original leaves.
         // Consume the same random sequence so adjacent branches stay stable.
@@ -156,17 +156,20 @@ void LeafMesher::spray(const ShootSite& site) {
         const double s = t * last;
         const int k = (std::min)(last - 1, static_cast<int>(std::floor(s)));
         const Vec3 base = Vec3(line[k]).lerp(line[k + 1], s - k);
-        if (pine && native) {
+        if (conifer && native) {
             const double jitter = j();
             const double sign = (i % 2 ? -1.0 : 1.0) * (std::cos(phase) < 0.0 ? -1.0 : 1.0);
             const double sweep = leader ? jitter * 0.07 : sign * (1.12 - 0.54 * t + 0.32 * jitter);
             const double liftNoise = j();
-            const double lift = 0.39 - 0.55 * p_.droop + liftNoise * 0.36;
+            const double lift = profile_.spruce ? 0.31 * t - 0.53 * p_.droop + liftNoise * 0.37
+                                                : 0.39 - 0.55 * p_.droop + liftNoise * 0.36;
             Vec3 axis = Vec3(line[k + 1]).sub(line[k]).normalize().lerp(tangent, 0.36).normalize();
             axis.addScaledVector(flank, sweep).addScaledVector(normal, lift).normalize();
             const double roll = j();
             Vec3 side = Vec3(axis).cross(normal).normalize();
-            side.applyAxisAngle(axis, 0.84 * std::sin(phase + i * 2.4) + 0.19 * roll);
+            const double twist = std::sin(phase + i * 2.4);
+            side.applyAxisAngle(axis, profile_.spruce ? 0.64 * twist + 0.24 * roll
+                                                      : 0.84 * twist + 0.19 * roll);
             const double sizeNoise = j();
             const double size = shootSize * (leader ? 1.06 : 0.83 + 0.11 * t) * (1.0 + 0.21 * sizeNoise);
             blade(base, axis, side, size, site.cluster, localTint * (0.91 + 0.16 * t));
@@ -175,7 +178,7 @@ void LeafMesher::spray(const ShootSite& site) {
         const double a = group > 1 ? phase + node * kPi * 0.5 + ((i % group) * 2.0 * kPi) / group
                                    : (alternate ? i * kPi : i * 2.39996) + phase + j() * (native ? 0.45 : 0.072);
         const double noise = j();
-        if (pine) {
+        if (conifer) {
             Vec3 axis = Vec3(tangent).multiplyScalar(0.6 + 0.23 * noise + 0.45 * t);
             axis.addScaledVector(flank, std::cos(a) * 0.8).addScaledVector(normal, std::sin(a) * 0.8);
             axis.y -= p_.droop * (1.0 - t * 0.54);
@@ -192,16 +195,16 @@ void LeafMesher::spray(const ShootSite& site) {
                               .addScaledVector(tangent, willow ? 1.15 : 0.47).normalize();
         const double roll = j() * 0.97;
         const Vec3 across = Vec3{-std::sin(a), 0.0, std::cos(a)}.applyAxisAngle(axis, roll);
-        const double size = size_ * (1.0 + j() * 0.31);
+        const double size = size_ * (1.0 + j() * 0.31) * (profile_.spire() ? 1.36 : 1.0);
         blade(base, axis, across, size, site.cluster, localTint);
     }
 }
 
 void LeafMesher::blade(const Vec3& base, const Vec3& dir, const Vec3& side, double size, const Vec3& cluster,
                        double tint) {
-    const bool pine = profile_.form == GrowthForm::Conifer;
-    const Vec3 shootNormal = pine ? Vec3(side).cross(dir).normalize() : Vec3{};
-    const Vec3 n = pine ? Vec3(shootNormal).multiplyScalar(0.43).addScaledVector(kUp, 0.77)
+    const bool conifer = profile_.form == GrowthForm::Conifer;
+    const Vec3 shootNormal = conifer ? Vec3(side).cross(dir).normalize() : Vec3{};
+    const Vec3 n = conifer ? Vec3(shootNormal).multiplyScalar(0.43).addScaledVector(kUp, 0.77)
                              .addScaledVector(dir, 0.29).normalize()
                        : Vec3(base)
                        .addScaledVector(dir, size * 0.58)
@@ -211,9 +214,9 @@ void LeafMesher::blade(const Vec3& base, const Vec3& dir, const Vec3& side, doub
                        .addScaledVector(dir, 0.32)
                        .normalize();
     const double shadeNoise = draw();
-    const double shade = (0.945 + (shadeNoise * 2.0 - 1.0) * (pine ? 0.074 : 0.22)) * tint;
+    const double shade = (0.945 + (shadeNoise * 2.0 - 1.0) * (conifer ? 0.074 : 0.22)) * tint;
     const double pigment = draw();
-    const double ratio = (pine ? 0.25 + pigment * 0.23 : pigment * 0.63 + 0.06) * p_.variation;
+    const double ratio = (conifer ? 0.25 + pigment * 0.23 : pigment * 0.63 + 0.06) * p_.variation;
     Color color = Color(leaf_).lerp(tips_, ratio);
     const auto relative = [shade](double c, double leaf, double tip) {
         return (std::min)(4.2, c / (std::max)(0.012, leaf * 0.7 + tip * 0.3)) * shade;
@@ -227,18 +230,19 @@ void LeafMesher::blade(const Vec3& base, const Vec3& dir, const Vec3& side, doub
         return;
     }
     if (p_.organ == "none") variant %= 2;
-    if (pine) {
+    if (conifer) {
         variant = static_cast<int>(std::floor(roll * (p_.organ == "none" ? 2.0 : 4.0)));
     }
     autumn_.turn(base, roll, color, shade);
 
-    const double w = pine ? width_ * profile_.pine.aspect : width_;
+    const double aspect = profile_.spruce ? profile_.spruce->aspect : profile_.pine.aspect;
+    const double w = conifer ? width_ * aspect : width_;
     const auto b = static_cast<uint32_t>(out_.position.size() / 3u);
     for (int row = 0; row < 2; ++row)
         for (int col = 0; col <= 2; ++col) {
             const double y = row, x = col - 1.0, ax = std::fabs(x);
             Vec3 pt = Vec3(base).addScaledVector(dir, size * y).addScaledVector(side, size * w * x);
-            if (pine) {
+            if (conifer) {
                 const double lift = w * y * (ax * (0.32 + p_.leafFold + p_.leafCup * y) + p_.leafTwist * x);
                 pt.addScaledVector(shootNormal, size * (lift - p_.leafCurl * y * y));
             } else {
@@ -249,7 +253,7 @@ void LeafMesher::blade(const Vec3& base, const Vec3& dir, const Vec3& side, doub
                                 std::sin(kPi * y) * (0.087 + curl * 0.22));
             }
             const Vec3 fold = Vec3(n)
-                                  .addScaledVector(side, x * ((pine ? 0.29 : 0.41) + p_.leafFold +
+                                  .addScaledVector(side, x * ((conifer ? 0.29 : 0.41) + p_.leafFold +
                                                    p_.leafCup * y) + p_.leafTwist * y)
                                   .addScaledVector(dir, (y - 0.5) * 0.38)
                                   .normalize();
@@ -270,7 +274,9 @@ std::string unportedLeafFeature(const Recipe& p) {
     // Close-up leaves use a separate outline mesh and a split texture atlas.
     if (p.detail != "balanced") return "detail: not ported yet: " + p.detail;
     if (p.leafForm != "native") return "leafForm: not ported yet: " + p.leafForm;
-    if (p.pinnae.value_or(0.0) != 0.0) return "pinnae: not ported yet";
+    if (p.pinnae.value_or(0.0) != 0.0 && p.shape != "compound") {
+        return "pinnae: not ported yet";
+    }
     return {};
 }
 
@@ -278,7 +284,8 @@ LeafProfile leafProfile(const Recipe& p) {
     LeafProfile out;
     const auto& profile = treeProfile(p.species);
     const bool willow = profile.form == GrowthForm::Weeping;
-    const double width = profile.form == GrowthForm::Conifer ? profile.pine.width : profile.bladeWidth;
+    const double width = profile.form == GrowthForm::Conifer && !profile.spruce
+        ? profile.pine.width : profile.bladeWidth;
     out.width = p.leafWidth.value_or(width);
     out.depth = p.lobeDepth.value_or(0.61);
     out.ribs = p.leafRibs.value_or(willow ? 18.0 : 4.0);
@@ -286,6 +293,14 @@ LeafProfile leafProfile(const Recipe& p) {
     out.teeth = p.margin == "entire" ? 0.0 : p.leafTeeth.value_or(willow ? 35.0 : 0.0);
     out.bend = p.leafBend.value_or(willow ? 0.128 : 0.0);
     out.petiole = willow ? 0.084 : 0.055;
+    if (const auto* blade = profile.blade) {
+        out.depth = p.lobeDepth.value_or(blade->depth);
+        out.ribs = p.leafRibs.value_or(blade->ribs);
+        out.lobes = p.leafLobes.value_or(blade->lobes);
+        out.teeth = p.margin == "entire" ? 0.0 : p.leafTeeth.value_or(blade->teeth);
+        out.bend = p.leafBend.value_or(blade->bend);
+        out.petiole = blade->petiole;
+    }
     if (p.leafAge < 1.0) {
         out.youth = 1.0 - p.leafAge;
         out.width *= 1.0 - out.youth * 0.24;

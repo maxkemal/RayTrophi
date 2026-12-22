@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Monterey Cypress",
+  "family": "needle/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      108.22,
+      98.94,
+      86.86,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      242,
+      227,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        106,
+        104,
+        97,
+        255
+      ],
+      "center": [
+        122,
+        109,
+        93,
+        255
+      ],
+      "midRight": [
+        100,
+        88,
+        74,
+        255
+      ],
+      "bottomMid": [
+        84,
+        77,
+        69,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.33,
+      128.05,
+      234.78,
+      255
+    ],
+    "minRgba": [
+      4,
+      5,
+      146,
+      255
+    ],
+    "maxRgba": [
+      253,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        192,
+        148,
+        236,
+        255
+      ],
+      "center": [
+        112,
+        104,
+        252,
+        255
+      ],
+      "midRight": [
+        163,
+        97,
+        246,
+        255
+      ],
+      "bottomMid": [
+        92,
+        76,
+        238,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      230.9,
+      223.6,
+      0,
+      120.98
+    ],
+    "minRgba": [
+      64,
+      147,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      238
+    ],
+    "alphaCoverageGe050": 0.38291,
+    "samples": {
+      "topLeft": [
+        243,
+        234,
+        0,
+        116
+      ],
+      "center": [
+        249,
+        236,
+        0,
+        131
+      ],
+      "midRight": [
+        247,
+        219,
+        0,
+        133
+      ],
+      "bottomMid": [
+        243,
+        226,
+        0,
+        92
+      ]
+    }
+  },
+  "barkAlbedoSha256": "388db36c050ffda4758edc6015b6fd81f05c737e846bfe04a7ab2b5338948695",
+  "barkNormalSha256": "e4dd5a0724b4728b597f19a3a2f97a76e02b8ccefc8b520e9e830dd599ac50ac",
+  "barkOrmSha256": "d4da3d400cdd653f90e30ef0615702e48c5424bfd15e02411ad4ed0a61649f8c"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Basket Willow",
+  "family": "lance/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      94.19,
+      81.23,
+      63.46,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      237,
+      204,
+      166,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        104,
+        92,
+        74,
+        255
+      ],
+      "center": [
+        123,
+        106,
+        84,
+        255
+      ],
+      "midRight": [
+        62,
+        50,
+        37,
+        255
+      ],
+      "bottomMid": [
+        110,
+        97,
+        78,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.87,
+      128.03,
+      226.6,
+      255
+    ],
+    "minRgba": [
+      3,
+      4,
+      144,
+      255
+    ],
+    "maxRgba": [
+      253,
+      250,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        226,
+        137,
+        208,
+        255
+      ],
+      "center": [
+        91,
+        87,
+        242,
+        255
+      ],
+      "midRight": [
+        12,
+        153,
+        174,
+        255
+      ],
+      "bottomMid": [
+        149,
+        90,
+        247,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      217.93,
+      226.87,
+      0,
+      113.06
+    ],
+    "minRgba": [
+      53,
+      157,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.3861,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        189,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "86aa163f8c5bd0ced95a02a48a2e594d8d22f8f57abc17f8f874cf1ea614b1b1",
+  "barkNormalSha256": "ca4744ab05d4459e6e98feb0bd3b10bc7b343fd959295b62657ffcb32c6c858e",
+  "barkOrmSha256": "1591e4e278db5a6c2f5c7cb9554451c05f6a88bd8dec82b0d87cfd5b30b1a0e9"
+}

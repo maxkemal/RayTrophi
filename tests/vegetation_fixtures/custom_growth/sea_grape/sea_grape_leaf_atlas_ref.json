@@ -1,0 +1,89 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sea Grape",
+  "family": "seagrape/mottled",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.55
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      89.46,
+      95.35,
+      54.42,
+      145.75
+    ],
+    "minRgba": [
+      27,
+      68,
+      38,
+      0
+    ],
+    "maxRgba": [
+      255,
+      147,
+      87,
+      255
+    ],
+    "alphaCoverageGe050": 0.57156,
+    "samples": {
+      "topLeft": [
+        40,
+        82,
+        46,
+        0
+      ],
+      "center": [
+        71,
+        88,
+        50,
+        0
+      ],
+      "midRight": [
+        207,
+        120,
+        70,
+        0
+      ],
+      "bottomMid": [
+        144,
+        110,
+        64,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ac7d3bb362a49a3dd12db77bbcd19cc590c96ab27e68d7fd333904071009dc39",
+  "leafNormalSha256": "3150d6e498adfbe32e8685f14a5bd626066829cf563ab2b1f05b6d87db861af8",
+  "leafOrmSha256": "d8ee176edd413530f9136c7f5b34c75c0dc320271ca4dc397f37dfc1233cd380"
+}

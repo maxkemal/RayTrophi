@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Jacaranda copaia",
+  "botanicalName": "Jacaranda copaia",
+  "slug": "jacaranda_copaia",
+  "family": "bloom/furrowed",
+  "shape": "bloom",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.898,
+    "widths": [
+      0.691,
+      0.951,
+      1,
+      0.782,
+      0.372
+    ],
+    "arch": 0.095,
+    "forkStart": null,
+    "forkLift": 0.684,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.427,
+    "pairs": 7,
+    "pinnae": 8,
+    "terminal": false,
+    "divided": true,
+    "compound": true,
+    "leafletWidth": 0.19,
+    "bloom": 0.54
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#9b8068",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.17,
+    "barkScale": 1.068,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.183,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 18.6,
+    "radius": 0.457,
+    "bend": 0.137,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.518,
+    "spread": 0.464,
+    "lift": 0.492,
+    "twist": 0.381,
+    "branches": 17,
+    "forks": 7,
+    "density": 1.11,
+    "leafSize": 0.368,
+    "droop": 0.217,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom"
+  ],
+  "ready": false
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Andesanthus lepidotus",
+  "family": "bloom/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      89.64,
+      76.68,
+      64.55,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      232,
+      209,
+      187,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        99,
+        82,
+        68,
+        255
+      ],
+      "center": [
+        116,
+        100,
+        87,
+        255
+      ],
+      "midRight": [
+        96,
+        83,
+        71,
+        255
+      ],
+      "bottomMid": [
+        100,
+        88,
+        77,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.18,
+      128.03,
+      231.98,
+      255
+    ],
+    "minRgba": [
+      4,
+      5,
+      148,
+      255
+    ],
+    "maxRgba": [
+      251,
+      250,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        196,
+        113,
+        234,
+        255
+      ],
+      "center": [
+        96,
+        94,
+        246,
+        255
+      ],
+      "midRight": [
+        136,
+        103,
+        252,
+        255
+      ],
+      "bottomMid": [
+        90,
+        104,
+        247,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      215.91,
+      222.19,
+      0,
+      104.99
+    ],
+    "minRgba": [
+      59,
+      155,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.29837,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        247,
+        225,
+        0,
+        125
+      ]
+    }
+  },
+  "barkAlbedoSha256": "3e5c6f7b4a8d6b603b7f518ad43c01f76d681f1a0d0da9752c65be599e326d2d",
+  "barkNormalSha256": "21ba15ea132c0010be517c57d4fe3e00c4f2809b4d6fecd29cdd1f0651c63777",
+  "barkOrmSha256": "ccbaeaa408c461ff8b21c757688a585cde3f5c5688e41f17062be3a755ded15a"
+}

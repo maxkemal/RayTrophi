@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Parapiptadenia rigida",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.381,
+    "pairs": 5,
+    "pinnae": 7,
+    "terminal": false,
+    "divided": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      85.38,
+      116.9,
+      51.47,
+      81.57
+    ],
+    "minRgba": [
+      43,
+      67,
+      28,
+      0
+    ],
+    "maxRgba": [
+      161,
+      203,
+      92,
+      255
+    ],
+    "alphaCoverageGe050": 0.31987,
+    "samples": {
+      "topLeft": [
+        55,
+        84,
+        36,
+        0
+      ],
+      "center": [
+        75,
+        104,
+        46,
+        0
+      ],
+      "midRight": [
+        73,
+        103,
+        45,
+        0
+      ],
+      "bottomMid": [
+        122,
+        158,
+        71,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "3db845bcf8930a465aa25df3fa71c9bb87bfe7ddd129cb77e4ef69593d71e9b0",
+  "leafNormalSha256": "6edc35970150094bba889fd47320467edce1bcfaeec75119223557a2e22681ab",
+  "leafOrmSha256": "ffca6423f7c6d9d330c3fa4ec81f0f8539c8dc91d811067bbec1b7d1fa935daf"
+}

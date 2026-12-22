@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Java Plum",
+  "family": "oval/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.232,
+    "form": "ellipse",
+    "ribs": 18,
+    "teeth": 0,
+    "bend": 0,
+    "acuminate": 0.18
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      70.33,
+      107.25,
+      55.71,
+      143.85
+    ],
+    "minRgba": [
+      25,
+      59,
+      31,
+      0
+    ],
+    "maxRgba": [
+      195,
+      231,
+      118,
+      255
+    ],
+    "alphaCoverageGe050": 0.56411,
+    "samples": {
+      "topLeft": [
+        35,
+        73,
+        38,
+        0
+      ],
+      "center": [
+        59,
+        95,
+        49,
+        0
+      ],
+      "midRight": [
+        118,
+        158,
+        81,
+        0
+      ],
+      "bottomMid": [
+        117,
+        151,
+        77,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7619dda7d23852a8b44d4bb377d4cfd42bfe0a033daa06cd5fd82997d1348dbf",
+  "leafNormalSha256": "6b0c5c27595dd6b5a3cb7cb9ead08d5dd6244289366436853054b6e881edf0b8",
+  "leafOrmSha256": "f8a685466ad3931b71b195a3868583690278ce59987e9fa11ded9224f3cc5def"
+}

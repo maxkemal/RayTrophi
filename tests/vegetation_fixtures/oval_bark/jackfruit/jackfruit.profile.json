@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Jackfruit",
+  "botanicalName": "Artocarpus heterophyllus",
+  "slug": "jackfruit",
+  "family": "oval/mottled",
+  "shape": "oval",
+  "barkType": "mottled",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.94,
+    "widths": [
+      0.7631485714285715,
+      1.0026728571428571,
+      1,
+      0.6729557142857142,
+      0.21092857142857144
+    ],
+    "arch": 0.097,
+    "forkStart": null,
+    "forkLift": 0.91,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.271,
+    "form": "obovate",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "mottled",
+    "bark": "#524f46",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.1114285714285714,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.26,
+    "weathering": 0.3,
+    "roughness": 0.66
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 14,
+    "radius": 0.48,
+    "bend": 0.26,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.19,
+    "spread": 0.43,
+    "lift": 0.67,
+    "twist": 0.44420000000000004,
+    "branches": 21,
+    "forks": 8,
+    "density": 1.32,
+    "leafSize": 0.25,
+    "droop": 0.17,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:mottled"
+  ],
+  "firstBlocker": "bark:mottled",
+  "clusters": [
+    "bark_type:mottled"
+  ],
+  "ready": false
+}

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Blue Oak",
+  "family": "oval/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.227,
+    "form": "ellipse",
+    "ribs": 12,
+    "teeth": 9,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      81.8,
+      117.72,
+      92.22,
+      147.84
+    ],
+    "minRgba": [
+      27,
+      62,
+      42,
+      0
+    ],
+    "maxRgba": [
+      199,
+      228,
+      196,
+      255
+    ],
+    "alphaCoverageGe050": 0.57976,
+    "samples": {
+      "topLeft": [
+        38,
+        78,
+        55,
+        0
+      ],
+      "center": [
+        70,
+        105,
+        81,
+        0
+      ],
+      "midRight": [
+        101,
+        137,
+        110,
+        0
+      ],
+      "bottomMid": [
+        142,
+        171,
+        143,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0e3fb04cd6616a763cf5bb313f2bb6fc280dbcc12a0174215b56d3ccb09fa83e",
+  "leafNormalSha256": "cf571a8f9b3ac0a6a8745602ae1412b118c093e7b5fecbcc13223d8b05429509",
+  "leafOrmSha256": "36fbe81289ba822937d6031c70c8cc537af98f0e6ed1783bff7e650eecb3f64a"
+}

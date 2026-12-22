@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Annona crassiflora",
+  "botanicalName": "Annona crassiflora",
+  "slug": "annona_crassiflora",
+  "family": "citrus/block",
+  "shape": "citrus",
+  "barkType": "block",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.793,
+    "widths": [
+      0.869,
+      1,
+      0.96,
+      0.776,
+      0.32
+    ],
+    "arch": 0.081,
+    "forkStart": null,
+    "forkLift": 0.76,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.341,
+    "form": "obovate",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0.081
+  },
+  "bark": {
+    "barkType": "block",
+    "bark": "#745842",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.64,
+    "barkScale": 1.08,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.31,
+    "lichen": 0.146,
+    "weathering": 0.52,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 5.56,
+    "radius": 0.224,
+    "bend": 0.591,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.181,
+    "spread": 0.484,
+    "lift": 0.524,
+    "twist": 0.793,
+    "branches": 15,
+    "forks": 6,
+    "density": 1.046,
+    "leafSize": 0.314,
+    "droop": 0.302,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:citrus",
+    "bark:block"
+  ],
+  "firstBlocker": "shape:citrus",
+  "clusters": [
+    "leaf_shape:citrus",
+    "bark_type:block"
+  ],
+  "ready": false
+}

@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Butternut",
+  "botanicalName": "Juglans cinerea",
+  "slug": "butternut",
+  "family": "compound/shaggy",
+  "shape": "compound",
+  "barkType": "shaggy",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.85,
+    "widths": [
+      0.95265,
+      1.02655,
+      0.79,
+      0.66675,
+      0.30770000000000003
+    ],
+    "arch": 0.07,
+    "forkStart": null,
+    "forkLift": 0.75,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.347,
+    "pairs": 7,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.354,
+    "tooth": 0.096,
+    "stagger": 0.035
+  },
+  "bark": {
+    "barkType": "shaggy",
+    "bark": "#8e806f",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.1471428571428572,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.36,
+    "lichen": 0.26,
+    "weathering": 0.65,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 16,
+    "radius": 0.51,
+    "bend": 0.59,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.26,
+    "spread": 0.59,
+    "lift": 0.46,
+    "twist": 0.6653,
+    "branches": 14,
+    "forks": 7,
+    "density": 0.97,
+    "leafSize": 0.37,
+    "droop": 0.42,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:shaggy"
+  ],
+  "firstBlocker": "bark:shaggy",
+  "clusters": [
+    "bark_type:shaggy"
+  ],
+  "ready": false
+}

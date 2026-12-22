@@ -1,0 +1,77 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Great Basin Bristlecone Pine",
+  "botanicalName": "Pinus longaeva",
+  "slug": "great_basin_bristlecone_pine",
+  "family": "pine/furrowed",
+  "shape": "pine",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.31,
+    "pairs": 6,
+    "rise": 0.26,
+    "tuft": 5,
+    "pine": {
+      "needle": 0.024,
+      "length": 0.23254,
+      "weep": 0.02400000000000002,
+      "scale": 1.057,
+      "aspect": 0.74
+    }
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#a6774b",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.68,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.1,
+    "weathering": 0.72,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7,
+    "radius": 0.58,
+    "bend": 0.91,
+    "lean": 0.145,
+    "flare": 0.65,
+    "start": 0.23,
+    "spread": 0.48,
+    "lift": 0.49,
+    "twist": 0.96,
+    "branches": 18,
+    "forks": 5,
+    "density": 1.18,
+    "leafSize": 0.22,
+    "droop": 0.28,
+    "irregularity": 1,
+    "needleLength": null
+  },
+  "blockers": [
+    "grow:species_custom"
+  ],
+  "firstBlocker": "grow:species_custom",
+  "clusters": [
+    "grow:species_custom"
+  ],
+  "ready": false
+}

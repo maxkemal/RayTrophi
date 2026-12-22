@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "White Ash",
+  "family": "compound/diamond",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.429,
+    "pairs": 3,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.277,
+    "tooth": 0.036
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      100.48,
+      131.14,
+      60.55,
+      76.01
+    ],
+    "minRgba": [
+      49,
+      76,
+      34,
+      0
+    ],
+    "maxRgba": [
+      213,
+      247,
+      116,
+      255
+    ],
+    "alphaCoverageGe050": 0.29809,
+    "samples": {
+      "topLeft": [
+        62,
+        94,
+        43,
+        0
+      ],
+      "center": [
+        88,
+        118,
+        54,
+        0
+      ],
+      "midRight": [
+        86,
+        116,
+        53,
+        0
+      ],
+      "bottomMid": [
+        150,
+        179,
+        84,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "1a0d4d5660d7f0f72c3d6fcf7bf2baf4d85d8010ea2347e4f82b57e1b5adbd0a",
+  "leafNormalSha256": "820f3538ee51ef8f90c7870ba86a4154d719a8584951139d869b8cc0e66af0e5",
+  "leafOrmSha256": "264aa7aebadc544feb9a713e262bce2c12ca6c8d3ad42449429d970763aa6864"
+}

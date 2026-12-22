@@ -1,0 +1,12 @@
+# title: Spring
+# about: Coil spring with closed, flat ends
+# tags: yay, coil
+model spring mm
+let d=20  #: Outer diameter | 0.5..2000
+let h=50  #: Height | d*0.5..d*10
+let t=d*0.12  #: Wire thickness | d*0.03..d*0.2
+let turns=min(7,h/t/2.2)  #: Turns | 1..max(1,h/t/1.6)
+coil = helix d=d-t h=h-t*1.1 turns=turns t=t at=0,h/2,0
+ring = torus d=d-t t=t at=0,t/2,0
+ring_top = torus d=d-t t=t at=0,h-t/2,0
+mat * color=.62,.63,.66 rough=.3 metal=1

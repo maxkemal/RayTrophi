@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mango",
+  "family": "lance/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.121,
+    "form": "lance",
+    "ribs": 21,
+    "teeth": 0,
+    "bend": 0.051,
+    "petiole": 0.12,
+    "blade": "Mango"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      84.27,
+      99.84,
+      49.05,
+      123.7
+    ],
+    "minRgba": [
+      37,
+      54,
+      23,
+      0
+    ],
+    "maxRgba": [
+      202,
+      209,
+      112,
+      255
+    ],
+    "alphaCoverageGe050": 0.48508,
+    "samples": {
+      "topLeft": [
+        48,
+        68,
+        30,
+        0
+      ],
+      "center": [
+        74,
+        89,
+        43,
+        0
+      ],
+      "midRight": [
+        112,
+        127,
+        64,
+        0
+      ],
+      "bottomMid": [
+        130,
+        140,
+        73,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2e7b63836d7bee4b65e56e50f12dfaa5eff75531191e7b780e3c4b7a27a4a4eb",
+  "leafNormalSha256": "ec575d1c8d44ed58df798e1d8c166a94ea687a96d85708e05d715a8f87efe0d7",
+  "leafOrmSha256": "746502a36b4e968baa2880b827e6d8d49ce34ab37464f3526f5ea0df8a94990e"
+}

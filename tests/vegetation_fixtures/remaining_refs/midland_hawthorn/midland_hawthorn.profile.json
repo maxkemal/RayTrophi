@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Midland Hawthorn",
+  "botanicalName": "Crataegus laevigata",
+  "slug": "midland_hawthorn",
+  "family": "bloom/furrowed",
+  "shape": "bloom",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "alternate",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.687,
+    "widths": [
+      0.914,
+      1,
+      0.968,
+      0.783,
+      0.317
+    ],
+    "arch": 0.108,
+    "forkStart": null,
+    "forkLift": 0.724,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0.257,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.35,
+    "lobes": 3,
+    "palm": "hawthorn",
+    "spread": 2.95,
+    "depth": 0.263,
+    "tooth": 0.018,
+    "petiole": 0.16,
+    "axillary": "bloom"
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#695143",
+    "youngBark": "#83482a",
+    "barkTransition": 1,
+    "ridges": 1.67,
+    "barkScale": 0.736,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.512,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 5.72,
+    "radius": 0.206,
+    "bend": 0.612,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.104,
+    "spread": 0.437,
+    "lift": 0.508,
+    "twist": 0.88,
+    "branches": 18,
+    "forks": 7,
+    "density": 1.575,
+    "leafSize": 0.169,
+    "droop": 0.229,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom"
+  ],
+  "ready": false
+}

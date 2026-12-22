@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cockspur Coral Tree",
+  "family": "raceme/cork",
+  "seed": 1,
+  "barkType": "cork",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      86.17,
+      69.7,
+      52.85,
+      255
+    ],
+    "minRgba": [
+      5,
+      4,
+      2,
+      255
+    ],
+    "maxRgba": [
+      225,
+      216,
+      176,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        96,
+        77,
+        59,
+        255
+      ],
+      "center": [
+        117,
+        95,
+        73,
+        255
+      ],
+      "midRight": [
+        95,
+        76,
+        58,
+        255
+      ],
+      "bottomMid": [
+        91,
+        72,
+        54,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.58,
+      128.14,
+      221.33,
+      255
+    ],
+    "minRgba": [
+      3,
+      4,
+      144,
+      255
+    ],
+    "maxRgba": [
+      253,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        223,
+        124,
+        212,
+        255
+      ],
+      "center": [
+        95,
+        79,
+        241,
+        255
+      ],
+      "midRight": [
+        128,
+        84,
+        247,
+        255
+      ],
+      "bottomMid": [
+        39,
+        110,
+        217,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      208.73,
+      244.64,
+      0,
+      105.79
+    ],
+    "minRgba": [
+      51,
+      175,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      248
+    ],
+    "alphaCoverageGe050": 0.3265,
+    "samples": {
+      "topLeft": [
+        236,
+        246,
+        0,
+        109
+      ],
+      "center": [
+        254,
+        255,
+        0,
+        158
+      ],
+      "midRight": [
+        251,
+        247,
+        0,
+        137
+      ],
+      "bottomMid": [
+        226,
+        248,
+        0,
+        132
+      ]
+    }
+  },
+  "barkAlbedoSha256": "9679c39d5bbd9fc8411ac119a437d6c41e1f91fe1c13569494dd6035b0e02078",
+  "barkNormalSha256": "8a926c9a8461a1c3183fb37fd3f829d16aa3bfed67bd1bc8f4dca1159edd3413",
+  "barkOrmSha256": "fe77fe92f365d2a4ea3d7382654379427113fcd867327ec04f7f836d8f3414a4"
+}

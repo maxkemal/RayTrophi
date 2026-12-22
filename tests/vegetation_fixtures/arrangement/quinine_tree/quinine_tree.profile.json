@@ -1,0 +1,89 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Quinine Tree",
+  "botanicalName": "Cinchona officinalis",
+  "slug": "quinine_tree",
+  "family": "oval/reticulate",
+  "shape": "oval",
+  "barkType": "reticulate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.704,
+    "widths": [
+      1,
+      1,
+      0.938,
+      0.702,
+      0.255
+    ],
+    "arch": 0.065,
+    "forkStart": null,
+    "forkLift": 0.824,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.217,
+    "form": "ellipse",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.081,
+    "acuminate": 0.193
+  },
+  "bark": {
+    "barkType": "reticulate",
+    "bark": "#966344",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.178,
+    "barkScale": 0.843,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.41,
+    "lichen": 0.172,
+    "weathering": 0.47,
+    "roughness": 0.89
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 8.8,
+    "radius": 0.353,
+    "bend": 0.214,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.194,
+    "spread": 0.531,
+    "lift": 0.38,
+    "twist": 0.483,
+    "branches": 22,
+    "forks": 7,
+    "density": 1.39,
+    "leafSize": 0.209,
+    "droop": 0.192,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "arrangement:opposite",
+  "clusters": [
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

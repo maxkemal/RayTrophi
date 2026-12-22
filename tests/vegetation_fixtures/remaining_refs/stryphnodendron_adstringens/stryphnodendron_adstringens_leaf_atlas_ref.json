@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Stryphnodendron adstringens",
+  "family": "compound/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.397,
+    "pairs": 5,
+    "pinnae": 6,
+    "terminal": false,
+    "divided": true,
+    "alternatePinnules": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      73.76,
+      101.3,
+      53.15,
+      81.41
+    ],
+    "minRgba": [
+      37,
+      58,
+      32,
+      0
+    ],
+    "maxRgba": [
+      139,
+      174,
+      89,
+      255
+    ],
+    "alphaCoverageGe050": 0.31924,
+    "samples": {
+      "topLeft": [
+        47,
+        73,
+        39,
+        0
+      ],
+      "center": [
+        64,
+        90,
+        48,
+        0
+      ],
+      "midRight": [
+        63,
+        89,
+        47,
+        0
+      ],
+      "bottomMid": [
+        106,
+        136,
+        70,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "8a093ff36fd2fd3468b7ffc5ce56f5f9876c5e38585032d4446d0901758859a3",
+  "leafNormalSha256": "79fede36602d082604522822635bb90e08f62834171040d5bcc2967dc3b70194",
+  "leafOrmSha256": "85b45dce208549007fc26440db625dad88be7f1e17a4421d8a742cec31d6130f"
+}

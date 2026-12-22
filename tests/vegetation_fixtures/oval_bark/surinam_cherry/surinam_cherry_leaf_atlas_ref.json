@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Surinam Cherry",
+  "family": "oval/mottled",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.291,
+    "form": "ovate",
+    "ribs": 11,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.061,
+    "blade": "Surinam Cherry"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      107.34,
+      57.37,
+      32.61,
+      129.78
+    ],
+    "minRgba": [
+      27,
+      14,
+      7,
+      0
+    ],
+    "maxRgba": [
+      255,
+      137,
+      90,
+      255
+    ],
+    "alphaCoverageGe050": 0.50896,
+    "samples": {
+      "topLeft": [
+        38,
+        69,
+        40,
+        0
+      ],
+      "center": [
+        77,
+        18,
+        9,
+        0
+      ],
+      "midRight": [
+        76,
+        18,
+        9,
+        0
+      ],
+      "bottomMid": [
+        91,
+        21,
+        10,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c54e799bdcf18aa688d7a0b1976b9cb78afdd4a02298b00247d7086bdb09e7fb",
+  "leafNormalSha256": "24a16a0e77417f903b614d107fca38a6ae6945ec91d98b0bb0c9a0fe1ac06fc8",
+  "leafOrmSha256": "b08442f2784a30574d47a90389cddea77bf87beb7d6e6afbc14ad4c6037423b7"
+}

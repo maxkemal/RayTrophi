@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Madagascar Almond",
+  "botanicalName": "Terminalia mantaly",
+  "slug": "madagascar_almond",
+  "family": "oval/mottled",
+  "shape": "oval",
+  "barkType": "mottled",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.967,
+    "widths": [
+      0.973,
+      1,
+      0.854,
+      0.642,
+      0.348
+    ],
+    "arch": 0.057,
+    "forkStart": null,
+    "forkLift": 0.264,
+    "spire": false,
+    "tiers": 5,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.311,
+    "form": "obovate",
+    "ribs": 6,
+    "teeth": 0,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "mottled",
+    "bark": "#aaa59a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.97,
+    "barkScale": 1.39,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.267,
+    "weathering": 0.3,
+    "roughness": 0.66
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 13.1,
+    "radius": 0.283,
+    "bend": 0.131,
+    "lean": 0,
+    "flare": 0.314,
+    "start": 0.218,
+    "spread": 0.485,
+    "lift": 0.136,
+    "twist": 0.358,
+    "branches": 32,
+    "forks": 6,
+    "density": 0.928,
+    "leafSize": 0.158,
+    "droop": 0.115,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:mottled",
+    "crown:tiers=5"
+  ],
+  "firstBlocker": "bark:mottled",
+  "clusters": [
+    "bark_type:mottled",
+    "crown:tiers"
+  ],
+  "ready": false
+}

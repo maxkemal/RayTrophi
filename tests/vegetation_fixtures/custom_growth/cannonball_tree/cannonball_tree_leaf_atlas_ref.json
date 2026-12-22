@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cannonball Tree",
+  "family": "citrus/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.199,
+    "form": "obovate",
+    "ribs": 10,
+    "teeth": 12,
+    "bend": 0.088
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      76.45,
+      79.16,
+      41.3,
+      144.52
+    ],
+    "minRgba": [
+      37,
+      29,
+      19,
+      0
+    ],
+    "maxRgba": [
+      189,
+      128,
+      79,
+      255
+    ],
+    "alphaCoverageGe050": 0.56673,
+    "samples": {
+      "topLeft": [
+        44,
+        83,
+        36,
+        0
+      ],
+      "center": [
+        55,
+        36,
+        23,
+        0
+      ],
+      "midRight": [
+        55,
+        36,
+        23,
+        0
+      ],
+      "bottomMid": [
+        66,
+        43,
+        28,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "490ba1c5b77294c163a6f57d4d6eb2dce36c305c418b4ef753f05b86a65a5f88",
+  "leafNormalSha256": "63dc5a0c6fb247cc20876aadcbe3ee5ea77bf74fd27be6152ffea8eb706b567d",
+  "leafOrmSha256": "f00c9b6dd30b6ea5d489fe5808120a1e760a82e76762ec912a55e919b1b543c4"
+}

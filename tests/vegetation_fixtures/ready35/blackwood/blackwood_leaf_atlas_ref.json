@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Blackwood",
+  "family": "lance/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.123,
+    "form": "lance",
+    "ribs": 4,
+    "teeth": 0,
+    "bend": 0.262
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      78.03,
+      104.38,
+      61.71,
+      120.27
+    ],
+    "minRgba": [
+      39,
+      60,
+      39,
+      0
+    ],
+    "maxRgba": [
+      165,
+      198,
+      108,
+      255
+    ],
+    "alphaCoverageGe050": 0.47163,
+    "samples": {
+      "topLeft": [
+        49,
+        74,
+        47,
+        0
+      ],
+      "center": [
+        68,
+        93,
+        56,
+        0
+      ],
+      "midRight": [
+        82,
+        109,
+        64,
+        0
+      ],
+      "bottomMid": [
+        115,
+        142,
+        80,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "195b2a9efb08d3c8a9f50d17c21304b9edf2b037bb6c2d3900af7d13ce0fa911",
+  "leafNormalSha256": "eedc3906d931cf851259073a979f46054518e6b9a5906560b37d3c1b841e8286",
+  "leafOrmSha256": "f1e634fb46d71abf3e317b594dcbaf78e8c828341469bc6fd95245a40732e0ad"
+}

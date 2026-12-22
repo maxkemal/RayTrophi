@@ -1,0 +1,80 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chinese Tallow Tree",
+  "botanicalName": "Triadica sebifera",
+  "slug": "chinese_tallow_tree",
+  "family": "oval/furrowed",
+  "nonAscii": [],
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nativeBarkEntry": null,
+  "margin": "native",
+  "foliageShape": "oval",
+  "foliageProfile": {
+    "width": 0.455,
+    "form": "diamond",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.22
+  },
+  "crownForm": {
+    "stem": 0.94,
+    "widths": [
+      0.7282,
+      0.9780500000000001,
+      1,
+      0.6922833333333334,
+      0.22416666666666668
+    ],
+    "arch": 0.097,
+    "forkStart": null,
+    "forkLift": 0.91,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "blockers": [],
+  "notes": [
+    "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+    "additional foliage keys: form=\"diamond\""
+  ],
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#756753",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 0.9566666666666668,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.26,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 12,
+    "radius": 0.35,
+    "bend": 0.26,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.21,
+    "spread": 0.49,
+    "lift": 0.67,
+    "twist": 0.44420000000000004,
+    "branches": 17,
+    "forks": 8,
+    "density": 1.32,
+    "leafSize": 0.19,
+    "droop": 0.17,
+    "irregularity": 0.5
+  }
+}

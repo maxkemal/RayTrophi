@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Colville’s Glory",
+  "family": "raceme/cork",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.498,
+    "pairs": 11,
+    "pinnae": 6,
+    "terminal": false,
+    "divided": true,
+    "compound": true,
+    "leafletWidth": 0.144
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.27,
+      85.17,
+      31.75,
+      88.04
+    ],
+    "minRgba": [
+      26,
+      56,
+      15,
+      0
+    ],
+    "maxRgba": [
+      255,
+      121,
+      59,
+      255
+    ],
+    "alphaCoverageGe050": 0.34527,
+    "samples": {
+      "topLeft": [
+        31,
+        67,
+        40,
+        0
+      ],
+      "center": [
+        204,
+        88,
+        17,
+        0
+      ],
+      "midRight": [
+        208,
+        90,
+        18,
+        0
+      ],
+      "bottomMid": [
+        246,
+        106,
+        20,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "74ac6e5b6e68ae6a7f5509cfd30e4235cc9801d8bed0cf6cede464efdca171ac",
+  "leafNormalSha256": "7840266ae6f250b172f36d55fb3f994fb72f0cf11c63b4643dd45ea4c39e497d",
+  "leafOrmSha256": "61a0c0bb21db7f0895a780a4061b4e0868e6d1ff6c2e3a980c602fd6ebba6644"
+}

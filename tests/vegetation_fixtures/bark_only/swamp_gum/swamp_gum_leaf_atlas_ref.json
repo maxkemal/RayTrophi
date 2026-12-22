@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Swamp Gum",
+  "family": "lance/box",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.193,
+    "form": "lance",
+    "ribs": 13,
+    "teeth": 0,
+    "bend": 0.15,
+    "adultLength": 0.12,
+    "blade": "Swamp Gum",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.23
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      97.69,
+      128.68,
+      90.64,
+      114.32
+    ],
+    "minRgba": [
+      40,
+      60,
+      44,
+      0
+    ],
+    "maxRgba": [
+      196,
+      232,
+      150,
+      255
+    ],
+    "alphaCoverageGe050": 0.44832,
+    "samples": {
+      "topLeft": [
+        71,
+        102,
+        75,
+        0
+      ],
+      "center": [
+        90,
+        120,
+        87,
+        0
+      ],
+      "midRight": [
+        138,
+        173,
+        120,
+        0
+      ],
+      "bottomMid": [
+        132,
+        163,
+        109,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "6281b60fcd27a5690e6eaaa068a5b64bae947f070015df16c51659866c7d86bd",
+  "leafNormalSha256": "59b849ea1c5dc262e6a9959bbf32e9d16d3c4e678f101d5a481cf8207dd3706d",
+  "leafOrmSha256": "8571586e84220a815f11d6225fd131f718d39c93ff6f7f0a7a8d9b3ca2a0b5be"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Longstalk Holly",
+  "family": "bloom/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      109.26,
+      101.62,
+      91.33,
+      255
+    ],
+    "minRgba": [
+      39,
+      33,
+      28,
+      255
+    ],
+    "maxRgba": [
+      186,
+      186,
+      160,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        116,
+        111,
+        102,
+        255
+      ],
+      "center": [
+        109,
+        100,
+        89,
+        255
+      ],
+      "midRight": [
+        93,
+        85,
+        76,
+        255
+      ],
+      "bottomMid": [
+        110,
+        103,
+        94,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      254.7,
+      255
+    ],
+    "minRgba": [
+      30,
+      30,
+      186,
+      255
+    ],
+    "maxRgba": [
+      224,
+      223,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        137,
+        137,
+        254,
+        255
+      ],
+      "center": [
+        123,
+        130,
+        255,
+        255
+      ],
+      "midRight": [
+        125,
+        124,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        130,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      249.67,
+      168.6,
+      0,
+      130.37
+    ],
+    "minRgba": [
+      119,
+      114,
+      0,
+      47
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      204
+    ],
+    "alphaCoverageGe050": 0.71554,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        133
+      ],
+      "center": [
+        254,
+        178,
+        0,
+        133
+      ],
+      "midRight": [
+        250,
+        165,
+        0,
+        125
+      ],
+      "bottomMid": [
+        250,
+        171,
+        0,
+        134
+      ]
+    }
+  },
+  "barkAlbedoSha256": "49c0188e8b94ebd33138e04781fb40305af512add4a07297f60cfe0b7554ecef",
+  "barkNormalSha256": "d836c315d436f73011a617531598c285f6a97524f3cec4794f20f9f417e99ce6",
+  "barkOrmSha256": "7d9b0c73fed40db0a5833baa2d092c656f17b303bf86073d897241da77cabbd7"
+}

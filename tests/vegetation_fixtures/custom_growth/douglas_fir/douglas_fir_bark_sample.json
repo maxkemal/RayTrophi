@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Douglas Fir",
+  "family": "needle/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": "furrowed",
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      79.5,
+      60.19,
+      46,
+      255
+    ],
+    "minRgba": [
+      2,
+      1,
+      1,
+      255
+    ],
+    "maxRgba": [
+      208,
+      207,
+      170,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        70,
+        52,
+        42,
+        255
+      ],
+      "center": [
+        41,
+        30,
+        23,
+        255
+      ],
+      "midRight": [
+        106,
+        73,
+        52,
+        255
+      ],
+      "bottomMid": [
+        24,
+        16,
+        11,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.35,
+      128,
+      214.42,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      140,
+      255
+    ],
+    "maxRgba": [
+      254,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        243,
+        133,
+        182,
+        255
+      ],
+      "center": [
+        95,
+        98,
+        247,
+        255
+      ],
+      "midRight": [
+        160,
+        84,
+        243,
+        255
+      ],
+      "bottomMid": [
+        173,
+        103,
+        244,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      207.54,
+      211.8,
+      0,
+      115.02
+    ],
+    "minRgba": [
+      50,
+      125,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.46616,
+    "samples": {
+      "topLeft": [
+        231,
+        221,
+        0,
+        95
+      ],
+      "center": [
+        186,
+        244,
+        0,
+        48
+      ],
+      "midRight": [
+        251,
+        193,
+        0,
+        180
+      ],
+      "bottomMid": [
+        146,
+        230,
+        0,
+        0
+      ]
+    }
+  },
+  "barkAlbedoSha256": "39768133d2bbff3b68f0e0d7af6bb09365544316fad03a5682d5d6cff5bcb029",
+  "barkNormalSha256": "02c580d43e4d560ea15a5f55818fcde06e9ed8eb644ce753ce48e7b8850d4425",
+  "barkOrmSha256": "2b682fa7dbb47f5f447d0b454a54727b3e9acc660e700e847d0659da9f347cc0"
+}

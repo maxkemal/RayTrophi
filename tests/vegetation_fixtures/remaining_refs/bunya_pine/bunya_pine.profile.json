@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bunya Pine",
+  "botanicalName": "Araucaria bidwillii",
+  "slug": "bunya_pine",
+  "family": "needle/scaly",
+  "shape": "needle",
+  "barkType": "scaly",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "scaly",
+  "inGrowJs": false,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.98,
+    "widths": [
+      0.61,
+      0.75,
+      1,
+      0.94,
+      0.48
+    ],
+    "arch": -0.06,
+    "forkStart": null,
+    "forkLift": 0.49,
+    "spire": true,
+    "tiers": 7,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.278,
+    "scales": true,
+    "rows": 14,
+    "rise": 0.65,
+    "branchlet": {
+      "layout": "lance",
+      "length": 0.85,
+      "size": 0.027,
+      "width": 0.0048,
+      "aspect": 1.08,
+      "forks": 10,
+      "scale": 2.689873417721519
+    },
+    "pairs": 14
+  },
+  "bark": {
+    "barkType": "scaly",
+    "bark": "#504438",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.28,
+    "barkScale": 1,
+    "grooveScale": 0.8,
+    "grooveDepth": 0.77,
+    "scars": 0.28,
+    "lichen": 0.35,
+    "weathering": 0.43,
+    "roughness": 0.83
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 28,
+    "radius": 0.66,
+    "bend": 0.11,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.39,
+    "spread": 0.255,
+    "lift": 0.26,
+    "twist": 0.54,
+    "branches": 38,
+    "forks": 8,
+    "density": 1.49,
+    "leafSize": 0.316,
+    "droop": 0.22,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "conifer:non_spruce_needle",
+    "crown:spire",
+    "crown:tiers=7"
+  ],
+  "firstBlocker": "conifer:non_spruce_needle",
+  "clusters": [
+    "conifer_non_spruce_needle",
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

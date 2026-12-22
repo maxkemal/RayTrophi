@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Knobcone Pine",
+  "family": "pine/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.337,
+    "pairs": 7,
+    "rise": 0.47249,
+    "tuft": 3,
+    "pine": {
+      "needle": 0.116,
+      "length": 0.45299999999999996,
+      "weep": 0.168,
+      "scale": 1.8119999999999998,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      106.02,
+      97.41,
+      56.34,
+      87.76
+    ],
+    "minRgba": [
+      45,
+      53,
+      32,
+      0
+    ],
+    "maxRgba": [
+      150,
+      191,
+      111,
+      255
+    ],
+    "alphaCoverageGe050": 0.34415,
+    "samples": {
+      "topLeft": [
+        88,
+        112,
+        64,
+        0
+      ],
+      "center": [
+        117,
+        78,
+        46,
+        0
+      ],
+      "midRight": [
+        116,
+        77,
+        45,
+        0
+      ],
+      "bottomMid": [
+        141,
+        94,
+        55,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ff2ce4db58fa5cb886e1f3787c055f655696a620c3f6f26c38fc9332521cbe8b",
+  "leafNormalSha256": "bda88dc19a486fbba27edcf8c8aa89c9284ddee060447f19a864704f1f98548b",
+  "leafOrmSha256": "efd98a1e0086d0fb59cbe344340a6d22d7a95af15298644f2afacd99596972f0"
+}

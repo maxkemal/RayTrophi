@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Desert Ironwood",
+  "family": "flame/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.39,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": false,
+    "rise": 0.147,
+    "stagger": 0.084,
+    "blade": "Desert Ironwood"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      140.77,
+      121.61,
+      140.53,
+      109.16
+    ],
+    "minRgba": [
+      58,
+      69,
+      48,
+      0
+    ],
+    "maxRgba": [
+      255,
+      192,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.42807,
+    "samples": {
+      "topLeft": [
+        69,
+        83,
+        58,
+        0
+      ],
+      "center": [
+        188,
+        139,
+        199,
+        0
+      ],
+      "midRight": [
+        192,
+        142,
+        203,
+        0
+      ],
+      "bottomMid": [
+        226,
+        167,
+        240,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "fbf1477bacb99ca1de30e9625e64a5bf020f628d753fd66677979bec24bb5ad8",
+  "leafNormalSha256": "c884a641b3355cbcc2fb1f1876b0f7c22bcec929943b3b60430fcf5a01bbf41a",
+  "leafOrmSha256": "1e55508e97c6fde59710d38c5ff3dc81778364855f80bcaef5d3a60fbb946555"
+}

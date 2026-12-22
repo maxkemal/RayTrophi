@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Lemon Tree",
+  "family": "citrus/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.295,
+    "form": "ellipse",
+    "ribs": 10,
+    "teeth": 14,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      107.8,
+      117.72,
+      39.87,
+      145.33
+    ],
+    "minRgba": [
+      40,
+      59,
+      19,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      84,
+      255
+    ],
+    "alphaCoverageGe050": 0.56992,
+    "samples": {
+      "topLeft": [
+        48,
+        85,
+        31,
+        0
+      ],
+      "center": [
+        86,
+        74,
+        24,
+        0
+      ],
+      "midRight": [
+        85,
+        74,
+        24,
+        0
+      ],
+      "bottomMid": [
+        103,
+        88,
+        28,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "dd9f6a79176ecac2da315f73f316910dec0511b1c2cb941f3b3a1d04c780bcb2",
+  "leafNormalSha256": "11d8f7136feddc2f07332a9ed91fe936b3412ed3bbace01707eefe48be279872",
+  "leafOrmSha256": "6a2dc9193024c667849f889ae402492c0320dec104821ec2e7a4e6e39881cd15"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Canary Island Date Palm",
+  "family": "frond/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.75,
+      93.23,
+      61.68,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      172,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        65,
+        46,
+        30,
+        255
+      ],
+      "center": [
+        102,
+        72,
+        47,
+        255
+      ],
+      "midRight": [
+        91,
+        64,
+        41,
+        255
+      ],
+      "bottomMid": [
+        69,
+        50,
+        33,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.38,
+      128.55,
+      227.2,
+      255
+    ],
+    "minRgba": [
+      3,
+      3,
+      145,
+      255
+    ],
+    "maxRgba": [
+      254,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        128,
+        64,
+        238,
+        255
+      ],
+      "center": [
+        123,
+        203,
+        230,
+        255
+      ],
+      "midRight": [
+        138,
+        98,
+        251,
+        255
+      ],
+      "bottomMid": [
+        126,
+        21,
+        196,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      217.6,
+      182.05,
+      0,
+      116.4
+    ],
+    "minRgba": [
+      53,
+      114,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      226
+    ],
+    "alphaCoverageGe050": 0.47733,
+    "samples": {
+      "topLeft": [
+        171,
+        206,
+        0,
+        46
+      ],
+      "center": [
+        200,
+        207,
+        0,
+        94
+      ],
+      "midRight": [
+        245,
+        173,
+        0,
+        105
+      ],
+      "bottomMid": [
+        218,
+        191,
+        0,
+        60
+      ]
+    }
+  },
+  "barkAlbedoSha256": "4810388daff0763a7fca6b8e138f60b619a1ec2666e91e1d689dc55f7f7ae358",
+  "barkNormalSha256": "a7c09e4bd81812e225cc125a9708f60a3a46ecab1468b0e1b3d5ef64be7d9cd7",
+  "barkOrmSha256": "a4ed9788e6599f5e26fd1e32506c67c40fcf73b85631d7d7817557e4ba407e9c"
+}

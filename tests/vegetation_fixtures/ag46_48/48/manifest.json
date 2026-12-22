@@ -1,0 +1,87 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 48 (7 special leaves + 477 tree re-classification)",
+  "specialLeavesCount": 7,
+  "specialLeafRuns": 21,
+  "liveBaselineTrees": 229,
+  "totalUniqueIsTree": 706,
+  "remainingTrees": 477,
+  "withExistingFixture": 477,
+  "rankedMutuallyExclusiveJobs": [
+    {
+      "job": "shape:bloom",
+      "gain": 46,
+      "sampleSpecies": "Andesanthus lepidotus"
+    },
+    {
+      "job": "conifer:non_spruce_needle",
+      "gain": 39,
+      "sampleSpecies": "Bald Cypress"
+    },
+    {
+      "job": "grow:species_custom",
+      "gain": 35,
+      "sampleSpecies": "Andean Oak"
+    },
+    {
+      "job": "shape:maple",
+      "gain": 33,
+      "sampleSpecies": "Amazon Grape"
+    },
+    {
+      "job": "shape:frond",
+      "gain": 32,
+      "sampleSpecies": "Açaí Palm"
+    },
+    {
+      "job": "arrangement:opposite",
+      "gain": 30,
+      "sampleSpecies": "Beach Calophyllum"
+    },
+    {
+      "job": "organ:flower",
+      "gain": 24,
+      "sampleSpecies": "African Tulip Tree"
+    },
+    {
+      "job": "shape:palmate",
+      "gain": 19,
+      "sampleSpecies": "African Baobab"
+    },
+    {
+      "job": "compound:bipinnate",
+      "gain": 18,
+      "sampleSpecies": "African Locust Bean"
+    },
+    {
+      "job": "crown:spire",
+      "gain": 16,
+      "sampleSpecies": "American Holly"
+    },
+    {
+      "job": "ready_to_wire",
+      "gain": 16,
+      "sampleSpecies": "Broad-leaved Paperbark"
+    },
+    {
+      "job": "shape:scale",
+      "gain": 14,
+      "sampleSpecies": "African Pencil Cedar"
+    },
+    {
+      "job": "shape:citrus",
+      "gain": 10,
+      "sampleSpecies": "Annona crassiflora"
+    },
+    {
+      "job": "shape:raceme",
+      "gain": 9,
+      "sampleSpecies": "Ant Tree"
+    },
+    {
+      "job": "crown:tiers",
+      "gain": 9,
+      "sampleSpecies": "Antarctic Beech"
+    }
+  ]
+}

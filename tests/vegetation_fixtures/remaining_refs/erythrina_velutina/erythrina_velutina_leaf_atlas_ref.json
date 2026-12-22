@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Erythrina velutina",
+  "family": "bloom/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.427,
+    "fingers": 3,
+    "fingerWidth": 1.02,
+    "petiolule": 0.13,
+    "bloom": 0.782
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      151.96,
+      118.29,
+      62.66,
+      87.97
+    ],
+    "minRgba": [
+      59,
+      77,
+      39,
+      0
+    ],
+    "maxRgba": [
+      255,
+      189,
+      121,
+      255
+    ],
+    "alphaCoverageGe050": 0.34499,
+    "samples": {
+      "topLeft": [
+        71,
+        92,
+        47,
+        0
+      ],
+      "center": [
+        208,
+        121,
+        61,
+        0
+      ],
+      "midRight": [
+        212,
+        123,
+        62,
+        0
+      ],
+      "bottomMid": [
+        251,
+        164,
+        105,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7709363d99b147857b999a5617d344b53262854bc1ff44580ed098c47637b7d0",
+  "leafNormalSha256": "9c2263324d13414db6e960f88319cc0f2fec00b7533d2a68cf8a0eb90c7b44f1",
+  "leafOrmSha256": "ec4c60391106f9d02adf0140e61f49fec596490ecf0e76966e381722270b5dd4"
+}

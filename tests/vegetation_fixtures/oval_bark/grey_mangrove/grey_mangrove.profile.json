@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Grey Mangrove",
+  "botanicalName": "Avicennia marina",
+  "slug": "grey_mangrove",
+  "family": "oval/lenticel",
+  "shape": "oval",
+  "barkType": "lenticel",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.64,
+    "widths": [
+      0.91,
+      1,
+      0.87,
+      0.61,
+      0.18
+    ],
+    "arch": 0.081,
+    "forkStart": null,
+    "forkLift": 0.87,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.223,
+    "form": "ellipse",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "lenticel",
+    "bark": "#948978",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.56,
+    "barkScale": 0.68,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.2,
+    "lichen": 0.11,
+    "weathering": 0.26,
+    "roughness": 0.63
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 4.2,
+    "radius": 0.168,
+    "bend": 0.83,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.16,
+    "spread": 0.63,
+    "lift": 0.59,
+    "twist": 0.87,
+    "branches": 25,
+    "forks": 8,
+    "density": 1.51,
+    "leafSize": 0.248,
+    "droop": 0.22,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:lenticel",
+    "arrangement:opposite",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "bark:lenticel",
+  "clusters": [
+    "bark_type:lenticel",
+    "arrangement:opposite",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

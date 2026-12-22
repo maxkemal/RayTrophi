@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Service Tree",
+  "family": "compound/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.287,
+    "pairs": 7,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.351,
+    "tooth": 0.073
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      107.1,
+      131.79,
+      60.9,
+      74.68
+    ],
+    "minRgba": [
+      55,
+      76,
+      34,
+      0
+    ],
+    "maxRgba": [
+      216,
+      248,
+      116,
+      255
+    ],
+    "alphaCoverageGe050": 0.29287,
+    "samples": {
+      "topLeft": [
+        71,
+        95,
+        43,
+        0
+      ],
+      "center": [
+        95,
+        119,
+        55,
+        0
+      ],
+      "midRight": [
+        93,
+        117,
+        54,
+        0
+      ],
+      "bottomMid": [
+        154,
+        180,
+        84,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "27377d8b2e8e7722fedd73bb987a1112318fbd5c136b42eb418c4f14a60d2e0f",
+  "leafNormalSha256": "1e3e5a5560f7d8dedfa7a7083730145a1731f9c804c705c230f3cd419d8354d6",
+  "leafOrmSha256": "71a79099e423a03a44cfb2a7486d6d0ea8e920795837bc8d13325aefc27aa2a6"
+}

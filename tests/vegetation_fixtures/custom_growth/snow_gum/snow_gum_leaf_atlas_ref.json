@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Snow Gum",
+  "family": "lance/spotted",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.125,
+    "form": "lance",
+    "ribs": 16,
+    "teeth": 0,
+    "bend": 0.158,
+    "adultLength": 0.12,
+    "petiole": 0.103,
+    "blade": "Snow Gum",
+    "gumBlade": true,
+    "gumWax": 0.045,
+    "gumJuvenile": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      76.86,
+      97.74,
+      68.77,
+      108.36
+    ],
+    "minRgba": [
+      31,
+      43,
+      33,
+      0
+    ],
+    "maxRgba": [
+      186,
+      216,
+      136,
+      255
+    ],
+    "alphaCoverageGe050": 0.42495,
+    "samples": {
+      "topLeft": [
+        53,
+        73,
+        55,
+        0
+      ],
+      "center": [
+        71,
+        91,
+        65,
+        0
+      ],
+      "midRight": [
+        125,
+        151,
+        101,
+        0
+      ],
+      "bottomMid": [
+        111,
+        134,
+        88,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "cbba85d8b540921064d02b2abf8ba2362add16e2858f5e2d8d5034ffba05ccc5",
+  "leafNormalSha256": "8e8a2d4bea21529fb3fafff9ef1133dd97b364ab71a1921cca32b7912a0590a4",
+  "leafOrmSha256": "64c07f90ab35aa5233c872c1d9a431c576669c0c44cfd2c10c2c415dd8474360"
+}

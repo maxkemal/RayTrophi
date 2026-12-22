@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Fish Poison Tree",
+  "family": "oval/lenticel",
+  "seed": 1,
+  "barkType": "lenticel",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      79.87,
+      64.43,
+      52.33,
+      255
+    ],
+    "minRgba": [
+      22,
+      17,
+      13,
+      255
+    ],
+    "maxRgba": [
+      201,
+      210,
+      174,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        86,
+        70,
+        59,
+        255
+      ],
+      "center": [
+        80,
+        63,
+        51,
+        255
+      ],
+      "midRight": [
+        70,
+        54,
+        44,
+        255
+      ],
+      "bottomMid": [
+        78,
+        62,
+        50,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      127.99,
+      127.94,
+      246.09,
+      255
+    ],
+    "minRgba": [
+      6,
+      9,
+      158,
+      255
+    ],
+    "maxRgba": [
+      247,
+      249,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        152,
+        151,
+        251,
+        255
+      ],
+      "center": [
+        115,
+        127,
+        254,
+        255
+      ],
+      "midRight": [
+        121,
+        128,
+        255,
+        255
+      ],
+      "bottomMid": [
+        142,
+        202,
+        230,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      240.26,
+      162.73,
+      0,
+      132.57
+    ],
+    "minRgba": [
+      84,
+      94,
+      0,
+      34
+    ],
+    "maxRgba": [
+      255,
+      219,
+      0,
+      217
+    ],
+    "alphaCoverageGe050": 0.78942,
+    "samples": {
+      "topLeft": [
+        252,
+        171,
+        0,
+        137
+      ],
+      "center": [
+        254,
+        173,
+        0,
+        134
+      ],
+      "midRight": [
+        249,
+        160,
+        0,
+        131
+      ],
+      "bottomMid": [
+        245,
+        165,
+        0,
+        141
+      ]
+    }
+  },
+  "barkAlbedoSha256": "40f15abd89d03ca550c3ef383f2635412e3d33f103d272459b2df9797f19dc93",
+  "barkNormalSha256": "b7aa330de61be7ff859f7e48b2d3f7d1da2705b47ac2375d27d810d64c34587d",
+  "barkOrmSha256": "bd7ed9b64f76c958c35d07afbb7afdc8fbc6bc663c7a18fedb7c370fe9e429be"
+}

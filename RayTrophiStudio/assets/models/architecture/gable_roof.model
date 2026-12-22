@@ -1,0 +1,10 @@
+# title: Gable Roof
+# about: Two sloping slabs meeting at a ridge along z
+# tags: house, cati, besik
+model gable_roof m
+let w=5  #: Span | 0.05..1000
+let l=6  #: Length | 0.05..1000
+let rise=w*0.3  #: Rise of the ridge | w*0.02..w*2
+let t=w*0.04  #: Thickness, measured upright | w*0.002..w*0.5
+body = extrude -w/2,0 0,rise w/2,0 w/2,t 0,rise+t -w/2,t depth=l
+mat * color=.5,.24,.18 rough=.8

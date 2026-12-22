@@ -1,0 +1,82 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "South American Sapote",
+  "botanicalName": "Matisia cordata",
+  "slug": "south_american_sapote",
+  "family": "oval/smooth",
+  "nonAscii": [],
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nativeBarkEntry": null,
+  "margin": "native",
+  "foliageShape": "oval",
+  "foliageProfile": {
+    "width": 0.481,
+    "form": "cordate",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0.182,
+    "pointedHeart": true,
+    "petiole": 0.199
+  },
+  "crownForm": {
+    "stem": 0.861,
+    "widths": [
+      0.775,
+      0.968,
+      1,
+      0.707,
+      0.38
+    ],
+    "arch": 0.067,
+    "forkStart": null,
+    "forkLift": 0.75,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "blockers": [],
+  "notes": [
+    "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+    "foliage.pointedHeart=true",
+    "additional foliage keys: form=\"cordate\""
+  ],
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#998e81",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.804,
+    "barkScale": 1.38,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.258,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 11.6,
+    "radius": 0.375,
+    "bend": 0.221,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.376,
+    "spread": 0.509,
+    "lift": 0.439,
+    "twist": 0.453,
+    "branches": 17,
+    "forks": 6,
+    "density": 1.079,
+    "leafSize": 0.363,
+    "droop": 0.203,
+    "irregularity": 0.5
+  }
+}

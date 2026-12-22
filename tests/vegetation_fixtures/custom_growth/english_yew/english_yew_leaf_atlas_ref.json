@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "English Yew",
+  "family": "needle/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.34,
+    "pairs": 12,
+    "rise": 0.2,
+    "tuft": 1,
+    "blade": "English Yew",
+    "branchlet": {
+      "layout": "yew",
+      "length": 0.386,
+      "size": 0.026,
+      "width": 0.00136,
+      "aspect": 1.13,
+      "forks": 7,
+      "scale": 1.4296296296296296
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      27.76,
+      65.65,
+      42.67,
+      46.12
+    ],
+    "minRgba": [
+      13,
+      37,
+      25,
+      0
+    ],
+    "maxRgba": [
+      147,
+      131,
+      70,
+      255
+    ],
+    "alphaCoverageGe050": 0.18085,
+    "samples": {
+      "topLeft": [
+        22,
+        63,
+        42,
+        0
+      ],
+      "center": [
+        22,
+        63,
+        42,
+        0
+      ],
+      "midRight": [
+        22,
+        63,
+        42,
+        0
+      ],
+      "bottomMid": [
+        22,
+        63,
+        42,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "fa516e09937a7addf8ab9d180c3880c51123d8b2b3c6fd9e152a88a6c0eb607f",
+  "leafNormalSha256": "4edfc9b633e127f9c531520a23816a5e2c00cd1cdd44503c79a818c3ab0dc2f7",
+  "leafOrmSha256": "6ca5c9a05543919086b4306685c0d6ba75db798640115b8d23fbd793a0ad9f5d"
+}

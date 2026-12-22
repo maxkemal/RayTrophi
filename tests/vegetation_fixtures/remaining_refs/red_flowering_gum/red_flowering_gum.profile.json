@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Red Flowering Gum",
+  "botanicalName": "Corymbia ficifolia",
+  "slug": "red_flowering_gum",
+  "family": "lance/scaly",
+  "shape": "lance",
+  "barkType": "scaly",
+  "margin": "native",
+  "organ": "flower",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.78,
+    "widths": [
+      1.1178844444444445,
+      1.1142222222222222,
+      0.95,
+      0.63776,
+      0.2623288888888889
+    ],
+    "arch": 0.13,
+    "forkStart": null,
+    "forkLift": 1.1,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.187,
+    "form": "lance",
+    "ribs": 18,
+    "teeth": 0,
+    "bend": 0.15,
+    "adultLength": 0.14,
+    "blade": "Red Flowering Gum",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "bark": {
+    "barkType": "scaly",
+    "bark": "#655443",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.0280952380952382,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.28,
+    "lichen": 0.26,
+    "weathering": 0.43,
+    "roughness": 0.83
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9,
+    "radius": 0.41,
+    "bend": 0.47,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.17,
+    "spread": 0.64,
+    "lift": 0.51,
+    "twist": 0.5849,
+    "branches": 21,
+    "forks": 9,
+    "density": 1.52,
+    "leafSize": 0.336,
+    "droop": 0.21,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "organ:flower"
+  ],
+  "firstBlocker": "organ:flower",
+  "clusters": [
+    "organ:flower"
+  ],
+  "ready": false
+}

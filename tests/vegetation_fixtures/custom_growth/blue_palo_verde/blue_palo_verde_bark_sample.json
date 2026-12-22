@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Blue Palo Verde",
+  "family": "flame/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": "smooth",
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      106.92,
+      134.82,
+      76.1,
+      255
+    ],
+    "minRgba": [
+      27,
+      32,
+      16,
+      255
+    ],
+    "maxRgba": [
+      179,
+      221,
+      123,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        110,
+        143,
+        83,
+        255
+      ],
+      "center": [
+        127,
+        160,
+        90,
+        255
+      ],
+      "midRight": [
+        102,
+        128,
+        71,
+        255
+      ],
+      "bottomMid": [
+        103,
+        132,
+        76,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      254.69,
+      255
+    ],
+    "minRgba": [
+      28,
+      28,
+      184,
+      255
+    ],
+    "maxRgba": [
+      226,
+      225,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        137,
+        137,
+        254,
+        255
+      ],
+      "center": [
+        123,
+        131,
+        255,
+        255
+      ],
+      "midRight": [
+        126,
+        123,
+        255,
+        255
+      ],
+      "bottomMid": [
+        130,
+        128,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      248.22,
+      168.71,
+      0,
+      129.37
+    ],
+    "minRgba": [
+      116,
+      114,
+      0,
+      41
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      205
+    ],
+    "alphaCoverageGe050": 0.61682,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        134
+      ],
+      "center": [
+        254,
+        178,
+        0,
+        139
+      ],
+      "midRight": [
+        250,
+        165,
+        0,
+        131
+      ],
+      "bottomMid": [
+        250,
+        171,
+        0,
+        131
+      ]
+    }
+  },
+  "barkAlbedoSha256": "21eb7577a8a671421736bc7459485f6bd3cdcfedf50662099d84f30eb8f8f407",
+  "barkNormalSha256": "d3e3a435e05b8aef58deda32dfc41e1a25d4226d8a8a745cba10cb2d677ac875",
+  "barkOrmSha256": "199764423fa407140cf4f5737607353b55ab28e7720721f59d8f0a397fdf9e59"
+}

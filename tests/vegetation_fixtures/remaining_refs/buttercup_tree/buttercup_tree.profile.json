@@ -1,0 +1,89 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Buttercup Tree",
+  "botanicalName": "Cochlospermum vitifolium",
+  "slug": "buttercup_tree",
+  "family": "bloom/furrowed",
+  "shape": "bloom",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.818,
+    "widths": [
+      0.758,
+      1,
+      0.861,
+      0.669,
+      0.183
+    ],
+    "arch": 0.066,
+    "forkStart": null,
+    "forkLift": 0.842,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.486,
+    "lobes": 5,
+    "depth": 0.5,
+    "palm": "rounded",
+    "tooth": 0.017,
+    "bloom": 0.856
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#8a7d6d",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.101,
+    "barkScale": 1.813,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.214,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 8.49,
+    "radius": 0.348,
+    "bend": 0.298,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.397,
+    "spread": 0.496,
+    "lift": 0.617,
+    "twist": 0.521,
+    "branches": 13,
+    "forks": 5,
+    "density": 0.841,
+    "leafSize": 0.322,
+    "droop": 0.118,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom"
+  ],
+  "ready": false
+}

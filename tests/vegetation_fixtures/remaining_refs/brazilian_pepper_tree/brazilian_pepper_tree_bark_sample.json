@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Brazilian Pepper Tree",
+  "family": "citrus/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      93.45,
+      73.46,
+      65.08,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      235,
+      198,
+      170,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        103,
+        83,
+        76,
+        255
+      ],
+      "center": [
+        122,
+        96,
+        86,
+        255
+      ],
+      "midRight": [
+        62,
+        45,
+        38,
+        255
+      ],
+      "bottomMid": [
+        109,
+        88,
+        80,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.01,
+      128.04,
+      222.85,
+      255
+    ],
+    "minRgba": [
+      3,
+      3,
+      142,
+      255
+    ],
+    "maxRgba": [
+      253,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        231,
+        137,
+        202,
+        255
+      ],
+      "center": [
+        87,
+        83,
+        239,
+        255
+      ],
+      "midRight": [
+        11,
+        153,
+        169,
+        255
+      ],
+      "bottomMid": [
+        151,
+        86,
+        246,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      215.94,
+      226.85,
+      0,
+      113.08
+    ],
+    "minRgba": [
+      50,
+      157,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.38635,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        187,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "8ddceabaddb9853dd60b2bf99a391145dcb7c2f5b94563d1cf6e825852e6cde0",
+  "barkNormalSha256": "15334a2868430eaa7b627a4eebdc359c32c721922c8a3cb719bad1dabef6787f",
+  "barkOrmSha256": "ceca07ba0f45b7cbfe36ea84ec93aa4c2992bfd0134ee4f8d49b08ec1f62416c"
+}

@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Lodgepole Pine",
+  "family": "pine/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.291,
+    "pairs": 10,
+    "rise": 0.48307000000000005,
+    "tuft": 2,
+    "pine": {
+      "needle": 0.053,
+      "length": 0.9059999999999999,
+      "weep": 0,
+      "scale": 3.6239999999999997,
+      "aspect": 0.74
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      57.03,
+      94,
+      54.23,
+      78.44
+    ],
+    "minRgba": [
+      26,
+      45,
+      26,
+      0
+    ],
+    "maxRgba": [
+      140,
+      185,
+      108,
+      255
+    ],
+    "alphaCoverageGe050": 0.30761,
+    "samples": {
+      "topLeft": [
+        50,
+        87,
+        50,
+        0
+      ],
+      "center": [
+        50,
+        87,
+        50,
+        0
+      ],
+      "midRight": [
+        50,
+        87,
+        50,
+        0
+      ],
+      "bottomMid": [
+        50,
+        87,
+        50,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "a42ada0e39421a7cfede7ce168d054f0dad265ae2dda5c9dd6f9b82586ec211b",
+  "leafNormalSha256": "dbc4137ef3a12d8410e8ad21644739dddf4933312c57204b1572602ee6598cb9",
+  "leafOrmSha256": "1bbbc7cc9df4f59e22d77dc7eb85aa8a16dc3026604da0d5a07293b477f711e4"
+}

@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Coast Banksia",
+  "family": "brush/cork",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.152,
+    "form": "obovate",
+    "ribs": 17,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.063,
+    "blade": "Coast Banksia"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      139.43,
+      150.22,
+      111.34,
+      152.74
+    ],
+    "minRgba": [
+      28,
+      53,
+      37,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      206,
+      255
+    ],
+    "alphaCoverageGe050": 0.59897,
+    "samples": {
+      "topLeft": [
+        33,
+        63,
+        43,
+        0
+      ],
+      "center": [
+        213,
+        204,
+        165,
+        0
+      ],
+      "midRight": [
+        247,
+        236,
+        191,
+        0
+      ],
+      "bottomMid": [
+        252,
+        236,
+        172,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "9fec73169d1391bc1fb70e2fe8139527aa5a0cf79ef8c2b8ca3b4352e32d6237",
+  "leafNormalSha256": "18c2ae369cd0cbae7f5dd50f0717c4b19f0248e4e912771677f5b797d5463ee4",
+  "leafOrmSha256": "c0e1744a4fc08ae97fa9df5793f6614f33f692b61aac7fbf599c0ff79274bf6b"
+}

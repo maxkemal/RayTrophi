@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Golden Ash",
+  "family": "compound/diamond",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.36,
+    "pairs": 5,
+    "pinnae": 0,
+    "terminal": true,
+    "rise": 0.164,
+    "tooth": 0.14,
+    "blade": "Golden Ash"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      202.58,
+      139.36,
+      35.3,
+      90.24
+    ],
+    "minRgba": [
+      140,
+      80,
+      15,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      80,
+      255
+    ],
+    "alphaCoverageGe050": 0.35389,
+    "samples": {
+      "topLeft": [
+        170,
+        101,
+        20,
+        0
+      ],
+      "center": [
+        186,
+        125,
+        31,
+        0
+      ],
+      "midRight": [
+        184,
+        123,
+        30,
+        0
+      ],
+      "bottomMid": [
+        240,
+        188,
+        56,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "b179c6e09319ad411ce56f0fdc9fe20629462c2eaa2345f83dc02250ff538bfb",
+  "leafNormalSha256": "f1061ea080fe400b5af9b25ed497620d26e0b926f53aeb7374c99e24bc70133c",
+  "leafOrmSha256": "9847f85e326c99ffe407b0be67a01c200885e0be0c342f4c46879227419b2284"
+}

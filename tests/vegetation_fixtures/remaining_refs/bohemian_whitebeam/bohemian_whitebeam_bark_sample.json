@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bohemian Whitebeam",
+  "family": "bloom/scaly",
+  "seed": 1,
+  "barkType": "scaly",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      91.44,
+      89.35,
+      82.32,
+      255
+    ],
+    "minRgba": [
+      13,
+      11,
+      9,
+      255
+    ],
+    "maxRgba": [
+      211,
+      223,
+      194,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        55,
+        49,
+        41,
+        255
+      ],
+      "center": [
+        98,
+        95,
+        88,
+        255
+      ],
+      "midRight": [
+        82,
+        78,
+        72,
+        255
+      ],
+      "bottomMid": [
+        109,
+        109,
+        105,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.7,
+      128.66,
+      225.37,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      145,
+      255
+    ],
+    "maxRgba": [
+      252,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        112,
+        186,
+        240,
+        255
+      ],
+      "center": [
+        97,
+        93,
+        246,
+        255
+      ],
+      "midRight": [
+        120,
+        112,
+        254,
+        255
+      ],
+      "bottomMid": [
+        116,
+        96,
+        250,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      218.4,
+      214.74,
+      0,
+      135.04
+    ],
+    "minRgba": [
+      51,
+      142,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      252
+    ],
+    "alphaCoverageGe050": 0.69911,
+    "samples": {
+      "topLeft": [
+        155,
+        232,
+        0,
+        53
+      ],
+      "center": [
+        254,
+        224,
+        0,
+        155
+      ],
+      "midRight": [
+        247,
+        211,
+        0,
+        140
+      ],
+      "bottomMid": [
+        250,
+        217,
+        0,
+        155
+      ]
+    }
+  },
+  "barkAlbedoSha256": "9838ed3d1f8fa21648fd11282388141ccceb286583fb509527dda36ddc664f77",
+  "barkNormalSha256": "bdcf65b1d5e19ab4ae5cad57dbf58c3856099e8d6fa118c4cf02fccb3bbc1d74",
+  "barkOrmSha256": "6d550d116ea5f9b547119e862d124e94e37c9a41c749e7ba8f547a460a39a711"
+}

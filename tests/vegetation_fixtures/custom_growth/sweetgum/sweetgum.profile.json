@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sweetgum",
+  "botanicalName": "Liquidambar styraciflua",
+  "slug": "sweetgum",
+  "family": "star/reticulate",
+  "shape": "star",
+  "barkType": "reticulate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.33,
+      "upper": 0.8,
+      "fork": 0.63,
+      "tip": 0.14
+    },
+    "blade": {
+      "petiole": 0.183,
+      "palm": "star"
+    },
+    "defaults": {
+      "bark": "#705b49",
+      "grooveScale": 0.78,
+      "grooveDepth": 1.18,
+      "lichen": 0.17,
+      "scars": 0.26,
+      "leafTwist": 0.17,
+      "veins": 0.87,
+      "spots": 0.086
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.57,
+    "lobes": 5,
+    "depth": 0.71,
+    "tooth": 0.023,
+    "petiole": 0.183,
+    "palm": "star",
+    "blade": "Sweetgum"
+  },
+  "bark": {
+    "barkType": "reticulate",
+    "bark": "#705b49",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.41,
+    "barkScale": 1,
+    "grooveScale": 0.78,
+    "grooveDepth": 1.18,
+    "scars": 0.26,
+    "lichen": 0.17,
+    "weathering": 0.47,
+    "roughness": 0.89
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 17,
+    "radius": 0.31,
+    "bend": 0.24,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.18,
+    "spread": 0.31,
+    "lift": 0.64,
+    "twist": 0.54,
+    "branches": 25,
+    "forks": 7,
+    "density": 1.3,
+    "leafSize": 0.184,
+    "droop": 0.17,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:star",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:star",
+  "clusters": [
+    "leaf_shape:star",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

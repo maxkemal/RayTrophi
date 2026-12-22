@@ -1,0 +1,11 @@
+# title: Arch
+# about: Round arch on two straight legs
+# tags: gate, bridge, vault, kemer, kapi
+model arch m
+let w=2  #: Total width | 0.001..1000
+let leg=1  #: Leg height | 0.001..1000
+let t=0.3  #: Thickness | w*0.005..w*0.48
+let d=0.5  #: Depth | 0.001..1000
+let r=w/2
+let i=r-t
+body = extrude -r,0 -r,leg ~0,leg+r r,leg r,0 i,0 i,leg ~0,leg+i -i,leg -i,0 depth=d

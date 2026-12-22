@@ -1,0 +1,17 @@
+# title: Ball Bearing
+# about: Two bevelled rings with balls between them, as one solid
+# tags: rulman, bilya, race
+model bearing mm
+let d=30  #: Outer diameter | 1..3000
+let bore=d*0.4  #: Bore diameter | d*0.1..d*0.7
+let h=d*0.28  #: Width | d*0.05..d
+let g=(d-bore)/2
+let ball=min(g*0.6,h*0.85)
+let p=(d+bore)/2
+let balls=min(9,floor(p*2.9/ball))  #: Balls | 3..max(3,p*2.9/ball) int
+let b=min(g*0.05,h*0.06)
+outer = cyl d=d id=p+ball*0.8 h=h bevel=b move=0,h/2,0
+inner = cyl d=p-ball*0.8 id=bore h=h bevel=b move=0,h/2,0
+ball = sphere d=ball at=p/2,h/2,0 ring=balls
+mat ball color=.85,.86,.88 rough=.12 metal=1
+mat * color=.6,.62,.65 rough=.35 metal=1

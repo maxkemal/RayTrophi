@@ -1,0 +1,70 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Moriche Palm",
+  "botanicalName": "Mauritia flexuosa",
+  "slug": "moriche_palm",
+  "family": "pleated/ringed",
+  "shape": "pleated",
+  "barkType": "ringed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.772,
+    "fingers": 42,
+    "split": 0.54
+  },
+  "bark": {
+    "barkType": "ringed",
+    "bark": "#8e7965",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.88,
+    "barkScale": 1.51,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0,
+    "lichen": 0.17,
+    "weathering": 0.42,
+    "roughness": 0.74
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 17.2,
+    "radius": 0.276,
+    "bend": 0.057,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.607,
+    "spread": 0.274,
+    "lift": 0.641,
+    "twist": 0.099,
+    "branches": 26,
+    "forks": 6,
+    "density": 1.22,
+    "leafSize": 0.316,
+    "droop": 0.323,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:pleated",
+    "bark:ringed"
+  ],
+  "firstBlocker": "shape:pleated",
+  "clusters": [
+    "leaf_shape:pleated",
+    "bark_type:ringed"
+  ],
+  "ready": false
+}

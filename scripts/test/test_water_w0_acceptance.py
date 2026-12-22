@@ -160,7 +160,7 @@ class WaterW0Acceptance(unittest.TestCase):
         time.sleep(1.0)
         t = self.ipc.call("viewport.frame_timings")
         names = {s["name"]: s for s in t.get("stages", [])}
-        for stage in ("water_waves", "water_surface", "water_surface_fsr",
+        for stage in ("water_waves", "water_surface",
                       "water_underwater", "transient_vfx"):
             self.assertIn(stage, names, f"stage {stage} not reported")
         print("water_waves gpu mean ms:", names["water_waves"].get("gpu_mean_ms"),

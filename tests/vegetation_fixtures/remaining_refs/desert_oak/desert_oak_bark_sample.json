@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Desert Oak",
+  "family": "needle/cork",
+  "seed": 1,
+  "barkType": "cork",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      68.71,
+      55.93,
+      47.03,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      207,
+      215,
+      178,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        73,
+        58,
+        50,
+        255
+      ],
+      "center": [
+        89,
+        70,
+        61,
+        255
+      ],
+      "midRight": [
+        72,
+        57,
+        48,
+        255
+      ],
+      "bottomMid": [
+        69,
+        54,
+        46,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.38,
+      128.11,
+      231.18,
+      255
+    ],
+    "minRgba": [
+      4,
+      6,
+      151,
+      255
+    ],
+    "maxRgba": [
+      251,
+      250,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        207,
+        125,
+        227,
+        255
+      ],
+      "center": [
+        104,
+        92,
+        247,
+        255
+      ],
+      "midRight": [
+        128,
+        96,
+        251,
+        255
+      ],
+      "bottomMid": [
+        56,
+        115,
+        232,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      213.62,
+      243.96,
+      0,
+      106.57
+    ],
+    "minRgba": [
+      62,
+      173,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.33456,
+    "samples": {
+      "topLeft": [
+        236,
+        246,
+        0,
+        109
+      ],
+      "center": [
+        254,
+        255,
+        0,
+        158
+      ],
+      "midRight": [
+        251,
+        247,
+        0,
+        137
+      ],
+      "bottomMid": [
+        228,
+        248,
+        0,
+        132
+      ]
+    }
+  },
+  "barkAlbedoSha256": "46b2c04dd5ac86b73757eabe0fc094d765988d95a84be4a938c0185e3666a876",
+  "barkNormalSha256": "093c143bec926f62cd2a895ca94b59642ec7000b953c09fb70281dff034bc101",
+  "barkOrmSha256": "5c8bef1e7c2076465faa23c783f676a5a6241cd4c70729a1da9854a46249cc2a"
+}

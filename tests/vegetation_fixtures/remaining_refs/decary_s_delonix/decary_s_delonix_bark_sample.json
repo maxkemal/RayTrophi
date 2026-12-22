@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Decary’s Delonix",
+  "family": "raceme/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      109.9,
+      102.83,
+      91.08,
+      255
+    ],
+    "minRgba": [
+      4,
+      4,
+      3,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        122,
+        111,
+        97,
+        255
+      ],
+      "center": [
+        142,
+        136,
+        123,
+        255
+      ],
+      "midRight": [
+        119,
+        112,
+        101,
+        255
+      ],
+      "bottomMid": [
+        123,
+        118,
+        109,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.22,
+      128.02,
+      229.55,
+      255
+    ],
+    "minRgba": [
+      3,
+      4,
+      147,
+      255
+    ],
+    "maxRgba": [
+      252,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        200,
+        112,
+        231,
+        255
+      ],
+      "center": [
+        94,
+        92,
+        245,
+        255
+      ],
+      "midRight": [
+        137,
+        101,
+        252,
+        255
+      ],
+      "bottomMid": [
+        87,
+        102,
+        245,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      214.69,
+      221.96,
+      0,
+      105.21
+    ],
+    "minRgba": [
+      57,
+      151,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.30027,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        247,
+        225,
+        0,
+        125
+      ]
+    }
+  },
+  "barkAlbedoSha256": "e85f2a1e3ac5df120193bcf685547c0f1db0da7e6abccb0bd5257630c79f88df",
+  "barkNormalSha256": "274d8ffea1a58f8511e6e67c7c05089274aaa5ef4cc343125a280cd9fced9314",
+  "barkOrmSha256": "58a6eeeb0f2007b015563a845adc20eca2107723eaa4cd03a4e315c3de53c88b"
+}

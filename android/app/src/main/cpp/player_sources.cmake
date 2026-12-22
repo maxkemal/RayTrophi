@@ -54,7 +54,7 @@ set(RT_DEP_LIST RT_SDL2_DIR RT_SDL2_IMAGE_DIR)
 set(RT_DEP_RT_SDL2_DIR_TARGET SDL2)
 set(RT_DEP_RT_SDL2_IMAGE_DIR_TARGET SDL2_image)
 
-# Player sources (1015, of which 5 are Android stubs).
+# Player sources (1021, of which 5 are Android stubs).
 set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/external/imgui-knobs/imgui-knobs.cpp"
     "${RT_PROJECT_DIR}/external/imgui/imgui.cpp"
@@ -923,6 +923,7 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Scene/AudioTimelineMix.cpp"
     "${RT_PROJECT_DIR}/source/src/Scene/AudioTracks.cpp"
     "${RT_PROJECT_DIR}/source/src/Scene/AudioTransport.cpp"
+    "${RT_PROJECT_DIR}/source/src/Scene/AudioWaterVoices.cpp"
     "${RT_PROJECT_DIR}/source/src/Scene/AudioWeatherBridge.cpp"
     "${RT_PROJECT_DIR}/source/src/Scene/AudioWorkspaceState.cpp"
     "${RT_PROJECT_DIR}/source/src/Scene/Dielectric.cpp"
@@ -1056,10 +1057,14 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Viewport/ViewportPresentationStats.cpp"
     "${RT_PROJECT_DIR}/source/src/Viewport/ViewportSceneSync.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterCascadeManager.cpp"
+    "${RT_PROJECT_DIR}/source/src/Water/WaterDynamicWaves.cpp"
+    "${RT_PROJECT_DIR}/source/src/Water/WaterFalls.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterGpuResources.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterInteractionQueue.cpp"
-    "${RT_PROJECT_DIR}/source/src/Water/WaterPhysicsBridge.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterQuery.cpp"
+    "${RT_PROJECT_DIR}/source/src/Water/WaterRiverCurve.cpp"
+    "${RT_PROJECT_DIR}/source/src/Water/WaterRiverFlow.cpp"
+    "${RT_PROJECT_DIR}/source/src/Water/WaterRiverFlowBake.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterRiverMesh.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterRtSurface.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterShoreBake.cpp"
@@ -1067,6 +1072,7 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Water/WaterShoreline.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterSpectrum.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterUnderwater.cpp"
+    "${RT_PROJECT_DIR}/source/src/Water/WaterVulkanDynamic.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterVulkanRenderer.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterVulkanWaves.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterWaveSet.cpp"
@@ -1221,6 +1227,7 @@ set(RT_PLAYER_EXCEPTION_SOURCES
     "${RT_PROJECT_DIR}/source/src/Scene/AudioTimelineMix.cpp"
     "${RT_PROJECT_DIR}/source/src/Scene/AudioTracks.cpp"
     "${RT_PROJECT_DIR}/source/src/Scene/AudioTransport.cpp"
+    "${RT_PROJECT_DIR}/source/src/Scene/AudioWaterVoices.cpp"
     "${RT_PROJECT_DIR}/source/src/Scene/AudioWeatherBridge.cpp"
     "${RT_PROJECT_DIR}/source/src/Scene/AudioWorkspaceState.cpp"
     "${RT_PROJECT_DIR}/source/src/Scene/ObjectSubstance.cpp"

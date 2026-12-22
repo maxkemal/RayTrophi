@@ -54,15 +54,20 @@ Result waterQueryBatch(const nlohmann::json& params, nlohmann::json& out);
 // Compute snapped cascade slices, active/culled counts, and GPU body packing stats.
 Result waterCascadeInfo(const Vec3& cameraPos, nlohmann::json& out);
 
-// Push a dynamic ripple/wake impulse into WaterInteractionQueue (consumed by SWE compute).
-Result waterWakeImpulse(const Vec3& worldPos,
-                        float radiusMeters,
-                        float strength,
-                        nlohmann::json& out);
+// W4b dynamic waves. add_wake: a scripted body {position [x, z] | [x, y, z],
+// radius_m 0.5, depth_m 0.3, velocity [vx, vz] 0, duration_s 0.5, ramp_s
+// 0.15}: it plunges to depth_m over ramp_s, moves at velocity and is removed
+// after duration_s of water time. Returns its id.
+Result waterAddWake(const nlohmann::json& params, nlohmann::json& out);
+
+// W4b: what the dynamic wave field did (steps, sources, window, rain). {"arm":
+// true} asks the next recorded frame to copy the field back; "probe" carries
+// the latest copy (serial, max |h|, foam) and {"points": [[x, z], ...]} samples it.
+Result waterDynamicStatus(const nlohmann::json& params, nlohmann::json& out);
 
 // W4a shore field: what was baked from the scene (grid, region, land/water
-// nodes, meshes and triangles read, timing, why there is none) plus pending
-// wake/splash counts. {"points": [[x, z], ...]} also samples the field there:
+// nodes, meshes and triangles read, timing, why there is none).
+// {"points": [[x, z], ...]} also samples the field there:
 // depth (m), signed distance to the waterline (m, < 0 over water), shore normal.
 Result waterShoreStatus(const nlohmann::json& params, nlohmann::json& out);
 
@@ -70,6 +75,18 @@ Result waterShoreStatus(const nlohmann::json& params, nlohmann::json& out);
 // water.shore_status. The frame loop also re-bakes on its own when the static
 // scene or the primary ocean/lake changes, after a short quiet period.
 Result waterRebuildShore(nlohmann::json& out);
+
+// W6a river flow: per river ({"id"|"name"} = one, else all) the field baked
+// from its bed and rocks: grid, wall nodes, free-standing obstacles, dammed
+// sections, top speed, pile-up, meshes / scattered rocks / terrains read,
+// solver residual and timing. {"points": [[x, z], ...]} samples what the
+// ribbon shader and the physics query read there.
+Result waterRiverFlow(const nlohmann::json& params, nlohmann::json& out);
+
+// Re-bake every river's flow from the scene now (main thread) and report it
+// like water.river_flow. The frame loop also re-bakes on its own when a river
+// or the static scene changes.
+Result waterRebuildRiverFlow(nlohmann::json& out);
 
 // GPU wave-buffer probe. {"arm": true[, "id"|"name"]} asks the next recorded
 // viewport frame to copy the FFT layers of that body's wave set (default set 0);

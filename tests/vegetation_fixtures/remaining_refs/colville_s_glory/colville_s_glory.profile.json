@@ -1,0 +1,100 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Colville’s Glory",
+  "botanicalName": "Colvillea racemosa",
+  "slug": "colville_s_glory",
+  "family": "raceme/cork",
+  "shape": "raceme",
+  "barkType": "cork",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [
+    {
+      "index": 8,
+      "char": "’",
+      "codePoint": "U+2019"
+    }
+  ],
+  "crownForm": {
+    "stem": 0.838,
+    "widths": [
+      0.871,
+      1,
+      0.964,
+      0.725,
+      0.251
+    ],
+    "arch": 0.092,
+    "forkStart": null,
+    "forkLift": 0.631,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.498,
+    "pairs": 11,
+    "pinnae": 6,
+    "terminal": false,
+    "divided": true,
+    "compound": true,
+    "leafletWidth": 0.144
+  },
+  "bark": {
+    "barkType": "cork",
+    "bark": "#947865",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.27,
+    "barkScale": 1.114,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.45,
+    "lichen": 0.344,
+    "weathering": 0.58,
+    "roughness": 0.97
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 15.8,
+    "radius": 0.53,
+    "bend": 0.456,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.285,
+    "spread": 0.517,
+    "lift": 0.448,
+    "twist": 0.627,
+    "branches": 22,
+    "forks": 7,
+    "density": 1.184,
+    "leafSize": 0.336,
+    "droop": 0.24,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:raceme",
+    "bark:cork",
+    "name:non_ascii(U+2019)"
+  ],
+  "firstBlocker": "shape:raceme",
+  "clusters": [
+    "leaf_shape:raceme",
+    "bark_type:cork",
+    "name:utf8_escape_non_ascii"
+  ],
+  "ready": false
+}

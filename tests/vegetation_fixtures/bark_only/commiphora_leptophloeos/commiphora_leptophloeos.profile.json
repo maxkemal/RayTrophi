@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Commiphora leptophloeos",
+  "botanicalName": "Commiphora leptophloeos",
+  "slug": "commiphora_leptophloeos",
+  "family": "compound/mottled",
+  "shape": "compound",
+  "barkType": "mottled",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.768,
+    "widths": [
+      0.824,
+      1,
+      0.872,
+      0.723,
+      0.34
+    ],
+    "arch": -0.028,
+    "forkStart": null,
+    "forkLift": 0.943,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.384,
+    "pairs": 2,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.211,
+    "terminalWidth": 0.166,
+    "firstPair": 0.177,
+    "lastPair": 0.629,
+    "rise": 0.136,
+    "petiolule": 0.086
+  },
+  "bark": {
+    "barkType": "mottled",
+    "bark": "#977452",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.647,
+    "barkScale": 0.923,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.108,
+    "weathering": 0.3,
+    "roughness": 0.66
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 5.92,
+    "radius": 0.242,
+    "bend": 0.633,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.147,
+    "spread": 0.481,
+    "lift": 0.567,
+    "twist": 0.828,
+    "branches": 12,
+    "forks": 5,
+    "density": 0.804,
+    "leafSize": 0.215,
+    "droop": 0.163,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:mottled"
+  ],
+  "firstBlocker": "bark:mottled",
+  "clusters": [
+    "bark_type:mottled"
+  ],
+  "ready": false
+}

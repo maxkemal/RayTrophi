@@ -5,8 +5,11 @@
 // Python rt.water.* and IPC water.*). No UI-only business logic lives here.
 
 #include "Api/RtApiWater.h"
+#include "Water/WaterRiverCurve.h"
+#include "Water/WaterRiverFlow.h"
 #include "Water/WaterShoreline.h"
 #include "Water/WaterSpectrum.h"
+#include "Water/WaterVulkanRenderer.h"
 #include "Water/WaterWaveSet.h"
 #include "Water/WaterWorld.h"
 #include "imgui.h"
@@ -100,6 +103,17 @@ inline bool drawWaterV4Panel(WaterV4PanelState& state) {
                         cfg.sliceCount,
                         cfg.baseScaleMeters,
                         cfg.resolution);
+    {
+        // What the last raster frame gave the water (water.status raster_sky / raster_frame).
+        const Water::WaterSkyLighting sky = Water::lastRasterWaterSky();
+        const Water::WaterRasterFrameInfo frame = Water::lastRasterWaterFrame();
+        if (frame.drawn) {
+            ImGui::TextDisabled("Sun shadow: %s  |  Cloud shadow: %s  |  Smoothing: %s",
+                                sky.sunCascadeCount > 0 ? "on" : "none",
+                                sky.cloudShadowMap != VK_NULL_HANDLE ? "on" : "none",
+                                frame.temporal);
+        }
+    }
 
     ImGui::Separator();
 
@@ -296,19 +310,63 @@ inline bool drawWaterV4Panel(WaterV4PanelState& state) {
             riverChanged = true;
         }
 
-        int waterfallSegs = 0;
-        for (size_t i = 0; i + 1 < pts.size(); ++i) {
-            const Water::DualPhaseFlowSample fs = Water::evaluateRiverFlowAndWaterfall(
-                pts[i], pts[i + 1], 0.5f, world.timeSeconds());
-            if (fs.isWaterfall) {
-                ++waterfallSegs;
+        // W6b: the falls the renderer, the pool, the spray and the sound use.
+        {
+            const auto curve = Water::acquireRiverCurves(world)->find(selected->id);
+            const size_t falls = curve ? curve->falls.size() : 0u;
+            if (falls == 0) {
+                ImGui::TextDisabled("Points: %zu  |  No waterfall", pts.size());
+            }
+            for (size_t i = 0; i < falls; ++i) {
+                const Water::RiverFall& f = curve->falls[i];
+                ImGui::TextDisabled("Fall %zu: %.1f m drop, %.1f m wide, lands at %.1f m/s",
+                                    i + 1u, f.drop, f.width, f.impactSpeed);
+            }
+            float threshold = selected->waterfallThresholdSlope;
+            if (ImGui::SliderFloat("Fall Slope", &threshold, 0.2f, 3.0f, "%.2f")) {
+                applyPatch({{"waterfall_threshold_slope", threshold}});
+            }
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("Drop per metre from which the water leaves the ground and falls free.\n"
+                                  "Drops under %.1f m stay rapids.", Water::kRiverMinFallDrop);
+            }
+            float spray = selected->waterfallSpray;
+            if (ImGui::SliderFloat("Spray", &spray, 0.0f, 2.0f, "%.2f")) {
+                applyPatch({{"waterfall_spray", spray}});
+            }
+            float sound = selected->riverSoundGain;
+            if (ImGui::SliderFloat("Water Sound", &sound, 0.0f, 4.0f, "%.2f")) {
+                applyPatch({{"river_sound_gain", sound}});
             }
         }
-        if (waterfallSegs > 0) {
-            ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f),
-                               "Detected %d waterfall segment(s)", waterfallSegs);
-        } else {
-            ImGui::TextDisabled("Points: %zu  |  No waterfall drops detected", pts.size());
+
+        // W6a: what the flow bake found under this river (same numbers as
+        // water.river_flow). It follows the scene on its own.
+        {
+            const auto flow = Water::RiverFlowRegistry::global().find(selected->id);
+            if (!flow) {
+                ImGui::TextDisabled("Flow around bed and rocks: not baked yet");
+            } else {
+                const Water::RiverFlowStats& st = flow->stats;
+                ImGui::TextDisabled("Flow: %u rocks, top %.1f m/s, pile-up %.0f cm",
+                                    st.obstacles, st.maxSpeed, st.maxPileUpMeters * 100.0f);
+                if (ImGui::IsItemHovered()) {
+                    ImGui::SetTooltip("Grid %u x %u, %u meshes, %u scattered rocks, %u terrains read, "
+                                      "%.0f ms.\nThe authored flow speed is the speed of the reach; "
+                                      "rocks and shallows redistribute it.",
+                                      st.rows, st.cols, st.meshesRead, st.instancesRead,
+                                      st.terrainsRead, st.milliseconds);
+                }
+                if (st.blockedRows > 0) {
+                    ImGui::TextWrapped("%u sections lie completely under the ground: raise the river "
+                                       "or carve its bed there.", st.blockedRows);
+                }
+                if (!st.lastIssue.empty()) ImGui::TextWrapped("%s", st.lastIssue.c_str());
+            }
+            if (ImGui::Button("Rebuild Flow")) {
+                nlohmann::json ignored;
+                rtapi::waterRebuildRiverFlow(ignored);
+            }
         }
 
         for (size_t i = 0; i < pts.size(); ++i) {

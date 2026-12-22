@@ -1,0 +1,18 @@
+# title: Bookshelf
+# about: Open shelves between two sides with a back panel
+# tags: kitaplik, raf, shelf, rack
+model bookshelf m
+let w=0.9  #: Width | 0.05..50
+let h=1.9  #: Height | w*0.3..w*6
+let d=0.3  #: Depth | w*0.08..w*1.5
+let shelves=5  #: Compartments | 1..20 int
+let s=min(w,h/shelves)
+let t=s*0.06  #: Board thickness | s*0.015..s*0.15
+let plinth=s*0.15  #: Plinth height | s*0.02..s*0.5
+let gap=(h-plinth-t)/shelves
+side = box t,h,d at=w/2-t/2,h/2,0 mirror=x
+shelf = box w-t,t,d*0.97 at=0,plinth+t/2,0 line=shelves+1,0,gap,0
+front = box w-t,plinth+t/2,t*0.8 at=0,(plinth+t/2)/2,d/2-t*1.2
+back = box w-t,h-plinth*0.5,t*0.4 at=0,(h+plinth*0.5)/2-t*0.1,t*0.5-d/2
+mat back color=.6,.48,.34 rough=.6
+mat * color=.45,.29,.17 rough=.5

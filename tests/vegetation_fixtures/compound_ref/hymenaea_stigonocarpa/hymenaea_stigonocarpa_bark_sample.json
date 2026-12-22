@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Hymenaea stigonocarpa",
+  "family": "compound/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      86.83,
+      69.56,
+      55.24,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      2,
+      255
+    ],
+    "maxRgba": [
+      224,
+      204,
+      166,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        95,
+        74,
+        58,
+        255
+      ],
+      "center": [
+        112,
+        90,
+        73,
+        255
+      ],
+      "midRight": [
+        93,
+        75,
+        60,
+        255
+      ],
+      "bottomMid": [
+        96,
+        79,
+        65,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.29,
+      128.03,
+      223.61,
+      255
+    ],
+    "minRgba": [
+      3,
+      3,
+      143,
+      255
+    ],
+    "maxRgba": [
+      253,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        210,
+        109,
+        223,
+        255
+      ],
+      "center": [
+        87,
+        85,
+        240,
+        255
+      ],
+      "midRight": [
+        139,
+        95,
+        250,
+        255
+      ],
+      "bottomMid": [
+        79,
+        97,
+        241,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      211.74,
+      222.11,
+      0,
+      105.07
+    ],
+    "minRgba": [
+      51,
+      154,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.2991,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        247,
+        225,
+        0,
+        125
+      ]
+    }
+  },
+  "barkAlbedoSha256": "6636c567396953c81eaf7203e75f3fa768a6cd3ce46fd3778419d477cc1bd850",
+  "barkNormalSha256": "b81a6fcbe22f8166449a1b4c4b54505b3939540b9edc750bb9823ed8084448af",
+  "barkOrmSha256": "63124591b48796ae695b3b95a5adb865a5f9ee38cafbc502575c4333de227a46"
+}

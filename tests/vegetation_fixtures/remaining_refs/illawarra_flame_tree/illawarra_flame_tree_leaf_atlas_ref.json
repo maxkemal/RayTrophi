@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Illawarra Flame Tree",
+  "family": "bloom/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.484,
+    "lobes": 5,
+    "depth": 0.46,
+    "tooth": 0,
+    "bloom": 0.83,
+    "palm": "rounded",
+    "petiole": 0.188
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      132.28,
+      80.22,
+      48.97,
+      87.44
+    ],
+    "minRgba": [
+      32,
+      49,
+      26,
+      0
+    ],
+    "maxRgba": [
+      255,
+      132,
+      108,
+      255
+    ],
+    "alphaCoverageGe050": 0.34288,
+    "samples": {
+      "topLeft": [
+        38,
+        70,
+        34,
+        0
+      ],
+      "center": [
+        207,
+        71,
+        49,
+        0
+      ],
+      "midRight": [
+        211,
+        73,
+        50,
+        0
+      ],
+      "bottomMid": [
+        251,
+        114,
+        93,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "4ae6b789c034f61128283241bb6350bf9678b4922525dc8641dad1e12831262b",
+  "leafNormalSha256": "c69e3db8d8408e046f09984c1aebabcd5cc54360a8c43a8c4c8b573a057fa7f1",
+  "leafOrmSha256": "7934ef1b181af1fe0ce4bb4114c88a3e0cc2d0b7efdc5bd5f35b781243c9e5cc"
+}

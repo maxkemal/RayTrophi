@@ -1,0 +1,72 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Licuri Palm",
+  "botanicalName": "Syagrus coronata",
+  "slug": "licuri_palm",
+  "family": "frond/fibrous",
+  "shape": "frond",
+  "barkType": "fibrous",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.043,
+    "form": "strap",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.133
+  },
+  "bark": {
+    "barkType": "fibrous",
+    "bark": "#857868",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.248,
+    "barkScale": 0.877,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.16,
+    "lichen": 0.243,
+    "weathering": 0.49,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7.38,
+    "radius": 0.202,
+    "bend": 0.112,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.428,
+    "spread": 0.413,
+    "lift": 0.675,
+    "twist": 0.166,
+    "branches": 22,
+    "forks": 8,
+    "density": 1.281,
+    "leafSize": 0.252,
+    "droop": 0.234,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:frond",
+    "bark:fibrous"
+  ],
+  "firstBlocker": "shape:frond",
+  "clusters": [
+    "leaf_shape:frond",
+    "bark_type:fibrous"
+  ],
+  "ready": false
+}

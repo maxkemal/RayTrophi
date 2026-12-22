@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Jacaranda copaia",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.427,
+    "pairs": 7,
+    "pinnae": 8,
+    "terminal": false,
+    "divided": true,
+    "compound": true,
+    "leafletWidth": 0.19,
+    "bloom": 0.54
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      113.22,
+      112.23,
+      130.99,
+      90.44
+    ],
+    "minRgba": [
+      46,
+      62,
+      33,
+      0
+    ],
+    "maxRgba": [
+      222,
+      197,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.35465,
+    "samples": {
+      "topLeft": [
+        55,
+        74,
+        40,
+        0
+      ],
+      "center": [
+        150,
+        128,
+        200,
+        0
+      ],
+      "midRight": [
+        152,
+        130,
+        204,
+        0
+      ],
+      "bottomMid": [
+        193,
+        171,
+        244,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "f36cf0e394fc8ee6564b57d52dd71c3d060b42fca26d4c84be29db292415509d",
+  "leafNormalSha256": "417c416ee765366da3e8381f091774e5bcc27f61f6cd0db93c234dcbe7de2950",
+  "leafOrmSha256": "5ba8f624d19cc5d4982e63bc0d645c8fa009137094476992bf641bbaa3bb9e03"
+}

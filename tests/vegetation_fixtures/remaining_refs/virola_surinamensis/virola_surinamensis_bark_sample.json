@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Virola surinamensis",
+  "family": "lance/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      107.42,
+      79.74,
+      64.8,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      255,
+      220,
+      181,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        117,
+        83,
+        71,
+        255
+      ],
+      "center": [
+        138,
+        96,
+        79,
+        255
+      ],
+      "midRight": [
+        70,
+        45,
+        35,
+        255
+      ],
+      "bottomMid": [
+        132,
+        102,
+        87,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.46,
+      128.03,
+      239.01,
+      255
+    ],
+    "minRgba": [
+      7,
+      6,
+      153,
+      255
+    ],
+    "maxRgba": [
+      249,
+      242,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        201,
+        134,
+        232,
+        255
+      ],
+      "center": [
+        105,
+        103,
+        250,
+        255
+      ],
+      "midRight": [
+        25,
+        150,
+        199,
+        255
+      ],
+      "bottomMid": [
+        169,
+        163,
+        243,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      223.93,
+      224.39,
+      0,
+      115.26
+    ],
+    "minRgba": [
+      67,
+      149,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.4155,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        195,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        242,
+        227,
+        0,
+        168
+      ]
+    }
+  },
+  "barkAlbedoSha256": "28ad81071e2457fc563157dd1efdd295b5f6431fb18757fdaab45f47af572e55",
+  "barkNormalSha256": "d721816c0a18d4d7030475a8a3f3e4c271bafc95e299c2948b66a67f5787e611",
+  "barkOrmSha256": "8b2e21ebb89e8ca0122bd1fd63bd5321613c81849840184d2fda445b7a970103"
+}

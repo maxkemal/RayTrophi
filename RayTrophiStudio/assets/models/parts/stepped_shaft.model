@@ -1,0 +1,13 @@
+# title: Stepped Shaft
+# about: Shaft with a wider middle and bevelled ends
+# tags: axle, spindle, mil, saft
+model stepped_shaft mm
+let d=40  #: Middle diameter | 1..5000
+let l=100  #: Middle length | 1..10000
+let e=d*0.7  #: End diameter | d*0.1..d*0.98
+let el=50  #: End length | 1..10000
+let b=min(e,el)*0.06
+middle = cyl d=d h=l move=0,el+l/2,0
+top = cyl d=e h=el+b bevel=b on=middle.top sink=b
+bottom = cyl d=e h=el+b bevel=b on=middle.bottom sink=b
+mat * color=.7,.71,.73 rough=.25 metal=1

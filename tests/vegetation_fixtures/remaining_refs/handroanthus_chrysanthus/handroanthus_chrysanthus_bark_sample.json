@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Handroanthus chrysanthus",
+  "family": "bloom/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      82.2,
+      77.93,
+      72.7,
+      255
+    ],
+    "minRgba": [
+      3,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      214,
+      215,
+      213,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        91,
+        85,
+        78,
+        255
+      ],
+      "center": [
+        107,
+        103,
+        99,
+        255
+      ],
+      "midRight": [
+        89,
+        85,
+        81,
+        255
+      ],
+      "bottomMid": [
+        92,
+        90,
+        88,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.31,
+      128.03,
+      221.65,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      142,
+      255
+    ],
+    "maxRgba": [
+      253,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        213,
+        109,
+        220,
+        255
+      ],
+      "center": [
+        85,
+        83,
+        239,
+        255
+      ],
+      "midRight": [
+        140,
+        93,
+        250,
+        255
+      ],
+      "bottomMid": [
+        76,
+        95,
+        239,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      210.8,
+      222.52,
+      0,
+      104.67
+    ],
+    "minRgba": [
+      50,
+      159,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.29508,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        247,
+        225,
+        0,
+        125
+      ]
+    }
+  },
+  "barkAlbedoSha256": "65b094fd517a915458880433811512a4d8d89382e60e140915b1aaa421f6d8d1",
+  "barkNormalSha256": "fc3400288ebfbc81a434115fd83fd533fe9f9aa2d938864468b3b1c3616e0653",
+  "barkOrmSha256": "f386d073a34ed71a7f645f9a44a543e2af3364b7498b05b012ab09d914caa2e9"
+}

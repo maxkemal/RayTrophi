@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Radiata Pine",
+  "botanicalName": "Pinus radiata",
+  "slug": "radiata_pine",
+  "family": "pine/furrowed",
+  "shape": "pine",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "cone",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.96,
+    "widths": [
+      0.92,
+      1,
+      0.82,
+      0.62,
+      0.19
+    ],
+    "arch": 0.052,
+    "forkStart": null,
+    "forkLift": 0.53,
+    "spire": true,
+    "tiers": 9,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.434,
+    "pairs": 8,
+    "rise": 0.53,
+    "tuft": 3,
+    "tipSpray": true,
+    "pine": {
+      "needle": 0.121,
+      "length": 1.1071319999999998,
+      "weep": 0,
+      "scale": 3.9259999999999997,
+      "aspect": 0.94
+    }
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#594539",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.81,
+    "barkScale": 0.83,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.18,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 26,
+    "radius": 0.584,
+    "bend": 0.18,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.27,
+    "spread": 0.311,
+    "lift": 0.47,
+    "twist": 0.455,
+    "branches": 31,
+    "forks": 7,
+    "density": 1.24,
+    "leafSize": 0.282,
+    "droop": 0.18,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "organ:cone",
+    "crown:spire",
+    "crown:tiers=9"
+  ],
+  "firstBlocker": "organ:cone",
+  "clusters": [
+    "organ:cone",
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

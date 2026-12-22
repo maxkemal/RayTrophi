@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "California Black Oak",
+  "family": "oak/cork",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.387,
+    "lobes": 5,
+    "depth": 0.66,
+    "pointed": true,
+    "ribs": 5,
+    "deepSinus": true,
+    "sweep": 0.142,
+    "petiole": 0.168
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      105.77,
+      131.91,
+      59.25,
+      99.36
+    ],
+    "minRgba": [
+      53,
+      76,
+      32,
+      0
+    ],
+    "maxRgba": [
+      230,
+      255,
+      123,
+      255
+    ],
+    "alphaCoverageGe050": 0.38965,
+    "samples": {
+      "topLeft": [
+        69,
+        95,
+        41,
+        0
+      ],
+      "center": [
+        99,
+        126,
+        56,
+        0
+      ],
+      "midRight": [
+        126,
+        155,
+        70,
+        0
+      ],
+      "bottomMid": [
+        162,
+        190,
+        88,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "6679e89b6abe4a308d38c9169f9ea32c71a3e8662239fb87773bcfbb29b09859",
+  "leafNormalSha256": "159ece1d4189fd153c7befa3a29558b673a63aee023c6d31600debc076dfee34",
+  "leafOrmSha256": "05570fc41fa86f024b46a8731dd005390d88ee2aef2f90dfa78f56ec7bc7856f"
+}

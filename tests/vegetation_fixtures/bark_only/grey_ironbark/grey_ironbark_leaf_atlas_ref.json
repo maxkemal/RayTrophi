@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Grey Ironbark",
+  "family": "lance/ironbark",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.134,
+    "form": "lance",
+    "ribs": 20,
+    "teeth": 0,
+    "bend": 0.15,
+    "adultLength": 0.13,
+    "blade": "Grey Ironbark",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      89.65,
+      113.78,
+      68.13,
+      108.77
+    ],
+    "minRgba": [
+      33,
+      46,
+      30,
+      0
+    ],
+    "maxRgba": [
+      189,
+      223,
+      121,
+      255
+    ],
+    "alphaCoverageGe050": 0.42654,
+    "samples": {
+      "topLeft": [
+        60,
+        83,
+        54,
+        0
+      ],
+      "center": [
+        80,
+        103,
+        63,
+        0
+      ],
+      "midRight": [
+        122,
+        151,
+        88,
+        0
+      ],
+      "bottomMid": [
+        128,
+        155,
+        87,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "22ac9bd1c9dc9b428c6345c2cd23ada5c554107b95b41865073bf13f40d40485",
+  "leafNormalSha256": "a155da06dbaca80078df9f3a2c3284e179d431e348a5f8e7cb511270cdee2bef",
+  "leafOrmSha256": "43fe4a74a8d5647a61c4b34c8bce1b69eebd8ec6e1bab05dfcb109e5b4d2b8e4"
+}

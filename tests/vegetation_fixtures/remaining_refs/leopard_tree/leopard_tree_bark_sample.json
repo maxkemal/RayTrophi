@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Leopard Tree",
+  "family": "bloom/mottled",
+  "seed": 1,
+  "barkType": "mottled",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      155.91,
+      140.58,
+      115.44,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        175,
+        160,
+        133,
+        255
+      ],
+      "center": [
+        145,
+        118,
+        85,
+        255
+      ],
+      "midRight": [
+        163,
+        138,
+        105,
+        255
+      ],
+      "bottomMid": [
+        136,
+        116,
+        89,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128.01,
+      252.25,
+      255
+    ],
+    "minRgba": [
+      16,
+      17,
+      170,
+      255
+    ],
+    "maxRgba": [
+      237,
+      240,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        162,
+        150,
+        248,
+        255
+      ],
+      "center": [
+        137,
+        102,
+        252,
+        255
+      ],
+      "midRight": [
+        124,
+        127,
+        255,
+        255
+      ],
+      "bottomMid": [
+        130,
+        106,
+        253,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      243.12,
+      151.79,
+      0,
+      133.46
+    ],
+    "minRgba": [
+      104,
+      77,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      246,
+      0,
+      232
+    ],
+    "alphaCoverageGe050": 0.66088,
+    "samples": {
+      "topLeft": [
+        232,
+        168,
+        0,
+        126
+      ],
+      "center": [
+        252,
+        140,
+        0,
+        127
+      ],
+      "midRight": [
+        251,
+        140,
+        0,
+        135
+      ],
+      "bottomMid": [
+        250,
+        138,
+        0,
+        127
+      ]
+    }
+  },
+  "barkAlbedoSha256": "0025a86f5913e3754744194863096e46f11df86a32ccaeeac3d2b3686e2f5e42",
+  "barkNormalSha256": "41b2087ff6a389ee85e62869d623eb85f98abc3df9b1a206036e135a9b24a077",
+  "barkOrmSha256": "8bc9518f18981d5b0b5c99a7847ccf6262994ac38211b16839b8de5308faeb44"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ber Tree",
+  "family": "oval/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      79.73,
+      62.69,
+      50.22,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      1,
+      255
+    ],
+    "maxRgba": [
+      208,
+      173,
+      147,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        89,
+        68,
+        54,
+        255
+      ],
+      "center": [
+        104,
+        83,
+        68,
+        255
+      ],
+      "midRight": [
+        87,
+        69,
+        56,
+        255
+      ],
+      "bottomMid": [
+        89,
+        73,
+        60,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.27,
+      128.03,
+      223.97,
+      255
+    ],
+    "minRgba": [
+      3,
+      3,
+      143,
+      255
+    ],
+    "maxRgba": [
+      252,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        210,
+        109,
+        223,
+        255
+      ],
+      "center": [
+        87,
+        85,
+        240,
+        255
+      ],
+      "midRight": [
+        139,
+        95,
+        250,
+        255
+      ],
+      "bottomMid": [
+        79,
+        97,
+        241,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      212.02,
+      222.6,
+      0,
+      104.59
+    ],
+    "minRgba": [
+      51,
+      159,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.29423,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        247,
+        225,
+        0,
+        125
+      ]
+    }
+  },
+  "barkAlbedoSha256": "05e3644ddcc5152be6041ef99447ec027f493a835820ceee676c5ba75a56edbe",
+  "barkNormalSha256": "4ce09789dc5d201b96f60cc08851fb916fb0fd896f8b87d28485443acc332681",
+  "barkOrmSha256": "9a9365b188d865e629a19c702ed3d3eeeaee482fca4457764bbc359262926c82"
+}

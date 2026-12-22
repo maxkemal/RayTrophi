@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Genip Tree",
+  "botanicalName": "Genipa americana",
+  "slug": "genip_tree",
+  "family": "citrus/smooth",
+  "shape": "citrus",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.869,
+    "widths": [
+      0.748,
+      0.932,
+      1,
+      0.75,
+      0.328
+    ],
+    "arch": 0.036,
+    "forkStart": null,
+    "forkLift": 0.937,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.244,
+    "form": "obovate",
+    "ribs": 11,
+    "teeth": 0,
+    "bend": 0.086
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#7b8072",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.639,
+    "barkScale": 0.988,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.353,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 11.91,
+    "radius": 0.321,
+    "bend": 0.226,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.264,
+    "spread": 0.401,
+    "lift": 0.608,
+    "twist": 0.521,
+    "branches": 22,
+    "forks": 7,
+    "density": 1.249,
+    "leafSize": 0.314,
+    "droop": 0.211,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:citrus",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:citrus",
+  "clusters": [
+    "leaf_shape:citrus",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

@@ -4,6 +4,8 @@
 #include "Vegetation/VegetationVariants.h"
 #include "Api/RtApiVegetation.h"
 #include "Api/RtApiScatter.h"
+#include "Api/RtApiViewport.h"
+#include "PlantWindClock.h"
 #include "Api/RtApiTerrain.h"
 #include "TerrainManager.h"
 #include "TerrainNodesV2.h"
@@ -379,6 +381,20 @@ static Result addVariants(InstanceGroup& group, size_t slot, const nlohmann::jso
 
 namespace {
 using DistributionJson = nlohmann::json;
+Result plantWindAction(const DistributionJson& request, DistributionJson& out) {
+    const auto action = request.at("action").get<std::string>();
+    if (action == "wind_play") {
+        if (!rasterGpuWind()) {
+            return Result::fail("Enable GPU wind in the raster viewport first.");
+        }
+        Vegetation::WindClock::play(true);
+    } else if (action == "wind_stop") {
+        Vegetation::WindClock::play(false);
+    }
+    const float elapsed = Vegetation::WindClock::elapsed();
+    out = {{"playing", elapsed >= 0}, {"elapsed", std::max(0.0f, elapsed)}};
+    return Result::success();
+}
 
 DistributionJson distributionState(const InstanceGroup& group, const std::string& key) {
     const auto& b = group.brush_settings;
@@ -631,6 +647,11 @@ Result vegetationScatter(const nlohmann::json& request, nlohmann::json& out) {
     };
     if (!request.is_object() || !request.contains("group") || !request["group"].is_string()) {
         return invalid("group", "Supply a group name or ID as text.");
+    }
+    if (request.contains("action") && (request["action"] == "wind_play" ||
+        request["action"] == "wind_stop" ||
+        request["action"] == "wind_status")) {
+        return plantWindAction(request, out);
     }
     if (request.contains("action") && (request["action"] == "distribution" ||
         request["action"] == "bind" || request["action"] == "refill")) {

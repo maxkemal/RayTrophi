@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Firewood Banksia",
+  "botanicalName": "Banksia menziesii",
+  "slug": "firewood_banksia",
+  "family": "brush/furrowed",
+  "shape": "brush",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": true,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.689,
+    "widths": [
+      0.787,
+      1,
+      0.782,
+      0.65,
+      0.358
+    ],
+    "arch": 0.137,
+    "forkStart": null,
+    "forkLift": 0.927,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.187,
+    "form": "obovate",
+    "ribs": 15,
+    "teeth": 13,
+    "bend": 0.038
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#665646",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.828,
+    "barkScale": 0.85,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.178,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 5.737,
+    "radius": 0.25,
+    "bend": 0.765,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.149,
+    "spread": 0.643,
+    "lift": 0.579,
+    "twist": 0.74,
+    "branches": 18,
+    "forks": 6,
+    "density": 1.47,
+    "leafSize": 0.393,
+    "droop": 0.154,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:brush",
+    "grow:species_custom",
+    "maps:species_custom"
+  ],
+  "firstBlocker": "shape:brush",
+  "clusters": [
+    "leaf_shape:brush",
+    "grow:species_custom",
+    "maps:species_custom"
+  ],
+  "ready": false
+}

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Candlebark",
+  "botanicalName": "Eucalyptus rubida",
+  "slug": "candlebark",
+  "family": "lance/ribbon",
+  "shape": "lance",
+  "barkType": "ribbon",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.72,
+    "widths": [
+      0.8098588235294117,
+      0.9335529411764706,
+      1,
+      0.8085176470588235,
+      0.4267058823529412
+    ],
+    "arch": 0.15,
+    "forkStart": null,
+    "forkLift": 1.28,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.117,
+    "form": "lance",
+    "ribs": 18,
+    "teeth": 0,
+    "bend": 0.27,
+    "adultLength": 0.13,
+    "blade": "Candlebark",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "bark": {
+    "barkType": "ribbon",
+    "bark": "#b29b84",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.0757142857142856,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.27,
+    "lichen": 0.26,
+    "weathering": 0.39,
+    "roughness": 0.74
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 17,
+    "radius": 0.45,
+    "bend": 0.41,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.26,
+    "spread": 0.49,
+    "lift": 0.83,
+    "twist": 0.5447,
+    "branches": 17,
+    "forks": 9,
+    "density": 1.24,
+    "leafSize": 0.26,
+    "droop": 0.35,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:ribbon"
+  ],
+  "firstBlocker": "bark:ribbon",
+  "clusters": [
+    "bark_type:ribbon"
+  ],
+  "ready": false
+}

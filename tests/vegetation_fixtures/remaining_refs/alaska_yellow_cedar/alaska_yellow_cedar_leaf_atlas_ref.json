@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Alaska Yellow Cedar",
+  "family": "scale/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.451,
+    "scales": true,
+    "rows": 12,
+    "rise": 0.17,
+    "branchlet": {
+      "layout": "fan",
+      "length": 0.41,
+      "size": 0.005900000000000001,
+      "width": 0.0011799999999999998,
+      "aspect": 1.24,
+      "forks": 13,
+      "scale": 1.729957805907173
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      62.92,
+      89.51,
+      54.8,
+      61.4
+    ],
+    "minRgba": [
+      35,
+      51,
+      32,
+      0
+    ],
+    "maxRgba": [
+      138,
+      169,
+      94,
+      255
+    ],
+    "alphaCoverageGe050": 0.24079,
+    "samples": {
+      "topLeft": [
+        56,
+        83,
+        52,
+        0
+      ],
+      "center": [
+        56,
+        83,
+        52,
+        0
+      ],
+      "midRight": [
+        56,
+        83,
+        52,
+        0
+      ],
+      "bottomMid": [
+        56,
+        83,
+        52,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "27d7dfbb2e9ab4d14d8bd92cebe3dcf83d86ed9fe7a1128695d38c1b81418cba",
+  "leafNormalSha256": "9af6e08010ad759d9a4700a67141db16c1ec3703f542d9eb9129759908cc4cf7",
+  "leafOrmSha256": "1a175cb9f18ca7278b1c62defe24de12b2d1a500a767e1be4e5e754e15327c1a"
+}

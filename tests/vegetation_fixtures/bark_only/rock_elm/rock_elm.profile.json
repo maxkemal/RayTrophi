@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Rock Elm",
+  "botanicalName": "Ulmus thomasii",
+  "slug": "rock_elm",
+  "family": "oval/shaggy",
+  "shape": "oval",
+  "barkType": "shaggy",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.98,
+    "widths": [
+      0.6630619047619049,
+      0.8787414285714286,
+      1,
+      0.8018614285714286,
+      0.26457428571428576
+    ],
+    "arch": 0.049,
+    "forkStart": null,
+    "forkLift": 1.05,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.304,
+    "form": "elm",
+    "ribs": 15,
+    "teeth": 23,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "shaggy",
+    "bark": "#726450",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.159047619047619,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.36,
+    "lichen": 0.12,
+    "weathering": 0.65,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 21,
+    "radius": 0.52,
+    "bend": 0.13,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.29,
+    "spread": 0.33,
+    "lift": 0.85,
+    "twist": 0.35710000000000003,
+    "branches": 18,
+    "forks": 7,
+    "density": 1.46,
+    "leafSize": 0.19,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:shaggy"
+  ],
+  "firstBlocker": "bark:shaggy",
+  "clusters": [
+    "bark_type:shaggy"
+  ],
+  "ready": false
+}

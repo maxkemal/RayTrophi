@@ -112,6 +112,21 @@ def test_trail() -> None:
     assert 16016 + 95 * 3 + 2 == 16303
 
 
+def test_snow_material_interface() -> None:
+    import re
+
+    vertex = VERT.read_text(encoding="utf-8")
+    fragment = (VERT.parent / "material_preview_frag.frag").read_text(encoding="utf-8")
+    # Exclude the alternate sphere input layout, which has its own vertex stage.
+    common = fragment[fragment.index("layout(location = 0) in vec3 vWorldNormal;"):]
+    pattern = r"layout\(location\s*=\s*(\d+)\)\s+(flat\s+)?{}\s+(\w+)\s+(\w+);"
+    inputs = set(re.findall(pattern.format("in"), common))
+    outputs = set(re.findall(pattern.format("out"), vertex))
+    assert inputs and not inputs - outputs, inputs - outputs
+    main = vertex.split("void main()", 1)[1]
+    assert "vPlantTint = vec3(1.0);" in main.split("return;", 1)[0]
+
+
 def test_patch_budget() -> None:
     cells = 64 * 64
     metadata = 12
@@ -124,6 +139,7 @@ def test_patch_budget() -> None:
 
 
 if __name__ == "__main__":
+    test_snow_material_interface()
     test_trail()
     test_track_shape_and_refill()
     test_nibble_round_trip_and_indexing()

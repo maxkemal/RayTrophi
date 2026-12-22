@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Weeping Boer-bean",
+  "family": "compound/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.365,
+    "pairs": 5,
+    "pinnae": 0,
+    "terminal": false
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      133.36,
+      83.1,
+      46.62,
+      98.58
+    ],
+    "minRgba": [
+      34,
+      45,
+      26,
+      0
+    ],
+    "maxRgba": [
+      252,
+      178,
+      94,
+      255
+    ],
+    "alphaCoverageGe050": 0.38658,
+    "samples": {
+      "topLeft": [
+        46,
+        81,
+        47,
+        0
+      ],
+      "center": [
+        181,
+        54,
+        31,
+        0
+      ],
+      "midRight": [
+        186,
+        55,
+        32,
+        0
+      ],
+      "bottomMid": [
+        216,
+        64,
+        37,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c230fb18792c0833c4df15cac3bbd1fd5d106b15b5f16856f73390d97a869958",
+  "leafNormalSha256": "7aec4345c5b57203c0078382b823e9ec2ff881a189a220fdef2c125d34af0e80",
+  "leafOrmSha256": "b6964739db3cf828faf74cb11b1ef038ef056144eee176603b0943994fb8c854"
+}

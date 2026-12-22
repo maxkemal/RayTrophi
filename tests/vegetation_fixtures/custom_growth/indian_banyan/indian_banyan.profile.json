@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Indian Banyan",
+  "botanicalName": "Ficus benghalensis",
+  "slug": "indian_banyan",
+  "family": "oval/smooth",
+  "shape": "oval",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "smooth",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.21,
+      "upper": 0.95,
+      "fork": 0.59,
+      "tip": -0.18
+    },
+    "blade": {
+      "petiole": 0.13
+    },
+    "defaults": {
+      "bark": "#9c9180",
+      "grooveScale": 1.21,
+      "grooveDepth": 0.7,
+      "lichen": 0.12,
+      "scars": 0.27,
+      "leafCup": 0.119,
+      "leafFold": 0.105,
+      "leafRoughness": 0.39,
+      "veins": 0.85,
+      "spots": 0.14
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.38,
+    "form": "ovate",
+    "ribs": 6,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.13,
+    "blade": "Indian Banyan"
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#9c9180",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1,
+    "barkScale": 1,
+    "grooveScale": 1.21,
+    "grooveDepth": 0.7,
+    "scars": 0.27,
+    "lichen": 0.12,
+    "weathering": 0.65,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 12,
+    "radius": 0.62,
+    "bend": 0.55,
+    "lean": 0,
+    "flare": 0.8,
+    "start": 0.32,
+    "spread": 0.8,
+    "lift": 0.54,
+    "twist": 0.73,
+    "branches": 21,
+    "forks": 8,
+    "density": 1.36,
+    "leafSize": 0.242,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "grow:species_custom"
+  ],
+  "firstBlocker": "grow:species_custom",
+  "clusters": [
+    "grow:species_custom"
+  ],
+  "ready": false
+}

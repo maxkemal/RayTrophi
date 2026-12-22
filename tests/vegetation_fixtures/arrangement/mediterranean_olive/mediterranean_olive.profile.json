@@ -1,0 +1,100 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mediterranean Olive",
+  "botanicalName": "Olea europaea",
+  "slug": "mediterranean_olive",
+  "family": "lance/furrowed",
+  "shape": "lance",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.21,
+      "upper": 1.05,
+      "fork": 0.76,
+      "tip": -0.08
+    },
+    "blade": {
+      "petiole": 0.075,
+      "bend": 0.046
+    },
+    "defaults": {
+      "bark": "#837864",
+      "grooveScale": 1.37,
+      "grooveDepth": 1.37,
+      "lichen": 0.19,
+      "scars": 0.47,
+      "arrangement": "opposite",
+      "grainLean": 0.34,
+      "leafFold": 0.18,
+      "leafTwist": 0.31,
+      "spots": 0.082,
+      "underside": "#cdd1b9",
+      "undersideMix": 0.79
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.135,
+    "form": "ellipse",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.046,
+    "petiole": 0.075,
+    "blade": "Mediterranean Olive"
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#837864",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.73,
+    "barkScale": 1,
+    "grooveScale": 1.37,
+    "grooveDepth": 1.37,
+    "scars": 0.47,
+    "lichen": 0.19,
+    "weathering": 0.7,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 6,
+    "radius": 0.43,
+    "bend": 0.92,
+    "lean": 0,
+    "flare": 0.83,
+    "start": 0.26,
+    "spread": 0.73,
+    "lift": 0.58,
+    "twist": 0.97,
+    "branches": 14,
+    "forks": 9,
+    "density": 1.59,
+    "leafSize": 0.23,
+    "droop": 0.2,
+    "irregularity": 0.86,
+    "needleLength": null
+  },
+  "blockers": [
+    "arrangement:opposite",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "arrangement:opposite",
+  "clusters": [
+    "arrangement:opposite",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

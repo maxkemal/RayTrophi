@@ -1,0 +1,69 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Quiver Tree",
+  "botanicalName": "Aloidendron dichotomum",
+  "slug": "quiver_tree",
+  "family": "succulent/smooth",
+  "shape": "succulent",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.141,
+    "blade": "Quiver Tree"
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#c49967",
+    "youngBark": "#aa8958",
+    "barkTransition": 1,
+    "ridges": 0.56,
+    "barkScale": 1.3,
+    "grooveScale": 1.21,
+    "grooveDepth": 1.25,
+    "scars": 0.12,
+    "lichen": 0.021,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7,
+    "radius": 0.416,
+    "bend": 0.17,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.65,
+    "spread": 0.49,
+    "lift": 0.55,
+    "twist": 0.26,
+    "branches": 10,
+    "forks": 6,
+    "density": 1.23,
+    "leafSize": 0.391,
+    "droop": 0.02,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:succulent",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:succulent",
+  "clusters": [
+    "leaf_shape:succulent",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

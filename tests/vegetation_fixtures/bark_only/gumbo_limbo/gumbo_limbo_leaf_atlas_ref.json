@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Gumbo Limbo",
+  "family": "compound/scroll",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.428,
+    "pairs": 3,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.298,
+    "terminalWidth": 0.197
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      72.49,
+      109.83,
+      51.93,
+      83.1
+    ],
+    "minRgba": [
+      35,
+      66,
+      33,
+      0
+    ],
+    "maxRgba": [
+      153,
+      201,
+      91,
+      255
+    ],
+    "alphaCoverageGe050": 0.32588,
+    "samples": {
+      "topLeft": [
+        45,
+        81,
+        40,
+        0
+      ],
+      "center": [
+        63,
+        99,
+        47,
+        0
+      ],
+      "midRight": [
+        62,
+        98,
+        47,
+        0
+      ],
+      "bottomMid": [
+        108,
+        147,
+        67,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c01a7f89e0f4d897853b03bf9dda9164933668f8828b07e39fbe8646e11f29ce",
+  "leafNormalSha256": "718ff114d2300a311f7b7d2b150387a4dfc6f01de9f08c95f85be7ee22da495a",
+  "leafOrmSha256": "3fb181dc6c6184c59127722ce7a08363bbd3ac53e7226d8f0f0e6df4dd15e023"
+}

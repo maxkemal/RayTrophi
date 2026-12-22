@@ -1,0 +1,14 @@
+# title: Vase
+# about: Hollow turned vase; belly, neck and lip are free
+# tags: vazo, pot, ceramic, seramik
+model vase m
+let h=0.3  #: Height | 0.01..20
+let belly=h*0.55  #: Belly diameter | h*0.25..h*1.2
+let neck=belly*0.4  #: Neck diameter | belly*0.2..belly*0.8
+let lip=neck*1.4  #: Lip diameter | neck*1.05..neck*2
+let foot=belly*0.5  #: Foot diameter | belly*0.3..belly*0.9
+let t=neck*0.09  #: Wall thickness | neck*0.04..neck*0.14
+let y=h*0.4
+let n=h*0.8
+body = revolve 0,0 foot/2,0 foot/2,h*0.02 ~(foot*0.16+belly*0.34),h*0.17 belly/2,y ~(neck*0.17+belly*0.33),h*0.62 neck/2,n ~(neck*0.3+lip*0.2),h*0.91 lip/2,h lip/2-t,h ~(neck*0.3+lip*0.2-t),h*0.91 neck/2-t,n ~(neck*0.17+belly*0.33-t*1.1),h*0.61 belly/2-t*1.2,y ~(foot*0.16+belly*0.34-t*1.3),h*0.19 foot/2-t,h*0.02+t*1.3 0,h*0.02+t*1.3
+mat * color=.16,.33,.42 rough=.15

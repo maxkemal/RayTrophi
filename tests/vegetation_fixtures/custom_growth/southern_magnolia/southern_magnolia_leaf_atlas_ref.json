@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Southern Magnolia",
+  "family": "magnolia/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.28,
+    "form": "ellipse",
+    "ribs": 10,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.108,
+    "blade": "Southern Magnolia"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      123.97,
+      141.31,
+      117.33,
+      120.02
+    ],
+    "minRgba": [
+      13,
+      44,
+      25,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.47067,
+    "samples": {
+      "topLeft": [
+        16,
+        52,
+        30,
+        0
+      ],
+      "center": [
+        212,
+        207,
+        186,
+        0
+      ],
+      "midRight": [
+        227,
+        222,
+        199,
+        0
+      ],
+      "bottomMid": [
+        255,
+        250,
+        224,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "889d39b246c993ec68539aee5161c3db83ce3afa7d4d13adc1a12ddea22baf31",
+  "leafNormalSha256": "26159a6a4935824ab4bf463f6c43b4ee3ec4879288ad2f17135d479b8a9a8e02",
+  "leafOrmSha256": "5d5a122805ffb1909dcb8d8d55b07765244d542f2ac66d4e40dc6a8dd4d360f2"
+}

@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Lacebark Pine",
+  "botanicalName": "Pinus bungeana",
+  "slug": "lacebark_pine",
+  "family": "pine/mottled",
+  "shape": "pine",
+  "barkType": "mottled",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.93,
+    "widths": [
+      0.75,
+      1,
+      0.91,
+      0.76,
+      0.34
+    ],
+    "arch": 0.072,
+    "forkStart": null,
+    "forkLift": 0.64,
+    "spire": false,
+    "tiers": 7,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.41,
+    "pairs": 7,
+    "rise": 0.52,
+    "tuft": 3,
+    "pine": {
+      "needle": 0.076,
+      "length": 0.548432,
+      "weep": 0,
+      "scale": 2.416,
+      "aspect": 0.94
+    }
+  },
+  "bark": {
+    "barkType": "mottled",
+    "bark": "#a3a398",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.5,
+    "barkScale": 1.34,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.085,
+    "weathering": 0.27,
+    "roughness": 0.66
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 16,
+    "radius": 0.446,
+    "bend": 0.38,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.26,
+    "spread": 0.453,
+    "lift": 0.41,
+    "twist": 0.58,
+    "branches": 26,
+    "forks": 7,
+    "density": 1.27,
+    "leafSize": 0.227,
+    "droop": 0.15,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:mottled",
+    "crown:tiers=7"
+  ],
+  "firstBlocker": "bark:mottled",
+  "clusters": [
+    "bark_type:mottled",
+    "crown:tiers"
+  ],
+  "ready": false
+}

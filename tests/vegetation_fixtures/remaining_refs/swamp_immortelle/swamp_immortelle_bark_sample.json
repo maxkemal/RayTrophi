@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Swamp Immortelle",
+  "family": "flame/fine",
+  "seed": 1,
+  "barkType": "fine",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      111.61,
+      102.9,
+      85.02,
+      255
+    ],
+    "minRgba": [
+      31,
+      25,
+      16,
+      255
+    ],
+    "maxRgba": [
+      212,
+      222,
+      182,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        112,
+        104,
+        89,
+        255
+      ],
+      "center": [
+        114,
+        102,
+        84,
+        255
+      ],
+      "midRight": [
+        97,
+        85,
+        70,
+        255
+      ],
+      "bottomMid": [
+        121,
+        110,
+        93,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.04,
+      128.03,
+      247.19,
+      255
+    ],
+    "minRgba": [
+      5,
+      7,
+      152,
+      255
+    ],
+    "maxRgba": [
+      249,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        141,
+        131,
+        254,
+        255
+      ],
+      "center": [
+        115,
+        95,
+        250,
+        255
+      ],
+      "midRight": [
+        132,
+        120,
+        255,
+        255
+      ],
+      "bottomMid": [
+        109,
+        141,
+        253,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      239.73,
+      180.29,
+      0,
+      124.98
+    ],
+    "minRgba": [
+      78,
+      105,
+      0,
+      26
+    ],
+    "maxRgba": [
+      255,
+      248,
+      0,
+      199
+    ],
+    "alphaCoverageGe050": 0.39653,
+    "samples": {
+      "topLeft": [
+        244,
+        192,
+        0,
+        122
+      ],
+      "center": [
+        254,
+        190,
+        0,
+        133
+      ],
+      "midRight": [
+        251,
+        177,
+        0,
+        113
+      ],
+      "bottomMid": [
+        250,
+        183,
+        0,
+        131
+      ]
+    }
+  },
+  "barkAlbedoSha256": "39c96c67983b23675b74c0f8df42b3862baa28d3152a795ea2cbc27b3e89aadc",
+  "barkNormalSha256": "c8635b044c3c1c47b533f47a60ac2a041138685463278ff23e1f04393c7b3657",
+  "barkOrmSha256": "9e6ef95c452d0977f505ea5ccf1655fffc2d6997fc3ff57b7bfffe79a2398e72"
+}

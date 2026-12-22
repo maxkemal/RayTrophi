@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sapodilla",
+  "family": "oval/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.213,
+    "form": "ellipse",
+    "ribs": 14,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      68.72,
+      98.42,
+      48,
+      147.86
+    ],
+    "minRgba": [
+      24,
+      50,
+      23,
+      0
+    ],
+    "maxRgba": [
+      161,
+      195,
+      99,
+      255
+    ],
+    "alphaCoverageGe050": 0.57986,
+    "samples": {
+      "topLeft": [
+        34,
+        63,
+        29,
+        0
+      ],
+      "center": [
+        59,
+        87,
+        42,
+        0
+      ],
+      "midRight": [
+        83,
+        115,
+        57,
+        0
+      ],
+      "bottomMid": [
+        116,
+        146,
+        73,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "d2484e61d9f22a2e3e57d90e1dca6692b7dd7e5d9ec82ee60f2f93e56cf5521f",
+  "leafNormalSha256": "00d97fc1387f846d1fbbd559fc699ef01d293f6494450a6b654a2a53c2c48b10",
+  "leafOrmSha256": "95c02f8fe613e9a64de71be6c41f9328f71d7886b0318e801aac5e0024370027"
+}

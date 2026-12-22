@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pequi",
+  "family": "brush/cork",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.478,
+    "fingers": 3,
+    "fingerWidth": 1.055,
+    "petiolule": 0.096,
+    "serrated": true,
+    "tooth": 0.09
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      153.63,
+      154.5,
+      91.69,
+      75.45
+    ],
+    "minRgba": [
+      50,
+      67,
+      25,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      169,
+      255
+    ],
+    "alphaCoverageGe050": 0.29587,
+    "samples": {
+      "topLeft": [
+        61,
+        80,
+        30,
+        0
+      ],
+      "center": [
+        222,
+        207,
+        155,
+        0
+      ],
+      "midRight": [
+        226,
+        210,
+        157,
+        0
+      ],
+      "bottomMid": [
+        255,
+        242,
+        155,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "b85331fd7e430e9c39261d0c44d5fcdf7653478a6e9ae1868daf3e2ca8089765",
+  "leafNormalSha256": "00694177e6e45ac954a8c819a85aa1d84add2ce2d32f677bca02c62a00d421ff",
+  "leafOrmSha256": "f67119df65c9efacc46c2554ceb119060261ef08a26e50e70eea862e30736f6d"
+}

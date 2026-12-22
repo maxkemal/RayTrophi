@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Red Tingle",
+  "family": "lance/fibrous",
+  "seed": 1,
+  "barkType": "fibrous",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      108.18,
+      78.42,
+      65.01,
+      255
+    ],
+    "minRgba": [
+      33,
+      22,
+      17,
+      255
+    ],
+    "maxRgba": [
+      238,
+      219,
+      180,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        109,
+        79,
+        68,
+        255
+      ],
+      "center": [
+        130,
+        93,
+        77,
+        255
+      ],
+      "midRight": [
+        106,
+        73,
+        59,
+        255
+      ],
+      "bottomMid": [
+        107,
+        75,
+        62,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.03,
+      128.04,
+      233.65,
+      255
+    ],
+    "minRgba": [
+      5,
+      9,
+      153,
+      255
+    ],
+    "maxRgba": [
+      252,
+      249,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        150,
+        153,
+        250,
+        255
+      ],
+      "center": [
+        93,
+        90,
+        244,
+        255
+      ],
+      "midRight": [
+        118,
+        126,
+        255,
+        255
+      ],
+      "bottomMid": [
+        39,
+        107,
+        216,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      223.47,
+      233.32,
+      0,
+      117.15
+    ],
+    "minRgba": [
+      58,
+      161,
+      0,
+      4
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      232
+    ],
+    "alphaCoverageGe050": 0.32568,
+    "samples": {
+      "topLeft": [
+        236,
+        240,
+        0,
+        114
+      ],
+      "center": [
+        254,
+        244,
+        0,
+        135
+      ],
+      "midRight": [
+        236,
+        230,
+        0,
+        117
+      ],
+      "bottomMid": [
+        236,
+        233,
+        0,
+        115
+      ]
+    }
+  },
+  "barkAlbedoSha256": "9b593d83df4a1f1bc37c46eb269062c87c07539e3abea3a48aa10e6aefa5592e",
+  "barkNormalSha256": "d5dbb043cb1a679b97445b4c9092e867559aec6b1d02ee747fc034b7b51553b5",
+  "barkOrmSha256": "b38021f35933ac06a0405f4d00668110262265c36951bcca0133c5e89e2fc449"
+}

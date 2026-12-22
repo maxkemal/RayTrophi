@@ -1,0 +1,97 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Breadfruit",
+  "family": "oval/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.425,
+    "form": "lobed",
+    "ribs": 6,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.114,
+    "blade": "Breadfruit",
+    "lobes": 5,
+    "depth": 0.64
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      68.98,
+      113.57,
+      44.5,
+      118.76
+    ],
+    "minRgba": [
+      25,
+      62,
+      28,
+      0
+    ],
+    "maxRgba": [
+      175,
+      228,
+      80,
+      255
+    ],
+    "alphaCoverageGe050": 0.46572,
+    "samples": {
+      "topLeft": [
+        35,
+        79,
+        34,
+        0
+      ],
+      "center": [
+        56,
+        98,
+        39,
+        0
+      ],
+      "midRight": [
+        98,
+        147,
+        55,
+        0
+      ],
+      "bottomMid": [
+        108,
+        153,
+        56,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "9dc577753b5a3ab498580f14c584660b5ee592b39af0698b41cf1ddbf5072b87",
+  "leafNormalSha256": "e9321541515700d7b49bfe1f419c39868cf49b9c849b2779bcf1e603205a4d37",
+  "leafOrmSha256": "b475ce7cc86e1e32f61aa65f656e05974e43c55c64e2513a44638cb2b6d05e9c"
+}

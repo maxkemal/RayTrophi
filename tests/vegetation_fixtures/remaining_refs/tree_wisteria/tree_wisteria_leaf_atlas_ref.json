@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tree Wisteria",
+  "family": "raceme/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.35,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": true,
+    "compound": true,
+    "slender": 0.312,
+    "stagger": 0.08
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      89.04,
+      82.38,
+      112.79,
+      90.86
+    ],
+    "minRgba": [
+      41,
+      60,
+      31,
+      0
+    ],
+    "maxRgba": [
+      157,
+      114,
+      237,
+      255
+    ],
+    "alphaCoverageGe050": 0.35632,
+    "samples": {
+      "topLeft": [
+        49,
+        79,
+        37,
+        0
+      ],
+      "center": [
+        114,
+        72,
+        171,
+        0
+      ],
+      "midRight": [
+        116,
+        73,
+        174,
+        0
+      ],
+      "bottomMid": [
+        137,
+        85,
+        206,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "bee7ea16b928508c623dddee334ae6dcf69de8fb445d6f783e502307e0ccd164",
+  "leafNormalSha256": "733a7890d295faa2182cba2bae48f60ec3b463467a27c2e7bf79f0846c480f3e",
+  "leafOrmSha256": "ceb9f4c700cbead0269e6d6efef542f575f87e30a2b5e11bdd69e7078991b280"
+}

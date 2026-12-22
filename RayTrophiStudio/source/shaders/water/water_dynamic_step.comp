@@ -1,0 +1,275 @@
+#version 450
+#extension GL_GOOGLE_include_directive : enable
+
+// W4b: one FIXED step (kWaterDynamicStepSeconds) of the dynamic wave field:
+// a linear shallow-water wave equation on the world-locked toroidal grid
+// (water_dynamic.glsl), driven by wake sources (rigid bodies, the player,
+// scripts). Dispatched 0..4 times per frame from the water clock, so the
+// ripples move at the same speed at 30 and 120 FPS.
+//
+//   binding 0: state the step reads   (RGBA16F: h, v, foam, 0)
+//   binding 1: state the step writes
+//   binding 2: baked shore field (depth; land is a reflecting wall)
+//   binding 3: wake sources of this frame slot
+//   binding 4: river currents around the camera (W6a, FLAG_CURRENTS): the field
+//              is carried downstream and a body makes waves by its speed
+//              RELATIVE to the water
+//
+// With FLAG_SIMULATE clear the dispatch only scrolls: it copies the state and
+// zeroes the cells that entered the window (camera moved, clock held).
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+#include "water_dynamic.glsl"
+#include "water_shore_field.glsl"
+
+layout(set = 0, binding = 0, rgba16f) uniform readonly image2D uPrev;
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D uNext;
+layout(set = 0, binding = 2) uniform sampler2D uShoreField;
+
+// GpuWaterWakeSource (WaterDynamicWaves.h), 32 B.
+struct WaterWakeSourceGpu {
+    vec4 posRadiusDepth; // x, z, radius (m), submerged depth at timeRel (m)
+    vec4 velRateTime;    // horizontal velocity xz (m/s), d(depth)/dt (m/s), timeRel (s)
+};
+layout(std430, set = 0, binding = 3) readonly buffer WakeSources {
+    WaterWakeSourceGpu sources[];
+};
+
+// kWaterCurrentRes^2 nodes per frame slot, node (i, j) at currentOrigin + (i, j) *
+// CELL: velocity xz (m/s), depth (m), 1 = a river covers it.
+layout(std430, set = 0, binding = 4) readonly buffer RiverCurrents {
+    vec4 currents[];
+};
+// Must equal kWaterCurrentRes / kWaterCurrentCellMeters / kWaterDynamicMaxSources.
+const int   WATER_CURRENT_RES = 64;
+const float WATER_CURRENT_CELL = 1.25;
+const uint  WATER_DYN_MAX_SOURCES = 64u;
+
+// GpuWaterDynamicPush (WaterDynamicWaves.h), 80 B.
+layout(push_constant) uniform DynPush {
+    ivec2 origin;        // window origin cell this frame
+    ivec2 prevOrigin;    // window origin the read state was written for
+    vec4 shoreRegion;    // shore field region (0 = none: open water of defaultDepth)
+    float stepSeconds;   // 0 = scroll only
+    float gravity;
+    float maxWaveSpeed;  // m/s cap on sqrt(g h) (deep water: short ripples are slow)
+    float baseDamping;   // 1/s
+    float defaultDepth;  // m, where no shore field answers
+    float foamDecay;     // 1/s
+    float stepTimeRel;   // end of this step, s relative to the frame's water time
+    uint sourceCount;
+    uint flags;
+    uint sourceBase;     // first source of this frame slot
+    float currentOriginX; // world XZ of currents node (0, 0)
+    float currentOriginZ;
+} pc;
+
+const uint FLAG_RESET = 1u;
+const uint FLAG_SIMULATE = 2u;
+const uint FLAG_CURRENTS = 4u;
+const float WATER_DYN_DRY_DEPTH = 0.02;
+const float WATER_DYN_MAX_INJECT = 0.2;   // m per step
+
+// Power-of-two RES: & is the positive modulo for negative cells too (the
+// GLSL % is undefined for negative operands).
+ivec2 waterDynWrap(ivec2 w) {
+    return w & ivec2(WATER_DYN_RES - 1);
+}
+
+bool waterDynInside(ivec2 w, ivec2 o) {
+    ivec2 r = w - o;
+    return all(greaterThanEqual(r, ivec2(0))) && all(lessThan(r, ivec2(WATER_DYN_RES)));
+}
+
+// State of world cell w before this step: zero where the previous window did
+// not hold it (it just scrolled in) and after a reset.
+vec4 waterDynPrev(ivec2 w) {
+    if ((pc.flags & FLAG_RESET) != 0u ||
+        !waterDynInside(w, pc.prevOrigin) || !waterDynInside(w, pc.origin)) {
+        return vec4(0.0);
+    }
+    vec4 v = imageLoad(uPrev, waterDynWrap(w));
+    return (any(isnan(v)) || any(isinf(v))) ? vec4(0.0) : v;
+}
+
+vec4 waterCurrentNode(ivec2 n) {
+    n = clamp(n, ivec2(0), ivec2(WATER_CURRENT_RES - 1));
+    uint base = (pc.sourceBase / WATER_DYN_MAX_SOURCES) * uint(WATER_CURRENT_RES * WATER_CURRENT_RES);
+    return currents[base + uint(n.y * WATER_CURRENT_RES + n.x)];
+}
+
+// Current velocity (m/s), bilinear over the nodes a river covers (dry nodes
+// beside the bank would slow the edge). strain (1/s) = how fast the current
+// changes across the cell of nodes.
+vec2 waterCurrentAt(vec2 xz, out float strain) {
+    strain = 0.0;
+    if ((pc.flags & FLAG_CURRENTS) == 0u) {
+        return vec2(0.0);
+    }
+    vec2 g = (xz - vec2(pc.currentOriginX, pc.currentOriginZ)) / WATER_CURRENT_CELL;
+    ivec2 i = ivec2(floor(g));
+    vec2 f = g - vec2(i);
+    vec4 n00 = waterCurrentNode(i);
+    vec4 n10 = waterCurrentNode(i + ivec2(1, 0));
+    vec4 n01 = waterCurrentNode(i + ivec2(0, 1));
+    vec4 n11 = waterCurrentNode(i + ivec2(1, 1));
+    vec4 k = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y) *
+             vec4(n00.w, n10.w, n01.w, n11.w);
+    float cover = k.x + k.y + k.z + k.w;
+    if (cover < 1e-3) {
+        return vec2(0.0);
+    }
+    vec2 dx = max(abs(n10.xy - n00.xy) * n10.w * n00.w, abs(n11.xy - n01.xy) * n11.w * n01.w);
+    vec2 dz = max(abs(n01.xy - n00.xy) * n01.w * n00.w, abs(n11.xy - n10.xy) * n11.w * n10.w);
+    strain = sqrt(dot(dx, dx) + dot(dz, dz)) / WATER_CURRENT_CELL;
+    return (n00.xy * k.x + n10.xy * k.y + n01.xy * k.z + n11.xy * k.w) / cover;
+}
+
+float waterDynDepth(ivec2 w) {
+    vec2 xz = (vec2(w) + 0.5) * WATER_DYN_CELL;
+    if ((pc.flags & FLAG_CURRENTS) != 0u) {
+        // A river is its own water: the shore field calls its valley dry land.
+        vec4 n = waterCurrentNode(ivec2(floor((xz - vec2(pc.currentOriginX, pc.currentOriginZ)) /
+                                              WATER_CURRENT_CELL + 0.5)));
+        if (n.w > 0.5) {
+            return max(n.z, 0.15);
+        }
+    }
+    WaterShoreSample s = waterSampleShore(uShoreField, pc.shoreRegion, xz);
+    return s.valid > 0.5 ? s.depth : pc.defaultDepth;
+}
+
+// Zero-volume displacement shape of a body of radius r: the water pushed down
+// under it, (1 - d^2/r^2)^2, rises in a ring around it, minus a quarter of the
+// same bump at 2r (both integrate to r^2 and 4r^2 times the same constant).
+// Returns (Q, dQ/dx, dQ/dz) at `rel` from the centre.
+vec3 waterWakeShape(vec2 rel, float r) {
+    float r2 = r * r;
+    float d2 = dot(rel, rel);
+    float q1 = clamp(1.0 - d2 / r2, 0.0, 1.0);
+    float q2 = clamp(1.0 - d2 / (4.0 * r2), 0.0, 1.0);
+    float dQdd2 = (-2.0 * q1 + 0.125 * q2) / r2;
+    return vec3(q1 * q1 - 0.25 * q2 * q2, 2.0 * rel * dQdd2);
+}
+
+// One Lax-Wendroff step of `a` cells (|a| < 1) along an axis.
+vec3 waterCarry(vec3 lo, vec3 mid, vec3 hi, float a) {
+    return mid - 0.5 * a * (hi - lo) + 0.5 * a * a * (hi - 2.0 * mid + lo);
+}
+
+void main() {
+    ivec2 t = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(t, ivec2(WATER_DYN_RES)))) {
+        return;
+    }
+    // World cell this texel holds in the current window.
+    ivec2 w = pc.origin + waterDynWrap(t - pc.origin);
+    vec4 c = waterDynPrev(w);
+    if ((pc.flags & FLAG_SIMULATE) == 0u) {
+        imageStore(uNext, t, c);
+        return;
+    }
+    float depth = waterDynDepth(w);
+    if (depth <= WATER_DYN_DRY_DEPTH) {
+        imageStore(uNext, t, vec4(0.0));
+        return;
+    }
+    float dt = pc.stepSeconds;
+    vec2 xz = (vec2(w) + 0.5) * WATER_DYN_CELL;
+
+    // Laplacian; a dry neighbour mirrors this cell (the shore reflects),
+    // outside the window reads zero (the sponge absorbs it first).
+    const ivec2 kOff[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
+    float strain;
+    vec2 current = waterCurrentAt(xz, strain);
+    float sum = 0.0;
+    if (dot(current, current) > 1e-6) {
+        // The current carries the whole field: Lax-Wendroff along x, then z.
+        // First-order upwinding (or a bilinear semi-Lagrangian fetch) at a tenth
+        // of a cell per step would damp metre-long ripples in half a second.
+        // ★ The Laplacian is taken from the CARRIED heights. Read from the old
+        //   ones it lags the velocity by one drift and the field blows up
+        //   within seconds (checked offline, W6a); the split form is stable
+        //   where the unsplit one without its cross term is not.
+        vec2 a = clamp(current * dt / WATER_DYN_CELL, vec2(-0.45), vec2(0.45));
+        vec3 colX[5];   // one row of the patch, columns x - 2 .. x + 2
+        vec3 rowC[5];   // carried along x: rows -2 .. 2 of this column
+        vec3 rowL[3];   // the same for column x - 1, rows -1 .. 1
+        vec3 rowR[3];   // and column x + 1
+        for (int j = -2; j <= 2; ++j) {
+            int half5 = abs(j) == 2 ? 1 : 2;
+            for (int i = -half5; i <= half5; ++i) {
+                ivec2 wn = w + ivec2(i, j);
+                colX[i + 2] = (waterDynDepth(wn) <= WATER_DYN_DRY_DEPTH) ? c.xyz : waterDynPrev(wn).xyz;
+            }
+            rowC[j + 2] = waterCarry(colX[1], colX[2], colX[3], a.x);
+            if (half5 == 2) {
+                rowL[j + 1] = waterCarry(colX[0], colX[1], colX[2], a.x);
+                rowR[j + 1] = waterCarry(colX[2], colX[3], colX[4], a.x);
+            }
+        }
+        c.xyz = waterCarry(rowC[1], rowC[2], rowC[3], a.y);
+        sum = waterCarry(rowL[0], rowL[1], rowL[2], a.y).x + waterCarry(rowR[0], rowR[1], rowR[2], a.y).x +
+              waterCarry(rowC[0], rowC[1], rowC[2], a.y).x + waterCarry(rowC[2], rowC[3], rowC[4], a.y).x;
+        c.z = clamp(c.z, 0.0, 1.0);
+    } else {
+        for (int i = 0; i < 4; ++i) {
+            ivec2 wn = w + kOff[i];
+            sum += (waterDynDepth(wn) <= WATER_DYN_DRY_DEPTH) ? c.x : waterDynPrev(wn).x;
+        }
+    }
+    float lap = (sum - 4.0 * c.x) / (WATER_DYN_CELL * WATER_DYN_CELL);
+
+    // Sponge: distance to the window edge in cells.
+    ivec2 r = w - pc.origin;
+    float edge = float(min(min(r.x, WATER_DYN_RES - 1 - r.x), min(r.y, WATER_DYN_RES - 1 - r.y)));
+    float sponge = clamp(1.0 - edge / WATER_DYN_SPONGE_CELLS, 0.0, 1.0);
+
+    // Wave speed sqrt(g h), capped (CFL: cap * dt / cell = 2.2 / 60 / 0.25 = 0.15).
+    float cw = min(sqrt(pc.gravity * depth), pc.maxWaveSpeed);
+    // Bottom friction grows in the shallows; the sponge eats what reaches the edge.
+    float gamma = pc.baseDamping + 0.06 / max(depth, 0.03) + 8.0 * sponge * sponge +
+                  // Ripples running into a slowing current steepen and break. Without
+                  // this loss they grow without bound in front of a rock (checked offline).
+                  strain;
+    float v = (c.y + cw * cw * lap * dt) * exp(-gamma * dt);
+
+    // Sources: inject the change of each body's displacement h_b = -p Q(x - P(t))
+    // over this step (p = submerged depth, capped at the radius). A body at
+    // rest displaces nothing new; a moving or plunging one does, and the wave
+    // equation carries it away: bow and stern waves, rings, wakes.
+    float inject = 0.0;
+    float foamGen = 0.0;
+    for (uint i = 0u; i < pc.sourceCount; ++i) {
+        WaterWakeSourceGpu s = sources[pc.sourceBase + i];
+        float rad = max(s.posRadiusDepth.z, WATER_DYN_CELL);
+        float tau = pc.stepTimeRel - s.velRateTime.w;
+        vec2 U = s.velRateTime.xy;
+        vec2 rel = xz - (s.posRadiusDepth.xy + U * tau);
+        if (dot(rel, rel) >= 4.0 * rad * rad) {
+            continue;
+        }
+        float d = clamp(s.posRadiusDepth.w + s.velRateTime.z * tau, 0.0, 2.0 * rad);
+        float push = min(d, rad);
+        float pushRate = (d > 0.0 && d < rad) ? s.velRateTime.z : 0.0;
+        vec3 q = waterWakeShape(rel, rad);
+        // d h_b / dt = -pushRate Q + push (Urel . grad Q), in the water's own
+        // frame: a crate held in a current makes a wake, one drifting with it none.
+        vec2 Urel = U - current;
+        inject += (-pushRate * q.x + push * dot(Urel, q.yz)) * dt;
+        // Foam where the body cuts the surface fast or plunges.
+        float inside = clamp(1.0 - dot(rel, rel) / (rad * rad), 0.0, 1.0);
+        float churn = clamp((length(Urel) - 0.4) * 0.5 + abs(pushRate) * 0.6, 0.0, 1.0);
+        foamGen = max(foamGen, inside * churn * min(push / 0.15, 1.0));
+    }
+    inject = clamp(inject, -WATER_DYN_MAX_INJECT, WATER_DYN_MAX_INJECT);
+
+    float h = (c.x + v * dt + inject) * exp(-8.0 * sponge * sponge * dt);
+    h = clamp(h, -2.0, 2.0);
+    v = clamp(v, -8.0, 8.0);
+    // Steep, fast-moving water whitens too (a breaking wake crest).
+    foamGen = max(foamGen, smoothstep(0.35, 1.0, abs(v)));
+    float foam = max(c.z * exp(-pc.foamDecay * dt), foamGen) * (1.0 - sponge);
+    imageStore(uNext, t, vec4(h, v, foam, 0.0));
+}

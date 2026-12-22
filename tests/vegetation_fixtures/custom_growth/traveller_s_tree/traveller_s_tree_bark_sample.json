@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Traveller’s Tree",
+  "family": "paddle/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      125.61,
+      112.51,
+      93.61,
+      255
+    ],
+    "minRgba": [
+      21,
+      18,
+      14,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      211,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        136,
+        130,
+        115,
+        255
+      ],
+      "center": [
+        137,
+        122,
+        101,
+        255
+      ],
+      "midRight": [
+        104,
+        93,
+        77,
+        255
+      ],
+      "bottomMid": [
+        118,
+        109,
+        94,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.07,
+      128.25,
+      245.08,
+      255
+    ],
+    "minRgba": [
+      12,
+      13,
+      175,
+      255
+    ],
+    "maxRgba": [
+      242,
+      237,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        158,
+        148,
+        250,
+        255
+      ],
+      "center": [
+        92,
+        135,
+        249,
+        255
+      ],
+      "midRight": [
+        127,
+        113,
+        254,
+        255
+      ],
+      "bottomMid": [
+        117,
+        98,
+        251,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      236.76,
+      188.08,
+      0,
+      123.83
+    ],
+    "minRgba": [
+      114,
+      113,
+      0,
+      29
+    ],
+    "maxRgba": [
+      255,
+      254,
+      0,
+      199
+    ],
+    "alphaCoverageGe050": 0.43644,
+    "samples": {
+      "topLeft": [
+        251,
+        199,
+        0,
+        134
+      ],
+      "center": [
+        251,
+        200,
+        0,
+        132
+      ],
+      "midRight": [
+        249,
+        188,
+        0,
+        111
+      ],
+      "bottomMid": [
+        250,
+        194,
+        0,
+        128
+      ]
+    }
+  },
+  "barkAlbedoSha256": "04cfd93b6e1a8f5ab84f7d0cea05c391517439702287264e8f7b30407d871411",
+  "barkNormalSha256": "9923af83d3c0e831c676c279f160950379f27442d54d532bf3e76bccfd45bce6",
+  "barkOrmSha256": "bcc8bf1dcc1c546b94ac43c844626eb1ce1e58378e9f9c163a713350329d7fd3"
+}

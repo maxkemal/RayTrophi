@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Doum Palm",
+  "family": "pleated/ringed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.81,
+    "fingers": 21,
+    "split": 0.46,
+    "blade": "Doum Palm"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      135.4,
+      151.26,
+      95.28,
+      83.04
+    ],
+    "minRgba": [
+      69,
+      84,
+      48,
+      0
+    ],
+    "maxRgba": [
+      202,
+      220,
+      143,
+      255
+    ],
+    "alphaCoverageGe050": 0.32563,
+    "samples": {
+      "topLeft": [
+        86,
+        101,
+        60,
+        0
+      ],
+      "center": [
+        139,
+        154,
+        98,
+        0
+      ],
+      "midRight": [
+        102,
+        118,
+        72,
+        0
+      ],
+      "bottomMid": [
+        183,
+        199,
+        130,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "417db76008d4ad07d4dd513bc8457a261c41f35bd3e6d88b2be0a56df0bf28bd",
+  "leafNormalSha256": "f3d6995f540eae2ae82308cc9dd483119183fcea7440ad6a02b10f07a8be36ef",
+  "leafOrmSha256": "c3128cca8726ac7f3989797b7a8723ef602ee51241891c20a9aad48e6f7b03d9"
+}

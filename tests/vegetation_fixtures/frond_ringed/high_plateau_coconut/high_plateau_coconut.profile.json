@@ -1,0 +1,72 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "High Plateau Coconut",
+  "botanicalName": "Beccariophoenix alfredii",
+  "slug": "high_plateau_coconut",
+  "family": "frond/ringed",
+  "shape": "frond",
+  "barkType": "ringed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.055,
+    "form": "strap",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.133
+  },
+  "bark": {
+    "barkType": "ringed",
+    "bark": "#9d9282",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.67,
+    "barkScale": 1.216,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0,
+    "lichen": 0.122,
+    "weathering": 0.42,
+    "roughness": 0.74
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 11.65,
+    "radius": 0.323,
+    "bend": 0.167,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.436,
+    "spread": 0.482,
+    "lift": 0.542,
+    "twist": 0.123,
+    "branches": 22,
+    "forks": 8,
+    "density": 1.239,
+    "leafSize": 0.239,
+    "droop": 0.562,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:frond",
+    "bark:ringed"
+  ],
+  "firstBlocker": "shape:frond",
+  "clusters": [
+    "leaf_shape:frond",
+    "bark_type:ringed"
+  ],
+  "ready": false
+}

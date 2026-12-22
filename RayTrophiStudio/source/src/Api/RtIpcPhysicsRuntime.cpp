@@ -70,5 +70,20 @@ bool dispatchPhysicsRuntimeIpc(const std::string &method, const json &params,
         (void)params.contains("include_sensors");
         return run("overlap_sphere");
     }
+    if (method == "physics.get_fluid_coupling") {
+        (void)params.contains("object");
+        return run("get_fluid_coupling");
+    }
+    if (method == "physics.set_fluid_coupling") {
+        (void)params.contains("object");
+        (void)params.contains("enabled");
+        (void)params.contains("fluid_density");
+        (void)params.contains("buoyancy_scale");
+        (void)params.contains("drag");
+        (void)params.contains("quadratic_drag");
+        (void)params.contains("angular_drag");
+        (void)params.contains("max_coupling_speed");
+        return run("set_fluid_coupling");
+    }
     return false;
 }

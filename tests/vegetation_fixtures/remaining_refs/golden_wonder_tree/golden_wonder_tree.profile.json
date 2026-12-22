@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Golden Wonder Tree",
+  "botanicalName": "Senna spectabilis",
+  "slug": "golden_wonder_tree",
+  "family": "bloom/furrowed",
+  "shape": "bloom",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.768,
+    "widths": [
+      0.868,
+      1,
+      0.978,
+      0.668,
+      0.275
+    ],
+    "arch": 0.095,
+    "forkStart": null,
+    "forkLift": 0.717,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.352,
+    "pairs": 7,
+    "pinnae": 0,
+    "terminal": false,
+    "slender": 0.345,
+    "compound": true,
+    "leafletWidth": 0.259,
+    "bloom": 0.519
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#806a59",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.085,
+    "barkScale": 1.257,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.129,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 8.4,
+    "radius": 0.292,
+    "bend": 0.281,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.289,
+    "spread": 0.619,
+    "lift": 0.438,
+    "twist": 0.472,
+    "branches": 18,
+    "forks": 7,
+    "density": 1.247,
+    "leafSize": 0.303,
+    "droop": 0.239,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom"
+  ],
+  "ready": false
+}

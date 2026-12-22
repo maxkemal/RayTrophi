@@ -1,0 +1,78 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Engelmann Spruce",
+  "botanicalName": "Picea engelmannii",
+  "slug": "engelmann_spruce",
+  "family": "needle/scaly",
+  "shape": "needle",
+  "barkType": "scaly",
+  "barkPatternSource": "ptt/src/bark-patterns.js:401-424",
+  "barkPatternHorizontal": false,
+  "flags": [
+    "thickNeedles (max>=24mm -> fewer secondary forks)",
+    "crownForm.forkStart=null -> default 0.17"
+  ],
+  "spruceProfile": {
+    "min": 16,
+    "max": 30,
+    "length": 0.71,
+    "sweep": 0.48,
+    "depth": 1,
+    "aspect": 0.81
+  },
+  "crownForm": {
+    "stem": 1,
+    "widths": [
+      0.980723076923077,
+      1.0448461538461538,
+      0.71,
+      0.3916130769230769,
+      0.05461846153846153
+    ],
+    "arch": -0.03,
+    "forkStart": null,
+    "forkStartFallbackPerGrowJs": 0.17,
+    "forkLift": 0.33,
+    "spire": true,
+    "tiers": 15,
+    "lowerDrop": 0
+  },
+  "foliage": {
+    "pairs": 15,
+    "tuft": 1,
+    "width": 0.419,
+    "rise": 0.25732,
+    "bend": null,
+    "resolution": 512
+  },
+  "bark": {
+    "barkType": "scaly",
+    "bark": "#865e4a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.1114285714285714,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.28,
+    "lichen": 0.26,
+    "weathering": 0.43,
+    "roughness": 0.83
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 26,
+    "radius": 0.48,
+    "bend": 0.045,
+    "flare": 0.65,
+    "start": 0.09,
+    "spread": 0.18,
+    "lift": 0.33,
+    "twist": 0.30015000000000003,
+    "branches": 47,
+    "forks": 8,
+    "density": 1.53,
+    "leafSize": 0.22,
+    "droop": 0.12
+  }
+}

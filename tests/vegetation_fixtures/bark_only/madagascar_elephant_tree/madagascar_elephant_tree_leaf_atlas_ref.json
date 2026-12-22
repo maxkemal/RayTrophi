@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Madagascar Elephant Tree",
+  "family": "compound/cork",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.293,
+    "pairs": 6,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.391,
+    "terminalWidth": 0.218,
+    "rise": 0.072
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      77.64,
+      100.14,
+      52.69,
+      88.89
+    ],
+    "minRgba": [
+      36,
+      58,
+      32,
+      0
+    ],
+    "maxRgba": [
+      166,
+      187,
+      94,
+      255
+    ],
+    "alphaCoverageGe050": 0.34858,
+    "samples": {
+      "topLeft": [
+        48,
+        72,
+        40,
+        0
+      ],
+      "center": [
+        68,
+        90,
+        48,
+        0
+      ],
+      "midRight": [
+        67,
+        89,
+        47,
+        0
+      ],
+      "bottomMid": [
+        117,
+        136,
+        69,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "5eee27e109207747b0e0ba7ea31aaebab9ac4d423e2d58f106374d4d95102d45",
+  "leafNormalSha256": "51cc95b6254bd562d60c69b621d768a104401b655329e25725970c2edd046b7a",
+  "leafOrmSha256": "4c1ffa825952dfa4dc189ab634e80bbc3f33fd0f5af757ea5a5af756ede993e6"
+}

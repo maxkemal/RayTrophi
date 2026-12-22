@@ -1,0 +1,20 @@
+# title: Bed
+# about: Bed frame with a headboard, a mattress and pillows
+# tags: yatak, karyola
+model bed m
+let w=1.6  #: Mattress width | 0.1..20
+let l=2  #: Mattress length | w*0.6..w*3
+let s=min(w,l)
+let h=s*0.32  #: Height of the mattress top | s*0.2..s*0.6
+let head=s*0.65  #: Headboard height | h*1.2..s*1.5
+let pillows=2  #: Pillows | 1..4 int
+let t=s*0.03
+let m=h*0.5
+frame = box w+2*t,h*0.42,l+2*t bevel=t*0.2 at=0,h*0.39,0
+leg = box t*2.4,h*0.3,t*2.4 at=w/2-t,h*0.15,l/2-t mirror=xz
+head = box w+4*t,head,t*2 round=t*0.5 at=0,head/2,-l/2-t*1.2
+mattress = box w,m,l round=m*0.3 at=0,h-m/2,0
+let pw=w/pillows
+pillow = box pw*0.86,s*0.1,min(l*0.3,pw*0.6) round=s*0.045 at=pw/2-w/2,h+s*0.035,min(l*0.3,pw*0.6)*0.6-l/2 line=pillows,pw,0,0
+mat mattress,pillow color=.88,.87,.84 rough=.95
+mat * color=.45,.29,.17 rough=.5

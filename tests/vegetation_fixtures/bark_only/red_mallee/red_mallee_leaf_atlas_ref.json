@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Red Mallee",
+  "family": "lance/spotted",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.169,
+    "form": "lance",
+    "ribs": 14,
+    "teeth": 0,
+    "bend": 0.17,
+    "adultLength": 0.1,
+    "blade": "Red Mallee",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045,
+    "gumJuvenile": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      98.44,
+      113.99,
+      90.11,
+      108.76
+    ],
+    "minRgba": [
+      45,
+      54,
+      41,
+      0
+    ],
+    "maxRgba": [
+      187,
+      208,
+      160,
+      255
+    ],
+    "alphaCoverageGe050": 0.42649,
+    "samples": {
+      "topLeft": [
+        75,
+        89,
+        72,
+        0
+      ],
+      "center": [
+        89,
+        104,
+        83,
+        0
+      ],
+      "midRight": [
+        128,
+        147,
+        115,
+        0
+      ],
+      "bottomMid": [
+        129,
+        146,
+        114,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "5933697654fe68e3e048c49f935d0598a20b83a0cefbf3c9aca7cb97abd7e0c3",
+  "leafNormalSha256": "d72443ca88ac658c5e6ec4d0666ff32e2ea52bce8adf87fd0a1e9883f5eb80a5",
+  "leafOrmSha256": "3cf0bba73d9cb1e6db8b848faf0ba638d7724d4d3ea241717693a58af02e9d68"
+}

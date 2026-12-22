@@ -484,19 +484,6 @@ void TimelineWidget::draw(UIContext& ctx) {
     // constructor defaults.
     start_frame = ctx.render_settings.animation_start_frame;
     end_frame = std::max(ctx.render_settings.animation_end_frame, start_frame);
-    // ANIMATION RENDER SYNC: When animation render is active, 
-    // timeline should FOLLOW the render frame, not control it
-    if (ctx.is_animation_mode && rendering_in_progress) {
-        // Read current frame FROM render_settings (set by Renderer thread
-        // during render, or by the Main.cpp pre-render pin during the
-        // deferred-launch countdown). is_animation_mode covers both the
-        // countdown window AND the active worker run, so the widget
-        // never overwrites the pinned/worker frame with stale UI state.
-        current_frame = ctx.render_settings.animation_current_frame;
-        // Disable playback during render
-        is_playing = false;
-    }
-    
     // Sync non-skeletal AnimationData entries every frame — cheap count gate.
     syncFromAnimationData(ctx);
     
@@ -601,8 +588,85 @@ void TimelineWidget::draw(UIContext& ctx) {
     ImGui::EndChild();
     
     }
-    // --- PLAYBACK UPDATE ---
-    // --- PLAYBACK TIMER ---
+    UIWidgets::PopControlSurfaceStyle();
+}
+
+// ============================================================================
+// PLAYBACK UPDATE (once per frame, independent of panel visibility)
+// ============================================================================
+void TimelineWidget::updatePlayback(UIContext& ctx) {
+    static int last_ui_frame = -1;
+    const int ui_frame = ImGui::GetFrameCount();
+    if (ui_frame == last_ui_frame) return;
+    last_ui_frame = ui_frame;
+
+    // draw() has already written panel edits back, so this only matters while the
+    // panel is hidden (timeline.set_range, project load).
+    start_frame = ctx.render_settings.animation_start_frame;
+    end_frame = std::max(ctx.render_settings.animation_end_frame, start_frame);
+
+    // ANIMATION RENDER SYNC: When animation render is active,
+    // timeline should FOLLOW the render frame, not control it
+    if (ctx.is_animation_mode && rendering_in_progress) {
+        // Read current frame FROM render_settings (set by Renderer thread
+        // during render, or by the Main.cpp pre-render pin during the
+        // deferred-launch countdown). is_animation_mode covers both the
+        // countdown window AND the active worker run, so the widget
+        // never overwrites the pinned/worker frame with stale UI state.
+        current_frame = ctx.render_settings.animation_current_frame;
+        // Disable playback during render
+        is_playing = false;
+    }
+
+    // Only while playing: a paused playhead may sit outside the range on purpose
+    // (manual physics steps past the end, a freshly loaded project at frame 0).
+    if (is_playing) clampCurrentFrameToRange();
+
+    advancePlayhead(ctx);
+
+    // [RENDER-LOCK RACE FIX] During an active sequence render, the worker
+    // thread owns ALL keyframe evaluation + transform application + backend
+    // material updates — see Renderer::render_Animation. If we re-apply
+    // keyframes on the main thread here we get concurrent writes to the
+    // same Transform objects, HittableInstance::setTransform, and backend
+    // resetAccumulation/updateBackendMaterial calls — manifesting as a
+    // silent NVIDIA driver hang inside traceRays once the TLAS is touched
+    // mid-trace (no AV, no exception; classic symptom of mutating an AS
+    // while the GPU still references it). Setting g_optix_rebuild_pending
+    // from here would also race with the worker. Skip the worker-owned
+    // writes below while the render thread is authoritative; the worker
+    // keeps render_settings.animation_current_frame updated for the UI.
+    // [GUARD WINDOW FIX] Use is_animation_mode (set by Main.cpp BEFORE the
+    // worker thread is detached) rather than animation_render_locked (set
+    // by the worker thread AFTER it starts running inside
+    // Renderer::render_Animation — tens of ms later for a detached thread).
+    // Otherwise the first 1–2 rendered frames pick up the user's pre-render
+    // scrub pose because this function writes the widget's current_frame
+    // back into scene.timeline.current_frame in the gap window.
+    // A viewport-driven sequence save (g_seq_save_active) advances the timeline
+    // itself (Main.cpp state machine via setCurrentFrame) and needs keyframes to
+    // keep being applied here, so it is NOT a worker-owned timeline.
+    extern bool g_seq_save_active;
+    const bool render_owns_timeline =
+        ctx.is_animation_mode && rendering_in_progress.load() && !g_seq_save_active;
+
+    if (!render_owns_timeline) {
+        // Sync to render settings (only when worker isn't authoritative —
+        // otherwise these writes race with Renderer::render_Animation).
+        ctx.render_settings.animation_is_playing = is_playing;
+        ctx.render_settings.animation_current_frame = current_frame;
+        ctx.render_settings.animation_playback_frame = current_frame;
+        ctx.scene.timeline.current_frame = current_frame;
+    } else {
+        // Pull worker-set frame so UI scrub indicator tracks the render.
+        current_frame = ctx.render_settings.animation_current_frame;
+        return;
+    }
+
+    applyKeyframesAtPlayhead(ctx);
+}
+
+void TimelineWidget::advancePlayhead(UIContext& ctx) {
     // last_time must be reset every time playback starts to prevent accumulated
     // dead-time from causing a burst of skipped frames on the first tick.
     static bool was_playing = false;
@@ -675,47 +739,9 @@ void TimelineWidget::draw(UIContext& ctx) {
             }
         }
     }
-    
-    // [RENDER-LOCK RACE FIX] During an active sequence render, the worker
-    // thread owns ALL keyframe evaluation + transform application + backend
-    // material updates — see Renderer::render_Animation. If we re-apply
-    // keyframes on the main thread here we get concurrent writes to the
-    // same Transform objects, HittableInstance::setTransform, and backend
-    // resetAccumulation/updateBackendMaterial calls — manifesting as a
-    // silent NVIDIA driver hang inside traceRays once the TLAS is touched
-    // mid-trace (no AV, no exception; classic symptom of mutating an AS
-    // while the GPU still references it). Setting g_optix_rebuild_pending
-    // from here would also race with the worker. Skip the worker-owned
-    // writes below while the render thread is authoritative; the worker
-    // keeps render_settings.animation_current_frame updated for the UI.
-    // [GUARD WINDOW FIX] Use is_animation_mode (set by Main.cpp BEFORE the
-    // worker thread is detached) rather than animation_render_locked (set
-    // by the worker thread AFTER it starts running inside
-    // Renderer::render_Animation — tens of ms later for a detached thread).
-    // Otherwise the first 1–2 rendered frames pick up the user's pre-render
-    // scrub pose because this widget's draw() writes its own current_frame
-    // back into scene.timeline.current_frame in the gap window.
-    // A viewport-driven sequence save (g_seq_save_active) advances the timeline
-    // itself (Main.cpp state machine via setCurrentFrame) and needs keyframes to
-    // keep being applied here, so it is NOT a worker-owned timeline.
-    extern bool g_seq_save_active;
-    const bool render_owns_timeline =
-        ctx.is_animation_mode && rendering_in_progress.load() && !g_seq_save_active;
+}
 
-    if (!render_owns_timeline) {
-        // Sync to render settings (only when worker isn't authoritative —
-        // otherwise these writes race with Renderer::render_Animation).
-        ctx.render_settings.animation_is_playing = is_playing;
-        ctx.render_settings.animation_current_frame = current_frame;
-        ctx.render_settings.animation_playback_frame = current_frame;
-        ctx.scene.timeline.current_frame = current_frame;
-    } else {
-        // Pull worker-set frame so UI scrub indicator tracks the render.
-        current_frame = ctx.render_settings.animation_current_frame;
-        UIWidgets::PopControlSurfaceStyle();
-        return;
-    }
-
+void TimelineWidget::applyKeyframesAtPlayhead(UIContext& ctx) {
     // --- APPLY TERRAIN ANIMATIONS ---
     // PERFORMANCE: Skip if no timeline tracks exist at all
     if (!ctx.scene.timeline.tracks.empty()) {
@@ -1293,7 +1319,6 @@ void TimelineWidget::draw(UIContext& ctx) {
             anim_reapply_requested_ = false;
         }
     } // end if (!ctx.scene.timeline.tracks.empty())
-    UIWidgets::PopControlSurfaceStyle();
 }
 
 void TimelineWidget::drawSelectedAnimGraphInspector(UIContext& ctx) {
@@ -1532,16 +1557,10 @@ void TimelineWidget::drawPlaybackControls(UIContext& ctx) {
         }
         is_playing = false;
         current_frame = start_frame;
-        // Force animation re-evaluation at start_frame and backend update.
-        // We do NOT call updateInstanceTransforms here directly because keyframes
-        // haven't been evaluated at start_frame yet in this draw call.
-        // Invalidating last_anim_update_frame causes the main animation loop
-        // (just above, in draw()) to re-evaluate ALL tracks at start_frame
-        // and then call updateInstanceTransforms with the correct positions.
-        // The extern linkage lets us reach the static local defined in draw().
-        // We reset via a workaround: last_anim_update_frame is static in draw(),
-        // so use the ctx.scene.timeline.current_frame sentinel trick:
-        ctx.scene.timeline.current_frame = -1; // force frame mismatch next draw
+        // updatePlayback() publishes start_frame later this frame and re-evaluates
+        // the tracks there; do not push instance transforms from here, the
+        // keyframes have not been evaluated at start_frame yet.
+        ctx.scene.timeline.current_frame = -1; // stale until updatePlayback()
         ctx.renderer.resetCPUAccumulation();
         if (ctx.backend_ptr) {
             ctx.backend_ptr->resetAccumulation();

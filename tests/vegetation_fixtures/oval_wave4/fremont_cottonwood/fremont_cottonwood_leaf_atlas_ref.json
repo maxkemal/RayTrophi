@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Fremont Cottonwood",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.451,
+    "form": "triangle",
+    "ribs": 8,
+    "teeth": 15,
+    "bend": 0,
+    "petiole": 0.207
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      107.14,
+      135.72,
+      60.01,
+      115.92
+    ],
+    "minRgba": [
+      58,
+      83,
+      35,
+      0
+    ],
+    "maxRgba": [
+      221,
+      253,
+      118,
+      255
+    ],
+    "alphaCoverageGe050": 0.45457,
+    "samples": {
+      "topLeft": [
+        72,
+        101,
+        43,
+        0
+      ],
+      "center": [
+        96,
+        124,
+        54,
+        0
+      ],
+      "midRight": [
+        127,
+        158,
+        71,
+        0
+      ],
+      "bottomMid": [
+        154,
+        183,
+        84,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "bad9923916aacdabc06daed9067c9ec22b67b9e29181474b90caed6782d2ff08",
+  "leafNormalSha256": "e8e4f51c234ccfadaa11d1f5f4785346920c340a7965d23ee1c0fdebfa79d8ff",
+  "leafOrmSha256": "f9715934a25e138759cc5035f68b4fcd5cd23811e0f6c1c9588400518bc176ab"
+}

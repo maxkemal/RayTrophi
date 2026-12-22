@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sweet Thorn",
+  "botanicalName": "Vachellia karroo",
+  "slug": "sweet_thorn",
+  "family": "compound/furrowed",
+  "shape": "compound",
+  "barkType": "furrowed",
+  "eligibility": {
+    "spire": false,
+    "tiers": 0,
+    "pinnae": 0,
+    "habit": "natural",
+    "organ": "native",
+    "arrangement": "native",
+    "branchCards": "off",
+    "hasCrownForm": true,
+    "growCustom": false,
+    "asciiName": true
+  },
+  "deviations": [
+    "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default, NOT 0.35)",
+    "terminal=false (even-pinnate)"
+  ],
+  "upstreamRefs": {
+    "compoundDefaults": "ptt/src/foliage.js:394-397 (pairs ??= 6, terminal ??= true)",
+    "broadleafSpray": "ptt/src/foliage.js:428-515",
+    "rowSpacing": "ptt/src/foliage.js:445-447 (start, end, pitch)",
+    "centralRachisAxis": "ptt/src/foliage.js:459 (x < 0.024 && v > 0.003 && v < end + ...)",
+    "terminalLeaflet": "ptt/src/foliage.js:460-467 (tipBase, apex, terminalWidth, tip)",
+    "lateralLeafletAndStalk": "ptt/src/foliage.js:503-511 (petiolule stalk, blade width, lateral)",
+    "atlasDispatch": "ptt/src/maps.js:874-882 (shape === compound -> leaflet())",
+    "atlasEdgeMargin": "ptt/src/maps.js:904 (u < 2/n || u > 1 - 2/n || v <= 0 || v >= 1)",
+    "defaultCardWidth": "ptt/src/grow.js:1105 (compound: 0.41)",
+    "bladeGridAndUv": "ptt/src/grow.js:1350-1402 (UV packing at 1388-1394)",
+    "forkStartBeginTable": "ptt/src/grow.js:2305-2325 (0.61 emergent, 0.5 umbrella/willow/baobab/poinciana/blackPine, 0.35 oak/gum/olive/banyan, 0.17 default)"
+  },
+  "crownForm": {
+    "stem": 0.57,
+    "widths": [
+      0.75,
+      1,
+      0.96,
+      0.77,
+      0.48
+    ],
+    "arch": 0.22,
+    "forkStart": null,
+    "forkStartFallbackPerGrowJs": 0.17,
+    "forkLift": 0.42,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0
+  },
+  "compoundLeaf": {
+    "pairs": 4,
+    "terminal": false,
+    "width": 0.39,
+    "butterfly": false,
+    "equalPairs": false,
+    "largeUpperPair": false,
+    "firstPair": null,
+    "lastPair": null,
+    "rise": null,
+    "stagger": 0,
+    "petiolule": 0,
+    "slender": null,
+    "terminalWidth": null,
+    "margin": "native",
+    "resolution": 512
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#493c32",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.65,
+    "barkScale": 0.83,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.18,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7.9,
+    "radius": 0.344,
+    "bend": 0.49,
+    "flare": 0.65,
+    "start": 0.175,
+    "spread": 0.73,
+    "lift": 0.54,
+    "twist": 0.71,
+    "branches": 14,
+    "forks": 8,
+    "density": 1.05,
+    "leafSize": 0.304,
+    "droop": 0.18
+  }
+}

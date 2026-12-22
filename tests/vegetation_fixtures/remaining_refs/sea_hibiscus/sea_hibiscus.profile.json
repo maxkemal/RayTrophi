@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sea Hibiscus",
+  "botanicalName": "Hibiscus tiliaceus",
+  "slug": "sea_hibiscus",
+  "family": "bloom/smooth",
+  "shape": "bloom",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.628,
+    "widths": [
+      0.896,
+      1,
+      0.89,
+      0.611,
+      0.232
+    ],
+    "arch": 0.047,
+    "forkStart": null,
+    "forkLift": 0.632,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.464,
+    "form": "cordate",
+    "ribs": 8,
+    "teeth": 24,
+    "bend": 0.09,
+    "pointedHeart": true,
+    "petiole": 0.164,
+    "bloom": 0.128
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#898176",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.226,
+    "barkScale": 1.104,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.181,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 5.64,
+    "radius": 0.243,
+    "bend": 0.583,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.135,
+    "spread": 0.709,
+    "lift": 0.339,
+    "twist": 0.77,
+    "branches": 22,
+    "forks": 7,
+    "density": 1.238,
+    "leafSize": 0.255,
+    "droop": 0.174,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom"
+  ],
+  "ready": false
+}

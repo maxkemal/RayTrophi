@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Indian Laburnum",
+  "family": "compound/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.383,
+    "pairs": 5,
+    "pinnae": 0,
+    "terminal": false,
+    "slender": 0.369,
+    "stagger": 0.038
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      162.27,
+      153.84,
+      55.86,
+      99.01
+    ],
+    "minRgba": [
+      57,
+      80,
+      38,
+      0
+    ],
+    "maxRgba": [
+      255,
+      231,
+      107,
+      255
+    ],
+    "alphaCoverageGe050": 0.38826,
+    "samples": {
+      "topLeft": [
+        73,
+        100,
+        47,
+        0
+      ],
+      "center": [
+        208,
+        166,
+        47,
+        0
+      ],
+      "midRight": [
+        213,
+        170,
+        48,
+        0
+      ],
+      "bottomMid": [
+        248,
+        198,
+        56,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "cf74246be8184ce30cc5c243ac87748b0757d131d2a0e88486b5ab69eaee5e96",
+  "leafNormalSha256": "04df0a80a2bfcfed3e624128a4e7d9f240097f6153a6e94d8ec6f8763e5bac07",
+  "leafOrmSha256": "3cc575e0f0a0998386a870ae895b3b6489db6a34beb333db84a4190592248ddc"
+}

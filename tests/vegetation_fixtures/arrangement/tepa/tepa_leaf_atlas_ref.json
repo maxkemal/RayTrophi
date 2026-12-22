@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tepa",
+  "family": "lance/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "serrate",
+  "foliageProfile": {
+    "width": 0.224,
+    "form": "oblong",
+    "ribs": 9,
+    "teeth": 19,
+    "bend": 0.048,
+    "petiole": 0.115
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      66.62,
+      98.3,
+      62.71,
+      144.3
+    ],
+    "minRgba": [
+      28,
+      54,
+      40,
+      0
+    ],
+    "maxRgba": [
+      148,
+      188,
+      107,
+      255
+    ],
+    "alphaCoverageGe050": 0.56589,
+    "samples": {
+      "topLeft": [
+        37,
+        68,
+        48,
+        0
+      ],
+      "center": [
+        59,
+        89,
+        58,
+        0
+      ],
+      "midRight": [
+        84,
+        119,
+        74,
+        0
+      ],
+      "bottomMid": [
+        107,
+        140,
+        82,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c966cf0dc5269e5d0e34cdafd1bcfbcb534b68f0daacc167203a8511b8dbb4a7",
+  "leafNormalSha256": "51dcbbff4c30a58e78dc679377a8503de53d216fcf0131127b898a23ff447060",
+  "leafOrmSha256": "a96cd88e0a8a8733ab6d3bd36b198311cddefa22ee261e75da9d93dff0728c3f"
+}

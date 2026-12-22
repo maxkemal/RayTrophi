@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Red Stringybark",
+  "family": "lance/stringybark",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.148,
+    "form": "lance",
+    "ribs": 14,
+    "teeth": 0,
+    "bend": 0.15,
+    "adultLength": 0.13,
+    "petiole": 0.116,
+    "blade": "Red Stringybark",
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      96.34,
+      117.98,
+      73.07,
+      109.82
+    ],
+    "minRgba": [
+      37,
+      50,
+      31,
+      0
+    ],
+    "maxRgba": [
+      239,
+      255,
+      167,
+      255
+    ],
+    "alphaCoverageGe050": 0.43066,
+    "samples": {
+      "topLeft": [
+        63,
+        83,
+        51,
+        0
+      ],
+      "center": [
+        85,
+        105,
+        66,
+        0
+      ],
+      "midRight": [
+        157,
+        185,
+        115,
+        0
+      ],
+      "bottomMid": [
+        138,
+        161,
+        100,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "9ef02a54489ab02f3a606fd1200a7bffa1ef31847b45568ac06a283ae6d99e9c",
+  "leafNormalSha256": "15bfae9865c65af2f2b3b87d7dd5ba728db3d717f64f77d35276aba5a61f9543",
+  "leafOrmSha256": "fa0136766fa45a02ad7d9509236f987b723c5a5f8268a161003d721f67eeab98"
+}

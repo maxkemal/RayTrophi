@@ -1,0 +1,19 @@
+# title: Battle Axe
+# about: Curved axe head on a long handle, standing upright
+# tags: balta, axe, medieval
+model battle_axe m
+let l=0.9  #: Length | 0.02..20
+let e=l*0.3  #: Cutting edge | l*0.12..l*0.5
+let r=e*0.75  #: Reach of the head | e*0.5..e*1.2
+let d=l*0.035  #: Handle thickness | l*0.02..l*0.045
+let y=l-e*0.28
+handle = pipe 0,0,0 0,l,0 box=d,d*1.25
+& cyl d=d*1.36 h=l*2 at=0,0,0
+let k=e*0.2
+head = extrude d*0.2,-k*0.5 r*0.55,-e*0.24 r*0.8,-e/2 ~r,0 r*0.8,e/2 r*0.55,e*0.24 d*0.2,k*0.5 depth=d*1.7 move=0,y,0
+& extrude -r,-d*0.9 d,-d*0.9 r*1.01,-d*0.05 r*1.01,d*0.05 d,d*0.9 -r,d*0.9 depth=e*3 rot=90,0,0
+socket = box d*1.5,e*0.42,d*1.7 bevel=d*0.2 at=0,y,0
+cap = cyl d=d*1.6 h=d*0.8 bevel=d*0.15 move=0,d*0.4,0
+mat head,socket color=.62,.63,.66 rough=.3 metal=1
+mat cap color=.08,.08,.09 rough=.45 metal=1
+mat * color=.45,.29,.17 rough=.5

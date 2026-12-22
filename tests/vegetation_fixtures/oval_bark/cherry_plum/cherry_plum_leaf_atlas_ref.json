@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cherry Plum",
+  "family": "oval/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.288,
+    "form": "ovate",
+    "ribs": 9,
+    "teeth": 22,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      175.68,
+      120.58,
+      114.64,
+      125.4
+    ],
+    "minRgba": [
+      88,
+      46,
+      41,
+      0
+    ],
+    "maxRgba": [
+      255,
+      190,
+      213,
+      255
+    ],
+    "alphaCoverageGe050": 0.49177,
+    "samples": {
+      "topLeft": [
+        106,
+        60,
+        50,
+        0
+      ],
+      "center": [
+        207,
+        137,
+        155,
+        0
+      ],
+      "midRight": [
+        211,
+        140,
+        158,
+        0
+      ],
+      "bottomMid": [
+        246,
+        164,
+        185,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "3699969ed0962b18a2fbc3b2a0e7208df6a56fd4eb99e66cd23993b8bd699722",
+  "leafNormalSha256": "da033ebabb238e2d2b0bf6b5f355ff121863edb83cea25b3de3ea67e66e28cd9",
+  "leafOrmSha256": "b4f6311471b84c7afabedb3bb338d386c1c40a2d5ebbfa26fa5469415b4dea0f"
+}

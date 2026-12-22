@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Fever Tree",
+  "family": "compound/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.39,
+    "pairs": 4,
+    "pinnae": 11,
+    "terminal": false,
+    "rise": 0.107,
+    "blade": "Fever Tree"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      118.6,
+      139.97,
+      48.66,
+      87.46
+    ],
+    "minRgba": [
+      66,
+      86,
+      27,
+      0
+    ],
+    "maxRgba": [
+      206,
+      225,
+      85,
+      255
+    ],
+    "alphaCoverageGe050": 0.34298,
+    "samples": {
+      "topLeft": [
+        83,
+        106,
+        34,
+        0
+      ],
+      "center": [
+        105,
+        125,
+        43,
+        0
+      ],
+      "midRight": [
+        103,
+        124,
+        42,
+        0
+      ],
+      "bottomMid": [
+        161,
+        179,
+        66,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "5d38c4893b4012c08e0f353824e109142d6265d7aa02386067aeead65bd51919",
+  "leafNormalSha256": "8ec9fb46f5d0dbc9815c532e177a64763e127076c7dc8ab9861df7d45bdb8b09",
+  "leafOrmSha256": "e21f8e8d14e042b52a625b87cee8b70ec33fb882f6a9f2ac831953a85df6414c"
+}

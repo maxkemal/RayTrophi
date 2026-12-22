@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Apricot Tree",
+  "family": "apple/satin",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.376,
+    "form": "cordate",
+    "ribs": 9,
+    "teeth": 21,
+    "bend": 0,
+    "pointedHeart": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      109.66,
+      101.26,
+      35.37,
+      136.25
+    ],
+    "minRgba": [
+      46,
+      44,
+      14,
+      0
+    ],
+    "maxRgba": [
+      255,
+      185,
+      57,
+      255
+    ],
+    "alphaCoverageGe050": 0.53432,
+    "samples": {
+      "topLeft": [
+        54,
+        91,
+        36,
+        0
+      ],
+      "center": [
+        85,
+        55,
+        17,
+        0
+      ],
+      "midRight": [
+        85,
+        54,
+        17,
+        0
+      ],
+      "bottomMid": [
+        102,
+        65,
+        20,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "f2d8bd514b9481ac191c820ab6acdcf1ed46af7462b3b0da392f5d852525367b",
+  "leafNormalSha256": "23b49406d8d26185222bd774330866d0be8257605529560bce62f4d434b6e978",
+  "leafOrmSha256": "48286dd154670fc4b9ab3c605f4b1a70b7a2ebf8b6dfb3b879029ef74cb96f17"
+}

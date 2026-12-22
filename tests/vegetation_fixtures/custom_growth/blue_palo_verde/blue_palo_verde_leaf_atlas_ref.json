@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Blue Palo Verde",
+  "family": "flame/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.39,
+    "pairs": 3,
+    "pinnae": 4,
+    "terminal": false,
+    "rise": 0.104,
+    "blade": "Blue Palo Verde"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      155.28,
+      151.94,
+      36.92,
+      98.21
+    ],
+    "minRgba": [
+      60,
+      85,
+      18,
+      0
+    ],
+    "maxRgba": [
+      255,
+      243,
+      65,
+      255
+    ],
+    "alphaCoverageGe050": 0.38514,
+    "samples": {
+      "topLeft": [
+        71,
+        100,
+        45,
+        0
+      ],
+      "center": [
+        213,
+        177,
+        21,
+        0
+      ],
+      "midRight": [
+        217,
+        180,
+        22,
+        0
+      ],
+      "bottomMid": [
+        255,
+        212,
+        25,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "54c8bfa2cb90ef67da96af0cc87c7a3c47b7bce53aa5f39c14edf2b82a919e06",
+  "leafNormalSha256": "b1fbb923c7b0054688723f6049d1cad4c4aef21ac6bec9443c04b63f7a39f38f",
+  "leafOrmSha256": "d6f0cdfa17542c34446cdee7ad9793555d523f7875fc6ca3f6b2b14e3ba5e62b"
+}

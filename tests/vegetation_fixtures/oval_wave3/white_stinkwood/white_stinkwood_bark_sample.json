@@ -1,0 +1,159 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "White Stinkwood",
+  "family": "oval/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": null,
+  "inBroadleavesTable": false,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      152.02,
+      155.07,
+      149.2,
+      255
+    ],
+    "minRgba": [
+      45,
+      52,
+      22,
+      255
+    ],
+    "maxRgba": [
+      250,
+      240,
+      233,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        163,
+        170,
+        171,
+        255
+      ],
+      "center": [
+        152,
+        153,
+        149,
+        255
+      ],
+      "midRight": [
+        132,
+        132,
+        127,
+        255
+      ],
+      "bottomMid": [
+        156,
+        159,
+        158,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128.01,
+      253.62,
+      255
+    ],
+    "minRgba": [
+      19,
+      20,
+      172,
+      255
+    ],
+    "maxRgba": [
+      234,
+      235,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        140,
+        140,
+        254,
+        255
+      ],
+      "center": [
+        121,
+        130,
+        255,
+        255
+      ],
+      "midRight": [
+        124,
+        123,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        157,
+        252,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      248.21,
+      166.41,
+      0,
+      132.26
+    ],
+    "minRgba": [
+      107,
+      91,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      204
+    ],
+    "alphaCoverageGe050": 0.68724,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        133
+      ],
+      "center": [
+        254,
+        178,
+        0,
+        132
+      ],
+      "midRight": [
+        250,
+        165,
+        0,
+        126
+      ],
+      "bottomMid": [
+        248,
+        171,
+        0,
+        137
+      ]
+    }
+  },
+  "barkAlbedoSha256": "e43e203eabeaebe3e4e6068c3586d22c579420d01011065b5c3afb7d540dd7e4",
+  "barkNormalSha256": "28aba2f6398053cc644dc0677bdf2005ccb4b0eb3da314bf7a0328d9d6c4e5c6",
+  "barkOrmSha256": "e978691685f9a763429ce8ba276d784777e2db3ba36fc7e152fad03d13f6e5f1"
+}

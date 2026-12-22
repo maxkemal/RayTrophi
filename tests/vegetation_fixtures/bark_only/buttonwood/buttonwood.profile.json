@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Buttonwood",
+  "botanicalName": "Conocarpus erectus",
+  "slug": "buttonwood",
+  "family": "oval/shaggy",
+  "shape": "oval",
+  "barkType": "shaggy",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.69,
+    "widths": [
+      0.976,
+      1,
+      0.83,
+      0.629,
+      0.215
+    ],
+    "arch": 0.116,
+    "forkStart": null,
+    "forkLift": 0.631,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.241,
+    "form": "obovate",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0.086
+  },
+  "bark": {
+    "barkType": "shaggy",
+    "bark": "#7c6958",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.743,
+    "barkScale": 0.726,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.36,
+    "lichen": 0.257,
+    "weathering": 0.65,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 4.71,
+    "radius": 0.292,
+    "bend": 0.843,
+    "lean": 0.27,
+    "flare": 0.65,
+    "start": 0.221,
+    "spread": 0.687,
+    "lift": 0.382,
+    "twist": 0.837,
+    "branches": 14,
+    "forks": 7,
+    "density": 1.107,
+    "leafSize": 0.171,
+    "droop": 0.122,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:shaggy"
+  ],
+  "firstBlocker": "bark:shaggy",
+  "clusters": [
+    "bark_type:shaggy"
+  ],
+  "ready": false
+}

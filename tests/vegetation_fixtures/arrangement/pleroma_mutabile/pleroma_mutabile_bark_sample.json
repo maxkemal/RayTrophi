@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pleroma mutabile",
+  "family": "bloom/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      106.54,
+      96.3,
+      84.85,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      3,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      248,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        118,
+        105,
+        91,
+        255
+      ],
+      "center": [
+        138,
+        127,
+        115,
+        255
+      ],
+      "midRight": [
+        115,
+        105,
+        94,
+        255
+      ],
+      "bottomMid": [
+        119,
+        111,
+        102,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.14,
+      128.02,
+      236.57,
+      255
+    ],
+    "minRgba": [
+      5,
+      6,
+      153,
+      255
+    ],
+    "maxRgba": [
+      249,
+      248,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        187,
+        115,
+        239,
+        255
+      ],
+      "center": [
+        101,
+        100,
+        249,
+        255
+      ],
+      "midRight": [
+        135,
+        107,
+        253,
+        255
+      ],
+      "bottomMid": [
+        96,
+        108,
+        249,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      218.1,
+      222.31,
+      0,
+      104.88
+    ],
+    "minRgba": [
+      63,
+      158,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.29725,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        247,
+        225,
+        0,
+        125
+      ]
+    }
+  },
+  "barkAlbedoSha256": "428a07c1bbfb0e9681a447579b828bb3826a3509746afaeb5128952343e9cb18",
+  "barkNormalSha256": "373ee14c95cb3b2e2a29bd7ae4ab30af26a0c8e49fdf77880a2886747e21ea0a",
+  "barkOrmSha256": "1fcca0597bb8786e4fe95a033c05af120b0a59de12f1a3e3d68467c0cf1f55f6"
+}

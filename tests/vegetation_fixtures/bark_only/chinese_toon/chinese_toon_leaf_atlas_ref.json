@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chinese Toon",
+  "family": "compound/shaggy",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.284,
+    "pairs": 9,
+    "pinnae": 0,
+    "terminal": false,
+    "slender": 0.315,
+    "tooth": 0.076,
+    "stagger": 0.04
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      110.39,
+      111.16,
+      59.05,
+      70.99
+    ],
+    "minRgba": [
+      55,
+      80,
+      37,
+      0
+    ],
+    "maxRgba": [
+      208,
+      156,
+      95,
+      255
+    ],
+    "alphaCoverageGe050": 0.27841,
+    "samples": {
+      "topLeft": [
+        72,
+        96,
+        46,
+        0
+      ],
+      "center": [
+        97,
+        103,
+        54,
+        0
+      ],
+      "midRight": [
+        96,
+        102,
+        53,
+        0
+      ],
+      "bottomMid": [
+        161,
+        128,
+        76,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "3fa9488e9b141796ec5f66403998d3d2b3cb22287fbf63ce3cc84e4f4010d07e",
+  "leafNormalSha256": "2159b294663327a0bee8494a94c0b746d897588201ce1c08fc54f629248f26cb",
+  "leafOrmSha256": "d95baac9240066c5170bd8c4c10e0491ab8d22de53e68fdf96ddf60cee02e4df"
+}

@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Trident Maple",
+  "botanicalName": "Acer buergerianum",
+  "slug": "trident_maple",
+  "family": "maple/plate",
+  "shape": "maple",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.78,
+    "widths": [
+      0.9706666666666667,
+      1.0333333333333334,
+      0.95,
+      0.696,
+      0.31733333333333336
+    ],
+    "arch": 0.13,
+    "forkStart": null,
+    "forkLift": 1.1,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.493,
+    "lobes": 3,
+    "depth": 0.38,
+    "tooth": 0,
+    "palm": "trident",
+    "petiole": 0.21
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#927058",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 0.9447619047619048,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.26,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 12,
+    "radius": 0.34,
+    "bend": 0.47,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.26,
+    "spread": 0.47,
+    "lift": 0.64,
+    "twist": 0.5849,
+    "branches": 19,
+    "forks": 8,
+    "density": 1.39,
+    "leafSize": 0.17,
+    "droop": 0.21,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:maple",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:maple",
+  "clusters": [
+    "leaf_shape:maple",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

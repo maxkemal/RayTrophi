@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Avocado Tree",
+  "family": "citrus/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.25,
+    "form": "ellipse",
+    "ribs": 13,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      48.25,
+      73.77,
+      37.27,
+      145.34
+    ],
+    "minRgba": [
+      19,
+      25,
+      12,
+      0
+    ],
+    "maxRgba": [
+      89,
+      131,
+      66,
+      255
+    ],
+    "alphaCoverageGe050": 0.56995,
+    "samples": {
+      "topLeft": [
+        46,
+        80,
+        41,
+        0
+      ],
+      "center": [
+        24,
+        31,
+        16,
+        0
+      ],
+      "midRight": [
+        24,
+        30,
+        15,
+        0
+      ],
+      "bottomMid": [
+        28,
+        36,
+        18,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "cbec0ef87fb1954484117dd47b037fb2bbfea3f6e2a2d76b851a8a7a671903fd",
+  "leafNormalSha256": "da2f5bf14b78e3a04b95683321bf438818e99d986ae22c0977228425121abfed",
+  "leafOrmSha256": "665cac0321a609a99011148b5effd094f23b0db456166665d1819cebed5943f5"
+}

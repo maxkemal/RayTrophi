@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Swiss Stone Pine",
+  "family": "pine/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.39,
+    "pairs": 5,
+    "rise": 0.43,
+    "tuft": 5,
+    "pine": {
+      "needle": 0.072,
+      "length": 0.5170239999999999,
+      "weep": 0,
+      "scale": 2.416,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      28.97,
+      74.02,
+      57.71,
+      49.19
+    ],
+    "minRgba": [
+      13,
+      39,
+      31,
+      0
+    ],
+    "maxRgba": [
+      147,
+      181,
+      120,
+      255
+    ],
+    "alphaCoverageGe050": 0.19288,
+    "samples": {
+      "topLeft": [
+        23,
+        70,
+        56,
+        0
+      ],
+      "center": [
+        23,
+        70,
+        56,
+        0
+      ],
+      "midRight": [
+        23,
+        70,
+        56,
+        0
+      ],
+      "bottomMid": [
+        23,
+        70,
+        56,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "a82f12cf278ceb942bc232ca715c3e5c944e2f3c8b73bdcbbf2530e58ea207e6",
+  "leafNormalSha256": "51c258e14d6b6f6800cbbb42a937a19de4bb6ed0b6bf1a0001d0678efa139059",
+  "leafOrmSha256": "ae13f7fb0ace2b1f82bd03aa4c665995b0468fcadf7e01e4d8e580211547928e"
+}

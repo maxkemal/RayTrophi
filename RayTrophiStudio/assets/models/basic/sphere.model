@@ -1,0 +1,6 @@
+# title: Sphere
+# about: Ball
+# tags: ball, globe, kure, top
+model sphere m
+let d=1  #: Diameter | 0.001..1000
+body = sphere d=d move=0,d/2,0

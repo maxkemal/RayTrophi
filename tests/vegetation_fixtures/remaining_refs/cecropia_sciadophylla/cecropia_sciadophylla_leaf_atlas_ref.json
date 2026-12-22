@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cecropia sciadophylla",
+  "family": "palmate/ringed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.548,
+    "fingers": 10,
+    "fingerWidth": 0.765,
+    "petiolule": 0.13
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      98.61,
+      127.45,
+      73.86,
+      67.79
+    ],
+    "minRgba": [
+      50,
+      77,
+      37,
+      0
+    ],
+    "maxRgba": [
+      196,
+      222,
+      150,
+      255
+    ],
+    "alphaCoverageGe050": 0.26585,
+    "samples": {
+      "topLeft": [
+        65,
+        96,
+        48,
+        0
+      ],
+      "center": [
+        86,
+        114,
+        65,
+        0
+      ],
+      "midRight": [
+        85,
+        113,
+        64,
+        0
+      ],
+      "bottomMid": [
+        139,
+        165,
+        106,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "18c0586ec665728727a4c7ca07faee9b068c877ae77c63c0156ba255969c4eeb",
+  "leafNormalSha256": "b1fea4a7253ad2dd7841f4539282bdf9509a407120abd8330c4a7192357968fc",
+  "leafOrmSha256": "56d42000273a7af11390223d9e6cb62548bc552e8e5ccf4678527719ffcc15a2"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cape Chestnut",
+  "family": "bloom/fine",
+  "seed": 1,
+  "barkType": "fine",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      119.31,
+      121.81,
+      116.4,
+      255
+    ],
+    "minRgba": [
+      33,
+      31,
+      20,
+      255
+    ],
+    "maxRgba": [
+      226,
+      229,
+      221,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        121,
+        127,
+        126,
+        255
+      ],
+      "center": [
+        124,
+        124,
+        119,
+        255
+      ],
+      "midRight": [
+        105,
+        104,
+        99,
+        255
+      ],
+      "bottomMid": [
+        131,
+        134,
+        131,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128,
+      251.37,
+      255
+    ],
+    "minRgba": [
+      10,
+      14,
+      164,
+      255
+    ],
+    "maxRgba": [
+      243,
+      246,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        137,
+        130,
+        255,
+        255
+      ],
+      "center": [
+        119,
+        106,
+        253,
+        255
+      ],
+      "midRight": [
+        131,
+        123,
+        255,
+        255
+      ],
+      "bottomMid": [
+        115,
+        114,
+        254,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      242.93,
+      181.2,
+      0,
+      124.2
+    ],
+    "minRgba": [
+      90,
+      107,
+      0,
+      26
+    ],
+    "maxRgba": [
+      255,
+      248,
+      0,
+      199
+    ],
+    "alphaCoverageGe050": 0.3781,
+    "samples": {
+      "topLeft": [
+        244,
+        192,
+        0,
+        122
+      ],
+      "center": [
+        254,
+        190,
+        0,
+        133
+      ],
+      "midRight": [
+        251,
+        177,
+        0,
+        113
+      ],
+      "bottomMid": [
+        250,
+        183,
+        0,
+        131
+      ]
+    }
+  },
+  "barkAlbedoSha256": "bdff526173530b2a9daa2a0ab440229e93d2ecde52b28101f699fb3b93df9b4c",
+  "barkNormalSha256": "3c9e26af38edfd837efb193a6a5cb50d09c3004ea075bf1dc281f2b1703f6e83",
+  "barkOrmSha256": "7eb2d305d4e856d9e5c64fed95ad74dd123f15bee9f94a89d7eeaa453ed3e4e1"
+}

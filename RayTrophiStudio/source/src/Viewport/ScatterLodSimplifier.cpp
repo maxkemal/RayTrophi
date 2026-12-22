@@ -1,4 +1,5 @@
 #include "Viewport/ScatterLodSimplifier.h"
+#include "PlantTintWord.h"
 
 #include <algorithm>
 #include <array>
@@ -160,7 +161,7 @@ bool evaluateCollapse(const std::vector<Vertex>& verts,
         return false;
     }
     // Preserve material boundaries cleanly.
-    if (vu.matId != vv.matId) {
+    if (PlantVertexTint::material(vu.matId) != PlantVertexTint::material(vv.matId)) {
         return false;
     }
 
@@ -375,7 +376,7 @@ bool simplify(const ScatterLodBuilder::Input& in,
                     std::floor((static_cast<double>(in.positions[v * 3u + k]) - lo[k]) / cell + 0.5));
                 key = (key ^ static_cast<std::uint64_t>(q)) * 1099511628211ull;
             }
-            key = (key ^ static_cast<std::uint64_t>(matId)) * 1099511628211ull;
+            key = (key ^ PlantVertexTint::material(matId)) * 1099511628211ull;
 
             if (regionError) {
                 key = v;
@@ -550,6 +551,7 @@ bool simplify(const ScatterLodBuilder::Input& in,
             tLerp = (std::max)(0.0, (std::min)(1.0, tLerp));
         }
 
+        vu.matId = PlantVertexTint::interpolate(vu.matId, vv.matId, tLerp);
         vu.pos[0] = top.target[0];
         vu.pos[1] = top.target[1];
         vu.pos[2] = top.target[2];

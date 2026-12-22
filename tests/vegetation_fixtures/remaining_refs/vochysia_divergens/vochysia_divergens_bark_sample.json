@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Vochysia divergens",
+  "family": "brush/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      98.21,
+      83.25,
+      65.1,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      253,
+      225,
+      187,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        108,
+        89,
+        68,
+        255
+      ],
+      "center": [
+        127,
+        108,
+        87,
+        255
+      ],
+      "midRight": [
+        105,
+        89,
+        71,
+        255
+      ],
+      "bottomMid": [
+        109,
+        95,
+        77,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.24,
+      128.02,
+      227.27,
+      255
+    ],
+    "minRgba": [
+      3,
+      4,
+      145,
+      255
+    ],
+    "maxRgba": [
+      252,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        204,
+        111,
+        228,
+        255
+      ],
+      "center": [
+        91,
+        89,
+        243,
+        255
+      ],
+      "midRight": [
+        138,
+        99,
+        251,
+        255
+      ],
+      "bottomMid": [
+        84,
+        100,
+        244,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      213.56,
+      221.92,
+      0,
+      105.25
+    ],
+    "minRgba": [
+      54,
+      151,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.30069,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        247,
+        225,
+        0,
+        125
+      ]
+    }
+  },
+  "barkAlbedoSha256": "2704b745d7dece6a639a7e96765b673b65a8d49ce02c0a8df6b6762619cdcf31",
+  "barkNormalSha256": "e3679f865b8361d506e0fa52aa8797d6bf6d73a6e6e433d4e425d96f4fd446e6",
+  "barkOrmSha256": "5cf6215b39fdb6d7c8ed9780ca53413718aa85bf92754f42a3ce2ca78aae5a45"
+}

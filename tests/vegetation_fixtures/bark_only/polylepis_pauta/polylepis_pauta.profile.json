@@ -1,0 +1,89 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Polylepis pauta",
+  "botanicalName": "Polylepis pauta",
+  "slug": "polylepis_pauta",
+  "family": "compound/scroll",
+  "shape": "compound",
+  "barkType": "scroll",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.745,
+    "widths": [
+      0.784,
+      1,
+      0.895,
+      0.754,
+      0.33
+    ],
+    "arch": 0.061,
+    "forkStart": null,
+    "forkLift": 0.769,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.339,
+    "pairs": 5,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.341,
+    "tooth": 0.088
+  },
+  "bark": {
+    "barkType": "scroll",
+    "bark": "#773d2a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.852,
+    "barkScale": 0.854,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.23,
+    "lichen": 0.29,
+    "weathering": 0.41,
+    "roughness": 0.76
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 8.46,
+    "radius": 0.319,
+    "bend": 0.721,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.275,
+    "spread": 0.528,
+    "lift": 0.566,
+    "twist": 0.69,
+    "branches": 15,
+    "forks": 8,
+    "density": 1.247,
+    "leafSize": 0.201,
+    "droop": 0.398,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:scroll"
+  ],
+  "firstBlocker": "bark:scroll",
+  "clusters": [
+    "bark_type:scroll"
+  ],
+  "ready": false
+}

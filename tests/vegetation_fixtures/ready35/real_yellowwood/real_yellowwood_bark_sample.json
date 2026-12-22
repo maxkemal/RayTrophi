@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Real Yellowwood",
+  "family": "lance/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      95,
+      72.28,
+      57.31,
+      255
+    ],
+    "minRgba": [
+      4,
+      2,
+      2,
+      255
+    ],
+    "maxRgba": [
+      233,
+      219,
+      179,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        103,
+        77,
+        63,
+        255
+      ],
+      "center": [
+        121,
+        88,
+        71,
+        255
+      ],
+      "midRight": [
+        61,
+        42,
+        31,
+        255
+      ],
+      "bottomMid": [
+        109,
+        81,
+        66,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.26,
+      128.04,
+      217.16,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      139,
+      255
+    ],
+    "maxRgba": [
+      254,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        236,
+        138,
+        195,
+        255
+      ],
+      "center": [
+        82,
+        77,
+        235,
+        255
+      ],
+      "midRight": [
+        9,
+        154,
+        164,
+        255
+      ],
+      "bottomMid": [
+        155,
+        96,
+        248,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      212.58,
+      225.4,
+      0,
+      114.41
+    ],
+    "minRgba": [
+      50,
+      149,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.40404,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        184,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "1378ea861d35c862b3423d8c3a2526d6f1a75cd341643a61ba67b63edf61eb50",
+  "barkNormalSha256": "5fa277baa98b2eaf2ef1fbca159ad5b315e8fa6a13c2b745530d59aa777aa593",
+  "barkOrmSha256": "ae107515ba71acc1aa9031235d80d259b2c0fa8f8337f8fcb856fc007edd0657"
+}

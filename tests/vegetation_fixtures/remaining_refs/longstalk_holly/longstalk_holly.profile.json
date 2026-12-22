@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Longstalk Holly",
+  "botanicalName": "Ilex pedunculosa",
+  "slug": "longstalk_holly",
+  "family": "bloom/smooth",
+  "shape": "bloom",
+  "barkType": "smooth",
+  "margin": "wavy",
+  "organ": "native",
+  "arrangement": "alternate",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.961,
+    "widths": [
+      1,
+      0.94,
+      0.78,
+      0.532,
+      0.132
+    ],
+    "arch": 0.069,
+    "forkStart": null,
+    "forkLift": 0.74,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0.318,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.246,
+    "form": "ellipse",
+    "ribs": 8,
+    "teeth": 4,
+    "bend": 0.028,
+    "petiole": 0.122,
+    "acuminate": 0.212,
+    "axillary": "longstalk"
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#796e61",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.41,
+    "barkScale": 0.93,
+    "grooveScale": 1,
+    "grooveDepth": 0.36,
+    "scars": 0.24,
+    "lichen": 0.143,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 6.38,
+    "radius": 0.127,
+    "bend": 0.123,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.088,
+    "spread": 0.273,
+    "lift": 0.32,
+    "twist": 0.356,
+    "branches": 25,
+    "forks": 8,
+    "density": 1.62,
+    "leafSize": 0.159,
+    "droop": 0.184,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom"
+  ],
+  "ready": false
+}

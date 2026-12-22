@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Queensland Kauri",
+  "family": "oval/mottled",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.189,
+    "form": "oblong",
+    "ribs": 19,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      75.67,
+      107.79,
+      60.47,
+      154.61
+    ],
+    "minRgba": [
+      32,
+      60,
+      37,
+      0
+    ],
+    "maxRgba": [
+      176,
+      212,
+      111,
+      255
+    ],
+    "alphaCoverageGe050": 0.60633,
+    "samples": {
+      "topLeft": [
+        46,
+        79,
+        47,
+        0
+      ],
+      "center": [
+        66,
+        97,
+        55,
+        0
+      ],
+      "midRight": [
+        90,
+        123,
+        68,
+        0
+      ],
+      "bottomMid": [
+        120,
+        151,
+        80,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "098e3b4d5eff2d72b921edbbce7855a8c1fc3130b80cb51b37b12e3999ce269f",
+  "leafNormalSha256": "c0e529896d99cef902e5317cb5dca338c72d372549f86d1a5f54d0b61b446052",
+  "leafOrmSha256": "1cd08385804702744ca5278caf0e55cdf6fdb4ede3626bd526934c7cf5acb316"
+}

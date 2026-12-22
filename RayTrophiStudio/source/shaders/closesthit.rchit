@@ -1993,6 +1993,13 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
     if (receivesWeather) {
         applyWeatherSurface(hitPos, tangentNormal, weatherSupportNormal, albedo, roughness, metallic);
     }
+    if (transmission < 0.5) {
+        // W4a-3: sand the swash ran over stays dark and dries (raster: same call
+        // in material_preview_frag.frag).
+        float wetFootprint = gl_HitTEXT / float(gl_LaunchSizeEXT.y);
+        waterV4ApplyShoreWetness(hitPos, wetFootprint, weatherMacroNormal, tangentNormal,
+                                 albedo, roughness);
+    }
     roughness = clamp(roughness, 0.0, 1.0);
     metallic = clamp(metallic, 0.0, 1.0);
 

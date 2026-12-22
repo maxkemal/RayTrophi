@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mexican Weeping Pine",
+  "family": "pine/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.31,
+    "pairs": 7,
+    "rise": 0.61,
+    "tuft": 3,
+    "pine": {
+      "needle": 0.19,
+      "length": 0.6946000000000001,
+      "weep": 0.6,
+      "scale": 3.0200000000000005,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      39.37,
+      86.24,
+      53.79,
+      75.87
+    ],
+    "minRgba": [
+      17,
+      41,
+      27,
+      0
+    ],
+    "maxRgba": [
+      136,
+      175,
+      91,
+      255
+    ],
+    "alphaCoverageGe050": 0.29755,
+    "samples": {
+      "topLeft": [
+        33,
+        82,
+        53,
+        0
+      ],
+      "center": [
+        33,
+        82,
+        53,
+        0
+      ],
+      "midRight": [
+        33,
+        82,
+        53,
+        0
+      ],
+      "bottomMid": [
+        33,
+        82,
+        53,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "15ba44a181c6c2fa79c1186de70569c2ab3e2d0c4fd1c2f1b85c1f564af46c0d",
+  "leafNormalSha256": "61d2e0b35183c6c1de9b943aed4a04f431790d399f02caca6e1bf895f1c37acd",
+  "leafOrmSha256": "ed78d75296f5ea1c748d03895e21e977d25f8d376bc7e70e39565f657cd544b2"
+}

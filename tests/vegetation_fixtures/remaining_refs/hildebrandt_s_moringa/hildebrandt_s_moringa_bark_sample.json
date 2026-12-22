@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Hildebrandt’s Moringa",
+  "family": "compound/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      178.98,
+      172.69,
+      153.76,
+      255
+    ],
+    "minRgba": [
+      65,
+      58,
+      47,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      236,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        191,
+        189,
+        173,
+        255
+      ],
+      "center": [
+        178,
+        170,
+        151,
+        255
+      ],
+      "midRight": [
+        154,
+        146,
+        128,
+        255
+      ],
+      "bottomMid": [
+        182,
+        177,
+        159,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      254.45,
+      255
+    ],
+    "minRgba": [
+      21,
+      23,
+      176,
+      255
+    ],
+    "maxRgba": [
+      232,
+      232,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        139,
+        139,
+        254,
+        255
+      ],
+      "center": [
+        122,
+        130,
+        255,
+        255
+      ],
+      "midRight": [
+        124,
+        124,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        135,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      249.2,
+      168.79,
+      0,
+      130.09
+    ],
+    "minRgba": [
+      108,
+      114,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      204
+    ],
+    "alphaCoverageGe050": 0.65955,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        133
+      ],
+      "center": [
+        254,
+        178,
+        0,
+        132
+      ],
+      "midRight": [
+        250,
+        165,
+        0,
+        126
+      ],
+      "bottomMid": [
+        250,
+        171,
+        0,
+        137
+      ]
+    }
+  },
+  "barkAlbedoSha256": "06045fa14f6011a02a6b3e54845c7ec5389bdef6048c922c60024a43ea3ab341",
+  "barkNormalSha256": "7fe93213d6d5d7a941ed764acd38ea63004e1cdd860a5a4e5f094c2651c74e75",
+  "barkOrmSha256": "c4146d6c55c695cd2985704925e1d0fc925e374a930200765307bed71da475d3"
+}

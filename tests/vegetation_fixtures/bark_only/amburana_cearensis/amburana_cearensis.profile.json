@@ -1,0 +1,89 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Amburana cearensis",
+  "botanicalName": "Amburana cearensis",
+  "slug": "amburana_cearensis",
+  "family": "compound/mottled",
+  "shape": "compound",
+  "barkType": "mottled",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.916,
+    "widths": [
+      0.834,
+      1,
+      0.967,
+      0.722,
+      0.393
+    ],
+    "arch": 0.052,
+    "forkStart": null,
+    "forkLift": 0.793,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.301,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.309,
+    "stagger": 0.096
+  },
+  "bark": {
+    "barkType": "mottled",
+    "bark": "#ad6b49",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.958,
+    "barkScale": 1.239,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.074,
+    "weathering": 0.3,
+    "roughness": 0.66
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 13.89,
+    "radius": 0.292,
+    "bend": 0.143,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.498,
+    "spread": 0.371,
+    "lift": 0.494,
+    "twist": 0.461,
+    "branches": 17,
+    "forks": 6,
+    "density": 1.07,
+    "leafSize": 0.219,
+    "droop": 0.186,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:mottled"
+  ],
+  "firstBlocker": "bark:mottled",
+  "clusters": [
+    "bark_type:mottled"
+  ],
+  "ready": false
+}

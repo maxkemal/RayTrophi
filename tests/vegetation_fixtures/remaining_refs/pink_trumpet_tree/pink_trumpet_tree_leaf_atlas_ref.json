@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pink Trumpet Tree",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.532,
+    "fingers": 5,
+    "fingerWidth": 0.889,
+    "petiolule": 0.134,
+    "bloom": 0.724
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      144.42,
+      130.41,
+      118.25,
+      84.72
+    ],
+    "minRgba": [
+      50,
+      70,
+      35,
+      0
+    ],
+    "maxRgba": [
+      255,
+      225,
+      250,
+      255
+    ],
+    "alphaCoverageGe050": 0.33225,
+    "samples": {
+      "topLeft": [
+        60,
+        84,
+        42,
+        0
+      ],
+      "center": [
+        205,
+        153,
+        174,
+        0
+      ],
+      "midRight": [
+        209,
+        156,
+        178,
+        0
+      ],
+      "bottomMid": [
+        248,
+        196,
+        218,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ad698a45f09ffc5f9862b680c3da4d9e84b31f0c0b7fd6ea27a6fe26fa44ec76",
+  "leafNormalSha256": "e1a2202353e56f869fff15fcd06889b4e4c7e0fc2075b0d490a948bf333079d6",
+  "leafOrmSha256": "070ed073fe9e2d4cddfa1196a5709b34f8a4c339996ca4227a40ed9f327a82f4"
+}

@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tree Wisteria",
+  "botanicalName": "Bolusanthus speciosus",
+  "slug": "tree_wisteria",
+  "family": "raceme/furrowed",
+  "shape": "raceme",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.717,
+    "widths": [
+      0.79,
+      1,
+      0.938,
+      0.81,
+      0.327
+    ],
+    "arch": 0.123,
+    "forkStart": null,
+    "forkLift": 0.967,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.35,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": true,
+    "compound": true,
+    "slender": 0.312,
+    "stagger": 0.08
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#645346",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.782,
+    "barkScale": 0.726,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.302,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9.32,
+    "radius": 0.287,
+    "bend": 0.453,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.154,
+    "spread": 0.511,
+    "lift": 0.728,
+    "twist": 0.583,
+    "branches": 14,
+    "forks": 7,
+    "density": 1.06,
+    "leafSize": 0.313,
+    "droop": 0.414,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:raceme"
+  ],
+  "firstBlocker": "shape:raceme",
+  "clusters": [
+    "leaf_shape:raceme"
+  ],
+  "ready": false
+}

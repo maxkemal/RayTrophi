@@ -5,6 +5,8 @@
 
 #include "Vegetation/PttBark.h"
 #include "TreeProfiles.h"
+#include "PttCompound.h"
+#include "PttSpruce.h"
 #include "Vegetation/PttColor.h"
 #include "Vegetation/PttFoliage.h"
 #include "Vegetation/PttNoise.h"
@@ -46,6 +48,16 @@ struct Canvas {
 void paintBark(const Recipe& p, const NoiseSource& source, Canvas& canvas) {
     const std::array<double, 3> tint = srgbTint(p.bark);
     const BarkField field(source, p);
+    const bool paper = p.barkType == "paper";
+    const bool river = paper && p.species == "River Birch";
+    const bool genericPaper = paper && !field.nativePaper();
+    const bool fineGrain = p.barkType == "fine";
+    const bool mottled = p.barkType == "mottled";
+    const bool cherry = p.barkType == "satin" && p.species == "Tibetan Cherry";
+    const bool thin = p.barkType == "smooth" || p.barkType == "satin" ||
+                      p.barkType == "lenticel";
+    const double fineSkin = thin || field.nativePaper() ? 0.24 : 1.0;
+    const double wearMask = thin ? 0.25 : paper ? 0.45 : fineGrain ? 0.6 : 1.0;
     const bool bleachedPlates = treeProfile(p.species).aleppoPlates && p.barkType == "plate";
     const auto noise = [&source](double u, double v, int w, int h) { return source.noise(u, v, w, h); };
     const int n = canvas.n;
@@ -66,13 +78,54 @@ void paintBark(const Recipe& p, const NoiseSource& source, Canvas& canvas) {
             const double mottling = noise(u, v, 7, 10) - 0.5;
 
             const double fissure = smooth((s.groove - 0.36) * 2.4);
-            const double fibres = 0.21 * fibre + 0.16 * thread + 0.1 * streak;
+            const double fibres = (0.21 * fibre + 0.16 * thread + 0.1 * streak) * fineSkin;
             double h = 0.46 + s.relief - s.scar + fibres + 0.07 * pore - 0.12 * fissure;
-            double cavity = sat(0.51 * s.groove + 0.39 * fissure + 0.1 * flake);
+            double cavity = sat(0.51 * s.groove + 0.39 * fissure + 0.1 * fineSkin * flake);
             double exposed = sat(0.48 * s.groove + 0.72 * s.fleck + 0.11 * s.grain);
             double ash = sat(0.21 + 0.29 * s.grain + 0.27 * s.drift - 0.51 * cavity) * 0.74;
             double value = 0.94 + s.stain + 0.16 * s.grain + 0.11 * s.drift + fibres + 0.11 * flake + 0.12 * s.chip +
                            0.32 * s.relief;
+            if (mottled) {
+                const double patch = 0.61 * noise(x, y, 7, 5) + 0.29 * s.grain +
+                                     0.097 * s.chip + 0.037 * s.grit + 0.02 * pore;
+                const double layer = patch * 8;
+                const double rim = 1 - smooth(fabs(layer - std::floor(layer + 0.5)) * 7);
+                h = 0.41 + 0.062 * std::floor(layer) - 0.105 * rim + 0.062 * fibre;
+                exposed = 0.81 * smooth(1.5 - layer * 0.52);
+                ash = 0.49 * smooth(layer - 1.8);
+                value = 0.61 + 0.15 * std::floor(layer) + 0.11 * rim +
+                        0.1 * s.drift + 0.12 * flake;
+                cavity = 0.21 * rim;
+            } else if (fineGrain) {
+                const double line = (1 - smooth(fabs(fibre + 0.05 * thread) * 14)) *
+                                    smooth(2 * s.chip + 0.57);
+                const double scar = smooth((noise(x, y, 14, 92) + 0.12 * s.grit - 0.77) * 7);
+                h = 0.44 + 0.16 * s.grain + 0.19 * streak + 0.09 * fibre +
+                    0.09 * thread - 0.17 * line - 0.14 * scar;
+                cavity = 0.34 * line + 0.23 * scar;
+                ash = 0.31 + 0.43 * s.drift;
+                value = 0.97 + 0.36 * s.drift + 0.2 * s.chip + 0.19 * s.grain +
+                        0.18 * streak + 0.12 * flake;
+                exposed = 0;
+            } else if (genericPaper) {
+                const double yy = v + 0.022 * s.drift + 0.008 * s.grain + 0.002 * s.grit;
+                const double slit = smooth((noise(u + 0.01 * s.chip, yy, 22, 173)
+                    + 0.1 * dust + 0.16 * flake - 0.735) * 7);
+                const double peel = noise(x, yy, 9, 18) + 0.31 * s.chip + 0.21 * s.grit + 0.14 * pore;
+                const double scar = smooth((peel - 0.71) * 11);
+                const double crease = noise(u, yy + 0.002 * pore, 7, 89);
+                const double strip = smooth((crease + s.chip * 0.24 - 0.72) * 12);
+                const double curl = (1 - smooth(fabs(crease - 0.77) * 19))
+                    * smooth(0.47 + s.grain + s.chip);
+                const double lip = 1 - smooth(fabs(peel - 0.69) * 22);
+                h = 0.48 + 0.14 * s.grain - 0.31 * slit - 0.4 * scar + 0.19 * lip
+                    + 0.055 * fibre + 0.17 * curl - 0.11 * strip;
+                cavity = sat(0.88 * scar + 0.63 * slit + 0.24 * strip);
+                exposed = 0.52 * scar + 0.24 * slit + 0.18 * strip;
+                ash = 0;
+                value = 1.01 + 0.26 * s.drift + 0.13 * s.chip + 0.17 * lip
+                    - 0.19 * scar + 0.19 * curl;
+            }
             h += s.scar;
 
             // Short chips follow the grain. Pores break through the dried outer scales.
@@ -86,10 +139,10 @@ void paintBark(const Recipe& p, const NoiseSource& source, Canvas& canvas) {
             const double scuff = smooth((flake + 0.6 * pore + 0.62 * s.grit + fine * 0.62 - 0.31) * 10.0) * worn;
             const double splinters =
                 0.36 * hair + 0.28 * fleck + 0.18 * dust - 0.27 * crack - 0.39 * pit + 0.28 * scuff;
-            const double weathered = (0.48 + 0.54 * worn) * (1.0 - 0.55 * cavity);
+            const double weathered = wearMask * (0.48 + 0.54 * worn) * (1.0 - 0.55 * cavity);
             h += (0.26 * splinters + 0.11 * scuff) * weathered + 0.09 * s.rings;
             value += (splinters + 0.13 * scuff) * weathered + 0.13 * s.rings + 0.17 * s.collar - 0.21 * s.core;
-            cavity = sat(cavity + 0.42 * s.wound + 0.34 * s.core + 0.18 * pit);
+            cavity = sat(cavity + 0.42 * s.wound + 0.34 * s.core + 0.18 * pit * wearMask);
             exposed = sat(exposed + 0.24 * scuff + 0.46 * s.core + 0.19 * s.collar);
 
             // The current recipe supports mature bark only (juvenile = 0).
@@ -119,7 +172,14 @@ void paintBark(const Recipe& p, const NoiseSource& source, Canvas& canvas) {
             const double warmth = 0.19 * exposed - 0.115 * ash - 0.21 * faded;
             uint8_t* albedo = canvas.albedo + i * 4u;
             for (int c = 0; c < 3; ++c) {
-                const double base = tint[static_cast<size_t>(c)] * (1.0 + (1.0 - c) * warmth);
+                double base = tint[static_cast<size_t>(c)] * (1.0 + (1.0 - c) * warmth);
+                if (cherry) {
+                    base *= c == 0 ? 1.0 : c == 1 ? 0.92 + 0.75 * s.fleck
+                                                   : 0.89 + 0.93 * s.fleck;
+                } else if (river) {
+                    base *= c == 0 ? 0.95 - 0.09 * s.fleck
+                        : c == 1 ? 1.18 - 0.38 * s.fleck : 1.43 - 0.61 * s.fleck;
+                }
                 const double lichen = (c == 0 ? 0.28 : c == 1 ? 0.34 : 0.18) + 0.43 * chalk;
                 const double crust = (c == 2 ? 0.625 : 0.71) + 0.13 * fine;
                 const double colour = tone * base * (1.0 - 0.89 * colony) + 0.89 * colony * (lichen + texture);
@@ -221,7 +281,12 @@ struct PineTile {
 
     void grow(const Recipe& p, int tile) {
         const auto profile = leafProfile(p);
-        auto pine = treeProfile(p.species).pine;
+        const auto& tree = treeProfile(p.species);
+        if (tree.spruce) {
+            growSpruceTile(*this, p, profile, *tree.spruce, tile);
+            return;
+        }
+        auto pine = tree.pine;
         pine.pairs = int(p.leafPairs.value_or(pine.pairs));
         pine.tuft = int(p.needleBundle.value_or(pine.tuft));
         pine.rise = p.needleRise.value_or(pine.rise);
@@ -434,8 +499,48 @@ void paintPine(const Recipe& p, Canvas& canvas) {
     }
 }
 
-double willowOutline(const Recipe& p, const LeafProfile& leaf, double f, double side,
-                     int variant, double speck) {
+// Woodland blade profiles from ProcThreeTree maps.js. Keep the vein coordinate
+// coupled to the margin so deep sinuses meet the rib instead of cutting it off.
+double woodlandOak(const BroadleafProfile& blade, const LeafProfile& leaf, double f,
+                   double x, double side, int variant, double serration, double& lateral) {
+    const double arch = sin(kPi * f);
+    lateral = f - 0.147 * x + 0.017 * side;
+    if (blade.kind == BladeKind::DeepSinus) {
+        lateral = f - (blade.sweep + 0.185 * (f - 0.28)) * x -
+            (0.31 - 0.56 * f + 0.072 * side + 0.055 * sin(13 * f + variant + side)) / leaf.ribs;
+        const double phase = 2 * kPi * lateral * leaf.ribs;
+        const double sinus = 0.5 - 0.5 * cos(phase);
+        const double teeth = 0.184 * pow(0.5 + 0.5 * cos(4 * phase + side * 0.3), 4) * (1 - sinus);
+        const double edge = 0.88 - leaf.depth * pow(sinus, 1.28) * 0.87 + teeth;
+        double outline = edge * pow(arch, 0.53) * (0.89 + 0.24 * f);
+        if (f > 0.69) {
+            const double d = f - 0.939;
+            const double tip = (1 - f) * 3.9 + 0.125 * exp(-d * d * 3100);
+            outline = (std::min)(tip, (std::max)(outline, 0.33 * sin(kPi * (f - 0.69) / 0.31)));
+        }
+        return outline;
+    }
+    if (blade.kind == BladeKind::Pointed) {
+        const double wave = (f - 0.19 * x) * kPi * (leaf.lobes ? 2 * leaf.lobes : 8.6) +
+            0.43 * side + 0.2 * variant;
+        return (0.58 + leaf.depth * 0.5 * pow(0.5 + 0.5 * cos(wave), 1.7) +
+                0.084 * cos(3 * wave)) * pow(arch, 0.44);
+    }
+    const double lobes = leaf.lobes ? 2 * leaf.lobes : 9.4;
+    const double scallop = cos((f - 0.115 * x) * kPi * (lobes + variant * 0.59) +
+                               0.53 * side + 0.18 * sin(23 * f));
+    const double outline = (0.75 + leaf.depth * 0.5 * scallop - 0.037 * cos(2 * acos(scallop))) *
+        pow(arch, 0.49) * (0.72 + 0.53 * f) + serration * 0.3;
+    if (blade.kind == BladeKind::Waist) {
+        const double d = f - 0.49;
+        return outline * (0.82 + 0.27 * f - 0.54 * exp(-d * d * 155));
+    }
+    return outline;
+}
+
+double bladeOutline(const Recipe& p, const LeafProfile& leaf, double f, double side,
+                    int variant, double speck, const BroadleafProfile* blade,
+                    double x, double v, double& lateral) {
     const double arch = sin(kPi * f);
     double tooth = 0.0;
     if (leaf.teeth && p.margin == "native") {
@@ -443,7 +548,85 @@ double willowOutline(const Recipe& p, const LeafProfile& leaf, double f, double 
                 0.012 * std::cos(f * kPi * 4.0 * leaf.teeth + variant);
     }
     double outline = 0.91 * pow(arch, 0.64) * (1.27 - 0.69 * f);
-    outline = (std::min)(0.94 - leaf.bend * arch, outline + tooth + 0.004 * (speck - 0.5));
+    if (blade && blade->compound) {
+        const double serration = 0.016 * sin(163 * v + variant)
+            + 0.009 * sin(274 * v + side) + 0.014 * (speck - 0.5);
+        outline = 0.87 * pow(arch, 0.74) * (1.28 - 0.56 * f) + serration;
+    } else if (blade && p.shape == "oak") {
+        const double serration = 0.016 * sin(163 * v + variant) +
+            0.009 * sin(274 * v + side) + 0.014 * (speck - 0.5);
+        outline = woodlandOak(*blade, leaf, f, x, side, variant, serration, lateral);
+    } else {
+        if (blade && blade->kind == BladeKind::Chestnut) {
+            outline = pow(arch, 0.54) * (1 - 0.33 * f) +
+                0.09 * pow(0.5 + 0.5 * cos(f * leaf.teeth * kPi * 2), 6);
+        } else if (blade) {
+            switch (blade->kind) {
+            case BladeKind::Diamond:
+                outline = 0.92 * pow(arch, 0.71) * (1.47 - 0.99 * f);
+                break;
+            case BladeKind::OvalPointed:
+                outline = 0.91 * pow(arch, 0.64) * (1.27 - 0.69 * f);
+                break;
+            case BladeKind::Triangular:
+                outline = 0.93 * pow(arch, 0.245) * (1.36 - 1.24 * f);
+                break;
+            case BladeKind::Lance:
+                outline = 0.83 * pow(arch, 0.72) * (1.28 - 0.63 * f);
+                break;
+            case BladeKind::Strap:
+                outline = 0.8 * pow(arch, 0.24) * (1.16 - 0.43 * f);
+                break;
+            case BladeKind::Ovate:
+                outline = 0.91 * pow(arch, 0.64) * (1.29 - 0.61 * f);
+                break;
+            case BladeKind::Obovate:
+                outline = 0.87 * pow(arch, 0.48) * (0.59 + 0.75 * f);
+                break;
+            case BladeKind::Oblong:
+                outline = 0.87 * pow(arch, 0.45);
+                break;
+            case BladeKind::Elm: {
+                const double base = 0.054 * (1 + side * (variant % 2 ? 1 : -1));
+                const double t = sat((f - base) / (1 - base));
+                outline = t > 0 ? 0.91 * pow(sin(kPi * t), 0.56) * (1.27 - 0.61 * t) : -0.05;
+                break;
+            }
+            default:
+                outline = 0.9 * pow(arch, 0.64);
+                break;
+            }
+        }
+        outline = (std::min)(0.94 - leaf.bend * arch, outline + tooth + 0.004 * (speck - 0.5));
+        if (blade && blade->kind == BladeKind::SilverBirch) {
+            const double shoulder = 0.274 + 0.022 * side + 0.011 * variant;
+            const double rise = (std::min)(1.0, f / shoulder);
+            const double taper = (std::max)(0.0, (f - shoulder) / (1 - shoulder));
+            outline = 0.92 * pow(rise * (2 - rise), 0.66) * (1 - pow(taper, 1.55))
+                * (1 - 0.58 * taper * taper);
+            if (p.margin == "native") {
+                outline += edgeOffset("double", f * 10 + 0.16 * side + 0.07 * variant, 0.108) * arch;
+            }
+        } else if (blade && blade->kind == BladeKind::Lobed) {
+            const double phase = (f - 0.175 * x - 0.031 * side) * kPi * 2 * blade->lobes;
+            const double dip = pow(0.5 + 0.5 * cos(phase + 0.54 + 0.25 * sin(18 * f + variant)),
+                                   2.65);
+            outline = 0.91 * pow(arch, 0.51) * (1 - blade->depth * dip);
+        } else if (blade && blade->kind == BladeKind::RiverBirch) {
+            outline = 0.92 * pow((std::min)(f / 0.53, (1 - f) / 0.47), 0.75);
+        } else if (blade && blade->kind == BladeKind::Banksia) {
+            outline = 0.92 * pow(arch, 0.32) * (0.52 + 0.81 * f);
+        } else if (blade && blade->kind == BladeKind::PaperBirch) {
+            outline = 0.89 * pow(arch, 0.5) * (1.23 - 0.46 * f) * (1 - 0.32 * pow(f, 6));
+        } else if (blade && blade->kind == BladeKind::Beech) {
+            outline = 0.9 * pow(arch, 0.57) * (1.13 - 0.26 * f) * (1 - 0.4 * pow(f, 7));
+        } else if (blade && blade->kind == BladeKind::Fiddle) {
+            outline = pow(arch, 0.41) * (0.72 + 0.43 * f - 0.37 * exp(-(f - 0.44) * (f - 0.44) * 48));
+        }
+        if (blade && blade->acuminate > 0) {
+            outline *= 0.27 + 0.73 * smooth((1 - f) / blade->acuminate);
+        }
+    }
     if (p.margin != "native") {
         const double teeth = leaf.teeth ? leaf.teeth : 12.0;
         outline += edgeOffset(p.margin, f * teeth + 0.19 * side, p.toothDepth);
@@ -459,7 +642,33 @@ double willowOutline(const Recipe& p, const LeafProfile& leaf, double f, double 
 void paintLeaves(const Recipe& p, const NoiseSource& source, Canvas& canvas) {
     const std::array<double, 3> tint = srgbTint(p.leaf), tip = srgbTint(p.tips);
     const LeafProfile leaf = leafProfile(p);
-    const bool willow = treeProfile(p.species).form == GrowthForm::Weeping;
+    const auto& profile = treeProfile(p.species);
+    Recipe veins = p;
+    if (profile.blade && profile.blade->arcuate && p.venation == "native") {
+        veins.venation = "arcuate";
+    }
+    CompoundProfile leaflets{};
+    if (profile.blade && profile.blade->compound) {
+        leaflets = *profile.blade->compound;
+        leaflets.pairs = static_cast<int>(p.leafPairs.value_or(leaflets.pairs));
+        leaflets.pinnae = static_cast<int>(p.pinnae.value_or(leaflets.pinnae));
+        leaflets.rise = p.needleRise.value_or(leaflets.rise);
+        if (p.terminalLeaf != "native") {
+            leaflets.terminal = p.terminalLeaf == "present";
+        }
+        if (p.margin == "entire") {
+            leaflets.tooth = 0;
+        }
+        if (leaflets.pairs == 1) {
+            leaflets.first = leaflets.last = 0.334;
+        } else if (leaflets.last == 0) {
+            leaflets.last = leaflets.terminal ? 0.671 : 0.799;
+        }
+        if (leaflets.terminalWidth == 0) {
+            leaflets.terminalWidth = leaflets.pairs == 1 ? 0.309 : 0.176;
+        }
+    }
+    const bool englishOak = profile.form == GrowthForm::Spreading && !profile.blade;
     const double season = smoothstep(p.autumn, 0.0, 0.32), ribs = leaf.ribs;
     const int n = canvas.n;
     Random random(p.seed);
@@ -478,24 +687,60 @@ void paintLeaves(const Recipe& p, const NoiseSource& source, Canvas& canvas) {
                 2.0 * u - 1.0 +
                 sin(v * kPi) * (0.035 * sin(v * 4.0 + variant * 3.0) + leaf.bend * (variant % 2 ? 1.0 : -1.0));
             const double x = fabs(across), side = across > 0.0 ? 1.0 : across < 0.0 ? -1.0 : 0.0;
-            const double f = sat((v - leaf.petiole) / (0.999 - leaf.petiole));
-            const double outline = willow ? willowOutline(p, leaf, f, side, variant, speck)
-                                          : oakOutline(p, leaf, f, x, side, variant);
-            const bool stem = x < 0.022 && v >= 0.0 && v < 0.49;
+            const double f = leaf.petiole ? sat((v - leaf.petiole) / (0.999 - leaf.petiole))
+                                          : sat((v - 0.069) / 0.93);
+            double lateral = f - x * (0.22 + 0.075 * variant) - 0.086 * x * x + 0.012 * side;
+            const double outline = englishOak ? oakOutline(p, leaf, f, x, side, variant)
+                : bladeOutline(p, leaf, f, side, variant, speck, profile.blade, x, v, lateral);
+            const bool stem = x < (leaf.petiole ? 0.022 : 0.029) && v >= 0.0 && v < 0.49;
             bool solid = (f > 0.0 && f < 1.0 && x < outline) || stem;
-            if (!willow && !stem && f < 0.042 * exp(-x * 7.0)) solid = false;
+            if (englishOak) {
+                if (!stem && f < 0.042 * exp(-x * 7.0)) {
+                    solid = false;
+                }
+                lateral = f - 0.12 * x + (0.17 * side + 0.083 * variant +
+                    0.074 * sin(16.0 * f + variant)) / ribs;
+            }
             const double rib = exp(-x * 66.0);
-            const double lateral = willow
-                ? f - x * (0.22 + 0.075 * variant) - 0.086 * x * x + 0.012 * side
-                : f - 0.12 * x + (0.17 * side + 0.083 * variant + 0.074 * sin(16.0 * f + variant)) / ribs;
             const double dist = fabs(lateral * ribs - jsRound(lateral * ribs));
             const double network = fabs(sin(lateral * 142.0 - 31.0 * x + speck * 0.76 + 1.7 * mottling));
             double vein = rib + 0.73 * exp(-dist * 23.0) * (1.0 - 0.78 * x) + 0.23 * exp(-network * 9.0);
 
+            if (profile.blade && profile.blade->compound) {
+                const auto sample = sampleLeaflets(leaflets, x, v, side, variant);
+                solid = sample.solid;
+                vein = sample.vein;
+            } else if (profile.blade && profile.blade->kind == BladeKind::Cordate) {
+                const bool pointed = profile.blade->pointedHeart;
+                const double vertical = (f - 0.24) * (pointed ? 1.46 : 1.27);
+                const double a = std::atan2(across, vertical);
+                const double radius = std::hypot(across, vertical);
+                const double margin = profile.blade->petiole && p.margin != "native"
+                    ? edgeOffset(p.margin, a * leaf.teeth / kPi, p.toothDepth)
+                    : 0.024 * sin(a * leaf.teeth * 2);
+                const double rim = pointed
+                    ? 0.68 + 0.32 * std::cos(a) - 0.121 * std::cos(3 * a)
+                        + 0.214 * exp(-x * 5) + margin * (1 - exp(-x * 8))
+                    : 0.68 + 0.38 * std::cos(a) - 0.19 * std::cos(3 * a)
+                        + 0.077 * exp(-x * 16) + margin;
+                solid = stem || (f > 0.035 + 0.203 * exp(-x * 6) && f < 1 && radius < rim);
+                vein = rib + 0.68 * exp(-fabs(sin(5 * a)) * radius * 30) + 0.2 * exp(-network * 9);
+                if (p.apex > 0) {
+                    const double narrow = 1 - 0.7 * p.apex;
+                    const double lower = sat(f / narrow);
+                    const double width = 0.92 * pow(sin(kPi * lower), 0.49)
+                                       * (1.36 - 0.86 * lower) + 0.078 * f;
+                    const double tipWidth = 0.078 * (1 - f) / (1 - narrow);
+                    solid = stem || (f > 0.023 + 0.117 * exp(-x * 6) && x < (f < narrow ? width : tipWidth));
+                }
+            }
             if (!stem && f < p.basalNotch * exp(-x * 5.0)) solid = false;
             if (p.splitTip != 0.0 && f > 1.0 - p.splitTip * exp(-x * 5.0)) solid = false;
-            if (p.venation != "native") vein = veinPattern(p, across, f, outline, ribs, speck);
-            else if (p.veinWidth != 1.0) vein = pow((std::max)(0.0, vein), 1.0 / p.veinWidth);
+            if (veins.venation != "native") {
+                vein = veinPattern(veins, across, f, outline, ribs, speck);
+            } else if (p.veinWidth != 1.0) {
+                vein = pow((std::max)(0.0, vein), 1.0 / p.veinWidth);
+            }
             // A transparent texel at every edge keeps neighbouring tiles out of the alpha test.
             if (u < 2.0 / n || u > 1.0 - 2.0 / n || v <= 0.0 || v >= 1.0) solid = false;
 

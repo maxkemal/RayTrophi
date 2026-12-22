@@ -16,8 +16,10 @@
 #include "../Viewport/RayFusionScatterRevision.h"
 #include "../Viewport/ScatterLodSlices.h"
 #include "FoliageWindSystem.h"
+#include "Vegetation/PlantWind.h"
 #include "InstanceManager.h"
 #include "Viewport/FoliageWindBake.h"
+#include "Viewport/RayFusionShoreBinding.h"
 #include "globals.h"
 
 #include <algorithm>
@@ -81,8 +83,8 @@ std::vector<uint32_t> headerOnlyFrom(const std::vector<uint32_t>& owner) {
 void VulkanBackendAdapter::bakeFoliageWindSource(const InstanceGroup& group, size_t sourceIndex,
                                                  const std::vector<FoliageWindSourceMesh>& meshes) {
     if (!isWindFoliage(group) || meshes.empty()) return;
-    const bool assetOrigin = sourceIndex < group.sources.size() &&
-                             group.sources[sourceIndex].asset_origin;
+    const bool assetOrigin = group.id < -1 ||
+        (sourceIndex < group.sources.size() && group.sources[sourceIndex].asset_origin);
 
     // Only meshes with CPU positions take part; the key says which ones and
     // in what space, so an edited source transform re-bakes.
@@ -101,7 +103,9 @@ void VulkanBackendAdapter::bakeFoliageWindSource(const InstanceGroup& group, siz
 
     bool cached = true;
     if (assetOrigin) key += "|asset-origin";
-    auto& entry = m_foliageWindSkeletons[key];
+    // Applying another seed can change every pivot without changing vertex count.
+    std::shared_ptr<FoliageWindSkeletonEntry> fresh;
+    auto& entry = group.id < -1 ? fresh : m_foliageWindSkeletons[key];
     if (!entry) {
         cached = false;
         std::vector<FoliageWindBake::MeshIn> in;
@@ -176,6 +180,7 @@ void VulkanBackendAdapter::bakeFoliageWindSource(const InstanceGroup& group, siz
                 mi.indices = geoIt->second.indices.empty() ? nullptr : geoIt->second.indices.data();
                 mi.indexCount = geoIt->second.indices.size();
                 mi.toPlant = toPlant;
+                mi.assetOrigin = assetOrigin;
                 auto rec = FoliageWindBake::makeRecord(skel, toPlant, FoliageWindBake::encodeNearest(skel, mi));
                 if (!rec.empty()) {
                     rec[11] = fbits(skel.canopyFactor);
@@ -247,8 +252,12 @@ void VulkanBackendAdapter::buildFoliageWindTables(std::vector<RasterGpuCull::Mes
     for (const auto& [key, mesh] : m_rasterMeshes) {
         const uint32_t ci = mesh.cullMeshIndex;
         if (ci == UINT32_MAX || ci >= meshCount) continue;
-        if (!mesh.isScatterGroup || mesh.scatterLodExempt || mesh.scatterGroupId < 0) continue;
-        const InstanceGroup* group = im.getGroup(mesh.scatterGroupId);
+        const auto direct = mesh.scatterGroupId < -1
+            ? PlantWind::lookup(mesh.scatterGroupId) : nullptr;
+        if (!direct && (!mesh.isScatterGroup || mesh.scatterLodExempt || mesh.scatterGroupId < 0)) {
+            continue;
+        }
+        const InstanceGroup* group = direct ? direct.get() : im.getGroup(mesh.scatterGroupId);
         if (!group || !isWindFoliage(*group)) continue;
 
         auto gs = groupSlot.find(group->id);
@@ -303,15 +312,16 @@ void VulkanBackendAdapter::buildFoliageWindTables(std::vector<RasterGpuCull::Mes
                            M.m[2][0] * upL.x + M.m[2][1] * upL.y + M.m[2][2] * upL.z);
             const float Hw = upW.length() * Hl;
             if (!(Hw >= minHierHeight)) { ++m_foliageWindGrassInstances; continue; }
-            const uint64_t pkey = ri.scatterInstanceIndex != UINT32_MAX
-                ? ((uint64_t(uint32_t(ri.scatterGroupId)) << 32) | ri.scatterInstanceIndex)
+            const uint32_t instance = direct ? 0u : ri.scatterInstanceIndex;
+            const uint64_t pkey = instance != UINT32_MAX
+                ? ((uint64_t(uint32_t(group->id)) << 32) | instance)
                 : ((1ull << 63) | src);
             auto pIt = m_foliageWindPlantOf.find(pkey);
             uint32_t plant;
             if (pIt == m_foliageWindPlantOf.end()) {
                 plant = m_foliageWindPlantCount++;
                 m_foliageWindPlantOf.emplace(pkey, plant);
-                m_foliageWindPlantKeys.emplace_back(ri.scatterGroupId, ri.scatterInstanceIndex);
+                m_foliageWindPlantKeys.emplace_back(group->id, instance);
                 const float bx = M.m[0][0] * baseL.x + M.m[0][1] * baseL.y + M.m[0][2] * baseL.z + M.m[0][3];
                 const float bz = M.m[2][0] * baseL.x + M.m[2][1] * baseL.y + M.m[2][2] * baseL.z + M.m[2][3];
                 // Natural sway frequency falls with height (tall tree ~0.3 Hz,
@@ -366,7 +376,9 @@ void VulkanBackendAdapter::updateFoliageWindGroups() {
     auto& im = InstanceManager::getInstance();
     for (size_t i = 0; i < table.size(); ++i) {
         RasterGpuCull::WindGroupGPU& g = table[i];
-        const InstanceGroup* group = im.getGroup(m_foliageWindGroupIds[i]);
+        const int id = m_foliageWindGroupIds[i];
+        const auto direct = id < -1 ? PlantWind::lookup(id) : nullptr;
+        const InstanceGroup* group = direct ? direct.get() : (id < -1 ? nullptr : im.getGroup(id));
         if (!group || !isWindFoliage(*group)) { g.strength = 0.0f; g.speed = 0.0f; continue; }
         const auto& authored = group->wind_settings;
         const InstanceGroup::WindSettings eff = FoliageWindSystem::effectiveSettings(authored);
@@ -407,7 +419,12 @@ void VulkanBackendAdapter::ensureFoliageWindDescriptors(bool drained, bool newSe
         }
         st = sb = m_foliageWindDummy.buffer;
     }
-    if (!newSet && st == m_foliageWindBoundState && sb == m_foliageWindBoundStatic &&
+    // Binding 32 (W4a-3 wet sand, the water shore field) rides along: its view
+    // appears once per device, so this rewrites the set at most once more.
+    const VkDevice device = m_device->getDevice();
+    const bool shoreStale =
+        Backend::rayFusionShoreBindingStale(device, vp.materialPreviewDescSet, newSet);
+    if (!newSet && !shoreStale && st == m_foliageWindBoundState && sb == m_foliageWindBoundStatic &&
         vp.materialPreviewDescSet == m_foliageWindBoundSet) {
         return;
     }
@@ -423,7 +440,10 @@ void VulkanBackendAdapter::ensureFoliageWindDescriptors(bool drained, bool newSe
         w[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         w[i].pBufferInfo = &bi[i];
     }
-    vkUpdateDescriptorSets(m_device->getDevice(), 2, w, 0, nullptr);
+    vkUpdateDescriptorSets(device, 2, w, 0, nullptr);
+    if (shoreStale) {
+        Backend::writeRayFusionShoreBinding(device, vp.materialPreviewDescSet);
+    }
     m_foliageWindBoundState = st;
     m_foliageWindBoundStatic = sb;
     m_foliageWindBoundSet = vp.materialPreviewDescSet;

@@ -1,0 +1,20 @@
+# title: Picture Frame
+# about: Bevelled frame with a mount, a picture and glass; stands on its lower edge
+# tags: cerceve, tablo, painting, resim
+model picture_frame m
+let w=0.5  #: Width | 0.01..20
+let h=0.7  #: Height | w*0.3..w*3
+let s=min(w,h)
+let f=s*0.08  #: Frame width | s*0.02..s*0.2
+let mount=s*0.1  #: Mount width | s*0.02..s*0.2
+let t=f*0.7
+side = extrude 0,0 f,0 f,t*0.55 f*0.75,t*0.6 f*0.2,t 0,t*0.8 depth=h rot=90,0,0 at=f/2-w/2,h/2,0
+side_right = extrude 0,0 f,0 f,t*0.55 f*0.75,t*0.6 f*0.2,t 0,t*0.8 depth=h rot=90,0,180 at=w/2-f/2,h/2,0
+low = extrude 0,0 f,0 f,t*0.55 f*0.75,t*0.6 f*0.2,t 0,t*0.8 depth=w-f*1.6 rot=90,0,90 at=0,f/2,0
+high = extrude 0,0 f,0 f,t*0.55 f*0.75,t*0.6 f*0.2,t 0,t*0.8 depth=w-f*1.6 rot=90,0,-90 at=0,h-f/2,0
+back = box w-f,h-f,t*0.3 at=0,h/2,-t*0.3
+mount = box w-1.5*f,h-1.5*f,t*0.2 at=0,h/2,-t*0.1
+picture = box w-2*f-2*mount,h-2*f-2*mount,t*0.08 at=0,h/2,t*0.02
+mat picture color=.32,.45,.55 rough=.6
+mat mount color=.93,.92,.88 rough=.9
+mat * color=.35,.2,.08 rough=.35

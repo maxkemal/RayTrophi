@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Lemon Tree",
+  "family": "citrus/fine",
+  "seed": 1,
+  "barkType": "fine",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      111.22,
+      101.27,
+      80.93,
+      255
+    ],
+    "minRgba": [
+      31,
+      25,
+      17,
+      255
+    ],
+    "maxRgba": [
+      212,
+      222,
+      182,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        112,
+        103,
+        85,
+        255
+      ],
+      "center": [
+        114,
+        101,
+        80,
+        255
+      ],
+      "midRight": [
+        97,
+        85,
+        66,
+        255
+      ],
+      "bottomMid": [
+        121,
+        109,
+        88,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.04,
+      128.01,
+      248.51,
+      255
+    ],
+    "minRgba": [
+      6,
+      8,
+      155,
+      255
+    ],
+    "maxRgba": [
+      248,
+      250,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        140,
+        131,
+        254,
+        255
+      ],
+      "center": [
+        116,
+        98,
+        251,
+        255
+      ],
+      "midRight": [
+        132,
+        120,
+        255,
+        255
+      ],
+      "bottomMid": [
+        111,
+        110,
+        253,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      240.69,
+      180.77,
+      0,
+      124.57
+    ],
+    "minRgba": [
+      80,
+      107,
+      0,
+      26
+    ],
+    "maxRgba": [
+      255,
+      248,
+      0,
+      199
+    ],
+    "alphaCoverageGe050": 0.3869,
+    "samples": {
+      "topLeft": [
+        244,
+        192,
+        0,
+        122
+      ],
+      "center": [
+        254,
+        190,
+        0,
+        133
+      ],
+      "midRight": [
+        251,
+        177,
+        0,
+        113
+      ],
+      "bottomMid": [
+        250,
+        183,
+        0,
+        131
+      ]
+    }
+  },
+  "barkAlbedoSha256": "a3e2f312cc0ca421d16e81fb84a9d6e4ff34c4c74625f5c4face58099ec68f71",
+  "barkNormalSha256": "479a4bc58725891de520f91209af7fd9edd4cadc7fa6d3ffe6a656bfbb5e8912",
+  "barkOrmSha256": "f86feae8bc563ff2f6759ce2b8519fe15b6057d50558b9e17b12bd12c6f86140"
+}

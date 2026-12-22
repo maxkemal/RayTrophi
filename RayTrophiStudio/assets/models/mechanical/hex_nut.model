@@ -1,0 +1,14 @@
+# title: Hex Nut
+# about: Six-sided nut with chamfered corners and a plain bore
+# tags: bolt, somun
+model hex_nut mm
+let d=8  #: Bore diameter | 0.5..500
+let s=d*1.6  #: Width across flats | d*1.25..d*3
+let h=d*0.8  #: Height | d*0.1..d*5
+let r=s/2/cos(30)
+let c=min((r-s*0.47)*0.577,h*0.3)
+let e=min(d*0.06,h*0.2)
+body = cyl r=r id=d h=h sides=6 move=0,h/2,0
+- revolve s*0.47,-h/2 r*1.2,c*(r*1.2-s*0.47)/(r-s*0.47)-h/2 r*1.2,-h s*0.47,-h mirror=y
+- revolve 0,-h/2-e d/2+2*e,-h/2-e d/2-e*0.5,-h/2+e*1.5 0,-h/2+e*1.5 mirror=y
+mat * color=.6,.62,.65 rough=.35 metal=1

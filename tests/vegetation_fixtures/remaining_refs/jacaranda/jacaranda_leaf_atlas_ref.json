@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Jacaranda",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.42,
+    "pairs": 8,
+    "pinnae": 13,
+    "terminal": false,
+    "divided": true,
+    "bloom": 0.65
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      109.38,
+      119.95,
+      132.01,
+      90.18
+    ],
+    "minRgba": [
+      49,
+      89,
+      41,
+      0
+    ],
+    "maxRgba": [
+      209,
+      173,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.35363,
+    "samples": {
+      "topLeft": [
+        59,
+        107,
+        49,
+        0
+      ],
+      "center": [
+        138,
+        108,
+        193,
+        0
+      ],
+      "midRight": [
+        141,
+        110,
+        197,
+        0
+      ],
+      "bottomMid": [
+        181,
+        150,
+        236,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "30d09d7bfa9d80c5bbf92d1a7c712f76bbb12fe7054a09876d7ba45ce4feb6db",
+  "leafNormalSha256": "2f35b393d21b6f873d3fd164515877eb83073a4e9a83083a9603ba3934b31238",
+  "leafOrmSha256": "732a372dc96e37c957296ef2ddc18d095d78e638df5c86d20591191dac2e8597"
+}

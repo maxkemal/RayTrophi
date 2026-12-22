@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Black Tupelo",
+  "family": "oval/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.3,
+    "form": "obovate",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.135,
+    "blade": "Black Tupelo"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      188.75,
+      52.91,
+      34.31,
+      145.96
+    ],
+    "minRgba": [
+      131,
+      25,
+      22,
+      0
+    ],
+    "maxRgba": [
+      255,
+      122,
+      61,
+      255
+    ],
+    "alphaCoverageGe050": 0.5724,
+    "samples": {
+      "topLeft": [
+        156,
+        32,
+        27,
+        0
+      ],
+      "center": [
+        174,
+        47,
+        31,
+        0
+      ],
+      "midRight": [
+        219,
+        68,
+        41,
+        0
+      ],
+      "bottomMid": [
+        229,
+        81,
+        44,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "39744dfca0bbc4c75928c4c449fbd60748a4ccfed196f174781bd39c2b606afc",
+  "leafNormalSha256": "99d47a9fda00a51036b7916e7d6d9791ef634ca15b3e80399b160ef979e451e9",
+  "leafOrmSha256": "3ab6a7322be27ba8eca7b86fa323364dd80aeb3094a9c8563f807c622dec7eef"
+}

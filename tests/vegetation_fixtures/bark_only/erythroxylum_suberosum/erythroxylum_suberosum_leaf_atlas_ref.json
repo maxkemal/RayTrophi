@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Erythroxylum suberosum",
+  "family": "oval/cork",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.28,
+    "form": "obovate",
+    "ribs": 6,
+    "teeth": 0,
+    "bend": 0.038
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      102.24,
+      121.74,
+      65.08,
+      147.24
+    ],
+    "minRgba": [
+      59,
+      75,
+      39,
+      0
+    ],
+    "maxRgba": [
+      187,
+      213,
+      116,
+      255
+    ],
+    "alphaCoverageGe050": 0.57742,
+    "samples": {
+      "topLeft": [
+        73,
+        92,
+        48,
+        0
+      ],
+      "center": [
+        92,
+        111,
+        59,
+        0
+      ],
+      "midRight": [
+        124,
+        146,
+        79,
+        0
+      ],
+      "bottomMid": [
+        140,
+        161,
+        87,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "80f79be419e6c06461a7af772dd02e83216ccdabc8226671698d06b578afe128",
+  "leafNormalSha256": "a631d0a456a3c323d3b76936d7088fc9c12c866cfd3ae80ff1b16437e1d22613",
+  "leafOrmSha256": "fd21506d393e0493e67affa5790ac68462f3761b41c500fae0410d8851709dc0"
+}

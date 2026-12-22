@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Coconut Palm",
+  "family": "frond/ringed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.048,
+    "form": "strap",
+    "ribs": 11,
+    "teeth": 0,
+    "bend": 0.146,
+    "blade": "Coconut Palm",
+    "petiole": 0.027
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      95.52,
+      127.34,
+      53.09,
+      126.86
+    ],
+    "minRgba": [
+      48,
+      77,
+      29,
+      0
+    ],
+    "maxRgba": [
+      214,
+      243,
+      112,
+      255
+    ],
+    "alphaCoverageGe050": 0.49749,
+    "samples": {
+      "topLeft": [
+        64,
+        97,
+        38,
+        0
+      ],
+      "center": [
+        87,
+        118,
+        49,
+        0
+      ],
+      "midRight": [
+        106,
+        140,
+        59,
+        0
+      ],
+      "bottomMid": [
+        136,
+        164,
+        72,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "fdd4f2278b623309f17ced0545c9e8fb27fb9036f4e8004ebee76f31d6b685b3",
+  "leafNormalSha256": "d61e42bfc20454d4435c9e92451e3d532a9e010e52234038506e24464bc58834",
+  "leafOrmSha256": "c824898340d4a8ee9d9c6cf7031048c69f91afaf021221c333f3d0eb7f2e2542"
+}

@@ -1,4 +1,6 @@
 #include "Viewport/RayFusionViewportPasses.h"
+#include "Viewport/RayFusionShoreBinding.h"
+#include "Water/WaterVulkanRenderer.h"
 #include "Viewport/ViewportPipelineCache.h"
 #include "Backend/VulkanStartupDiagnostics.h"
 #include "Backend/VulkanBackend.h"
@@ -22,8 +24,21 @@ struct RayFusionFrameUniform {
     float curViewProj[16];
     float prevViewProj[16];
     float motionMeta[4];
+    // W4a-3 wet sand (material_preview_frag.frag): the water shore field.
+    float shoreRegion[4];  // originX, originZ, 1/sizeX, 1/sizeZ
+    float shoreWave[4];    // Hb, T, run-up R, water time / T
+    float shoreMeta[4];    // x = bound (binding 32 live), y = still water elevation
 };
-static_assert(sizeof(RayFusionFrameUniform) == 224);
+static_assert(sizeof(RayFusionFrameUniform) == 272);
+
+// What material preview binding 32 holds. One material preview set exists at
+// a time; a new set is rewritten through the newSet path.
+struct ShoreBindingState {
+    VkDevice device = VK_NULL_HANDLE;
+    VkDescriptorSet set = VK_NULL_HANDLE;
+    VkImageView view = VK_NULL_HANDLE;
+};
+ShoreBindingState g_shoreBinding;
 
 std::vector<uint32_t> loadViewportShaderWords(const std::string& path) {
     std::ifstream file(path, std::ios::binary | std::ios::ate);
@@ -43,6 +58,32 @@ std::vector<uint32_t> loadViewportShaderWords(const std::string& path) {
 }
 
 } // namespace
+
+bool rayFusionShoreBindingStale(VkDevice device, VkDescriptorSet set, bool newSet) {
+    if (newSet || set != g_shoreBinding.set) {
+        return true;
+    }
+    return Water::WaterVulkanRenderer::global().sceneShoreBinding(device).view != g_shoreBinding.view;
+}
+
+void writeRayFusionShoreBinding(VkDevice device, VkDescriptorSet set) {
+    const Water::SceneShoreBinding shore = Water::WaterVulkanRenderer::global().sceneShoreBinding(device);
+    g_shoreBinding.device = device;
+    g_shoreBinding.set = set;
+    g_shoreBinding.view = VK_NULL_HANDLE;
+    if (!device || !set || !shore.view || !shore.sampler) {
+        return;
+    }
+    const VkDescriptorImageInfo info{shore.sampler, shore.view, VK_IMAGE_LAYOUT_GENERAL};
+    VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+    write.dstSet = set;
+    write.dstBinding = kRayFusionShoreFieldBinding;
+    write.descriptorCount = 1;
+    write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    write.pImageInfo = &info;
+    vkUpdateDescriptorSets(device, 1, &write, 0, nullptr);
+    g_shoreBinding.view = shore.view;
+}
 
 bool VulkanBackendAdapter::ensureMaterialPreviewFrameUniform() {
     auto& viewport = m_interactiveViewport;
@@ -100,6 +141,19 @@ void recordRayFusionFrameUniform(
         std::memcpy(frame.prevViewProj, prevViewProjColMajor, sizeof(frame.prevViewProj));
     }
     frame.motionMeta[0] = hasPrevViewProj ? 1.0f : 0.0f;
+    // Wet sand reads binding 32 only while the set holds the live field view.
+    if (g_shoreBinding.view != VK_NULL_HANDLE) {
+        const Water::SceneShoreBinding shore =
+            Water::WaterVulkanRenderer::global().sceneShoreBinding(g_shoreBinding.device);
+        if (shore.active && shore.view == g_shoreBinding.view) {
+            for (int k = 0; k < 4; ++k) {
+                frame.shoreRegion[k] = shore.region[k];
+                frame.shoreWave[k] = shore.wave[k];
+            }
+            frame.shoreMeta[0] = 1.0f;
+            frame.shoreMeta[1] = shore.elevation;
+        }
+    }
 
     VkBufferMemoryBarrier barrier{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER};
     barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;

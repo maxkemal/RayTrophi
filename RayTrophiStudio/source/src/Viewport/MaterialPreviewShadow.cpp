@@ -25,6 +25,8 @@
 #include "AreaLight.h"
 #include "SpotLight.h"
 #include "globals.h"
+#include "Water/WaterVulkanRenderer.h"
+#include "Water/WaterWorld.h"
 
 #include <algorithm>
 #include <array>
@@ -829,6 +831,34 @@ void VulkanBackendAdapter::materialPreviewShadowAtlasState(
     shadowedLights = state ? state->shadowedLights : 0u;
 }
 
+bool VulkanBackendAdapter::waterSunCascades(uint32_t gpuLightIndex,
+                                            Water::WaterSkyLighting& out) const {
+    const auto state = m_materialPreviewShadows;
+    if (!state || !state->ready || !state->atlas.view || !state->sampler ||
+        gpuLightIndex >= kMaxLights ||
+        state->atlasLayout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+        out.sunShadowSource = "no_atlas";
+        return false;
+    }
+    const ShadowRecordGPU& record = state->cpuRecords[gpuLightIndex];
+    if (record.meta[0] == 0u || record.meta[1] != 1u || record.meta[2] == 0u) {
+        out.sunShadowSource = "no_cascades"; // casts none, or over the tile budget
+        return false;
+    }
+    out.sunShadowAtlas = state->atlas.view;
+    out.sunShadowSampler = state->sampler;
+    out.sunCascadeCount = (std::min)(record.meta[2], Water::WaterSkyLighting::kMaxSunCascades);
+    for (uint32_t k = 0; k < out.sunCascadeCount; ++k) {
+        std::memcpy(out.sunCascadeViewProj[k], record.viewProj[k], sizeof(out.sunCascadeViewProj[k]));
+        std::memcpy(out.sunCascadeRect[k], record.atlasRect[k], sizeof(out.sunCascadeRect[k]));
+    }
+    out.sunShadowBias = record.params[0];
+    out.sunShadowNormalOffset = record.params[1];
+    out.sunShadowTexel = record.params[2];
+    out.sunShadowSource = "atlas";
+    return true;
+}
+
 const RasterShadowFrameStats& VulkanBackendAdapter::materialPreviewShadowStats() const {
     static const RasterShadowFrameStats kEmptyStats{};
     return m_materialPreviewShadows ? m_materialPreviewShadows->lastFrameStats : kEmptyStats;
@@ -908,12 +938,20 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame(bool currentFrustum
     //   yordam, ayni kare. Iki yerde ayri yazilmis bir kural, bu dosyada zaten
     //   bir kez "bir isik iki kez golgelendi / hic golgelenmedi" olarak geri
     //   dondu.
+    //
+    // Water V4 (W2b) is one more atlas reader: its surface is not in the ray
+    // pass's prepass depth, so the screen mask holds the bed's shadow, not the
+    // surface's. With water in the scene the cascades stay.
+    bool waterReadsSunCascades = false;
+    for (const Water::WaterBody& body : Water::WaterWorld::global().bodies()) {
+        waterReadsSunCascades |= body.enabled && body.kind != Water::WaterBodyKind::Volume;
+    }
     RtShadowCoverage rayCoverage{};
     bool rayOwnsLight = false;
     {
         std::string reason;
         rayOwnsLight = m_rtShadowCoveredLastFrame && m_device &&
-                       m_device->m_volumeCount == 0u &&
+                       m_device->m_volumeCount == 0u && !waterReadsSunCascades &&
                        rtShadowCoveredLight(rayCoverage, reason);
     }
 

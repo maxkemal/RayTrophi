@@ -4,6 +4,373 @@
 Her VEG aşamasında bu listeyi gözden geçir. İlk karşılaştırma tabanı ProcThreeTree
 v2.20.0. Katkı hazırlarken güncel upstream sürümünü ve commit kimliğini ayrıca kaydet.
 
+## 22 Aralık · Kar ve bitki renk verisi
+
+Ortak malzeme geçişindeki location 12 vPlantTint, RayTrophi Vulkan arayüzü.
+TreeGen 2bb8c3a'nın mevsim renk hesabından bağımsız. Nesne ve arazi karı için
+nötr renk eklenip test_snow_patch.py ile arayüz denetlendi. Upstream'e
+taşınacak bir değişiklik yok.
+
+## 22 Aralık · Yüzey takibi, doğal çit, bordür ve kök rüzgârı
+
+Güncel upstream HEAD 2bb8c3a6348533b3d3d4b739ebeff6338530f264 (2.21.0).
+SamG-Coder'ın src/nature/garden.js içindeki landscaping üreticisi ve
+src/nature/brush.js içindeki işaretli rng() * 2 - 1 örneklemesi çitin iki
+yanını zaten kapsıyor. Tek taraflı üretim hatası doğrulanmadı.
+
+**Yerel test yaması hazır, gönderilmedi.** scripts/vegetation/treegen_contrib/
+parti55_hedge_geometry_coverage.patch, gerçek landscaping çağrısında kapalı
+çekirdekten bağımsız olarak dört dikey yüzdeki yaprak başlangıçlarını sayar.
+Mevcut test/nature.test.js genel sınır ve determinizm kontrolü yapıyor.
+Güncel SHA'nın yalıtılmış kopyasında yerel Three.js çözümleyicisiyle node --test,
+1/7/42 × balanced/closeup geçti. Math.sign(y) ifadeleri yalnız geçici kopyada
+1 yapıldığında seed 1 balanced sayımları [0,182,3,534] oldu ve test reddetti.
+Kullanıcı onayı gelmeden PR, yayın veya mesaj yok.
+
+TreeGen src/grow.js 2906–2927 rootSite kullandığında rootPin oluşturuyor.
+test/root-site.test.js ve test/root-lod.test.js aynı katkıyı zaten kapsıyor.
+Studio'nun yüzey kökü sınıflandırması yerel Vulkan rüzgâr kaydına özgü.
+check_surface_root_wind.mjs hem 3f0e5cf hem 2bb8c3a üzerinde üç tür × üç
+tohumda 126/126 kök ızgarasını yakaladı. 112 tanesi eski yaprak boyut
+eşiğinin altındaydı. Bu ölçüm kaynak ızgaraları içindir. Birleştirme, LOD
+ve shader hareketinin canlı kabulü ayrı yapılacak. Studio mesh sorgusu ve
+yerel karışık bordür paleti için upstream kusuru saptanmadı.
+
+## 22 Aralık · Kılavuz boyunca sarmaşık ve çit
+
+SamG-Coder / TreeGen Studio (MIT) güncel HEAD 2bb8c3a6348533b3d3d4b739ebeff6338530f264
+ile yerel 3f0e5cf ayrı incelendi. Güncel src/nature/catalog.js 248 ve 278
+Sculpted Box Hedge ve English Ivy kayıtlarını içeriyor. garden.js 355 ve 389
+budanmış çit üretimine, canopy.js sarmaşık kenarına zaten sahip. Tür veya yaprak
+şekli yeniliği iddia etmiyoruz. Studio sürümü kendi kılavuzunu, sahne sorgusunu ve
+yerel reçetesini kullanıyor. Birebir aktarım veya eşdeğerlik ölçümü yapılmadı.
+
+Taşınabilir aday kapalı çitte aynı kesiti paylaşma ve ek kapak üretmeme testi.
+Parti 52–54 güncel üreticide eşdeğer hat desteğini ve ölçülebilir bir dikiş hatasını
+gösterirse önce upstream JS üreticisinde dört köşeli kapalı yol testi hazırla.
+Bugün doğrulanmış bir upstream kusuru yok. Studio IPC testi yerel, dış yama
+hazırlanmadı ve iletişim kurulmadı.
+
+Parti 52–54 denetim eki. verify_path_refs.mjs geçti. build_path_refs.mjs
+126 ve 175 civarı sarılma ve çit uygunluğunu metin eşleşmesinden çıkarıyor.
+Bunlar davranış kanıtı sayılmadı. İkinci revizyon ve gerçek üretici izleri
+55–57 kapsamında istendi. Yedi olumlu yol Studio IPC testine bağlandı.
+
+## 22 Aralık · Bahçe seçkisi
+
+SamG-Coder ve ProcThreeTree katkıcılarının MIT lisanslı src/plants/catalog.js,
+meadow.js ve tussock.js verileri 3f0e5cf ve güncel uzak HEAD 2bb8c3a arasında
+değişmedi. Ortancanın küresel çiçekleri, biberiyenin dar yaprakları ve
+çimlerin başak biçimleri için referans alındı. RayTrophi'nin hacimli çiçek
+ve püskül örgüleri ile scatter sadeleştirmeleri kendi Part yapısına özgü.
+
+src/nature/catalog.js güncel sürümde de English Lavender adını kullanıyor.
+Yerel teslimde Lavender ile rules() varsayılan meşeyi seçmiş. 534 ile
+yeniden üretimde üç tohumda da 1.190 organ ve 41.300 üçgen çıktı.
+check_garden_delivery.mjs ad ve kimliği eşleştiriyor. Sabit sürümde dokuz
+ağaçta phenologyId tanımsız, rules() seasonDay alanını almıyor. Bu teslim
+mevsim doğrulaması sağlamıyor. Sorun ölçüm çağrısında. Upstream hata
+kanıtı bulunmadığından yama veya dış iletişim yapılmadı.
+
+## 22 Aralık · Özel kökler, Polylepis, leylak ve lavanta
+
+Uzak HEAD 2bb8c3a doğrulandı. SamG-Coder ve ProcThreeTree katkıcıları
+(MIT) src/surface-roots.js içinde Mountain Cabbage Tree'yi özel kökler
+arasında tutuyor. src/grow.js içindeki quadrijuga ve andean dalları
+Polylepis formunu tanımlıyor. 3f0e5cf ile karşılaştırmada güncel grow.js
+kesilmiş gövdelerde ek liderleri atlıyor. RayTrophi de kesimde bu yolu
+atlıyor. check_selection.mjs sabit sürümdeki 12 geometri ve reçeteyi,
+dokuz kökün kesitlerini ve Polylepis yan gövdelerini kontrol etti.
+
+src/plants/bushes.js içindeki Syringa vulgaris yaprak ve panicle tanımı,
+src/nature/garden.js içindeki English Lavender yaprakları ve çiçek dizilimi
+referans alındı. İki dosya ve surface-roots.js sabit sürümle aynı. Yerel
+geometri, renk atlası ve seyreltilmiş scatter modeli RayTrophi'ye özgü.
+Upstream bu özellikleri zaten sunuyor. Kanıtlanan farklar yerel uyarlamada,
+dolayısıyla upstream yaması veya dış iletişim yok.
+
+## 22 Aralık · Canlı katalog, kabuk şeritleri ve seçki
+
+Uzak HEAD 2bb8c3a yeniden kontrol edildi. SamG-Coder ve katkıcılarının
+MIT lisanslı src/peeling.js dosyası 3f0e5cf ile aynı. src/designer.js
+peeling kümesi ve şerit boyutları yerel uyarlamaya temel oldu. Canlı
+--peeling testi paper dışındaki üç ailede eksik davranışı gösterdi.
+26 türün 78 sayım farkını açıklıyor. Seçki tercihi ve yaklaşık çalı/çiçek
+modelleri RayTrophi kapsamı. Upstream hata kanıtı, yama veya dış temas yok.
+
+## 22 Aralık · Parti 46–48 ve altı Avustralya ağacı
+
+Uzak HEAD 2bb8c3a olarak doğrulandı. SamG-Coder ve katkıcılarının MIT
+lisanslı src/plants/australian-trees.js ve src/leaf-design.js dosyaları
+3f0e5cf ile aynı. src/grow.js değişmiş, bu nedenle karşılaştırma sabit
+sürümle sınırlı. Dipten çatallanma, seyrek taç ve Banksia konturu mevcut
+upstream çözümlerinden uyarlandı. check_bark30.mjs --ag48 altı türde
+18 reçete/geometri ve 18 kabuk haritasını doğruladı. adultLength kullanan
+on adayın hazır sayılması yerel sınıflandırma eksiği. Upstream hatası
+gösterilmedi, yama veya harici iletişim yok.
+
+## 22 Aralık · Parti 34–45 teslimi ve kaynak entegrasyonu
+
+SamG-Coder ve ProcThreeTree katkıcıları (MIT) bitki kataloğunu, tür
+etiketlerini ve ayrı üretim yollarını sağlıyor. Güncel 2bb8c3a sürümünde
+src/plants/catalog.js içinde Blue Fescue ve Festuca glauca eşleşmesi mevcut.
+Sabit 3f0e5cf üzerinde check_bark30.mjs --ag44 ile 34 türün 102 reçetesi,
+yaprak sayısı ve iki geometri kanalının sayıları ve sınırları tekrarlandı.
+88 yaklaşık eşleme yerel üreticilere özgü. Yedi özel yaprak engeli ve
+Parti 43 eksik tohum izleri yerel kapsamda. Upstream kusuru kanıtlanmadı.
+Bu aşamada upstream yaması veya harici temas yok.
+
+## 22 Aralık · Parti 34–45 kapsam denetimi
+
+Uzak HEAD 2bb8c3a yeniden kontrol edildi. SamG-Coder ve katkıcılarının
+src/catalog.js dosyası sabit 3f0e5cf ile aynı. Tür belirlemede src/plants
+ve src/nature kaynaklarını zaten birleştiriyor. Sabit katalogda 1.758
+benzersiz ID ve ad var. Yalnız plantKind üzerinden sınıflandırma yapılırsa
+265 kayıt yanlışlıkla ağaç sayılabiliyor. Bu yerel tarama riski nedeniyle
+planlayıcı speciesCatalog.kind ve isTree kullanıyor. Daisy ve Lady Fern
+çakışmaları yerel önayar adlarıyla ilgili. Upstream hata kanıtı yok.
+Yeni sürümde src/nature/catalog.js ve bazı ülke verileri değiştiğinden
+teslimler sabit kaynağa bağlı. Yama, dış yayın veya iletişim yapılmadı.
+
+## 22 Aralık · Blackwood ve Parti 30 kabukları
+
+Uzak HEAD `2bb8c3a6348533b3d3d4b739ebeff6338530f264` yeniden kontrol edildi.
+SamG-Coder ve katkıcılar, MIT. [Australian crowns ve scaffold](https://github.com/SamG-Coder/ProcThreeTree/blob/2bb8c3a6348533b3d3d4b739ebeff6338530f264/src/plants/australian-trees.js#L506)
+ile [kabuk desenleri](https://github.com/SamG-Coder/ProcThreeTree/blob/2bb8c3a6348533b3d3d4b739ebeff6338530f264/src/bark-patterns.js)
+3f0e5cf ile aynı. Güncel grow.js kesim halinde özel tacı kapatıyor.
+Yerel dense uyarlaması bunu koruyor. Gövde kabartmasının seçimi designer.js
+coarse kümesinden, harita işlemleri sabit sürümdeki bark.js'den alındı.
+
+Önceki tarama grow.js içinde tür adını aradığı için ithal edilen taçları
+kaçırmıştı. recipe_table.mjs artık australianCrowns tablosunu kontrol ediyor.
+Yerel check_bark30.mjs ile 183 tarif ve geometri özeti, 183 doku özeti
+yeniden üretildi. Yeni Studio sonuçları henüz ölçülmedi. Fark yerel portta.
+Upstream kusuru doğrulanmadığı için yama, yayın veya dış iletişim yok.
+
+## 22 Aralık · Canlı boyama ve Blackwood
+
+Uzak HEAD yeniden doğrulandı, 2bb8c3a. SamG-Coder ve katkıcılarının
+[Avustralya ağaç tablosu](https://github.com/SamG-Coder/ProcThreeTree/blob/2bb8c3a6348533b3d3d4b739ebeff6338530f264/src/plants/australian-trees.js)
+Blackwood için dense kullanıyor. Hem güncel hem sabit sürümde
+grow.js bu tabloyu okuyor. Üç tohumda yerel geometri farkı var.
+Eksik özel taç ve tarama kuralı RayTrophi tarafında. Katmanların IPC
+testi de yerel Mesh Paint davranışını doğruladı. Upstream'de tekrarlanan
+hata saptanmadı. Yama veya dış iletişim yok.
+
+## 22 Aralık · Katmanlı yüzey boyama ve Parti 29–33
+
+Uzak HEAD `git ls-remote` ile tekrar doğrulandı, 2bb8c3a6348533b3d3d4b739ebeff6338530f264.
+SamG-Coder ve katkıcılar, MIT. [paint/index.js](https://github.com/SamG-Coder/ProcThreeTree/blob/2bb8c3a6348533b3d3d4b739ebeff6338530f264/editor/paint/index.js)
+katman adı, kopyalama, silme ve karışımı zaten sunuyor.
+[projection.js](https://github.com/SamG-Coder/ProcThreeTree/blob/2bb8c3a6348533b3d3d4b739ebeff6338530f264/editor/paint/projection.js#L108)
+derinlik ve rüzgâr öncesi konum üzerinden projeksiyon uyguluyor.
+Bizde CPU önizlemesinin görünür örneği UV'ye çevrilir. Mesh Paint
+PaintLayerStack renkleri 128 satırlık parçalarla birleştirir.
+Bu çözüm paylaşılmış UV'yi ayırmaz. Upstream için iyileştirme iddiası yok.
+Yerel test `scripts/test/test_vegetation_surface_paint.py` katman sırası,
+görünmezlik ve yüzey tutarlılığını sınar. WebGL'de eşdeğer bir kusur
+gözlenmediğinden upstream testi veya yaması hazırlanmadı.
+
+Parti 29–33 sabit 3f0e5cf referanslarında 476 tür, 1.428 ad/tohum çifti.
+24 + 6 yeni tür yerel üretici ve kayıt tablosuna eklendi. Diğerleri
+için gereken kabuk, özel büyüme, yaprak ve organ desteği yerel iş.
+Upstream'e yayın veya dış iletişim yapılmadı.
+
+## 22 Aralık · Editör ve Parti 23–28
+
+Uzak HEAD tekrar kontrol edildi, [2bb8c3a](https://github.com/SamG-Coder/ProcThreeTree/tree/2bb8c3a6348533b3d3d4b739ebeff6338530f264).
+TreeGen Studio, SamG-Coder ve katkıcılar, MIT.
+
+- Katalog. editor/library-filters.js 72–103 favorileri, library.js 282–296
+  görünüm ve sıralamayı zaten saklıyor. SDL tercih dosyası ve ImGui boyut
+  tutamağı yerel. Tarayıcı tarafında tekrarlanmış bir sorun bulunmadı.
+- Yeniden sürgün. src/grow.js 202–208 ve 1916–1943 kaynak alındı.
+  designer.js 88–89 ve rules.js 2434 sınır ve varsayılanları belirliyor.
+  Canlı kabulden sonra sabit tohumlu kesim testleri değerlendirilebilir.
+  Şimdilik IPC testleri yerel ve upstream düzeltmesi gerektiren kanıt yok.
+- Boyama. editor/paint/{index,projection,wrap}.js katman ve projeksiyonu
+  zaten destekliyor. Bizim tarifteki 2B izler ve Mesh Paint ortak fırça
+  hesabı yerel uyarlama. Upstream'e taşınacak yeni özellik saptanmadı.
+- A/B. editor/app.js 800 ve 863–865 üretim ve önbellek bilgisini zaten
+  ayırıyor. SDL kuyruk ve bekleme ölçümü bu uygulamaya özgü.
+- Parti 23–28. Sabit 3f0e5cf verilerinde 133 türün 399 ad/tohum
+  eşleşmesi doğrulandı. Sekiz türün kataloğa alınması yerel kapsama işi.
+
+Bu turda upstream yaması, yayın veya dış iletişim yok.
+
+22 Aralık · Katalog ve üç destek köklü tür. Uzak HEAD 2bb8c3a
+editor/library.js ve editor/library-filters.js etiketleri, aramayı ve
+boy bilgisini zaten kullanıyor. Katalog verisi ve destek köklü ağaç
+referansları sabit 3f0e5cf sürümünden, SamG-Coder ve katkıcılar, MIT.
+97 kayıt ve dokuz tarif/geometri çifti doğrulandı. Yeni arama sözleşmesi
+RayTrophi IPC ve Python bağlarına özgü. Upstream hatası saptanmadı.
+Yama veya dış temas yok.
+
+22 Aralık · Tek bitkide rüzgâr. Uzak HEAD 2bb8c3a kontrol edildi.
+TreeGen editor/app.js 2796–2802 doğrudan ağacı veya ormanı güncelliyor.
+editor/grass.js 217–222 çimi aynı önizleme içinde hareket ettiriyor.
+Bu iş akışında öncelik TreeGen'e ait. Yerel değişiklik Vulkan rüzgâr
+tablosu, RTP ve Studio geçmişine özgü. Yeni nesne oluşmadığını ve kameranın
+sabit kaldığını denetleyen IPC testi eklendi. Upstream hatası saptanmadı,
+yama veya dış temas yok.
+
+22 Aralık · Sabit kamera ve rüzgâr. Uzak HEAD 2bb8c3a doğrulandı.
+TreeGen editor/app.js 2796–2802 ağacı veya ormanı doğrudan güncelliyor,
+gölgeleri ve görüntüyü yeniden çizdiriyor. Studio'da kamera sabitken
+beş örnek de 3456. karede kaldı. Düzeltme yerel Vulkan kare önbelleğine
+özgü. TreeGen'de bu davranış zaten var, yama veya temas gerekmiyor.
+
+22 Aralık · Canlı RoadValley ve ladin. Uzak HEAD 2bb8c3a tekrar kontrol
+edildi. 3f0e5cf ile impostor.js ve phenology.js aynı. Yerel Vulkan kartı
+2600 m'de 350° ışıkta LOD2'ye göre 22 yerine 35 piksel örttü.
+TreeGen'in normal atlaslı çiziminde aynı hata gösterilmedi. Arka planı
+çıkaran sabit mesafe testi ileride taşınabilir. Şimdilik upstream yama
+veya temas yok.
+
+22 Aralık · Studio atmosferi. Uzak HEAD 2bb8c3a tekrar doğrulandı.
+`src/phenology.js` v2.20.0 ile aynı. TreeGen'in seasonWeather fonksiyonu
+don ve yılbaşını aşan kar örtüsünü zaten hesaplıyor. Studio'daki isteğe
+bağlı gün uygulaması bu iki eğriyi kaynak ve MIT atfıyla kullandı.
+Sıcaklık aralığı yerel sanat ayarıdır. Player yağış, erime ve nesne karı
+entegrasyonu motora özgü. TreeGen'de doğrulanmış bir kusur bulunmadı.
+Yama, dış temas veya yayın yok.
+
+22 Aralık · Uzak kart, mevsim ve rüzgâr. Git uzak HEAD yeniden doğrulandı
+(`2bb8c3a6348533b3d3d4b739ebeff6338530f264`). `3f0e5cf` ile karşılaştırmada
+`src/impostor.js` ve `src/phenology.js` aynı. TreeGen zaten normal atlası,
+ışıklandırma ve tür takvimlerini sağlıyor. `src/leaf-wind.js` son değişikliği
+bambu çapraz kart çiftlerini aynı faza bağlıyor. Studio'nun düz uzak kart
+parlaması kendi Vulkan GGX ve ortam yoluna özgü. GPU önizleme saati ve
+WeatherSurfaceField bağlantısı da Studio altyapısına ait. Yerel takvim çıkarıcı
+Michigan, UK ve Czechia satırlarını taradı. Birebir eşleşme American Beech.
+Diğer türlerin yaklaşık zamanları için doğrulanmış takvim verisi yok.
+TreeGen tarafında tekrarlanmış hata saptanmadığından yama hazırlanmadı.
+Dış temas ve yayın yapılmadı.
+
+22 Aralık · Canlı kabul. HEAD 2bb8c3a yeniden kontrol edildi. v2.20.0
+ile impostor.js, growth.js ve growth-settings.js aynı. Üç yaş ve ortam
+örneği ile hacim sınırları geçti. [grow.js](https://github.com/SamG-Coder/ProcThreeTree/blob/3f0e5cf63ac037567bad71b8d886efa21f92c377/src/grow.js#L2113)
+genel taç ve meşe erişimini zaten ayırıyor. Yerel portta Lombardy'ye
+meşe formülü uygulanmış. Referans üzerinde bellekte sadece bu ayrımı
+değiştirince Studio'daki üç sapma da yeniden üretildi. Düzeltme yerel.
+Nishita altında kart kontrast kaybı Vulkan görüntü yolunda ölçüldü.
+TreeGen'de karşılığı gösterilemedi. Upstream yaması veya iletişim yok.
+
+22 Aralık · [Güncel upstream](https://github.com/SamG-Coder/ProcThreeTree/tree/2bb8c3a6348533b3d3d4b739ebeff6338530f264)
+ile v2.20.0 (`3f0e5cf`) denetlendi. Aşağıdaki çalışmalar yerel port ve
+entegrasyondur. Dış yayın veya iletişim yapılmadı.
+
+- Parti 20 ve 21. Antigravity'nin 10 + 11 türü için 63 referans
+  reçete ve geometri özeti kontrol edildi. Loblu, baklava biçimli ve
+  sivri yapraklar ile Camphor Tree'nin kavisli damarları upstream
+  leaf-design.js ve maps.js içinde zaten var. maps.js güncel sürümde
+  değişmiş olduğundan tür paritesinde sabit v2.20.0 esas alındı.
+  Lombardy'nin genel oval yolunu yerel tablo üreticisi reddediyordu.
+  Sorun yerel doğrulayıcıdaydı. Upstream yaması gerekmiyor.
+- Hacim budama. Güncel [pruning.js](https://github.com/SamG-Coder/ProcThreeTree/blob/2bb8c3a6348533b3d3d4b739ebeff6338530f264/src/pruning.js)
+  son beşte biri yumuşatıyor ve normalleri yeniden hesaplıyor. Biz
+  bölünmüş normalleri ters transpozla taşıyoruz. Gelecek katkı adayı
+  olarak aynı yöntemi upstream'in keskin kenar ve yaprak örneklerinde
+  karşılaştır. Ölçülmüş kalite veya süre avantajı yokken yama önermiyoruz.
+- Editör karşılaştırması. [Kabul listesi](VEG_EDITOR_PARITY.md) yerel
+  iş akışlarını inceliyor. TreeGen kaynaklı tekrar üretilebilir bir
+  kusur saptanmadı.
+- Büyüme. growth.js ve growth-settings.js iki sürümde aynı. Tür tepkileri,
+  dört mevsim, su dengesi ve yaş eğrileri TreeGen'e ait. Referansta
+  Silver Birch seed 1 için 3 ve 35 yıl boyları 1,71664 ve 10,65367 m.
+  Yerel yıllık grafik, düz tarif ve IPC testleri RayTrophi'ye özgü.
+  C++ ile sayısal karşılaştırma yeni derlemeyi bekliyor.
+
+21 Aralık · Parti 19 canlı testinde 87 tür ve 21 huş karşılaştırması geçti.
+Güncel [impostor.js](https://github.com/SamG-Coder/ProcThreeTree/blob/2bb8c3a6348533b3d3d4b739ebeff6338530f264/src/impostor.js)
+ve v2.20.0 aynı Git nesnesini kullanıyor (`f596a22e`). ProcThreeTree zaten
+çok yönlü atlası ve yüzey/derinlik yakalamayı sağlıyor. Bizdeki 2500 m
+ölçümünde 41 pikselden sıfıra düşüş, Vulkan tarafında paketli kimliğin
+yeniden yüklenmesi araştırılırken yakalandı. Bu bit düzeni ve IPC testi
+RayTrophi'ye özgü. Upstream hatası gösterilemedi, yama veya iletişim yok.
+
+21 Aralık · Parti 19, yedi huş. v2.20.0 (3f0e5cf) ile güncel
+[2bb8c3a](https://github.com/SamG-Coder/ProcThreeTree/tree/2bb8c3a6348533b3d3d4b739ebeff6338530f264/src)
+karşılaştırıldı. peeling.js, surface-roots.js, leaf-design.js ve
+bark-patterns.js aynı. grow.js yeni kesim seçeneğinde ek gövdeleri
+atlıyor. Normal huşlar için üç gövde, sarkık sürgünler, kıvrılan kabuk
+şeritleri ve türe özel yaprak kenarları upstream'de mevcut. İlk yerel
+farklar kök renginde 0,23 yerine 0,82 katsayısı ve üç yaprak çizimi
+uygulanınca giderildi. Yedi türün üçer tohumunda referans tamponlarının
+378 SHA-256 değeri doğrulandı. Yeni upstream hatası saptanmadı.
+Erman’s adının C++ kaynak kodlaması yerel bir uyumluluk konusu.
+
+21 Aralık · Gerçek scatter geçişi. NEXT_BUILD_CHECKS.md ölçümünde
+West Himalayan Spruce LOD2'den uzak karta geçince 79 pikselden sıfıra
+düştü. RayTrophi Vulkan yolu iki üçgen sayıyor. Upstream impostor.js
+sekiz yönlü atlas ve mip zincirlerini zaten üretiyor. WebGL tarafında
+eşdeğer görüntü kaybı gösterilmedi. Sorunu yerelde izliyoruz. Silver
+Birch ve paper kabuğu upstream'de mevcut, bu aktarım katkı adayı değil.
+
+21 Aralık · Canlı kart kontrolü. 3f0e5cf ve 2bb8c3a sürümlerinde
+impostor.js aynı. Upstream sekiz yönlü yakalama ve önceden alfa ile
+çarpılmış mip zincirlerini zaten sunuyor. Studio IPC'de ilk üç ağaç ve
+Parti 16–18 için seed 1, sekiz yön, mip 0–5, alfa ≥128 ile 816 kart
+ölçüldü. Boş kart yok. Mip 0'a dönünce 17 atlasın PNG baytları eşleşti.
+En yüksek yön bazlı kapsam farkı Oriental Spruce'ta 2,69 yüzde puanı.
+5×5 kartta bir piksel 4 puan. Bu yerel CPU ölçümü upstream WebGL veya
+Player geçişi hakkında hata kanıtı sunmuyor. Yama önerilmedi.
+
+21 Aralık · Parti 16–18. Yerel v2.20.0 (3f0e5cf) ile
+[güncel HEAD](https://github.com/SamG-Coder/ProcThreeTree/tree/2bb8c3a6348533b3d3d4b739ebeff6338530f264/src)
+kaynakları karşılaştırıldı. Ladin sürgünleri, kabuk desenleri, shoot-layout.js,
+woodlands.js ve broadleaves.js değişmemiş. İğne sıklığı ve çatallanması
+spruce.js içinde, türe öncelik veren pul deseni bark-patterns.js 401–424
+içinde zaten var. Dört yeni türün destek köklerini grow.js, yaprakçık
+saplarını foliage.js zaten işliyor. Güncel sürümde Balanites için iki
+yaprakçık desteği, budama ve dal kartı ayarları da mevcut. Bunları yeni
+katkı olarak önermiyoruz. 42 örneğin gövde ve yaprak geometrisi v2.20.0
+ile eşleşti. Bu çalışma yerel katalog genişletmesi. Upstream hatası veya
+ayrı bir iyileştirme kanıtı bulunmadığından yama hazırlanmadı.
+
+21 Aralık · Parti 15, bileşik yapraklar. ProcThreeTree v2.20.0 (3f0e5cf)
+grow.js 557–561 ve foliage.js 428–545 ile woodlandCrowns verisi incelendi.
+Crabwood'un tabanında yedi destek kökünün gövdeye karışması upstream'de
+mevcut. Yerel profil üreticisi buttress alanını artık koruyor. Altı tür ve
+üçer tohumda bağımsız karşılaştırma geçti. TreeGen tarafında düzeltilmesi
+gereken bir sapma bulunmadı.
+
+21 Aralık · Sitka ve White Spruce. ProcThreeTree v2.20.0 (3f0e5cf) spruce.js,
+shoot-layout.js, grow.js ve bark-patterns.js incelendi. Bağımsız dal katmanı
+dizisi, iğnelerin spiral yerleşimi ve yerel ladin kabuğu upstream'de mevcut.
+İlk altı gövde sapması yanlış yerel desen seçiminden kaynaklandı. Doğru
+desenle 6/6 geçti. Upstream kodunda hata görülmedi, yama gerekmiyor.
+
+21 Aralık · Bileşik yapraklar. ProcThreeTree v2.20.0 (3f0e5cf) foliage.js
+394–402, 428–545 ve maps.js 874–904 incelendi. Standart yaprakçıklar,
+orta eksen, ikinci sıra ve yaprakçık sapı upstream'de mevcut. Yerel port bu
+düzeni ve mevcut reçete alanlarını kullanıyor. Tek çift, uç yaprak değişimi,
+ikinci sıra ve Neem kenarı karşılaştırmaları yerel C++ eşleme testleri.
+Upstream'de bağımsız bir hata saptanmadı, gönderilecek yama yok.
+
+21 Aralık · Ara LOD ve oval türler. ProcThreeTree v2.20.0 (3f0e5cf)
+designer.js coarse, grow.js 245 ve 2305, bark.js, bark-patterns.js,
+maps.js ve leaf-design.js incelendi. Pürüzsüz kabukta geometrik kabartmayı
+atlama, türe göre oluklar ve yaprak kenarları upstream'de zaten var.
+Farklar yerel portta düzeltildi. Cd aktarımı ve renk değişiminde önbellek
+yenileme RayTrophi'nin Vulkan scatter ve QEM düzenine özgü. Bu aşamada
+TreeGen'e gönderilecek bağımsız bir düzeltme belirlenmedi.
+
+21 Aralık · 3f0e5cf grow.js, maps.js ve plants/broadleaves.js karşılaştırıldı.
+Sweet Chestnut taç çarpanları ve Pin Oak katmanları referansta mevcut.
+Sekiz tür × üç seed dahil yerel GLB karşılaştırması 48/48 geçti. Yaprak
+varyasyonu referanstaki köşe rengi yaklaşımını koruyor. Cd taşıma eksikliği
+RayTrophi Vulkan girişine özgü. Yeni upstream yaması önerilmedi.
+
+21 Aralık · ProcThreeTree 3f0e5cf src/bark-patterns.js, Aleppo Pine için
+genel plate yerine türe özgü çatlak ölçülerini zaten kullanıyor. PttBark.cpp
+bu davranışı uygulayınca üç seed için kabuk geometri ve doku farkları
+giderildi. Bağımsız C++ GLB doğrulaması 24/24 geçti. Upstream yaması yok.
+
+21 Aralık · Yedi çamın 21 koşusunda v2.20.0 ile ortak tampon özetleri
+eşleşti. İzlemede eklenen bark.tintBeforeShade, bark.lodGrids, bark.rigLinks
+yalnızca yerel ölçüm alanları. Üst projeye düzeltme gerektiren fark yok.
+
 21 Aralık · Release IPC karşılaştırmasında üç etkin ağaç × üç seed için
 v2.20.0 sayıları ve sınırları eşleşti. 128 bitkinin rüzgâr anahtarı yerel
 geometri yenilemesiyle doğrulandı. Yeni upstream kusuru saptanmadı.

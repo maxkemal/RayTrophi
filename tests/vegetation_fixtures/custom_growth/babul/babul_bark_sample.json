@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Babul",
+  "family": "wattle/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      63.09,
+      54.29,
+      43.58,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      1,
+      255
+    ],
+    "maxRgba": [
+      159,
+      141,
+      115,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        70,
+        62,
+        51,
+        255
+      ],
+      "center": [
+        83,
+        72,
+        58,
+        255
+      ],
+      "midRight": [
+        42,
+        34,
+        26,
+        255
+      ],
+      "bottomMid": [
+        74,
+        65,
+        54,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.24,
+      128.05,
+      216.18,
+      255
+    ],
+    "minRgba": [
+      2,
+      2,
+      139,
+      255
+    ],
+    "maxRgba": [
+      254,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        238,
+        138,
+        191,
+        255
+      ],
+      "center": [
+        79,
+        75,
+        233,
+        255
+      ],
+      "midRight": [
+        8,
+        154,
+        162,
+        255
+      ],
+      "bottomMid": [
+        156,
+        77,
+        241,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      212.34,
+      227.12,
+      0,
+      112.79
+    ],
+    "minRgba": [
+      50,
+      165,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      252
+    ],
+    "alphaCoverageGe050": 0.3825,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        183,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "19e079ddf819e9cbcced3a668250cff41cf5edfab012b35f3f3933fb79b48538",
+  "barkNormalSha256": "5de2bbc7e1a697f9450a9803209072817c9ca1bf2b350451ca7442ffc57c70f9",
+  "barkOrmSha256": "55a3fdadc1f416b98cdb3e1f5cb70425e328f07c9d90b12d8704610d3c09557a"
+}

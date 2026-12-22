@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tawa",
+  "botanicalName": "Beilschmiedia tawa",
+  "slug": "tawa",
+  "family": "lance/fine",
+  "shape": "lance",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "fine",
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.1,
+      "upper": 1.18,
+      "fork": 0.92,
+      "tip": 0.06
+    },
+    "blade": {
+      "petiole": 0.116,
+      "bend": 0.043
+    },
+    "defaults": {
+      "bark": "#80756a",
+      "grooveScale": 1.09,
+      "grooveDepth": 0.78,
+      "lichen": 0.18,
+      "scars": 0.22,
+      "leafTwist": 0.24,
+      "veins": 0.81,
+      "spots": 0.086
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.147,
+    "form": "pointed",
+    "ribs": 14,
+    "teeth": 0,
+    "bend": 0.043,
+    "petiole": 0.116,
+    "blade": "Tawa"
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#80756a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.66,
+    "barkScale": 1,
+    "grooveScale": 1.09,
+    "grooveDepth": 0.78,
+    "scars": 0.22,
+    "lichen": 0.18,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 22,
+    "radius": 0.46,
+    "bend": 0.26,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.43,
+    "spread": 0.34,
+    "lift": 0.51,
+    "twist": 0.39,
+    "branches": 25,
+    "forks": 8,
+    "density": 1.59,
+    "leafSize": 0.235,
+    "droop": 0.27,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:fine",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "bark:fine",
+  "clusters": [
+    "bark_type:fine",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

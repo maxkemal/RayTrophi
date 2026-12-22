@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Noble Fir",
+  "family": "needle/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.362,
+    "pairs": 16,
+    "rise": 0.315,
+    "tuft": 1,
+    "blunt": true,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.53,
+      "size": 0.031,
+      "width": 0.0010400000000000001,
+      "aspect": 1.02,
+      "forks": 8,
+      "scale": 2.409090909090909
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      84.18,
+      120.56,
+      111.7,
+      76.13
+    ],
+    "minRgba": [
+      44,
+      53,
+      32,
+      0
+    ],
+    "maxRgba": [
+      196,
+      230,
+      206,
+      255
+    ],
+    "alphaCoverageGe050": 0.29854,
+    "samples": {
+      "topLeft": [
+        73,
+        112,
+        105,
+        0
+      ],
+      "center": [
+        73,
+        112,
+        105,
+        0
+      ],
+      "midRight": [
+        73,
+        112,
+        105,
+        0
+      ],
+      "bottomMid": [
+        73,
+        112,
+        105,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "795661edbcea563e8d7bc9e7e77771b9be0ed94132d69dfb298c365895817607",
+  "leafNormalSha256": "36864ff34031f3421feea45fa56ff8f4a2f1a3b4e6a714757a01e8bc858d7b67",
+  "leafOrmSha256": "5446d3718bd33a97cb161c015be83630b2570dba301c2385af8d7a81a7062067"
+}

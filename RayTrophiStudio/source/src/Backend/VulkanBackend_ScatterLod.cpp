@@ -11,6 +11,8 @@
 // ============================================================================
 
 #include "Backend/VulkanBackend.h"
+#include "TriangleMesh.h"
+#include "../Viewport/PlantVertexTint.h"
 #include "../Viewport/ScatterLodBounds.h"
 #include "Viewport/ScatterLodSource.h"
 #include "../Viewport/ScatterLodSlices.h"
@@ -175,6 +177,12 @@ void VulkanBackendAdapter::ensureScatterLodMeshes(const std::string& sourceMeshK
         else report += " | regroup=" + detail;
     }
     size_t previousTris = sourceTris;
+    // The cache hashes the entire vertex stream, including colour-only edits.
+    // Keep material classification and meshlet probes above on the plain IDs.
+    const auto tinted = PlantVertexTint::lodStream(group, in.indices, matIds);
+    if (!tinted.empty()) {
+        in.matIds = tinted.data();
+    }
     const auto sourceKey = ScatterLodCache::sourceKey(in, seed);
     for (int level = 1; level <= 2; ++level) {
         if (level == 2 && lod.lod2_keep == lod.lod1_keep) {
@@ -254,6 +262,12 @@ void VulkanBackendAdapter::ensureScatterLodMeshes(const std::string& sourceMeshK
         m.scatterLodLevel = static_cast<uint8_t>(level);
         m.scatterLodOwnerKey = sourceMeshKey;
         // Material coverage/transmission gates read the CPU material IDs.
+        if (!tinted.empty()) {
+            m.packedPlantIds = true;
+            for (auto& id : out.matIds) {
+                id = PlantVertexTint::material(id);
+            }
+        }
         m.cpuMatIds = out.matIds;
         m.materialUsage.invalidate();
         m.matIdsHashValid = false;

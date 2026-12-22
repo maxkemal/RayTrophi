@@ -1,0 +1,8 @@
+# title: Wedge
+# about: Ramp rising to the right
+# tags: ramp, slope, kama, rampa
+model wedge m
+let w=1  #: Length | 0.001..1000
+let h=0.5  #: Height | 0.001..1000
+let d=1  #: Depth | 0.001..1000
+body = extrude -w/2,0 w/2,0 w/2,h depth=d

@@ -1,0 +1,97 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 45 (final audit)",
+  "frozenSourceIds": 1563,
+  "nonTreeTotal": 1052,
+  "treeTotal": 511,
+  "unionTotal": 1563,
+  "duplicateCount": 0,
+  "duplicates": [],
+  "collisions": [
+    {
+      "batch": "37",
+      "sourceId": 1684,
+      "displayName": "Daisy",
+      "botanicalName": "Bellis perennis",
+      "kind": "flower",
+      "proposedKey": "flower:1684"
+    },
+    {
+      "batch": "39",
+      "sourceId": 420,
+      "displayName": "Lady Fern",
+      "botanicalName": "Athyrium filix-femina",
+      "kind": "fern",
+      "proposedKey": "fern:420"
+    }
+  ],
+  "presetSummary": {
+    "exactPresets": 0,
+    "approxPresets": 88,
+    "pendingEngine": 964,
+    "validationErrors": 0
+  },
+  "top10MutuallyExclusiveEngineJobs": [
+    {
+      "job": "native_expand:flower",
+      "gain": 336,
+      "sampleSpecies": "Pigface",
+      "batch": "36"
+    },
+    {
+      "job": "native_expand:shrub",
+      "gain": 203,
+      "sampleSpecies": "Blue Blossom",
+      "batch": "38"
+    },
+    {
+      "job": "native_expand:grass",
+      "gain": 107,
+      "sampleSpecies": "Big Bluestem",
+      "batch": "35"
+    },
+    {
+      "job": "australian_crown_scaffold_port",
+      "gain": 66,
+      "sampleSpecies": "Jarrah",
+      "batch": "43"
+    },
+    {
+      "job": "new_generator:succulent",
+      "gain": 51,
+      "sampleSpecies": "Century Plant",
+      "batch": "40"
+    },
+    {
+      "job": "tree:shape:bloom",
+      "gain": 45,
+      "sampleSpecies": "Cherry Bloom",
+      "batch": "44"
+    },
+    {
+      "job": "new_generator:crop",
+      "gain": 42,
+      "sampleSpecies": "Bread Wheat",
+      "batch": "39"
+    },
+    {
+      "job": "tree_ready_195_catalog_wiring",
+      "gain": 41,
+      "sampleSpecies": "Small-leaved Lime",
+      "batch": "44"
+    },
+    {
+      "job": "new_generator:epiphyte",
+      "gain": 38,
+      "sampleSpecies": "White Moth Orchid",
+      "batch": "41"
+    },
+    {
+      "job": "new_generator:herb",
+      "gain": 37,
+      "sampleSpecies": "Arctic Willow",
+      "batch": "42"
+    }
+  ],
+  "checksPass": true
+}

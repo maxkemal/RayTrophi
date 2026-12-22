@@ -1,0 +1,71 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Red Mangrove",
+  "botanicalName": "Rhizophora mangle",
+  "slug": "red_mangrove",
+  "family": "oval/furrowed",
+  "shape": "oval",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.28,
+    "form": "ellipse",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#71675e",
+    "youngBark": "#9d6452",
+    "barkTransition": 1,
+    "ridges": 0.8,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.35,
+    "weathering": 0.22,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7,
+    "radius": 0.21,
+    "bend": 0.71,
+    "lean": 0,
+    "flare": 0.23,
+    "start": 0.4,
+    "spread": 0.63,
+    "lift": 0.43,
+    "twist": 0.77,
+    "branches": 16,
+    "forks": 7,
+    "density": 1.33,
+    "leafSize": 0.238,
+    "droop": 0.21,
+    "irregularity": 0.6,
+    "needleLength": null
+  },
+  "blockers": [
+    "grow:species_custom"
+  ],
+  "firstBlocker": "grow:species_custom",
+  "clusters": [
+    "grow:species_custom"
+  ],
+  "ready": false
+}

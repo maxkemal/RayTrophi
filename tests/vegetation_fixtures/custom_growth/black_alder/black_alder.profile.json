@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Black Alder",
+  "botanicalName": "Alnus glutinosa",
+  "slug": "black_alder",
+  "family": "round/block",
+  "shape": "round",
+  "barkType": "block",
+  "margin": "double",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.33,
+      "upper": 0.8,
+      "fork": 0.63,
+      "tip": 0.14
+    },
+    "blade": {
+      "petiole": 0.134
+    },
+    "defaults": {
+      "bark": "#60584a",
+      "grooveScale": 0.76,
+      "grooveDepth": 0.93,
+      "lichen": 0.21,
+      "scars": 0.29,
+      "margin": "double",
+      "toothDepth": 0.053,
+      "splitTip": 0.068,
+      "leafRoughness": 0.4,
+      "veins": 0.88
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.41,
+    "form": "notched",
+    "ribs": 7,
+    "teeth": 20,
+    "bend": 0,
+    "petiole": 0.134,
+    "blade": "Black Alder"
+  },
+  "bark": {
+    "barkType": "block",
+    "bark": "#60584a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.4,
+    "barkScale": 1,
+    "grooveScale": 0.76,
+    "grooveDepth": 0.93,
+    "scars": 0.29,
+    "lichen": 0.21,
+    "weathering": 0.82,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 15,
+    "radius": 0.29,
+    "bend": 0.3,
+    "lean": 0,
+    "flare": 0.87,
+    "start": 0.22,
+    "spread": 0.336,
+    "lift": 0.68,
+    "twist": 0.54,
+    "branches": 24,
+    "forks": 7,
+    "density": 1.26,
+    "leafSize": 0.187,
+    "droop": 0.23,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:round",
+    "bark:block",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:round",
+  "clusters": [
+    "leaf_shape:round",
+    "bark_type:block",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

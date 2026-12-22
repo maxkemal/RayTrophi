@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cappadocian Maple",
+  "botanicalName": "Acer cappadocicum",
+  "slug": "cappadocian_maple",
+  "family": "maple/smooth",
+  "shape": "maple",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.78,
+    "widths": [
+      0.9540011764705881,
+      1.0241764705882352,
+      0.95,
+      0.7025929411764706,
+      0.32356
+    ],
+    "arch": 0.13,
+    "forkStart": null,
+    "forkLift": 1.1,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.563,
+    "lobes": 7,
+    "depth": 0.38,
+    "tooth": 0,
+    "palm": "broad",
+    "petiole": 0.174
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#818277",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 1.051904761904762,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.26,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 17,
+    "radius": 0.43,
+    "bend": 0.47,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.25,
+    "spread": 0.51,
+    "lift": 0.64,
+    "twist": 0.5849,
+    "branches": 19,
+    "forks": 8,
+    "density": 1.39,
+    "leafSize": 0.23,
+    "droop": 0.21,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:maple",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:maple",
+  "clusters": [
+    "leaf_shape:maple",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

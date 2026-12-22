@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sweetbay Magnolia",
+  "botanicalName": "Magnolia virginiana",
+  "slug": "sweetbay_magnolia",
+  "family": "magnolia/lenticel",
+  "shape": "magnolia",
+  "barkType": "lenticel",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.84,
+    "widths": [
+      0.61,
+      0.96,
+      0.97,
+      0.66,
+      0.28
+    ],
+    "arch": 0.03,
+    "forkStart": null,
+    "forkLift": 1.09,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.224,
+    "form": "oblong",
+    "ribs": 12,
+    "teeth": 0,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "lenticel",
+    "bark": "#948b79",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.57,
+    "barkScale": 0.77,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.2,
+    "lichen": 0.2,
+    "weathering": 0.26,
+    "roughness": 0.63
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 10.2,
+    "radius": 0.255,
+    "bend": 0.26,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.18,
+    "spread": 0.372,
+    "lift": 0.82,
+    "twist": 0.37,
+    "branches": 18,
+    "forks": 7,
+    "density": 1.21,
+    "leafSize": 0.342,
+    "droop": 0.24,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:magnolia",
+    "bark:lenticel"
+  ],
+  "firstBlocker": "shape:magnolia",
+  "clusters": [
+    "leaf_shape:magnolia",
+    "bark_type:lenticel"
+  ],
+  "ready": false
+}

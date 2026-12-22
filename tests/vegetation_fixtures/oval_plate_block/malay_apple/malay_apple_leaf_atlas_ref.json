@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Malay Apple",
+  "family": "oval/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.283,
+    "form": "obovate",
+    "ribs": 13,
+    "teeth": 0,
+    "bend": 0,
+    "acuminate": 0.25
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      141.53,
+      120.4,
+      108.48,
+      120.18
+    ],
+    "minRgba": [
+      24,
+      51,
+      30,
+      0
+    ],
+    "maxRgba": [
+      255,
+      215,
+      213,
+      255
+    ],
+    "alphaCoverageGe050": 0.47129,
+    "samples": {
+      "topLeft": [
+        34,
+        65,
+        37,
+        0
+      ],
+      "center": [
+        207,
+        137,
+        155,
+        0
+      ],
+      "midRight": [
+        211,
+        140,
+        158,
+        0
+      ],
+      "bottomMid": [
+        246,
+        164,
+        185,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "3b0c0ba733e2dbdd55d622afd049b96e0720a390eea97ac28c2aab6834c432ad",
+  "leafNormalSha256": "3d2963f69659f89555a2caf8dd5566c70162b617916352055665d2c66236493b",
+  "leafOrmSha256": "33b6943f78fa0e16b4e0914c9f779f84c476f79e3c0fd404b5918120c919a75b"
+}

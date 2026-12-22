@@ -1,0 +1,89 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Australian Boab",
+  "botanicalName": "Adansonia gregorii",
+  "slug": "australian_boab",
+  "family": "palmate/smooth",
+  "shape": "palmate",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.665,
+    "widths": [
+      0.92,
+      1,
+      0.78,
+      0.63,
+      0.26
+    ],
+    "arch": 0.054,
+    "forkStart": null,
+    "forkLift": 1.42,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.51,
+    "fingers": 5,
+    "fingerWidth": 0.89,
+    "petiolule": 0.05
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#988578",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.51,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.35,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 11,
+    "radius": 0.791,
+    "bend": 0.28,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.395,
+    "spread": 0.598,
+    "lift": 0.654,
+    "twist": 0.54,
+    "branches": 13,
+    "forks": 9,
+    "density": 0.89,
+    "leafSize": 0.276,
+    "droop": 0.31,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:palmate",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:palmate",
+  "clusters": [
+    "leaf_shape:palmate",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Water Oak",
+  "family": "oval/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.314,
+    "form": "spoon",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      76.3,
+      105.07,
+      55.13,
+      128.69
+    ],
+    "minRgba": [
+      35,
+      59,
+      38,
+      0
+    ],
+    "maxRgba": [
+      160,
+      196,
+      87,
+      255
+    ],
+    "alphaCoverageGe050": 0.50468,
+    "samples": {
+      "topLeft": [
+        45,
+        73,
+        45,
+        0
+      ],
+      "center": [
+        66,
+        94,
+        51,
+        0
+      ],
+      "midRight": [
+        92,
+        123,
+        62,
+        0
+      ],
+      "bottomMid": [
+        116,
+        146,
+        68,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7d63c0d1c533515e8cf39e23dbced7196681e3934622ee7877879b8dca5acdf8",
+  "leafNormalSha256": "b65a1b30a6b9e045d41ce7bc4caac96d66043fd941727d11fcc97bebcc8f5420",
+  "leafOrmSha256": "1e53308c2e2a19ece7659a0be2a4936948d325dfdc0760ec791e922747128edd"
+}

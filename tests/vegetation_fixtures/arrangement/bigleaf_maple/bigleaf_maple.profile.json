@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bigleaf Maple",
+  "botanicalName": "Acer macrophyllum",
+  "slug": "bigleaf_maple",
+  "family": "maple/furrowed",
+  "shape": "maple",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.75,
+    "widths": [
+      1.092,
+      1.01462,
+      0.85,
+      0.61056,
+      0.24516000000000002
+    ],
+    "arch": 0.1,
+    "forkStart": null,
+    "forkLift": 0.93,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.605,
+    "lobes": 5,
+    "depth": 0.65,
+    "tooth": 0.007,
+    "palm": "sugar",
+    "petiole": 0.207
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#756654",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.3971428571428572,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.26,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 24,
+    "radius": 0.72,
+    "bend": 0.53,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.24,
+    "spread": 0.59,
+    "lift": 0.48,
+    "twist": 0.6251,
+    "branches": 20,
+    "forks": 9,
+    "density": 1.23,
+    "leafSize": 0.34,
+    "droop": 0.25,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:maple",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:maple",
+  "clusters": [
+    "leaf_shape:maple",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

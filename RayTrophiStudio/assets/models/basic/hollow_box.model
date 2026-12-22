@@ -1,0 +1,9 @@
+# title: Open Box
+# about: Box with a floor, four walls and no lid
+# tags: crate, tray, container, kasa, tepsi
+model hollow_box m
+let w=1  #: Width | 0.001..1000
+let h=0.6  #: Height | 0.001..1000
+let d=1  #: Depth | 0.001..1000
+let wall=0.05  #: Wall thickness | 0.0005..min(w,min(h,d))*0.45
+body = box w,h,d wall=wall open=top move=0,h/2,0

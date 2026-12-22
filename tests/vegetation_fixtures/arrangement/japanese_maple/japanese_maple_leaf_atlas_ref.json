@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Maple",
+  "family": "maple/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.56,
+    "lobes": 7,
+    "depth": 0.69,
+    "tooth": 0.037,
+    "petiole": 0.171,
+    "palm": "fine",
+    "blade": "Japanese Maple"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      159.79,
+      37.88,
+      44.44,
+      57.94
+    ],
+    "minRgba": [
+      93,
+      19,
+      35,
+      0
+    ],
+    "maxRgba": [
+      255,
+      81,
+      61,
+      255
+    ],
+    "alphaCoverageGe050": 0.22721,
+    "samples": {
+      "topLeft": [
+        116,
+        25,
+        41,
+        0
+      ],
+      "center": [
+        143,
+        33,
+        42,
+        0
+      ],
+      "midRight": [
+        161,
+        38,
+        45,
+        0
+      ],
+      "bottomMid": [
+        211,
+        53,
+        47,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "8869de951c701bbf3a7b80d69a6588ad8d49f4db975c4d0c1976a9d63dbbd774",
+  "leafNormalSha256": "801ec00285113b2df9bedfe8d532a424e58435d4aaf198db5e8eb8a62495c76f",
+  "leafOrmSha256": "0f7b24506c2666cd08e76a84150c9f489c84b15516609ea5e8f4536fd79da506"
+}

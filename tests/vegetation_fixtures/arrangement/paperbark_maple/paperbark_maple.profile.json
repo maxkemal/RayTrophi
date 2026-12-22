@@ -1,0 +1,120 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Paperbark Maple",
+  "botanicalName": "Acer griseum",
+  "slug": "paperbark_maple",
+  "family": "compound/scroll",
+  "shape": "compound",
+  "barkType": "scroll",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "scroll",
+  "inGrowJs": false,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.1,
+      "upper": 1.18,
+      "fork": 0.92,
+      "tip": 0.06
+    },
+    "blade": {
+      "rise": 0.23,
+      "tooth": 0.16,
+      "petiolule": 0.142,
+      "slender": 0.309,
+      "terminalWidth": 0.212
+    },
+    "defaults": {
+      "bark": "#a35636",
+      "grooveScale": 1.28,
+      "grooveDepth": 1.04,
+      "lichen": 0.032,
+      "scars": 0.18,
+      "peelLift": 1.13,
+      "peelAmount": 0.95,
+      "leafCurl": 0.09,
+      "spots": 0.17
+    }
+  },
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.79,
+    "widths": [
+      0.72,
+      0.86,
+      1,
+      0.72,
+      0.26
+    ],
+    "arch": 0.152,
+    "forkStart": null,
+    "forkLift": 1.08,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.51,
+    "pairs": 1,
+    "pinnae": 0,
+    "terminal": true,
+    "rise": 0.23,
+    "tooth": 0.16,
+    "petiolule": 0.142,
+    "slender": 0.309,
+    "terminalWidth": 0.212,
+    "blade": "Paperbark Maple"
+  },
+  "bark": {
+    "barkType": "scroll",
+    "bark": "#a35636",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.97,
+    "barkScale": 0.75,
+    "grooveScale": 1.28,
+    "grooveDepth": 1.04,
+    "scars": 0.18,
+    "lichen": 0.032,
+    "weathering": 0.41,
+    "roughness": 0.55
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 8.8,
+    "radius": 0.226,
+    "bend": 0.535,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.21,
+    "spread": 0.48,
+    "lift": 0.72,
+    "twist": 0.79,
+    "branches": 17,
+    "forks": 8,
+    "density": 1.24,
+    "leafSize": 0.249,
+    "droop": 0.14,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:scroll",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "bark:scroll",
+  "clusters": [
+    "bark_type:scroll",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

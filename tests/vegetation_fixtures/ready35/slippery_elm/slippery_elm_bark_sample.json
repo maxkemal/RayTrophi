@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Slippery Elm",
+  "family": "oval/reticulate",
+  "seed": 1,
+  "barkType": "reticulate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      93.52,
+      68.63,
+      53.69,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      243,
+      208,
+      173,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        113,
+        84,
+        69,
+        255
+      ],
+      "center": [
+        90,
+        61,
+        45,
+        255
+      ],
+      "midRight": [
+        106,
+        77,
+        60,
+        255
+      ],
+      "bottomMid": [
+        107,
+        76,
+        60,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.61,
+      127.98,
+      220.9,
+      255
+    ],
+    "minRgba": [
+      3,
+      5,
+      145,
+      255
+    ],
+    "maxRgba": [
+      253,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        236,
+        142,
+        193,
+        255
+      ],
+      "center": [
+        212,
+        149,
+        221,
+        255
+      ],
+      "midRight": [
+        121,
+        114,
+        254,
+        255
+      ],
+      "bottomMid": [
+        10,
+        127,
+        174,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      205.6,
+      229.95,
+      0,
+      99.51
+    ],
+    "minRgba": [
+      51,
+      158,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      241
+    ],
+    "alphaCoverageGe050": 0.29443,
+    "samples": {
+      "topLeft": [
+        241,
+        232,
+        0,
+        124
+      ],
+      "center": [
+        207,
+        238,
+        0,
+        93
+      ],
+      "midRight": [
+        251,
+        226,
+        0,
+        133
+      ],
+      "bottomMid": [
+        235,
+        228,
+        0,
+        139
+      ]
+    }
+  },
+  "barkAlbedoSha256": "3af574e84a2eb7529cf45ab50cfe0839f085f166d920a52e0fad2cdd5022b088",
+  "barkNormalSha256": "7d0e7c0df16baa7a0d6734c8ecc90290446e762243803a2670b17bd3ede9ca29",
+  "barkOrmSha256": "f5bad66d4fefbe1b401faf2d855827c094a7f4d3cd5b350d1e736360f3ff3a6f"
+}

@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Great Basin Bristlecone Pine",
+  "family": "pine/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.31,
+    "pairs": 6,
+    "rise": 0.26,
+    "tuft": 5,
+    "pine": {
+      "needle": 0.024,
+      "length": 0.23254,
+      "weep": 0.02400000000000002,
+      "scale": 1.057,
+      "aspect": 0.74
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      40.97,
+      75.24,
+      54.8,
+      81.93
+    ],
+    "minRgba": [
+      15,
+      32,
+      24,
+      0
+    ],
+    "maxRgba": [
+      147,
+      175,
+      109,
+      255
+    ],
+    "alphaCoverageGe050": 0.32128,
+    "samples": {
+      "topLeft": [
+        31,
+        67,
+        51,
+        0
+      ],
+      "center": [
+        31,
+        67,
+        51,
+        0
+      ],
+      "midRight": [
+        31,
+        67,
+        51,
+        0
+      ],
+      "bottomMid": [
+        31,
+        67,
+        51,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "6f746a4bfafc0b0ff55aa588167b9a4e26a0b302113ad88b6dd0664677a96ee0",
+  "leafNormalSha256": "15fe6e594cd9f2ebab9aed831df5434d8ab318bb7f0f6da1896c7cf5eeb92dc6",
+  "leafOrmSha256": "086900671ab1a0fa5ee458b2a0734e6758a4216d15ea1f3db79cd8712b3d16f2"
+}

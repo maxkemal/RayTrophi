@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chilean Myrtle",
+  "botanicalName": "Luma apiculata",
+  "slug": "chilean_myrtle",
+  "family": "oval/mottled",
+  "shape": "oval",
+  "barkType": "mottled",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.75,
+    "widths": [
+      0.8437472727272727,
+      1.077909090909091,
+      0.83,
+      0.8391027272727273,
+      0.2363709090909091
+    ],
+    "arch": 0.121,
+    "forkStart": null,
+    "forkLift": 0.93,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.294,
+    "form": "ellipse",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "mottled",
+    "bark": "#b67550",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 0.9685714285714286,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.48,
+    "weathering": 0.3,
+    "roughness": 0.66
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 11,
+    "radius": 0.36,
+    "bend": 0.94,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.17,
+    "spread": 0.54,
+    "lift": 0.55,
+    "twist": 0.8998,
+    "branches": 18,
+    "forks": 7,
+    "density": 1.02,
+    "leafSize": 0.15,
+    "droop": 0.35,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:mottled",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "bark:mottled",
+  "clusters": [
+    "bark_type:mottled",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

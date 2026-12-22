@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Red Mallee",
+  "family": "lance/spotted",
+  "seed": 1,
+  "barkType": "spotted",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      120.34,
+      93.04,
+      64.32,
+      255
+    ],
+    "minRgba": [
+      27,
+      18,
+      10,
+      255
+    ],
+    "maxRgba": [
+      225,
+      225,
+      185,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        122,
+        91,
+        61,
+        255
+      ],
+      "center": [
+        86,
+        59,
+        34,
+        255
+      ],
+      "midRight": [
+        130,
+        100,
+        71,
+        255
+      ],
+      "bottomMid": [
+        85,
+        59,
+        35,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.02,
+      128.02,
+      247.65,
+      255
+    ],
+    "minRgba": [
+      9,
+      16,
+      162,
+      255
+    ],
+    "maxRgba": [
+      247,
+      246,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        150,
+        149,
+        251,
+        255
+      ],
+      "center": [
+        128,
+        112,
+        254,
+        255
+      ],
+      "midRight": [
+        120,
+        118,
+        254,
+        255
+      ],
+      "bottomMid": [
+        63,
+        110,
+        236,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      243.28,
+      139.45,
+      0,
+      138.53
+    ],
+    "minRgba": [
+      93,
+      58,
+      0,
+      61
+    ],
+    "maxRgba": [
+      255,
+      208,
+      0,
+      219
+    ],
+    "alphaCoverageGe050": 0.87234,
+    "samples": {
+      "topLeft": [
+        252,
+        147,
+        0,
+        136
+      ],
+      "center": [
+        254,
+        141,
+        0,
+        149
+      ],
+      "midRight": [
+        245,
+        145,
+        0,
+        133
+      ],
+      "bottomMid": [
+        250,
+        132,
+        0,
+        142
+      ]
+    }
+  },
+  "barkAlbedoSha256": "c3c0a9d1c77fb3df4cf2a69a708b95a42a47f5deb70ba4be320840538ea9ab48",
+  "barkNormalSha256": "a7deb4f4b569ec6d7b3d62fec6a7b5d2dbd666d22e022c2ba691ce06faef7ccb",
+  "barkOrmSha256": "539c5ea46157cb79873f6dbe8f4ad9ce94f5cc6a218f518432e3bc4af2f6616b"
+}

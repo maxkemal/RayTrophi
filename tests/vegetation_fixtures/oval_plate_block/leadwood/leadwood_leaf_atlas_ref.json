@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Leadwood",
+  "family": "oval/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.23,
+    "form": "oblong",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      127.08,
+      142.68,
+      119.57,
+      154.61
+    ],
+    "minRgba": [
+      79,
+      91,
+      74,
+      0
+    ],
+    "maxRgba": [
+      221,
+      242,
+      210,
+      255
+    ],
+    "alphaCoverageGe050": 0.60633,
+    "samples": {
+      "topLeft": [
+        96,
+        110,
+        90,
+        0
+      ],
+      "center": [
+        115,
+        130,
+        109,
+        0
+      ],
+      "midRight": [
+        146,
+        164,
+        139,
+        0
+      ],
+      "bottomMid": [
+        168,
+        185,
+        159,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "6290ec0e64ec08288c75c79f4e8ba01c2a351c0937842036f4f55d1d875dbb5e",
+  "leafNormalSha256": "b65a1b30a6b9e045d41ce7bc4caac96d66043fd941727d11fcc97bebcc8f5420",
+  "leafOrmSha256": "1e53308c2e2a19ece7659a0be2a4936948d325dfdc0760ec791e922747128edd"
+}

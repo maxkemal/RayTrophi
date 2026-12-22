@@ -1,0 +1,97 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Fony Baobab",
+  "botanicalName": "Adansonia fony",
+  "slug": "fony_baobab",
+  "family": "palmate/mottled",
+  "shape": "palmate",
+  "barkType": "mottled",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.798,
+    "widths": [
+      0.941,
+      1,
+      0.861,
+      0.547,
+      0.263
+    ],
+    "arch": 0.034,
+    "forkStart": null,
+    "forkLift": 0.817,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": [
+      1.07,
+      1.29,
+      1.25,
+      1.08,
+      0.49
+    ]
+  },
+  "foliageProfile": {
+    "width": 0.493,
+    "fingers": 5,
+    "fingerWidth": 0.728,
+    "petiolule": 0.02
+  },
+  "bark": {
+    "barkType": "mottled",
+    "bark": "#9e5b40",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.625,
+    "barkScale": 1.32,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.116,
+    "weathering": 0.3,
+    "roughness": 0.66
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 11.3,
+    "radius": 0.792,
+    "bend": 0.162,
+    "lean": 0,
+    "flare": 0.121,
+    "start": 0.55,
+    "spread": 0.411,
+    "lift": 0.422,
+    "twist": 0.645,
+    "branches": 12,
+    "forks": 7,
+    "density": 0.81,
+    "leafSize": 0.219,
+    "droop": 0.087,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:palmate",
+    "bark:mottled",
+    "crown:bole=1.07,1.29,1.25,1.08,0.49"
+  ],
+  "firstBlocker": "shape:palmate",
+  "clusters": [
+    "leaf_shape:palmate",
+    "bark_type:mottled",
+    "crown:bole"
+  ],
+  "ready": false
+}

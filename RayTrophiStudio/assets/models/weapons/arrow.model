@@ -1,0 +1,16 @@
+# title: Arrow
+# about: Arrow with three feathers and a steel point, pointing up
+# tags: ok, bow, yay
+model arrow m
+let l=0.75  #: Length | 0.02..20
+let d=l*0.011  #: Shaft thickness | l*0.007..l*0.02
+let f=l*0.14  #: Feather length | l*0.06..l*0.3
+let fw=l*0.02  #: Feather height | l*0.012..l*0.04
+let p=l*0.05  #: Point length | l*0.03..l*0.12
+shaft = cyl d=d h=l-p*0.6 move=0,(l-p*0.6)/2,0
+feather = extrude 0,0 d/2+fw*0.8,0 d/2+fw,f*0.12 d/2+fw*0.2,f 0,f depth=d*0.2 move=0,l*0.02,0 ring=3
+point = cyl d=d*2.6 d2=d*0.1 h=p*0.75 sides=4 at=0,l-p*0.375,0
+collar = cyl d=d*1.4 d2=d*1.7 h=p*0.5 at=0,l-p*0.85,0
+mat feather color=.75,.12,.1 rough=.9
+mat shaft color=.45,.29,.17 rough=.5
+mat * color=.62,.63,.66 rough=.3 metal=1

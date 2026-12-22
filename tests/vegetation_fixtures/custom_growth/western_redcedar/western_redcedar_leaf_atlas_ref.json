@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Western Redcedar",
+  "family": "needle/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.43,
+    "scales": true,
+    "rows": 9,
+    "rise": 0.24,
+    "branchlet": {
+      "layout": "fan",
+      "length": 0.63,
+      "size": 0.006,
+      "width": 0.00125,
+      "aspect": 1.14,
+      "forks": 14,
+      "scale": 2.032258064516129
+    },
+    "pairs": 14
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      41.99,
+      90.76,
+      54.3,
+      56.43
+    ],
+    "minRgba": [
+      22,
+      53,
+      32,
+      0
+    ],
+    "maxRgba": [
+      126,
+      180,
+      96,
+      255
+    ],
+    "alphaCoverageGe050": 0.22128,
+    "samples": {
+      "topLeft": [
+        35,
+        85,
+        52,
+        0
+      ],
+      "center": [
+        35,
+        85,
+        52,
+        0
+      ],
+      "midRight": [
+        35,
+        85,
+        52,
+        0
+      ],
+      "bottomMid": [
+        35,
+        85,
+        52,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "700d5fe867e6025a011f3f5600449012c1e8234f7f407fa0ef8fc37d1e11ba85",
+  "leafNormalSha256": "11960172a6cf581ccac7de7964d3479fc1d7e24cb375fac5ecd56df36ab702fd",
+  "leafOrmSha256": "b96ef14d38d06b65b6df005fbdf1a066a8e6cb1e518ab5d0c52a4683799089c9"
+}

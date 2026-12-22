@@ -1,0 +1,75 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 42",
+  "kinds": [
+    "scrub",
+    "herb",
+    "plantation",
+    "ornamental",
+    "carnivorous",
+    "berry"
+  ],
+  "totalEntries": 68,
+  "exactPresetCount": 0,
+  "approxPresetCount": 0,
+  "pendingEngineCount": 68,
+  "colorOnlyClonesSkipped": 0,
+  "validationErrors": 0,
+  "localNameCollisions": [],
+  "sampleMatrix": [
+    {
+      "kind": "scrub",
+      "sampleSpecies": "Old Man Saltbush",
+      "sourceId": 504,
+      "lod": "recommended (needs native generator first)",
+      "windWeights": "recommended",
+      "winterSummer": "recommended (seasonDay currently wired for trees only)",
+      "snowRainSurface": "recommended (world surface_field exists; non-tree material tinting unverified)"
+    },
+    {
+      "kind": "herb",
+      "sampleSpecies": "Arctic Willow",
+      "sourceId": 508,
+      "lod": "recommended (needs native generator first)",
+      "windWeights": "recommended",
+      "winterSummer": "recommended (seasonDay currently wired for trees only)",
+      "snowRainSurface": "recommended (world surface_field exists; non-tree material tinting unverified)"
+    },
+    {
+      "kind": "plantation",
+      "sampleSpecies": "Arabica Coffee",
+      "sourceId": 520,
+      "lod": "recommended (needs native generator first)",
+      "windWeights": "recommended",
+      "winterSummer": "recommended (seasonDay currently wired for trees only)",
+      "snowRainSurface": "recommended (world surface_field exists; non-tree material tinting unverified)"
+    },
+    {
+      "kind": "ornamental",
+      "sampleSpecies": "Garden Rose",
+      "sourceId": 532,
+      "lod": "recommended (needs native generator first)",
+      "windWeights": "recommended",
+      "winterSummer": "recommended (seasonDay currently wired for trees only)",
+      "snowRainSurface": "recommended (world surface_field exists; non-tree material tinting unverified)"
+    },
+    {
+      "kind": "carnivorous",
+      "sampleSpecies": "Venus Flytrap",
+      "sourceId": 542,
+      "lod": "recommended (needs native generator first)",
+      "windWeights": "recommended",
+      "winterSummer": "recommended (seasonDay currently wired for trees only)",
+      "snowRainSurface": "recommended (world surface_field exists; non-tree material tinting unverified)"
+    },
+    {
+      "kind": "berry",
+      "sampleSpecies": "Red Raspberry",
+      "sourceId": 576,
+      "lod": "recommended (needs native generator first)",
+      "windWeights": "recommended",
+      "winterSummer": "recommended (seasonDay currently wired for trees only)",
+      "snowRainSurface": "recommended (world surface_field exists; non-tree material tinting unverified)"
+    }
+  ]
+}

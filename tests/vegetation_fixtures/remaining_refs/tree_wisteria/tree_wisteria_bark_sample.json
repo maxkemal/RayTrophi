@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tree Wisteria",
+  "family": "raceme/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      81.37,
+      69.75,
+      59.05,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      2,
+      255
+    ],
+    "maxRgba": [
+      209,
+      219,
+      180,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        88,
+        76,
+        67,
+        255
+      ],
+      "center": [
+        104,
+        87,
+        75,
+        255
+      ],
+      "midRight": [
+        52,
+        41,
+        33,
+        255
+      ],
+      "bottomMid": [
+        93,
+        80,
+        70,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.29,
+      128.02,
+      214.85,
+      255
+    ],
+    "minRgba": [
+      2,
+      2,
+      138,
+      255
+    ],
+    "maxRgba": [
+      254,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        238,
+        138,
+        191,
+        255
+      ],
+      "center": [
+        79,
+        74,
+        232,
+        255
+      ],
+      "midRight": [
+        8,
+        154,
+        161,
+        255
+      ],
+      "bottomMid": [
+        156,
+        77,
+        241,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      211.34,
+      226.05,
+      0,
+      113.84
+    ],
+    "minRgba": [
+      50,
+      149,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.39644,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        183,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "beef6f5c57b37cb5466bf3c6272c567b55c418de6e89989b73e9822f4c3edf31",
+  "barkNormalSha256": "fa62021457c3ee7055b22db9703836a233e85955376ec1156adcdc1fe0bd1724",
+  "barkOrmSha256": "02990e1edbf1d9b1a88e186b4ed64d52d49e46c2e04a932e02ee4c6a09bba2f8"
+}

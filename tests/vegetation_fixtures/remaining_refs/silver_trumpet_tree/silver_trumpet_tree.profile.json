@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Silver Trumpet Tree",
+  "botanicalName": "Tabebuia aurea",
+  "slug": "silver_trumpet_tree",
+  "family": "bloom/cork",
+  "shape": "bloom",
+  "barkType": "cork",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.843,
+    "widths": [
+      0.808,
+      0.946,
+      1,
+      0.84,
+      0.432
+    ],
+    "arch": 0.046,
+    "forkStart": null,
+    "forkLift": 0.887,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.428,
+    "fingers": 5,
+    "fingerWidth": 0.812,
+    "petiolule": 0.265,
+    "bloom": 0.724
+  },
+  "bark": {
+    "barkType": "cork",
+    "bark": "#766a5f",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.579,
+    "barkScale": 0.998,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.45,
+    "lichen": 0.207,
+    "weathering": 0.58,
+    "roughness": 0.97
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 8.91,
+    "radius": 0.296,
+    "bend": 0.332,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.213,
+    "spread": 0.418,
+    "lift": 0.626,
+    "twist": 0.656,
+    "branches": 18,
+    "forks": 6,
+    "density": 1.15,
+    "leafSize": 0.301,
+    "droop": 0.181,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom",
+    "bark:cork"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom",
+    "bark_type:cork"
+  ],
+  "ready": false
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Golden Cane Palm",
+  "family": "frond/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      142.03,
+      137.1,
+      72.09,
+      255
+    ],
+    "minRgba": [
+      25,
+      23,
+      12,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      176,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        182,
+        186,
+        102,
+        255
+      ],
+      "center": [
+        161,
+        155,
+        81,
+        255
+      ],
+      "midRight": [
+        130,
+        124,
+        64,
+        255
+      ],
+      "bottomMid": [
+        145,
+        143,
+        77,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      124.78,
+      249.83,
+      255
+    ],
+    "minRgba": [
+      32,
+      28,
+      171,
+      255
+    ],
+    "maxRgba": [
+      227,
+      244,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        134,
+        230,
+        204,
+        255
+      ],
+      "center": [
+        129,
+        98,
+        251,
+        255
+      ],
+      "midRight": [
+        124,
+        120,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        226,
+        208,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      236.92,
+      189.28,
+      0,
+      123.12
+    ],
+    "minRgba": [
+      81,
+      129,
+      0,
+      31
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      203
+    ],
+    "alphaCoverageGe050": 0.52785,
+    "samples": {
+      "topLeft": [
+        252,
+        195,
+        0,
+        151
+      ],
+      "center": [
+        254,
+        198,
+        0,
+        137
+      ],
+      "midRight": [
+        251,
+        186,
+        0,
+        125
+      ],
+      "bottomMid": [
+        250,
+        189,
+        0,
+        140
+      ]
+    }
+  },
+  "barkAlbedoSha256": "88501176dc8e809db5cea0b35746c46cd3385b4dd8857eaaedccc1fe439d6788",
+  "barkNormalSha256": "9958bccc9f6d6a2100ccc31fbafc2d7ec2771401bfa9af31a9b2b64dbc2ce74a",
+  "barkOrmSha256": "629dfdb68ff2166794c5bd793d1e63409293b118a52c58ff82d642c301711900"
+}

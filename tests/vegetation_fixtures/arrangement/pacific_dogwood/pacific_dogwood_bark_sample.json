@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pacific Dogwood",
+  "family": "bloom/fine",
+  "seed": 1,
+  "barkType": "fine",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      132.9,
+      130.59,
+      124.74,
+      255
+    ],
+    "minRgba": [
+      37,
+      33,
+      22,
+      255
+    ],
+    "maxRgba": [
+      253,
+      247,
+      237,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        136,
+        137,
+        135,
+        255
+      ],
+      "center": [
+        139,
+        134,
+        128,
+        255
+      ],
+      "midRight": [
+        117,
+        112,
+        106,
+        255
+      ],
+      "bottomMid": [
+        147,
+        145,
+        141,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128,
+      250.8,
+      255
+    ],
+    "minRgba": [
+      9,
+      12,
+      161,
+      255
+    ],
+    "maxRgba": [
+      245,
+      247,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        137,
+        130,
+        255,
+        255
+      ],
+      "center": [
+        118,
+        104,
+        252,
+        255
+      ],
+      "midRight": [
+        131,
+        122,
+        255,
+        255
+      ],
+      "bottomMid": [
+        114,
+        112,
+        253,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      242.46,
+      181.32,
+      0,
+      124.08
+    ],
+    "minRgba": [
+      85,
+      109,
+      0,
+      26
+    ],
+    "maxRgba": [
+      255,
+      248,
+      0,
+      199
+    ],
+    "alphaCoverageGe050": 0.37564,
+    "samples": {
+      "topLeft": [
+        244,
+        192,
+        0,
+        122
+      ],
+      "center": [
+        254,
+        190,
+        0,
+        133
+      ],
+      "midRight": [
+        251,
+        177,
+        0,
+        113
+      ],
+      "bottomMid": [
+        250,
+        183,
+        0,
+        131
+      ]
+    }
+  },
+  "barkAlbedoSha256": "0bbda5740452a8a47f4fd4f40ce9ab81785910ce84252da3bb22c81462da8d2b",
+  "barkNormalSha256": "29147c30c406a1fb35db2d201e10a5394b2a1cffe9e188b985a8458f53aa47fa",
+  "barkOrmSha256": "b140735c5b5b9df88600a104fc8b2e067eb2a47c3b7d63ce174f5e239ab53543"
+}

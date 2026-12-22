@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "California Buckeye",
+  "family": "palmate/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      136.33,
+      136.84,
+      132,
+      255
+    ],
+    "minRgba": [
+      46,
+      46,
+      23,
+      255
+    ],
+    "maxRgba": [
+      222,
+      228,
+      203,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        145,
+        149,
+        148,
+        255
+      ],
+      "center": [
+        135,
+        134,
+        129,
+        255
+      ],
+      "midRight": [
+        117,
+        115,
+        110,
+        255
+      ],
+      "bottomMid": [
+        138,
+        140,
+        137,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128.01,
+      251.48,
+      255
+    ],
+    "minRgba": [
+      7,
+      7,
+      152,
+      255
+    ],
+    "maxRgba": [
+      246,
+      248,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        151,
+        151,
+        251,
+        255
+      ],
+      "center": [
+        115,
+        132,
+        254,
+        255
+      ],
+      "midRight": [
+        120,
+        119,
+        254,
+        255
+      ],
+      "bottomMid": [
+        134,
+        143,
+        254,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      245.97,
+      167.75,
+      0,
+      131.09
+    ],
+    "minRgba": [
+      89,
+      95,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      204
+    ],
+    "alphaCoverageGe050": 0.67168,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        133
+      ],
+      "center": [
+        254,
+        178,
+        0,
+        132
+      ],
+      "midRight": [
+        249,
+        165,
+        0,
+        126
+      ],
+      "bottomMid": [
+        250,
+        171,
+        0,
+        137
+      ]
+    }
+  },
+  "barkAlbedoSha256": "924c1d08905ec15835c698143346c7a6624f60002d6043bef800f10c6fa1ff92",
+  "barkNormalSha256": "0a2d731b44adaef03f5f06c92a9ec6d33a80757046a609c66bbb10b777b747d6",
+  "barkOrmSha256": "446a1555cdbeb7038633958990d5dac2286fb9438148c493889d3f88e68a8b3a"
+}

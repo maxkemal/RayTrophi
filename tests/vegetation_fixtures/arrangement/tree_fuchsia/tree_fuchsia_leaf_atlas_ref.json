@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tree Fuchsia",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.281,
+    "form": "ovate",
+    "ribs": 11,
+    "teeth": 18,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      134.75,
+      85.86,
+      47.04,
+      125.41
+    ],
+    "minRgba": [
+      39,
+      45,
+      26,
+      0
+    ],
+    "maxRgba": [
+      248,
+      189,
+      98,
+      255
+    ],
+    "alphaCoverageGe050": 0.49179,
+    "samples": {
+      "topLeft": [
+        50,
+        89,
+        48,
+        0
+      ],
+      "center": [
+        181,
+        54,
+        31,
+        0
+      ],
+      "midRight": [
+        185,
+        55,
+        32,
+        0
+      ],
+      "bottomMid": [
+        216,
+        64,
+        37,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "4ed953316a4821e3d6f429f78aac4861d490b349b600f85fa5eacd4537ce1856",
+  "leafNormalSha256": "1acdf7ff6cbcc5569cf5a745314bd7aaf1274d7dfdc0dedab3125f95eb4806a1",
+  "leafOrmSha256": "dcd00dfc0ba74f447a4dcbef60364e60437896e1a43214eacb7cebf172f2193f"
+}

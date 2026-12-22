@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Strawberry Snowball Tree",
+  "family": "redbud/fine",
+  "seed": 1,
+  "barkType": "fine",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      130.31,
+      127.87,
+      121.96,
+      255
+    ],
+    "minRgba": [
+      36,
+      32,
+      22,
+      255
+    ],
+    "maxRgba": [
+      248,
+      242,
+      232,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        133,
+        134,
+        132,
+        255
+      ],
+      "center": [
+        136,
+        131,
+        125,
+        255
+      ],
+      "midRight": [
+        115,
+        110,
+        104,
+        255
+      ],
+      "bottomMid": [
+        144,
+        142,
+        138,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128,
+      250.5,
+      255
+    ],
+    "minRgba": [
+      8,
+      11,
+      160,
+      255
+    ],
+    "maxRgba": [
+      246,
+      248,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        138,
+        130,
+        255,
+        255
+      ],
+      "center": [
+        118,
+        103,
+        252,
+        255
+      ],
+      "midRight": [
+        131,
+        122,
+        255,
+        255
+      ],
+      "bottomMid": [
+        114,
+        111,
+        253,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      242.22,
+      181.37,
+      0,
+      124.03
+    ],
+    "minRgba": [
+      84,
+      109,
+      0,
+      26
+    ],
+    "maxRgba": [
+      255,
+      248,
+      0,
+      201
+    ],
+    "alphaCoverageGe050": 0.37459,
+    "samples": {
+      "topLeft": [
+        244,
+        192,
+        0,
+        122
+      ],
+      "center": [
+        254,
+        190,
+        0,
+        133
+      ],
+      "midRight": [
+        251,
+        177,
+        0,
+        113
+      ],
+      "bottomMid": [
+        250,
+        183,
+        0,
+        131
+      ]
+    }
+  },
+  "barkAlbedoSha256": "50fe4a4073bd1e1c303e8282c11a845fe748da48240f599964ee67a44776525d",
+  "barkNormalSha256": "c038deb49375e1ea8a1eea7360c01fae3e0f7f8bb7376bc36eb1f610b7745285",
+  "barkOrmSha256": "fcebd691c16efc238805f3d301bea40beffeb3fc737b7bc778600db6f9ce9fc0"
+}

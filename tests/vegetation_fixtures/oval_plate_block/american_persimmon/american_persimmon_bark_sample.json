@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "American Persimmon",
+  "family": "oval/block",
+  "seed": 1,
+  "barkType": "block",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      51.54,
+      46.11,
+      39.94,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      157,
+      154,
+      131,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        43,
+        35,
+        27,
+        255
+      ],
+      "center": [
+        48,
+        38,
+        29,
+        255
+      ],
+      "midRight": [
+        22,
+        18,
+        14,
+        255
+      ],
+      "bottomMid": [
+        59,
+        53,
+        47,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.43,
+      128.02,
+      206.37,
+      255
+    ],
+    "minRgba": [
+      2,
+      2,
+      139,
+      255
+    ],
+    "maxRgba": [
+      254,
+      254,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        222,
+        77,
+        196,
+        255
+      ],
+      "center": [
+        13,
+        101,
+        174,
+        255
+      ],
+      "midRight": [
+        250,
+        121,
+        161,
+        255
+      ],
+      "bottomMid": [
+        245,
+        118,
+        177,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      197.8,
+      230.64,
+      0,
+      87.79
+    ],
+    "minRgba": [
+      51,
+      162,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.25122,
+    "samples": {
+      "topLeft": [
+        196,
+        226,
+        0,
+        45
+      ],
+      "center": [
+        195,
+        229,
+        0,
+        86
+      ],
+      "midRight": [
+        89,
+        238,
+        0,
+        12
+      ],
+      "bottomMid": [
+        237,
+        233,
+        0,
+        104
+      ]
+    }
+  },
+  "barkAlbedoSha256": "6bcee651f488496bb4231d5f9c3452d4f959740bf64f22109d277a85b313a0e5",
+  "barkNormalSha256": "b45c0636e6a4dc7be928f8d3efa5966d486682f51da90200c4fed0da1bb01132",
+  "barkOrmSha256": "91129a35f491865b8330fc4e35d08abad1f67fb62707715907ca5222d6e44fe8"
+}

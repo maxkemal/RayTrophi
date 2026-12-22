@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "High Plateau Coconut",
+  "family": "frond/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      142.03,
+      133.54,
+      119.99,
+      255
+    ],
+    "minRgba": [
+      25,
+      23,
+      19,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        182,
+        181,
+        171,
+        255
+      ],
+      "center": [
+        161,
+        151,
+        135,
+        255
+      ],
+      "midRight": [
+        130,
+        121,
+        107,
+        255
+      ],
+      "bottomMid": [
+        145,
+        139,
+        128,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      123.38,
+      248.1,
+      255
+    ],
+    "minRgba": [
+      30,
+      21,
+      163,
+      255
+    ],
+    "maxRgba": [
+      229,
+      247,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        134,
+        237,
+        193,
+        255
+      ],
+      "center": [
+        130,
+        91,
+        250,
+        255
+      ],
+      "midRight": [
+        123,
+        118,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        234,
+        198,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      235.57,
+      189.19,
+      0,
+      123.21
+    ],
+    "minRgba": [
+      76,
+      129,
+      0,
+      31
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      208
+    ],
+    "alphaCoverageGe050": 0.52921,
+    "samples": {
+      "topLeft": [
+        252,
+        195,
+        0,
+        151
+      ],
+      "center": [
+        254,
+        198,
+        0,
+        137
+      ],
+      "midRight": [
+        251,
+        186,
+        0,
+        125
+      ],
+      "bottomMid": [
+        250,
+        189,
+        0,
+        140
+      ]
+    }
+  },
+  "barkAlbedoSha256": "ce2c4b6580c307bb4ceda1848c953124db2223fbdca194a5a081c091697fcb25",
+  "barkNormalSha256": "75ec0067561328b9c6943c42d992489c77a1ae451fc53ba5751fd579ba6c3920",
+  "barkOrmSha256": "ad5758ce7737ed737665eeec5c564bcd300ae0e5b0da09f104d53d2704846ed0"
+}

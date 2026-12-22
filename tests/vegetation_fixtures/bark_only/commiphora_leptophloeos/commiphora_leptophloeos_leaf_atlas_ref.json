@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Commiphora leptophloeos",
+  "family": "compound/mottled",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.384,
+    "pairs": 2,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.211,
+    "terminalWidth": 0.166,
+    "firstPair": 0.177,
+    "lastPair": 0.629,
+    "rise": 0.136,
+    "petiolule": 0.086
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      105.53,
+      120.88,
+      56.46,
+      60.3
+    ],
+    "minRgba": [
+      56,
+      71,
+      30,
+      0
+    ],
+    "maxRgba": [
+      197,
+      212,
+      107,
+      255
+    ],
+    "alphaCoverageGe050": 0.23646,
+    "samples": {
+      "topLeft": [
+        71,
+        88,
+        38,
+        0
+      ],
+      "center": [
+        93,
+        109,
+        50,
+        0
+      ],
+      "midRight": [
+        92,
+        107,
+        49,
+        0
+      ],
+      "bottomMid": [
+        148,
+        162,
+        80,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "eebb2af8e2cddbec6edaf004df4402104fd079f4979c52863fe9f2722660534f",
+  "leafNormalSha256": "b81efe29e3bedbb9d403f205a2c2ecb821bf1cd0cbf06469d834e981d9bcb59e",
+  "leafOrmSha256": "a58575cb3f1ac3bbc0e5644911e0f6d5a93136917369b296c162fb6bdedc3a30"
+}

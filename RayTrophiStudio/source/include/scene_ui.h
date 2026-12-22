@@ -492,11 +492,6 @@ public:
     void addProceduralCube(UIContext& ctx);       // Add a procedural cube mesh
     void addProceduralSphere(UIContext& ctx);     // Add a procedural UV sphere mesh
     void addProceduralCylinder(UIContext& ctx);   // Add a procedural cylinder mesh
-    void addProceduralRock(UIContext& ctx);       // Add a procedural rock mesh (quad-based)
-    void addProceduralBrickWall(UIContext& ctx);  // Add a procedural brick wall mesh (quad-based)
-    void addProceduralTorus(UIContext& ctx);      // Add a procedural torus mesh (quad-based)
-    void addProceduralStaircase(UIContext& ctx);  // Add a procedural staircase mesh (quad-based)
-    void drawProceduralGeneratorWindow(UIContext& ctx);
 
     // ── Destruction: convex Voronoi pre-fracture (Faz 1, geometry only) ───────
     // Split the given mesh node into convex shard meshes. The original mesh is
@@ -590,54 +585,6 @@ public:
     // consumers (erase, unfracture, Make Breakable) keep working unchanged.
     std::map<std::string, std::vector<int>> fracture_shard_clusters_;
     
-    // Procedural generator window state
-    bool show_procedural_generator = false;
-    int procedural_generator_type = 0; // 0 = Rock, 1 = Brick Wall, 2 = Torus, 3 = Staircase
-    
-    // Rock parameters
-    char rock_name[64] = "Rock";
-    int rock_resolution = 16;
-    float rock_radius = 1.0f;
-    float rock_noise_scale = 1.5f;
-    float rock_noise_strength = 0.3f;
-    int rock_noise_octaves = 4;
-    float rock_scale_x = 1.0f;
-    float rock_scale_y = 1.0f;
-    float rock_scale_z = 1.0f;
-    float rock_flatness = 0.0f; // 0.0 = none
-    int rock_seed = 1337;
-    int rock_material_selection = 0;
-
-    // Brick wall parameters
-    char brick_name[64] = "Brick_Wall";
-    int brick_rows = 5;
-    int brick_cols = 8;
-    float brick_width = 1.0f;
-    float brick_height = 0.3f;
-    float brick_depth = 0.5f;
-    float brick_mortar_gap = 0.05f;
-    float brick_tilt_variation = 0.02f;
-    float brick_pos_variation = 0.01f;
-    int brick_seed = 42;
-    int brick_material_selection = 0;
-
-    // Torus parameters
-    char torus_name[64] = "Torus";
-    float torus_major_radius = 1.0f;
-    float torus_minor_radius = 0.3f;
-    int torus_radial_segments = 32;
-    int torus_tubular_segments = 16;
-    int torus_material_selection = 0;
-
-    // Staircase parameters
-    char stairs_name[64] = "Staircase";
-    int stairs_steps = 10;
-    float stairs_step_width = 2.0f;
-    float stairs_step_depth = 0.3f;
-    float stairs_step_height = 0.2f;
-    bool stairs_solid = true;
-    int stairs_material_selection = 0;
-
     float panel_alpha = 0.9f; // Default transparency (0.9 = mostly opaque)
     void setSceneLoadingStage(const std::string& stage);
     std::string getSceneLoadingStage() const;

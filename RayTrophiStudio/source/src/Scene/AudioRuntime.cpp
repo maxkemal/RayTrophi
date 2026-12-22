@@ -4,11 +4,14 @@
 #include "Audio/AudioAuthoring.h"
 #include "Audio/AudioService.h"
 #include "Audio/AudioThunderBridge.h"
+#include "Audio/AudioWaterVoices.h"
 #include "Audio/AudioWeatherBridge.h"
 #include "Camera.h"
 #include "UIContext.h"
 #include "scene_data.h"
 #include "PerfProfile.h"
+#include "Water/WaterFalls.h"
+#include "Water/WaterWorld.h"
 
 namespace audio {
 
@@ -45,6 +48,16 @@ void tickRuntime(UIContext& ctx, double transport_seconds, bool playing) {
     {
         RTPERF_FRAME_SCOPE("audio.tick.weather_reactions");
         tickWeatherReactions(ctx);
+    }
+    {
+        RTPERF_FRAME_SCOPE("audio.tick.water");
+        std::vector<WaterVoiceTarget> water;
+        for (const Water::WaterSoundSource& s :
+             Water::collectWaterSounds(Water::WaterWorld::global(), camera.lookfrom)) {
+            water.push_back({s.key, {s.position.x, s.position.y, s.position.z},
+                             s.gain, s.pitch, s.minDistance, s.maxDistance});
+        }
+        ctx.scene.audio->tickWater(water);
     }
     {
         RTPERF_FRAME_SCOPE("audio.tick.acoustics");

@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Hancornia speciosa",
+  "botanicalName": "Hancornia speciosa",
+  "slug": "hancornia_speciosa",
+  "family": "bloom/furrowed",
+  "shape": "bloom",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.81,
+    "widths": [
+      0.746,
+      0.96,
+      1,
+      0.742,
+      0.469
+    ],
+    "arch": 0.072,
+    "forkStart": null,
+    "forkLift": 0.843,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.173,
+    "form": "lance",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0.042,
+    "bloom": 0.195
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#865442",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.278,
+    "barkScale": 0.924,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.224,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 6.96,
+    "radius": 0.184,
+    "bend": 0.414,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.226,
+    "spread": 0.462,
+    "lift": 0.516,
+    "twist": 0.714,
+    "branches": 17,
+    "forks": 6,
+    "density": 1.07,
+    "leafSize": 0.212,
+    "droop": 0.193,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

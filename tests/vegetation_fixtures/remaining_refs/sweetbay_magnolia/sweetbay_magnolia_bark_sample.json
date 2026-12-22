@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sweetbay Magnolia",
+  "family": "magnolia/lenticel",
+  "seed": 1,
+  "barkType": "lenticel",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.58,
+      124.52,
+      110.33,
+      255
+    ],
+    "minRgba": [
+      37,
+      33,
+      28,
+      255
+    ],
+    "maxRgba": [
+      220,
+      212,
+      177,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        143,
+        142,
+        130,
+        255
+      ],
+      "center": [
+        133,
+        127,
+        112,
+        255
+      ],
+      "midRight": [
+        116,
+        110,
+        96,
+        255
+      ],
+      "bottomMid": [
+        129,
+        124,
+        111,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      127.99,
+      127.98,
+      251.92,
+      255
+    ],
+    "minRgba": [
+      17,
+      26,
+      183,
+      255
+    ],
+    "maxRgba": [
+      235,
+      235,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        140,
+        140,
+        254,
+        255
+      ],
+      "center": [
+        121,
+        128,
+        255,
+        255
+      ],
+      "midRight": [
+        124,
+        128,
+        255,
+        255
+      ],
+      "bottomMid": [
+        136,
+        171,
+        247,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      244.56,
+      163.03,
+      0,
+      132.28
+    ],
+    "minRgba": [
+      111,
+      99,
+      0,
+      34
+    ],
+    "maxRgba": [
+      255,
+      219,
+      0,
+      217
+    ],
+    "alphaCoverageGe050": 0.78831,
+    "samples": {
+      "topLeft": [
+        252,
+        171,
+        0,
+        137
+      ],
+      "center": [
+        254,
+        173,
+        0,
+        134
+      ],
+      "midRight": [
+        250,
+        160,
+        0,
+        131
+      ],
+      "bottomMid": [
+        245,
+        165,
+        0,
+        141
+      ]
+    }
+  },
+  "barkAlbedoSha256": "2dfc3b719a5c498e23dd0b4f1a7a654925d9534477b203b06feffdb1dba96bdc",
+  "barkNormalSha256": "6874f7c1558dd2fb3441cffb13d92f798e5ca5f05889d056ed2e1590cd287777",
+  "barkOrmSha256": "f575644adbe42b1ccbe62325f5fb677acc62e61164ab93a0927b07b98b55c03d"
+}

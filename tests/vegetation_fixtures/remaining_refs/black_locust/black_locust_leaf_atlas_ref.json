@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Black Locust",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.284,
+    "pairs": 8,
+    "pinnae": 0,
+    "terminal": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      166.22,
+      175.96,
+      131.8,
+      95.01
+    ],
+    "minRgba": [
+      58,
+      82,
+      41,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.3726,
+    "samples": {
+      "topLeft": [
+        73,
+        101,
+        50,
+        0
+      ],
+      "center": [
+        215,
+        207,
+        187,
+        0
+      ],
+      "midRight": [
+        220,
+        212,
+        192,
+        0
+      ],
+      "bottomMid": [
+        255,
+        246,
+        223,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "628f7f9de43dcf17804215808ebc79ad7f2375b8139fb00334b10493d7001324",
+  "leafNormalSha256": "649f36c06892b5a3bc0ec8b0f7b1af25868b2a9f7e0655267b63495c127da20c",
+  "leafOrmSha256": "43b66e2b76fef5daed218fa8c402f06dad8dc723a7689befd1ba39283ad8fe4a"
+}

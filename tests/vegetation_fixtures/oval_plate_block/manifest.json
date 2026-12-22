@@ -1,0 +1,3092 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 25 (oval_plate_block)",
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "totalSpecies": 27,
+  "readyCount": 6,
+  "portPendingCount": 21,
+  "errorCount": 0,
+  "exportedSpecies": [
+    {
+      "species": "American Persimmon",
+      "botanicalName": "Diospyros virginiana",
+      "slug": "american_persimmon",
+      "family": "oval/block",
+      "blockers": [
+        "bark:block",
+        "organ:fruit"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "fruit",
+      "seeds": {
+        "1": {
+          "leaves": 17992,
+          "barkVertices": 33032,
+          "barkTriangles": 48096,
+          "leafVertices": 107952,
+          "leafTriangles": 71968,
+          "totalTriangles": 120064,
+          "barkBounds": {
+            "min": [
+              -7.342589855194092,
+              0,
+              -5.227476119995117
+            ],
+            "max": [
+              5.243467330932617,
+              14.176947593688965,
+              5.875182151794434
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.719374656677246,
+              5.296777725219727,
+              -5.50795841217041
+            ],
+            "max": [
+              5.537662982940674,
+              14.58907413482666,
+              6.426106929779053
+            ]
+          }
+        },
+        "7": {
+          "leaves": 17736,
+          "barkVertices": 33032,
+          "barkTriangles": 48096,
+          "leafVertices": 106416,
+          "leafTriangles": 70944,
+          "totalTriangles": 119040,
+          "barkBounds": {
+            "min": [
+              -5.283230304718018,
+              0,
+              -7.157691955566406
+            ],
+            "max": [
+              7.065582275390625,
+              14.403704643249512,
+              4.8551025390625
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.638484954833984,
+              4.483722686767578,
+              -7.600099086761475
+            ],
+            "max": [
+              7.436736106872559,
+              14.643878936767578,
+              5.1743059158325195
+            ]
+          }
+        },
+        "42": {
+          "leaves": 18016,
+          "barkVertices": 33032,
+          "barkTriangles": 48096,
+          "leafVertices": 108096,
+          "leafTriangles": 72064,
+          "totalTriangles": 120160,
+          "barkBounds": {
+            "min": [
+              -6.812876224517822,
+              0,
+              -5.516711711883545
+            ],
+            "max": [
+              4.701819896697998,
+              14.087735176086426,
+              4.799673557281494
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.155630111694336,
+              5.095305442810059,
+              -5.796811580657959
+            ],
+            "max": [
+              4.989962100982666,
+              14.371456146240234,
+              5.12716817855835
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Andean Oak",
+      "botanicalName": "Quercus humboldtii",
+      "slug": "andean_oak",
+      "family": "oval/block",
+      "blockers": [
+        "bark:block",
+        "grow:species_custom"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 43879,
+          "barkVertices": 57445,
+          "barkTriangles": 80928,
+          "leafVertices": 263274,
+          "leafTriangles": 175516,
+          "totalTriangles": 256444,
+          "barkBounds": {
+            "min": [
+              -8.375123977661133,
+              0,
+              -9.38943862915039
+            ],
+            "max": [
+              7.0395073890686035,
+              17.643497467041016,
+              7.322933673858643
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.798576354980469,
+              1.7268530130386353,
+              -9.776701927185059
+            ],
+            "max": [
+              7.3581438064575195,
+              17.902788162231445,
+              7.688513278961182
+            ]
+          }
+        },
+        "7": {
+          "leaves": 43743,
+          "barkVertices": 57445,
+          "barkTriangles": 80928,
+          "leafVertices": 262458,
+          "leafTriangles": 174972,
+          "totalTriangles": 255900,
+          "barkBounds": {
+            "min": [
+              -8.312191009521484,
+              0,
+              -10.301280975341797
+            ],
+            "max": [
+              8.410252571105957,
+              18.188331604003906,
+              7.06619930267334
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.549293518066406,
+              2.303034543991089,
+              -10.639606475830078
+            ],
+            "max": [
+              8.792282104492188,
+              18.366832733154297,
+              7.430780410766602
+            ]
+          }
+        },
+        "42": {
+          "leaves": 43658,
+          "barkVertices": 57530,
+          "barkTriangles": 81088,
+          "leafVertices": 261948,
+          "leafTriangles": 174632,
+          "totalTriangles": 255720,
+          "barkBounds": {
+            "min": [
+              -7.483334541320801,
+              0,
+              -9.540204048156738
+            ],
+            "max": [
+              7.815447807312012,
+              17.696529388427734,
+              7.786782264709473
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.725169658660889,
+              1.9694970846176147,
+              -9.862469673156738
+            ],
+            "max": [
+              8.325984954833984,
+              17.988496780395508,
+              8.03473949432373
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Ber Tree",
+      "botanicalName": "Ziziphus mauritiana",
+      "slug": "ber_tree",
+      "family": "oval/plate",
+      "blockers": [
+        "grow:species_custom"
+      ],
+      "firstBlocker": "grow:species_custom",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 21334,
+          "barkVertices": 40936,
+          "barkTriangles": 57200,
+          "leafVertices": 128004,
+          "leafTriangles": 85336,
+          "totalTriangles": 142536,
+          "barkBounds": {
+            "min": [
+              -3.9189085960388184,
+              0,
+              -3.5132193565368652
+            ],
+            "max": [
+              2.5907559394836426,
+              4.643904685974121,
+              3.506092071533203
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.9618945121765137,
+              -0.5814682245254517,
+              -3.6227471828460693
+            ],
+            "max": [
+              2.653959035873413,
+              4.643240451812744,
+              3.6324210166931152
+            ]
+          }
+        },
+        "7": {
+          "leaves": 21460,
+          "barkVertices": 41021,
+          "barkTriangles": 57360,
+          "leafVertices": 128760,
+          "leafTriangles": 85840,
+          "totalTriangles": 143200,
+          "barkBounds": {
+            "min": [
+              -2.679021120071411,
+              0,
+              -3.0135576725006104
+            ],
+            "max": [
+              2.9516592025756836,
+              4.662609100341797,
+              3.021340847015381
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.7515389919281006,
+              0.39341291785240173,
+              -3.094608783721924
+            ],
+            "max": [
+              3.0298726558685303,
+              4.6614885330200195,
+              3.120001792907715
+            ]
+          }
+        },
+        "42": {
+          "leaves": 21277,
+          "barkVertices": 41021,
+          "barkTriangles": 57360,
+          "leafVertices": 127662,
+          "leafTriangles": 85108,
+          "totalTriangles": 142468,
+          "barkBounds": {
+            "min": [
+              -2.757941484451294,
+              0,
+              -3.562136650085449
+            ],
+            "max": [
+              2.951920986175537,
+              4.7552809715271,
+              2.544001579284668
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.870558500289917,
+              0.32052358984947205,
+              -3.6215407848358154
+            ],
+            "max": [
+              3.059321641921997,
+              4.750350475311279,
+              2.667485237121582
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Black Sapote",
+      "botanicalName": "Diospyros nigra",
+      "slug": "black_sapote",
+      "family": "oval/block",
+      "blockers": [
+        "bark:block"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 23704,
+          "barkVertices": 37513,
+          "barkTriangles": 54176,
+          "leafVertices": 142224,
+          "leafTriangles": 94816,
+          "totalTriangles": 148992,
+          "barkBounds": {
+            "min": [
+              -7.742486476898193,
+              0,
+              -5.659941673278809
+            ],
+            "max": [
+              5.6736979484558105,
+              13.321855545043945,
+              6.3169755935668945
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.041426658630371,
+              4.152822494506836,
+              -5.942431449890137
+            ],
+            "max": [
+              5.933499336242676,
+              13.598153114318848,
+              6.670835018157959
+            ]
+          }
+        },
+        "7": {
+          "leaves": 23628,
+          "barkVertices": 37513,
+          "barkTriangles": 54176,
+          "leafVertices": 141768,
+          "leafTriangles": 94512,
+          "totalTriangles": 148688,
+          "barkBounds": {
+            "min": [
+              -6.110348701477051,
+              0,
+              -7.611855983734131
+            ],
+            "max": [
+              7.423996925354004,
+              13.652198791503906,
+              5.686758518218994
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.369736194610596,
+              3.3766560554504395,
+              -7.948035717010498
+            ],
+            "max": [
+              7.684188365936279,
+              13.929027557373047,
+              5.922605514526367
+            ]
+          }
+        },
+        "42": {
+          "leaves": 23686,
+          "barkVertices": 37513,
+          "barkTriangles": 54176,
+          "leafVertices": 142116,
+          "leafTriangles": 94744,
+          "totalTriangles": 148920,
+          "barkBounds": {
+            "min": [
+              -7.85310173034668,
+              0,
+              -5.731812000274658
+            ],
+            "max": [
+              6.35297155380249,
+              12.999377250671387,
+              5.1462082862854
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.145927429199219,
+              3.523749828338623,
+              -6.100569725036621
+            ],
+            "max": [
+              6.605241298675537,
+              13.270638465881348,
+              5.327441692352295
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Black Tupelo",
+      "botanicalName": "Nyssa sylvatica",
+      "slug": "black_tupelo",
+      "family": "oval/block",
+      "blockers": [
+        "bark:block",
+        "grow:species_custom"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 28200,
+          "barkVertices": 45123,
+          "barkTriangles": 64576,
+          "leafVertices": 169200,
+          "leafTriangles": 112800,
+          "totalTriangles": 177376,
+          "barkBounds": {
+            "min": [
+              -8.119032859802246,
+              0,
+              -6.171806335449219
+            ],
+            "max": [
+              6.185286998748779,
+              16.40288543701172,
+              6.8129167556762695
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.48696231842041,
+              4.0002264976501465,
+              -6.346079349517822
+            ],
+            "max": [
+              6.426973819732666,
+              16.724306106567383,
+              7.197446346282959
+            ]
+          }
+        },
+        "7": {
+          "leaves": 28250,
+          "barkVertices": 45123,
+          "barkTriangles": 64576,
+          "leafVertices": 169500,
+          "leafTriangles": 113000,
+          "totalTriangles": 177576,
+          "barkBounds": {
+            "min": [
+              -6.983770370483398,
+              0,
+              -8.201896667480469
+            ],
+            "max": [
+              7.849334239959717,
+              16.470205307006836,
+              6.195683479309082
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.252655982971191,
+              3.384042263031006,
+              -8.555468559265137
+            ],
+            "max": [
+              8.156835556030273,
+              16.7585506439209,
+              6.389516830444336
+            ]
+          }
+        },
+        "42": {
+          "leaves": 28212,
+          "barkVertices": 45208,
+          "barkTriangles": 64736,
+          "leafVertices": 169272,
+          "leafTriangles": 112848,
+          "totalTriangles": 177584,
+          "barkBounds": {
+            "min": [
+              -8.748067855834961,
+              0,
+              -6.101811408996582
+            ],
+            "max": [
+              7.111063003540039,
+              16.35948944091797,
+              5.9145588874816895
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.018622398376465,
+              3.648191213607788,
+              -6.305901050567627
+            ],
+            "max": [
+              7.385000228881836,
+              16.670942306518555,
+              6.218417644500732
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Brazilian Peroba",
+      "botanicalName": "Aspidosperma polyneuron",
+      "slug": "brazilian_peroba",
+      "family": "oval/block",
+      "blockers": [
+        "bark:block"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 11466,
+          "barkVertices": 27471,
+          "barkTriangles": 40704,
+          "leafVertices": 68796,
+          "leafTriangles": 45864,
+          "totalTriangles": 86568,
+          "barkBounds": {
+            "min": [
+              -6.5675530433654785,
+              0,
+              -9.623437881469727
+            ],
+            "max": [
+              9.126361846923828,
+              27.370203018188477,
+              7.3227667808532715
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.965068340301514,
+              15.345956802368164,
+              -10.045791625976562
+            ],
+            "max": [
+              9.54139518737793,
+              27.796537399291992,
+              7.900343418121338
+            ]
+          }
+        },
+        "7": {
+          "leaves": 11419,
+          "barkVertices": 27471,
+          "barkTriangles": 40704,
+          "leafVertices": 68514,
+          "leafTriangles": 45676,
+          "totalTriangles": 86380,
+          "barkBounds": {
+            "min": [
+              -8.546854972839355,
+              0,
+              -5.938620567321777
+            ],
+            "max": [
+              8.290908813476562,
+              27.109495162963867,
+              9.373454093933105
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.125160217285156,
+              14.396665573120117,
+              -6.367241382598877
+            ],
+            "max": [
+              8.731766700744629,
+              27.594247817993164,
+              9.752203941345215
+            ]
+          }
+        },
+        "42": {
+          "leaves": 11358,
+          "barkVertices": 27471,
+          "barkTriangles": 40704,
+          "leafVertices": 68148,
+          "leafTriangles": 45432,
+          "totalTriangles": 86136,
+          "barkBounds": {
+            "min": [
+              -9.870436668395996,
+              0,
+              -7.484784126281738
+            ],
+            "max": [
+              6.513579845428467,
+              27.75688362121582,
+              6.203306198120117
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -10.503570556640625,
+              15.233084678649902,
+              -7.980269432067871
+            ],
+            "max": [
+              7.127484321594238,
+              28.30341148376465,
+              6.624896049499512
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Canyon Live Oak",
+      "botanicalName": "Quercus chrysolepis",
+      "slug": "canyon_live_oak",
+      "family": "oval/block",
+      "blockers": [
+        "bark:block"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 17961,
+          "barkVertices": 29988,
+          "barkTriangles": 43936,
+          "leafVertices": 107766,
+          "leafTriangles": 71844,
+          "totalTriangles": 115780,
+          "barkBounds": {
+            "min": [
+              -8.859262466430664,
+              0,
+              -6.13853120803833
+            ],
+            "max": [
+              6.45632791519165,
+              14.264214515686035,
+              7.148366451263428
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.066883087158203,
+              4.6750569343566895,
+              -6.344104290008545
+            ],
+            "max": [
+              6.633053302764893,
+              14.400734901428223,
+              7.4031524658203125
+            ]
+          }
+        },
+        "7": {
+          "leaves": 18059,
+          "barkVertices": 29988,
+          "barkTriangles": 43936,
+          "leafVertices": 108354,
+          "leafTriangles": 72236,
+          "totalTriangles": 116172,
+          "barkBounds": {
+            "min": [
+              -6.325837135314941,
+              0,
+              -8.619982719421387
+            ],
+            "max": [
+              8.320954322814941,
+              14.709927558898926,
+              5.753846645355225
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.548064231872559,
+              3.756866455078125,
+              -8.850886344909668
+            ],
+            "max": [
+              8.490667343139648,
+              14.910987854003906,
+              5.941932201385498
+            ]
+          }
+        },
+        "42": {
+          "leaves": 18064,
+          "barkVertices": 29988,
+          "barkTriangles": 43936,
+          "leafVertices": 108384,
+          "leafTriangles": 72256,
+          "totalTriangles": 116192,
+          "barkBounds": {
+            "min": [
+              -7.8263092041015625,
+              0,
+              -6.5294108390808105
+            ],
+            "max": [
+              5.609367847442627,
+              14.018692970275879,
+              5.747807502746582
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.01130485534668,
+              4.078909397125244,
+              -6.7804484367370605
+            ],
+            "max": [
+              5.774575710296631,
+              14.244747161865234,
+              5.8164873123168945
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Cashew",
+      "botanicalName": "Anacardium occidentale",
+      "slug": "cashew",
+      "family": "oval/plate",
+      "blockers": [],
+      "firstBlocker": null,
+      "ready": true,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 15594,
+          "barkVertices": 30211,
+          "barkTriangles": 44480,
+          "leafVertices": 93564,
+          "leafTriangles": 62376,
+          "totalTriangles": 106856,
+          "barkBounds": {
+            "min": [
+              -5.758769989013672,
+              0,
+              -6.7037858963012695
+            ],
+            "max": [
+              6.494531631469727,
+              8.827250480651855,
+              6.925685882568359
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.01224946975708,
+              1.8461477756500244,
+              -6.928207874298096
+            ],
+            "max": [
+              6.637969493865967,
+              8.95171070098877,
+              7.154934883117676
+            ]
+          }
+        },
+        "7": {
+          "leaves": 15715,
+          "barkVertices": 30126,
+          "barkTriangles": 44320,
+          "leafVertices": 94290,
+          "leafTriangles": 62860,
+          "totalTriangles": 107180,
+          "barkBounds": {
+            "min": [
+              -6.854562759399414,
+              0,
+              -4.948861122131348
+            ],
+            "max": [
+              6.735650062561035,
+              10.013813972473145,
+              6.392129898071289
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.023749351501465,
+              1.6364272832870483,
+              -5.150937080383301
+            ],
+            "max": [
+              6.9396538734436035,
+              10.272161483764648,
+              6.579551696777344
+            ]
+          }
+        },
+        "42": {
+          "leaves": 15580,
+          "barkVertices": 30211,
+          "barkTriangles": 44480,
+          "leafVertices": 93480,
+          "leafTriangles": 62320,
+          "totalTriangles": 106800,
+          "barkBounds": {
+            "min": [
+              -7.138855457305908,
+              0,
+              -5.213832855224609
+            ],
+            "max": [
+              4.724367618560791,
+              9.287581443786621,
+              5.501481533050537
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.398061275482178,
+              2.077059268951416,
+              -5.419509410858154
+            ],
+            "max": [
+              4.845465183258057,
+              9.444732666015625,
+              5.730521202087402
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Coast Live Oak",
+      "botanicalName": "Quercus agrifolia",
+      "slug": "coast_live_oak",
+      "family": "oval/block",
+      "blockers": [
+        "bark:block"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "spiny",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 15594,
+          "barkVertices": 30126,
+          "barkTriangles": 44320,
+          "leafVertices": 93564,
+          "leafTriangles": 62376,
+          "totalTriangles": 106696,
+          "barkBounds": {
+            "min": [
+              -8.887994766235352,
+              0,
+              -10.033045768737793
+            ],
+            "max": [
+              9.780113220214844,
+              13.661653518676758,
+              10.559630393981934
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.094338417053223,
+              3.0763792991638184,
+              -10.199746131896973
+            ],
+            "max": [
+              9.859947204589844,
+              13.75097370147705,
+              10.75551700592041
+            ]
+          }
+        },
+        "7": {
+          "leaves": 15715,
+          "barkVertices": 30126,
+          "barkTriangles": 44320,
+          "leafVertices": 94290,
+          "leafTriangles": 62860,
+          "totalTriangles": 107180,
+          "barkBounds": {
+            "min": [
+              -10.313398361206055,
+              0,
+              -7.626036643981934
+            ],
+            "max": [
+              10.284521102905273,
+              15.030118942260742,
+              9.583671569824219
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -10.43083667755127,
+              2.738579511642456,
+              -7.788371562957764
+            ],
+            "max": [
+              10.427791595458984,
+              15.236472129821777,
+              9.727920532226562
+            ]
+          }
+        },
+        "42": {
+          "leaves": 15580,
+          "barkVertices": 30211,
+          "barkTriangles": 44480,
+          "leafVertices": 93480,
+          "leafTriangles": 62320,
+          "totalTriangles": 106800,
+          "barkBounds": {
+            "min": [
+              -10.603182792663574,
+              0,
+              -7.853564262390137
+            ],
+            "max": [
+              7.116401672363281,
+              13.817028045654297,
+              8.395561218261719
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -10.813767433166504,
+              3.37410044670105,
+              -8.022378921508789
+            ],
+            "max": [
+              7.187758922576904,
+              13.948831558227539,
+              8.586194038391113
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Coastal Sandalwood",
+      "botanicalName": "Santalum ellipticum",
+      "slug": "coastal_sandalwood",
+      "family": "oval/block",
+      "blockers": [
+        "bark:block",
+        "arrangement:opposite"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 19638,
+          "barkVertices": 32947,
+          "barkTriangles": 47936,
+          "leafVertices": 117828,
+          "leafTriangles": 78552,
+          "totalTriangles": 126488,
+          "barkBounds": {
+            "min": [
+              -2.5942366123199463,
+              0,
+              -1.9778639078140259
+            ],
+            "max": [
+              1.9548454284667969,
+              2.6262943744659424,
+              2.201223373413086
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.7271268367767334,
+              0.4186048209667206,
+              -2.055069923400879
+            ],
+            "max": [
+              2.048138380050659,
+              2.7066686153411865,
+              2.359959363937378
+            ]
+          }
+        },
+        "7": {
+          "leaves": 19649,
+          "barkVertices": 33032,
+          "barkTriangles": 48096,
+          "leafVertices": 117894,
+          "leafTriangles": 78596,
+          "totalTriangles": 126692,
+          "barkBounds": {
+            "min": [
+              -2.431870937347412,
+              0,
+              -2.6044089794158936
+            ],
+            "max": [
+              2.5267715454101562,
+              2.7569355964660645,
+              2.037630796432495
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.544224262237549,
+              0.17215599119663239,
+              -2.689030885696411
+            ],
+            "max": [
+              2.6529743671417236,
+              2.8300890922546387,
+              2.1097095012664795
+            ]
+          }
+        },
+        "42": {
+          "leaves": 19571,
+          "barkVertices": 33032,
+          "barkTriangles": 48096,
+          "leafVertices": 117426,
+          "leafTriangles": 78284,
+          "totalTriangles": 126380,
+          "barkBounds": {
+            "min": [
+              -2.8306686878204346,
+              0,
+              -1.9386500120162964
+            ],
+            "max": [
+              2.4989569187164307,
+              2.584502935409546,
+              2.0178537368774414
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.9208855628967285,
+              0.24806788563728333,
+              -2.026507616043091
+            ],
+            "max": [
+              2.5823376178741455,
+              2.659989595413208,
+              2.125248432159424
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Coihue",
+      "botanicalName": "Nothofagus dombeyi",
+      "slug": "coihue",
+      "family": "oval/plate",
+      "blockers": [
+        "crown:tiers=7"
+      ],
+      "firstBlocker": "crown:tiers=7",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 30489,
+          "barkVertices": 43601,
+          "barkTriangles": 62496,
+          "leafVertices": 182934,
+          "leafTriangles": 121956,
+          "totalTriangles": 184452,
+          "barkBounds": {
+            "min": [
+              -9.619483947753906,
+              0,
+              -10.38442325592041
+            ],
+            "max": [
+              9.333041191101074,
+              26.24871253967285,
+              8.580033302307129
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.968539237976074,
+              9.860584259033203,
+              -10.669938087463379
+            ],
+            "max": [
+              9.605134010314941,
+              26.490501403808594,
+              8.77843952178955
+            ]
+          }
+        },
+        "7": {
+          "leaves": 30365,
+          "barkVertices": 43686,
+          "barkTriangles": 62656,
+          "leafVertices": 182190,
+          "leafTriangles": 121460,
+          "totalTriangles": 184116,
+          "barkBounds": {
+            "min": [
+              -8.627562522888184,
+              0,
+              -6.898278713226318
+            ],
+            "max": [
+              8.258787155151367,
+              25.827157974243164,
+              9.144574165344238
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.790355682373047,
+              9.789759635925293,
+              -7.06413459777832
+            ],
+            "max": [
+              8.533417701721191,
+              26.127819061279297,
+              9.336901664733887
+            ]
+          }
+        },
+        "42": {
+          "leaves": 30323,
+          "barkVertices": 43686,
+          "barkTriangles": 62656,
+          "leafVertices": 181938,
+          "leafTriangles": 121292,
+          "totalTriangles": 183948,
+          "barkBounds": {
+            "min": [
+              -7.679495811462402,
+              0,
+              -8.593348503112793
+            ],
+            "max": [
+              7.840119361877441,
+              25.631160736083984,
+              8.736665725708008
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.933809280395508,
+              9.320571899414062,
+              -8.91860580444336
+            ],
+            "max": [
+              8.228974342346191,
+              25.849220275878906,
+              8.992148399353027
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Dove Tree",
+      "botanicalName": "Davidia involucrata",
+      "slug": "dove_tree",
+      "family": "oval/plate",
+      "blockers": [
+        "organ:flower"
+      ],
+      "firstBlocker": "organ:flower",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "flower",
+      "seeds": {
+        "1": {
+          "leaves": 19371,
+          "barkVertices": 31510,
+          "barkTriangles": 46016,
+          "leafVertices": 116226,
+          "leafTriangles": 77484,
+          "totalTriangles": 123500,
+          "barkBounds": {
+            "min": [
+              -7.300229549407959,
+              0,
+              -5.495073318481445
+            ],
+            "max": [
+              5.2905192375183105,
+              14.199040412902832,
+              5.9103264808654785
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.522078990936279,
+              4.846534729003906,
+              -5.748136043548584
+            ],
+            "max": [
+              5.539330959320068,
+              14.511458396911621,
+              6.233692646026611
+            ]
+          }
+        },
+        "7": {
+          "leaves": 19362,
+          "barkVertices": 31510,
+          "barkTriangles": 46016,
+          "leafVertices": 116172,
+          "leafTriangles": 77448,
+          "totalTriangles": 123464,
+          "barkBounds": {
+            "min": [
+              -5.418036937713623,
+              0,
+              -7.236739635467529
+            ],
+            "max": [
+              7.1709489822387695,
+              14.679885864257812,
+              5.040172576904297
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.784071922302246,
+              4.066548824310303,
+              -7.625593185424805
+            ],
+            "max": [
+              7.493683338165283,
+              14.90540599822998,
+              5.223111629486084
+            ]
+          }
+        },
+        "42": {
+          "leaves": 19182,
+          "barkVertices": 31425,
+          "barkTriangles": 45856,
+          "leafVertices": 115092,
+          "leafTriangles": 76728,
+          "totalTriangles": 122584,
+          "barkBounds": {
+            "min": [
+              -7.201023578643799,
+              0,
+              -5.54440450668335
+            ],
+            "max": [
+              5.657844066619873,
+              13.965938568115234,
+              4.943239688873291
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.596536636352539,
+              4.310291290283203,
+              -5.839029788970947
+            ],
+            "max": [
+              5.866236686706543,
+              14.1852445602417,
+              5.318535327911377
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Durian",
+      "botanicalName": "Durio zibethinus",
+      "slug": "durian",
+      "family": "oval/plate",
+      "blockers": [],
+      "firstBlocker": null,
+      "ready": true,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 16877,
+          "barkVertices": 33032,
+          "barkTriangles": 48096,
+          "leafVertices": 101262,
+          "leafTriangles": 67508,
+          "totalTriangles": 115604,
+          "barkBounds": {
+            "min": [
+              -7.684438228607178,
+              0,
+              -6.8078436851501465
+            ],
+            "max": [
+              6.749251842498779,
+              23.52207374572754,
+              6.74819278717041
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.094983100891113,
+              9.749236106872559,
+              -7.186158657073975
+            ],
+            "max": [
+              7.081396579742432,
+              23.956626892089844,
+              7.316608428955078
+            ]
+          }
+        },
+        "7": {
+          "leaves": 16939,
+          "barkVertices": 33032,
+          "barkTriangles": 48096,
+          "leafVertices": 101634,
+          "leafTriangles": 67756,
+          "totalTriangles": 115852,
+          "barkBounds": {
+            "min": [
+              -7.157732009887695,
+              0,
+              -8.312864303588867
+            ],
+            "max": [
+              8.493816375732422,
+              23.621807098388672,
+              6.082276821136475
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.7216081619262695,
+              9.085075378417969,
+              -8.818670272827148
+            ],
+            "max": [
+              8.934839248657227,
+              23.98098373413086,
+              6.446019172668457
+            ]
+          }
+        },
+        "42": {
+          "leaves": 17017,
+          "barkVertices": 33032,
+          "barkTriangles": 48096,
+          "leafVertices": 102102,
+          "leafTriangles": 68068,
+          "totalTriangles": 116164,
+          "barkBounds": {
+            "min": [
+              -9.22412395477295,
+              0,
+              -6.529817581176758
+            ],
+            "max": [
+              7.254035472869873,
+              23.441991806030273,
+              5.644364833831787
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.631267547607422,
+              9.53505802154541,
+              -6.9698028564453125
+            ],
+            "max": [
+              7.779056549072266,
+              23.874805450439453,
+              6.268265724182129
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "European Crab Apple",
+      "botanicalName": "Malus sylvestris",
+      "slug": "european_crab_apple",
+      "family": "oval/plate",
+      "blockers": [
+        "organ:flower"
+      ],
+      "firstBlocker": "organ:flower",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "flower",
+      "seeds": {
+        "1": {
+          "leaves": 10236,
+          "barkVertices": 24816,
+          "barkTriangles": 37088,
+          "leafVertices": 61416,
+          "leafTriangles": 40944,
+          "totalTriangles": 78032,
+          "barkBounds": {
+            "min": [
+              -3.9373395442962646,
+              0,
+              -4.697479248046875
+            ],
+            "max": [
+              4.21117639541626,
+              7.473507404327393,
+              4.995718479156494
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.045046329498291,
+              2.0480005741119385,
+              -4.798657417297363
+            ],
+            "max": [
+              4.262608051300049,
+              7.524985313415527,
+              5.1030683517456055
+            ]
+          }
+        },
+        "7": {
+          "leaves": 10227,
+          "barkVertices": 24731,
+          "barkTriangles": 36928,
+          "leafVertices": 61362,
+          "leafTriangles": 40908,
+          "totalTriangles": 77836,
+          "barkBounds": {
+            "min": [
+              -4.46980094909668,
+              0,
+              -3.4446358680725098
+            ],
+            "max": [
+              5.015340328216553,
+              7.6846923828125,
+              4.402279853820801
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.577986240386963,
+              1.4051272869110107,
+              -3.514544725418091
+            ],
+            "max": [
+              5.113479137420654,
+              7.77791166305542,
+              4.494778156280518
+            ]
+          }
+        },
+        "42": {
+          "leaves": 10198,
+          "barkVertices": 24731,
+          "barkTriangles": 36928,
+          "leafVertices": 61188,
+          "leafTriangles": 40792,
+          "totalTriangles": 77720,
+          "barkBounds": {
+            "min": [
+              -4.842055320739746,
+              0,
+              -3.643893003463745
+            ],
+            "max": [
+              3.090222120285034,
+              7.352296352386475,
+              3.889601469039917
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.907153606414795,
+              1.9259567260742188,
+              -3.7117013931274414
+            ],
+            "max": [
+              3.172431707382202,
+              7.453448295593262,
+              3.9907751083374023
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Java Plum",
+      "botanicalName": "Syzygium cumini",
+      "slug": "java_plum",
+      "family": "oval/plate",
+      "blockers": [
+        "arrangement:opposite"
+      ],
+      "firstBlocker": "arrangement:opposite",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 23767,
+          "barkVertices": 40790,
+          "barkTriangles": 58368,
+          "leafVertices": 142602,
+          "leafTriangles": 95068,
+          "totalTriangles": 153436,
+          "barkBounds": {
+            "min": [
+              -10.106330871582031,
+              0,
+              -7.539113521575928
+            ],
+            "max": [
+              8.864952087402344,
+              17.920263290405273,
+              8.51360034942627
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -10.350746154785156,
+              5.357753276824951,
+              -8.040080070495605
+            ],
+            "max": [
+              9.186924934387207,
+              18.321151733398438,
+              9.117358207702637
+            ]
+          }
+        },
+        "7": {
+          "leaves": 23749,
+          "barkVertices": 40790,
+          "barkTriangles": 58368,
+          "leafVertices": 142494,
+          "leafTriangles": 94996,
+          "totalTriangles": 153364,
+          "barkBounds": {
+            "min": [
+              -8.122313499450684,
+              0,
+              -10.690109252929688
+            ],
+            "max": [
+              9.432073593139648,
+              17.48202133178711,
+              11.0264310836792
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.483329772949219,
+              4.700705051422119,
+              -10.914815902709961
+            ],
+            "max": [
+              9.720996856689453,
+              17.857440948486328,
+              11.317883491516113
+            ]
+          }
+        },
+        "42": {
+          "leaves": 23611,
+          "barkVertices": 40705,
+          "barkTriangles": 58208,
+          "leafVertices": 141666,
+          "leafTriangles": 94444,
+          "totalTriangles": 152652,
+          "barkBounds": {
+            "min": [
+              -10.600906372070312,
+              0,
+              -8.517313957214355
+            ],
+            "max": [
+              8.11988639831543,
+              18.055431365966797,
+              8.25163459777832
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -10.986976623535156,
+              5.008932113647461,
+              -8.922500610351562
+            ],
+            "max": [
+              8.474286079406738,
+              18.47369384765625,
+              8.591302871704102
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Leadwood",
+      "botanicalName": "Combretum imberbe",
+      "slug": "leadwood",
+      "family": "oval/block",
+      "blockers": [
+        "bark:block",
+        "arrangement:opposite"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 11804,
+          "barkVertices": 27556,
+          "barkTriangles": 40864,
+          "leafVertices": 70824,
+          "leafTriangles": 47216,
+          "totalTriangles": 88080,
+          "barkBounds": {
+            "min": [
+              -5.838876724243164,
+              0,
+              -7.133742332458496
+            ],
+            "max": [
+              6.41460657119751,
+              12.448600769042969,
+              6.775516510009766
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.041421890258789,
+              3.8645377159118652,
+              -7.2095794677734375
+            ],
+            "max": [
+              6.374600887298584,
+              12.653483390808105,
+              6.970707893371582
+            ]
+          }
+        },
+        "7": {
+          "leaves": 11592,
+          "barkVertices": 27471,
+          "barkTriangles": 40704,
+          "leafVertices": 69552,
+          "leafTriangles": 46368,
+          "totalTriangles": 87072,
+          "barkBounds": {
+            "min": [
+              -6.628770351409912,
+              0,
+              -4.800029277801514
+            ],
+            "max": [
+              7.601566791534424,
+              12.246875762939453,
+              6.75217342376709
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.7805867195129395,
+              3.212272882461548,
+              -4.952488422393799
+            ],
+            "max": [
+              7.7915496826171875,
+              12.363383293151855,
+              6.958462238311768
+            ]
+          }
+        },
+        "42": {
+          "leaves": 11600,
+          "barkVertices": 27556,
+          "barkTriangles": 40864,
+          "leafVertices": 69600,
+          "leafTriangles": 46400,
+          "totalTriangles": 87264,
+          "barkBounds": {
+            "min": [
+              -7.271174430847168,
+              0,
+              -5.721194744110107
+            ],
+            "max": [
+              5.843569278717041,
+              12.58630657196045,
+              5.33480978012085
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.35753870010376,
+              3.9064505100250244,
+              -5.939470291137695
+            ],
+            "max": [
+              5.994010925292969,
+              12.71381664276123,
+              5.430196762084961
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Malay Apple",
+      "botanicalName": "Syzygium malaccense",
+      "slug": "malay_apple",
+      "family": "oval/plate",
+      "blockers": [
+        "organ:flower",
+        "arrangement:opposite",
+        "crown:spire",
+        "crown:tiers=11"
+      ],
+      "firstBlocker": "organ:flower",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "flower",
+      "seeds": {
+        "1": {
+          "leaves": 9404,
+          "barkVertices": 36020,
+          "barkTriangles": 53664,
+          "leafVertices": 56424,
+          "leafTriangles": 37616,
+          "totalTriangles": 91280,
+          "barkBounds": {
+            "min": [
+              -4.496485710144043,
+              0,
+              -4.770430088043213
+            ],
+            "max": [
+              4.523418426513672,
+              13.861573219299316,
+              5.934873104095459
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.231128692626953,
+              2.1438839435577393,
+              -5.175464153289795
+            ],
+            "max": [
+              5.220744609832764,
+              14.38161563873291,
+              6.696164131164551
+            ]
+          }
+        },
+        "7": {
+          "leaves": 9369,
+          "barkVertices": 36020,
+          "barkTriangles": 53664,
+          "leafVertices": 56214,
+          "leafTriangles": 37476,
+          "totalTriangles": 91140,
+          "barkBounds": {
+            "min": [
+              -5.160796165466309,
+              0,
+              -4.643862724304199
+            ],
+            "max": [
+              3.841127395629883,
+              13.861207008361816,
+              4.797483444213867
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.694836616516113,
+              1.645003318786621,
+              -5.305542469024658
+            ],
+            "max": [
+              4.601613521575928,
+              14.309813499450684,
+              5.381317138671875
+            ]
+          }
+        },
+        "42": {
+          "leaves": 9375,
+          "barkVertices": 36020,
+          "barkTriangles": 53664,
+          "leafVertices": 56250,
+          "leafTriangles": 37500,
+          "totalTriangles": 91164,
+          "barkBounds": {
+            "min": [
+              -4.523687839508057,
+              0,
+              -4.020453453063965
+            ],
+            "max": [
+              4.508621692657471,
+              13.860247611999512,
+              4.11652135848999
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.153758525848389,
+              1.5313175916671753,
+              -4.661761283874512
+            ],
+            "max": [
+              5.108853340148926,
+              14.419310569763184,
+              4.765380382537842
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Mangosteen",
+      "botanicalName": "Garcinia mangostana",
+      "slug": "mangosteen",
+      "family": "oval/plate",
+      "blockers": [
+        "arrangement:opposite",
+        "crown:spire",
+        "crown:tiers=11"
+      ],
+      "firstBlocker": "arrangement:opposite",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 9010,
+          "barkVertices": 34754,
+          "barkTriangles": 51872,
+          "leafVertices": 54060,
+          "leafTriangles": 36040,
+          "totalTriangles": 87912,
+          "barkBounds": {
+            "min": [
+              -3.7352218627929688,
+              0,
+              -3.9791769981384277
+            ],
+            "max": [
+              3.7851006984710693,
+              11.881340026855469,
+              4.945165634155273
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.235894203186035,
+              1.9931719303131104,
+              -4.444722652435303
+            ],
+            "max": [
+              4.112488269805908,
+              12.126999855041504,
+              5.33380126953125
+            ]
+          }
+        },
+        "7": {
+          "leaves": 9011,
+          "barkVertices": 34754,
+          "barkTriangles": 51872,
+          "leafVertices": 54066,
+          "leafTriangles": 36044,
+          "totalTriangles": 87916,
+          "barkBounds": {
+            "min": [
+              -4.318789958953857,
+              0,
+              -3.9036753177642822
+            ],
+            "max": [
+              3.220690965652466,
+              11.881016731262207,
+              3.9949722290039062
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.736276626586914,
+              1.6566112041473389,
+              -4.398660182952881
+            ],
+            "max": [
+              3.7277684211730957,
+              12.176335334777832,
+              4.452364444732666
+            ]
+          }
+        },
+        "42": {
+          "leaves": 9041,
+          "barkVertices": 34754,
+          "barkTriangles": 51872,
+          "leafVertices": 54246,
+          "leafTriangles": 36164,
+          "totalTriangles": 88036,
+          "barkBounds": {
+            "min": [
+              -3.787513256072998,
+              0,
+              -3.3695268630981445
+            ],
+            "max": [
+              3.7340662479400635,
+              11.880203247070312,
+              3.438112258911133
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.210192680358887,
+              1.757185935974121,
+              -3.8821895122528076
+            ],
+            "max": [
+              4.229545593261719,
+              12.331317901611328,
+              3.878410816192627
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Mexican White Oak",
+      "botanicalName": "Quercus polymorpha",
+      "slug": "mexican_white_oak",
+      "family": "oval/plate",
+      "blockers": [],
+      "firstBlocker": null,
+      "ready": true,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 29911,
+          "barkVertices": 45038,
+          "barkTriangles": 64416,
+          "leafVertices": 179466,
+          "leafTriangles": 119644,
+          "totalTriangles": 184060,
+          "barkBounds": {
+            "min": [
+              -9.046067237854004,
+              0,
+              -7.023891925811768
+            ],
+            "max": [
+              7.62843656539917,
+              14.36012077331543,
+              7.589715003967285
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.365412712097168,
+              3.5432333946228027,
+              -7.268601417541504
+            ],
+            "max": [
+              7.865869045257568,
+              14.597936630249023,
+              7.897907257080078
+            ]
+          }
+        },
+        "7": {
+          "leaves": 29949,
+          "barkVertices": 44953,
+          "barkTriangles": 64256,
+          "leafVertices": 179694,
+          "leafTriangles": 119796,
+          "totalTriangles": 184052,
+          "barkBounds": {
+            "min": [
+              -8.963714599609375,
+              0,
+              -8.978303909301758
+            ],
+            "max": [
+              8.608556747436523,
+              14.813528060913086,
+              8.805654525756836
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.01272964477539,
+              2.7955875396728516,
+              -9.392437934875488
+            ],
+            "max": [
+              9.101958274841309,
+              15.06190299987793,
+              9.221369743347168
+            ]
+          }
+        },
+        "42": {
+          "leaves": 30017,
+          "barkVertices": 45123,
+          "barkTriangles": 64576,
+          "leafVertices": 180102,
+          "leafTriangles": 120068,
+          "totalTriangles": 184644,
+          "barkBounds": {
+            "min": [
+              -9.873119354248047,
+              0,
+              -7.657557010650635
+            ],
+            "max": [
+              9.008502960205078,
+              14.393829345703125,
+              7.705105304718018
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -10.120189666748047,
+              2.7853856086730957,
+              -7.988520622253418
+            ],
+            "max": [
+              9.28043270111084,
+              14.572855949401855,
+              8.107564926147461
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Ombu",
+      "botanicalName": "Phytolacca dioica",
+      "slug": "ombu",
+      "family": "oval/plate",
+      "blockers": [],
+      "firstBlocker": null,
+      "ready": true,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 32614,
+          "barkVertices": 48167,
+          "barkTriangles": 68736,
+          "leafVertices": 195684,
+          "leafTriangles": 130456,
+          "totalTriangles": 199192,
+          "barkBounds": {
+            "min": [
+              -6.349900245666504,
+              0,
+              -5.696125507354736
+            ],
+            "max": [
+              6.418505668640137,
+              9.960620880126953,
+              6.400888442993164
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.639855861663818,
+              1.7052541971206665,
+              -5.995802402496338
+            ],
+            "max": [
+              6.633717060089111,
+              10.21528434753418,
+              6.718001842498779
+            ]
+          }
+        },
+        "7": {
+          "leaves": 32504,
+          "barkVertices": 48167,
+          "barkTriangles": 68736,
+          "leafVertices": 195024,
+          "leafTriangles": 130016,
+          "totalTriangles": 198752,
+          "barkBounds": {
+            "min": [
+              -7.253990173339844,
+              0,
+              -6.903076171875
+            ],
+            "max": [
+              7.161462783813477,
+              10.28921890258789,
+              7.1236653327941895
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.479484558105469,
+              1.2531356811523438,
+              -7.235810279846191
+            ],
+            "max": [
+              7.312740802764893,
+              10.616978645324707,
+              7.303116321563721
+            ]
+          }
+        },
+        "42": {
+          "leaves": 32571,
+          "barkVertices": 48252,
+          "barkTriangles": 68896,
+          "leafVertices": 195426,
+          "leafTriangles": 130284,
+          "totalTriangles": 199180,
+          "barkBounds": {
+            "min": [
+              -7.626850605010986,
+              0,
+              -6.678859710693359
+            ],
+            "max": [
+              7.2059831619262695,
+              9.936498641967773,
+              6.548096656799316
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.8054704666137695,
+              1.3299858570098877,
+              -6.940896034240723
+            ],
+            "max": [
+              7.459115028381348,
+              10.109471321105957,
+              6.787531852722168
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Roble Beech",
+      "botanicalName": "Nothofagus obliqua",
+      "slug": "roble_beech",
+      "family": "oval/plate",
+      "blockers": [],
+      "firstBlocker": null,
+      "ready": true,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 22900,
+          "barkVertices": 37513,
+          "barkTriangles": 54176,
+          "leafVertices": 137400,
+          "leafTriangles": 91600,
+          "totalTriangles": 145776,
+          "barkBounds": {
+            "min": [
+              -9.295940399169922,
+              0,
+              -8.68636703491211
+            ],
+            "max": [
+              8.308283805847168,
+              25.08043670654297,
+              8.44566822052002
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.54725456237793,
+              10.277005195617676,
+              -9.07143783569336
+            ],
+            "max": [
+              8.533297538757324,
+              25.447731018066406,
+              8.78065299987793
+            ]
+          }
+        },
+        "7": {
+          "leaves": 22562,
+          "barkVertices": 37513,
+          "barkTriangles": 54176,
+          "leafVertices": 135372,
+          "leafTriangles": 90248,
+          "totalTriangles": 144424,
+          "barkBounds": {
+            "min": [
+              -10.483532905578613,
+              0,
+              -10.23850154876709
+            ],
+            "max": [
+              10.463297843933105,
+              25.730148315429688,
+              9.194035530090332
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -10.686381340026855,
+              9.204524040222168,
+              -10.721996307373047
+            ],
+            "max": [
+              10.85666561126709,
+              26.013378143310547,
+              9.51737117767334
+            ]
+          }
+        },
+        "42": {
+          "leaves": 22657,
+          "barkVertices": 37513,
+          "barkTriangles": 54176,
+          "leafVertices": 135942,
+          "leafTriangles": 90628,
+          "totalTriangles": 144804,
+          "barkBounds": {
+            "min": [
+              -12.16110897064209,
+              0,
+              -7.868558406829834
+            ],
+            "max": [
+              10.768412590026855,
+              25.222572326660156,
+              8.540891647338867
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -12.419746398925781,
+              9.717218399047852,
+              -8.084784507751465
+            ],
+            "max": [
+              11.086540222167969,
+              25.548606872558594,
+              8.89450740814209
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Sandpaper Tree",
+      "botanicalName": "Curatella americana",
+      "slug": "sandpaper_tree",
+      "family": "oval/plate",
+      "blockers": [],
+      "firstBlocker": null,
+      "ready": true,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 20357,
+          "barkVertices": 34321,
+          "barkTriangles": 50144,
+          "leafVertices": 122142,
+          "leafTriangles": 81428,
+          "totalTriangles": 131572,
+          "barkBounds": {
+            "min": [
+              -2.563887119293213,
+              0,
+              -3.334805727005005
+            ],
+            "max": [
+              2.940915822982788,
+              6.026802062988281,
+              2.597405195236206
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.7439184188842773,
+              1.8842628002166748,
+              -3.5049424171447754
+            ],
+            "max": [
+              3.0576674938201904,
+              6.126676082611084,
+              2.7445569038391113
+            ]
+          }
+        },
+        "7": {
+          "leaves": 20280,
+          "barkVertices": 34406,
+          "barkTriangles": 50304,
+          "leafVertices": 121680,
+          "leafTriangles": 81120,
+          "totalTriangles": 131424,
+          "barkBounds": {
+            "min": [
+              -2.916940927505493,
+              0,
+              -2.171156406402588
+            ],
+            "max": [
+              2.9624714851379395,
+              6.014865875244141,
+              3.168887138366699
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.0892176628112793,
+              1.7055003643035889,
+              -2.3139824867248535
+            ],
+            "max": [
+              3.097766876220703,
+              6.180320739746094,
+              3.3354616165161133
+            ]
+          }
+        },
+        "42": {
+          "leaves": 20398,
+          "barkVertices": 34321,
+          "barkTriangles": 50144,
+          "leafVertices": 122388,
+          "leafTriangles": 81592,
+          "totalTriangles": 131736,
+          "barkBounds": {
+            "min": [
+              -3.641848564147949,
+              0,
+              -2.7664060592651367
+            ],
+            "max": [
+              2.8438448905944824,
+              6.164266586303711,
+              2.190446615219116
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.7848927974700928,
+              1.9272050857543945,
+              -2.866680145263672
+            ],
+            "max": [
+              2.9705703258514404,
+              6.353071212768555,
+              2.34266996383667
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Sapodilla",
+      "botanicalName": "Manilkara zapota",
+      "slug": "sapodilla",
+      "family": "oval/block",
+      "blockers": [
+        "bark:block"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 25087,
+          "barkVertices": 40642,
+          "barkTriangles": 58496,
+          "leafVertices": 150522,
+          "leafTriangles": 100348,
+          "totalTriangles": 158844,
+          "barkBounds": {
+            "min": [
+              -5.515477180480957,
+              0,
+              -4.919810771942139
+            ],
+            "max": [
+              4.916038990020752,
+              14.485461235046387,
+              4.9190168380737305
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.696535587310791,
+              4.6300249099731445,
+              -5.190964698791504
+            ],
+            "max": [
+              5.075469017028809,
+              14.771459579467773,
+              5.2071533203125
+            ]
+          }
+        },
+        "7": {
+          "leaves": 24690,
+          "barkVertices": 40557,
+          "barkTriangles": 58336,
+          "leafVertices": 148140,
+          "leafTriangles": 98760,
+          "totalTriangles": 157096,
+          "barkBounds": {
+            "min": [
+              -5.959778308868408,
+              0,
+              -6.093277454376221
+            ],
+            "max": [
+              5.988767147064209,
+              14.567525863647461,
+              5.376457691192627
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.120255947113037,
+              3.9605607986450195,
+              -6.433322906494141
+            ],
+            "max": [
+              6.266810894012451,
+              14.774508476257324,
+              5.6187591552734375
+            ]
+          }
+        },
+        "42": {
+          "leaves": 24815,
+          "barkVertices": 40642,
+          "barkTriangles": 58496,
+          "leafVertices": 148890,
+          "leafTriangles": 99260,
+          "totalTriangles": 157756,
+          "barkBounds": {
+            "min": [
+              -6.937496185302734,
+              0,
+              -4.600653171539307
+            ],
+            "max": [
+              6.089414596557617,
+              14.587610244750977,
+              4.958898067474365
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.124782085418701,
+              4.247046947479248,
+              -4.77959680557251
+            ],
+            "max": [
+              6.318465232849121,
+              14.84097671508789,
+              5.199031829833984
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Shea Tree",
+      "botanicalName": "Vitellaria paradoxa",
+      "slug": "shea_tree",
+      "family": "oval/block",
+      "blockers": [
+        "bark:block"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 15686,
+          "barkVertices": 26944,
+          "barkTriangles": 39776,
+          "leafVertices": 94116,
+          "leafTriangles": 62744,
+          "totalTriangles": 102520,
+          "barkBounds": {
+            "min": [
+              -7.596587657928467,
+              0,
+              -5.191150188446045
+            ],
+            "max": [
+              5.490697860717773,
+              10.85663890838623,
+              5.94578218460083
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.842885494232178,
+              3.803056478500366,
+              -5.462400913238525
+            ],
+            "max": [
+              5.700613498687744,
+              11.08138370513916,
+              6.2365336418151855
+            ]
+          }
+        },
+        "7": {
+          "leaves": 15799,
+          "barkVertices": 26944,
+          "barkTriangles": 39776,
+          "leafVertices": 94794,
+          "leafTriangles": 63196,
+          "totalTriangles": 102972,
+          "barkBounds": {
+            "min": [
+              -5.189807891845703,
+              0,
+              -7.150673866271973
+            ],
+            "max": [
+              6.792346477508545,
+              11.224563598632812,
+              4.779682159423828
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.38304328918457,
+              3.1288952827453613,
+              -7.429664134979248
+            ],
+            "max": [
+              7.0116047859191895,
+              11.468523025512695,
+              4.997200965881348
+            ]
+          }
+        },
+        "42": {
+          "leaves": 15816,
+          "barkVertices": 26859,
+          "barkTriangles": 39616,
+          "leafVertices": 94896,
+          "leafTriangles": 63264,
+          "totalTriangles": 102880,
+          "barkBounds": {
+            "min": [
+              -5.535464763641357,
+              0,
+              -5.457852363586426
+            ],
+            "max": [
+              3.5454022884368896,
+              11.006050109863281,
+              4.736609935760498
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.778520107269287,
+              3.410451889038086,
+              -5.753487586975098
+            ],
+            "max": [
+              3.770395278930664,
+              11.300890922546387,
+              4.841962814331055
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Uapaca bojeri",
+      "botanicalName": "Uapaca bojeri",
+      "slug": "uapaca_bojeri",
+      "family": "oval/block",
+      "blockers": [
+        "bark:block"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 13057,
+          "barkVertices": 27475,
+          "barkTriangles": 41024,
+          "leafVertices": 78342,
+          "leafTriangles": 52228,
+          "totalTriangles": 93252,
+          "barkBounds": {
+            "min": [
+              -3.1236789226531982,
+              0,
+              -3.6100635528564453
+            ],
+            "max": [
+              3.080669641494751,
+              6.232661724090576,
+              3.391342878341675
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.2482752799987793,
+              2.0378787517547607,
+              -3.712409734725952
+            ],
+            "max": [
+              3.198166847229004,
+              6.303184509277344,
+              3.463669776916504
+            ]
+          }
+        },
+        "7": {
+          "leaves": 12829,
+          "barkVertices": 27560,
+          "barkTriangles": 41184,
+          "leafVertices": 76974,
+          "leafTriangles": 51316,
+          "totalTriangles": 92500,
+          "barkBounds": {
+            "min": [
+              -3.079951047897339,
+              0,
+              -3.534313678741455
+            ],
+            "max": [
+              3.349979877471924,
+              6.117175579071045,
+              3.1946771144866943
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.1816678047180176,
+              1.6520609855651855,
+              -3.6512763500213623
+            ],
+            "max": [
+              3.4516563415527344,
+              6.219272613525391,
+              3.2891814708709717
+            ]
+          }
+        },
+        "42": {
+          "leaves": 12776,
+          "barkVertices": 27560,
+          "barkTriangles": 41184,
+          "leafVertices": 76656,
+          "leafTriangles": 51104,
+          "totalTriangles": 92288,
+          "barkBounds": {
+            "min": [
+              -3.808100938796997,
+              0,
+              -2.6917004585266113
+            ],
+            "max": [
+              2.7631776332855225,
+              6.1884026527404785,
+              2.9074442386627197
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.8998308181762695,
+              1.8965191841125488,
+              -2.7828829288482666
+            ],
+            "max": [
+              2.849888324737549,
+              6.2731523513793945,
+              3.0300185680389404
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Wax Apple",
+      "botanicalName": "Syzygium samarangense",
+      "slug": "wax_apple",
+      "family": "oval/plate",
+      "blockers": [
+        "arrangement:opposite"
+      ],
+      "firstBlocker": "arrangement:opposite",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 21513,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 129078,
+          "leafTriangles": 86052,
+          "totalTriangles": 136228,
+          "barkBounds": {
+            "min": [
+              -5.725523471832275,
+              0,
+              -4.120729923248291
+            ],
+            "max": [
+              4.2473978996276855,
+              9.082759857177734,
+              4.722039699554443
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.885667324066162,
+              2.585360288619995,
+              -4.299917697906494
+            ],
+            "max": [
+              4.520030498504639,
+              9.353635787963867,
+              4.9898786544799805
+            ]
+          }
+        },
+        "7": {
+          "leaves": 21564,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 129384,
+          "leafTriangles": 86256,
+          "totalTriangles": 136432,
+          "barkBounds": {
+            "min": [
+              -4.2360920906066895,
+              0,
+              -5.64692497253418
+            ],
+            "max": [
+              5.498789310455322,
+              9.554579734802246,
+              3.782747983932495
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.554597854614258,
+              2.056701898574829,
+              -5.868221282958984
+            ],
+            "max": [
+              5.740887641906738,
+              9.735573768615723,
+              3.962249517440796
+            ]
+          }
+        },
+        "42": {
+          "leaves": 21528,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 129168,
+          "leafTriangles": 86112,
+          "totalTriangles": 136288,
+          "barkBounds": {
+            "min": [
+              -5.692285537719727,
+              0,
+              -4.244181156158447
+            ],
+            "max": [
+              4.400894641876221,
+              9.106069564819336,
+              3.7882986068725586
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.93356990814209,
+              2.2750332355499268,
+              -4.406694412231445
+            ],
+            "max": [
+              4.645275592803955,
+              9.347498893737793,
+              4.137382507324219
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Wild Date Plum",
+      "botanicalName": "Diospyros mespiliformis",
+      "slug": "wild_date_plum",
+      "family": "oval/block",
+      "blockers": [
+        "bark:block"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 20709,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 124254,
+          "leafTriangles": 82836,
+          "totalTriangles": 133012,
+          "barkBounds": {
+            "min": [
+              -7.247679710388184,
+              0,
+              -6.443273544311523
+            ],
+            "max": [
+              6.347796440124512,
+              17.496416091918945,
+              6.555785655975342
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.444333076477051,
+              6.0666069984436035,
+              -6.740067958831787
+            ],
+            "max": [
+              6.513359546661377,
+              17.785789489746094,
+              6.870190143585205
+            ]
+          }
+        },
+        "7": {
+          "leaves": 20428,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 122568,
+          "leafTriangles": 81712,
+          "totalTriangles": 131888,
+          "barkBounds": {
+            "min": [
+              -6.803566932678223,
+              0,
+              -7.949751377105713
+            ],
+            "max": [
+              8.100422859191895,
+              18.131441116333008,
+              5.864293098449707
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.977166652679443,
+              5.180336952209473,
+              -8.246990203857422
+            ],
+            "max": [
+              8.401844024658203,
+              18.363048553466797,
+              6.056131839752197
+            ]
+          }
+        },
+        "42": {
+          "leaves": 20491,
+          "barkVertices": 34469,
+          "barkTriangles": 50016,
+          "leafVertices": 122946,
+          "leafTriangles": 81964,
+          "totalTriangles": 131980,
+          "barkBounds": {
+            "min": [
+              -9.012673377990723,
+              0,
+              -6.097358703613281
+            ],
+            "max": [
+              7.040637016296387,
+              17.519990921020508,
+              5.44610595703125
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.212564468383789,
+              5.636578559875488,
+              -6.236258506774902
+            ],
+            "max": [
+              7.291866302490234,
+              17.80201530456543,
+              5.702810287475586
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "errors": []
+}

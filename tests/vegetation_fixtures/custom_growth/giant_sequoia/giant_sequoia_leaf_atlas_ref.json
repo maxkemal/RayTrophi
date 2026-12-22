@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Giant Sequoia",
+  "family": "needle/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.284,
+    "scales": true,
+    "rows": 10,
+    "rise": 0.48,
+    "branchlet": {
+      "layout": "sequoia",
+      "length": 0.84,
+      "size": 0.012,
+      "width": 0.00196,
+      "aspect": 1.38,
+      "forks": 16,
+      "scale": 3.1111111111111107
+    },
+    "pairs": 14
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      61.46,
+      98.1,
+      67.3,
+      70.92
+    ],
+    "minRgba": [
+      30,
+      51,
+      32,
+      0
+    ],
+    "maxRgba": [
+      153,
+      194,
+      125,
+      255
+    ],
+    "alphaCoverageGe050": 0.27811,
+    "samples": {
+      "topLeft": [
+        54,
+        92,
+        64,
+        0
+      ],
+      "center": [
+        54,
+        92,
+        64,
+        0
+      ],
+      "midRight": [
+        54,
+        92,
+        64,
+        0
+      ],
+      "bottomMid": [
+        54,
+        92,
+        64,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ce2cc5c88f41ffa92e1be1dd6991154a4e1b24135a95fb0654bad21e8e31b812",
+  "leafNormalSha256": "a63a38f8c1a33df0ad52d1fd4fde4011748ca8b88ca5a97c578ff08a277b3daa",
+  "leafOrmSha256": "c08230063f1ab9f5e0c4a28d15ffa6bfa27b6263ce824bbee49a21d8155ef002"
+}

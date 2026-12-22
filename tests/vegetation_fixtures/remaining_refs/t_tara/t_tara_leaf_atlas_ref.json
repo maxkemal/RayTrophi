@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tōtara",
+  "family": "needle/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.347,
+    "pairs": 12,
+    "rise": 0.23716,
+    "tuft": 1,
+    "branchlet": {
+      "layout": "yew",
+      "length": 0.38,
+      "size": 0.026,
+      "width": 0.00173,
+      "aspect": 1.13,
+      "forks": 9,
+      "scale": 1.7272727272727273
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      60.49,
+      91.92,
+      51.06,
+      54.74
+    ],
+    "minRgba": [
+      33,
+      53,
+      29,
+      0
+    ],
+    "maxRgba": [
+      148,
+      177,
+      102,
+      255
+    ],
+    "alphaCoverageGe050": 0.21468,
+    "samples": {
+      "topLeft": [
+        55,
+        89,
+        49,
+        0
+      ],
+      "center": [
+        55,
+        89,
+        49,
+        0
+      ],
+      "midRight": [
+        55,
+        89,
+        49,
+        0
+      ],
+      "bottomMid": [
+        55,
+        89,
+        49,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "354c1d2a3d9227356e93e1c3d25e92ec4fb654c16f071d65720bd6188df28417",
+  "leafNormalSha256": "d2fe87af9f1239597ff85099b7efc5ddd9a32fcf5aef8c46c9cc0d04793f1092",
+  "leafOrmSha256": "da3a8395bfc745b0bbb1adfceb47c342ac8dc129267b36538f3ccfe4f634d4eb"
+}

@@ -1,0 +1,13 @@
+# title: Rock
+# about: Boulder; every variation number gives another one
+# tags: stone, kaya, tas, boulder
+model rock m
+let w=1  #: Width | 0.005..200
+let h=w*0.65  #: Height | w*0.1..w*5
+let l=w*0.85  #: Depth | w*0.1..w*5
+let seed=3  #: Variation | 0..100000 int
+let facets=16  #: Broken faces | 0..60 int
+let rough=0.4  #: Roughness | 0..1
+let flat=0.35  #: Flat foot | 0..1
+body = rock w,h,l seed=seed facets=facets rough=rough flat=flat move=0,h/2,0
+mat * color=.42,.4,.37 rough=.9

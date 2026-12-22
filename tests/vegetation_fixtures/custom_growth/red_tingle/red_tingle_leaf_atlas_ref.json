@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Red Tingle",
+  "family": "lance/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.138,
+    "form": "lance",
+    "ribs": 15,
+    "teeth": 0,
+    "bend": 0.15,
+    "adultLength": 0.11,
+    "blade": "Red Tingle",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      84.4,
+      109.79,
+      67.3,
+      108.87
+    ],
+    "minRgba": [
+      30,
+      44,
+      30,
+      0
+    ],
+    "maxRgba": [
+      200,
+      234,
+      126,
+      255
+    ],
+    "alphaCoverageGe050": 0.42695,
+    "samples": {
+      "topLeft": [
+        53,
+        77,
+        52,
+        0
+      ],
+      "center": [
+        74,
+        99,
+        62,
+        0
+      ],
+      "midRight": [
+        127,
+        157,
+        92,
+        0
+      ],
+      "bottomMid": [
+        124,
+        152,
+        86,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "969dcbee3d2ce42d85faa1bd5c171cbe3b5d383744f83783b9906847e3dace5b",
+  "leafNormalSha256": "b6b11f07ea467c75457647e73bd1198d7c32ad1c4a00865295558e97d985a86b",
+  "leafOrmSha256": "0eb7ff797a77076182c3c08caa2b6c59f83109ac9068aed1cecdf3c999e77c1e"
+}

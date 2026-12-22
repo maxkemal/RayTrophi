@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ulmo",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "serrate",
+  "foliageProfile": {
+    "width": 0.309,
+    "form": "oblong",
+    "ribs": 10,
+    "teeth": 14,
+    "bend": 0.032,
+    "petiole": 0.087,
+    "axillary": "ulmo"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      141.67,
+      160.53,
+      132.58,
+      131.07
+    ],
+    "minRgba": [
+      41,
+      75,
+      20,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.51402,
+    "samples": {
+      "topLeft": [
+        49,
+        89,
+        49,
+        0
+      ],
+      "center": [
+        217,
+        217,
+        211,
+        0
+      ],
+      "midRight": [
+        210,
+        209,
+        204,
+        0
+      ],
+      "bottomMid": [
+        255,
+        254,
+        248,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "3bb48915a496159db87af2123f7b2b3160a4af7f92f62af25479b433d54de311",
+  "leafNormalSha256": "05c436a893fbae8e59b37ba4d5f0ad49c2432a9de7421423d139e7d3c6310763",
+  "leafOrmSha256": "4e960d0ec7a73aba916bebc674240766bc0586525fd8cf24071e4267929c3ad9"
+}

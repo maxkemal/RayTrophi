@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Arjun Tree",
+  "family": "oval/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.224,
+    "form": "oblong",
+    "ribs": 13,
+    "teeth": 0,
+    "bend": 0.043
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      79.84,
+      106.56,
+      56.85,
+      154.6
+    ],
+    "minRgba": [
+      40,
+      62,
+      35,
+      0
+    ],
+    "maxRgba": [
+      163,
+      195,
+      100,
+      255
+    ],
+    "alphaCoverageGe050": 0.60627,
+    "samples": {
+      "topLeft": [
+        51,
+        77,
+        43,
+        0
+      ],
+      "center": [
+        72,
+        98,
+        52,
+        0
+      ],
+      "midRight": [
+        98,
+        126,
+        67,
+        0
+      ],
+      "bottomMid": [
+        120,
+        147,
+        76,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "cf31f204f6b5d6c8ca2f2713b308033cc49b9334d60006168dd4b281344483c3",
+  "leafNormalSha256": "a3a96445f2d66f629b756d28a9573497d6493842f539ce2e503c46b654998d2b",
+  "leafOrmSha256": "1f8c1988e941610a3059b7bca69cb76b9465e4e8f409d60868e7acf75be1ec40"
+}

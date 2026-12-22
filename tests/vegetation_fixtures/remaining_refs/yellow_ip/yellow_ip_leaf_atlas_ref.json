@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Yellow Ipê",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.5,
+    "fingers": 5,
+    "fingerWidth": 0.82,
+    "petiolule": 0.15
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      148.97,
+      141.85,
+      51.8,
+      82.99
+    ],
+    "minRgba": [
+      50,
+      70,
+      29,
+      0
+    ],
+    "maxRgba": [
+      255,
+      250,
+      111,
+      255
+    ],
+    "alphaCoverageGe050": 0.32546,
+    "samples": {
+      "topLeft": [
+        61,
+        84,
+        36,
+        0
+      ],
+      "center": [
+        213,
+        175,
+        52,
+        0
+      ],
+      "midRight": [
+        217,
+        178,
+        53,
+        0
+      ],
+      "bottomMid": [
+        255,
+        218,
+        96,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "a511c71af20c5b0353e1996452f6c13d0ba04b85edbe3ba959b9eb9806cea3a2",
+  "leafNormalSha256": "e1a2202353e56f869fff15fcd06889b4e4c7e0fc2075b0d490a948bf333079d6",
+  "leafOrmSha256": "070ed073fe9e2d4cddfa1196a5709b34f8a4c339996ca4227a40ed9f327a82f4"
+}

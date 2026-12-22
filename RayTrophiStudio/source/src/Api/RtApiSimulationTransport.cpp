@@ -29,6 +29,10 @@ nlohmann::json timelineTransport() {
         throw std::runtime_error(result.error);
     }
     return {{"playing", ui.timeline.isPlaying()}, {"frame", ui.timeline.getCurrentFrame()},
+        {"fps", g_ctx->render_settings.animation_fps},
+        {"start_frame", g_ctx->render_settings.animation_start_frame},
+        {"end_frame", g_ctx->render_settings.animation_end_frame},
+        {"loop", ui.timeline.isLooping()},
         {"mode", g_sim_timeline_mode ? "timeline" : "live"},
         {"script_driving", g_ctx->scene.scriptDrivingPhysics()},
         {"cache", {{"valid", cache.valid}, {"baking", cache.baking},

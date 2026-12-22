@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bur Oak",
+  "family": "oak/cork",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.335,
+    "ribs": 6,
+    "waist": true,
+    "petiole": 0.083,
+    "oak": "waist",
+    "blade": "Bur Oak"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      98.02,
+      121.07,
+      51.37,
+      124.52
+    ],
+    "minRgba": [
+      50,
+      71,
+      27,
+      0
+    ],
+    "maxRgba": [
+      214,
+      238,
+      109,
+      255
+    ],
+    "alphaCoverageGe050": 0.48831,
+    "samples": {
+      "topLeft": [
+        63,
+        88,
+        34,
+        0
+      ],
+      "center": [
+        91,
+        114,
+        48,
+        0
+      ],
+      "midRight": [
+        129,
+        154,
+        67,
+        0
+      ],
+      "bottomMid": [
+        140,
+        162,
+        72,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "af72cff4cb17b317df5d06a22dcc906a87ae5c0beb74f41cbc0a5feb35b19bb7",
+  "leafNormalSha256": "5a9840b622feeb2f903b49ecb670f97d5588cec187202ed6c3ba31f429e1d5d6",
+  "leafOrmSha256": "7634f6c3a840f14f8a6323bbd59e01a6d40f61347172b52302054a0bd0f0ff53"
+}

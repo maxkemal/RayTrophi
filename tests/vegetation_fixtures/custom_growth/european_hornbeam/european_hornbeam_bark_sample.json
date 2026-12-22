@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "European Hornbeam",
+  "family": "oval/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": "smooth",
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      115.93,
+      118.03,
+      107.82,
+      255
+    ],
+    "minRgba": [
+      25,
+      24,
+      20,
+      255
+    ],
+    "maxRgba": [
+      195,
+      197,
+      177,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        128,
+        136,
+        128,
+        255
+      ],
+      "center": [
+        82,
+        80,
+        70,
+        255
+      ],
+      "midRight": [
+        131,
+        133,
+        121,
+        255
+      ],
+      "bottomMid": [
+        97,
+        97,
+        88,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      254.2,
+      255
+    ],
+    "minRgba": [
+      16,
+      16,
+      168,
+      255
+    ],
+    "maxRgba": [
+      237,
+      240,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        140,
+        141,
+        254,
+        255
+      ],
+      "center": [
+        120,
+        131,
+        255,
+        255
+      ],
+      "midRight": [
+        124,
+        121,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        129,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      244,
+      168.07,
+      0,
+      122.91
+    ],
+    "minRgba": [
+      92,
+      114,
+      0,
+      26
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      182
+    ],
+    "alphaCoverageGe050": 0.39274,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        132
+      ],
+      "center": [
+        231,
+        176,
+        0,
+        105
+      ],
+      "midRight": [
+        250,
+        165,
+        0,
+        140
+      ],
+      "bottomMid": [
+        238,
+        168,
+        0,
+        106
+      ]
+    }
+  },
+  "barkAlbedoSha256": "0145d09fc0748a5135e7cb682d5d95d5756028f9b1f20a7dfef53e60483fe201",
+  "barkNormalSha256": "46ffcd67caaa5abb6569f0cae5ab8fc4a08cb60690a904449e6c9b4ee2540528",
+  "barkOrmSha256": "ca09bc069c3a73bb89f788155c91536d831ffeb564cb331ce494bf7b579d11cb"
+}

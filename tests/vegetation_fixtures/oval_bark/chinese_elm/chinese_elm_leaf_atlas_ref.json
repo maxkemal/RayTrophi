@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chinese Elm",
+  "family": "oval/mottled",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.241,
+    "form": "elm",
+    "ribs": 11,
+    "teeth": 15,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      88.04,
+      117.11,
+      56.82,
+      141.29
+    ],
+    "minRgba": [
+      35,
+      60,
+      30,
+      0
+    ],
+    "maxRgba": [
+      197,
+      230,
+      109,
+      255
+    ],
+    "alphaCoverageGe050": 0.55409,
+    "samples": {
+      "topLeft": [
+        47,
+        76,
+        38,
+        0
+      ],
+      "center": [
+        78,
+        106,
+        52,
+        0
+      ],
+      "midRight": [
+        107,
+        137,
+        66,
+        0
+      ],
+      "bottomMid": [
+        146,
+        174,
+        83,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "5fbcee8d8d921e4abdbe015fb442d7754c0b22332a87e53e2b0fa8e8404bec09",
+  "leafNormalSha256": "d095a11a9c127758476a4d87e24b827851cb5d3abb79b46e146d55791473d397",
+  "leafOrmSha256": "e5b9d05a400455ed1255953cf49cd4435a809037e7630eb14efbe9b5a196f5eb"
+}

@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Silver Maple",
+  "family": "maple/shaggy",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.521,
+    "lobes": 5,
+    "depth": 0.74,
+    "tooth": 0.04,
+    "petiole": 0.186,
+    "palm": "silver",
+    "blade": "Silver Maple"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      101.2,
+      136.62,
+      71.42,
+      63.56
+    ],
+    "minRgba": [
+      50,
+      83,
+      35,
+      0
+    ],
+    "maxRgba": [
+      221,
+      255,
+      157,
+      255
+    ],
+    "alphaCoverageGe050": 0.24927,
+    "samples": {
+      "topLeft": [
+        63,
+        102,
+        45,
+        0
+      ],
+      "center": [
+        89,
+        123,
+        63,
+        0
+      ],
+      "midRight": [
+        87,
+        121,
+        61,
+        0
+      ],
+      "bottomMid": [
+        149,
+        180,
+        106,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "14235e78354e3749c70bc7c638e24ac757d8dbcfedfefb07803a0ceaf4c56bd4",
+  "leafNormalSha256": "f3daba596327f224185133399bd595f9861a26d8c215b04db7da828bd34ec7b4",
+  "leafOrmSha256": "f1d74cd0a5dcc1d820fa19e8d20b4cb6c865e45e98f709537aa796d5f5408367"
+}

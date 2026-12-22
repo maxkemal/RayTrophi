@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "River Red Gum",
+  "family": "lance/spotted",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.093,
+    "form": "lance",
+    "ribs": 24,
+    "teeth": 0,
+    "bend": 0.24,
+    "adultLength": 0.19,
+    "petiole": 0.096,
+    "blade": "River Red Gum"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      96.25,
+      119.9,
+      90.83,
+      101.39
+    ],
+    "minRgba": [
+      42,
+      55,
+      44,
+      0
+    ],
+    "maxRgba": [
+      205,
+      244,
+      176,
+      255
+    ],
+    "alphaCoverageGe050": 0.3976,
+    "samples": {
+      "topLeft": [
+        72,
+        93,
+        74,
+        0
+      ],
+      "center": [
+        86,
+        109,
+        83,
+        0
+      ],
+      "midRight": [
+        130,
+        159,
+        117,
+        0
+      ],
+      "bottomMid": [
+        125,
+        151,
+        110,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ee50ab51c2d5b48243bbdaa7f0e49120036f3ef5e38af21498a55a3ac486fa19",
+  "leafNormalSha256": "b915e80fbfd92df5ecf0b84b2ddb775c28a6cadc23b2028c74caa2a2fd4691db",
+  "leafOrmSha256": "2478119b896cb10d66983cc435311b8a25264c2879592e43fa9f49e636f27618"
+}

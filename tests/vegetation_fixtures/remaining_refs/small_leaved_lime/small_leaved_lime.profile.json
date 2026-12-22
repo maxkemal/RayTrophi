@@ -1,0 +1,114 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Small-leaved Lime",
+  "botanicalName": "Tilia cordata",
+  "slug": "small_leaved_lime",
+  "family": "oval/diamond",
+  "shape": "oval",
+  "barkType": "diamond",
+  "margin": "serrate",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "diamond",
+  "inGrowJs": false,
+  "inBarkPatternsJs": true,
+  "inMapsJs": true,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.21,
+      "upper": 1.05,
+      "fork": 0.76,
+      "tip": -0.08
+    },
+    "blade": {
+      "petiole": 0.169
+    },
+    "defaults": {
+      "bark": "#766853",
+      "grooveScale": 0.74,
+      "grooveDepth": 0.83,
+      "lichen": 0.16,
+      "scars": 0.24,
+      "margin": "serrate",
+      "toothDepth": 0.051,
+      "asymmetry": 0.056,
+      "basalNotch": 0.137,
+      "veins": 0.92
+    }
+  },
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.92,
+    "widths": [
+      0.86,
+      1,
+      0.81,
+      0.58,
+      0.14
+    ],
+    "arch": 0.052,
+    "forkStart": null,
+    "forkLift": 0.68,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.51,
+    "form": "cordate",
+    "ribs": 7,
+    "teeth": 24,
+    "bend": 0,
+    "petiole": 0.169,
+    "blade": "Small-leaved Lime"
+  },
+  "bark": {
+    "barkType": "diamond",
+    "bark": "#766853",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.97,
+    "barkScale": 1,
+    "grooveScale": 0.74,
+    "grooveDepth": 0.83,
+    "scars": 0.24,
+    "lichen": 0.16,
+    "weathering": 0.52,
+    "roughness": 0.85
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 17,
+    "radius": 0.37,
+    "bend": 0.24,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.16,
+    "spread": 0.42,
+    "lift": 0.49,
+    "twist": 0.39,
+    "branches": 24,
+    "forks": 7,
+    "density": 1.53,
+    "leafSize": 0.168,
+    "droop": 0.31,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:diamond",
+    "maps:species_custom"
+  ],
+  "firstBlocker": "bark:diamond",
+  "clusters": [
+    "bark_type:diamond",
+    "maps:species_custom"
+  ],
+  "ready": false
+}

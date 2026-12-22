@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chilean Wine Palm",
+  "family": "frond/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      143.24,
+      133.72,
+      121.05,
+      255
+    ],
+    "minRgba": [
+      26,
+      23,
+      19,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        100,
+        92,
+        82,
+        255
+      ],
+      "center": [
+        144,
+        132,
+        118,
+        255
+      ],
+      "midRight": [
+        128,
+        119,
+        107,
+        255
+      ],
+      "bottomMid": [
+        87,
+        78,
+        67,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.05,
+      128.76,
+      243.14,
+      255
+    ],
+    "minRgba": [
+      16,
+      10,
+      169,
+      255
+    ],
+    "maxRgba": [
+      241,
+      242,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        154,
+        179,
+        241,
+        255
+      ],
+      "center": [
+        94,
+        173,
+        242,
+        255
+      ],
+      "midRight": [
+        128,
+        136,
+        255,
+        255
+      ],
+      "bottomMid": [
+        130,
+        135,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      236.48,
+      188.09,
+      0,
+      124.89
+    ],
+    "minRgba": [
+      95,
+      111,
+      0,
+      31
+    ],
+    "maxRgba": [
+      255,
+      251,
+      0,
+      198
+    ],
+    "alphaCoverageGe050": 0.44764,
+    "samples": {
+      "topLeft": [
+        215,
+        197,
+        0,
+        101
+      ],
+      "center": [
+        247,
+        200,
+        0,
+        127
+      ],
+      "midRight": [
+        249,
+        188,
+        0,
+        111
+      ],
+      "bottomMid": [
+        200,
+        191,
+        0,
+        91
+      ]
+    }
+  },
+  "barkAlbedoSha256": "a5e375f67e2840074d9035a31ff71180ade3588cd06c409ac911fdfbca020868",
+  "barkNormalSha256": "80f9c494348c1dd5e4cbd490a9386cd38f5b266c37b22e896b081892030f9833",
+  "barkOrmSha256": "1252b0c0cdff0f6d1bbcebd1169c67ccb3707d55371847cbd6feb30c4f2e5d6b"
+}

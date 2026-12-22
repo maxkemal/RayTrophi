@@ -1,6 +1,7 @@
 #include "RtPythonMeshEdit.h"
 
 #include "Api/RtApiMeshTools.h"
+#include "Api/RtApiMeshBoolean.h"
 #include "Api/RtApiScene.h"
 #include "MeshEdit/ProfileSweepService.h"
 #include "MeshEdit/ProfileLoft.h"
@@ -465,6 +466,26 @@ void registerMeshEditBindings(py::module_& mesh) {
     mesh.def("weld_vertices", [run](const std::string& object, float distance) {
         return run(object, rtapi::meshWeldVertices(object, distance));
     }, py::arg("object"), py::arg("distance"));
+
+    mesh.def("boolean", [](const std::string& target, const std::string& cutter, const std::string& operation, const std::string& cutter_after) {
+        rtapi::MeshBooleanInfo info;
+        const rtapi::Result result = rtapi::meshBoolean({target, cutter, operation, cutter_after}, info);
+        if (!result.ok) throw std::runtime_error(result.error);
+        py::dict d;
+        d["target"] = info.target;
+        d["cutter"] = info.cutter;
+        d["operation"] = info.operation;
+        d["cutter_after"] = info.cutter_after;
+        d["vertices"] = info.vertices;
+        d["triangles"] = info.triangles;
+        d["surfaces"] = info.surfaces;
+        d["volume_before"] = info.volume_before;
+        d["volume_after"] = info.volume_after;
+        d["milliseconds"] = info.milliseconds;
+        d["warnings"] = info.warnings;
+        return d;
+    }, py::arg("target"), py::arg("cutter"), py::arg("operation") = "difference", py::arg("cutter_after") = "hide",
+       "Union, difference or intersection of two closed mesh objects, one undo step.");
 }
 
 } // namespace rtpy

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Colville’s Glory",
+  "family": "raceme/cork",
+  "seed": 1,
+  "barkType": "cork",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      112.23,
+      93.09,
+      77.9,
+      255
+    ],
+    "minRgba": [
+      7,
+      5,
+      3,
+      255
+    ],
+    "maxRgba": [
+      255,
+      241,
+      207,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        126,
+        103,
+        88,
+        255
+      ],
+      "center": [
+        153,
+        126,
+        108,
+        255
+      ],
+      "midRight": [
+        124,
+        101,
+        86,
+        255
+      ],
+      "bottomMid": [
+        119,
+        96,
+        81,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.52,
+      128.14,
+      224.35,
+      255
+    ],
+    "minRgba": [
+      3,
+      4,
+      146,
+      255
+    ],
+    "maxRgba": [
+      253,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        219,
+        125,
+        217,
+        255
+      ],
+      "center": [
+        98,
+        83,
+        243,
+        255
+      ],
+      "midRight": [
+        128,
+        88,
+        249,
+        255
+      ],
+      "bottomMid": [
+        44,
+        112,
+        222,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      210.2,
+      244.01,
+      0,
+      106.52
+    ],
+    "minRgba": [
+      56,
+      173,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.334,
+    "samples": {
+      "topLeft": [
+        236,
+        246,
+        0,
+        109
+      ],
+      "center": [
+        254,
+        255,
+        0,
+        158
+      ],
+      "midRight": [
+        251,
+        247,
+        0,
+        137
+      ],
+      "bottomMid": [
+        227,
+        248,
+        0,
+        132
+      ]
+    }
+  },
+  "barkAlbedoSha256": "5c26470d8b79a06afa47c7371b45f5699c943c607d2c41e47e40e6863c18cf8d",
+  "barkNormalSha256": "9a9e5ab356d59007c8ffcff4792107bac2950a3ecc14372f5fc8c6bc33a27f64",
+  "barkOrmSha256": "da83921d62adad7375817cb5680378e7f7d7b0ece0f020ce7fd367f52e7336ca"
+}

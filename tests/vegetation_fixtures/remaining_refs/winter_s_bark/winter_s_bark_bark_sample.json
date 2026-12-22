@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Winter’s Bark",
+  "family": "oval/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      138.02,
+      133.37,
+      113.18,
+      255
+    ],
+    "minRgba": [
+      44,
+      44,
+      19,
+      255
+    ],
+    "maxRgba": [
+      225,
+      228,
+      189,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        147,
+        144,
+        126,
+        255
+      ],
+      "center": [
+        137,
+        130,
+        110,
+        255
+      ],
+      "midRight": [
+        118,
+        111,
+        94,
+        255
+      ],
+      "bottomMid": [
+        140,
+        135,
+        117,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128.01,
+      253.2,
+      255
+    ],
+    "minRgba": [
+      16,
+      17,
+      168,
+      255
+    ],
+    "maxRgba": [
+      237,
+      239,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        142,
+        142,
+        253,
+        255
+      ],
+      "center": [
+        120,
+        131,
+        255,
+        255
+      ],
+      "midRight": [
+        123,
+        123,
+        255,
+        255
+      ],
+      "bottomMid": [
+        135,
+        177,
+        245,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      247.73,
+      166.13,
+      0,
+      132.49
+    ],
+    "minRgba": [
+      103,
+      91,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      204
+    ],
+    "alphaCoverageGe050": 0.69033,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        133
+      ],
+      "center": [
+        254,
+        178,
+        0,
+        132
+      ],
+      "midRight": [
+        250,
+        165,
+        0,
+        126
+      ],
+      "bottomMid": [
+        244,
+        171,
+        0,
+        137
+      ]
+    }
+  },
+  "barkAlbedoSha256": "bd683476bf3a60e403b4dd23b3abfe1f45f7fc90d745abcf69be6123bd5a9ae6",
+  "barkNormalSha256": "69379d4955c89836c6bd67580450ea459abf102fb8dcce442c2aa498b9d60071",
+  "barkOrmSha256": "166ff2461d52e3146ed1c8c1d7ddd2eaf118055f4ee2e74095c3e547521ebc42"
+}

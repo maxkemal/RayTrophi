@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Zelkova",
+  "family": "oval/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "serrate",
+  "foliageProfile": {
+    "width": 0.246,
+    "form": "ovate",
+    "ribs": 11,
+    "teeth": 12,
+    "bend": 0,
+    "petiole": 0.083,
+    "blade": "Japanese Zelkova"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      181.71,
+      93.06,
+      35.67,
+      133.53
+    ],
+    "minRgba": [
+      121,
+      46,
+      19,
+      0
+    ],
+    "maxRgba": [
+      255,
+      219,
+      78,
+      255
+    ],
+    "alphaCoverageGe050": 0.52364,
+    "samples": {
+      "topLeft": [
+        145,
+        58,
+        24,
+        0
+      ],
+      "center": [
+        168,
+        84,
+        32,
+        0
+      ],
+      "midRight": [
+        216,
+        121,
+        45,
+        0
+      ],
+      "bottomMid": [
+        228,
+        140,
+        51,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "5df02a0c7bfda6dc7f3b63a66a849f54d1c862f275426773658a339131b7dd6d",
+  "leafNormalSha256": "488c4c31caa91217b785388135b696cabeda5b3b0dd191c4b9070d125b7f2058",
+  "leafOrmSha256": "e072dcbd1a4e4835faba78a5c5829b66ac9d2a455e456fd430ba3ae684b62d4a"
+}

@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Buttercup Tree",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.486,
+    "lobes": 5,
+    "depth": 0.5,
+    "palm": "rounded",
+    "tooth": 0.017,
+    "bloom": 0.856
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      166.28,
+      144.72,
+      50.81,
+      98.41
+    ],
+    "minRgba": [
+      77,
+      83,
+      27,
+      0
+    ],
+    "maxRgba": [
+      255,
+      239,
+      109,
+      255
+    ],
+    "alphaCoverageGe050": 0.38594,
+    "samples": {
+      "topLeft": [
+        91,
+        98,
+        36,
+        0
+      ],
+      "center": [
+        213,
+        165,
+        50,
+        0
+      ],
+      "midRight": [
+        218,
+        168,
+        51,
+        0
+      ],
+      "bottomMid": [
+        255,
+        208,
+        94,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ff4c932197a0ad1312dd2a3ccdf2d09cf7ff1e082a10c8a94e84ded899c78ea6",
+  "leafNormalSha256": "d68b3ccb7c9e850417cc25c809a61b6bb469d8a863a3f23f32c2a31bf5ba9017",
+  "leafOrmSha256": "39c22e6f27d7ba574e4f22823fb6d917af835ca7a5524c6dbd83576c64fd97d3"
+}

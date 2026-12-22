@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ice Cream Bean",
+  "family": "brush/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.341,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": false,
+    "slender": 0.376,
+    "compound": true,
+    "bloom": 0.412
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      142.93,
+      162.94,
+      119.33,
+      88.95
+    ],
+    "minRgba": [
+      34,
+      69,
+      21,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      249,
+      255
+    ],
+    "alphaCoverageGe050": 0.3488,
+    "samples": {
+      "topLeft": [
+        41,
+        82,
+        26,
+        0
+      ],
+      "center": [
+        222,
+        218,
+        199,
+        0
+      ],
+      "midRight": [
+        225,
+        221,
+        202,
+        0
+      ],
+      "bottomMid": [
+        255,
+        255,
+        230,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "76df54fba01af387a303e292d106abe3df3ee17dad9246370ce207d18f9c2a7e",
+  "leafNormalSha256": "86bc5eb2817186f403befcb38f30f9bc284cd920b36327de77d95a2cd94b34f3",
+  "leafOrmSha256": "1c6a9ae2a03ba81eecc03f5c9040e2e305a69959790eca52256b4599a6cecd78"
+}

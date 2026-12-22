@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cornelian Cherry",
+  "family": "bloom/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.284,
+    "form": "ovate",
+    "ribs": 4,
+    "teeth": 0,
+    "bend": 0.031,
+    "arcuate": true,
+    "petiole": 0.109,
+    "acuminate": 0.223,
+    "bracts": 4,
+    "axillary": "bloom"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      147.59,
+      150.98,
+      52.22,
+      111.58
+    ],
+    "minRgba": [
+      51,
+      80,
+      29,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      111,
+      255
+    ],
+    "alphaCoverageGe050": 0.43755,
+    "samples": {
+      "topLeft": [
+        61,
+        95,
+        37,
+        0
+      ],
+      "center": [
+        213,
+        183,
+        52,
+        0
+      ],
+      "midRight": [
+        233,
+        200,
+        57,
+        0
+      ],
+      "bottomMid": [
+        255,
+        226,
+        96,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "4dab721cd16db381c43c0cc23bcb58dacbcadb2fc2f58fb8420512ddaf9b5cb2",
+  "leafNormalSha256": "c74bdf4fd77671cce446611a98eab1eb6cf9b250a71c7bfa9ff5c2b9ed6b4b24",
+  "leafOrmSha256": "e346b6c69b5677394f022840a35fe848f84085f4eb4a9dc4d4ae87dec1306eb3"
+}

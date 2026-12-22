@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sassafras",
+  "family": "oval/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.411,
+    "form": "mixed",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.144,
+    "blade": "Sassafras"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      114.38,
+      144.98,
+      67.91,
+      116.29
+    ],
+    "minRgba": [
+      61,
+      92,
+      35,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      161,
+      255
+    ],
+    "alphaCoverageGe050": 0.45604,
+    "samples": {
+      "topLeft": [
+        76,
+        111,
+        44,
+        0
+      ],
+      "center": [
+        101,
+        131,
+        60,
+        0
+      ],
+      "midRight": [
+        152,
+        183,
+        92,
+        0
+      ],
+      "bottomMid": [
+        163,
+        187,
+        99,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "20f90350aceddc585363f059ad24efd916b8dd24669ec6cdcd86d51a1eec8140",
+  "leafNormalSha256": "dba3b2eee87b02afc6cd32321aa232d0646a519c0406a4a808ab31160b809b06",
+  "leafOrmSha256": "a70c88ab91f6070bf6c100738319cfe45b36af3a0e0e962c4b0923e7ceed8770"
+}

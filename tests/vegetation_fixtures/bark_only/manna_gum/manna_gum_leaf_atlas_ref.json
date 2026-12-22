@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Manna Gum",
+  "family": "lance/ribbon",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.094,
+    "form": "lance",
+    "ribs": 19,
+    "teeth": 0,
+    "bend": 0.217,
+    "adultLength": 0.17,
+    "petiole": 0.091,
+    "blade": "Manna Gum",
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      101.77,
+      119.63,
+      71.6,
+      102.25
+    ],
+    "minRgba": [
+      40,
+      52,
+      31,
+      0
+    ],
+    "maxRgba": [
+      232,
+      248,
+      147,
+      255
+    ],
+    "alphaCoverageGe050": 0.40096,
+    "samples": {
+      "topLeft": [
+        73,
+        92,
+        55,
+        0
+      ],
+      "center": [
+        90,
+        107,
+        65,
+        0
+      ],
+      "midRight": [
+        155,
+        174,
+        104,
+        0
+      ],
+      "bottomMid": [
+        137,
+        154,
+        92,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "89a44ab8bc2410b5d4a76cc6364db741c1e3947201b6fe69f7ad887557ca2a34",
+  "leafNormalSha256": "d233560fdc5f679c74dc8b97f273b8091dd55c0bbf66dddecf222109c850f468",
+  "leafOrmSha256": "c20b8c79fec041b7a376af0710d4806abe3e10f1a1c1059705a6136f129bf9d3"
+}

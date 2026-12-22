@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Brazil Nut Tree",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.23,
+    "form": "oblong",
+    "ribs": 15,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      64.5,
+      104.48,
+      37.85,
+      154.61
+    ],
+    "minRgba": [
+      27,
+      58,
+      24,
+      0
+    ],
+    "maxRgba": [
+      146,
+      200,
+      66,
+      255
+    ],
+    "alphaCoverageGe050": 0.60633,
+    "samples": {
+      "topLeft": [
+        36,
+        73,
+        29,
+        0
+      ],
+      "center": [
+        56,
+        94,
+        34,
+        0
+      ],
+      "midRight": [
+        77,
+        120,
+        42,
+        0
+      ],
+      "bottomMid": [
+        104,
+        147,
+        50,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2c586d251d5937fd1a36a12d41ffd9867784608c135b9ae2bc44b5cb96776b70",
+  "leafNormalSha256": "ee2ba162cc20392abee30e223239a2558ef2872c6ee53c0808ec396d1181c92a",
+  "leafOrmSha256": "ff86b69868ee1d7312b2d439bd33b04819a9f7958ee0f16e2f1dc642a533ee3e"
+}

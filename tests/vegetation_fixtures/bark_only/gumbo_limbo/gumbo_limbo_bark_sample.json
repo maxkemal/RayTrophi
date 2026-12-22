@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Gumbo Limbo",
+  "family": "compound/scroll",
+  "seed": 1,
+  "barkType": "scroll",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      137.27,
+      65.71,
+      39.23,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      188,
+      148,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        166,
+        82,
+        51,
+        255
+      ],
+      "center": [
+        117,
+        52,
+        28,
+        255
+      ],
+      "midRight": [
+        94,
+        42,
+        24,
+        255
+      ],
+      "bottomMid": [
+        156,
+        75,
+        46,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.06,
+      128.14,
+      236.13,
+      255
+    ],
+    "minRgba": [
+      6,
+      6,
+      153,
+      255
+    ],
+    "maxRgba": [
+      251,
+      250,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        158,
+        149,
+        250,
+        255
+      ],
+      "center": [
+        95,
+        213,
+        216,
+        255
+      ],
+      "midRight": [
+        124,
+        111,
+        254,
+        255
+      ],
+      "bottomMid": [
+        91,
+        82,
+        240,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      230.58,
+      173.03,
+      0,
+      139.4
+    ],
+    "minRgba": [
+      64,
+      111,
+      0,
+      4
+    ],
+    "maxRgba": [
+      255,
+      243,
+      0,
+      228
+    ],
+    "alphaCoverageGe050": 0.77028,
+    "samples": {
+      "topLeft": [
+        251,
+        183,
+        0,
+        153
+      ],
+      "center": [
+        242,
+        173,
+        0,
+        135
+      ],
+      "midRight": [
+        247,
+        164,
+        0,
+        125
+      ],
+      "bottomMid": [
+        250,
+        177,
+        0,
+        162
+      ]
+    }
+  },
+  "barkAlbedoSha256": "e15b06bcae01b1f24d1caef65dec236b0bc2e6fc1e43fceebe9f9ff75bac266c",
+  "barkNormalSha256": "d6dd966ecb1ebea5b2d9b530f0efdad403ca89d9c473228cc79d7e3e2b9fdefc",
+  "barkOrmSha256": "fba93e217064f72267cc50cca06f22475d00235ea9103d1f51a6657de4539ac0"
+}

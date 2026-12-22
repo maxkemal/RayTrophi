@@ -465,6 +465,24 @@ static const MethodDescriptor desc_anim_insert_key = {
 };
 static const MethodRegistration reg_anim_insert_key(desc_anim_insert_key);
 
+static const MethodParam params_anim_insert_property_key[] = {
+    {"frame", "int", true, "Timeline frame, >= 0", nullptr, nullptr, nullptr, false},
+    {"properties", "array", false, "Property or group names to key at their current values", nullptr, nullptr, nullptr, false},
+    {"values", "object", false, "Values to key: {name: number or [x, y, z]}", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_anim_insert_property_key = {
+    "anim.insert_property_key", "anim",
+    "Key a material, the world, a terrain or a V3 water surface at a frame",
+    "Stores the scene's current values, values override them. Without properties and values everything is keyed; world must name what it keys. Applied when the playhead moves to another frame, not on insert. Not undoable. material: one object animates one material, and the key drives that material on every object using it; it always holds every property. Material keys ease (bezier), the others are linear; world holds nothing before its first key. terrain: stores the whole height field (bytes in the reply), no properties. water: V3 surfaces only (panel Legacy V3, terrain lakes and rivers), not Water V4 bodies; wind_direction and fft_wind_direction in degrees, fft_time_scale wins over geo_speed.",
+    "write", "SceneWrite", false, "any",
+    "anim|insert|property|key|animation|keyframe|material|world|terrain|water",
+    "anim.list_keyable|anim.list_property_keys|anim.remove_property_key|timeline.play|anim.insert_key",
+    nullptr, nullptr, nullptr, nullptr,
+    params_anim_insert_property_key, 3,
+    true
+};
+static const MethodRegistration reg_anim_insert_property_key(desc_anim_insert_property_key);
+
 static const MethodDescriptor desc_anim_list_bone_attachments = {
     "anim.list_bone_attachments", "anim",
     nullptr,
@@ -477,6 +495,19 @@ static const MethodDescriptor desc_anim_list_bone_attachments = {
     false
 };
 static const MethodRegistration reg_anim_list_bone_attachments(desc_anim_list_bone_attachments);
+
+static const MethodDescriptor desc_anim_list_keyable = {
+    "anim.list_keyable", "anim",
+    "List what material, world, terrain and water keys can animate: targets in this scene and property names",
+    "group: properties sharing one key; keying one keys them all. accepts_value false: only the current state can be keyed. Transform keys use anim.insert_key.",
+    "read", "Read", false, "any",
+    "anim|list|keyable|animation|keyframe|material|world|terrain|water|discover",
+    "anim.insert_property_key|anim.list_property_keys",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_anim_list_keyable(desc_anim_list_keyable);
 
 static const MethodParam params_anim_list_keys[] = {
     {"object_name", "string", true, "", nullptr, nullptr, "string", false},
@@ -493,6 +524,19 @@ static const MethodDescriptor desc_anim_list_keys = {
     true
 };
 static const MethodRegistration reg_anim_list_keys(desc_anim_list_keys);
+
+static const MethodDescriptor desc_anim_list_property_keys = {
+    "anim.list_property_keys", "anim",
+    "List material, world, terrain or water keys with their stored values",
+    "Values are what the key stores, not what the scene shows. Terrain keys report size, height range and bytes instead of the field.",
+    "read", "Read", false, "any",
+    "anim|list|property|keys|animation|keyframe|material|world|terrain|water",
+    "anim.insert_property_key|anim.list_keys",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_anim_list_property_keys(desc_anim_list_property_keys);
 
 static const MethodParam params_anim_physical_configure[] = {
     {"character", "string", true, "Sahnedeki iskeletli karakter adı", nullptr, nullptr, nullptr, false},
@@ -630,6 +674,23 @@ static const MethodDescriptor desc_anim_remove_key = {
     true
 };
 static const MethodRegistration reg_anim_remove_key(desc_anim_remove_key);
+
+static const MethodParam params_anim_remove_property_key[] = {
+    {"frame", "int", true, "Timeline frame", nullptr, nullptr, nullptr, false},
+    {"properties", "array", false, "Remove only these; default the whole kind", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_anim_remove_property_key = {
+    "anim.remove_property_key", "anim",
+    "Remove material, world, terrain or water data from the key at a frame",
+    "Other data on the same key stays. properties (world and water only) removes just those; naming one property of a group removes the group. Fails when there is no such key. remaining: the frame still has a key of this kind. The scene keeps the values it has.",
+    "write", "SceneWrite", false, "any",
+    "anim|remove|property|key|animation|keyframe|material|world|terrain|water",
+    "anim.list_property_keys|anim.insert_property_key|anim.remove_key",
+    nullptr, nullptr, nullptr, nullptr,
+    params_anim_remove_property_key, 2,
+    true
+};
+static const MethodRegistration reg_anim_remove_property_key(desc_anim_remove_property_key);
 
 static const MethodParam params_anim_sample_clip_binding[] = {
     {"source_character", "string", true, "Imported source rig name", nullptr, nullptr, "string", true},
@@ -5412,6 +5473,19 @@ static const MethodDescriptor desc_mesh_bevel = {
 };
 static const MethodRegistration reg_mesh_bevel(desc_mesh_bevel);
 
+static const MethodDescriptor desc_mesh_boolean = {
+    "mesh.boolean", "mesh",
+    "Union, difference or intersection of two closed mesh objects, one undo step",
+    "The target keeps its name, transform and materials; cut faces take the cutter's material and UVs. Object transforms are respected, volumes are in world units. Both meshes must be closed: planes and open shells are refused with the reason and nothing changes; faces wound the wrong way are repaired from their normals. The target must have no modifiers, geometry graph or skin. Read warnings.",
+    "write", "SceneWrite", true, "any",
+    "mesh|boolean|union|difference|subtract|intersection|cut|csg|model",
+    "model.build|scene.create_mesh|undo",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_mesh_boolean(desc_mesh_boolean);
+
 static const MethodParam params_mesh_dissolve_edges[] = {
     {"object", "string", false, "Object to edit; empty uses the active mesh edit object", "", nullptr, "string", false},
 };
@@ -5856,6 +5930,190 @@ static const MethodDescriptor desc_mesh_weld_vertices = {
     true
 };
 static const MethodRegistration reg_mesh_weld_vertices(desc_mesh_weld_vertices);
+
+static const MethodParam params_model_add[] = {
+    {"model", "string", true, "Library id", nullptr, nullptr, nullptr, false},
+    {"set", "object", false, "Settings by name, in the model's unit, e.g. {\"d\": 80, \"holes\": 6}", nullptr, nullptr, nullptr, false},
+    {"name", "string", false, "Object name, letters digits and _", nullptr, nullptr, nullptr, false},
+    {"quality", "string", false, "mobile, game (default) or cinematic", nullptr, nullptr, nullptr, false},
+    {"position", "vec3", false, "Metres", nullptr, nullptr, nullptr, false},
+    {"dry_run", "bool", false, "Only compile and measure; the scene is not touched", nullptr, nullptr, nullptr, false},
+    {"view", "any", false, "true, or a list of iso, back_iso, below, front, back, left, right, top, bottom: also writes a picture and returns its path and part colours", nullptr, nullptr, nullptr, false},
+    {"size", "int", false, "Pixels per view", nullptr, nullptr, nullptr, false},
+    {"path", "string", false, ".png file for the picture", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_model_add = {
+    "model.add", "model",
+    "Place a library model as a new object, with exact sizes.",
+    "The result is one closed mesh, ready for mesh.boolean. The base stands on position. Settings left out follow the ones you give; adjusted lists those that had to move into range. A setting outside its range fails and names the range. A taken name gets a number: use the returned object. The size in the reply is in the model's unit.",
+    "write", "SceneWrite|FilesWrite", false, "any",
+    "model|add|library|mesh|create|cad",
+    "model.library|model.set|mesh.boolean",
+    nullptr, nullptr, nullptr, nullptr,
+    params_model_add, 9,
+    true
+};
+static const MethodRegistration reg_model_add(desc_model_add);
+
+static const MethodParam params_model_build[] = {
+    {"source", "string", true, "The model text", nullptr, nullptr, nullptr, false},
+    {"quality", "string", false, "mobile, game (default) or cinematic", nullptr, nullptr, nullptr, false},
+    {"position", "vec3", false, "Metres, new objects only", nullptr, nullptr, nullptr, false},
+    {"dry_run", "bool", false, "Only compile and measure; the scene is not touched", nullptr, nullptr, nullptr, false},
+    {"view", "any", false, "true, or a list of iso, back_iso, below, front, back, left, right, top, bottom: also writes a picture and returns its path and part colours", nullptr, nullptr, nullptr, false},
+    {"size", "int", false, "Pixels per view, 64 to 1024, default 320", nullptr, nullptr, nullptr, false},
+    {"path", "string", false, ".png file for the picture, default in the temp folder", nullptr, nullptr, nullptr, false},
+    {"overwrite", "bool", false, "Replace an object that was edited by hand or not built from text", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_model_build = {
+    "model.build", "model",
+    "Compile a short text into one closed mesh object with materials.",
+    "Read model.help once first. The model's name is the object's name; building the same name again replaces its geometry in one undo step and keeps its transform. A bad line returns line and hint. Read warnings: they name loose parts, hidden parts and cuts that remove nothing. through_holes counts openings that pass right through. Sizes are in the model's unit.",
+    "write", "SceneWrite|FilesWrite", false, "any",
+    "model|build|mesh|create|cad",
+    "model.help|model.patch|model.inspect|model.view",
+    nullptr, nullptr, nullptr, nullptr,
+    params_model_build, 8,
+    true
+};
+static const MethodRegistration reg_model_build(desc_model_build);
+
+static const MethodParam params_model_help[] = {
+    {"topic", "string", false, "Operator name; leave out for everything", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_model_help = {
+    "model.help", "model",
+    "The model language on one page, or one operator.",
+    nullptr,
+    "read", "Read", false, "any",
+    "model|help|read",
+    "model.build",
+    nullptr, nullptr, nullptr, nullptr,
+    params_model_help, 1,
+    true
+};
+static const MethodRegistration reg_model_help(desc_model_help);
+
+static const MethodParam params_model_inspect[] = {
+    {"name", "string", false, "Object name; leave out to list", nullptr, nullptr, nullptr, false},
+    {"part", "string", false, "One part", nullptr, nullptr, nullptr, false},
+    {"source", "bool", false, "Include the model text", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_model_inspect = {
+    "model.inspect", "model",
+    "Measure a text model or one of its parts; without a name, list them.",
+    "Bounds are in the model's unit and own frame. part returns its anchors. source=true returns the text.",
+    "read", "Read", false, "any",
+    "model|inspect|measure|read",
+    "model.build|model.view",
+    nullptr, nullptr, nullptr, nullptr,
+    params_model_inspect, 3,
+    true
+};
+static const MethodRegistration reg_model_inspect(desc_model_inspect);
+
+static const MethodParam params_model_library[] = {
+    {"search", "string", false, "Words, English or Turkish", nullptr, nullptr, nullptr, false},
+    {"category", "string", false, "basic, profiles, parts, my_models", nullptr, nullptr, nullptr, false},
+    {"model", "string", false, "One model id: returns its settings", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_model_library = {
+    "model.library", "model",
+    "List ready-made solid models, or the settings of one.",
+    "Without model: ids by category with one line each; search takes words, all must match. With model: its settings with value, min, max and the unit. Then call model.add.",
+    "read", "Read", false, "any",
+    "model|library|mesh|cad",
+    "model.add|model.set",
+    nullptr, nullptr, nullptr, nullptr,
+    params_model_library, 3,
+    true
+};
+static const MethodRegistration reg_model_library(desc_model_library);
+
+static const MethodParam params_model_patch[] = {
+    {"name", "string", true, "Object name", nullptr, nullptr, nullptr, false},
+    {"lines", "string", true, "Changed lines only", nullptr, nullptr, nullptr, false},
+    {"quality", "string", false, "Default: unchanged", nullptr, nullptr, nullptr, false},
+    {"dry_run", "bool", false, "Only compile and measure; the scene is not touched", nullptr, nullptr, nullptr, false},
+    {"view", "any", false, "true, or a list of iso, back_iso, below, front, back, left, right, top, bottom: also writes a picture and returns its path and part colours", nullptr, nullptr, nullptr, false},
+    {"size", "int", false, "Pixels per view", nullptr, nullptr, nullptr, false},
+    {"path", "string", false, ".png file for the picture", nullptr, nullptr, nullptr, false},
+    {"overwrite", "bool", false, "Replace an object that was edited by hand or not built from text", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_model_patch = {
+    "model.patch", "model",
+    "Change some lines of a model in the scene and rebuild it.",
+    "A line with a known name replaces that statement, a new name adds one, 'del name' removes one, 'let' changes one variable. Resending a part keeps its '-' cuts unless new ones follow; a lone '-' clears them. Starts from the text of the mesh that is in the scene now, so undo is respected. Texts are kept in the project file.",
+    "write", "SceneWrite|FilesWrite", false, "any",
+    "model|patch|mesh|edit",
+    "model.build|model.inspect",
+    nullptr, nullptr, nullptr, nullptr,
+    params_model_patch, 8,
+    true
+};
+static const MethodRegistration reg_model_patch(desc_model_patch);
+
+static const MethodParam params_model_save[] = {
+    {"name", "string", true, "Object name", nullptr, nullptr, nullptr, false},
+    {"id", "string", true, "Library id: a-z, 0-9, _", nullptr, nullptr, nullptr, false},
+    {"title", "string", false, "Name shown in the panel", nullptr, nullptr, nullptr, false},
+    {"about", "string", false, "One line for the list", nullptr, nullptr, nullptr, false},
+    {"overwrite", "bool", false, "Replace an own model with this id", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_model_save = {
+    "model.save", "model",
+    "Keep a model of the scene in the library, under my_models.",
+    "Give its let lines a label and a range (let d=80  #: Diameter | 20..500) to make them settings. Built-in models cannot be replaced.",
+    "write", "Read|FilesWrite", false, "any",
+    "model|save|library",
+    "model.library|model.build",
+    nullptr, nullptr, nullptr, nullptr,
+    params_model_save, 5,
+    true
+};
+static const MethodRegistration reg_model_save(desc_model_save);
+
+static const MethodParam params_model_set[] = {
+    {"name", "string", true, "Object name", nullptr, nullptr, nullptr, false},
+    {"set", "object", false, "Settings by name", nullptr, nullptr, nullptr, false},
+    {"quality", "string", false, "Default: unchanged", nullptr, nullptr, nullptr, false},
+    {"dry_run", "bool", false, "Only compile and measure; the scene is not touched", nullptr, nullptr, nullptr, false},
+    {"view", "any", false, "true, or a list of iso, back_iso, below, front, back, left, right, top, bottom: also writes a picture and returns its path and part colours", nullptr, nullptr, nullptr, false},
+    {"size", "int", false, "Pixels per view", nullptr, nullptr, nullptr, false},
+    {"path", "string", false, ".png file for the picture", nullptr, nullptr, nullptr, false},
+    {"overwrite", "bool", false, "Replace a shape that was edited by hand; those edits are lost", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_model_set = {
+    "model.set", "model",
+    "Change settings of a model in the scene and rebuild it in one undo step.",
+    "Works on objects from model.add and on any model text with #: lines, also after saving and reopening the project. model.inspect returns the current settings.",
+    "write", "SceneWrite|FilesWrite", false, "any",
+    "model|set|library|mesh|edit",
+    "model.add|model.inspect|model.patch",
+    nullptr, nullptr, nullptr, nullptr,
+    params_model_set, 8,
+    true
+};
+static const MethodRegistration reg_model_set(desc_model_set);
+
+static const MethodParam params_model_view[] = {
+    {"name", "string", true, "Object name", nullptr, nullptr, nullptr, false},
+    {"views", "any", false, "List of iso, back_iso, below, front, back, left, right, top, bottom; default iso, back_iso, front, top", nullptr, nullptr, nullptr, false},
+    {"size", "int", false, "Pixels per view, 64 to 1024, default 320", nullptr, nullptr, nullptr, false},
+    {"path", "string", false, ".png file, default in the temp folder", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_model_view = {
+    "model.view", "model",
+    "Write a contact sheet of a text model with one flat colour per part.",
+    "Drawn on the CPU; the viewport and camera are not touched. Returns view (path) and colors.",
+    "write", "Read|FilesWrite", false, "any",
+    "model|view|picture|read",
+    "model.inspect",
+    nullptr, nullptr, nullptr, nullptr,
+    params_model_view, 4,
+    true
+};
+static const MethodRegistration reg_model_view(desc_model_view);
 
 static const MethodParam params_modifiers_add[] = {
     {"object", "string", true, "", nullptr, nullptr, "string", false},
@@ -8154,6 +8412,22 @@ static const MethodDescriptor desc_physics_get_body = {
 };
 static const MethodRegistration reg_physics_get_body(desc_physics_get_body);
 
+static const MethodParam params_physics_get_fluid_coupling[] = {
+    {"object", "string", true, "Rigid body scene node name", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_physics_get_fluid_coupling = {
+    "physics.get_fluid_coupling", "physics",
+    "Read a rigid body's buoyancy and drag settings in fluid and Water V4, and what the last coupled step measured",
+    "enabled is false by default: such a body sinks through any water. last_step.coupled=false means no step has coupled it yet; submerged_points 0 of N = it is above the water.",
+    "read", "Read", false, "any",
+    "physics|get|fluid|coupling|water|buoyancy|float|diagnostics",
+    "physics.set_fluid_coupling|water.query",
+    nullptr, nullptr, nullptr, nullptr,
+    params_physics_get_fluid_coupling, 1,
+    true
+};
+static const MethodRegistration reg_physics_get_fluid_coupling(desc_physics_get_fluid_coupling);
+
 static const MethodParam params_physics_get_fracture_group[] = {
     {"group", "string", true, "", nullptr, nullptr, "string", true},
 };
@@ -8322,6 +8596,29 @@ static const MethodDescriptor desc_physics_set_constraint_motor = {
     true
 };
 static const MethodRegistration reg_physics_set_constraint_motor(desc_physics_set_constraint_motor);
+
+static const MethodParam params_physics_set_fluid_coupling[] = {
+    {"object", "string", true, "Rigid body scene node name", nullptr, nullptr, nullptr, false},
+    {"enabled", "boolean", false, "Couple this body to fluids", nullptr, nullptr, nullptr, false},
+    {"fluid_density", "number", false, "kg/m3, 0.1..20000", nullptr, nullptr, nullptr, false},
+    {"buoyancy_scale", "number", false, "0..10, 1 = physical", nullptr, nullptr, nullptr, false},
+    {"drag", "number", false, "Linear drag, 0..100", nullptr, nullptr, nullptr, false},
+    {"quadratic_drag", "number", false, "0..100", nullptr, nullptr, nullptr, false},
+    {"angular_drag", "number", false, "0..100", nullptr, nullptr, nullptr, false},
+    {"max_coupling_speed", "number", false, "m/s, 0..50", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_physics_set_fluid_coupling = {
+    "physics.set_fluid_coupling", "physics",
+    "Make a rigid body float in fluid and Water V4: buoyancy, drag and being carried by the current",
+    "Opt-in per body; same fields and ranges as the physics panel. Fields left out keep their value. Resets the running world, like a panel edit, so set it before playing. fluid_density is in kg/m3 (water 1000).",
+    "write", "SceneWrite", false, "any",
+    "physics|set|fluid|coupling|water|buoyancy|float|drag|river",
+    "physics.get_fluid_coupling|physics.add_body",
+    nullptr, nullptr, nullptr, nullptr,
+    params_physics_set_fluid_coupling, 8,
+    true
+};
+static const MethodRegistration reg_physics_set_fluid_coupling(desc_physics_set_fluid_coupling);
 
 static const MethodParam params_physics_set_gravity[] = {
     {"gravity", "vec3", true, "", nullptr, nullptr, "vec3", false},
@@ -11641,11 +11938,11 @@ static const MethodDescriptor desc_scatter_get_shadow = {
 static const MethodRegistration reg_scatter_get_shadow(desc_scatter_get_shadow);
 
 static const MethodParam params_scatter_get_wind[] = {
-    {"group", "string", true, "Scatter group id or name", nullptr, nullptr, "string", false},
+    {"group", "string", true, "Scatter group id or name, or plant:<source_id> from vegetation.scene_get", nullptr, nullptr, "string", false},
 };
 static const MethodDescriptor desc_scatter_get_wind = {
     "scatter.get_wind", "scatter",
-    "Return a scatter group's wind animation settings and the wind it actually runs with",
+    "Return a scene plant or scatter group's authored and effective wind",
     "With inherit_atmosphere the direction is the climate's and speed/strength are the group's RESPONSE at reference_wind_mps (sway speed x v/v_ref, bend x (v/v_ref)^2); effective_* is what the animation uses. A calm world leaves an inheriting group still. wind_source says 'atmosphere' or 'local'. local_shadow_invalidation is the RESOLVED local-light shadow cache policy (auto|rigid|static); local_shadow_invalidation_source says whether it was 'authored' or the wind 'default' (wind foliage -> rigid).",
     "read", "Read", false, "any",
     "scatter|get|wind|foliage|atmosphere",
@@ -11754,7 +12051,7 @@ static const MethodDescriptor desc_scatter_set_shadow = {
 static const MethodRegistration reg_scatter_set_shadow(desc_scatter_set_shadow);
 
 static const MethodParam params_scatter_set_wind[] = {
-    {"group", "string", true, "Scatter group id or name", nullptr, nullptr, "string", false},
+    {"group", "string", true, "Group id/name or plant:<source_id> for the existing mesh (strength 0–1, speed/turbulence 0–5, wave_size 0.1–10000)", nullptr, nullptr, "string", false},
     {"local_shadow_invalidation", "string", false, "Local-light shadow cache policy: auto | rigid | static", nullptr, nullptr, "string", false},
     {"lod_distance", "float", false, "Wind LOD distance in metres (default 35; 0 disables)", nullptr, nullptr, "number", false},
     {"lod_fade", "float", false, "Fade band in metres beyond lod_distance (default 10)", nullptr, nullptr, "number", false},
@@ -11773,7 +12070,7 @@ static const MethodParam params_scatter_set_wind[] = {
 };
 static const MethodDescriptor desc_scatter_set_wind = {
     "scatter.set_wind", "scatter",
-    "Set a scatter group's wind animation (enabled, inherit_atmosphere, speed, strength, turbulence, wave_size, direction) its wind LOD (lod_distance, lod_fade, lod_min_screen_size) and its local-light shadow cache policy (local_shadow_invalidation)",
+    "Set wind on a scene plant or scatter group. LOD and shadow policy overrides are for scatter groups only.",
     "Partial update: omitted keys are left alone; a rejected call changes nothing. Disabling wind restores the rest pose. direction uses its horizontal (x/z) part and is ignored while inherit_atmosphere is on. local_shadow_invalidation (Unreal-style shadow cache invalidation, point/spot/area faces only; the sun cascades ignore it): 'auto' = any animated content redraws cached faces; 'rigid' = only a change of the object's placement does (wind sway does not); 'static' = never forces a redraw. Never authored: wind-enabled groups resolve to 'rigid', others to 'auto'; get_wind reports the resolved value and local_shadow_invalidation_source ('default'|'authored'). Verify with viewport.frame_timings shadow_lights[].dirty_faces/cached_faces/invalidated_by. Wind LOD: plants farther than lod_distance (m) fade to rest over lod_fade (m), and plants smaller than lod_min_screen_size (fraction of screen height) do too; a rested gated plant is no longer rewritten, so it stops invalidating shadow caches. Distance/size only, never the frustum, so turning the camera cannot pop. 0 disables that gate. Verify with perf.list foliage_wind.plants_animated/plants_skipped/plants_written (counts stored in the ms slot).",
     "write", "SceneWrite", false, "any",
     "scatter|set|wind|foliage|atmosphere|shadow",
@@ -11798,7 +12095,7 @@ static const MethodDescriptor desc_scatter_wind_hierarchy = {
 static const MethodRegistration reg_scatter_wind_hierarchy(desc_scatter_wind_hierarchy);
 
 static const MethodParam params_scatter_wind_probe[] = {
-    {"group", "string", false, "Scatter group id or name (optional; else plant_first)", nullptr, nullptr, "string", false},
+    {"group", "string", false, "Group id/name or plant:<source_id> with instance 0 for hierarchical wind (otherwise plant_first)", nullptr, nullptr, "string", false},
     {"instance", "int", false, "Scatter instance index in the group (default 0)", "0", nullptr, "number", false},
     {"plant_first", "int", false, "First plant id when group is omitted", "-1", nullptr, "number", false},
     {"count", "int", false, "Plants to read, 0..64 (default 1; 0 = read only)", "1", nullptr, "number", false},
@@ -14519,7 +14816,7 @@ static const MethodRegistration reg_timeline_set_range(desc_timeline_set_range);
 static const MethodDescriptor desc_timeline_transport = {
     "timeline.transport", "timeline",
     "Read real timeline playback, simulation mode and cache state",
-    "Read-only. playing/frame describe the UI timeline; mode is timeline or live. script_driving identifies manual-step ownership. cache contains valid, baking, ram_frames, has_range, first_frame, last_frame and budget_reached. Does not step or restore the scene.",
+    "Read-only. playing/frame describe the timeline and advance every frame whether or not a timeline panel is open. fps is the animation rate playback targets; a viewport slower than fps plays in slow motion (at most one frame per tick). start_frame/end_frame are the authored range and loop tells whether playback wraps or stops at end_frame. mode is timeline or live. script_driving identifies manual-step ownership. cache contains valid, baking, ram_frames, has_range, first_frame, last_frame and budget_reached. Does not step or restore the scene.",
     "read", "Read", false, "any",
     "timeline|transport|simulation|read",
     nullptr,
@@ -14593,8 +14890,24 @@ static const MethodDescriptor desc_vegetation_build = {
 };
 static const MethodRegistration reg_vegetation_build(desc_vegetation_build);
 
+static const MethodParam params_vegetation_catalog_preferences[] = {
+    {"patch", "object", false, "Partial catalog settings. Invalid patches leave all fields unchanged.", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_vegetation_catalog_preferences = {
+    "vegetation.catalog_preferences", "vegetation",
+    "Read or update the user's persistent plant library preferences.",
+    "Omit patch to read. Accepts grid, category, sort, favorites_only, favorites (unique species names) and height_em (5 to 48, default 15). Changes do not edit the scene or draft.",
+    "read", "Read", false, "any",
+    "vegetation|catalog|preferences",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_vegetation_catalog_preferences, 1,
+    true
+};
+static const MethodRegistration reg_vegetation_catalog_preferences(desc_vegetation_catalog_preferences);
+
 static const MethodParam params_vegetation_draft[] = {
-    {"action", "string", false, "open, get (default), set, reset, undo, redo, shuffle seed (shuffle), mesh, scene, focus or restore", nullptr, nullptr, nullptr, false},
+    {"action", "string", false, "open, get (default), mesh_brush (read current Mesh Paint color and round brush response), set, reset, undo, redo, shuffle, mesh, scene, axes, branch, fan_out, focus or restore", nullptr, nullptr, nullptr, false},
     {"revision", "int", false, "required for mutations", nullptr, nullptr, nullptr, false},
     {"parameters", "object", false, "complete overrides for set", nullptr, nullptr, nullptr, false},
     {"species", "string", false, "optional catalog name for set", nullptr, nullptr, nullptr, false},
@@ -14658,6 +14971,30 @@ static const MethodDescriptor desc_vegetation_parameters = {
     true
 };
 static const MethodRegistration reg_vegetation_parameters(desc_vegetation_parameters);
+
+static const MethodParam params_vegetation_path[] = {
+    {"species", "string", true, "A species in the landscape category", nullptr, nullptr, nullptr, false},
+    {"points", "array", false, "2 to 256 world XYZ triples", nullptr, nullptr, nullptr, false},
+    {"spline", "string", false, "Unique scene spline name", nullptr, nullptr, nullptr, false},
+    {"projection", "string", false, "none, mesh, terrain or follow (ivy on one named mesh)", nullptr, nullptr, nullptr, false},
+    {"target", "string", false, "Required nearest mesh name when supplied", nullptr, nullptr, nullptr, false},
+    {"normal", "array", false, "Outward direction XYZ", nullptr, nullptr, nullptr, false},
+    {"distance", "number", false, "Projection half range in metres", nullptr, nullptr, nullptr, false},
+    {"step", "number", false, "Maximum guide interval in metres", nullptr, nullptr, nullptr, false},
+    {"origin", "array", false, "World anchor XYZ, defaults to first sample", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_vegetation_path = {
+    "vegetation.path", "vegetation",
+    "Sample a world-space guide into an editable ivy or hedge path.",
+    "Use either points or spline. Pass path as parameters.path and position to scene_apply. Projection requires a real hit at every sample.",
+    "read", "Read", false, "any",
+    "vegetation|path|scene",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_vegetation_path, 9,
+    true
+};
+static const MethodRegistration reg_vegetation_path(desc_vegetation_path);
 
 static const MethodDescriptor desc_vegetation_presets = {
     "vegetation.presets", "vegetation",
@@ -14727,7 +15064,7 @@ static const MethodParam params_vegetation_scatter[] = {
     {"slot", "int", false, "zero-based source index for get, refresh, detach or variants", nullptr, nullptr, nullptr, false},
     {"expected", "object", false, "state returned by distribution, required for bind and refill", nullptr, nullptr, nullptr, false},
     {"rules", "object", false, "bind only, patch of state.rules. Empty mask clears a field.", nullptr, nullptr, nullptr, false},
-    {"action", "string", false, "get (default), refresh, detach, variants, distribution, bind or refill", nullptr, nullptr, nullptr, false},
+    {"action", "string", false, "get (default), refresh, detach, variants, distribution, bind, refill, wind_play, wind_stop or wind_status (group * for raster clock). Use scatter.set_wind with group plant:<source_id> for a scene plant.", nullptr, nullptr, nullptr, false},
     {"source_id", "string", false, "required for mutations", nullptr, nullptr, nullptr, false},
     {"revision", "int", false, "plant revision required for variants", nullptr, nullptr, nullptr, false},
     {"count", "int", false, "2-4 including the original, default 3", nullptr, nullptr, nullptr, false},
@@ -14786,15 +15123,20 @@ static const MethodDescriptor desc_vegetation_scene_get = {
 };
 static const MethodRegistration reg_vegetation_scene_get(desc_vegetation_scene_get);
 
+static const MethodParam params_vegetation_species[] = {
+    {"search", "string", false, "Match all words in names, form and tags including regions and habitats", "", nullptr, "string", false},
+    {"category", "string", false, "all (default), tree, grass, shrub, fern, flower or landscape", "all", nullptr, "string", false},
+    {"sort", "string", false, "catalog (default), name, height_asc or height_desc", "catalog", nullptr, "string", false},
+};
 static const MethodDescriptor desc_vegetation_species = {
     "vegetation.species", "vegetation",
     "List the plant species that can be generated.",
-    "Use a returned name as species in vegetation.parameters and vegetation.build.",
+    "Use a returned name in vegetation.parameters and vegetation.build. details contains category, botanical_name, tags and catalog height_m. Plants without tree height sort last and have null height_m.",
     "read", "Read", false, "any",
     "vegetation|species|generator",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    nullptr, 0,
+    params_vegetation_species, 3,
     true
 };
 static const MethodRegistration reg_vegetation_species(desc_vegetation_species);
@@ -15446,7 +15788,7 @@ static const MethodParam params_viewport_set_rt_shadow[] = {
 static const MethodDescriptor desc_viewport_set_rt_shadow = {
     "viewport.set_rt_shadow", "viewport",
     "Turn the screen-space RT shadow mask pass on or off",
-    "OFF by default; turn it on wherever ray query is supported. The mask is consumed by the raster MESH shader (rtPreviewShadow returns the screen visibility for the covered light), and the cascade views for that light are then NOT drawn at all - read 'cascades_replaced' from viewport.rt_shadow to confirm the handoff happened. Exactly ONE light is covered: the first visible directional light, else the Nishita world sun. Point, spot and area lights keep their cascades, which is why they look identical with this on and off. WHAT IS GIVEN UP: fragments the screen mask declines - impostors, transparent replay, and any fragment whose depth does not match the prepass - lose that light's shadow instead of falling back to the atlas. WHEN NOTHING IS SAVED: with volumes in the scene the cascades stay up, because the SDF surface shader, the volume shader and the deep transmittance atlas read the atlas and have no screen mask. Motivation: the cascade shadow term measured 113 ms/frame, while a ray budget on this scene's own TLAS gave >=334 Mrays/s - about 5 ms for one ray per pixel at 1680x945. In a foliage scene the cascade cost is dominated by the alpha pipeline: one opacity texture fetch and discard per leaf fragment, per cascade. Requires a depth prepass and turns one on.",
+    "OFF by default; turn it on wherever ray query is supported. The mask is consumed by the raster MESH shader (rtPreviewShadow returns the screen visibility for the covered light), and the cascade views for that light are then NOT drawn at all - read 'cascades_replaced' from viewport.rt_shadow to confirm the handoff happened. Exactly ONE light is covered: the first visible directional light, else the Nishita world sun. Point, spot and area lights keep their cascades, which is why they look identical with this on and off. WHAT IS GIVEN UP: fragments the screen mask declines - impostors, transparent replay, and any fragment whose depth does not match the prepass - lose that light's shadow instead of falling back to the atlas. WHEN NOTHING IS SAVED: with an enabled Water V4 ocean, lake or river the cascades stay, because the water surface reads them; with volumes in the scene the cascades stay up, because the SDF surface shader, the volume shader and the deep transmittance atlas read the atlas and have no screen mask. Motivation: the cascade shadow term measured 113 ms/frame, while a ray budget on this scene's own TLAS gave >=334 Mrays/s - about 5 ms for one ray per pixel at 1680x945. In a foliage scene the cascade cost is dominated by the alpha pipeline: one opacity texture fetch and discard per leaf fragment, per cascade. Requires a depth prepass and turns one on.",
     "render", "Render", false, "any",
     "viewport|set|rt|shadow",
     nullptr,
@@ -15678,6 +16020,23 @@ static const MethodDescriptor desc_viewport_vis_buffer_stats = {
 };
 static const MethodRegistration reg_viewport_vis_buffer_stats(desc_viewport_vis_buffer_stats);
 
+static const MethodParam params_water_add_wake[] = {
+    {"code", "string", false, "", nullptr, nullptr, nullptr, false},
+    {"field", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_water_add_wake = {
+    "water.add_wake", "water",
+    "Add a scripted body to the W4b dynamic wave field: position [x,z], radius_m, depth_m, velocity [vx,vz], duration_s, ramp_s; returns its id",
+    "The body plunges to depth_m over ramp_s (an entry ring), moves at velocity (bow and stern waves, a Kelvin-like wake once faster than ~2 m/s) and is removed after duration_s of water time (an exit ring). Dynamic rigid bodies and the player character report themselves every frame; this is for tests and gameplay scripts. Needs a water body; the field only covers 64 m around the camera and only advances while water time runs (Realtime clock or water.set_time).",
+    "write", "SceneWrite", false, "any",
+    "water|add|wake|ripple|interaction",
+    "water.dynamic_status|water.set_time",
+    nullptr, nullptr, nullptr, nullptr,
+    params_water_add_wake, 2,
+    true
+};
+static const MethodRegistration reg_water_add_wake(desc_water_add_wake);
+
 static const MethodParam params_water_cascade_info[] = {
     {"camera_position", "any", false, "", nullptr, nullptr, nullptr, false},
 };
@@ -15710,6 +16069,23 @@ static const MethodDescriptor desc_water_create = {
     false
 };
 static const MethodRegistration reg_water_create(desc_water_create);
+
+static const MethodParam params_water_dynamic_status[] = {
+    {"code", "string", false, "", nullptr, nullptr, nullptr, false},
+    {"field", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_water_dynamic_status = {
+    "water.dynamic_status", "water",
+    "Report the W4b dynamic wave field (fixed 1/60 s steps, sources, 64 m window around the camera, rain rings); arm=true reads the field back, points=[[x,z],...] samples it",
+    "256x256 cells of 0.25 m, world-locked: window_min is the world corner, it scrolls with the camera in whole cells. steps_total advances by water time / step_seconds whatever the frame rate (at most max_steps_per_frame per frame; larger gaps are dropped, a jump back or > 0.25 s resets). active goes false 15 s after the last source and the field is cleared. probe: arm, then call again after ~3 frames; probe.valid with max_abs_height_m, height_sq_integral (h^2 x area) and per-point height (m), velocity (m/s) and foam. Raster only (W4b); the RT surface does not show wakes yet. rain_mm_h comes from the cloud layer's ground precipitation (0 for snow).",
+    "read", "Read", false, "any",
+    "water|dynamic|status|wake|ripple|rain|diagnostics",
+    "water.add_wake|water.shore_status|water.set_time",
+    nullptr, nullptr, nullptr, nullptr,
+    params_water_dynamic_status, 2,
+    true
+};
+static const MethodRegistration reg_water_dynamic_status(desc_water_dynamic_status);
 
 static const MethodParam params_water_get[] = {
     {"code", "string", false, "", nullptr, nullptr, nullptr, false},
@@ -15792,6 +16168,19 @@ static const MethodDescriptor desc_water_query_batch = {
 };
 static const MethodRegistration reg_water_query_batch(desc_water_query_batch);
 
+static const MethodDescriptor desc_water_rebuild_river_flow = {
+    "water.rebuild_river_flow", "water",
+    "Re-bake every river's flow from the scene now and return water.river_flow",
+    "The frame loop re-bakes by itself ~0.35 s after a river or the static scene stops changing; call this in tests right after building a scene.",
+    "write", "SceneWrite", false, "any",
+    "water|rebuild|river|flow|bake",
+    "water.river_flow",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_water_rebuild_river_flow(desc_water_rebuild_river_flow);
+
 static const MethodDescriptor desc_water_rebuild_shore = {
     "water.rebuild_shore", "water",
     "Re-bake the shore field from the scene now and return water.shore_status",
@@ -15821,6 +16210,23 @@ static const MethodDescriptor desc_water_remove = {
     false
 };
 static const MethodRegistration reg_water_remove(desc_water_remove);
+
+static const MethodParam params_water_river_flow[] = {
+    {"code", "string", false, "", nullptr, nullptr, nullptr, false},
+    {"field", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_water_river_flow = {
+    "water.river_flow", "water",
+    "Report the W6a flow baked for each river around its bed and rocks (grid, obstacles, dammed sections, top speed, pile-up, last issue); id/name picks one, points=[[x,z],...] samples it",
+    "Baked once per change of the river or the static scene (terrain heightmaps, static meshes, scatter groups without wind), never per frame. The ribbon shader and water.query read the same field, so flow_velocity bends around rocks. The authored flow_speed stays the reach speed; the bake only redistributes it. obstacles counts rocks standing free in the stream (not touching a bank). dammed_sections > 0 means the ribbon lies under the ground there. stale=true: the river was edited and the re-bake (~0.35 s later) has not run. Sample cross is 0..1 bank to bank, depth 0 = rock or dry bank. falls lists every waterfall (slope >= waterfall_threshold_slope and drop >= 0.5 m) the curtain, plunge pool, spray and sound are built from; an empty list means the river has none. spray_cards.drawn follows the quality tier and the body's waterfall_spray.",
+    "read", "Read", false, "any",
+    "water|river|flow|rocks|waterfall|diagnostics",
+    "water.rebuild_river_flow|water.query|water.dynamic_status",
+    nullptr, nullptr, nullptr, nullptr,
+    params_water_river_flow, 2,
+    true
+};
+static const MethodRegistration reg_water_river_flow(desc_water_river_flow);
 
 static const MethodDescriptor desc_water_rt_status = {
     "water.rt_status", "water",
@@ -15912,7 +16318,7 @@ static const MethodParam params_water_shore_status[] = {
 static const MethodDescriptor desc_water_shore_status = {
     "water.shore_status", "water",
     "Report the W4a shore field baked from the scene (grid, land/water nodes, meshes read, last issue); points=[[x,z],...] samples depth and distance to the waterline",
-    "One field for the first enabled ocean/lake, baked from every static visible mesh (terrain, rocks, piers; dynamic/kinematic rigid bodies, triggers and NPCs are skipped). A triangle crossing the water plane marks its waterline as land, so vertical pillars count. bake.last_issue says why there is no field (no body, nothing crosses the plane). Sample sdf < 0 is water, > 0 land; depth is the still-water column. Raster and RT shore foam, the contact ring around rocks and depth-limited waves all read this field. swe_running stays false until W4b (moving-object wakes) consumes the SWE.",
+    "One field for the first enabled ocean/lake, baked from every static visible mesh (terrain, rocks, piers; dynamic/kinematic rigid bodies, triggers and NPCs are skipped). A triangle crossing the water plane marks its waterline as land, so vertical pillars count. bake.last_issue says why there is no field (no body, nothing crosses the plane). Sample sdf < 0 is water, > 0 land; depth is the still-water column. Raster and RT shore foam, the contact ring around rocks and depth-limited waves all read this field.",
     "read", "Read", false, "any",
     "water|shore|status|foam|coast|diagnostics",
     "water.rebuild_shore|water.status|water.rt_status",
@@ -15924,10 +16330,10 @@ static const MethodRegistration reg_water_shore_status(desc_water_shore_status);
 
 static const MethodDescriptor desc_water_status = {
     "water.status", "water",
-    "Report the Water V4 world: bodies, clock, cascades, wave sets, renderer limits and the raster water's sky lighting",
-    "raster_sky (W2a) is what the RayFusion/raster water was last lit by: source ibl = the prefiltered environment RayFusion surfaces read (HDRI or the baked Physical Sky), color = solid world colour, fallback = that IBL was not ready, so the sea ignores the sky's colour; none = no frame drawn with water yet. sun_radiance is the directional light's colour x intensity with no floor: at dusk it should turn red with the terrain, after sunset the sea goes dark.",
+    "Report the Water V4 world: bodies, clock, cascades, wave sets, renderer limits and the raster water's sky lighting, shadows and temporal inputs",
+    "raster_sky (W2a) is what the RayFusion/raster water was last lit by: source ibl = the prefiltered environment RayFusion surfaces read (HDRI or the baked Physical Sky), color = solid world colour, fallback = that IBL was not ready, so the sea ignores the sky's colour; none = no frame drawn with water yet. sun_radiance is the directional light's colour x intensity with no floor: at dusk it should turn red with the terrain, after sunset the sea goes dark. raster_sky.sun_shadow (W2b): atlas = the water reads the scene's shadow cascades of that sun; no_cascades = the light casts no shadow or got no atlas tiles; no_atlas = shadows are off; none = no directional light. cloud_shadow = the cloud shadow map is bound. raster_frame is the last frame with water: temporal (fsr, taa or none) reads its motion_vectors and depth; motion_vectors is false on the first frame after a reset; depth_merged is false with the camera in or under the water, on purpose.",
     "read", "Read", false, "any",
-    "water|status|ocean|sky|atmosphere",
+    "water|status|ocean|sky|atmosphere|shadow|motion|taa|fsr",
     "water.rt_status|water.list|world.set_climate",
     nullptr, nullptr, nullptr, nullptr,
     nullptr, 0,
@@ -15951,23 +16357,6 @@ static const MethodDescriptor desc_water_update = {
     false
 };
 static const MethodRegistration reg_water_update(desc_water_update);
-
-static const MethodParam params_water_wake_impulse[] = {
-    {"radius_meters", "float", false, "", "1.0", nullptr, "number", false},
-    {"strength", "float", false, "", "0.5", nullptr, "number", false},
-};
-static const MethodDescriptor desc_water_wake_impulse = {
-    "water.wake_impulse", "water",
-    nullptr,
-    nullptr,
-    "write", "SceneWrite", false, "any",
-    "water|wake|impulse",
-    nullptr,
-    nullptr, nullptr, nullptr, nullptr,
-    params_water_wake_impulse, 2,
-    false
-};
-static const MethodRegistration reg_water_wake_impulse(desc_water_wake_impulse);
 
 static const MethodParam params_water_wave_probe[] = {
     {"code", "string", false, "", nullptr, nullptr, nullptr, false},

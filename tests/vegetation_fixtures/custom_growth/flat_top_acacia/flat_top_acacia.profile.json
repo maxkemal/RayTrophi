@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Flat-top Acacia",
+  "botanicalName": "Vachellia tortilis",
+  "slug": "flat_top_acacia",
+  "family": "compound/furrowed",
+  "shape": "compound",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.08,
+      "upper": 0.96,
+      "fork": 0.99,
+      "tip": 0.09
+    },
+    "blade": {
+      "rise": 0.124,
+      "pinnae": 10
+    },
+    "defaults": {
+      "bark": "#685640",
+      "grooveScale": 1.25,
+      "grooveDepth": 1.2,
+      "lichen": 0.089,
+      "scars": 0.3,
+      "leafTwist": 0.16,
+      "spots": 0.07,
+      "veins": 0.72
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.42,
+    "pairs": 5,
+    "pinnae": 10,
+    "terminal": false,
+    "rise": 0.124,
+    "blade": "Flat-top Acacia"
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#685640",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1,
+    "barkScale": 1,
+    "grooveScale": 1.25,
+    "grooveDepth": 1.2,
+    "scars": 0.3,
+    "lichen": 0.089,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9,
+    "radius": 0.36,
+    "bend": 0.65,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.37,
+    "spread": 0.79,
+    "lift": 0.54,
+    "twist": 0.54,
+    "branches": 14,
+    "forks": 9,
+    "density": 0.88,
+    "leafSize": 0.285,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "compound:bipinnate(pinnae=10)",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "compound:bipinnate(pinnae=10)",
+  "clusters": [
+    "compound_bipinnate_divided",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

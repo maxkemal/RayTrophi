@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pseudobombax longiflorum",
+  "family": "palmate/satin",
+  "seed": 1,
+  "barkType": "satin",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      127.32,
+      137.74,
+      88.99,
+      255
+    ],
+    "minRgba": [
+      44,
+      42,
+      24,
+      255
+    ],
+    "maxRgba": [
+      202,
+      210,
+      147,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        135,
+        150,
+        99,
+        255
+      ],
+      "center": [
+        136,
+        146,
+        94,
+        255
+      ],
+      "midRight": [
+        114,
+        122,
+        78,
+        255
+      ],
+      "bottomMid": [
+        131,
+        143,
+        94,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      127.99,
+      252.49,
+      255
+    ],
+    "minRgba": [
+      12,
+      17,
+      175,
+      255
+    ],
+    "maxRgba": [
+      238,
+      240,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        144,
+        143,
+        253,
+        255
+      ],
+      "center": [
+        123,
+        109,
+        253,
+        255
+      ],
+      "midRight": [
+        123,
+        126,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        129,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      245.96,
+      109.84,
+      0,
+      131.35
+    ],
+    "minRgba": [
+      108,
+      54,
+      0,
+      37
+    ],
+    "maxRgba": [
+      255,
+      165,
+      0,
+      209
+    ],
+    "alphaCoverageGe050": 0.74886,
+    "samples": {
+      "topLeft": [
+        252,
+        117,
+        0,
+        136
+      ],
+      "center": [
+        254,
+        119,
+        0,
+        140
+      ],
+      "midRight": [
+        250,
+        106,
+        0,
+        129
+      ],
+      "bottomMid": [
+        250,
+        112,
+        0,
+        139
+      ]
+    }
+  },
+  "barkAlbedoSha256": "de6fffd8ed1bcb5335948069ace272d5890ccbcaffb30cb55dceea33a7428fc9",
+  "barkNormalSha256": "c6f8a9497dab027e93ff36f08d78e3c61baeb1d0cb54f369bdca26e643dd61b9",
+  "barkOrmSha256": "b78c8e988c846a1c0b5081ce392ae89ef85b5b1c38679d96f9283b0289ed7a06"
+}

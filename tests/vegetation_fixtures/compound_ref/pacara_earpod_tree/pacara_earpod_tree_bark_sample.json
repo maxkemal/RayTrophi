@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pacara Earpod Tree",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      120.28,
+      115.16,
+      105.73,
+      255
+    ],
+    "minRgba": [
+      5,
+      4,
+      3,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        133,
+        131,
+        125,
+        255
+      ],
+      "center": [
+        157,
+        151,
+        140,
+        255
+      ],
+      "midRight": [
+        80,
+        71,
+        62,
+        255
+      ],
+      "bottomMid": [
+        141,
+        138,
+        131,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.66,
+      128.02,
+      232.74,
+      255
+    ],
+    "minRgba": [
+      4,
+      5,
+      147,
+      255
+    ],
+    "maxRgba": [
+      251,
+      247,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        215,
+        136,
+        220,
+        255
+      ],
+      "center": [
+        98,
+        95,
+        247,
+        255
+      ],
+      "midRight": [
+        17,
+        152,
+        185,
+        255
+      ],
+      "bottomMid": [
+        144,
+        98,
+        250,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      220.94,
+      226.04,
+      0,
+      113.84
+    ],
+    "minRgba": [
+      61,
+      149,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.39655,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        192,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "00bc789b01c30f1c04c00ee3dd72acc58f4915baead29d0b5965c1e0b703d762",
+  "barkNormalSha256": "80a06384c0d30334b9281d3dfabb863b2139679604a2dfd2d0fbf21948e9d04c",
+  "barkOrmSha256": "6a37c992e416528b86cba24e2d24873a771fdd9b5f24399ff2959435bc6ed99f"
+}

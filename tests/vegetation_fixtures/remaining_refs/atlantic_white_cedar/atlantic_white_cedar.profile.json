@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Atlantic White Cedar",
+  "botanicalName": "Chamaecyparis thyoides",
+  "slug": "atlantic_white_cedar",
+  "family": "scale/fibrous",
+  "shape": "scale",
+  "barkType": "fibrous",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 1,
+    "widths": [
+      0.81,
+      1,
+      0.77,
+      0.472,
+      0.12
+    ],
+    "arch": -0.142,
+    "forkStart": null,
+    "forkLift": 1.02,
+    "spire": true,
+    "tiers": 11,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.407,
+    "scales": true,
+    "rows": 10,
+    "rise": 0.21,
+    "branchlet": {
+      "layout": "fan",
+      "length": 0.49,
+      "size": 0.0043,
+      "width": 0.00114,
+      "aspect": 1.06,
+      "forks": 12,
+      "scale": 2.6923076923076925
+    }
+  },
+  "bark": {
+    "barkType": "fibrous",
+    "bark": "#856858",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.2,
+    "barkScale": 1.13,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.16,
+    "lichen": 0.28,
+    "weathering": 0.49,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 18.84,
+    "radius": 0.342,
+    "bend": 0.115,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.283,
+    "spread": 0.151,
+    "lift": 0.4,
+    "twist": 0.233,
+    "branches": 38,
+    "forks": 8,
+    "density": 1.29,
+    "leafSize": 0.182,
+    "droop": 0.26,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:scale",
+    "bark:fibrous",
+    "crown:spire",
+    "crown:tiers=11"
+  ],
+  "firstBlocker": "shape:scale",
+  "clusters": [
+    "leaf_shape:scale",
+    "bark_type:fibrous",
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

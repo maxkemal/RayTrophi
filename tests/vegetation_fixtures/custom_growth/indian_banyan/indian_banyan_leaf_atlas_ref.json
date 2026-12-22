@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Indian Banyan",
+  "family": "oval/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.38,
+    "form": "ovate",
+    "ribs": 6,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.13,
+    "blade": "Indian Banyan"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      69.1,
+      110.43,
+      44.71,
+      139.57
+    ],
+    "minRgba": [
+      25,
+      59,
+      27,
+      0
+    ],
+    "maxRgba": [
+      181,
+      237,
+      87,
+      255
+    ],
+    "alphaCoverageGe050": 0.54732,
+    "samples": {
+      "topLeft": [
+        35,
+        74,
+        33,
+        0
+      ],
+      "center": [
+        59,
+        98,
+        40,
+        0
+      ],
+      "midRight": [
+        96,
+        143,
+        56,
+        0
+      ],
+      "bottomMid": [
+        115,
+        159,
+        60,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c7987fb643fd0c4c752ab717b6157b12bed9e4bf90a8eb9c5c293d837c716dbe",
+  "leafNormalSha256": "07e9961dba0d90850f4ff055fb8330b5515b28f52038ca9eaf8b6960558e765d",
+  "leafOrmSha256": "5e1d38a32f51c386a049020abbd598fc49110b0c155ac393d0fdcb6ff95230cd"
+}

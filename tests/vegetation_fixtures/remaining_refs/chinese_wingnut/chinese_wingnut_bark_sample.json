@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chinese Wingnut",
+  "family": "raceme/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      78.54,
+      70.49,
+      62.35,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      2,
+      255
+    ],
+    "maxRgba": [
+      209,
+      219,
+      181,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        85,
+        78,
+        72,
+        255
+      ],
+      "center": [
+        100,
+        90,
+        80,
+        255
+      ],
+      "midRight": [
+        51,
+        42,
+        36,
+        255
+      ],
+      "bottomMid": [
+        90,
+        82,
+        75,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.22,
+      128.02,
+      216.77,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      139,
+      255
+    ],
+    "maxRgba": [
+      254,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        236,
+        138,
+        193,
+        255
+      ],
+      "center": [
+        81,
+        76,
+        234,
+        255
+      ],
+      "midRight": [
+        9,
+        154,
+        163,
+        255
+      ],
+      "bottomMid": [
+        155,
+        79,
+        242,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      212.48,
+      226.31,
+      0,
+      113.6
+    ],
+    "minRgba": [
+      50,
+      149,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.39307,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        184,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "930116bbced06edf09e0f251f9c199d9e5a8aac980f4eb50d27bce047bdc6b8e",
+  "barkNormalSha256": "21b98bd4c43a1632e585abcb6255e743d0119185082f0e970d055365639bcf13",
+  "barkOrmSha256": "7a50ff51c0798a84b19c3b22915da7c19b8a93e9d64a3eef0d31bc09ba7aab5b"
+}

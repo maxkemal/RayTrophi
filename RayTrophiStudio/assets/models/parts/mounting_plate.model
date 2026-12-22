@@ -1,0 +1,12 @@
+# title: Mounting Plate
+# about: Plate with a hole near every corner
+# tags: base, bracket, plaka, montaj
+model mounting_plate mm
+let w=120  #: Width | 5..5000
+let l=80  #: Length | 5..5000
+let t=8  #: Thickness | 0.5..500
+let hole=8  #: Hole diameter | min(w,l)*0.01..min(w,l)*0.35
+let edge=max(hole,min(w,l)*0.12)  #: Hole centre to edge | hole*0.6..min(w,l)/2-hole*0.55
+plate = box w,t,l move=0,t/2,0
+- hole d=hole on=top grid=2,2,w-2*edge,l-2*edge
+mat plate color=.55,.57,.6 rough=.4 metal=1

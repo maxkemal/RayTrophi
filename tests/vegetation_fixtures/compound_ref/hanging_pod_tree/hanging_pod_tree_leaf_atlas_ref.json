@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Hanging Pod Tree",
+  "family": "compound/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.411,
+    "pairs": 9,
+    "pinnae": 7,
+    "terminal": false,
+    "divided": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      65.55,
+      101.29,
+      41.59,
+      74.25
+    ],
+    "minRgba": [
+      28,
+      54,
+      23,
+      0
+    ],
+    "maxRgba": [
+      146,
+      200,
+      80,
+      255
+    ],
+    "alphaCoverageGe050": 0.29116,
+    "samples": {
+      "topLeft": [
+        38,
+        69,
+        29,
+        0
+      ],
+      "center": [
+        56,
+        90,
+        37,
+        0
+      ],
+      "midRight": [
+        55,
+        88,
+        36,
+        0
+      ],
+      "bottomMid": [
+        101,
+        143,
+        58,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "5f5113bccb405d8c79314b1caca808a79c7253aa2997c05d0618045a02542885",
+  "leafNormalSha256": "6f9f552137bb1c7cdb54e9b3353e9d9eee24e6f774f0f41139d422894cf69f7b",
+  "leafOrmSha256": "ab8ded3c626d761774ba50d25af3b3082768077d53e5728af2ec33e87e447355"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Coast Banksia",
+  "family": "brush/cork",
+  "seed": 1,
+  "barkType": "cork",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      83.52,
+      76.31,
+      64.18,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      216,
+      205,
+      187,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        95,
+        88,
+        76,
+        255
+      ],
+      "center": [
+        98,
+        83,
+        65,
+        255
+      ],
+      "midRight": [
+        72,
+        64,
+        52,
+        255
+      ],
+      "bottomMid": [
+        44,
+        37,
+        28,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.5,
+      128.15,
+      212.9,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      141,
+      255
+    ],
+    "maxRgba": [
+      254,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        226,
+        117,
+        209,
+        255
+      ],
+      "center": [
+        71,
+        154,
+        239,
+        255
+      ],
+      "midRight": [
+        82,
+        107,
+        245,
+        255
+      ],
+      "bottomMid": [
+        209,
+        108,
+        224,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      203.7,
+      244.91,
+      0,
+      101.39
+    ],
+    "minRgba": [
+      51,
+      175,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      240
+    ],
+    "alphaCoverageGe050": 0.28435,
+    "samples": {
+      "topLeft": [
+        236,
+        246,
+        0,
+        110
+      ],
+      "center": [
+        238,
+        245,
+        0,
+        97
+      ],
+      "midRight": [
+        229,
+        244,
+        0,
+        69
+      ],
+      "bottomMid": [
+        144,
+        255,
+        0,
+        34
+      ]
+    }
+  },
+  "barkAlbedoSha256": "bbba8d99c1763b46a0858ce266c5118d6dfe5d096054547ccf41e88e2b648400",
+  "barkNormalSha256": "6bd8c01f1790e55edd9fc0502164e50b43493e77fe8e7742609eedf555a7f459",
+  "barkOrmSha256": "16e464ae71e7c6f0b619cc3110bea70d54a0cbc0c46d354458287f9d1c790128"
+}

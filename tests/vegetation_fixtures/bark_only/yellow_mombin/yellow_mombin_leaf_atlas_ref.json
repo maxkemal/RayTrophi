@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Yellow Mombin",
+  "family": "compound/cork",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.302,
+    "pairs": 6,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.325,
+    "stagger": 0.099,
+    "curve": 0.144
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      85.06,
+      115.75,
+      48.49,
+      74.27
+    ],
+    "minRgba": [
+      44,
+      69,
+      29,
+      0
+    ],
+    "maxRgba": [
+      170,
+      209,
+      88,
+      255
+    ],
+    "alphaCoverageGe050": 0.29125,
+    "samples": {
+      "topLeft": [
+        57,
+        86,
+        36,
+        0
+      ],
+      "center": [
+        75,
+        105,
+        44,
+        0
+      ],
+      "midRight": [
+        74,
+        103,
+        43,
+        0
+      ],
+      "bottomMid": [
+        121,
+        154,
+        65,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0f36161727694451e96c3c9110e6040e0b2d8dce6a69805972a68b8768087f0d",
+  "leafNormalSha256": "4214b9c42c2ea9c2524ad5b32750355442468bfbf7b866c654ae9ed2cc36774d",
+  "leafOrmSha256": "21067313a68e2a9254f2c572dcbd1f46c1bbbd27f72770cf6b006d02b2ee6a2e"
+}

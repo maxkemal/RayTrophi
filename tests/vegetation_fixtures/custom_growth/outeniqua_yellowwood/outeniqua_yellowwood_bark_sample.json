@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Outeniqua Yellowwood",
+  "family": "lance/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      111.99,
+      95.03,
+      80.06,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      250,
+      197,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        128,
+        113,
+        99,
+        255
+      ],
+      "center": [
+        111,
+        96,
+        83,
+        255
+      ],
+      "midRight": [
+        84,
+        72,
+        62,
+        255
+      ],
+      "bottomMid": [
+        124,
+        105,
+        89,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.05,
+      128.06,
+      244.46,
+      255
+    ],
+    "minRgba": [
+      7,
+      9,
+      161,
+      255
+    ],
+    "maxRgba": [
+      248,
+      247,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        149,
+        144,
+        252,
+        255
+      ],
+      "center": [
+        109,
+        101,
+        251,
+        255
+      ],
+      "midRight": [
+        124,
+        114,
+        254,
+        255
+      ],
+      "bottomMid": [
+        95,
+        98,
+        247,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      237.5,
+      215.96,
+      0,
+      132.83
+    ],
+    "minRgba": [
+      74,
+      142,
+      0,
+      1
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      254
+    ],
+    "alphaCoverageGe050": 0.65668,
+    "samples": {
+      "topLeft": [
+        251,
+        221,
+        0,
+        143
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        141
+      ],
+      "midRight": [
+        249,
+        221,
+        0,
+        114
+      ],
+      "bottomMid": [
+        250,
+        213,
+        0,
+        144
+      ]
+    }
+  },
+  "barkAlbedoSha256": "740e1788beba58c4c29895b395642c0c5914c7af85fb69e5aa441ea691cf6f82",
+  "barkNormalSha256": "2f35642206e0304860dbf0afb4e2fd048919fe8c970fc2b58f4f2ed43ffb7aa7",
+  "barkOrmSha256": "3e9c0c972eb2cd95698d3c1c038313c1155a7034f7140e7c256d32dd8053f778"
+}

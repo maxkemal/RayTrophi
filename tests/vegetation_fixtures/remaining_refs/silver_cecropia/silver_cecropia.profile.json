@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Silver Cecropia",
+  "botanicalName": "Cecropia glaziovii",
+  "slug": "silver_cecropia",
+  "family": "maple/satin",
+  "shape": "maple",
+  "barkType": "satin",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.852,
+    "widths": [
+      0.832,
+      1,
+      0.97,
+      0.684,
+      0.233
+    ],
+    "arch": -0.092,
+    "forkStart": null,
+    "forkLift": 1.07,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.55,
+    "lobes": 9,
+    "depth": 0.68,
+    "tooth": 0.003,
+    "palm": "rounded"
+  },
+  "bark": {
+    "barkType": "satin",
+    "bark": "#a9a48f",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.426,
+    "barkScale": 0.92,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.19,
+    "lichen": 0.318,
+    "weathering": 0.19,
+    "roughness": 0.42
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 12.4,
+    "radius": 0.182,
+    "bend": 0.175,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.52,
+    "spread": 0.324,
+    "lift": 0.779,
+    "twist": 0.46,
+    "branches": 10,
+    "forks": 4,
+    "density": 1.03,
+    "leafSize": 0.398,
+    "droop": 0.28,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:maple",
+    "bark:satin"
+  ],
+  "firstBlocker": "shape:maple",
+  "clusters": [
+    "leaf_shape:maple",
+    "bark_type:satin"
+  ],
+  "ready": false
+}

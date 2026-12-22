@@ -1,0 +1,33 @@
+# title: Door
+# about: Closed panel door in its frame, with a handle on both sides
+# tags: kapi, entrance
+model door m
+let w=0.95  #: Width with frame | 0.05..50
+let h=2.1  #: Height with frame | w*0.6..w*8
+let f=w*0.06  #: Frame width | w*0.01..w*0.2
+let dp=0.12  #: Frame depth | w*0.02..w*0.5
+let rows=3  #: Panels on top of each other | 1..8 int
+let cols=2  #: Panels side by side | 1..4 int
+let side=1  #: Handle: 1 right, 2 left | 1..2 int
+let t=min(dp*0.45,w*0.06)
+let lw=w-2*f
+let lh=h-f
+let lap=f*0.2
+frame = box w,h,dp at=0,h/2,0
+- box lw,lh*2,dp*3 at=0,-h/2,0
+let gap=min(lw*0.12,lh*0.12)
+let pw=(lw-gap)/cols-gap*0.8
+let ph=(lh-gap)/rows-gap*0.8
+let m=min(pw,ph)*0.12
+let hx=0+(3-2*side)*(lw/2-gap*0.45)
+let hy=min(lh*0.5,1.05)
+let u=min(gap,lh*0.05)
+leaf = box lw+lap,lh+lap/2,t at=0,(lh+lap/2)/2,0
+- box pw,ph,t*0.5 at=-(cols-1)/2*(pw+gap*0.8),gap+ph/2-(lh+lap/2)/2,t/2 line=cols,pw+gap*0.8,0,0,rows,0,ph+gap*0.8,0 mirror=z
+panel = box pw-2*m,ph-2*m,t*0.8 bevel=min(m*0.6,t*0.14) at=0-(cols-1)/2*(pw+gap*0.8),gap+ph/2,0 line=cols,pw+gap*0.8,0,0,rows,0,ph+gap*0.8,0
+plate = box u*0.5,u*2.4,t+u*0.12 at=hx,hy,0
+neck = cyl d=u*0.22 h=t+u*1.1 axis=z at=hx,hy,0
+handle = pipe hx,hy,t/2+u*0.5 hx-(3-2*side)*u*1.4,hy,t/2+u*0.5 d=u*0.24 mirror=z
+mat plate,neck,handle color=.7,.7,.72 rough=.25 metal=1
+mat leaf,panel color=.42,.27,.16 rough=.55
+mat frame color=.8,.78,.74 rough=.6

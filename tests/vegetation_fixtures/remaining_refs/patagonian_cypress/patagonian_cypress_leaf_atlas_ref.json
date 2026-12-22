@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Patagonian Cypress",
+  "family": "scale/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.278,
+    "scales": true,
+    "rows": 12,
+    "rise": 0.51,
+    "branchlet": {
+      "layout": "trimerous",
+      "length": 0.537,
+      "size": 0.0029500000000000004,
+      "width": 0.00091,
+      "aspect": 1.26,
+      "forks": 14,
+      "scale": 2.7258883248730963
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      60.42,
+      94.59,
+      78.87,
+      65.03
+    ],
+    "minRgba": [
+      30,
+      49,
+      33,
+      0
+    ],
+    "maxRgba": [
+      153,
+      203,
+      146,
+      255
+    ],
+    "alphaCoverageGe050": 0.25503,
+    "samples": {
+      "topLeft": [
+        53,
+        87,
+        75,
+        0
+      ],
+      "center": [
+        53,
+        87,
+        75,
+        0
+      ],
+      "midRight": [
+        53,
+        87,
+        75,
+        0
+      ],
+      "bottomMid": [
+        53,
+        87,
+        75,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "223b5364d8516b64d93f985ade307f54ede5103233b35dc55c9234ce248a9c47",
+  "leafNormalSha256": "5a095325aad36b09518113fb79e647326477d5f08871d19581d96d6ea9ebf485",
+  "leafOrmSha256": "c106c46c13cdf11ccadcae92f4c762fab1c2a6ceef8d41638ca74ca768638fa9"
+}

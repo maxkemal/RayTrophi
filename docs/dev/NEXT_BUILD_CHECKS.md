@@ -1,5 +1,424 @@
 # Sıradaki derleme kontrolleri
 
+## Water W2b · suda gölge, hareket ve derinlik — DERLEME BEKLİYOR (Claude, 2026-12-22)
+
+Studio ve Player, x64 Release. `VulkanBackend.h`, `VulkanViewportBackend.h`, `RasterGpuTimers.h` ve su başlıkları değişti: **uzun derleme**.
+Yarım derlenirse eski `.obj` ile yeni yapı karışır; açılışta açıklanamayan çökme olursa Rebuild al. Yeni `.cpp` yok.
+★ Shader'lar kondu ve **eski exe ile uyumsuz** (yeni bağlamalar): derlemeden önce uygulamayı açma.
+
+1. Boş yeni projede `python scripts/test/test_water_w2b_shadow_motion.py` (~40 sn). Beklenen SM1–SM5 PASS (RT gölge/FSR yoksa SM2/SM4 "SKIP").
+   SM1c kalırsa gölge haritası suya ulaşıyor ama gölge düşmüyor; SM3 kalırsa `depth_merged=false` ise `water_depth_merge_*.spv` yüklenmemiştir.
+2. Ağaçlı kıyı: ağaç ve arazi gölgesi kıyıdan suya kesintisiz geçmeli. Gölge kenarı dalgayla titriyorsa eğim payı az.
+3. Bulutlu gökyüzü: bulut gölgesi arazide ve suda aynı yerde olmalı. Kayıksa harita merkezi yanlış.
+4. TAA açık, FSR kapalı: kamerayı yana kaydır. Su kenarları yumuşak, köpük arkasında iz yok. Aynısını FSR Quality ile yap.
+   Su fazla bulanıksa `raster_taa.comp` içindeki 0,09'u artır; kıpırtılıysa azalt.
+5. Kıyı çizgisine yakından, kamera dururken bak: eski kıyı titremesi geri gelmemeli. Su artık TAA'dan ÖNCE çiziliyor.
+6. Suyun altına in: sis ve ışık desenleri önceki gibi. FSR Quality'de su altı artık bütün ekranı kaplamalı (önce yalnız iç çözünürlük kadar alanı işliyordu).
+7. Izgara, saç ve parçacıklar suyun arkasındaysa artık suyun arkasında kalır. Seçim çizgisi su altındaki nesnede kayboluyorsa söyle.
+8. Maliyet: `viewport.frame_timings` içinde `water_surface` (`water_surface_fsr` kalktı). RT gölge açıkken `shadow_atlas` da çalışır: suyun bedeli budur, ölç.
+9. ★ **Sinsi:** RT gölge açıkken su gölgesizse bu "güneş açısı" sanılır. `water.status` → `raster_sky.sun_shadow` `atlas` olmalı.
+10. ★ **Sinsi:** `water_depth_merge` yüklenmezse hata görünmez; yalnız sis ve alan derinliği suda yatağa göre hesaplanır.
+
+## Water W6b · şelale ve yüzen cisim — DERLEME BEKLİYOR (Claude, 2026-12-22)
+
+Studio x64 Release. `WaterTypes.h`, `WaterRiverCurve.h`, `WaterWakeKind` değişti: su başlıklarını gören dosyalar yeniden derlenir.
+Yeni `.cpp`: `WaterFalls.cpp`, `AudioWaterVoices.cpp` (proje yeniden yüklensin derse kabul et). Player projesi de üretildi.
+Shader'lar iki yere kondu. Motor dışı: `tests/water_river_flow_test.cpp` 0 hata. **Şelale henüz hiç görülmedi ve duyulmadı.**
+★ Eski exe yeni `water_river*.spv` ile açılır, ama köşe verisi eski olduğundan şelalesi yanlış görünür; bu bir hata değil.
+
+1. Boş yeni projede `python scripts/test/test_water_w6b_falls.py` (~30 sn). Beklenen WF1–WF5 PASS. "exe is older" derse derleme eski.
+   WF4 kalırsa ses aygıtı yok ya da zaman çizelgesi oynamıyor; WF5 kalırsa kaldırma kuvveti cisme ulaşmıyor.
+2. Sahne açık kalır, şelaleye bak: dudakta camsı, aşağıda beyazlaşan ve parçalanan su; dipte köpük, halkalar, sis.
+   Desen yana kayıyor ya da yatay çizgi çiziyorsa `water_fall.glsl` zaman koordinatı yanlış. Sis suyu düz çizgiyle kesmemeli.
+3. Oynat'a bas ve yaklaşıp uzaklaş: yakında kalın uğultu, uzakta hafif, durdurunca sessiz. Yedi saniyede bir tekrar duyuluyorsa söyle.
+4. Panel: Fall Slope, Spray, Water Sound çalışmalı; "Fall 1: … m drop" satırı görünmeli.
+5. Maliyet: `perf` içinde `water_surface`. W6a'da 0,33–0,39 ms idi; şelale yakınında yeniden ölç. Sis kartları ekranı doldurunca en pahalı yer burası.
+6. ★ **Sinsi:** `water_fall*.spv` yüklenemezse hata yok; şelale yalnız düz ana örtüyle, sissiz ve makul görünür.
+7. ★ **Sinsi:** nehir şeridi artık derinlik yazıyor. Üst üste binen iki nehirde ya da nehir–göl ağzında arkadaki su kaybolabilir.
+
+## Water V4 · terrain nehirleri çoğalıyordu — DERLEME BEKLİYOR (Claude, 2026-12-22)
+
+Studio ve Player, artımlı: yalnız `TerrainNodesV2.cpp`. Başlık, proje ve shader değişmedi.
+Terrain graph'ı her Evaluate'te ve her proje açılışında Water V4 listesine yeni bir nehir takımı ekliyordu (2 → 4 → 6 → 8).
+Artık düğümler kayıtlı kimliklerini koruyor, yayınlayan düğüm eski gövdeyi güncelliyor, artık gövdeleri siliyor.
+
+1. Yeni, boş projede `python scripts/test/rt_terrain_water_reopen_ipc.py` (~20 sn; başka proje açıp kapatır).
+   Beklenen 13/13 PASS. 10:59 exe'si TW2, TW4 ve TW5'te kalıyordu (bilerek denendi).
+   - TW3/TW6 kalırsa nehrin Water V4 ayarları Evaluate'te ya da açılışta kayboluyor.
+   - TW7 kalırsa nehir mesh'i açılışta siliniyor: eski ve yeni nehir artık aynı adı taşıyor.
+2. `python scripts/test/rt_property_keys_save_ipc.py` yine PS1–PS4 PASS olmalı.
+3. ★ **Sinsi olan:** önceden çoğalmış bir projeyi aç. Fazla gövdeler kendiliğinden gitmeli ve kalan gövde **en son**
+   takım olur. Eski takımda elle yapılmış V4 ayarı varsa uyarısız kaybolur; bir kez gözle bak.
+4. Göl yolu aynı düzeltmeyi aldı ama testte göl yok. Göllü bir projeyi iki kez aç–kaydet, `water.list` sayısı sabit kalmalı.
+
+## Animasyon · malzeme, dünya, terrain ve su anahtarları IPC'de — IPC CANLI PASS, panel elle açık (Claude, 2026-12-22)
+
+**10:59 exe'siyle boş sahnede:** `rt_property_keys_playback_ipc.py` 22/22 PASS, `rt_property_keys_save_ipc.py`
+PS1–PS4 PASS. Kalan: yalnız madde 2 (panel anahtarı ile IPC okuması aynı mı) elle bakılmadı.
+
+Studio x64 Release, artımlı. **Yeni .cpp dosyaları var: Visual Studio projeyi yeniden yüklemeyi sorarsa kabul et.**
+`RtApiAnimation.h` ve `KeyframeSystem.h` değişti; ikincisi `scene_data.h` üzerinden çok dosyayı,
+Player'ı da, yeniden derletir (struct düzeni aynı). Shader değişmedi.
+Yeni metotlar: `anim.list_keyable`, `anim.insert_property_key`, `anim.remove_property_key`, `anim.list_property_keys`.
+
+1. Yeni boş sahnede `python scripts/test/rt_property_keys_playback_ipc.py` (~20 sn). Beklenen PK1–PK9 PASS.
+   - "old binary" derse exe eski.
+   - PK2/PK3 kalırsa ekleme, listeleme ya da silme yanlış; oynatma sonuçlarına güvenme.
+   - PK4 kalırsa panel kapalıyken anahtar hiç uygulanmıyor (`applyKeyframesAtPlayhead`).
+   - PK6–PK9'dan biri kalırsa yalnız o türün oynatması bozuk; satır kaç ayrı ara değer okunduğunu yazar.
+   - PK9 "NOT TESTED" derse nehir yüzeyi oluşmadı; su sınanmadı, geçmiş sayma.
+2. Panelden dört türe birer anahtar ekle, `anim.list_property_keys` ile oku: değerler panelde görünenle aynı olmalı.
+3. ★ **Kayıt düzeltmesi:** su anahtarları ve dünya `atmosphere_intensity` anahtarı projeye yazılmıyordu, artık yazılıyor
+   (`KeyframeSystem.h`; motor dışı test `scripts/test/build_keyframe_json_test.bat` PASS). Yeni, boş projede
+   `python scripts/test/rt_property_keys_save_ipc.py` (~10 sn; başka proje açıp kapatır). Beklenen PS1–PS4 PASS.
+   PS2 kalırsa anahtarlar dosyada kayboluyor; PS2 geçip PS3 kalırsa su yüzeyi açılışta başka kimlik alıyor.
+   Eski projelerde kaybolmuş anahtarlar geri gelmez.
+4. ★ Su anahtarları yalnız V3 yüzeyleri sürer. Water V4 gövdesi için metot açık hata verir.
+
+## Katı model kütüphanesi, parti 2 ve gruplar — CANLI (12:32 exe, ML1–ML23 23/23), elle kontrol kaldı (Claude, 2026-12-22)
+
+Studio x64 Release. Yeni dosya yok. `scene_ui.h` içinden üyeler silindi: onu gören ~160 dosya yeniden derlenir. Shader değişmedi.
+Motor dışı: `build_model_library_test.bat` 86 model, 2786 üretim, 0 hata; model dili ve Boolean testleri 0 hata.
+★ Modeller `x64/Release/assets/models` içine kondu. **Eski exe** `rock`, `jitter`, `glass`, `floor` `&`, `helix`, `hull`, `top` bilmez; bunları kullanan modeller onda hata verir.
+
+1. Yeni, boş projede `python scripts/test/rt_model_library_ipc.py --reopen`. Beklenen ML1–ML23 PASS.
+   ML21 kalırsa cam malzemesi oluşmuyor. ML22 kalırsa exe eski ya da model dosyaları eksik.
+2. `python scripts/test/rt_mesh_boolean_ipc.py`: beklenen 16/16 (küreyi tam ortadan kesme düzeltmesi bu derlemede).
+3. Modeling sekmesi, Model Library: karta **çift tıkla**, nesne eklenmeli. Kartı **sahneye sürükle**: yeşil kutu yüzeyi izlemeli,
+   bırakınca tabanı oraya oturmalı. Panelin üstüne bırakınca bir şey eklenmemeli. Ctrl+Z tek adımda geri almalı.
+4. Kaya, tuğla duvar ve pencereyi ekle, Model Settings'ten Variation, Rows, Panes oynat. Camın arkası görünmeli.
+5. Add > Mesh: "Procedural Generator" gitti. "Grains / Crystals..." Modeling sekmesindeki bölümü açmalı;
+   simülasyon panelindeki "Create Grain / Crystal Library..." düğmesi de aynı yere gitmeli.
+6. Kartlar gruplara ayrıldı (Basic açık, diğerleri kapalı gelir). Arama yapınca eşleşen gruplar açılmalı, arama silinince eski hâline dönmeli.
+7. Panel açıkken `x64/Release/assets/models/<grup>/` içine bir `.model` kopyala ya da birini düzenle: ~2 sn içinde kart kendiliğinden gelmeli.
+8. ★ **Sinsi:** ölçüyü değiştirip kartı sürüklersen seçili ölçüler gelmeli. Varsayılan boyda geliyorsa sürükleme kartı yeniden seçiyor demektir.
+
+## Katı model kütüphanesi, parti 1 — IPC CANLI PASS, panel açık (Claude, 2026-12-22)
+
+**10:59 exe'siyle ML1–ML18 18/18 PASS**, kaydet-aç dahil. Madde 1 bitti; 2–4 elle bakılacak.
+
+Studio x64 Release, Boolean ve model dili partileriyle aynı derlemede. **Yeni .cpp: `RtApiModelLibrary.cpp`,
+`ModelLibraryUI.cpp`; proje yeniden yüklensin derse kabul et.** `ProjectManager.cpp` Player'da da derlenir. Shader değişmedi.
+Motor dışı: `scripts/test/build_model_library_test.bat` 27 model, 453 üretim, 0 hata.
+
+1. Yeni, boş projede `python scripts/test/rt_model_library_ipc.py --reopen` (geçici klasöre kaydedip açar).
+   Beklenen ML1–ML18 PASS. "model.library is not there" derse exe eski. ML1 kalırsa `x64/Release/assets/models` eksik.
+   ML17 kalırsa metin projeye yazılmıyor: mesh gelir ama ölçüleri değiştirilemez.
+   ML16 `my_models/ml_test.model` bırakır; silinebilir.
+2. Panel: Add → Mesh → Model Library... Modeling sekmesi açılmalı, kartlarda resimler birer birer gelmeli.
+   Resim yok ama ad varsa küçük resim işi başarısız.
+3. Bir flanş ekle, Model Settings'te ölçü sürükle: fare bırakılınca şekil yenilenmeli, tek Ctrl+Z geri almalı.
+4. Kapalı bir nesne seç, silindirde "Add as Cutter", yerleştir, nesneyi yeniden seç, Edit Mesh → Boolean: kesici hazır gelmeli.
+5. ★ **Sinsi:** Boolean'la ya da elle düzenlenen modelde ölçü değiştirmek düzenlemeyi siler; panel uyarır ve düğme ister.
+   Uyarı çıkmadan yenileniyorsa hash karşılaştırması bozuk.
+6. ★ **Sinsi:** `basic` ve `profiles` metre, `parts` milimetre kullanır. Flanş sahnede 14 cm'dir; "görünmüyor" sanılabilir.
+
+## Mesh Boolean aracı — CANLI (12:32 exe, 16/16; ortadan kesme düzeltmesi dahil) (Claude, 2026-12-22)
+
+**10:59 exe'siyle MB1–MB6 ve MB9–MB13 PASS.** Motorun küresini tam ortasından (x ekseni) kesmek reddediliyordu:
+"12 degenerate triangles". Sebep: küredeki bir köşe sırası düzlemi birkaç nanometre ıskalıyor. `MeshBoolean.cpp` düzeltildi,
+motor dışı test 0 hata; **artımlı derleme gerekir**. MB7 testin kendi hatasıydı (bıçak şekli tamamen kapsıyordu), düzeltildi.
+MB14 yeni: küre, silindir ve torus üç eksende yarıya bölünür. Eski exe'de MB8 ve MB14 FAIL verir.
+
+Studio x64 Release, artımlı; model dili partisiyle aynı derlemede. **Yeni .cpp dosyaları var: Visual Studio projeyi
+yeniden yüklemeyi sorarsa kabul et.** Player'da `StudioOnlyIpcHost.cpp` ve `FlatMeshGeometryCommand.cpp` değişti.
+Shader değişmedi. Motor dışı test (`scripts/test/build_mesh_boolean_test.bat`) 0 hata.
+
+1. Boş sahnede `python scripts/test/rt_mesh_boolean_ipc.py` (saniyeler). Beklenen MB1–MB14 PASS.
+   "mesh.boolean is not there" derse exe eski. MB7 kalırsa motorun primitifi kapalı sayılmıyor demektir.
+2. Panel: iki küpü iç içe koy; önce kesiciyi, sonra Ctrl ile kesilecek olanı seç (son seçilen hedef). Modeling sekmesi →
+   Boolean → Apply Boolean. Oyuk görünmeli, kesici gizlenmeli. Tek Ctrl+Z ikisini de geri getirmeli.
+3. Farklı malzemeli iki nesne: oyuğun yüzü kesicinin, kalanı hedefin malzemesinde olmalı; Vulkan RT'de de bak.
+4. Boolean'dan sonra aynı nesnede Tab ile edit moduna gir. Kafes yeni şekli göstermeli.
+   Eski şekil gelirse `base_mesh_cache` bayat; ilk düzenleme kesimi sessizce geri alır.
+5. ★ **Sinsi olan:** hedefteki boya maskesi, ikinci UV gibi ek köşe verileri kesimde **düşer**. Hata yok, yalnız uyarı
+   satırı var ("per-vertex data of the target was dropped"). Boyalı nesnede ara.
+6. ★ Kaydet, kapat, aç: kesilmiş mesh ve gizli kesici durmalı. Bakılmadı.
+
+## Model dili F1, üçüncü derleme · konik boru ve yay — IPC CANLI PASS (Claude, 2026-12-22)
+
+**10:59 exe'siyle MG1–MG14 14/14 PASS.** Açık: madde 4 ve 5.
+
+Studio x64 Release, artımlı: yalnız `ModelGen/Operators.cpp` ve `ModelGen/Build.cpp`. Proje, başlık ve shader değişmedi.
+
+1. Boş sahnede `python scripts/test/rt_model_gen_ipc.py` (~10 sn). Beklenen MG1–MG14 PASS.
+   Yalnız MG14 kalırsa exe eski.
+2. **Önceki partiden açık:** bir model kur, kaydet, kapat, aç. Mesh, malzeme ve yer durmalı. Metin artık projede saklanır (kütüphane partisi).
+3. ★ **Sinsi olan:** `at=` artık `extrude`, `revolve` ve `pipe`'ı **ortalar**, eskiden yalnız kaydırırdı.
+   Bu üçünü `at=` ile kullanan eski metin hatasız kurulur ama parça başka yerde durur.
+4. ★ **Önceki partiden, bakılmadı:** `validateFlatMesh` 0,3 mm altı üçgenleri artık kabul ediyor; bevel,
+   inset ve `scene.create_mesh` önceden reddettiği çok küçük üçgenleri geçirebilir.
+5. Sonra yalnız sandalye için token ölçümü (SEMANTIC_GEOMETRY_COMPILER.md §17–§18).
+
+## Timeline · oynatma panel çiziminden ayrıldı — IPC CANLI PASS, elle kontrol açık (Claude, 2026-12-22)
+
+02:36 exe'siyle, yalnız Default_Cube olan yeni sahnede:
+`rt_timeline_playback_panels_closed_ipc.py` TP1–TP5 PASS (kapalı ve açık panel 23,9 kare/s, hedef 24, döngü 78–97 tur/s,
+NOTE yok); `rt_test_simulation_transport_ipc.py` 8/8 PASS; kapalı panelde anahtarlı nesne konumu 0 → 2,4 eğriyi izledi;
+sekans sırasında `timeline.play` reddedildi, bitince oynatma kendiliğinden başlamadı.
+
+1. ★★ **`render.start_sequence` anahtarlı nesneyi oynatmıyordu — düzeltme YAZILDI, DERLEME BEKLİYOR**
+   (artımlı, yalnız `scene_ui_animation.cpp`). `SceneUI::processAnimations` sekans kaydında artık çalışır,
+   ama sekans karesi başına **bir kez**. Yeni boş sahnede `python scripts/test/rt_sequence_keyed_object_ipc.py`
+   (~20 sn), beklenen SQ1–SQ4 PASS. SQ2/SQ3 kalırsa nesne hâlâ donuk ya da exe eski.
+   SQ1 zaman aşımı: birikim her karede sıfırlanıyor, sekans bitmiyor.
+   Ardından arayüzden, **ışık ve kamera anahtarlı** kısa bir animasyon dışa aktar: hareket etmeli ve bitmeli
+   (bu ikisi testte yok).
+2. Panel açıkken elle: Play, Pause, Stop, Loop, oynatırken sürükleme, Start/End/Frame kutuları.
+   Stop başlangıç karesine dönmeli ve nesneler o karenin pozunu almalı.
+3. Malzeme, dünya, terrain ve su anahtarları: artık IPC'den sınanıyor, en üstteki maddeye bak.
+
+## VEG · 22 Aralık canlı sonuç ve sonraki kontrol
+
+West Himalayan Spruce artık gerçek kart çiziyor. Renk kabulü açık.
+Nishita, güneş yüksekliği 15°, azimut 170°, kamera (200,14,−d), hedef
+(200,14,0), 1680×945, tek seed 1 örneği. Sabit kamerada her seviyeyi zorla.
+İki gizli kare arasındaki değişim <10 ve arka plandan fark >18 olan hedef
+piksellerinde ekran Y ortalaması (0–255, doğrusal ışık ölçümü değil).
+
+| d (m) | Geçiş | Y |
+|---|---|---|
+| 160 | LOD0 → LOD1 | 64,1 → 61,3 |
+| 410 | LOD1 → LOD2 | 66,1 → 67,1 |
+| 2500 | LOD2 → kart, önden ışık | 90,2 → 158,3 |
+| 2500 | LOD2 → kart, kamera +Z, ters ışık | 104,7 → 113,2 |
+
+75 m'de önden ve arkadan LOD2 örtüşmesi %94,7 ve %96,8. 2500 m'de
+`python -B scripts/test/rt_plant_card_visibility.py GRUP_ADI --radius 32`
+ile yalnız merkez ölçülmeli. Tüm kareye yayılan ızgara ve ikinci ağaç
+ölçümü bozuyor. Önden ışıkta iki tekrarda 42 → 11 ve 41 → 8 piksel.
+Auto 2000 m'de 38934 üçgen, 2600 m'de 2 üçgen. Kamera +Z'de 2600 m
+sabitken güneş azimutu 170 → 350 → 170 kartı belirgin → soluk → belirgin
+yaptı. Sonraki incelemede kartın düzlem normalinden gelen speküler bileşeni,
+gölgeyi ve atmosferi ayrı ayrı sınayın. Sebep henüz ayrıştırılmadı.
+
+Parti 20 30/30, Parti 21 30/33. PttGrow.cpp genel oval taç düzeltmesi
+sonrasında Lombardy seed 1/7/42 toplam üçgen hedefi 119948/119772/120176.
+Yeni Studio ile `python -B scripts/test/test_vegetation_catalog.py` tekrarla.
+`test_plant_growth.py` mevcut derlemede geçti. UI, Player ve kayıt/aç açık.
+
+## VEG · 22 Aralık · Önceki paket için kontrol tarifi
+
+Studio ve Player x64 Release. Recipe.h, VegetationBuild.h ve önceki
+VulkanBackend.h bağımlıları yeniden derlenir. Shader değişmedi.
+
+1. Önce aşağıdaki West Himalayan Spruce piksel testini yap. Aydınlatma
+   sabitken kartın iki yönde görünmesini ve ters ışıkta rengini değerlendir.
+2. Harici terminalde `python -B scripts/test/test_vegetation_catalog.py`.
+   94 ağaç + 14 yerel bitki ve son 21 tür için 63 tohum karşılaştırması.
+   Breadfruit lobları, White Alder ve Chinese Tallow Tree kenarları,
+   Camphor Tree damarları, American Beech ve Lombardy siluetini kontrol et.
+3. `python -B scripts/test/test_plant_growth.py` ile yaş, yarıçap, yıllık
+   boy, üç kalite düzeyinde sınırlar, geçersiz giriş ve eski tarifi sına.
+   İki IPC testi de save=False kullanır.
+4. [Editör kontrol listesi](VEG_EDITOR_PARITY.md) ile Grow/Pause, Step,
+   Pin A, Undo, yaş sıfır, hacim sınırı, dal seçimi, dar/geniş panel,
+   kayıt/aç, bağlı scatter ve Player kontrollerini tamamla.
+5. Kullanıcının bağımsız C++ parite çalıştırması için
+   `scripts/vegetation/run_asset_test.ps1 -PineParity -BroadleafParity -OvalParity -CompoundParity -SpruceParity`.
+   Eski 227 örneğe 63 örnek eklendi. Yeni toplam hedef 290.
+
+## VEG · Önceki kart ve renk bitleri kontrol tarifi
+
+VulkanBackend.h düzeltmesi Studio'da doğrulandı. Shader değişmedi.
+Fiziksel gökyüzü ve aşağıdaki tek ladin düzeninde 75 m ve 2500 m için
+`python -B scripts/test/rt_plant_card_visibility.py GRUP_ADI` çalıştır.
+Önce ve malzeme tablosunu yeniledikten sonra kontrol et. Durgun sahnede
+iki gizli kareyle değişken pikselleri ele. En az 40 LOD2 pikseli,
+en az %20 örtüşme ve en fazla 3 kat kart alanı ilk görünürlük kontrolüdür.
+Ardından kart kesimini, ters ışığı ve renk geçişini gözle değerlendir.
+Eski derlemede 75 m'de 62337 LOD2 pikseli, 2500 m'de 41 piksel ve
+ikisinde de %0 örtüşme vardı. Ayrı bir 75 m ölçümünde kanal farkı >30
+iken LOD0/1/2 ekran parlaklığı sırasıyla 95,71 / 92,47 / 88,62 oldu.
+
+## VEG · Parti 19 · Studio kataloğu ve önizlemeler geçti
+
+Canlı 87 tür ve 21 huş/tohum çifti geçti. İlk Silver Birch görüntüsü
+parametreler geri verilince bayt düzeyinde aynı. Açık taslağa dokunulmadı.
+Gerçek Undo, Erman’s Birch kayıt/aç ve Player kontrolü bekliyor.
+
+1. Yeni Studio açıkken harici terminalden
+   `python -B scripts/test/test_vegetation_catalog.py` çalıştır.
+   73 ağaç ve 14 yerel bitki beklenir. Ad sırasını, Erman’s Birch
+   içindeki U+2019 işaretini, 1/7/42 tohumlarında yedi huşun sınır,
+   yaprak ve geometri istatistiklerini doğrula. Test save=False kullanır.
+2. Silver Birch seed 1 tek gövde, 15175 yaprak, 153944 üçgen olmalı.
+   Droop 0,72 ve Peel Amount 0 ile sarkmayı ve kabuk şeritlerinin kalkışını
+   kontrol et. Geri al ve ilk görüntüye dönüldüğünü doğrula.
+3. Paper ve River Birch'te iki ek gövde aynı tabandan çıkmalı. River'da
+   sıcak alt kabuğu, Gray ve Downy'de genel kabuk dokusunu karşılaştır.
+   Erman’s Birch seçimini kayıt/aç sonrasında ve Player'da doğrula.
+   Önceki uzak kart hatasını aşağıdaki ayrı kabulde izle.
+
+## VEG · West Himalayan Spruce · Uzak kart görsel kabulü başarısız
+
+Studio Vulkan Material Preview, 1680×945, FOV 40°, seed 1, tek bağlı
+scatter örneği, ölçek 1, Y dönüşü 0, rüzgâr kapalı. Hedef (200,14,0),
+kamera (200,14,−d). Aynı mesafede özel eşiklerle seviyeyi zorla.
+LOD1/LOD2/proxy/cull sırasıyla ilk 0, 1, 2, 3 veya 4 eşiği 4096,
+kalanları 0 yap. Tamamen gizli kareyi arka plan al. Merkezde kanal
+farkı 18'i aşan piksellerin ortalama ekran RGB değerlerini karşılaştır.
+
+| Mesafe | Geçiş | Piksel sayısı | Ortalama RGB |
+|---|---|---|---|
+| 160 | LOD0 → LOD1 | 17656 → 17698 | 60/84/63 → 55/80/59 |
+| 410 | LOD1 → LOD2 | 2778 → 2728 | 71/95/76 → 66/91/71 |
+| 2500 | LOD2 → kart | 79 → 0 | 105/119/110 → görünmüyor |
+
+LOD0/1/2 üçgenleri 160528/81802/38934. Yüzeyin iki üçgeni hariç.
+İlk iki geçişte küçük koyulaşma var. 2500'de proxy_triangles=2,
+gizlenmiş kareye göre en büyük kanal farkı 1. Yakında zorlanan kart da
+görünmedi. Auto'da 2000'de LOD2, 2600'de kart seçildi. Rüzgâr aç/kapa
+ile plants 1/0 oldu. Görsel hareket ve Player kabulü açık.
+check_plant_card.py, check_vegetation_bands.py ve RTX 3060 üzerinde
+check_plant_card_cull.py geçti. Önce gerçek kart çiziminin derinlik,
+malzeme, atlas alfa ve vertex verilerini kontrol et. Tekrar testinde
+gizli kareden farklı bir ağaç silueti ve kök hizası aranmalı.
+
+## VEG · Parti 16–18 · Canlı IPC geçti, sahne ve Player kabulü açık
+
+1. Açık Studio'da `python -B scripts/test/test_vegetation_catalog.py`
+   80 türle geçti. Orbit, A/B, kalite ve dal üretimi de geçti. 14 yeni
+   türün önizlemeleri incelendi. Dört destek köklü taban Spanish Cedar'dan
+   genişti. Needle Bundle 2 ve geri alma IPC ile geçti. Ana sahnede aşağıdaki
+   kontrolleri panel üzerinden tekrarla. 320 px önizleme kabuk pullarını,
+   iğne yassılığını ve yaprakçık saplarını kesin kabul etmek için yetersiz.
+2. Conifer filtresinde West Himalayan ve Oriental Spruce iğnelerini,
+   Serbian Spruce yassılığını ve yakın kabuk pullarını karşılaştır.
+   West Himalayan için Needle Bundle değerini 2 yap ve geri al.
+3. Tonka Bean Tree, Bigleaf Mahogany, Andean Cedar ve South American Cedar
+   tabanındaki destek köklerini Spanish Cedar ile karşılaştır. Loxopterygium
+   huasango yaprakçık saplarını yakından incele. Player'da aynı örneklerin
+   rüzgâr, ara LOD rengi ve uzak kart geçişlerini kontrol et.
+4. West Himalayan Spruce seed 1, yaw 30° için Reference/Game/Scatter
+   160528/74828/40812 üçgen. Scatter önizlemesinde taç daha açık renkli ve
+   dolgun görünüyor. Aynı ışık ve kamera altında gerçek LOD geçişinde renk
+   sıçraması olup olmadığını kontrol et. Kalite önizlemeleri ayrı üretimler.
+
+## Vulkan RT ilk kurulum ve CPU geçişi · x64 Release bekliyor
+
+Önceki 43,282 sn ölçümünü kullanma. Betik Vulkan'a özel yielded ve ilk örnek
+koşulunu beklerken backend CPU'ya geçmişti. Bu kayıtta en uzun kare 6,664 sn,
+CPU BVH en fazla 20,71 ms, ilk Vulkan updateGeometry 4232 ms, CPU'dan dönüşte
+3971 ms. Tek bir geçişin uçtan uca süresi bu kayıttan çıkarılamaz.
+
+1. Studio x64 Release ile aynı GLB'yi yeni sahneye al. İlk Vulkan Rendered
+   girişinde ilk örneği bekle. perf.list içinde accel.vulkan_rt.update_geometry
+   değerini kaydet. 139 nesne ve 23 materyal ile kablo, saydam yüzey, seçim
+   ve bağımsız taşıma sonuçlarını kontrol et.
+2. Aynı sahnede Rendered açıkken CPU'ya geç, ilk CPU karesini bekle, sonra
+   Vulkan'a dön. Her adımda backend.shutdown, backend.switch_setup,
+   backend.cpu.geometry_sync, backend.vulkan.initialize, backend.scene_sync
+   ve accel.vulkan_rt.update_geometry için count ve last_ms oku. İç içe
+   ölçümleri toplama. İlk örneğe kadar geçen süreyi ayrı ölç.
+3. Sadece kamera veya ışık değişikliğinde aynı Vulkan backend'ini yeniden
+   seçmek tam geometri kurulumuna yol açmamalı. CPU modunda nesne ekleme,
+   taşıma ve materyal değiştirme sonrası Vulkan'a dönünce değişiklikler korunmalı.
+   Ayrı testte Material ve Rendered arasında iki kez geç. Bu ölçüm sırasında
+   backend sabit kalmalı. Test artık CPU geçişini algıladığında durur.
+4. Vulkan doğrulamasıyla küçük ve büyük mesh karışımı, boş sahne, GPU üretimli
+   geometri, skinning ve BLAS sıkıştırma açık/kapalı yollarını kontrol et.
+   Player ortak Vulkan kodunu kullanır. Shader veya kayıt formatı değişmedi.
+
+## GLB ve Vulkan geçişleri · 21 Aralık · Studio x64 Release canlı ölçüm
+
+MEKATRONIKA için GLB okuması 68 → 75 ms, raster hazırlığı 34127 → 950 ms,
+RayFusion ilk kurulum 17528 → 2396 ms ve ilk RT updateGeometry 38723 → 4232 ms.
+139 nesne, 23 materyal ve 215361 üçgen korundu. Parça sayısı 12509 → 1539.
+İki dönüşte de raster günlükleri early-out gösterdi. perf.list raster sayacı
+önbellek kontrolünü de sayar. RT updateGeometry sayısı 1, RayFusion builds 2
+olarak kaldı. İlk dönüşte bir TLAS senkron yenilemesi oldu. Player ve sentetik
+seçim / düzenleme turu ayrıca doğrulanmalı.
+
+- VulkanBackend.h imza değişimi Studio ve Player'da geniş yeniden derleme yapabilir.
+  Shader ve proje dosyası formatı değişmedi.
+- Studio Vulkan RT açıkken boş, kaydedilmemiş test sahnesinde dış terminalden
+  `python -B scripts/test/test_glb_primitive_merge.py --scene --transitions` çalıştır.
+  Test iki düğümde seçim, bağımsız taşıma ve materyal başına üçgen dağılımını
+  dışa aktarım üzerinden sınar. Ardından iki Material → Rendered → Material turu yapar.
+  İkinci turda RT ve raster geometri kurulum sayıları artmamalı.
+- Ayrı bir boş sahneye MEKATRONIKA GLB dosyasını yeniden içe aktar. Eski RTP'deki
+  geometriler otomatik dönüştürülmez. Küp hariç 139 nesne, 23 materyal,
+  215361 üçgen ve yaklaşık 1539 mesh beklenir. Dört saydam materyalin görünüşü,
+  seçim, taşıma, geri alma, kaydet/aç ve Player görünümünü kontrol et.
+- Önceki ölçümde küp dahil 12510 mesh için raster 34,13 sn, RayFusion 17,53 sn,
+  ilk Vulkan RT geometri yüklemesi 38,72 sn, dönüşte RayFusion 17,34 sn.
+  Yeni sürümde aynı sahneyle perf.list ve rayfusion.scene_as kayıtlarını karşılaştır.
+  VRAM bütçesi ölçülemiyorsa, boş alan 2 GiB veya bütçenin dörtte birinden azsa,
+  yapı 128 MiB'ı aşıyorsa ya da bellek baskısı varsa yeniden kurulum beklenir.
+  Yeni nesne eklenince RT geometrisi yenilenmeli. Taşıma sonrası yeni poz
+  her iki görünümde de doğru olmalı. Vulkan doğrulamasında kopya ve BLAS
+  erişimi arasında yeni senkronizasyon hatası olmamalı.
+
+## VEG · 21 Aralık · Bileşik yapraklar, Parti 15
+
+Toplu Studio ve Player derlemesi sonrası harici katalog IPC testi altı
+yeni türü üçer tohumda ve spreading sınıfında kontrol eder. Crabwood
+gövde tabanındaki destek köklerini flare 1.35 ile incele. Mockernut Hickory
+için terminalLeaf absent ve margin entire değerlerini dene. Değişiklikleri
+geri alıp özgün şekli kontrol et. RTP açılışı ve Player'da gövde ve yaprak
+siluetleri korunmalı.
+
+## VEG · 21 Aralık · Sitka Spruce ve White Spruce
+
+Ortak x64 Release sonrasında harici katalog IPC testiyle iki türü ve
+Leaves parametrelerini doğrula. Conifer filtresinde iki ladini seç.
+Sitka'da iğne demetini 2, White Spruce'ta dal sayısını 35 yap. Yakın
+önizlemede iğneler, pullu kabuk ve dallar görünmeli. Düzenlemeyi geri al.
+Scatter LOD ve uzak kart geçişinde siluet ile gölgeyi, RTP açılışından
+sonra Studio ve Player'da aynı türün korunmasını kontrol et.
+
+## VEG · 21 Aralık · Bileşik yapraklar
+
+Aynı toplu Studio ve Player derlemesini kullan. Katalog IPC testi sekiz
+yeni ağacın üçer tohumunu ve ortak parametre listesini de denetler.
+Vegetation Studio Leaves altında Carob için tek çift ve uç yaprak,
+Sweet Thorn için üç çift ve 12 ikincil yaprakçık dene. Önizleme ve
+sahnedeki yaprak silueti güncellenmeli. Değişiklikleri geri alıp özgün
+silueti kontrol et. RTP açılışında ve Player'da aynı görünümü doğrula.
+
+## VEG · 21 Aralık · Ara LOD renkleri ve oval yapraklar
+
+- Studio ve Player x64 Release ortak derleme sonunda kontrol edilecek. Bu VEG
+  değişikliği yeni shader gerektirmiyor. Diğer ekiplerin shader güncellemeleri
+  için kendi derleme notlarını izleyin.
+- Studio açıkken harici terminalde `python -B scripts/test/test_vegetation_catalog.py`
+  ile yeni ağaçların 1, 7 ve 42 tohumlarında yaprak sayısı, geometri ve sınırları
+  doğrulanmalı. Two-needle Pinyon iğne yapraklı, Sacred Fig yayvan görünmeli.
+- Scatter'da English Oak varyasyonunu belirginleştirip aynı ışık ve sabit rüzgâr
+  ile LOD0, LOD1, LOD2 ve uzak kart arasında gez. Ara seviyelerde yaprakların
+  tek renge düşmediğini ve gölgeleri kontrol et. Yalnız rengi değiştirip tekrar
+  dene. RTP açılışı ve Player'da önbellek isabetinde aynı renkler beklenir.
+  Normal bir scatter modelinin materyali de değişmeden kalmalı.
+
+## Water W6a · akarsu çevresiyle etkileşiyor — DERLENDİ, RF1–RF6 PASS (2026-12-22)
+
+Canlı ölçüldü (raster, 1680×945): pişirme 1,85 ms (60 m dere, 3 kaya); `water_surface` ortalama 0,33–0,39 ms, p95 ≤ 1,14 ms; iz adımı `water_waves` 0,008 ms, p95 0,027 ms. Kaya kuyrukları, düşen kutunun akıntıyla sürüklenen köpüğü ve su saati 3601 s'de bozulmayan desen ekran görüntüsünde görüldü.
+
+1. **Studio'yu yeniden aç** (C++ derleme GEREKMEZ, `water_river[_mobile]_frag.spv` yenilendi; su shader'ı sıcak yüklenmez). Dalgacıklardaki açık kenarlı düz bej lekeler gitmeli, desen kafes gibi dizilmemeli. Lekeler duruyorsa eski .spv okunuyor.
+2. **Yağmur:** derede ≤40 m halkalar. Henüz bakılmadı.
+3. **Kendi arazindeki nehir:** paneldeki "Flow: N rocks" satırı ve Rebuild Flow. Henüz bakılmadı.
+4. **Yüzen cisim:** W6b partisindeki WF5 sınıyor (`physics.set_fluid_coupling`). Kayanın çevresinden dolanması ayrıca bakılmadı.
+
+`--drop` için zaman çizelgesi paneli açık olmalı (betik açıyor): panel kapalıyken `timeline.play` kareyi ilerletmiyor.
+Bilinen sınırlar: yalnız raster; kapalı (halka) nehirde birleşme yerinde akış dikişi; Player'da mesh'e pişmiş eski su yüzeyi zemin sayılır; rüzgârsız statik bitki engel sayılabilir; akıntı dalga taşımada 6,75 m/s'de kesilir.
+
+## Water W4b · dinamik dalgalar — DERLENDİ, WB1–WB4 PASS (2026-12-21)
+
+Kullanıcı düşen kutunun köpüğünü canlı gördü; W4a-3 ıslak kumu da onayladı. WB5 (boşta kapanma) ve GPU maliyeti 2026-12-22'de görüldü. Henüz bakılmadı: ~2 m/s üstünde V izi, oyuncunun suda yürümesi, yağmur halkaları. Komut: `python scripts/test/test_water_w4b_wakes.py` (kamera altında su, saat Realtime).
+
+## Water W4a-3 · ıslak kum (swash izi, kuruma) — DERLENDİ, kullanıcı ıslaklığı gördü (2026-12-21); aşağıdakiler ayrıntı kontrolü
+
+★ **Eski exe yeni shader ile AÇILMAZ:** `material_preview*.spv` (6 varyant) artık materyal setinde **binding 32** (kıyı alanı) ve 272 B frame uniform istiyor; eski exe'nin layout'unda yok → RayFusion pipeline'ı kurulamaz/çöker. Önce derle, exe zaman damgasına bak. Değişen başlıklar: `WaterShoreField.h` (`ShoreFieldData.wetness` söküldü → su dosyaları), `WaterShoreline.h`, `WaterVulkanRenderer.h`; `VulkanBackend.h` DEĞİŞMEDİ. Yeni başlık `Viewport/RayFusionShoreBinding.h` (yalnız 2 .cpp). `closesthit.spv` + `raygen.spv` değişti → RT pipeline arka planda ~7–8 dk yeniden derlenir (`render.rt_pipeline_status` → `ready`). Su shader'ları (`water_clipmap_vert`, `water_raster_slw(_mobile)_frag`, `water_rt_displace`) yalnız ortak formül yeniden düzenlendiği için yeniden derlendi; davranış aynı olmalı.
+
+1. **IPC sayısal (en hızlı, sahneyi değiştirmez).** Kumsallı su sahnesi açıkken: `python scripts/test/test_water_w4a3_wet_sand.py` → `PASS WS1-WS5`. Bozuksa: "no shore field" → `water.rebuild_shore`; WS4/WS5 FAIL → su saati ilerlemiyor (zaman çizelgesi duraklatılmış) ya da `surf` boş.
+2. **Raster ıslak kum (RayFusion).** Kumsala bak: swash'ın çekildiği bant koyu ve parlak, birkaç saniyede parlaklık söner (film ~3 s), koyuluk ~45 s'de "nemli bant"a (%55) iner; en yüksek dalga çizgisinin üstü kuru. Her dalga farklı yere kadar ıslatır (gruplar). Bozuksa: hiç koyulaşma yok → binding 32 yazılmadı: frame uniform `shoreMeta.x` yalnız descriptor canlı görüntüyü tutuyorsa 1 olur; yazma `ensureFoliageWindDescriptors` ile birlikte yapılıyor ve o çağrı raster GPU cull hazırsa gelir. Islaklık her yerde (deniz dibinden tepeye) → `shoreMeta.y` (su kotu) yanlış.
+3. **RT ile aynı yer.** Rendered (Vulkan RT) modda aynı kare: ıslak bant raster ile aynı yerde (aynı formül, `water_rt_bridge.glsl` `waterV4ApplyShoreWetness`). Bozuksa: RT'de yok → gövde kaydında `shoreWave.y`/`shoreRegion` sıfır (`waterV4ShoreBodySlot` -1).
+4. **Kaya/kolon.** Sudaki kayanın dibi R yüksekliğine kadar ıslak (yalnız swash'ın çıktığı kadar). Bozuksa: kayanın tepesi de ıslak → yükseklik `hitPos.y - kot` yerine alan zemini okunuyor.
+5. **Yağmurla birlikte.** Yağmur + kumsal: kum iki kez koyulaşır (yağmur ıslaklığı × swash ıslaklığı çarpılır) — bilinen sınır, abartılı koyuysa söyle.
+6. ★ **Sinsi:** ıslak bant DONUK kalıyor ama makul görünüyor (zaman çizelgesi duraklatılmış ya da `shoreWave.w` faz ilerlemiyor). Kimse bug demez: 10 s izle, çizgi oynamalı. RT'de `render.start` iki farklı su saatinde farklı ıslak çizgi vermeli.
+
+
 ## Water W4a-2 · tırmanan kıyı dalgası, rüzgâr mirası, terrain hızlı pişirme (DERLENDİ 2026-12-21, kısmen doğrulandı)
 
 Canlı ölçüm (kullanıcı sahnesi, raster): pişirme 460→172 ms, `terrains_sampled=1`, `triangles_used=12`; surf Hb 5,46 m, T 22,1 s (swell baskın), R 2,4 m (tavan). Su çizgisi karelerde ileri-geri gidiyor, gruplar var. Bulunan hata: kıyı "temas halkası" karada da 0,9 veriyordu → tırmanma alanının tamamı opak beyaz örtü. Düzeltildi (yalnız su tarafı + derin kenar), shader'lar iki yere kondu; su shader'ları sıcak yüklenmiyor → UYGULAMA YENİDEN AÇILINCA görülür. `render.start` 0 örnekte beklemesi bug değil: `closesthit.spv` değişince RT pipeline arka planda ~7–8 dk yeniden derleniyor (`render.rt_pipeline_status` → `ready` beklenmeli; arada kısa süre `none` görünüyor). RT doğrulandı (16 spp, su saati 40 ve 45,5 s): su çizgisi kumda farklı yerde, köpük ince ön cephe, beyaz örtü yok. Kalan: raster tarafında düzeltilmiş köpük uygulama yeniden açılınca görülecek; `test_water_w4a_shore.py` boş sahne istediği için koşturulmadı.

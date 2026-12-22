@@ -1,0 +1,71 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tahina Palm",
+  "botanicalName": "Tahina spectabilis",
+  "slug": "tahina_palm",
+  "family": "pleated/ringed",
+  "shape": "pleated",
+  "barkType": "ringed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.817,
+    "fingers": 41,
+    "split": 0.34,
+    "circular": true
+  },
+  "bark": {
+    "barkType": "ringed",
+    "bark": "#87725c",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.91,
+    "barkScale": 1.236,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0,
+    "lichen": 0.093,
+    "weathering": 0.42,
+    "roughness": 0.74
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 12.24,
+    "radius": 0.419,
+    "bend": 0.116,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.356,
+    "spread": 0.465,
+    "lift": 0.674,
+    "twist": 0.18,
+    "branches": 23,
+    "forks": 6,
+    "density": 1.607,
+    "leafSize": 0.352,
+    "droop": 0.292,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:pleated",
+    "bark:ringed"
+  ],
+  "firstBlocker": "shape:pleated",
+  "clusters": [
+    "leaf_shape:pleated",
+    "bark_type:ringed"
+  ],
+  "ready": false
+}

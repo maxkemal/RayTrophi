@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "African Pencil Cedar",
+  "botanicalName": "Juniperus procera",
+  "slug": "african_pencil_cedar",
+  "family": "scale/fibrous",
+  "shape": "scale",
+  "barkType": "fibrous",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 1,
+    "widths": [
+      0.9120000000000001,
+      1.0066666666666666,
+      0.71,
+      0.4072666666666666,
+      0.0592
+    ],
+    "arch": -0.03,
+    "forkStart": null,
+    "forkLift": 0.33,
+    "spire": true,
+    "tiers": 15,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.317,
+    "scales": true,
+    "rows": 9,
+    "rise": 0.42,
+    "branchlet": {
+      "layout": "cypress",
+      "length": 0.52,
+      "size": 0.0029,
+      "width": 0.00083,
+      "aspect": 1.13,
+      "forks": 15,
+      "scale": 2.08
+    }
+  },
+  "bark": {
+    "barkType": "fibrous",
+    "bark": "#866249",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.159047619047619,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.16,
+    "lichen": 0.26,
+    "weathering": 0.49,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 24,
+    "radius": 0.52,
+    "bend": 0.045,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.26,
+    "spread": 0.24,
+    "lift": 0.33,
+    "twist": 0.30015000000000003,
+    "branches": 34,
+    "forks": 9,
+    "density": 1.73,
+    "leafSize": 0.25,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:scale",
+    "bark:fibrous",
+    "crown:spire",
+    "crown:tiers=15"
+  ],
+  "firstBlocker": "shape:scale",
+  "clusters": [
+    "leaf_shape:scale",
+    "bark_type:fibrous",
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Rocky Mountain Juniper",
+  "family": "scale/fibrous",
+  "seed": 1,
+  "barkType": "fibrous",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      118.61,
+      79.76,
+      60.56,
+      255
+    ],
+    "minRgba": [
+      37,
+      23,
+      16,
+      255
+    ],
+    "maxRgba": [
+      255,
+      190,
+      154,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        121,
+        83,
+        65,
+        255
+      ],
+      "center": [
+        145,
+        97,
+        74,
+        255
+      ],
+      "midRight": [
+        118,
+        77,
+        56,
+        255
+      ],
+      "bottomMid": [
+        119,
+        79,
+        59,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.04,
+      128.08,
+      222.98,
+      255
+    ],
+    "minRgba": [
+      3,
+      5,
+      145,
+      255
+    ],
+    "maxRgba": [
+      253,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        160,
+        164,
+        246,
+        255
+      ],
+      "center": [
+        81,
+        77,
+        234,
+        255
+      ],
+      "midRight": [
+        113,
+        124,
+        254,
+        255
+      ],
+      "bottomMid": [
+        24,
+        103,
+        197,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      217.71,
+      234.02,
+      0,
+      116.43
+    ],
+    "minRgba": [
+      51,
+      179,
+      0,
+      4
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      221
+    ],
+    "alphaCoverageGe050": 0.31362,
+    "samples": {
+      "topLeft": [
+        236,
+        240,
+        0,
+        114
+      ],
+      "center": [
+        254,
+        244,
+        0,
+        135
+      ],
+      "midRight": [
+        234,
+        230,
+        0,
+        117
+      ],
+      "bottomMid": [
+        236,
+        233,
+        0,
+        115
+      ]
+    }
+  },
+  "barkAlbedoSha256": "437a7d92b03781111426806ce38b44f968bab68c006e6bd205ab7325dd0796a1",
+  "barkNormalSha256": "563990efcc35c93b985fddf4e06ac9859bf67fb9b2dc59b513bfee70e892a76b",
+  "barkOrmSha256": "33a648d27da70d1c3681549461106fa536cb92c1f5e2b47af8c4bcc03cd5e3e5"
+}

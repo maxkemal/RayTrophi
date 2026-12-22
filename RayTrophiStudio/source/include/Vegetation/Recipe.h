@@ -57,8 +57,17 @@ struct Recipe {
 #include "Vegetation/PttRecipeFields.inl"
     // Local output policy. The reference recipe keeps its original JSON representation.
     std::string meshQuality = "reference";
+#define PLANT_NUMBER(name, lo, hi, integer, initial, group) double name = initial;
+#define PLANT_CHOICE(name, initial, ...) std::string name = initial;
+#include "Vegetation/PlantGrowthFields.inl"
+    // Evaluated on a temporary copy only, never saved back into a preset.
+    double development = 1.0;
+    double leanZ = 0.0;
+    double exposure = 0.0;
+    double dieback = 0.0;
     std::vector<BranchSpline> branchSplines;
     std::vector<BranchEdit> branchEdits;
+    std::string texturePaint; // Validated, ordered UV dabs. Empty on legacy recipes.
     std::shared_ptr<const NativePlant> native;
 };
 

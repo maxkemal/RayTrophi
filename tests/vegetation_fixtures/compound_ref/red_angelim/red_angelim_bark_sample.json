@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Red Angelim",
+  "family": "compound/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      131.14,
+      117.46,
+      102.68,
+      255
+    ],
+    "minRgba": [
+      5,
+      4,
+      3,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        146,
+        128,
+        110,
+        255
+      ],
+      "center": [
+        171,
+        156,
+        140,
+        255
+      ],
+      "midRight": [
+        143,
+        128,
+        114,
+        255
+      ],
+      "bottomMid": [
+        147,
+        136,
+        124,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.31,
+      128.03,
+      222.1,
+      255
+    ],
+    "minRgba": [
+      3,
+      3,
+      143,
+      255
+    ],
+    "maxRgba": [
+      253,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        212,
+        109,
+        221,
+        255
+      ],
+      "center": [
+        86,
+        84,
+        239,
+        255
+      ],
+      "midRight": [
+        140,
+        94,
+        250,
+        255
+      ],
+      "bottomMid": [
+        77,
+        96,
+        240,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      210.92,
+      221.91,
+      0,
+      105.26
+    ],
+    "minRgba": [
+      50,
+      151,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.30083,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        247,
+        225,
+        0,
+        125
+      ]
+    }
+  },
+  "barkAlbedoSha256": "ab038f87e02894e09aec1983f4674e7abfb93e49f8fe0c39ba02d691ae506ae3",
+  "barkNormalSha256": "467e08e0567d8f29642214bda7816d21615add0db908c61a1041f3336022468a",
+  "barkOrmSha256": "0be1c38828585708eb6e76695cbee0e4056a0d09e0ff3947250ee1cd8db7e570"
+}

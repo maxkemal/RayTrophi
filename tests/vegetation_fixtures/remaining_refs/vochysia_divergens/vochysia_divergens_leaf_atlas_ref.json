@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Vochysia divergens",
+  "family": "brush/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.199,
+    "form": "oblong",
+    "ribs": 10,
+    "teeth": 0,
+    "bend": 0.064
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      155.43,
+      142.75,
+      49.49,
+      115.53
+    ],
+    "minRgba": [
+      60,
+      69,
+      25,
+      0
+    ],
+    "maxRgba": [
+      255,
+      228,
+      102,
+      255
+    ],
+    "alphaCoverageGe050": 0.45306,
+    "samples": {
+      "topLeft": [
+        72,
+        81,
+        29,
+        0
+      ],
+      "center": [
+        215,
+        189,
+        93,
+        0
+      ],
+      "midRight": [
+        213,
+        187,
+        92,
+        0
+      ],
+      "bottomMid": [
+        254,
+        210,
+        53,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "20bdf0fca977b9be2fbdee7e11e2746934c007cfc719dcbc7f479a82a0856bb1",
+  "leafNormalSha256": "7b6f7a8d85b6e22281ba5db59c46f713c8f1f89406e22b6610270e0156cb0088",
+  "leafOrmSha256": "431fe1deec8f1485a287d357d574ac33dd29a545efd5d43134c2ae5b95626c6a"
+}

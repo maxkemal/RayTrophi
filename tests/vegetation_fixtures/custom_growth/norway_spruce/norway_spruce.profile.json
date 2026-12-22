@@ -1,0 +1,79 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Norway Spruce",
+  "botanicalName": "Picea abies",
+  "slug": "norway_spruce",
+  "family": "needle/scaly",
+  "shape": "needle",
+  "barkType": "scaly",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "scaly",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.38,
+    "pairs": 16,
+    "rise": 0.27,
+    "tuft": 1,
+    "spruce": {
+      "min": 10,
+      "max": 25,
+      "length": 0.59,
+      "sweep": 0.54,
+      "depth": 1,
+      "aspect": 0.81,
+      "scale": 3.1052631578947367
+    }
+  },
+  "bark": {
+    "barkType": "scaly",
+    "bark": "#806d63",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.2,
+    "barkScale": 1,
+    "grooveScale": 0.81,
+    "grooveDepth": 1,
+    "scars": 0.28,
+    "lichen": 0.35,
+    "weathering": 0.43,
+    "roughness": 0.83
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 24,
+    "radius": 0.47,
+    "bend": 0.25,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.17,
+    "spread": 0.26,
+    "lift": 0.12,
+    "twist": 0.54,
+    "branches": 44,
+    "forks": 8,
+    "density": 1.28,
+    "leafSize": 0.19,
+    "droop": 0.4,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "grow:species_custom"
+  ],
+  "firstBlocker": "grow:species_custom",
+  "clusters": [
+    "grow:species_custom"
+  ],
+  "ready": false
+}

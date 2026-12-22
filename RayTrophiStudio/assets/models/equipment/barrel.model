@@ -1,0 +1,20 @@
+# title: Barrel
+# about: Wooden barrel with staves and iron hoops
+# tags: varil, fici, cask
+model barrel m
+let h=0.9  #: Height | 0.02..20
+let d=h*0.72  #: Diameter at the middle | h*0.3..h*1.5
+let e=d*0.82  #: Diameter at the ends | d*0.6..d*0.95
+let staves=20  #: Staves | 8..40 int
+let u=(d-e)/2
+let q=d/2-u*0.49
+let r=d/2-u*0.09
+body = revolve 0,h*0.04 e*0.44,h*0.04 e*0.44,0 e/2,0 ~d/2,h/2 e/2,h e*0.44,h e*0.44,h*0.96 0,h*0.96
+- pipe e/2,0,0 ~d/2,h/2,0 e/2,h,0 d=d*0.021 ring=staves
+let g=d*0.012
+hoop = cyl d=e+u*0.7+g d2=e+u*0.95+g h=h*0.05 at=0,h*0.125,0
+hoop_top = cyl d=e+u*0.95+g d2=e+u*0.7+g h=h*0.05 at=0,h*0.875,0
+hoop_low = cyl d=d-u*0.45+g d2=d-u*0.28+g h=h*0.05 at=0,h*0.32,0
+hoop_high = cyl d=d-u*0.28+g d2=d-u*0.45+g h=h*0.05 at=0,h*0.68,0
+mat body color=.45,.29,.17 rough=.5
+mat * color=.2,.2,.21 rough=.5 metal=1

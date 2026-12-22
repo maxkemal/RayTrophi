@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "American Tulip Tree",
+  "botanicalName": "Liriodendron tulipifera",
+  "slug": "american_tulip_tree",
+  "family": "tulip/furrowed",
+  "shape": "tulip",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": true,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.1,
+      "upper": 1.18,
+      "fork": 0.92,
+      "tip": 0.06
+    },
+    "blade": {
+      "petiole": 0.19
+    },
+    "defaults": {
+      "bark": "#746851",
+      "grooveScale": 0.77,
+      "grooveDepth": 1.17,
+      "lichen": 0.16,
+      "scars": 0.23,
+      "leafCup": 0.082,
+      "leafFold": 0.073,
+      "spots": 0.125,
+      "veins": 0.88
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.55,
+    "petiole": 0.19,
+    "blade": "American Tulip Tree"
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#746851",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.33,
+    "barkScale": 1,
+    "grooveScale": 0.77,
+    "grooveDepth": 1.17,
+    "scars": 0.23,
+    "lichen": 0.16,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 26,
+    "radius": 0.64,
+    "bend": 0.14,
+    "lean": 0,
+    "flare": 0.6,
+    "start": 0.3,
+    "spread": 0.335,
+    "lift": 0.76,
+    "twist": 0.34,
+    "branches": 26,
+    "forks": 7,
+    "density": 1.36,
+    "leafSize": 0.201,
+    "droop": 0.19,
+    "irregularity": 0.48,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:tulip",
+    "grow:species_custom",
+    "maps:species_custom"
+  ],
+  "firstBlocker": "shape:tulip",
+  "clusters": [
+    "leaf_shape:tulip",
+    "grow:species_custom",
+    "maps:species_custom"
+  ],
+  "ready": false
+}

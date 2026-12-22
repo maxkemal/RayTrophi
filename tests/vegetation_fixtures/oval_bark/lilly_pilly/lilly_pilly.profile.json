@@ -1,0 +1,114 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Lilly Pilly",
+  "botanicalName": "Syzygium smithii",
+  "slug": "lilly_pilly",
+  "family": "oval/fine",
+  "shape": "oval",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "fine",
+  "inGrowJs": false,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.33,
+      "upper": 0.8,
+      "fork": 0.63,
+      "tip": 0.14
+    },
+    "blade": {
+      "petiole": 0.092
+    },
+    "defaults": {
+      "bark": "#857061",
+      "grooveScale": 1.27,
+      "grooveDepth": 0.76,
+      "lichen": 0.118,
+      "scars": 0.25,
+      "leafCup": 0.112,
+      "leafRoughness": 0.31,
+      "leafTwist": 0.13,
+      "veins": 0.85,
+      "spots": 0.08
+    }
+  },
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.91,
+    "widths": [
+      0.63,
+      0.86,
+      1,
+      0.74,
+      0.21
+    ],
+    "arch": 0.09,
+    "forkStart": null,
+    "forkLift": 0.94,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.283,
+    "form": "pointed",
+    "ribs": 11,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.092,
+    "blade": "Lilly Pilly"
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#857061",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.77,
+    "barkScale": 0.68,
+    "grooveScale": 1.27,
+    "grooveDepth": 0.76,
+    "scars": 0.25,
+    "lichen": 0.118,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 12,
+    "radius": 0.312,
+    "bend": 0.215,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.176,
+    "spread": 0.388,
+    "lift": 0.62,
+    "twist": 0.41,
+    "branches": 23,
+    "forks": 8,
+    "density": 1.63,
+    "leafSize": 0.211,
+    "droop": 0.16,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:fine",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "bark:fine",
+  "clusters": [
+    "bark_type:fine",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

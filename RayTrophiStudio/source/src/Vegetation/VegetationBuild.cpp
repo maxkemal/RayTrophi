@@ -1,5 +1,9 @@
 #include "Vegetation/VegetationBuild.h"
 #include "PlantColourAtlas.h"
+#include "PlantTextureStack.h"
+#include "PlantGrowthVolume.h"
+#include "PlantGrowth.h"
+#include "Vegetation/PlantSeason.h"
 #include "Vegetation/PttFoliage.h"
 #include "Vegetation/PttGrow.h"
 
@@ -18,7 +22,7 @@ std::string unportedFeature(const Recipe& recipe) {
 
 // Reduce tessellation and leaf card count on a copy. The authored recipe remains
 // the cache key and the sole input to later edits, so quality never compounds.
-Recipe meshRecipe(const Recipe& source) {
+static Recipe reduceMesh(const Recipe& source) {
     Recipe mesh = source;
     if (source.meshQuality == "reference") {
         return mesh;
@@ -32,8 +36,28 @@ Recipe meshRecipe(const Recipe& source) {
     return mesh;
 }
 
-BuildResult build(const Recipe& recipe, const std::atomic<bool>* cancel) {
+static void applySeason(Recipe& evaluated) {
+    const Season::State season = Season::evaluate(evaluated.species, evaluated.seasonDay);
+    if (season.active) {
+        if (!season.evergreen) {
+            evaluated.density *= season.leafFrac;
+            evaluated.leafSize *= 0.18 + 0.82 * season.flush;
+            evaluated.autumn = season.fall;
+            evaluated.autumnColour = season.fallColour;
+        }
+    }
+}
+
+Recipe meshRecipe(const Recipe& source) {
+    Recipe evaluated = source;
+    Growth::evaluate(evaluated);
+    applySeason(evaluated);
+    return reduceMesh(evaluated);
+}
+
+BuildResult build(const Recipe& authored, const std::atomic<bool>* cancel) {
     BuildResult result;
+    Recipe recipe = authored;
     if (recipe.native) {
         if (cancel && cancel->load()) {
             result.error = "Cancelled";
@@ -48,6 +72,13 @@ BuildResult build(const Recipe& recipe, const std::atomic<bool>* cancel) {
         }
         result.recipeJson = recipe.native->json;
         result.growthForm = recipe.native->form;
+        // Plant rows already pack each source's baked colour atlas into shared slots.
+        if (!result.materials.empty()) {
+            if (result.materials.size() != result.parts.size()) {
+                result.error = "Incomplete native plant materials.";
+            }
+            return result;
+        }
         for (auto& part : result.parts) {
             auto& material = result.materials.emplace_back();
             material.slot = part.slot;
@@ -60,10 +91,15 @@ BuildResult build(const Recipe& recipe, const std::atomic<bool>* cancel) {
         }
         return result;
     }
-    result.recipeJson = toJson(recipe);
+    result.recipeJson = toJson(authored);
+    result.growth = Growth::evaluate(recipe);
     result.generatorVersion = kUpstreamRevision;
     result.error = unportedFeature(recipe);
     if (!result.error.empty()) return result;
+
+    // Growth and season are evaluated on a build-local copy. The authored
+    // recipe remains the asset/cache key and is never compounded by a build.
+    applySeason(recipe);
 
     // The textures only depend on the recipe, so they are painted next to the geometry.
     Material bark, leaf;
@@ -72,7 +108,7 @@ BuildResult build(const Recipe& recipe, const std::atomic<bool>* cancel) {
     Ptt::GrowthTopology tree;
     Ptt::WoodMesh wood;
     Ptt::LeafMesh leaves;
-    const auto mesh = meshRecipe(recipe);
+    const auto mesh = reduceMesh(recipe);
     const bool grown = Ptt::growTree(mesh, tree, cancel) &&
                        Ptt::meshWood(mesh, tree, wood, cancel) &&
                        Ptt::meshLeaves(mesh, tree, leaves, cancel);
@@ -83,14 +119,19 @@ BuildResult build(const Recipe& recipe, const std::atomic<bool>* cancel) {
         return result;
     }
 
+    if (!TexturePaint::apply(recipe, bark, leaf, cancel)) {
+        result.error = "Cancelled";
+        return result;
+    }
     result.limbs.reserve(tree.limbs.size());
     for (size_t i = 0; i < tree.limbs.size(); ++i) {
         const Ptt::GrowthLimb& limb = tree.limbs[i];
         double length = 0.0;
-        if (limb.end < 1) {
+        if (limb.end < 1 || Volume::active(mesh)) {
             const auto visible = Ptt::woodAxis(mesh, tree, limb);
             for (size_t k = 1; k < visible.size(); ++k) {
-                length += visible[k - 1].distanceTo(visible[k]);
+                const auto a = Volume::point(mesh, visible[k - 1]);
+                length += a.distanceTo(Volume::point(mesh, visible[k]));
             }
         } else {
             for (int k = 0; k < limb.segments; ++k) {
@@ -103,11 +144,12 @@ BuildResult build(const Recipe& recipe, const std::atomic<bool>* cancel) {
     }
     result.leaves = leaves.leaves;
 
-    const auto add = [&result](Slot slot, auto& mesh) -> Part& {
+    const auto add = [&result, &recipe](Slot slot, auto& mesh) -> Part& {
         Part& part = result.parts.emplace_back();
         part.slot = slot;
         part.position = std::move(mesh.position);
         part.normal = std::move(mesh.normal);
+        Volume::apply(recipe, part.position, &part.normal);
         part.color = std::move(mesh.color);
         part.uv = std::move(mesh.uv);
         part.indices = std::move(mesh.indices);

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Vachellia caven",
+  "family": "wattle/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.394,
+    "pairs": 4,
+    "pinnae": 6,
+    "terminal": false,
+    "divided": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      150.24,
+      132.23,
+      40.09,
+      79.88
+    ],
+    "minRgba": [
+      58,
+      71,
+      24,
+      0
+    ],
+    "maxRgba": [
+      255,
+      211,
+      63,
+      255
+    ],
+    "alphaCoverageGe050": 0.31326,
+    "samples": {
+      "topLeft": [
+        69,
+        85,
+        43,
+        0
+      ],
+      "center": [
+        208,
+        158,
+        30,
+        0
+      ],
+      "midRight": [
+        207,
+        158,
+        30,
+        0
+      ],
+      "bottomMid": [
+        248,
+        189,
+        36,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c9a76d14328d6e0551ad0d24bc4c9b0a52ac8bd3b0e42e59cb301a1b7eee549e",
+  "leafNormalSha256": "3d30f92db69f53077d08a589bf370da51b17da8b4100d243f630574bb271c314",
+  "leafOrmSha256": "f38ecad360b61f865fbf3407ec19542b6597acd90c0b4bcf715a7d0006ee1b7c"
+}

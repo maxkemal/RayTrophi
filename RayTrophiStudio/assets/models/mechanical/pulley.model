@@ -1,0 +1,11 @@
+# title: Pulley
+# about: Wheel with a V groove for a belt
+# tags: belt, kasnak, wheel
+model pulley mm
+let d=80  #: Outer diameter | 2..5000
+let h=20  #: Width | d*0.05..d*2
+let g=h*0.55  #: Groove width | h*0.1..h*0.85
+let e=min(g*0.9,d*0.14)
+let bore=d*0.2  #: Bore diameter | d*0.02..d*0.6
+body = revolve bore/2,0 d/2,0 d/2,h/2-g/2 d/2-e,h/2-g*0.2 d/2-e,h/2+g*0.2 d/2,h/2+g/2 d/2,h bore/2,h
+mat * color=.6,.62,.65 rough=.35 metal=1

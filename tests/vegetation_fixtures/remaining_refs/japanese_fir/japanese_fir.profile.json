@@ -1,0 +1,100 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Fir",
+  "botanicalName": "Abies firma",
+  "slug": "japanese_fir",
+  "family": "needle/plate",
+  "shape": "needle",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 1,
+    "widths": [
+      0.952,
+      1,
+      0.736,
+      0.42,
+      0.082
+    ],
+    "arch": -0.109,
+    "forkStart": null,
+    "forkLift": 1.115,
+    "spire": true,
+    "tiers": 13,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.362,
+    "pairs": 16,
+    "rise": 0.298,
+    "tuft": 1,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.563,
+      "size": 0.032,
+      "width": 0.0012330000000000002,
+      "aspect": 0.977,
+      "forks": 9,
+      "scale": 2.5825688073394493
+    }
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#736861",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.391,
+    "barkScale": 0.982,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.292,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 27.64,
+    "radius": 0.637,
+    "bend": 0.09,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.197,
+    "spread": 0.224,
+    "lift": 0.419,
+    "twist": 0.182,
+    "branches": 48,
+    "forks": 7,
+    "density": 1.37,
+    "leafSize": 0.218,
+    "droop": 0.194,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "conifer:non_spruce_needle",
+    "crown:spire",
+    "crown:tiers=13"
+  ],
+  "firstBlocker": "conifer:non_spruce_needle",
+  "clusters": [
+    "conifer_non_spruce_needle",
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

@@ -1,0 +1,20 @@
+# title: Floor Lamp
+# about: Standing lamp with a fabric shade on a round base
+# tags: lambader, abajur, light, isik
+model floor_lamp m
+let h=1.6  #: Height | 0.05..30
+let shade=h*0.26  #: Shade diameter below | h*0.1..h*0.6
+let shade_h=h*0.17  #: Shade height | h*0.05..h*0.4
+let top=shade*0.7  #: Shade diameter above | shade*0.3..shade*1.2
+let base=h*0.18  #: Base diameter | h*0.08..h*0.4
+let t=h*0.013
+shade = cyl d=shade d2=top h=shade_h wall=min(shade,top)*0.02 open=both at=0,h-shade_h/2,0
+base = revolve 0,0 base/2,0 base/2,t ~base*0.3,t*1.7 t,t*3.5 0,t*3.5
+pole = cyl d=t h=h-shade_h*0.4-t at=0,(h-shade_h*0.4-t)/2+t*0.5,0
+bulb = sphere d=min(top,shade_h)*0.35 at=0,h-shade_h*0.5,0
+let y=h-shade_h*0.25
+let q=(shade+(top-shade)*0.75)/2
+arm = pipe 0,h-shade_h*0.45,0 q*0.99,y,0 d=t*0.35 ring=3
+mat shade color=.85,.78,.64 rough=.9
+mat bulb color=1,.96,.86 rough=.2
+mat * color=.72,.55,.28 rough=.3 metal=1

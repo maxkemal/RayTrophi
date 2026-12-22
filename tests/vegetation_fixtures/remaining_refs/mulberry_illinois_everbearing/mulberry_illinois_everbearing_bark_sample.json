@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mulberry 'Illinois Everbearing'",
+  "family": "raceme/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      90.76,
+      80.19,
+      68.64,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      223,
+      222,
+      183,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        98,
+        88,
+        78,
+        255
+      ],
+      "center": [
+        116,
+        101,
+        88,
+        255
+      ],
+      "midRight": [
+        59,
+        48,
+        39,
+        255
+      ],
+      "bottomMid": [
+        104,
+        92,
+        82,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.98,
+      128.03,
+      224.09,
+      255
+    ],
+    "minRgba": [
+      3,
+      3,
+      141,
+      255
+    ],
+    "maxRgba": [
+      253,
+      250,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        228,
+        137,
+        205,
+        255
+      ],
+      "center": [
+        89,
+        85,
+        241,
+        255
+      ],
+      "midRight": [
+        11,
+        153,
+        172,
+        255
+      ],
+      "bottomMid": [
+        150,
+        88,
+        247,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      216.43,
+      225.81,
+      0,
+      114.06
+    ],
+    "minRgba": [
+      51,
+      149,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.39932,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        188,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "85545c8f8572c14dd6984597bb7b7c8c00232549a43cd7d688f826b8c0cbb23e",
+  "barkNormalSha256": "82591eeecf2bcdfa5ce86f571f745696b54e3ef7aa303e0ab361b1deea5c5732",
+  "barkOrmSha256": "61a5520518811949d599caa896a39e53d55c7c06132cf18974562d4ac879afb1"
+}

@@ -43,10 +43,15 @@ vec3 waterSkyAmbient() {
     return waterSkyRadiance(vec3(0.0, 1.0, 0.0), 1.0);
 }
 
+// Share of the direct sun that reaches this fragment (scene and cloud shadow,
+// W2b). Set once at the top of main() from waterSunVisibility(); sky light
+// is never shadowed by it.
+float gWaterSunVisibility = 1.0;
+
 // Direct sun on the water: zero once the sun is below the horizon (the planet
 // shadows it; RayFusion surfaces get the same from N.L on upward faces).
 vec3 waterSunRadiance(vec3 sunDir) {
-    return max(pc.sunRadiance.rgb, vec3(0.0)) * smoothstep(-0.02, 0.02, sunDir.y);
+    return max(pc.sunRadiance.rgb, vec3(0.0)) * smoothstep(-0.02, 0.02, sunDir.y) * gWaterSunVisibility;
 }
 
 // Light reaching an upward diffuse layer (foam, the water column), as

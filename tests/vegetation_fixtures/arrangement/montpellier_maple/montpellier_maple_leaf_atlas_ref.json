@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Montpellier Maple",
+  "family": "maple/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.556,
+    "lobes": 3,
+    "depth": 0.51,
+    "tooth": 0,
+    "palm": "rounded",
+    "petiole": 0.205
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      94.51,
+      117.2,
+      57.39,
+      80.09
+    ],
+    "minRgba": [
+      41,
+      59,
+      30,
+      0
+    ],
+    "maxRgba": [
+      227,
+      255,
+      121,
+      255
+    ],
+    "alphaCoverageGe050": 0.31409,
+    "samples": {
+      "topLeft": [
+        55,
+        77,
+        39,
+        0
+      ],
+      "center": [
+        85,
+        107,
+        53,
+        0
+      ],
+      "midRight": [
+        80,
+        102,
+        50,
+        0
+      ],
+      "bottomMid": [
+        148,
+        174,
+        83,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "cc7b040c0728192ccfd436f315f7ed03509bbd650d4474681ba729f0aeb39901",
+  "leafNormalSha256": "832e2afbc82a699827e780a6d9985cd842882a002e840b98980f60ed29d5859c",
+  "leafOrmSha256": "3e04f073c3d3c7816adbc934136eab1e74a7db5f4b813731bd4d88a80afe6541"
+}

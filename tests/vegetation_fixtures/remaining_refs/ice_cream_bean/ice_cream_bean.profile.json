@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ice Cream Bean",
+  "botanicalName": "Inga edulis",
+  "slug": "ice_cream_bean",
+  "family": "brush/lenticel",
+  "shape": "brush",
+  "barkType": "lenticel",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.811,
+    "widths": [
+      0.932,
+      1,
+      0.934,
+      0.712,
+      0.43
+    ],
+    "arch": 0.087,
+    "forkStart": null,
+    "forkLift": 0.712,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.341,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": false,
+    "slender": 0.376,
+    "compound": true,
+    "bloom": 0.412
+  },
+  "bark": {
+    "barkType": "lenticel",
+    "bark": "#9a958a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.766,
+    "barkScale": 0.92,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.2,
+    "lichen": 0.367,
+    "weathering": 0.26,
+    "roughness": 0.63
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 10.8,
+    "radius": 0.302,
+    "bend": 0.354,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.237,
+    "spread": 0.576,
+    "lift": 0.455,
+    "twist": 0.68,
+    "branches": 22,
+    "forks": 7,
+    "density": 1.232,
+    "leafSize": 0.324,
+    "droop": 0.287,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:brush",
+    "bark:lenticel"
+  ],
+  "firstBlocker": "shape:brush",
+  "clusters": [
+    "leaf_shape:brush",
+    "bark_type:lenticel"
+  ],
+  "ready": false
+}

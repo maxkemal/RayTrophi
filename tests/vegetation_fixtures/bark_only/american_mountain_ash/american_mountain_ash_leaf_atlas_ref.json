@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "American Mountain Ash",
+  "family": "compound/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.335,
+    "pairs": 6,
+    "pinnae": 0,
+    "terminal": true,
+    "tooth": 0.118,
+    "slender": 0.308
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      86.25,
+      114.79,
+      50.6,
+      67.03
+    ],
+    "minRgba": [
+      45,
+      70,
+      30,
+      0
+    ],
+    "maxRgba": [
+      170,
+      203,
+      92,
+      255
+    ],
+    "alphaCoverageGe050": 0.26287,
+    "samples": {
+      "topLeft": [
+        58,
+        87,
+        38,
+        0
+      ],
+      "center": [
+        76,
+        104,
+        46,
+        0
+      ],
+      "midRight": [
+        75,
+        103,
+        45,
+        0
+      ],
+      "bottomMid": [
+        122,
+        150,
+        67,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "eaaad8bf4f031b3df6070acff5363d7108297a2659b7a8c5a3d4b1236940083a",
+  "leafNormalSha256": "e3d7512d3298654cf5662c2c0028c3d9ae0b44ad85610147274ccc8ba1ba24fa",
+  "leafOrmSha256": "e9df1c356c913898927df51f3a58c28fcc5cefd2915cd6e86a23d4aebbc0994b"
+}

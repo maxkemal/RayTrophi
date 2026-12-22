@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "European Beech",
+  "family": "oval/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": "smooth",
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      139.91,
+      141.31,
+      139.92,
+      255
+    ],
+    "minRgba": [
+      28,
+      26,
+      23,
+      255
+    ],
+    "maxRgba": [
+      236,
+      233,
+      226,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        156,
+        163,
+        166,
+        255
+      ],
+      "center": [
+        140,
+        140,
+        138,
+        255
+      ],
+      "midRight": [
+        110,
+        108,
+        104,
+        255
+      ],
+      "bottomMid": [
+        146,
+        149,
+        150,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      254.81,
+      255
+    ],
+    "minRgba": [
+      34,
+      36,
+      201,
+      255
+    ],
+    "maxRgba": [
+      221,
+      215,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        135,
+        135,
+        255,
+        255
+      ],
+      "center": [
+        124,
+        130,
+        255,
+        255
+      ],
+      "midRight": [
+        127,
+        121,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        128,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      247.5,
+      168.56,
+      0,
+      127.27
+    ],
+    "minRgba": [
+      125,
+      115,
+      0,
+      38
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      206
+    ],
+    "alphaCoverageGe050": 0.47257,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        134
+      ],
+      "center": [
+        251,
+        178,
+        0,
+        131
+      ],
+      "midRight": [
+        242,
+        164,
+        0,
+        117
+      ],
+      "bottomMid": [
+        250,
+        171,
+        0,
+        136
+      ]
+    }
+  },
+  "barkAlbedoSha256": "a41742c84cf201bfef3d4e18abbdb692cda3d4bdc0c9aa1912df7649d7f4a0d3",
+  "barkNormalSha256": "d6994914f4987ccdcf4300a5811e6d88bf6ec565e0651ba6dc0918abdcf72197",
+  "barkOrmSha256": "49ab6e5ed1f6824ebecaf6d08c8aec1c6905ff5c7253f6327630e88c0624adbf"
+}

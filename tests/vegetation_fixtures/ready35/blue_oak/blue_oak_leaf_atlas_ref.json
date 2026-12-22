@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Blue Oak",
+  "family": "oak/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.307,
+    "lobes": 4,
+    "depth": 0.23,
+    "pointed": false,
+    "ribs": 4
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      118.54,
+      137.55,
+      117.91,
+      128.26
+    ],
+    "minRgba": [
+      68,
+      84,
+      67,
+      0
+    ],
+    "maxRgba": [
+      228,
+      252,
+      220,
+      255
+    ],
+    "alphaCoverageGe050": 0.50298,
+    "samples": {
+      "topLeft": [
+        84,
+        103,
+        87,
+        0
+      ],
+      "center": [
+        105,
+        124,
+        106,
+        0
+      ],
+      "midRight": [
+        150,
+        172,
+        148,
+        0
+      ],
+      "bottomMid": [
+        162,
+        182,
+        158,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "6e95157210c2e826d4d7a9392c9f02db8c68979c89b72de8c1be6a02a7ca7f23",
+  "leafNormalSha256": "2e6aa0c794fd74a32549523fb8b747bd36f17c6af621f2d2ab9d2ff0058df5fa",
+  "leafOrmSha256": "6c969b19876f4e77b4acb56ce60545c7176d1a62e8279022e529fb35fb29fe6d"
+}

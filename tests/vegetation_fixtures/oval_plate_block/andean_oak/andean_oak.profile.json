@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Andean Oak",
+  "botanicalName": "Quercus humboldtii",
+  "slug": "andean_oak",
+  "family": "oval/block",
+  "shape": "oval",
+  "barkType": "block",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.81,
+    "widths": [
+      0.89,
+      1,
+      0.95,
+      0.82,
+      0.21
+    ],
+    "arch": 0.069,
+    "forkStart": null,
+    "forkLift": 1.08,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.243,
+    "form": "lance",
+    "ribs": 10,
+    "teeth": 0,
+    "bend": 0.04
+  },
+  "bark": {
+    "barkType": "block",
+    "bark": "#78685f",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.41,
+    "barkScale": 1.16,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.31,
+    "lichen": 0.24,
+    "weathering": 0.52,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 18.6,
+    "radius": 0.566,
+    "bend": 0.42,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.115,
+    "spread": 0.518,
+    "lift": 0.59,
+    "twist": 0.72,
+    "branches": 31,
+    "forks": 9,
+    "density": 1.53,
+    "leafSize": 0.216,
+    "droop": 0.275,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:block",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "bark:block",
+  "clusters": [
+    "bark_type:block",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

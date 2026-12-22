@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Candlebark",
+  "family": "lance/ribbon",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.117,
+    "form": "lance",
+    "ribs": 18,
+    "teeth": 0,
+    "bend": 0.27,
+    "adultLength": 0.13,
+    "blade": "Candlebark",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      120.19,
+      139.98,
+      123.91,
+      101
+    ],
+    "minRgba": [
+      50,
+      62,
+      55,
+      0
+    ],
+    "maxRgba": [
+      233,
+      255,
+      227,
+      255
+    ],
+    "alphaCoverageGe050": 0.39607,
+    "samples": {
+      "topLeft": [
+        87,
+        107,
+        95,
+        0
+      ],
+      "center": [
+        108,
+        128,
+        113,
+        0
+      ],
+      "midRight": [
+        144,
+        166,
+        147,
+        0
+      ],
+      "bottomMid": [
+        163,
+        183,
+        162,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ac7b9ace3b941f749bf2f77210b6fc89832814b6e50732160fab8ea95e9d7e6b",
+  "leafNormalSha256": "c27ab342ce011d7949140889794c8bfe5789673a756eb7bb4d1eab89c1c20d59",
+  "leafOrmSha256": "e6226b85b67539459209407ef158db16e4b227f872e9018b1bfdff5e0407a431"
+}

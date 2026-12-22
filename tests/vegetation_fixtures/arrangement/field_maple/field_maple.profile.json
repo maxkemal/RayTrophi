@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Field Maple",
+  "botanicalName": "Acer campestre",
+  "slug": "field_maple",
+  "family": "maple/plate",
+  "shape": "maple",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.69,
+    "widths": [
+      0.83,
+      1,
+      0.92,
+      0.78,
+      0.42
+    ],
+    "arch": 0.128,
+    "forkStart": null,
+    "forkLift": 0.79,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.506,
+    "lobes": 5,
+    "depth": 0.51,
+    "tooth": 0,
+    "palm": "rounded",
+    "petiole": 0.19
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#766554",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.34,
+    "barkScale": 0.72,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.36,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 11,
+    "radius": 0.326,
+    "bend": 0.391,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.18,
+    "spread": 0.536,
+    "lift": 0.67,
+    "twist": 0.57,
+    "branches": 18,
+    "forks": 9,
+    "density": 1.44,
+    "leafSize": 0.155,
+    "droop": 0.22,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:maple",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:maple",
+  "clusters": [
+    "leaf_shape:maple",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

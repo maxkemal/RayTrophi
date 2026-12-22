@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Pagoda Tree",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.336,
+    "pairs": 6,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.309,
+    "stagger": 0.064
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      155.61,
+      166.95,
+      126.99,
+      87.5
+    ],
+    "minRgba": [
+      36,
+      63,
+      31,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.34314,
+    "samples": {
+      "topLeft": [
+        50,
+        81,
+        40,
+        0
+      ],
+      "center": [
+        215,
+        207,
+        187,
+        0
+      ],
+      "midRight": [
+        220,
+        212,
+        192,
+        0
+      ],
+      "bottomMid": [
+        255,
+        246,
+        223,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "06ea6f89d306492117da6d9f1f9ab735af2d6dff19ec6ee826d507e32e5e4204",
+  "leafNormalSha256": "3d2ab23d22980f127738d631b3b439e73addbb3a19a5987c6c52674e2564bd09",
+  "leafOrmSha256": "ffe3d2bfaf57c1bd2ffea50215c01bd5157b820fb1aba0be9fa410c1e88dad1f"
+}

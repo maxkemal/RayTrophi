@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Genip Tree",
+  "family": "citrus/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.244,
+    "form": "obovate",
+    "ribs": 11,
+    "teeth": 0,
+    "bend": 0.086
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      65.75,
+      73.56,
+      41.99,
+      144.63
+    ],
+    "minRgba": [
+      27,
+      33,
+      21,
+      0
+    ],
+    "maxRgba": [
+      174,
+      140,
+      89,
+      255
+    ],
+    "alphaCoverageGe050": 0.56719,
+    "samples": {
+      "topLeft": [
+        32,
+        63,
+        32,
+        0
+      ],
+      "center": [
+        51,
+        41,
+        26,
+        0
+      ],
+      "midRight": [
+        51,
+        41,
+        26,
+        0
+      ],
+      "bottomMid": [
+        61,
+        49,
+        31,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "6f348dc1cbbfe79b810e964a55417d6e0db7baf13af38f0ab602f37c5f3e8df6",
+  "leafNormalSha256": "17675857f388c33d558b04bb56f26ff95c8ee40ace1c508c05acc9a1ff9da6b9",
+  "leafOrmSha256": "4fe888dfc211a4830852561bed4ef68b86119cf3d791676b370cf1feb057437c"
+}

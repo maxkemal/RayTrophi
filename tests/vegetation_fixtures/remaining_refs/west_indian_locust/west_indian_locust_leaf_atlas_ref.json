@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "West Indian Locust",
+  "family": "compound/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.425,
+    "pairs": 1,
+    "pinnae": 0,
+    "terminal": false,
+    "bifoliate": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      75.07,
+      109.43,
+      50.99,
+      97.79
+    ],
+    "minRgba": [
+      34,
+      61,
+      30,
+      0
+    ],
+    "maxRgba": [
+      137,
+      180,
+      81,
+      255
+    ],
+    "alphaCoverageGe050": 0.3835,
+    "samples": {
+      "topLeft": [
+        45,
+        76,
+        37,
+        0
+      ],
+      "center": [
+        65,
+        98,
+        46,
+        0
+      ],
+      "midRight": [
+        65,
+        98,
+        46,
+        0
+      ],
+      "bottomMid": [
+        115,
+        153,
+        69,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "1824e5c0d1a77732670b608fef24fc1cbbe1f2e55c457a03f67e4a5ebed3cf0e",
+  "leafNormalSha256": "ce5a485b14085261e4744e5997854f4ba02463c2fbd2972e3ae1ec322765374e",
+  "leafOrmSha256": "e8cd1209504b7de6562f75f616b74609440d8b8c48931128155222eaefd92451"
+}

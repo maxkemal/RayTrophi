@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Black Mangrove",
+  "botanicalName": "Avicennia germinans",
+  "slug": "black_mangrove",
+  "family": "lance/furrowed",
+  "shape": "lance",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.687,
+    "widths": [
+      0.949,
+      1,
+      0.865,
+      0.579,
+      0.262
+    ],
+    "arch": 0.102,
+    "forkStart": null,
+    "forkLift": 0.661,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.169,
+    "form": "lance",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0.111
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#594c41",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.476,
+    "barkScale": 0.853,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.134,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 4.86,
+    "radius": 0.187,
+    "bend": 0.648,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.123,
+    "spread": 0.671,
+    "lift": 0.458,
+    "twist": 0.821,
+    "branches": 21,
+    "forks": 6,
+    "density": 1.16,
+    "leafSize": 0.211,
+    "droop": 0.104,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "arrangement:opposite",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "arrangement:opposite",
+  "clusters": [
+    "arrangement:opposite",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

@@ -16,6 +16,7 @@
 #include "Game/InputRecorder.h"
 #include "RigidBodySystem.h"
 #include "TerrainManager.h"
+#include "Water/WaterDynamicWaves.h"
 #include "InstanceManager.h"
 #include <unordered_map>
 #include "Transform.h"
@@ -2318,6 +2319,13 @@ CharacterControllerChanges PlayerCharacterController::tick(float dt, Camera& cam
     view_model_anim_.tick(dt, horizontal_velocity_.length(), character_on_ground_, aiming_);
     const bool held_moved = updateViewModel(camera);
     const bool flash_changed = updateViewModelFlash();
+    // W4b: wading, swimming or jumping in leaves a wake in the dynamic wave
+    // field (the capsule from the feet up; no-op without water bodies).
+    Water::reportWakeBody(Water::waterWakeId(Water::WaterWakeKind::Player,
+                                             static_cast<uint64_t>(reinterpret_cast<uintptr_t>(this))),
+                          feet_.x, feet_.z, feet_.y, feet_.y + currentCapsuleHeight(),
+                          config_.capsule_radius, character_velocity_.x, character_velocity_.y,
+                          character_velocity_.z);
     return {moved || held_moved || flash_changed, camera_changed, hint_changed};
 }
 

@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Cherry",
+  "botanicalName": "Prunus jamasakura",
+  "slug": "japanese_cherry",
+  "family": "bloom/satin",
+  "shape": "bloom",
+  "barkType": "satin",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.714,
+    "widths": [
+      0.66,
+      0.953,
+      1,
+      0.816,
+      0.313
+    ],
+    "arch": 0.143,
+    "forkStart": null,
+    "forkLift": 0.931,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.27,
+    "form": "pointed",
+    "ribs": 9,
+    "teeth": 18,
+    "bend": 0,
+    "bloom": 0.765
+  },
+  "bark": {
+    "barkType": "satin",
+    "bark": "#724b3c",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.68,
+    "barkScale": 1.145,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.19,
+    "lichen": 0.205,
+    "weathering": 0.19,
+    "roughness": 0.42
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 12.85,
+    "radius": 0.369,
+    "bend": 0.425,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.28,
+    "spread": 0.532,
+    "lift": 0.79,
+    "twist": 0.682,
+    "branches": 14,
+    "forks": 7,
+    "density": 1.176,
+    "leafSize": 0.217,
+    "droop": 0.244,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom",
+    "bark:satin"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom",
+    "bark_type:satin"
+  ],
+  "ready": false
+}

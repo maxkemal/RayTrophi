@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bald Cypress",
+  "family": "needle/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.31,
+    "pairs": 14,
+    "rise": 0.14,
+    "tuft": 1,
+    "branchlet": {
+      "layout": "alternate",
+      "length": 0.51,
+      "size": 0.017,
+      "width": 0.00094,
+      "aspect": 0.98,
+      "forks": 13,
+      "scale": 2.3181818181818183
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      161.91,
+      71.98,
+      26.16,
+      67.33
+    ],
+    "minRgba": [
+      81,
+      40,
+      15,
+      0
+    ],
+    "maxRgba": [
+      255,
+      172,
+      52,
+      255
+    ],
+    "alphaCoverageGe050": 0.26403,
+    "samples": {
+      "topLeft": [
+        159,
+        65,
+        24,
+        0
+      ],
+      "center": [
+        159,
+        65,
+        24,
+        0
+      ],
+      "midRight": [
+        159,
+        65,
+        24,
+        0
+      ],
+      "bottomMid": [
+        159,
+        65,
+        24,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7a9d93f86b8bae4bc4356cb87a5f3d6f45b8a7512b532ccf6d0497cd40f25e49",
+  "leafNormalSha256": "255a3fcccf2a9c4ba6fd9dbf9e44b9fc7f07e3286e4bccd4e27a157c47472d0d",
+  "leafOrmSha256": "08ddc315a6f28a8d2939cec6579eb4e7d356197c5f42bc6c604a87361ac0b281"
+}

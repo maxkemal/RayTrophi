@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pacara Earpod Tree",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.438,
+    "pairs": 7,
+    "pinnae": 8,
+    "terminal": false,
+    "divided": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      73.54,
+      105.25,
+      46.12,
+      77.05
+    ],
+    "minRgba": [
+      32,
+      58,
+      27,
+      0
+    ],
+    "maxRgba": [
+      152,
+      190,
+      80,
+      255
+    ],
+    "alphaCoverageGe050": 0.30217,
+    "samples": {
+      "topLeft": [
+        43,
+        73,
+        34,
+        0
+      ],
+      "center": [
+        63,
+        94,
+        41,
+        0
+      ],
+      "midRight": [
+        62,
+        92,
+        41,
+        0
+      ],
+      "bottomMid": [
+        112,
+        145,
+        62,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2911eb3a1275163671779cd5eecb951b03d1c677bdd70c306d31d5b25fc2c437",
+  "leafNormalSha256": "057082fdf20008ba1748e10b33ce3c44b27f0f31ae6458305fdfb427787d9d40",
+  "leafOrmSha256": "114afa147010c569f5f3ae3084bba9296d4e38c58b19765a104b5e81ffc0ea17"
+}

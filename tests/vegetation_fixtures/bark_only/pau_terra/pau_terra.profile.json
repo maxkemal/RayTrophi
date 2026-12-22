@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pau-terra",
+  "botanicalName": "Qualea grandiflora",
+  "slug": "pau_terra",
+  "family": "oval/cork",
+  "shape": "oval",
+  "barkType": "cork",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.68,
+    "widths": [
+      0.88,
+      0.97,
+      0.9,
+      0.57,
+      0.34
+    ],
+    "arch": 0.07,
+    "forkStart": null,
+    "forkLift": 0.63,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.28,
+    "form": "oblong",
+    "ribs": 15,
+    "teeth": 0,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "cork",
+    "bark": "#635045",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.84,
+    "barkScale": 1.22,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.45,
+    "lichen": 0.26,
+    "weathering": 0.58,
+    "roughness": 0.97
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9.2,
+    "radius": 0.384,
+    "bend": 0.52,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.24,
+    "spread": 0.437,
+    "lift": 0.68,
+    "twist": 0.66,
+    "branches": 13,
+    "forks": 7,
+    "density": 1.16,
+    "leafSize": 0.256,
+    "droop": 0.25,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:cork"
+  ],
+  "firstBlocker": "bark:cork",
+  "clusters": [
+    "bark_type:cork"
+  ],
+  "ready": false
+}

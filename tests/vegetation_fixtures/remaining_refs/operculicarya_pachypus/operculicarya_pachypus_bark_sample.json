@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Operculicarya pachypus",
+  "family": "compound/cork",
+  "seed": 1,
+  "barkType": "cork",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      127.48,
+      126.84,
+      119.93,
+      255
+    ],
+    "minRgba": [
+      8,
+      7,
+      5,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        145,
+        145,
+        139,
+        255
+      ],
+      "center": [
+        175,
+        178,
+        171,
+        255
+      ],
+      "midRight": [
+        143,
+        143,
+        136,
+        255
+      ],
+      "bottomMid": [
+        137,
+        136,
+        128,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.73,
+      128.17,
+      213.94,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      141,
+      255
+    ],
+    "maxRgba": [
+      254,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        232,
+        124,
+        201,
+        255
+      ],
+      "center": [
+        89,
+        70,
+        234,
+        255
+      ],
+      "midRight": [
+        127,
+        75,
+        243,
+        255
+      ],
+      "bottomMid": [
+        30,
+        108,
+        206,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      204.89,
+      245,
+      0,
+      105.34
+    ],
+    "minRgba": [
+      50,
+      179,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      246
+    ],
+    "alphaCoverageGe050": 0.32203,
+    "samples": {
+      "topLeft": [
+        236,
+        246,
+        0,
+        109
+      ],
+      "center": [
+        254,
+        255,
+        0,
+        158
+      ],
+      "midRight": [
+        251,
+        247,
+        0,
+        137
+      ],
+      "bottomMid": [
+        224,
+        248,
+        0,
+        132
+      ]
+    }
+  },
+  "barkAlbedoSha256": "206c83d7d7e54c15378f68ca028ff4f55947cbf2b2b818dc68bc05ce9ceb63ea",
+  "barkNormalSha256": "c0df24da31343ac50649546a6c8896c278ac8e4820a76d116d20834d3716df8c",
+  "barkOrmSha256": "e6a2dfe70b3bdc2d642fae9e705719ae2f448e5a3259c5b614a0c0269653edae"
+}

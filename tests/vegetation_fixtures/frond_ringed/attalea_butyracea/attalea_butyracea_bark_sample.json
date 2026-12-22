@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Attalea butyracea",
+  "family": "frond/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      107.62,
+      92.78,
+      77.64,
+      255
+    ],
+    "minRgba": [
+      19,
+      15,
+      12,
+      255
+    ],
+    "maxRgba": [
+      255,
+      219,
+      188,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        137,
+        124,
+        109,
+        255
+      ],
+      "center": [
+        121,
+        103,
+        86,
+        255
+      ],
+      "midRight": [
+        98,
+        83,
+        69,
+        255
+      ],
+      "bottomMid": [
+        109,
+        96,
+        82,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      122.64,
+      246.93,
+      255
+    ],
+    "minRgba": [
+      18,
+      18,
+      160,
+      255
+    ],
+    "maxRgba": [
+      231,
+      248,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        134,
+        239,
+        189,
+        255
+      ],
+      "center": [
+        130,
+        88,
+        248,
+        255
+      ],
+      "midRight": [
+        122,
+        117,
+        254,
+        255
+      ],
+      "bottomMid": [
+        131,
+        237,
+        193,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      234.68,
+      188.78,
+      0,
+      123.61
+    ],
+    "minRgba": [
+      74,
+      124,
+      0,
+      31
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      213
+    ],
+    "alphaCoverageGe050": 0.53472,
+    "samples": {
+      "topLeft": [
+        252,
+        195,
+        0,
+        151
+      ],
+      "center": [
+        254,
+        198,
+        0,
+        137
+      ],
+      "midRight": [
+        251,
+        186,
+        0,
+        125
+      ],
+      "bottomMid": [
+        250,
+        189,
+        0,
+        140
+      ]
+    }
+  },
+  "barkAlbedoSha256": "e7df27cec1a1796bc520d2a1970c411541d5fe14206c0223ee78d0ab0b0710c7",
+  "barkNormalSha256": "3a900098dd054c75b9fe895b7f0cf24ccec1c48dbd239989d6d6dabfdd14fdd9",
+  "barkOrmSha256": "affb8907e196142b87f8ce5abdad7d26dda85b5d3b5f090d985016bd4f0d7422"
+}

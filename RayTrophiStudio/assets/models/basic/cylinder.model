@@ -1,0 +1,8 @@
+# title: Cylinder
+# about: Round bar with optional edge rounding
+# tags: rod, disc, drum, silindir, disk
+model cylinder m
+let d=1  #: Diameter | 0.001..1000
+let h=1  #: Height | 0.001..1000
+let round=0  #: Edge rounding | 0..min(d,h)/2
+body = cyl d=d h=h round=round move=0,h/2,0

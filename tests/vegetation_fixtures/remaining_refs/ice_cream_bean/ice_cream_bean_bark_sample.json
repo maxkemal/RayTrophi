@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ice Cream Bean",
+  "family": "brush/lenticel",
+  "seed": 1,
+  "barkType": "lenticel",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      135.1,
+      134.31,
+      125.13,
+      255
+    ],
+    "minRgba": [
+      38,
+      36,
+      20,
+      255
+    ],
+    "maxRgba": [
+      229,
+      229,
+      202,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        149,
+        152,
+        148,
+        255
+      ],
+      "center": [
+        139,
+        136,
+        128,
+        255
+      ],
+      "midRight": [
+        121,
+        117,
+        109,
+        255
+      ],
+      "bottomMid": [
+        134,
+        133,
+        126,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      127.98,
+      249.37,
+      255
+    ],
+    "minRgba": [
+      11,
+      17,
+      171,
+      255
+    ],
+    "maxRgba": [
+      242,
+      243,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        145,
+        144,
+        253,
+        255
+      ],
+      "center": [
+        119,
+        128,
+        255,
+        255
+      ],
+      "midRight": [
+        123,
+        128,
+        255,
+        255
+      ],
+      "bottomMid": [
+        138,
+        190,
+        239,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      242.53,
+      161.47,
+      0,
+      133.69
+    ],
+    "minRgba": [
+      91,
+      88,
+      0,
+      34
+    ],
+    "maxRgba": [
+      255,
+      219,
+      0,
+      217
+    ],
+    "alphaCoverageGe050": 0.79405,
+    "samples": {
+      "topLeft": [
+        252,
+        171,
+        0,
+        137
+      ],
+      "center": [
+        254,
+        173,
+        0,
+        134
+      ],
+      "midRight": [
+        250,
+        160,
+        0,
+        131
+      ],
+      "bottomMid": [
+        243,
+        165,
+        0,
+        141
+      ]
+    }
+  },
+  "barkAlbedoSha256": "9bd79b7f45aa6997d043c5c2d44361a7d314a1907af8ff7e7e16fdede7e73a92",
+  "barkNormalSha256": "c954f04f7071fa4c5775e62d1a08f3e00933e3e85e901a7dae9745b0646baecb",
+  "barkOrmSha256": "990fd011e60f27617a3aaa3fab50ede392c796d4ceb17efb450ec9233560ea55"
+}

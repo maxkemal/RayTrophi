@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Gray Birch",
+  "botanicalName": "Betula populifolia",
+  "isTree": true,
+  "slug": "gray_birch",
+  "nonAscii": [],
+  "family": "oval/paper",
+  "shape": "oval",
+  "barkType": "paper",
+  "growPath": "generic broadleaf (no species-specific branch in grow.js)",
+  "specialGrowth": {
+    "isSilverBirchPath": false,
+    "isMultiStemBirchPath": false,
+    "isMountainBirchPath": false,
+    "growCustom": false,
+    "spire": false,
+    "tiers": 0,
+    "habit": "natural",
+    "organ": "native",
+    "arrangement": "native",
+    "branchCards": "off"
+  },
+  "barkDispatch": {
+    "recipeBarkType": "paper",
+    "nativeBarkEntry": null,
+    "dispatchesSpeciesCase": false,
+    "hasGenericPaperCaseInUpstream": false,
+    "bandsEnabledInGrowJs": true,
+    "note": "No generic case 'paper' in bark-patterns.js; falls through default return at line 521"
+  },
+  "crownForm": {
+    "stem": 0.98,
+    "widths": [
+      0.6397181818181819,
+      0.8631190909090909,
+      1,
+      0.8164063636363637,
+      0.27427090909090907
+    ],
+    "arch": 0.049,
+    "forkStart": null,
+    "forkStartFallbackPerGrowJs": 0.17,
+    "forkLift": 1.05,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliage": {
+    "shape": "oval",
+    "margin": "native",
+    "resolution": 512,
+    "leafSize": 0.16,
+    "droop": 0.12,
+    "density": 1.46,
+    "profile": {
+      "width": 0.394,
+      "form": "triangle",
+      "ribs": 8,
+      "teeth": 23,
+      "bend": 0
+    }
+  },
+  "bark": {
+    "barkType": "paper",
+    "bark": "#cdc8b7",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.73,
+    "barkScale": 0.7661904761904762,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.17,
+    "lichen": 0.26,
+    "weathering": 0.26,
+    "roughness": 0.72
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 11,
+    "radius": 0.19,
+    "bend": 0.13,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.25,
+    "spread": 0.29,
+    "lift": 0.85,
+    "twist": 0.35710000000000003,
+    "branches": 17,
+    "forks": 7,
+    "density": 1.46,
+    "leafSize": 0.16,
+    "droop": 0.12,
+    "irregularity": 0.5
+  },
+  "deviations": [
+    "bark-patterns.js has NO generic case 'paper'; nativeBark['Gray Birch']=null != 'paper' -> falls through with NO structure relief/stain!",
+    "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)"
+  ]
+}

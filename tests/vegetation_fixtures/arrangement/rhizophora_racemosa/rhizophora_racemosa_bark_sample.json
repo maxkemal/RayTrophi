@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Rhizophora racemosa",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      101.16,
+      75.77,
+      63.47,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      255,
+      199,
+      166,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        112,
+        86,
+        74,
+        255
+      ],
+      "center": [
+        133,
+        99,
+        84,
+        255
+      ],
+      "midRight": [
+        67,
+        47,
+        37,
+        255
+      ],
+      "bottomMid": [
+        119,
+        90,
+        78,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.83,
+      128.03,
+      227.88,
+      255
+    ],
+    "minRgba": [
+      3,
+      4,
+      144,
+      255
+    ],
+    "maxRgba": [
+      252,
+      249,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        224,
+        137,
+        211,
+        255
+      ],
+      "center": [
+        92,
+        89,
+        243,
+        255
+      ],
+      "midRight": [
+        13,
+        153,
+        176,
+        255
+      ],
+      "bottomMid": [
+        148,
+        92,
+        248,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      218.59,
+      226.86,
+      0,
+      113.06
+    ],
+    "minRgba": [
+      56,
+      157,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.38614,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        190,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "075d3ac04d4d9554139e6e1d5b00438d36fac9b89896805bcc0334b3515fdf1d",
+  "barkNormalSha256": "3e6d238158f8fa4e39e4cc13f6e7a8601b66213a598373a293aea0a26aed1085",
+  "barkOrmSha256": "f486d95c863745640f3d7367afe859f163b2434a4463bb3907cec68f5054534e"
+}

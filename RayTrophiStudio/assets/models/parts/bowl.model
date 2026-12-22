@@ -1,0 +1,14 @@
+# title: Bowl
+# about: Half round bowl standing on a foot ring
+# tags: dish, cup, kase, tas
+model bowl mm
+let d=160  #: Diameter | 5..5000
+let t=d*0.03  #: Wall thickness | d*0.005..d*0.12
+let foot=d*0.4  #: Foot diameter | d*0.3..d*0.6
+let k=t*1.5
+let r=d/2
+let i=r-t
+let s=r-sqrt(r*r-foot*foot/4)
+bowl = revolve 0,k ~r*sin(45),k+r-r*cos(45) r,k+r i,k+r ~i*sin(45),k+r-i*cos(45) 0,k+t
+ring = cyl d=foot id=foot-2*t h=k+s+t*0.3 move=0,(k+s+t*0.3)/2,0
+mat * color=.85,.83,.78 rough=.3

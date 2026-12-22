@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Lilly Pilly",
+  "family": "oval/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.283,
+    "form": "pointed",
+    "ribs": 11,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.092,
+    "blade": "Lilly Pilly"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      78.05,
+      85.52,
+      43.74,
+      131.18
+    ],
+    "minRgba": [
+      23,
+      56,
+      28,
+      0
+    ],
+    "maxRgba": [
+      255,
+      162,
+      87,
+      255
+    ],
+    "alphaCoverageGe050": 0.51444,
+    "samples": {
+      "topLeft": [
+        34,
+        68,
+        34,
+        0
+      ],
+      "center": [
+        65,
+        78,
+        40,
+        0
+      ],
+      "midRight": [
+        166,
+        127,
+        67,
+        0
+      ],
+      "bottomMid": [
+        135,
+        105,
+        55,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "4f233923dbc002683cd83e40596b1c399c1103e42f8dd5dde85bc23d3e96bcf8",
+  "leafNormalSha256": "1996e821aeb927b7d97da4bd3dbd049150e9ba9e4a9cac6574514b455b730559",
+  "leafOrmSha256": "a04939e13ed7ceb853b9a01ea37edd16e3303b0d500a5f61fb44229c19ab8d04"
+}

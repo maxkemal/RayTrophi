@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Peachleaf Willow",
+  "family": "lance/shaggy",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.132,
+    "form": "lance",
+    "ribs": 16,
+    "teeth": 24,
+    "bend": 0.067
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      109.91,
+      135.97,
+      65.34,
+      127.75
+    ],
+    "minRgba": [
+      59,
+      80,
+      39,
+      0
+    ],
+    "maxRgba": [
+      219,
+      252,
+      119,
+      255
+    ],
+    "alphaCoverageGe050": 0.50098,
+    "samples": {
+      "topLeft": [
+        76,
+        102,
+        50,
+        0
+      ],
+      "center": [
+        100,
+        125,
+        60,
+        0
+      ],
+      "midRight": [
+        128,
+        156,
+        75,
+        0
+      ],
+      "bottomMid": [
+        155,
+        182,
+        86,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "e61c108fac837ebbb578228adbfd9ed24b3c3b6cc45f0190cb7a141e4f1293da",
+  "leafNormalSha256": "4c64ce4522acdefcbde12a49c594dd7faeaaa890d7ab35cde9d13de9814482bc",
+  "leafOrmSha256": "b608496805a2898d0605e7d38c1ee1f78263b38d85f91ebb8ed8a63eec79f3e8"
+}

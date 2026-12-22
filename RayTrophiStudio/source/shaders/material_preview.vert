@@ -3,6 +3,7 @@
 #define RT_FOLIAGE_WIND_VERTEX 1
 #include "foliage_wind.glsl"
 #include "plant_card.glsl"
+#include "plant_vertex_tint.glsl"
 
 // Per-vertex attributes
 layout(location = 0) in vec3 inPosition;
@@ -41,6 +42,7 @@ layout(location = 8) flat out vec3 vWorldToObject2;
 layout(location = 9) flat out float vObjectRandom;
 layout(location = 10) out vec4 vPreviousClip;
 layout(location = 11) out vec4 vCurrentClip;
+layout(location = 12) out vec3 vPlantTint;
 
 layout(std140, set = 0, binding = 28) uniform RayFusionFrameUniform {
     mat4 view;
@@ -155,6 +157,8 @@ void main() {
     }
     vWorldNormal = worldNormal;
     vMaterialID = inMaterialID | blendBits;
+    vPlantTint = plantVertexTint(inMaterialID);
+    if (hasPlantTint(inMaterialID)) vMaterialID &= 0xffffu;
     // Flip V: Blender/OpenGL UV origin is bottom-left, Vulkan sampler origin is top-left
     vTexCoord = card ? cardUV : vec2(inTexCoord.x, 1.0 - inTexCoord.y);
     vWorldPos    = worldPos.xyz;

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Swamp Gum",
+  "botanicalName": "Eucalyptus ovata",
+  "slug": "swamp_gum",
+  "family": "lance/box",
+  "shape": "lance",
+  "barkType": "box",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.75,
+    "widths": [
+      1.112,
+      1.0243200000000001,
+      0.85,
+      0.60416,
+      0.23976000000000003
+    ],
+    "arch": 0.1,
+    "forkStart": null,
+    "forkLift": 0.93,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.193,
+    "form": "lance",
+    "ribs": 13,
+    "teeth": 0,
+    "bend": 0.15,
+    "adultLength": 0.12,
+    "blade": "Swamp Gum",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.23
+  },
+  "bark": {
+    "barkType": "box",
+    "bark": "#796953",
+    "youngBark": "#e6dac4",
+    "barkTransition": 0.27,
+    "ridges": 1.31,
+    "barkScale": 1.159047619047619,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.26,
+    "weathering": 0.5,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 16,
+    "radius": 0.52,
+    "bend": 0.53,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.24,
+    "spread": 0.53,
+    "lift": 0.48,
+    "twist": 0.6251,
+    "branches": 19,
+    "forks": 9,
+    "density": 1.23,
+    "leafSize": 0.23,
+    "droop": 0.25,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:box"
+  ],
+  "firstBlocker": "bark:box",
+  "clusters": [
+    "bark_type:box"
+  ],
+  "ready": false
+}

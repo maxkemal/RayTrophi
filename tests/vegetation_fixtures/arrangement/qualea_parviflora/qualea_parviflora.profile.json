@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Qualea parviflora",
+  "botanicalName": "Qualea parviflora",
+  "slug": "qualea_parviflora",
+  "family": "bloom/furrowed",
+  "shape": "bloom",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.861,
+    "widths": [
+      0.761,
+      0.963,
+      1,
+      0.814,
+      0.403
+    ],
+    "arch": 0.02,
+    "forkStart": null,
+    "forkLift": 0.862,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.231,
+    "form": "oblong",
+    "ribs": 11,
+    "teeth": 0,
+    "bend": 0.047,
+    "bloom": 0.197
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#715445",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.42,
+    "barkScale": 0.96,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.146,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7.43,
+    "radius": 0.226,
+    "bend": 0.385,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.247,
+    "spread": 0.412,
+    "lift": 0.596,
+    "twist": 0.687,
+    "branches": 16,
+    "forks": 6,
+    "density": 0.943,
+    "leafSize": 0.194,
+    "droop": 0.159,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

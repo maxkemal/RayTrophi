@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bigleaf Maple",
+  "family": "maple/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.605,
+    "lobes": 5,
+    "depth": 0.65,
+    "tooth": 0.007,
+    "palm": "sugar",
+    "petiole": 0.207
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      99.12,
+      127.05,
+      61.14,
+      73.18
+    ],
+    "minRgba": [
+      45,
+      69,
+      34,
+      0
+    ],
+    "maxRgba": [
+      225,
+      255,
+      121,
+      255
+    ],
+    "alphaCoverageGe050": 0.287,
+    "samples": {
+      "topLeft": [
+        60,
+        88,
+        43,
+        0
+      ],
+      "center": [
+        86,
+        114,
+        55,
+        0
+      ],
+      "midRight": [
+        85,
+        112,
+        54,
+        0
+      ],
+      "bottomMid": [
+        149,
+        177,
+        84,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "00b4bd4a2c211aa01d33986ed3b11b420853fc9e5ce3e886d98b14989d673667",
+  "leafNormalSha256": "088c3ed681c3e90574cd1dfd97fe17c4d044c743586501561715bd9d42d5b294",
+  "leafOrmSha256": "125e4dfc626a3ce69d144ea66d073cc84ff22d5dbe7d8eaa6b17f58e43feb657"
+}

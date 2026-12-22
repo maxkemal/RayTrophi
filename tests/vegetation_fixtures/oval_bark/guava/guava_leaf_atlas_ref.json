@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Guava",
+  "family": "oval/mottled",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.241,
+    "form": "ellipse",
+    "ribs": 13,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      94.42,
+      128.9,
+      61.74,
+      147.86
+    ],
+    "minRgba": [
+      53,
+      84,
+      38,
+      0
+    ],
+    "maxRgba": [
+      173,
+      210,
+      105,
+      255
+    ],
+    "alphaCoverageGe050": 0.57986,
+    "samples": {
+      "topLeft": [
+        67,
+        102,
+        47,
+        0
+      ],
+      "center": [
+        86,
+        120,
+        57,
+        0
+      ],
+      "midRight": [
+        108,
+        143,
+        69,
+        0
+      ],
+      "bottomMid": [
+        133,
+        166,
+        82,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2e71abbefbb1a5e8a0d1298547aec497038fdcf3c8a0eaac174c58b98d9f9569",
+  "leafNormalSha256": "de575d8d72b67d2943006aeb553efa27d8da1d9c9513c3147039399fb266f90e",
+  "leafOrmSha256": "73bcf6402c14577996ba709627eda9b9f6e1cbe52cb98c361c5aaa7e5d02b197"
+}

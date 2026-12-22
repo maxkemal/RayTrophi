@@ -1,11 +1,15 @@
 #include "Api/RtApiWater.h"
 
 #include "Water/WaterCascadeManager.h"
+#include "Water/WaterDynamicWaves.h"
 #include "Water/WaterInteractionQueue.h"
 #include "Water/WaterQuery.h"
 #include "Water/WaterRtSurface.h"
+#include "Water/WaterRiverFlowBake.h"
+#include "Water/WaterFalls.h"
 #include "Water/WaterShoreBake.h"
 #include "Water/WaterShoreField.h"
+#include "Water/WaterShoreline.h"
 #include "RtApiInternal.h"
 #include "scene_data.h"
 #include "Water/WaterVulkanRenderer.h"
@@ -185,7 +189,20 @@ Result waterStatus(json& out) {
         {"sun_dir", {sky.sunDir.x, sky.sunDir.y, sky.sunDir.z}},
         {"sun_radiance", {sky.sunRadiance.x, sky.sunRadiance.y, sky.sunRadiance.z}},
         {"env_intensity", sky.envIntensity},
-        {"fallback_sky", {sky.fallbackSky.x, sky.fallbackSky.y, sky.fallbackSky.z}}
+        {"fallback_sky", {sky.fallbackSky.x, sky.fallbackSky.y, sky.fallbackSky.z}},
+        // W2b: the scene shadow that sun carries on the water.
+        {"sun_shadow", sky.sunShadowSource ? sky.sunShadowSource : "none"},
+        {"sun_cascades", sky.sunCascadeCount},
+        {"cloud_shadow", sky.cloudShadowMap != VK_NULL_HANDLE}
+    };
+    // W2b: what the last raster frame with water handed to TAA / FSR.
+    const Water::WaterRasterFrameInfo frame = Water::lastRasterWaterFrame();
+    out["raster_frame"] = {
+        {"drawn", frame.drawn},
+        {"temporal", frame.temporal},
+        {"motion_vectors", frame.previousFrame},
+        {"scene_motion_cleared", frame.motionCleared},
+        {"depth_merged", frame.depthMerged}
     };
     return Result::success();
 }
@@ -534,25 +551,149 @@ Result waterCascadeInfo(const Vec3& cameraPos, json& out) {
     return Result::success();
 }
 
-Result waterWakeImpulse(const Vec3& worldPos,
-                        float radiusMeters,
-                        float strength,
-                        json& out) {
-    if (radiusMeters <= 0.0f || std::abs(strength) <= 1e-6f) {
-        return failWith(
-            Water::WaterError::fail("invalid_parameter", "radius_meters",
-                                    "radius_meters must be > 0 and strength non-zero"),
-            out);
-    }
-    Water::WaterWakeImpulse w;
-    w.worldPos = worldPos;
-    w.radiusMeters = radiusMeters;
-    w.strength = strength;
-    Water::WaterInteractionQueue::global().pushWakeImpulse(w);
-    out = {
-        {"queued", true},
-        {"pending_wakes", Water::WaterInteractionQueue::global().pendingWakeCount()}
+// W4b: a scripted body in the dynamic wave field (tests, gameplay scripts).
+Result waterAddWake(const json& params, json& out) {
+    auto number = [&](const char* key, float fallback, float& value) -> bool {
+        const auto it = params.find(key);
+        if (it == params.end()) {
+            value = fallback;
+            return true;
+        }
+        if (!it->is_number()) {
+            return false;
+        }
+        value = it->get<float>();
+        return std::isfinite(value);
     };
+    const auto pos = params.find("position");
+    if (pos == params.end() || !pos->is_array() || (pos->size() != 2 && pos->size() != 3)) {
+        out = {{"code", "invalid_parameter"}, {"field", "position"}};
+        return Result::fail("water.add_wake: position is [x, z] or [x, y, z]");
+    }
+    for (const json& c : *pos) {
+        if (!c.is_number()) {
+            out = {{"code", "invalid_parameter"}, {"field", "position"}};
+            return Result::fail("water.add_wake: position components must be numbers");
+        }
+    }
+    Water::ScriptedWake w;
+    w.x = (*pos)[0].get<float>();
+    w.z = pos->size() == 3 ? (*pos)[2].get<float>() : (*pos)[1].get<float>();
+    const auto vel = params.find("velocity");
+    if (vel != params.end()) {
+        if (!vel->is_array() || vel->size() != 2 || !(*vel)[0].is_number() || !(*vel)[1].is_number()) {
+            out = {{"code", "invalid_parameter"}, {"field", "velocity"}};
+            return Result::fail("water.add_wake: velocity is [vx, vz] in m/s");
+        }
+        w.vx = (*vel)[0].get<float>();
+        w.vz = (*vel)[1].get<float>();
+    }
+    if (!number("radius_m", 0.5f, w.radius) || !number("depth_m", 0.3f, w.depth) ||
+        !number("duration_s", 0.5f, w.durationSeconds) || !number("ramp_s", 0.15f, w.rampSeconds) ||
+        !std::isfinite(w.x) || !std::isfinite(w.z) || !std::isfinite(w.vx) || !std::isfinite(w.vz)) {
+        out = {{"code", "invalid_parameter"}};
+        return Result::fail("water.add_wake: radius_m, depth_m, duration_s, ramp_s must be finite numbers");
+    }
+    if (!(w.radius >= 0.05f && w.radius <= 20.0f) || !(w.depth >= 0.0f && w.depth <= 10.0f) ||
+        !(w.durationSeconds > 0.0f && w.durationSeconds <= 600.0f) ||
+        !(w.rampSeconds > 0.0f && w.rampSeconds <= 60.0f)) {
+        out = {{"code", "invalid_parameter"}};
+        return Result::fail("water.add_wake: radius_m in [0.05, 20], depth_m in [0, 10], "
+                            "duration_s in (0, 600], ramp_s in (0, 60]");
+    }
+    if (Water::WaterWorld::global().bodies().empty()) {
+        out = {{"code", "no_water"}};
+        return Result::fail("water.add_wake: the scene has no water body");
+    }
+    const uint64_t id = Water::addScriptedWake(w);
+    out = {{"id", id}, {"water_time", Water::WaterWorld::global().timeSeconds()},
+           {"registered_sources", Water::registeredWakeSources()}};
+    return Result::success();
+}
+
+Result waterDynamicStatus(const json& params, json& out) {
+    bool arm = false;
+    const auto armIt = params.find("arm");
+    if (armIt != params.end()) {
+        if (!armIt->is_boolean()) {
+            out = {{"code", "invalid_parameter"}, {"field", "arm"}};
+            return Result::fail("water.dynamic_status: arm must be a boolean");
+        }
+        arm = armIt->get<bool>();
+    }
+    Water::WaterDynamicProbeMailbox& box = Water::WaterDynamicProbeMailbox::global();
+    const uint64_t armed = arm ? box.arm() : 0u;
+    const Water::WaterDynamicStats st = Water::waterDynamicStats();
+    const float cell = Water::kWaterDynamicCellMeters;
+    const float rain = Water::surfaceRainRate();
+    out = {
+        {"ready", st.ready},
+        {"active", st.active},
+        {"resolution", Water::kWaterDynamicRes},
+        {"cell_m", cell},
+        {"span_m", Water::kWaterDynamicSpanMeters},
+        {"step_seconds", Water::kWaterDynamicStepSeconds},
+        {"max_steps_per_frame", Water::kWaterDynamicMaxStepsPerFrame},
+        {"max_sources", Water::kWaterDynamicMaxSources},
+        {"steps_total", st.stepsTotal},
+        {"resets", st.resets},
+        {"scrolls", st.scrolls},
+        {"last_frame_steps", st.lastFrameSteps},
+        {"last_frame_sources", st.lastFrameSources},
+        {"river_current_nodes", st.riverCurrentNodes},
+        {"origin_cell", {st.originCell[0], st.originCell[1]}},
+        {"window_min", {st.originCell[0] * cell, st.originCell[1] * cell}},
+        {"last_step_water_time", st.lastStepWaterTime},
+        {"quiet_seconds_left", st.quietSecondsLeft},
+        {"registered_sources", Water::registeredWakeSources()},
+        {"rain_mm_h", rain},
+        {"rain_ring_intensity", Water::rainRingIntensity(rain)},
+        {"water_time", Water::WaterWorld::global().timeSeconds()},
+        {"last_issue", st.lastIssue}
+    };
+    const Water::WaterDynamicProbeResult probe = box.latest();
+    json pj = {{"armed", armed}, {"pending", box.pending()}, {"serial", probe.serial},
+               {"request", probe.request}, {"valid", probe.valid}};
+    if (probe.valid && probe.texels) {
+        double maxH = 0.0, maxV = 0.0, maxFoam = 0.0, energy = 0.0;
+        const std::vector<float>& t = *probe.texels;
+        for (size_t i = 0; i + 3u < t.size(); i += 4u) {
+            maxH = (std::max)(maxH, static_cast<double>(std::fabs(t[i])));
+            maxV = (std::max)(maxV, static_cast<double>(std::fabs(t[i + 1u])));
+            maxFoam = (std::max)(maxFoam, static_cast<double>(t[i + 2u]));
+            energy += static_cast<double>(t[i]) * t[i];
+        }
+        pj["water_time"] = probe.waterTime;
+        pj["origin_cell"] = {probe.originCell[0], probe.originCell[1]};
+        pj["active"] = probe.active;
+        pj["max_abs_height_m"] = maxH;
+        pj["max_abs_velocity_mps"] = maxV;
+        pj["max_foam"] = maxFoam;
+        // Potential-energy proxy: sum of h^2 x cell area (m^4).
+        pj["height_sq_integral"] = energy * cell * cell;
+    }
+    const auto pts = params.find("points");
+    if (pts != params.end()) {
+        if (!pts->is_array() || pts->size() > 4096) {
+            return Result::fail("water.dynamic_status: points is a list of [x, z] (at most 4096)");
+        }
+        json samples = json::array();
+        for (const json& p : *pts) {
+            const bool withY = p.is_array() && p.size() == 3;
+            if (!p.is_array() || (p.size() != 2 && !withY) || !p[0].is_number() ||
+                !p[1].is_number() || (withY && !p[2].is_number())) {
+                return Result::fail("water.dynamic_status: points are [x, z] or [x, y, z] number lists");
+            }
+            const float x = p[0].get<float>();
+            const float z = withY ? p[2].get<float>() : p[1].get<float>();
+            float h = 0.0f, v = 0.0f, foam = 0.0f;
+            const bool inside = Water::sampleWaterDynamicProbe(probe, x, z, h, v, foam);
+            samples.push_back({{"x", x}, {"z", z}, {"inside", inside},
+                               {"height", h}, {"velocity", v}, {"foam", foam}});
+        }
+        pj["samples"] = std::move(samples);
+    }
+    out["probe"] = std::move(pj);
     return Result::success();
 }
 
@@ -588,11 +729,6 @@ Result waterShoreStatus(const json& params, json& out) {
         {"world_origin", {st.worldOriginX, st.worldOriginZ}},
         {"world_size", {st.worldSizeX, st.worldSizeZ}},
         {"water_elevation", st.waterElevation},
-        {"pending_wakes", iq.pendingWakeCount()},
-        {"pending_splashes", iq.pendingSplashCount()},
-        // Moving-object wakes (W4b) are the SWE's consumer; until then the
-        // SWE does not run and queued wakes are only counted (capped).
-        {"swe_running", false},
         {"bake", {
             {"bakes", bake.bakes},
             {"field_version", bake.fieldVersion},
@@ -641,13 +777,27 @@ Result waterShoreStatus(const json& params, json& out) {
         Water::ShoreFieldData field;
         uint64_t version = 0;
         const bool have = iq.copyShoreFieldIfNewer(0, field, version);
+        // W4a-3 wet sand: the surf the shaders read (surf above), mirrored on
+        // the CPU (WaterShoreline.cpp evaluateShoreWetness).
+        Water::ShoreWaveParams surf;
+        {
+            const Water::WaterWorld& world = Water::WaterWorld::global();
+            if (const Water::WaterBody* body = world.findBody(bake.bodyId)) {
+                const auto sets = Water::acquireWaterWaveSets(world);
+                if (const Water::WaterWaveSet* set = sets->setFor(body->id)) {
+                    surf = Water::shoreWaveParams(*body, set->stats, world.timeSeconds());
+                }
+            }
+        }
         json samples = json::array();
         for (const json& p : *pts) {
-            if (!p.is_array() || p.size() != 2 || !p[0].is_number() || !p[1].is_number()) {
-                return Result::fail("water.shore_status: points are [x, z] number pairs");
+            const bool withY = p.is_array() && p.size() == 3;
+            if (!p.is_array() || (p.size() != 2 && !withY) || !p[0].is_number() ||
+                !p[1].is_number() || (withY && !p[2].is_number())) {
+                return Result::fail("water.shore_status: points are [x, z] or [x, y, z] number lists");
             }
             const float x = p[0].get<float>();
-            const float z = p[1].get<float>();
+            const float z = withY ? p[2].get<float>() : p[1].get<float>();
             if (!have) {
                 samples.push_back({{"x", x}, {"z", z}, {"in_field", false}});
                 continue;
@@ -656,10 +806,24 @@ Result waterShoreStatus(const json& params, json& out) {
                                 x <= field.desc.worldOriginX + field.desc.worldSizeX &&
                                 z <= field.desc.worldOriginZ + field.desc.worldSizeZ;
             const Water::ShoreFieldSample smp = field.sampleWorld(x, z);
+            // Signed field depth: on land it is minus the ground height (to the band).
+            const float height = withY ? p[1].get<float>() - field.desc.waterElevation : -smp.depth;
+            Water::ShoreSurfInput in;
+            in.valid = inside;
+            in.depth = (std::max)(smp.depth, 0.0f);
+            in.sdf = smp.signedDistance;
+            in.breakerHeight = surf.breakerHeight;
+            in.period = surf.period;
+            in.runup = surf.runup;
+            in.phase = surf.phase;
+            const Water::ShoreWetnessSample wet = Water::evaluateShoreWetness(in, x, z, height, 0.0f);
             samples.push_back({{"x", x}, {"z", z}, {"in_field", inside},
                                {"depth", smp.depth}, {"sdf", smp.signedDistance},
                                {"normal", {smp.shoreNormalX, smp.shoreNormalZ}},
-                               {"wetness", smp.wetness}});
+                               {"height_above_water", height},
+                               {"swash_level", wet.swashLevel}, {"swash_reach", wet.reach},
+                               {"wet_moisture", wet.moisture}, {"wet_film", wet.film},
+                               {"wet_seconds_dry", wet.secondsDry}});
         }
         out["samples"] = std::move(samples);
     }
@@ -670,6 +834,106 @@ Result waterRebuildShore(json& out) {
     if (!g_ctx) return Result::fail("water.rebuild_shore: no scene bound");
     Water::bakeShoreFieldFromScene(g_ctx->scene);
     return waterShoreStatus(json::object(), out);
+}
+
+Result waterRiverFlow(const json& params, json& out) {
+    const Water::WaterWorld& world = Water::WaterWorld::global();
+    uint64_t only = 0;
+    if (params.is_object() && (params.contains("id") || params.contains("name"))) {
+        Water::WaterError err;
+        if (!resolveBodyId(world, params, only, err)) return failWith(err, out);
+        const Water::WaterBody* body = world.findBody(only);
+        if (!body || body->kind != Water::WaterBodyKind::River) {
+            return failWith(Water::WaterError::fail("invalid_parameter", "id", "body is not a river"), out);
+        }
+    }
+    const auto curves = Water::acquireRiverCurves(world);
+    json rivers = json::array();
+    for (const auto& curve : curves->curves) {
+        if (only != 0 && curve->bodyId != only) continue;
+        const auto any = Water::RiverFlowRegistry::global().find(curve->bodyId);
+        const auto field = Water::RiverFlowRegistry::global().findFor(*curve);
+        const Water::WaterBody* body = world.findBody(curve->bodyId);
+        json r = {{"id", curve->bodyId},
+                  {"name", body ? body->name : std::string()},
+                  {"length_m", curve->length},
+                  {"rings", curve->rings.size()},
+                  {"has_field", field != nullptr},
+                  // true = the river was edited and its re-bake has not run yet
+                  {"stale", any != nullptr && field == nullptr}};
+        if (any) {
+            const Water::RiverFlowStats& st = any->stats;
+            r["bake"] = {{"rows", st.rows}, {"cols", st.cols}, {"cell_along_m", st.cellAlongMeters},
+                         {"ground_nodes", st.groundNodes}, {"wall_nodes", st.solidNodes},
+                         {"obstacles", st.obstacles}, {"dammed_sections", st.blockedRows},
+                         {"max_speed_mps", st.maxSpeed}, {"max_pile_up_m", st.maxPileUpMeters},
+                         {"residual", st.residual}, {"sweeps", st.sweeps},
+                         {"meshes_read", st.meshesRead}, {"instances_read", st.instancesRead},
+                         {"terrains_read", st.terrainsRead}, {"ms", st.milliseconds},
+                         {"last_issue", st.lastIssue}};
+        }
+        // W6b: what the curtain, the plunge pool, the spray and the sound are built from.
+        const uint32_t cards = Water::buildFallMesh(*curve).sprayCards;
+        json falls = json::array();
+        for (const Water::RiverFall& f : curve->falls) {
+            falls.push_back({{"lip", {f.lip.x, f.lip.y, f.lip.z}}, {"base", {f.base.x, f.base.y, f.base.z}},
+                             {"along_lip_m", f.alongLip}, {"along_base_m", f.alongBase},
+                             {"width_m", f.width}, {"drop_m", f.drop}, {"flight_s", f.flightSeconds},
+                             {"impact_speed_mps", f.impactSpeed}, {"unit_discharge_m2ps", f.unitDischarge},
+                             {"pool_radius_m", f.poolRadius}, {"strength", f.strength}});
+        }
+        r["falls"] = std::move(falls);
+        r["spray_cards"] = {{"built", cards},
+                            {"drawn", (std::min)(cards, static_cast<uint32_t>(std::lround(cards *
+                                Water::fallSprayShare(world.cascadeConfig().qualityTier) *
+                                std::clamp(body ? body->waterfallSpray : 1.0f, 0.0f, 2.0f))))}};
+        rivers.push_back(std::move(r));
+    }
+    out = {{"version", Water::RiverFlowRegistry::global().version()}, {"rivers", std::move(rivers)}};
+
+    const auto pts = params.is_object() ? params.find("points") : params.end();
+    if (params.is_object() && pts != params.end()) {
+        if (!pts->is_array() || pts->size() > 4096) {
+            return Result::fail("water.river_flow: points is a list of [x, z] (at most 4096)");
+        }
+        json samples = json::array();
+        for (const json& p : *pts) {
+            if (!p.is_array() || p.size() != 2 || !p[0].is_number() || !p[1].is_number()) {
+                return Result::fail("water.river_flow: points are [x, z] number lists");
+            }
+            const float x = p[0].get<float>(), z = p[1].get<float>();
+            json smp = {{"x", x}, {"z", z}, {"in_river", false}};
+            for (const auto& curve : curves->curves) {
+                Water::RiverProjection hit;
+                if ((only != 0 && curve->bodyId != only) || !Water::projectToRiver(*curve, x, z, hit)) continue;
+                smp["in_river"] = true;
+                smp["id"] = curve->bodyId;
+                smp["along_m"] = hit.ring.along;
+                smp["cross"] = hit.cross01;
+                smp["surface_y"] = hit.ring.center.y;
+                if (const auto field = Water::RiverFlowRegistry::global().findFor(*curve)) {
+                    const Water::RiverFlowSample f =
+                        field->sample(hit.ring.along / (std::max)(curve->length, 1e-3f), hit.cross01);
+                    smp["flow_along"] = f.along;
+                    smp["flow_across"] = f.cross;
+                    smp["depth"] = f.depth;
+                    smp["foam"] = f.foam;
+                    smp["height_offset"] = f.height;
+                    smp["turbulence"] = f.turbulence;
+                }
+                break;
+            }
+            samples.push_back(std::move(smp));
+        }
+        out["samples"] = std::move(samples);
+    }
+    return Result::success();
+}
+
+Result waterRebuildRiverFlow(json& out) {
+    if (!g_ctx) return Result::fail("water.rebuild_river_flow: no scene bound");
+    Water::bakeRiverFlowFromScene(g_ctx->scene, true);
+    return waterRiverFlow(json::object(), out);
 }
 
 namespace {

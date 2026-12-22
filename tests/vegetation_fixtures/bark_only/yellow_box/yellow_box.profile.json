@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Yellow Box",
+  "botanicalName": "Eucalyptus melliodora",
+  "slug": "yellow_box",
+  "family": "lance/box",
+  "shape": "lance",
+  "barkType": "box",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.74,
+    "widths": [
+      0.79,
+      0.88,
+      1,
+      0.74,
+      0.39
+    ],
+    "arch": 0.19,
+    "forkStart": null,
+    "forkLift": 0.64,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.091,
+    "form": "lance",
+    "ribs": 16,
+    "teeth": 0,
+    "bend": 0.15,
+    "adultLength": 0.11,
+    "blade": "Yellow Box",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "bark": {
+    "barkType": "box",
+    "bark": "#887465",
+    "youngBark": "#d9c8ae",
+    "barkTransition": 0.37,
+    "ridges": 1.39,
+    "barkScale": 1.18,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.14,
+    "weathering": 0.5,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 19,
+    "radius": 0.53,
+    "bend": 0.47,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.28,
+    "spread": 0.46,
+    "lift": 0.73,
+    "twist": 0.7,
+    "branches": 15,
+    "forks": 8,
+    "density": 1.22,
+    "leafSize": 0.245,
+    "droop": 0.52,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:box"
+  ],
+  "firstBlocker": "bark:box",
+  "clusters": [
+    "bark_type:box"
+  ],
+  "ready": false
+}

@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Jeffrey Pine",
+  "family": "pine/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.414,
+    "pairs": 8,
+    "rise": 0.4547800000000001,
+    "tuft": 3,
+    "pine": {
+      "needle": 0.178,
+      "length": 1.09928,
+      "weep": 0,
+      "scale": 3.9259999999999997,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      76.92,
+      103.76,
+      60.46,
+      80.43
+    ],
+    "minRgba": [
+      38,
+      52,
+      30,
+      0
+    ],
+    "maxRgba": [
+      148,
+      194,
+      114,
+      255
+    ],
+    "alphaCoverageGe050": 0.3154,
+    "samples": {
+      "topLeft": [
+        72,
+        98,
+        57,
+        0
+      ],
+      "center": [
+        72,
+        98,
+        57,
+        0
+      ],
+      "midRight": [
+        72,
+        98,
+        57,
+        0
+      ],
+      "bottomMid": [
+        72,
+        98,
+        57,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ce8ca387cfe205a37b381326673636c13b33669b7de767cb8855330d1a7be4ef",
+  "leafNormalSha256": "86cc6a77c520a5cc16d41813630c1cfa053443bdf5c3c9704967a756cbacfa09",
+  "leafOrmSha256": "4cbe4237ac740b7ec62a0033abdd3c0fc0c696a189408dccd56b0f99958138e2"
+}

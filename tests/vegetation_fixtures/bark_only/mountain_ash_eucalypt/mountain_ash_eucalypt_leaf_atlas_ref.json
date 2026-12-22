@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mountain Ash Eucalypt",
+  "family": "lance/ribbon",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.107,
+    "form": "lance",
+    "ribs": 26,
+    "teeth": 0,
+    "bend": 0.188,
+    "adultLength": 0.17,
+    "blade": "Mountain Ash Eucalypt",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      85.87,
+      109.33,
+      81.83,
+      103.9
+    ],
+    "minRgba": [
+      33,
+      48,
+      37,
+      0
+    ],
+    "maxRgba": [
+      187,
+      214,
+      150,
+      255
+    ],
+    "alphaCoverageGe050": 0.40744,
+    "samples": {
+      "topLeft": [
+        56,
+        80,
+        63,
+        0
+      ],
+      "center": [
+        76,
+        99,
+        75,
+        0
+      ],
+      "midRight": [
+        117,
+        143,
+        105,
+        0
+      ],
+      "bottomMid": [
+        125,
+        149,
+        107,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "d24644cd1afba63037be7ce3a8889c6d6cfe8b0a85aeb224814c96148fe88311",
+  "leafNormalSha256": "a1e40dcfc3dde114dfe08a4e6f41d0d659113aeb419fea881dc75e59c856eb18",
+  "leafOrmSha256": "4bcedfad227cb8312991eec26fa3605b322172dd82fb73528992dd224cdb81d8"
+}

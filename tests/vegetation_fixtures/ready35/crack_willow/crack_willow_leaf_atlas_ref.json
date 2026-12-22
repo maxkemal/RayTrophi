@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Crack Willow",
+  "family": "lance/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.104,
+    "form": "lance",
+    "ribs": 19,
+    "teeth": 34,
+    "bend": 0.067
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      103.4,
+      135.38,
+      71.26,
+      127.74
+    ],
+    "minRgba": [
+      51,
+      80,
+      46,
+      0
+    ],
+    "maxRgba": [
+      217,
+      252,
+      121,
+      255
+    ],
+    "alphaCoverageGe050": 0.50094,
+    "samples": {
+      "topLeft": [
+        69,
+        102,
+        58,
+        0
+      ],
+      "center": [
+        94,
+        125,
+        66,
+        0
+      ],
+      "midRight": [
+        122,
+        156,
+        80,
+        0
+      ],
+      "bottomMid": [
+        152,
+        182,
+        90,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2c409af3007aeaa3f19943f94ac8a4a195e9490f7b439bff49d7c23d96ae60da",
+  "leafNormalSha256": "e3a8421e06b3dd0cacf0f61461c15f76dfe837670b829db9e5ac7c81bfea522e",
+  "leafOrmSha256": "c710090de81aee2df9f52a5a111eb433f6c84a4c4e783a821ba9041f8994d16d"
+}

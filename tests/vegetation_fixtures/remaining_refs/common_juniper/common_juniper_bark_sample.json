@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Common Juniper",
+  "family": "needle/fibrous",
+  "seed": 1,
+  "barkType": "fibrous",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      119.1,
+      81.68,
+      61.46,
+      255
+    ],
+    "minRgba": [
+      37,
+      23,
+      16,
+      255
+    ],
+    "maxRgba": [
+      255,
+      202,
+      162,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        121,
+        84,
+        65,
+        255
+      ],
+      "center": [
+        144,
+        98,
+        74,
+        255
+      ],
+      "midRight": [
+        118,
+        78,
+        56,
+        255
+      ],
+      "bottomMid": [
+        120,
+        80,
+        59,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.04,
+      128.1,
+      231.09,
+      255
+    ],
+    "minRgba": [
+      4,
+      7,
+      150,
+      255
+    ],
+    "maxRgba": [
+      251,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        164,
+        152,
+        247,
+        255
+      ],
+      "center": [
+        89,
+        82,
+        240,
+        255
+      ],
+      "midRight": [
+        111,
+        121,
+        254,
+        255
+      ],
+      "bottomMid": [
+        29,
+        104,
+        204,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      222.29,
+      233.77,
+      0,
+      117.07
+    ],
+    "minRgba": [
+      67,
+      174,
+      0,
+      21
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      217
+    ],
+    "alphaCoverageGe050": 0.32318,
+    "samples": {
+      "topLeft": [
+        236,
+        240,
+        0,
+        114
+      ],
+      "center": [
+        254,
+        244,
+        0,
+        134
+      ],
+      "midRight": [
+        234,
+        229,
+        0,
+        117
+      ],
+      "bottomMid": [
+        235,
+        233,
+        0,
+        114
+      ]
+    }
+  },
+  "barkAlbedoSha256": "ee0aabef4512434951b1139417c244ddc25732df237f3c82238bfa107d58e795",
+  "barkNormalSha256": "e0a4525609d1733dcc22f498804659471576eabc8be542f3abaf7dc4ff3058ed",
+  "barkOrmSha256": "d57128f58c4aa046a4a0f86ac3f6a6a8a4a6993eb38b5958df42f7c74de9b283"
+}

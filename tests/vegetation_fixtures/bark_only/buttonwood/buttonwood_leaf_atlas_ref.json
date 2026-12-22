@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Buttonwood",
+  "family": "oval/shaggy",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.241,
+    "form": "obovate",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0.086
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      107.33,
+      123.82,
+      81.6,
+      146.51
+    ],
+    "minRgba": [
+      65,
+      78,
+      54,
+      0
+    ],
+    "maxRgba": [
+      202,
+      223,
+      141,
+      255
+    ],
+    "alphaCoverageGe050": 0.57455,
+    "samples": {
+      "topLeft": [
+        80,
+        96,
+        65,
+        0
+      ],
+      "center": [
+        102,
+        118,
+        78,
+        0
+      ],
+      "midRight": [
+        123,
+        141,
+        92,
+        0
+      ],
+      "bottomMid": [
+        143,
+        160,
+        102,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ae3bb59b0caf8b7cdc7762300e2d9ed307bd8f7b68598205476c04209ef86479",
+  "leafNormalSha256": "0f39c5b26e060630db3415adeb45f4365c63bad2e685b71373e948c9e5daa531",
+  "leafOrmSha256": "73f97a258ee8a94000714460539e9dd17cdeabf97669aabb4647d2b1a661ed6a"
+}

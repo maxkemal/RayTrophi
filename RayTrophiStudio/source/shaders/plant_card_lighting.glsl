@@ -38,8 +38,9 @@ float plantDiffuse(CardLighting card, vec3 light, float cosine) {
     // Average over differently oriented leaves, with more sky exposure at
     // the crown. Keep some azimuthal contrast on the wood.
     float sky = max(dot(card.up, light), 0.0);
-    float wrap = 0.30 + 0.30 * sky;
-    float exposure = mix(1.0, mix(0.14, 1.52, card.crown), sky);
-    return mix(max(cosine, 0.0), wrap, 0.84) * exposure;
+    // Isotropic foliage averages max(N.L, 0) to 1/4. A weak signed
+    // term models the illuminated side without a kink at grazing angles.
+    float wrap = 0.25 + 0.16 * sky + 0.035 * clamp(cosine, -1.0, 1.0);
+    return wrap * mix(0.68, 1.12, card.crown);
 }
 #endif

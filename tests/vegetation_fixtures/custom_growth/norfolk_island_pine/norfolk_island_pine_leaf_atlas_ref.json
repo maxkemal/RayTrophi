@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Norfolk Island Pine",
+  "family": "needle/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.31,
+    "pairs": 14,
+    "rise": 0.34,
+    "tuft": 1,
+    "branchlet": {
+      "layout": "awl",
+      "length": 0.76,
+      "size": 0.012,
+      "width": 0.0021000000000000003,
+      "aspect": 0.95,
+      "forks": 15,
+      "scale": 3.762376237623762
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      28.66,
+      76.08,
+      50.57,
+      50.39
+    ],
+    "minRgba": [
+      11,
+      41,
+      29,
+      0
+    ],
+    "maxRgba": [
+      133,
+      172,
+      85,
+      255
+    ],
+    "alphaCoverageGe050": 0.19761,
+    "samples": {
+      "topLeft": [
+        20,
+        72,
+        50,
+        0
+      ],
+      "center": [
+        20,
+        72,
+        50,
+        0
+      ],
+      "midRight": [
+        20,
+        72,
+        50,
+        0
+      ],
+      "bottomMid": [
+        20,
+        72,
+        50,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "8de2d8ba81f9135009fba31dea0d2333e2a8f6676cf1afaefb4d018f0a3fa691",
+  "leafNormalSha256": "7a17dd66b7dba6e4eb4f0e9914d15e3f5f30aaa920234a295f5595f811edf5e1",
+  "leafOrmSha256": "c21e95fddc77cf8859a436eeed0f6b3bd4df81a5f8a12bc84c2950889f5e8541"
+}

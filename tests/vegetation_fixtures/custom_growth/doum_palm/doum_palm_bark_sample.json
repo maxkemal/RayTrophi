@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Doum Palm",
+  "family": "pleated/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      133.42,
+      98.32,
+      68.93,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      252,
+      185,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        109,
+        83,
+        59,
+        255
+      ],
+      "center": [
+        135,
+        100,
+        70,
+        255
+      ],
+      "midRight": [
+        74,
+        54,
+        37,
+        255
+      ],
+      "bottomMid": [
+        144,
+        106,
+        75,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.23,
+      127.86,
+      235.22,
+      255
+    ],
+    "minRgba": [
+      7,
+      7,
+      158,
+      255
+    ],
+    "maxRgba": [
+      250,
+      247,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        215,
+        198,
+        188,
+        255
+      ],
+      "center": [
+        108,
+        39,
+        216,
+        255
+      ],
+      "midRight": [
+        113,
+        114,
+        253,
+        255
+      ],
+      "bottomMid": [
+        124,
+        82,
+        246,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      229.52,
+      180.24,
+      0,
+      128.84
+    ],
+    "minRgba": [
+      85,
+      114,
+      0,
+      37
+    ],
+    "maxRgba": [
+      255,
+      250,
+      0,
+      213
+    ],
+    "alphaCoverageGe050": 0.56048,
+    "samples": {
+      "topLeft": [
+        222,
+        197,
+        0,
+        111
+      ],
+      "center": [
+        238,
+        198,
+        0,
+        134
+      ],
+      "midRight": [
+        236,
+        175,
+        0,
+        102
+      ],
+      "bottomMid": [
+        250,
+        175,
+        0,
+        133
+      ]
+    }
+  },
+  "barkAlbedoSha256": "9e260bd622b80512311f87457a1a54cf5d72282a4082de3cf7d62d0b7f7241de",
+  "barkNormalSha256": "99c5b12934f18eb042728a68645ac25ee2f8051cb90b4faf463b6cec399705b1",
+  "barkOrmSha256": "f0e6fde61cc5e62f4bb88609e741ead4505bce3e316d80c00713a418996bb5e8"
+}

@@ -1936,6 +1936,7 @@ namespace {
 #define VK_WARN() VulkanLogHelper(LogLevel::Warning)
 
 struct InstanceGroup;
+namespace Water { struct WaterSkyLighting; }
 
 namespace RayFusion {
 class SphereImpostorRenderer;
@@ -2689,11 +2690,11 @@ public:
 
     // The viewport device keeps its scene AS (GBs on a large scene) resident on
     // the SAME GPU the render backend is about to fill. While the viewport shows
-    // Rendered nothing traces it, so it is released and ensureRayFusionSceneAS
-    // refuses to rebuild it until reclaimed. Owned by the frame loop's mode
+    // Rendered nothing traces it. Small structures may remain suspended until
+    // revalidation on return. Owned by the frame loop's mode
     // transition, not by setViewportMode: in Rendered the dedicated viewport
     // backend is never told the mode changed.
-    void yieldRayFusionSceneAS();
+    void yieldRayFusionSceneAS(bool allowReuse = false);
     void reclaimRayFusionSceneAS();
     bool isRayFusionSceneASYielded() const;
 
@@ -2823,6 +2824,9 @@ protected:
     virtual bool rasterTaaPending() const;
     bool ensureRasterObjectMotionImage(uint32_t width, uint32_t height);
     void destroyRasterObjectMotionImage();
+    // Water V4 (W2b): this frame's shadow cascades of one directional light,
+    // by GPU light index. False (with sunShadowSource = why) if it has none.
+    bool waterSunCascades(uint32_t gpuLightIndex, Water::WaterSkyLighting& out) const;
 
 
 
@@ -3002,6 +3006,7 @@ protected:
         VulkanRT::ImageHandle reflectionNormalImage;
         VulkanRT::ImageHandle reflectionSpecularImage;
         VulkanRT::ImageHandle objectPreviousClipImage;
+        VulkanRT::ImageHandle waterReactiveImage; // R8, 0 = no water (Water V4 W2b)
         VkRenderPass hdrRenderPassLoad = VK_NULL_HANDLE; // HDR continuation after RT compute
         VkRenderPass hdrRenderPass = VK_NULL_HANDLE;   // RGBA16F + depth + 2 gbuffer (CLEAR)
         VkFramebuffer hdrFramebuffer = VK_NULL_HANDLE;
@@ -3711,6 +3716,9 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
         Backend::ScatterCutData scatterCut; // optional prototype, never per instance
         std::string scatterLodOwnerKey;
         uint8_t scatterLodLevel = 0;
+        // CPU IDs are for material lookup only when the GPU stream also carries
+        // plant tint or a directional card tag. Geometry owns that packed stream.
+        bool packedPlantIds = false;
         // A fresh generation even if Vulkan recycles the same addresses.
         uint64_t shadowLodGeneration = 0;
         uint64_t shadowOwnerRevision = 0;

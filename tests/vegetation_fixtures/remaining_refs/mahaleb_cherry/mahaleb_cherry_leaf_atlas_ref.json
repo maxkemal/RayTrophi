@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mahaleb Cherry",
+  "family": "round/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.417,
+    "form": "round",
+    "ribs": 7,
+    "teeth": 22,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      160.35,
+      168.76,
+      126.41,
+      122.43
+    ],
+    "minRgba": [
+      47,
+      69,
+      31,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.48013,
+    "samples": {
+      "topLeft": [
+        61,
+        85,
+        38,
+        0
+      ],
+      "center": [
+        215,
+        207,
+        187,
+        0
+      ],
+      "midRight": [
+        220,
+        212,
+        192,
+        0
+      ],
+      "bottomMid": [
+        255,
+        246,
+        223,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "00d63f34666c90e356387be2217e3031f064d34f76494521721751d19ebea81d",
+  "leafNormalSha256": "4baa830d5788eb5becf7d40ab6737d11ecd39c19d03431cca58d20ec3508e5d3",
+  "leafOrmSha256": "914ab0cfe5c7b553d1630e8cbb395866aa2d7f2757fc79adcd7a23028cc8f60a"
+}

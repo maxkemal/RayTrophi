@@ -13,8 +13,7 @@ bool ShoreFieldData::valid() const {
            depth.size() == expected &&
            signedDistance.size() == expected &&
            shoreNormalX.size() == expected &&
-           shoreNormalZ.size() == expected &&
-           wetness.size() == expected;
+           shoreNormalZ.size() == expected;
 }
 
 std::vector<float> ShoreFieldData::packRgba32f() const {
@@ -64,7 +63,6 @@ ShoreFieldSample ShoreFieldData::sampleWorld(float worldX, float worldZ) const {
     s.signedDistance = bilerp(signedDistance);
     s.shoreNormalX = bilerp(shoreNormalX);
     s.shoreNormalZ = bilerp(shoreNormalZ);
-    s.wetness = bilerp(wetness);
 
     const float nLen = std::sqrt(s.shoreNormalX * s.shoreNormalX + s.shoreNormalZ * s.shoreNormalZ);
     if (nLen > 1e-5f) {
@@ -94,12 +92,11 @@ ShoreFieldData buildShoreFieldFromHeightmap(const float* terrainHeights,
     out.signedDistance.resize(count, 0.0f);
     out.shoreNormalX.resize(count, 0.0f);
     out.shoreNormalZ.resize(count, 0.0f);
-    out.wetness.resize(count, 0.0f);
 
     std::vector<float> distToLand(count, maxDist);
     std::vector<float> distToWater(count, maxDist);
 
-    // 1. Seed water/land masks, exact vertical depth, and shoreline wetness.
+    // 1. Seed water/land masks and exact vertical depth.
     for (uint32_t z = 0; z < h; ++z) {
         for (uint32_t x = 0; x < w; ++x) {
             const size_t idx = static_cast<size_t>(z) * w + x;
@@ -112,9 +109,6 @@ ShoreFieldData buildShoreFieldFromHeightmap(const float* terrainHeights,
                 out.depth[idx] = 0.0f;
                 distToLand[idx] = 0.0f;
             }
-            const ShorelineWetnessSample wet = evaluateShorelineWetness(
-                desc.waterElevation, desc.waveRunupMeters, terrainY, desc.wetBandHeightMeters);
-            out.wetness[idx] = wet.wetness;
         }
     }
 

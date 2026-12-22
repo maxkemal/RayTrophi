@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chinese Wingnut",
+  "family": "raceme/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.352,
+    "pairs": 7,
+    "pinnae": 0,
+    "terminal": false,
+    "compound": true,
+    "tooth": 0.071,
+    "slender": 0.348,
+    "stagger": 0.041
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      109.32,
+      132.39,
+      57.83,
+      92.34
+    ],
+    "minRgba": [
+      45,
+      65,
+      26,
+      0
+    ],
+    "maxRgba": [
+      202,
+      228,
+      103,
+      255
+    ],
+    "alphaCoverageGe050": 0.3621,
+    "samples": {
+      "topLeft": [
+        54,
+        78,
+        32,
+        0
+      ],
+      "center": [
+        146,
+        165,
+        74,
+        0
+      ],
+      "midRight": [
+        149,
+        168,
+        76,
+        0
+      ],
+      "bottomMid": [
+        176,
+        198,
+        89,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "44bcd297d5ca6c8a80d3ea150d8ec71f7da10a59fdbbf50df875b25c4c04a5b6",
+  "leafNormalSha256": "ba015b69bc3f08c8ea2239102edef86128f8ea705dcf96cb1056bd0edd862036",
+  "leafOrmSha256": "730589d08720fac68c92e7f80147241b5106c269a4ed5f3d153170f2be93b276"
+}

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Firewood Banksia",
+  "family": "brush/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.187,
+    "form": "obovate",
+    "ribs": 15,
+    "teeth": 13,
+    "bend": 0.038
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      141.37,
+      91.61,
+      79.36,
+      148.69
+    ],
+    "minRgba": [
+      56,
+      60,
+      49,
+      0
+    ],
+    "maxRgba": [
+      252,
+      135,
+      131,
+      255
+    ],
+    "alphaCoverageGe050": 0.58309,
+    "samples": {
+      "topLeft": [
+        66,
+        89,
+        58,
+        0
+      ],
+      "center": [
+        191,
+        103,
+        111,
+        0
+      ],
+      "midRight": [
+        214,
+        115,
+        124,
+        0
+      ],
+      "bottomMid": [
+        216,
+        70,
+        83,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "135a2f899e9de693c3fbfa607b61993f3942beb2543969cf404bea2e8af0cc08",
+  "leafNormalSha256": "cf739fb2ea61bad8a4e6dd7e5b9dae36e676c690d7273509a34a1b2f11cc8267",
+  "leafOrmSha256": "5b62e373fe5cd0ea9ab5dd52cd978b322fd65157cfa62b825f12b79b17292c3a"
+}

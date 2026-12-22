@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Lodgepole Pine",
+  "botanicalName": "Pinus contorta",
+  "slug": "lodgepole_pine",
+  "family": "pine/plate",
+  "shape": "pine",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 1,
+    "widths": [
+      0.8256,
+      0.9586666666666667,
+      0.71,
+      0.4269466666666666,
+      0.06496
+    ],
+    "arch": -0.03,
+    "forkStart": null,
+    "forkLift": 0.33,
+    "spire": true,
+    "tiers": 15,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.291,
+    "pairs": 10,
+    "rise": 0.48307000000000005,
+    "tuft": 2,
+    "pine": {
+      "needle": 0.053,
+      "length": 0.9059999999999999,
+      "weep": 0,
+      "scale": 3.6239999999999997,
+      "aspect": 0.74
+    }
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#745247",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 0.9447619047619048,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.26,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 24,
+    "radius": 0.34,
+    "bend": 0.045,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.32,
+    "spread": 0.17,
+    "lift": 0.33,
+    "twist": 0.30015000000000003,
+    "branches": 35,
+    "forks": 9,
+    "density": 1.73,
+    "leafSize": 0.25,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "crown:spire",
+    "crown:tiers=15"
+  ],
+  "firstBlocker": "crown:spire",
+  "clusters": [
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

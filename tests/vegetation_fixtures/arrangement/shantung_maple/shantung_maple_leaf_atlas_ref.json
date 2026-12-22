@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Shantung Maple",
+  "family": "maple/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.537,
+    "lobes": 5,
+    "depth": 0.39,
+    "tooth": 0,
+    "palm": "broad",
+    "petiole": 0.195
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      103.66,
+      130.46,
+      62.84,
+      80.68
+    ],
+    "minRgba": [
+      52,
+      75,
+      37,
+      0
+    ],
+    "maxRgba": [
+      225,
+      255,
+      122,
+      255
+    ],
+    "alphaCoverageGe050": 0.31641,
+    "samples": {
+      "topLeft": [
+        66,
+        93,
+        46,
+        0
+      ],
+      "center": [
+        91,
+        117,
+        57,
+        0
+      ],
+      "midRight": [
+        89,
+        115,
+        56,
+        0
+      ],
+      "bottomMid": [
+        152,
+        180,
+        85,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "27ac008b2401b46874590720de3372c74a5812a5c9d8a05f971c80a8f34633d3",
+  "leafNormalSha256": "6d4307556bf7d9ac56e672af3f798ffefa3833dc0532240154e2684003a3b2c8",
+  "leafOrmSha256": "710d8ec1a01a5dd40dcaae1c3eae3e09651c61d94a0a4bc20d51fc45f54a6229"
+}

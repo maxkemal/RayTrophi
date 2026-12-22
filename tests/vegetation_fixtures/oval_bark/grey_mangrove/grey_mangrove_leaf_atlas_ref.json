@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Grey Mangrove",
+  "family": "oval/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.223,
+    "form": "ellipse",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      89.89,
+      110.59,
+      74.44,
+      147.86
+    ],
+    "minRgba": [
+      51,
+      68,
+      46,
+      0
+    ],
+    "maxRgba": [
+      166,
+      192,
+      130,
+      255
+    ],
+    "alphaCoverageGe050": 0.57986,
+    "samples": {
+      "topLeft": [
+        63,
+        83,
+        56,
+        0
+      ],
+      "center": [
+        80,
+        100,
+        67,
+        0
+      ],
+      "midRight": [
+        105,
+        127,
+        86,
+        0
+      ],
+      "bottomMid": [
+        125,
+        147,
+        99,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "70a2c814ec35940725f5d14ce0843fddf4cc10ea3df46ed966b8e07401fcb047",
+  "leafNormalSha256": "17ee49c4bd34d56b85f834c7dc2bbee73049b1f1345b9d517c6c85b340047e55",
+  "leafOrmSha256": "10b2b0d533a910c9e678d5d9209a89be0e3321056324b2a14bd811fc9013afe7"
+}

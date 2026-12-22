@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Dipteryx micrantha",
+  "family": "compound/reticulate",
+  "seed": 1,
+  "barkType": "reticulate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      109.2,
+      91.79,
+      63.58,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      255,
+      234,
+      176,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        132,
+        114,
+        81,
+        255
+      ],
+      "center": [
+        106,
+        82,
+        53,
+        255
+      ],
+      "midRight": [
+        125,
+        104,
+        71,
+        255
+      ],
+      "bottomMid": [
+        125,
+        103,
+        70,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.45,
+      127.99,
+      230.69,
+      255
+    ],
+    "minRgba": [
+      4,
+      8,
+      149,
+      255
+    ],
+    "maxRgba": [
+      252,
+      247,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        224,
+        141,
+        210,
+        255
+      ],
+      "center": [
+        195,
+        144,
+        235,
+        255
+      ],
+      "midRight": [
+        123,
+        118,
+        255,
+        255
+      ],
+      "bottomMid": [
+        17,
+        127,
+        190,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      210.37,
+      229.47,
+      0,
+      99.95
+    ],
+    "minRgba": [
+      61,
+      157,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      247
+    ],
+    "alphaCoverageGe050": 0.29996,
+    "samples": {
+      "topLeft": [
+        241,
+        232,
+        0,
+        124
+      ],
+      "center": [
+        208,
+        238,
+        0,
+        93
+      ],
+      "midRight": [
+        251,
+        226,
+        0,
+        133
+      ],
+      "bottomMid": [
+        235,
+        228,
+        0,
+        139
+      ]
+    }
+  },
+  "barkAlbedoSha256": "126cb649e67e84813f00615bfa9ee004f6ac4f3ab02a7a31a6ccde047c4d209d",
+  "barkNormalSha256": "55caf928aaf5c105a8c16d2b211ad9c2083dccf042b70d9566ce2c275ffdc881",
+  "barkOrmSha256": "9bcb80d3c46ef66af1ab1d2b3306d4d3e5c81a111075a602bddc2ff241553278"
+}

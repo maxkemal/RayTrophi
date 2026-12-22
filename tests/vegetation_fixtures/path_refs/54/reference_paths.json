@@ -1,0 +1,440 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "unit": "metres",
+  "paths": [
+    {
+      "id": "straight",
+      "label": "Düz (4 m)",
+      "closed": false,
+      "expectedAccepted": true,
+      "expectedRejectReason": null,
+      "spacingMeters": 0.5,
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          4,
+          0,
+          0
+        ]
+      ],
+      "totalLengthMeters": 4,
+      "segmentLengthsMeters": [
+        2,
+        2
+      ],
+      "startPoint": [
+        0,
+        0,
+        0
+      ],
+      "endPoint": [
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "l_shape",
+      "label": "L Şekli (3 m + 3 m)",
+      "closed": false,
+      "expectedAccepted": true,
+      "expectedRejectReason": null,
+      "spacingMeters": 0.5,
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          0,
+          0
+        ],
+        [
+          3,
+          0,
+          3
+        ]
+      ],
+      "totalLengthMeters": 6,
+      "segmentLengthsMeters": [
+        3,
+        3
+      ],
+      "startPoint": [
+        0,
+        0,
+        0
+      ],
+      "endPoint": [
+        3,
+        0,
+        3
+      ]
+    },
+    {
+      "id": "s_curve",
+      "label": "S Eğrisi (6 m açıklık)",
+      "closed": false,
+      "expectedAccepted": true,
+      "expectedRejectReason": null,
+      "spacingMeters": 0.5,
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0.75,
+          0,
+          0.8485
+        ],
+        [
+          1.5,
+          0,
+          1.2
+        ],
+        [
+          2.25,
+          0,
+          0.8485
+        ],
+        [
+          3,
+          0,
+          0
+        ],
+        [
+          3.75,
+          0,
+          -0.8485
+        ],
+        [
+          4.5,
+          0,
+          -1.2
+        ],
+        [
+          5.25,
+          0,
+          -0.8485
+        ],
+        [
+          6,
+          0,
+          0
+        ]
+      ],
+      "totalLengthMeters": 7.842947,
+      "segmentLengthsMeters": [
+        1.132454,
+        0.828283,
+        0.828283,
+        1.132454,
+        1.132454,
+        0.828283,
+        0.828283,
+        1.132454
+      ],
+      "startPoint": [
+        0,
+        0,
+        0
+      ],
+      "endPoint": [
+        6,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "closed_loop",
+      "label": "Kapalı Halka (r=2.5 m)",
+      "closed": true,
+      "expectedAccepted": true,
+      "expectedRejectReason": null,
+      "spacingMeters": 0.6,
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "points": [
+        [
+          2.5,
+          0,
+          0
+        ],
+        [
+          1.7678,
+          0,
+          1.7678
+        ],
+        [
+          0,
+          0,
+          2.5
+        ],
+        [
+          -1.7678,
+          0,
+          1.7678
+        ],
+        [
+          -2.5,
+          0,
+          0
+        ],
+        [
+          -1.7678,
+          0,
+          -1.7678
+        ],
+        [
+          0,
+          0,
+          -2.5
+        ],
+        [
+          1.7678,
+          0,
+          -1.7678
+        ]
+      ],
+      "totalLengthMeters": 15.30748,
+      "segmentLengthsMeters": [
+        1.913435,
+        1.913435,
+        1.913435,
+        1.913435,
+        1.913435,
+        1.913435,
+        1.913435,
+        1.913435
+      ],
+      "startPoint": [
+        2.5,
+        0,
+        0
+      ],
+      "endPoint": [
+        2.5,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "sloped_ground",
+      "label": "Eğimli Zemin (25°)",
+      "closed": false,
+      "expectedAccepted": true,
+      "expectedRejectReason": null,
+      "spacingMeters": 0.5,
+      "normal": [
+        -0.4226,
+        0.9063,
+        0
+      ],
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0.9326,
+          0
+        ],
+        [
+          4,
+          1.8652,
+          0
+        ]
+      ],
+      "totalLengthMeters": 4.413499,
+      "segmentLengthsMeters": [
+        2.206749,
+        2.206749
+      ],
+      "startPoint": [
+        0,
+        0,
+        0
+      ],
+      "endPoint": [
+        4,
+        1.8652,
+        0
+      ]
+    },
+    {
+      "id": "vertical_wall",
+      "label": "Dik Duvar (+Y tırmanış)",
+      "closed": false,
+      "expectedAccepted": true,
+      "expectedRejectReason": null,
+      "spacingMeters": 0.4,
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1.5,
+          0
+        ],
+        [
+          0,
+          3,
+          0
+        ]
+      ],
+      "totalLengthMeters": 3,
+      "segmentLengthsMeters": [
+        1.5,
+        1.5
+      ],
+      "startPoint": [
+        0,
+        0,
+        0
+      ],
+      "endPoint": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "id": "corner_wrap",
+      "label": "Köşe Dönüşü (90° duvar)",
+      "closed": false,
+      "expectedAccepted": true,
+      "expectedRejectReason": null,
+      "spacingMeters": 0.4,
+      "normal": [
+        0.7071,
+        0,
+        0.7071
+      ],
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1.5,
+          0.5,
+          0
+        ],
+        [
+          1.5,
+          1.5,
+          1.5
+        ]
+      ],
+      "totalLengthMeters": 3.383914,
+      "segmentLengthsMeters": [
+        1.581139,
+        1.802776
+      ],
+      "startPoint": [
+        0,
+        0,
+        0
+      ],
+      "endPoint": [
+        1.5,
+        1.5,
+        1.5
+      ]
+    },
+    {
+      "id": "gap_reject",
+      "label": "Boşluk (beklenen ret: 5 m atlama)",
+      "closed": false,
+      "expectedAccepted": false,
+      "expectedRejectReason": "segment_gap_exceeds_max_step",
+      "maxSegmentStepMeters": 2,
+      "spacingMeters": 0.5,
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0.5,
+          0,
+          0
+        ],
+        [
+          5.5,
+          0,
+          0
+        ],
+        [
+          6,
+          0,
+          0
+        ]
+      ],
+      "totalLengthMeters": 6,
+      "segmentLengthsMeters": [
+        0.5,
+        5,
+        0.5
+      ],
+      "startPoint": [
+        0,
+        0,
+        0
+      ],
+      "endPoint": [
+        6,
+        0,
+        0
+      ]
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Brazilian Coral Tree",
+  "family": "raceme/cork",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.434,
+    "fingers": 3,
+    "fingerWidth": 1.04,
+    "petiolule": 0.13
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      138.95,
+      69.65,
+      35.25,
+      88.43
+    ],
+    "minRgba": [
+      46,
+      36,
+      24,
+      0
+    ],
+    "maxRgba": [
+      255,
+      122,
+      52,
+      255
+    ],
+    "alphaCoverageGe050": 0.3468,
+    "samples": {
+      "topLeft": [
+        55,
+        84,
+        36,
+        0
+      ],
+      "center": [
+        200,
+        43,
+        29,
+        0
+      ],
+      "midRight": [
+        204,
+        44,
+        29,
+        0
+      ],
+      "bottomMid": [
+        241,
+        50,
+        34,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "d71c9dfa2325f65c465a67f2c32379a7d5cf9c2f3809c070b3b0084ce73b4386",
+  "leafNormalSha256": "9c2263324d13414db6e960f88319cc0f2fec00b7533d2a68cf8a0eb90c7b44f1",
+  "leafOrmSha256": "ec4c60391106f9d02adf0140e61f49fec596490ecf0e76966e381722270b5dd4"
+}

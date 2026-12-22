@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Himalayan Rhododendron",
+  "family": "rhododendron/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      98,
+      78.66,
+      60.7,
+      255
+    ],
+    "minRgba": [
+      13,
+      9,
+      6,
+      255
+    ],
+    "maxRgba": [
+      255,
+      207,
+      166,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        110,
+        87,
+        66,
+        255
+      ],
+      "center": [
+        132,
+        108,
+        85,
+        255
+      ],
+      "midRight": [
+        100,
+        76,
+        56,
+        255
+      ],
+      "bottomMid": [
+        114,
+        95,
+        76,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.55,
+      127.99,
+      225.02,
+      255
+    ],
+    "minRgba": [
+      2,
+      4,
+      145,
+      255
+    ],
+    "maxRgba": [
+      252,
+      250,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        208,
+        115,
+        226,
+        255
+      ],
+      "center": [
+        101,
+        100,
+        249,
+        255
+      ],
+      "midRight": [
+        124,
+        171,
+        247,
+        255
+      ],
+      "bottomMid": [
+        93,
+        96,
+        246,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      212.36,
+      222.68,
+      0,
+      108.33
+    ],
+    "minRgba": [
+      52,
+      157,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      225
+    ],
+    "alphaCoverageGe050": 0.31146,
+    "samples": {
+      "topLeft": [
+        234,
+        219,
+        0,
+        115
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        159
+      ],
+      "midRight": [
+        239,
+        210,
+        0,
+        123
+      ],
+      "bottomMid": [
+        247,
+        225,
+        0,
+        146
+      ]
+    }
+  },
+  "barkAlbedoSha256": "297f97d8322a81301a8494e3735a7fc6183f0c23686404114caffb3cf5d7bad3",
+  "barkNormalSha256": "3e8f1a9d3ea83c5d019e0288e338744ff6f7e839f4b8b3205a391e4af9e56684",
+  "barkOrmSha256": "4c7f39c1301053fbf2d8cdc365ce028b97fc7fcabeeba0eae1eb4200755a8c60"
+}

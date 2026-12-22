@@ -1,0 +1,97 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Polylepis incana",
+  "family": "compound/scroll",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.47,
+    "pairs": 1,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.191,
+    "terminalWidth": 0.18,
+    "rise": 0.281,
+    "petiolule": 0.12,
+    "tooth": 0.073
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      88.38,
+      103.81,
+      79.38,
+      42.05
+    ],
+    "minRgba": [
+      49,
+      61,
+      48,
+      0
+    ],
+    "maxRgba": [
+      160,
+      183,
+      137,
+      255
+    ],
+    "alphaCoverageGe050": 0.16488,
+    "samples": {
+      "topLeft": [
+        63,
+        76,
+        60,
+        0
+      ],
+      "center": [
+        79,
+        94,
+        72,
+        0
+      ],
+      "midRight": [
+        78,
+        93,
+        71,
+        0
+      ],
+      "bottomMid": [
+        121,
+        140,
+        105,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "6a8f4affbbfd55fdacbd93054823069b009e523082543f9b88f903bad495e982",
+  "leafNormalSha256": "100317d5e37b057f3d2bb937d1020acd8d4efef5ced011bfda36f59484458438",
+  "leafOrmSha256": "204d41f1845ce2f99b7ec7fc32bf9f726d4462b86655e5fecc7433ac452764dd"
+}

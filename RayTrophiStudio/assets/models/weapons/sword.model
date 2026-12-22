@@ -1,0 +1,20 @@
+# title: Sword
+# about: Straight double-edged sword, standing on its pommel
+# tags: kilic, longsword, medieval
+model sword m
+let l=0.95  #: Blade length | 0.02..20
+let w=l*0.055  #: Blade width | l*0.025..l*0.12
+let t=w*0.16  #: Blade thickness | w*0.06..w*0.3
+let grip=l*0.17  #: Grip length | l*0.08..l*0.4
+let guard=w*3.6  #: Guard width | w*1.5..w*7
+let r=w*0.42
+let g=r*2+grip
+blade = extrude -w/2,0 -w*0.1,-t/2 w*0.1,-t/2 w/2,0 w*0.1,t/2 -w*0.1,t/2 depth=l*0.88+w*0.5 top=.72,.8 rot=-90,0,0 move=0,g+l*0.44-w*0.25+w*0.4,0
+tip = extrude -w*0.36,0 -w*0.072,-t*0.4 w*0.072,-t*0.4 w*0.36,0 w*0.072,t*0.4 -w*0.072,t*0.4 depth=l*0.12 top=.02 rot=-90,0,0 move=0,g+l*0.94+w*0.39,0
+guard = hull -guard/2,g+w*0.32,0,w*0.13 guard/2,g+w*0.32,0,w*0.13 -w*0.3,g+w*0.2,0,w*0.2 w*0.3,g+w*0.2,0,w*0.2
+grip = revolve 0,r*1.2 w*0.2,r*1.2 ~w*0.27,r*2+grip*0.5 w*0.22,g+w*0.2 0,g+w*0.2
+wrap = helix d=w*0.46 h=grip*0.86 turns=min(9,floor(grip*0.86/(w*0.09))) t=w*0.075 at=0,r*2+grip*0.48,0
+pommel = sphere d=2*r at=0,r,0
+mat blade,tip color=.62,.63,.66 rough=.3 metal=1
+mat grip,wrap color=.2,.11,.06 rough=.75
+mat * color=.72,.55,.28 rough=.3 metal=1

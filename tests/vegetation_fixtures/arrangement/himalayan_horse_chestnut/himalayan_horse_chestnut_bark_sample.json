@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Himalayan Horse Chestnut",
+  "family": "palmate/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      94.72,
+      89.62,
+      76.76,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      242,
+      240,
+      220,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        103,
+        95,
+        80,
+        255
+      ],
+      "center": [
+        121,
+        115,
+        102,
+        255
+      ],
+      "midRight": [
+        101,
+        95,
+        83,
+        255
+      ],
+      "bottomMid": [
+        104,
+        101,
+        90,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.29,
+      128.04,
+      225.33,
+      255
+    ],
+    "minRgba": [
+      3,
+      3,
+      143,
+      255
+    ],
+    "maxRgba": [
+      252,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        207,
+        110,
+        226,
+        255
+      ],
+      "center": [
+        89,
+        88,
+        242,
+        255
+      ],
+      "midRight": [
+        138,
+        98,
+        251,
+        255
+      ],
+      "bottomMid": [
+        82,
+        99,
+        243,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      212.5,
+      221.34,
+      0,
+      105.78
+    ],
+    "minRgba": [
+      51,
+      151,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.30608,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        247,
+        225,
+        0,
+        125
+      ]
+    }
+  },
+  "barkAlbedoSha256": "ac3c510bf2aa181043e97ebf53d30039e99e16f5ed69320b75cf5949d174b3b8",
+  "barkNormalSha256": "fdb339c56ccc2b00a0f43a6848c313237c2db57d07e5143d4ded1ced1023bb71",
+  "barkOrmSha256": "2850f88ee943b55f0045d1f6998cf14f77d0b9b5df7eb68e43046994fb5470fe"
+}

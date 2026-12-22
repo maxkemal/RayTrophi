@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Water/WaterPhysicsBridge.h"
 #include "Water/WaterShoreField.h"
 
 #include <array>
@@ -25,23 +24,12 @@ struct ShoreFieldStatus {
     float waterElevation = 0.0f;
 };
 
-// Thread-safe runtime interaction hub shared by Physics, Terrain, VFX, Audio,
-// Scripting/IPC, and WaterVulkanRenderer (platform-independent: PC + Android).
-// Bounded queues prevent unbounded growth if consumers temporarily pause.
+// Thread-safe hub for the baked shore field (WaterShoreBake publishes it,
+// the renderers upload it, the API reports it). Wakes have their own
+// registry since W4b (WaterDynamicWaves.h).
 class WaterInteractionQueue {
 public:
-    static constexpr size_t kMaxPendingWakes = 256u;
-    static constexpr size_t kMaxPendingSplashes = 64u;
-
     static WaterInteractionQueue& global();
-
-    void pushWakeImpulse(const WaterWakeImpulse& impulse);
-    size_t drainWakeImpulses(std::vector<WaterWakeImpulse>& out, size_t maxCount = kMaxPendingWakes);
-    size_t pendingWakeCount() const;
-
-    void pushSplashEvent(const WaterSplashEvent& event);
-    size_t drainSplashEvents(std::vector<WaterSplashEvent>& out, size_t maxCount = kMaxPendingSplashes);
-    size_t pendingSplashCount() const;
 
     // Publishes the active baked terrain-to-water Shore SDF / depth field.
     void setShoreField(ShoreFieldData field);
@@ -53,25 +41,10 @@ public:
                                ShoreFieldData& outField,
                                uint64_t& outVersion) const;
 
-    // Clears queued impulses/splashes (used on scene reset or tests).
-    void clearEvents();
-
-    // Rasterizes dynamic wake impulses into a row-major R32F grid (e.g. for GPU upload
-    // into water_swe_step.comp binding 2).
-    static void rasterizeWakeImpulses(const WaterWakeImpulse* impulses,
-                                      size_t count,
-                                      float originX,
-                                      float originZ,
-                                      float spanMeters,
-                                      uint32_t resolution,
-                                      float* outGrid);
-
 private:
     WaterInteractionQueue() = default;
 
     mutable std::mutex mutex_;
-    std::vector<WaterWakeImpulse> wakes_;
-    std::vector<WaterSplashEvent> splashes_;
     ShoreFieldData shoreField_;
     uint64_t shoreFieldVersion_ = 0;
 };

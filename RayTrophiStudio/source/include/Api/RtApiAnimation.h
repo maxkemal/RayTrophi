@@ -208,4 +208,78 @@ Result listAnimStateMachines(const std::string& character,
 Result forceAnimState(const std::string& character, const std::string& state,
                       unsigned int node_id = 0);
 
+// ---------------------------------------------------------------------------
+// Property keys: material, world, terrain and water data on scene.timeline
+// (RtApiPropertyKeys.cpp). Transform keys are insertKeyframe in RtApiScene.h.
+//
+// kind      target                                      timeline track
+// material  object name; `material` picks one of its    the object's name
+//           materials (default: the first)
+// world     ignored                                     "World"
+// terrain   terrain name                                the terrain's name
+// water     V3 water surface id or name                 "Water_<id>"
+//
+// A key stores the scene's current values, like the panel buttons; `values`
+// overrides them. Playback applies a key when the playhead reaches another
+// frame, not at the moment it is inserted. Not undoable, like insertKeyframe.
+// ---------------------------------------------------------------------------
+struct PropertyKeyValue {
+    std::string property;
+    std::vector<float> value;         // 1 number, or 3 for a colour / direction
+};
+
+struct PropertyKeyRequest {
+    std::string kind;
+    std::string target;
+    int frame = 0;
+    std::string material;                    // kind "material" only
+    std::vector<std::string> properties;     // property or group names; empty: see each call
+    std::vector<PropertyKeyValue> values;    // insert only
+};
+
+struct PropertyKeyInfo {
+    std::string kind;
+    std::string track;
+    int frame = 0;
+    std::string material;                    // kind "material" only
+    std::vector<PropertyKeyValue> values;    // keyed properties only
+    std::string clouds_json;                 // kind "world" with the clouds group keyed
+    // kind "terrain": the key is a whole height field, reported as numbers.
+    int width = 0;
+    int height = 0;
+    float height_min = 0.0f;
+    float height_max = 0.0f;
+    float height_mean = 0.0f;
+    uint64_t bytes = 0;
+};
+
+struct KeyablePropertyInfo {
+    std::string name;
+    std::string group;                // properties of one group are keyed together
+    int components = 1;
+    bool accepts_value = true;        // false: only the current state can be keyed
+};
+
+struct KeyableInfo {
+    std::string kind;
+    std::vector<std::string> targets; // names accepted by insertPropertyKey now
+    std::vector<KeyablePropertyInfo> properties;
+};
+
+// Every kind, its targets in this scene and the properties it can key.
+Result listKeyable(std::vector<KeyableInfo>& out);
+
+// Empty properties and values: material, terrain and water key everything;
+// world must name what it keys. An existing key at the frame keeps its other data.
+Result insertPropertyKey(const PropertyKeyRequest& request, PropertyKeyInfo& out);
+
+// Empty properties remove the whole kind from that frame; other kinds on the
+// same key stay. material and terrain keys can only be removed whole.
+// out_remaining: whether the frame still has a key of this kind.
+Result removePropertyKey(const PropertyKeyRequest& request, bool& out_remaining);
+
+// Empty target lists every track of the kind.
+Result listPropertyKeys(const std::string& kind, const std::string& target,
+                        std::vector<PropertyKeyInfo>& out);
+
 } // namespace rtapi

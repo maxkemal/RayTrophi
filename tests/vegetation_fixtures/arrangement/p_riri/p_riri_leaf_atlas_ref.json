@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pūriri",
+  "family": "palmate/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.487,
+    "fingers": 5,
+    "fingerWidth": 0.94,
+    "petiolule": 0.111
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      67.74,
+      106.1,
+      55.41,
+      68.42
+    ],
+    "minRgba": [
+      21,
+      57,
+      30,
+      0
+    ],
+    "maxRgba": [
+      175,
+      212,
+      109,
+      255
+    ],
+    "alphaCoverageGe050": 0.26832,
+    "samples": {
+      "topLeft": [
+        32,
+        72,
+        39,
+        0
+      ],
+      "center": [
+        57,
+        94,
+        50,
+        0
+      ],
+      "midRight": [
+        56,
+        93,
+        49,
+        0
+      ],
+      "bottomMid": [
+        115,
+        150,
+        77,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2f35859aec161908c93804b6922c10030a294e805445816bf6f59b4a35c764c2",
+  "leafNormalSha256": "5d2f88c57b04a47d32c941a5cbd255d15870dfa255720d51bef33cdfb3b0176b",
+  "leafOrmSha256": "bc48996e370d96e3d5df4955cdcca8d47093924ad8e0c26a708b6e02005ca835"
+}

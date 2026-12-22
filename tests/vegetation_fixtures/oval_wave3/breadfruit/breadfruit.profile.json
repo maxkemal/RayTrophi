@@ -1,0 +1,106 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Breadfruit",
+  "botanicalName": "Artocarpus altilis",
+  "slug": "breadfruit",
+  "family": "oval/smooth",
+  "nonAscii": [],
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.21,
+      "upper": 1.05,
+      "fork": 0.76,
+      "tip": -0.08
+    },
+    "blade": {
+      "petiole": 0.114
+    },
+    "defaults": {
+      "bark": "#948671",
+      "grooveScale": 1.29,
+      "grooveDepth": 0.65,
+      "lichen": 0.12,
+      "scars": 0.22,
+      "leafFold": 0.21,
+      "leafTwist": 0.12,
+      "veins": 1,
+      "leafRoughness": 0.36,
+      "spots": 0.09
+    }
+  },
+  "nativeBarkEntry": null,
+  "margin": "native",
+  "foliageShape": "oval",
+  "foliageProfile": {
+    "width": 0.425,
+    "form": "lobed",
+    "ribs": 6,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.114,
+    "blade": "Breadfruit",
+    "lobes": 5,
+    "depth": 0.64
+  },
+  "crownForm": {
+    "stem": 0.87,
+    "widths": [
+      0.69,
+      0.99,
+      1,
+      0.82,
+      0.41
+    ],
+    "arch": 0.1,
+    "forkStart": null,
+    "forkLift": 0.81,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "blockers": [],
+  "notes": [
+    "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+    "in broadleaves.js table ({\"crown\":{\"lower\":1.21,\"upper\":1.05,\"fork\":0.76,\"tip\":-0.08},\"blade\":{\"petiole\":0.114},\"defaults\":{\"bark\":\"#948671\",\"grooveScale\":1.29,\"grooveDepth\":0.65,\"lichen\":0.12,\"scars\":0.22,\"leafFold\":0.21,\"leafTwist\":0.12,\"veins\":1,\"leafRoughness\":0.36,\"spots\":0.09}})",
+    "additional foliage keys: form=\"lobed\""
+  ],
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#948671",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.71,
+    "barkScale": 0.89,
+    "grooveScale": 1.29,
+    "grooveDepth": 0.65,
+    "scars": 0.22,
+    "lichen": 0.12,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 16,
+    "radius": 0.47,
+    "bend": 0.356,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.244,
+    "spread": 0.5,
+    "lift": 0.68,
+    "twist": 0.66,
+    "branches": 18,
+    "forks": 7,
+    "density": 1.31,
+    "leafSize": 0.393,
+    "droop": 0.27,
+    "irregularity": 0.5
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Southern Magnolia",
+  "botanicalName": "Magnolia grandiflora",
+  "slug": "southern_magnolia",
+  "family": "magnolia/lenticel",
+  "shape": "magnolia",
+  "barkType": "lenticel",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.33,
+      "upper": 0.8,
+      "fork": 0.63,
+      "tip": 0.14
+    },
+    "blade": {
+      "petiole": 0.108
+    },
+    "defaults": {
+      "bark": "#918880",
+      "grooveScale": 1.42,
+      "grooveDepth": 0.53,
+      "lichen": 0.075,
+      "scars": 0.18,
+      "leafRoughness": 0.24,
+      "leafCup": 0.148,
+      "leafFold": 0.17,
+      "spots": 0.054,
+      "underside": "#bb8755",
+      "undersideMix": 0.75
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.28,
+    "form": "ellipse",
+    "ribs": 10,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.108,
+    "blade": "Southern Magnolia"
+  },
+  "bark": {
+    "barkType": "lenticel",
+    "bark": "#918880",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.45,
+    "barkScale": 1,
+    "grooveScale": 1.42,
+    "grooveDepth": 0.53,
+    "scars": 0.18,
+    "lichen": 0.075,
+    "weathering": 0.26,
+    "roughness": 0.63
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 14,
+    "radius": 0.38,
+    "bend": 0.25,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.1,
+    "spread": 0.375,
+    "lift": 0.57,
+    "twist": 0.54,
+    "branches": 24,
+    "forks": 8,
+    "density": 1.13,
+    "leafSize": 0.225,
+    "droop": 0.14,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:magnolia",
+    "bark:lenticel",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:magnolia",
+  "clusters": [
+    "leaf_shape:magnolia",
+    "bark_type:lenticel",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

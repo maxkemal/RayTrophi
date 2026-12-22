@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pagoda Dogwood",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      92.97,
+      76.64,
+      66.92,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      235,
+      194,
+      177,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        103,
+        88,
+        79,
+        255
+      ],
+      "center": [
+        122,
+        101,
+        89,
+        255
+      ],
+      "midRight": [
+        62,
+        48,
+        39,
+        255
+      ],
+      "bottomMid": [
+        109,
+        92,
+        83,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.75,
+      128.04,
+      230.03,
+      255
+    ],
+    "minRgba": [
+      3,
+      4,
+      146,
+      255
+    ],
+    "maxRgba": [
+      252,
+      249,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        221,
+        136,
+        214,
+        255
+      ],
+      "center": [
+        94,
+        91,
+        245,
+        255
+      ],
+      "midRight": [
+        14,
+        152,
+        179,
+        255
+      ],
+      "bottomMid": [
+        147,
+        94,
+        249,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      219.74,
+      227.08,
+      0,
+      112.84
+    ],
+    "minRgba": [
+      58,
+      165,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      252
+    ],
+    "alphaCoverageGe050": 0.38317,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        191,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "902d37808e74d04c83bd49ee214605e2aaab9033c2b2e08360846e6b82c242f4",
+  "barkNormalSha256": "11cd58f39534c2ece4ca6d3b934f3261663f1394ccf4b67033ca982979fc2c28",
+  "barkOrmSha256": "56647d643edcbb5e4fe3c926b091952532c4ce87c9072cb2e3fdb8d07e6e7975"
+}

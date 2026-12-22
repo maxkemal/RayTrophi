@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "American Persimmon",
+  "family": "oval/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.284,
+    "form": "ovate",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.105,
+    "blade": "American Persimmon"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      115.29,
+      101.28,
+      37.27,
+      139.43
+    ],
+    "minRgba": [
+      46,
+      38,
+      11,
+      0
+    ],
+    "maxRgba": [
+      255,
+      217,
+      93,
+      255
+    ],
+    "alphaCoverageGe050": 0.54679,
+    "samples": {
+      "topLeft": [
+        58,
+        86,
+        36,
+        0
+      ],
+      "center": [
+        80,
+        48,
+        14,
+        0
+      ],
+      "midRight": [
+        79,
+        48,
+        14,
+        0
+      ],
+      "bottomMid": [
+        95,
+        57,
+        17,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "9fb6830b22f95a154c89435040c385dd2e4d675e89ea207258b4d87b7efe47d3",
+  "leafNormalSha256": "298c578525e33b8e6499ff61580291f383809a0ec9eff7a69ed46021101b14f1",
+  "leafOrmSha256": "dc73060f6b46315a3c1508b8d907cb07bb185decb8f77744b34cfb50d4a477cb"
+}

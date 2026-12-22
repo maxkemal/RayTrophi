@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mediterranean Olive",
+  "family": "lance/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.135,
+    "form": "ellipse",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.046,
+    "petiole": 0.075,
+    "blade": "Mediterranean Olive"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      113.09,
+      124.44,
+      87.99,
+      146.7
+    ],
+    "minRgba": [
+      61,
+      71,
+      46,
+      0
+    ],
+    "maxRgba": [
+      216,
+      228,
+      172,
+      255
+    ],
+    "alphaCoverageGe050": 0.5753,
+    "samples": {
+      "topLeft": [
+        76,
+        88,
+        58,
+        0
+      ],
+      "center": [
+        102,
+        113,
+        79,
+        0
+      ],
+      "midRight": [
+        138,
+        149,
+        108,
+        0
+      ],
+      "bottomMid": [
+        162,
+        172,
+        128,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ce01ad557e96008c9e5c8cab714e2d47668f8f6752d798fc662dd7be85690a38",
+  "leafNormalSha256": "44b248a65799f23fa7eb2a8f6a5027a380d1ffa7dd8447e4ac7e85e433c246e0",
+  "leafOrmSha256": "c1bc9fcbd27535a646b9063207f19dfb5d31bd9b9cf323226780b5978a248aae"
+}

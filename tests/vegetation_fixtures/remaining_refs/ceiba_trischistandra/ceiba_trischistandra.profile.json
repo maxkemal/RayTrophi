@@ -1,0 +1,97 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ceiba trischistandra",
+  "botanicalName": "Ceiba trischistandra",
+  "slug": "ceiba_trischistandra",
+  "family": "palmate/smooth",
+  "shape": "palmate",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.808,
+    "widths": [
+      0.995,
+      1,
+      0.892,
+      0.61,
+      0.277
+    ],
+    "arch": 0.112,
+    "forkStart": null,
+    "forkLift": 0.853,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": [
+      1.12,
+      1.25,
+      1.03,
+      0.663,
+      0.216
+    ]
+  },
+  "foliageProfile": {
+    "width": 0.38,
+    "fingers": 5,
+    "fingerWidth": 0.898,
+    "petiolule": 0.13,
+    "obovate": true,
+    "tooth": 0
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#727138",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 0.911,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.147,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 15.82,
+    "radius": 0.887,
+    "bend": 0.31,
+    "lean": 0,
+    "flare": 0.168,
+    "start": 0.349,
+    "spread": 0.686,
+    "lift": 0.429,
+    "twist": 0.702,
+    "branches": 10,
+    "forks": 7,
+    "density": 0.719,
+    "leafSize": 0.211,
+    "droop": 0.084,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:palmate",
+    "crown:bole=1.12,1.25,1.03,0.663,0.216"
+  ],
+  "firstBlocker": "shape:palmate",
+  "clusters": [
+    "leaf_shape:palmate",
+    "crown:bole"
+  ],
+  "ready": false
+}

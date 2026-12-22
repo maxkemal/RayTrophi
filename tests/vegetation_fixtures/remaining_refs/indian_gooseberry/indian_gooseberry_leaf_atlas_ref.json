@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Indian Gooseberry",
+  "family": "citrus/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.237,
+    "pairs": 12,
+    "pinnae": 0,
+    "terminal": false,
+    "compound": true,
+    "stagger": 0.48,
+    "slender": 0.369
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      105.34,
+      119.25,
+      45.47,
+      64.94
+    ],
+    "minRgba": [
+      56,
+      58,
+      21,
+      0
+    ],
+    "maxRgba": [
+      236,
+      247,
+      90,
+      255
+    ],
+    "alphaCoverageGe050": 0.25467,
+    "samples": {
+      "topLeft": [
+        73,
+        93,
+        37,
+        0
+      ],
+      "center": [
+        70,
+        73,
+        27,
+        0
+      ],
+      "midRight": [
+        69,
+        72,
+        26,
+        0
+      ],
+      "bottomMid": [
+        83,
+        87,
+        32,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "20262f4e9cd4213bc65d5bfe6a482f3c07009baf6c25ab1d0110aad5e35a3ba6",
+  "leafNormalSha256": "ac26dfb1fdc56d8bddba596a6627564fd16803da7076b57cf9c001a38f1da12e",
+  "leafOrmSha256": "b2217fb9f06ccb78797aa30a88e75de4346624c5422317daa298a0d79e296379"
+}

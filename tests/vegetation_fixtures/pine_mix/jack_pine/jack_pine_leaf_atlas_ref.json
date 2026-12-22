@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Jack Pine",
+  "family": "pine/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.34,
+    "pairs": 9,
+    "rise": 0.32,
+    "tuft": 2,
+    "pine": {
+      "needle": 0.034,
+      "length": 0.39531799999999995,
+      "weep": 0,
+      "scale": 2.114,
+      "aspect": 0.74
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      48.84,
+      87.9,
+      46.23,
+      69.65
+    ],
+    "minRgba": [
+      22,
+      44,
+      23,
+      0
+    ],
+    "maxRgba": [
+      147,
+      181,
+      91,
+      255
+    ],
+    "alphaCoverageGe050": 0.27313,
+    "samples": {
+      "topLeft": [
+        41,
+        83,
+        44,
+        0
+      ],
+      "center": [
+        41,
+        83,
+        44,
+        0
+      ],
+      "midRight": [
+        41,
+        83,
+        44,
+        0
+      ],
+      "bottomMid": [
+        41,
+        83,
+        44,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "04189a328022d30f19f63729d00a6c18086d593d90aa22774a7735b6638b53e6",
+  "leafNormalSha256": "bd183ff7cf1d326a764e5e70292df76bc6679baaa731d324a4aa8d03cdb8611a",
+  "leafOrmSha256": "b3b0f43a8c1eb67714972c8961d6be79e36073b9f99511b7531aa69b0e220795"
+}

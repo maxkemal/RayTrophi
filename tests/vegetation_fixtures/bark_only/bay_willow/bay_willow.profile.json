@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bay Willow",
+  "botanicalName": "Salix pentandra",
+  "slug": "bay_willow",
+  "family": "lance/fine",
+  "shape": "lance",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.74,
+    "widths": [
+      0.747,
+      0.963,
+      0.994,
+      0.726,
+      0.357
+    ],
+    "arch": 0.145,
+    "forkStart": null,
+    "forkLift": 1.153,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.189,
+    "form": "pointed",
+    "ribs": 11,
+    "teeth": 17,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#827c73",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.428,
+    "barkScale": 0.771,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.26,
+    "lichen": 0.446,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 8.964,
+    "radius": 0.312,
+    "bend": 0.496,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.194,
+    "spread": 0.538,
+    "lift": 0.817,
+    "twist": 0.585,
+    "branches": 16,
+    "forks": 7,
+    "density": 1.392,
+    "leafSize": 0.249,
+    "droop": 0.244,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:fine"
+  ],
+  "firstBlocker": "bark:fine",
+  "clusters": [
+    "bark_type:fine"
+  ],
+  "ready": false
+}

@@ -13,6 +13,15 @@ bool supportsVariants(const ScatterSource& source) {
     return plant.is_object() && plant.value("generator", "") == Vegetation::kUpstreamRevision;
 }
 
+const char* plantFieldHelp(const std::string& name) {
+    if (name == "variation") {
+        return "Blends each leaf toward Tips by a different amount. Choose contrasting Leaf "
+               "and Tips colors to see the effect. For variation between trees sharing one "
+               "material, use Object Info > Random in Material Nodes.";
+    }
+    return nullptr;
+}
+
 void qualityHint() {
     if (supportsBranches()) {
         ImGui::TextWrapped("Game and Scatter reduce wood detail and use fewer, larger leaves. "
@@ -63,58 +72,122 @@ void drawGrowthIcon(ImVec2 origin, float size, const std::string& form, ImU32 co
     }
 }
 
+#include "PlantLibraryTools.h"
+
 void drawSpeciesLibrary() {
+    json prefs;
+    const auto loaded = rtapi::vegetationCatalogPreferences(json::object(), prefs);
+    if (!loaded.ok) {
+        report(loaded, {});
+        return;
+    }
+    state.grid = prefs.at("grid").get<bool>();
+    const auto& favorites = prefs.at("favorites");
+    bool only = prefs.at("favorites_only").get<bool>();
     ImGui::Text("Asset library  (%zu)", state.species_names.size());
     ImGui::SameLine();
     if (ImGui::SmallButton(state.grid ? "List" : "Grid")) {
         state.grid = !state.grid;
+        saveLibrary({{"grid", state.grid}});
     }
     if (!state.draft.meshView) {
         Form::vec3Row("plantOrigin", "Position", state.position);
     }
-    Form::textRow("speciesFilter", "Search", state.catalogSearch, "Species name");
-    static int category = 0;
-    static const char* labels[] = {"All plants", "Trees", "Shrubs", "Grass", "Flowers", "Ferns"};
-    static const char* forms[] = {"", "", "shrub", "grass", "flower", "fern"};
-    ImGui::SetNextItemWidth(-1);
-    if (ImGui::Combo("##Plant type", &category, labels, IM_ARRAYSIZE(labels))) {
-        state.pendingSpecies.clear();
+    Form::textRow("speciesFilter", "Search", state.catalogSearch, "Name, region, habitat");
+    static const char* labels[] = {
+        "All plants", "Trees", "Shrubs", "Grass", "Flowers", "Ferns", "Landscape"};
+    static const char* forms[] = {"all", "tree", "shrub", "grass", "flower", "fern", "landscape"};
+    static const char* orders[] = {"Catalog order", "Name A-Z", "Shortest trees", "Tallest trees"};
+    static const char* keys[] = {"catalog", "name", "height_asc", "height_desc"};
+    int category = 0;
+    int order = 0;
+    for (int i = 0; i < IM_ARRAYSIZE(forms); ++i) {
+        if (prefs.at("category") == forms[i]) {
+            category = i;
+        }
     }
-    const auto search = searchKey(state.catalogSearch);
+    for (int i = 0; i < IM_ARRAYSIZE(keys); ++i) {
+        if (prefs.at("sort") == keys[i]) {
+            order = i;
+        }
+    }
+    if (ImGui::Checkbox("Favorites only", &only)) {
+        saveLibrary({{"favorites_only", only}});
+    }
+    ImGui::SetNextItemWidth(-1);
+    bool edited = ImGui::Combo("##Plant type", &category, labels, IM_ARRAYSIZE(labels));
+    ImGui::SetNextItemWidth(-1);
+    edited |= ImGui::Combo("##Sort plants", &order, orders, IM_ARRAYSIZE(orders));
+    if (edited) {
+        saveLibrary({{"category", forms[category]}, {"sort", keys[order]}});
+    }
     const float em = ImGui::GetFontSize();
     const float gap = ImGui::GetStyle().ItemSpacing.x;
     static std::string previousFilter;
-    const auto filter = std::to_string(category) + (state.grid ? "G" : "L") + search;
+    static std::vector<std::string> matches;
+    static json details;
+    const auto filter = std::to_string(category) + keys[order] +
+                        (state.grid ? "G" : "L") + (only ? favorites.dump() : "*") +
+                        state.catalogSearch;
     const bool changed = previousFilter != filter;
     if (changed) {
         state.pendingSpecies.clear();
+        json result;
+        const auto status = rtapi::vegetationSpecies(result, state.catalogSearch,
+                                                     forms[category], keys[order]);
+        if (!status.ok) {
+            ImGui::TextWrapped("%s", status.error.c_str());
+            return;
+        }
+        matches = result.at("species").get<std::vector<std::string>>();
+        if (only) {
+            std::erase_if(matches, [&](const auto& name) {
+                return std::find(favorites.begin(), favorites.end(), name) == favorites.end();
+            });
+        }
+        details = std::move(result.at("details"));
         previousFilter = filter;
     }
-    const float available = ImGui::GetContentRegionAvail().y;
-    const float limit = std::clamp(available * 0.45f, 5.0f * em, 17.0f * em);
+    ImGui::TextDisabled("%zu of %zu plants", matches.size(), state.species_names.size());
+    if (only || category || order || !state.catalogSearch.empty()) {
+        if (ImGui::GetContentRegionAvail().x > 14 * em) {
+            ImGui::SameLine();
+        }
+        if (ImGui::SmallButton("Clear filters")) {
+            state.catalogSearch.clear();
+            category = order = 0;
+            saveLibrary({{"category", "all"}, {"sort", "catalog"}, {"favorites_only", false}});
+            state.pendingSpecies.clear();
+        }
+    }
+    static float previewHeight = 0;
+    const float height = prefs.at("height_em").get<float>();
+    const float limit = (previewHeight > 0 ? previewHeight : height) * em;
     ImGui::BeginChild("##SpeciesResults", {0, limit}, false, ImGuiWindowFlags_AlwaysVerticalScrollbar);
     if (changed) {
         ImGui::SetScrollY(0);
     }
     const float width = ImGui::GetContentRegionAvail().x;
-    const int columns = std::clamp(int((width + gap) / (8.2f * em + gap)), 1, 4);
-    const float side = std::max(1.0f, (width - gap * (columns - 1)) / columns);
+    const float star = 1.25f * em;
+    const int columns = std::clamp(int((width + gap) / (9.5f * em + gap)), 1, 4);
+    const float side = std::max(1.0f, (width - gap * (columns - 1)) / columns - star);
     int index = 0;
     ImGui::BeginDisabled(running.valid());
-    for (const auto& species : state.species_names) {
-        const auto* native = Vegetation::nativeForm(species);
-        if ((category == 1 && native) ||
-            (category > 1 && (!native || std::string_view(native) != forms[category]))) {
-            continue;
-        }
-        if (!search.empty() && searchKey(species).find(search) == std::string::npos) {
-            continue;
+    for (const auto& species : matches) {
+        const auto& info = details.at(species);
+        char heightText[32] = {};
+        if (info.at("height_m").is_number()) {
+            std::snprintf(heightText, sizeof(heightText), "%.3g m", info.at("height_m").get<double>());
         }
         const bool selected = state.species == species;
-        if (state.grid && width >= 7 * em && limit >= 7.5f * em) {
-            if (index % columns) {
-                ImGui::SameLine();
-            }
+        const bool cards = state.grid && width >= 8.5f * em && limit >= 7.5f * em;
+        if (cards && index % columns) {
+            ImGui::SameLine();
+        }
+        ImGui::BeginGroup();
+        favoriteStar(species, favorites, star);
+        ImGui::SameLine(0, 0);
+        if (cards) {
             const float height = 7.2f * em;
             const auto pos = ImGui::GetCursorScreenPos();
             const auto end = ImVec2(pos.x + side, pos.y + height);
@@ -145,30 +218,56 @@ void drawSpeciesLibrary() {
                                    label.y);
                 ImGui::RenderTextEllipsis(draw, start, right, right.x,
                                           species.c_str(), nullptr, nullptr);
-                const float formWidth = ImGui::CalcTextSize(form.c_str()).x;
+                const auto caption = info.contains("mapping") ? form + " ~" : form;
+                const char* subtitle = heightText[0] && order >= 2 ? heightText : caption.c_str();
+                const float formWidth = ImGui::CalcTextSize(subtitle).x;
                 draw->AddText({pos.x + (side - formWidth) * 0.5f, pos.y + 6.f * em},
-                              selected ? accent : dim, form.c_str());
+                              selected ? accent : dim, subtitle);
             }
             ImGui::PopID();
-        } else if (ImGui::Selectable(species.c_str(), selected)) {
-            selectSpecies(species);
+        } else {
+            const auto label = order >= 2 && heightText[0] ? species + "   " + heightText : species;
+            if (ImGui::Selectable(label.c_str(), selected)) {
+                selectSpecies(species);
+            }
         }
-        if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip(state.draft.meshView ? "Preview %s defaults. Undo restores your draft."
-                                                   : "Add %s at Position. Scene Undo removes it.",
-                              species.c_str());
+        if ((ImGui::IsItemHovered() || ImGui::IsItemFocused()) && ImGui::BeginTooltip()) {
+            ImGui::PushTextWrapPos(26 * em);
+            ImGui::TextUnformatted(species.c_str());
+            if (info.contains("mapping")) {
+                ImGui::TextWrapped("%s", info.at("botanical_name").get<std::string>().c_str());
+                ImGui::TextWrapped("Based on %s", info.at("base_species").get<std::string>().c_str());
+                for (const auto& note : info.at("limitations")) {
+                    ImGui::TextWrapped("%s", note.get<std::string>().c_str());
+                }
+            }
+            if (heightText[0]) {
+                ImGui::TextWrapped("%s  /  %s", info.at("botanical_name").get<std::string>().c_str(),
+                                   heightText);
+                std::string tags;
+                for (const auto& tag : info.at("tags")) {
+                    if (!tags.empty()) {
+                        tags += ", ";
+                    }
+                    tags += tag.get<std::string>();
+                }
+                ImGui::TextWrapped("%s", tags.c_str());
+            }
+            ImGui::Separator();
+            ImGui::TextWrapped("%s", state.draft.meshView ? "Preview defaults. Undo restores your draft."
+                                                         : "Add at Position. Scene Undo removes it.");
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
         }
+        ImGui::EndGroup();
         ++index;
     }
     ImGui::EndDisabled();
     if (!index) {
         ImGui::TextWrapped("No matching species.");
-        if (ImGui::SmallButton("Clear filters")) {
-            state.catalogSearch.clear();
-            category = 0;
-        }
     }
     ImGui::EndChild();
+    libraryGrip(em, height, previewHeight);
     if (state.draft.meshView || running.valid()) {
         state.pendingSpecies.clear();
     }

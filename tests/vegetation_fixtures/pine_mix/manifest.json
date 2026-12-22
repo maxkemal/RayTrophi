@@ -1,0 +1,4029 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 26 (pine_mix)",
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "totalSpecies": 35,
+  "readyCount": 2,
+  "portPendingCount": 33,
+  "errorCount": 0,
+  "exportedSpecies": [
+    {
+      "species": "Atlas Cedar",
+      "botanicalName": "Cedrus atlantica",
+      "slug": "atlas_cedar",
+      "family": "pine/block",
+      "blockers": [
+        "bark:block",
+        "grow:species_custom"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 27671,
+          "barkVertices": 52818,
+          "barkTriangles": 75136,
+          "leafVertices": 166026,
+          "leafTriangles": 110684,
+          "totalTriangles": 185820,
+          "barkBounds": {
+            "min": [
+              -7.202056884765625,
+              0,
+              -8.058221817016602
+            ],
+            "max": [
+              7.253498077392578,
+              15.551223754882812,
+              6.598000526428223
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.860884666442871,
+              2.553973436355591,
+              -8.709291458129883
+            ],
+            "max": [
+              8.040433883666992,
+              16.300800323486328,
+              7.66538143157959
+            ]
+          }
+        },
+        "7": {
+          "leaves": 27912,
+          "barkVertices": 52818,
+          "barkTriangles": 75136,
+          "leafVertices": 167472,
+          "leafTriangles": 111648,
+          "totalTriangles": 186784,
+          "barkBounds": {
+            "min": [
+              -6.571921348571777,
+              0,
+              -4.626734733581543
+            ],
+            "max": [
+              6.480928421020508,
+              15.52502727508545,
+              6.9312591552734375
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.317907810211182,
+              3.2262136936187744,
+              -5.548108100891113
+            ],
+            "max": [
+              7.353048801422119,
+              16.156902313232422,
+              7.648898124694824
+            ]
+          }
+        },
+        "42": {
+          "leaves": 27705,
+          "barkVertices": 52818,
+          "barkTriangles": 75136,
+          "leafVertices": 166230,
+          "leafTriangles": 110820,
+          "totalTriangles": 185956,
+          "barkBounds": {
+            "min": [
+              -6.38429069519043,
+              0,
+              -6.143627166748047
+            ],
+            "max": [
+              6.326984405517578,
+              15.793088912963867,
+              6.40870475769043
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.403192520141602,
+              2.989424228668213,
+              -7.0891876220703125
+            ],
+            "max": [
+              7.123293399810791,
+              16.38715171813965,
+              7.239511966705322
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Austrian Pine",
+      "botanicalName": "Pinus nigra",
+      "slug": "austrian_pine",
+      "family": "pine/plate",
+      "blockers": [
+        "crown:spire",
+        "crown:tiers=8"
+      ],
+      "firstBlocker": "crown:spire",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 8784,
+          "barkVertices": 37286,
+          "barkTriangles": 55456,
+          "leafVertices": 52704,
+          "leafTriangles": 35136,
+          "totalTriangles": 90592,
+          "barkBounds": {
+            "min": [
+              -8.614812850952148,
+              0,
+              -7.657928466796875
+            ],
+            "max": [
+              6.268538475036621,
+              22.634559631347656,
+              8.83309555053711
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.364476203918457,
+              5.198509693145752,
+              -8.738369941711426
+            ],
+            "max": [
+              7.102097988128662,
+              23.645524978637695,
+              9.59566593170166
+            ]
+          }
+        },
+        "7": {
+          "leaves": 8834,
+          "barkVertices": 37286,
+          "barkTriangles": 55456,
+          "leafVertices": 53004,
+          "leafTriangles": 35336,
+          "totalTriangles": 90792,
+          "barkBounds": {
+            "min": [
+              -8.452168464660645,
+              0,
+              -7.713838577270508
+            ],
+            "max": [
+              6.696593761444092,
+              22.817535400390625,
+              7.29541015625
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.349386215209961,
+              5.117946147918701,
+              -8.526368141174316
+            ],
+            "max": [
+              7.535681247711182,
+              23.617263793945312,
+              8.107795715332031
+            ]
+          }
+        },
+        "42": {
+          "leaves": 8757,
+          "barkVertices": 37286,
+          "barkTriangles": 55456,
+          "leafVertices": 52542,
+          "leafTriangles": 35028,
+          "totalTriangles": 90484,
+          "barkBounds": {
+            "min": [
+              -8.350920677185059,
+              0,
+              -6.845243453979492
+            ],
+            "max": [
+              7.37213134765625,
+              22.372623443603516,
+              7.0299224853515625
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.924650192260742,
+              4.795283317565918,
+              -8.04497241973877
+            ],
+            "max": [
+              8.075551986694336,
+              23.157442092895508,
+              7.6882100105285645
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Bishop Pine",
+      "botanicalName": "Pinus muricata",
+      "slug": "bishop_pine",
+      "family": "pine/block",
+      "blockers": [
+        "bark:block",
+        "crown:tiers=5"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 12348,
+          "barkVertices": 28926,
+          "barkTriangles": 42752,
+          "leafVertices": 74088,
+          "leafTriangles": 49392,
+          "totalTriangles": 92144,
+          "barkBounds": {
+            "min": [
+              -7.539585590362549,
+              0,
+              -7.795420169830322
+            ],
+            "max": [
+              7.976134777069092,
+              13.320618629455566,
+              7.3862199783325195
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.128450393676758,
+              4.682104587554932,
+              -8.252423286437988
+            ],
+            "max": [
+              8.547286033630371,
+              13.876900672912598,
+              8.175477981567383
+            ]
+          }
+        },
+        "7": {
+          "leaves": 12433,
+          "barkVertices": 28926,
+          "barkTriangles": 42752,
+          "leafVertices": 74598,
+          "leafTriangles": 49732,
+          "totalTriangles": 92484,
+          "barkBounds": {
+            "min": [
+              -5.702300071716309,
+              0,
+              -8.115842819213867
+            ],
+            "max": [
+              7.2377777099609375,
+              13.192853927612305,
+              6.7482099533081055
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.301583290100098,
+              4.36710262298584,
+              -8.683688163757324
+            ],
+            "max": [
+              7.907580852508545,
+              13.812782287597656,
+              7.305102825164795
+            ]
+          }
+        },
+        "42": {
+          "leaves": 12396,
+          "barkVertices": 28926,
+          "barkTriangles": 42752,
+          "leafVertices": 74376,
+          "leafTriangles": 49584,
+          "totalTriangles": 92336,
+          "barkBounds": {
+            "min": [
+              -6.705244541168213,
+              0,
+              -7.890047550201416
+            ],
+            "max": [
+              5.703391075134277,
+              12.873930931091309,
+              6.077364921569824
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.276219844818115,
+              4.274747848510742,
+              -8.412110328674316
+            ],
+            "max": [
+              6.527798652648926,
+              13.62887191772461,
+              6.478463649749756
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Bog Pine",
+      "botanicalName": "Pinus uncinata",
+      "slug": "bog_pine",
+      "family": "pine/plate",
+      "blockers": [
+        "crown:spire",
+        "crown:tiers=9"
+      ],
+      "firstBlocker": "crown:spire",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 8558,
+          "barkVertices": 42348,
+          "barkTriangles": 58484,
+          "leafVertices": 51348,
+          "leafTriangles": 34232,
+          "totalTriangles": 92716,
+          "barkBounds": {
+            "min": [
+              -3.053793430328369,
+              0,
+              -3.1747937202453613
+            ],
+            "max": [
+              2.9125165939331055,
+              13.830184936523438,
+              2.666764259338379
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.3984057903289795,
+              3.7426681518554688,
+              -3.407761573791504
+            ],
+            "max": [
+              3.0700981616973877,
+              14.202109336853027,
+              3.150381565093994
+            ]
+          }
+        },
+        "7": {
+          "leaves": 8591,
+          "barkVertices": 42433,
+          "barkTriangles": 58644,
+          "leafVertices": 51546,
+          "leafTriangles": 34364,
+          "totalTriangles": 93008,
+          "barkBounds": {
+            "min": [
+              -3.2905142307281494,
+              0,
+              -2.51777982711792
+            ],
+            "max": [
+              2.8094332218170166,
+              13.767170906066895,
+              3.061046838760376
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.4103047847747803,
+              3.5049123764038086,
+              -2.9639484882354736
+            ],
+            "max": [
+              3.1673874855041504,
+              14.133705139160156,
+              3.4325509071350098
+            ]
+          }
+        },
+        "42": {
+          "leaves": 8634,
+          "barkVertices": 42348,
+          "barkTriangles": 58484,
+          "leafVertices": 51804,
+          "leafTriangles": 34536,
+          "totalTriangles": 93020,
+          "barkBounds": {
+            "min": [
+              -2.8996951580047607,
+              0,
+              -2.6789028644561768
+            ],
+            "max": [
+              3.5362613201141357,
+              13.992548942565918,
+              3.190739393234253
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.214076519012451,
+              3.3170502185821533,
+              -3.0091350078582764
+            ],
+            "max": [
+              3.682542085647583,
+              14.439605712890625,
+              3.5128231048583984
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Canary Island Pine",
+      "botanicalName": "Pinus canariensis",
+      "slug": "canary_island_pine",
+      "family": "pine/plate",
+      "blockers": [
+        "crown:spire",
+        "crown:tiers=11"
+      ],
+      "firstBlocker": "crown:spire",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 10550,
+          "barkVertices": 39733,
+          "barkTriangles": 58880,
+          "leafVertices": 63300,
+          "leafTriangles": 42200,
+          "totalTriangles": 101080,
+          "barkBounds": {
+            "min": [
+              -8.055662155151367,
+              0,
+              -8.9232759475708
+            ],
+            "max": [
+              7.822134971618652,
+              27.211105346679688,
+              9.935302734375
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.481769561767578,
+              6.04160737991333,
+              -9.851113319396973
+            ],
+            "max": [
+              8.74668025970459,
+              28.242050170898438,
+              11.0662202835083
+            ]
+          }
+        },
+        "7": {
+          "leaves": 10575,
+          "barkVertices": 39818,
+          "barkTriangles": 59040,
+          "leafVertices": 63450,
+          "leafTriangles": 42300,
+          "totalTriangles": 101340,
+          "barkBounds": {
+            "min": [
+              -8.95576000213623,
+              0,
+              -8.281805038452148
+            ],
+            "max": [
+              6.89047384262085,
+              26.73216438293457,
+              8.360033988952637
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -10.331915855407715,
+              5.7991557121276855,
+              -9.467907905578613
+            ],
+            "max": [
+              8.032092094421387,
+              27.80970573425293,
+              9.4581937789917
+            ]
+          }
+        },
+        "42": {
+          "leaves": 10483,
+          "barkVertices": 39818,
+          "barkTriangles": 59040,
+          "leafVertices": 62898,
+          "leafTriangles": 41932,
+          "totalTriangles": 100972,
+          "barkBounds": {
+            "min": [
+              -7.851650238037109,
+              0,
+              -8.007772445678711
+            ],
+            "max": [
+              8.23149299621582,
+              26.730318069458008,
+              8.061893463134766
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.962568283081055,
+              5.641843795776367,
+              -9.316765785217285
+            ],
+            "max": [
+              9.902026176452637,
+              27.82029914855957,
+              9.581406593322754
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Cedar of Lebanon",
+      "botanicalName": "Cedrus libani",
+      "slug": "cedar_of_lebanon",
+      "family": "pine/furrowed",
+      "blockers": [
+        "crown:spire",
+        "crown:tiers=5"
+      ],
+      "firstBlocker": "crown:spire",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 9365,
+          "barkVertices": 39818,
+          "barkTriangles": 59040,
+          "leafVertices": 56190,
+          "leafTriangles": 37460,
+          "totalTriangles": 96500,
+          "barkBounds": {
+            "min": [
+              -10.293770790100098,
+              0,
+              -9.422887802124023
+            ],
+            "max": [
+              8.371435165405273,
+              19.15620231628418,
+              11.445904731750488
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -11.014890670776367,
+              3.8213798999786377,
+              -10.300285339355469
+            ],
+            "max": [
+              9.062088966369629,
+              19.87069320678711,
+              12.020209312438965
+            ]
+          }
+        },
+        "7": {
+          "leaves": 9374,
+          "barkVertices": 39818,
+          "barkTriangles": 59040,
+          "leafVertices": 56244,
+          "leafTriangles": 37496,
+          "totalTriangles": 96536,
+          "barkBounds": {
+            "min": [
+              -10.46706485748291,
+              0,
+              -9.61491584777832
+            ],
+            "max": [
+              8.058351516723633,
+              19.120019912719727,
+              9.46731948852539
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -11.194913864135742,
+              3.4400832653045654,
+              -10.189207077026367
+            ],
+            "max": [
+              9.064423561096191,
+              19.56898307800293,
+              10.201456069946289
+            ]
+          }
+        },
+        "42": {
+          "leaves": 9376,
+          "barkVertices": 39818,
+          "barkTriangles": 59040,
+          "leafVertices": 56256,
+          "leafTriangles": 37504,
+          "totalTriangles": 96544,
+          "barkBounds": {
+            "min": [
+              -10.031798362731934,
+              0,
+              -8.254481315612793
+            ],
+            "max": [
+              9.628771781921387,
+              19.111310958862305,
+              8.721457481384277
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -10.721905708312988,
+              3.355684518814087,
+              -8.989022254943848
+            ],
+            "max": [
+              10.234819412231445,
+              19.495084762573242,
+              9.61959171295166
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Chir Pine",
+      "botanicalName": "Pinus roxburghii",
+      "slug": "chir_pine",
+      "family": "pine/furrowed",
+      "blockers": [],
+      "firstBlocker": null,
+      "ready": true,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 19735,
+          "barkVertices": 37598,
+          "barkTriangles": 54336,
+          "leafVertices": 118410,
+          "leafTriangles": 78940,
+          "totalTriangles": 133276,
+          "barkBounds": {
+            "min": [
+              -8.498181343078613,
+              0,
+              -7.06171178817749
+            ],
+            "max": [
+              7.107594013214111,
+              25.956789016723633,
+              7.368089199066162
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.742091178894043,
+              10.443949699401855,
+              -8.332915306091309
+            ],
+            "max": [
+              8.473381042480469,
+              27.240665435791016,
+              8.66993522644043
+            ]
+          }
+        },
+        "7": {
+          "leaves": 19787,
+          "barkVertices": 37513,
+          "barkTriangles": 54176,
+          "leafVertices": 118722,
+          "leafTriangles": 79148,
+          "totalTriangles": 133324,
+          "barkBounds": {
+            "min": [
+              -8.11233139038086,
+              0,
+              -8.38277530670166
+            ],
+            "max": [
+              8.966148376464844,
+              25.76565170288086,
+              7.073146343231201
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.717928886413574,
+              9.616861343383789,
+              -9.759759902954102
+            ],
+            "max": [
+              10.186412811279297,
+              27.172937393188477,
+              8.243057250976562
+            ]
+          }
+        },
+        "42": {
+          "leaves": 19845,
+          "barkVertices": 37513,
+          "barkTriangles": 54176,
+          "leafVertices": 119070,
+          "leafTriangles": 79380,
+          "totalTriangles": 133556,
+          "barkBounds": {
+            "min": [
+              -9.530488014221191,
+              0,
+              -6.7236833572387695
+            ],
+            "max": [
+              8.65019702911377,
+              26.175756454467773,
+              7.152985572814941
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -10.47302532196045,
+              10.252520561218262,
+              -8.233016967773438
+            ],
+            "max": [
+              10.100492477416992,
+              27.215412139892578,
+              8.505258560180664
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Coulter Pine",
+      "botanicalName": "Pinus coulteri",
+      "slug": "coulter_pine",
+      "family": "pine/furrowed",
+      "blockers": [
+        "organ:cone",
+        "crown:tiers=5"
+      ],
+      "firstBlocker": "organ:cone",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "cone",
+      "seeds": {
+        "1": {
+          "leaves": 13183,
+          "barkVertices": 30296,
+          "barkTriangles": 44640,
+          "leafVertices": 79098,
+          "leafTriangles": 52732,
+          "totalTriangles": 97372,
+          "barkBounds": {
+            "min": [
+              -7.998837947845459,
+              0,
+              -7.802334308624268
+            ],
+            "max": [
+              7.640596866607666,
+              16.928136825561523,
+              7.379178524017334
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.944278717041016,
+              5.383846282958984,
+              -8.88465404510498
+            ],
+            "max": [
+              8.591156959533691,
+              18.127243041992188,
+              8.7275972366333
+            ]
+          }
+        },
+        "7": {
+          "leaves": 13083,
+          "barkVertices": 30296,
+          "barkTriangles": 44640,
+          "leafVertices": 78498,
+          "leafTriangles": 52332,
+          "totalTriangles": 96972,
+          "barkBounds": {
+            "min": [
+              -6.035244941711426,
+              0,
+              -8.228557586669922
+            ],
+            "max": [
+              7.431875705718994,
+              16.642858505249023,
+              6.790904521942139
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.094322204589844,
+              5.047893047332764,
+              -9.041009902954102
+            ],
+            "max": [
+              8.4590425491333,
+              17.803850173950195,
+              7.593740463256836
+            ]
+          }
+        },
+        "42": {
+          "leaves": 13072,
+          "barkVertices": 30296,
+          "barkTriangles": 44640,
+          "leafVertices": 78432,
+          "leafTriangles": 52288,
+          "totalTriangles": 96928,
+          "barkBounds": {
+            "min": [
+              -6.979106903076172,
+              0,
+              -8.262524604797363
+            ],
+            "max": [
+              5.872431755065918,
+              16.718957901000977,
+              6.24910831451416
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.040253639221191,
+              4.802663326263428,
+              -9.163463592529297
+            ],
+            "max": [
+              7.111810684204102,
+              17.822662353515625,
+              7.031470775604248
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Deodar Cedar",
+      "botanicalName": "Cedrus deodara",
+      "slug": "deodar_cedar",
+      "family": "pine/plate",
+      "blockers": [
+        "grow:species_custom"
+      ],
+      "firstBlocker": "grow:species_custom",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 35054,
+          "barkVertices": 65815,
+          "barkTriangles": 92288,
+          "leafVertices": 210324,
+          "leafTriangles": 140216,
+          "totalTriangles": 232504,
+          "barkBounds": {
+            "min": [
+              -7.492347717285156,
+              0,
+              -6.4300007820129395
+            ],
+            "max": [
+              6.2184224128723145,
+              21.35364532470703,
+              7.802530765533447
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.350563049316406,
+              -0.3982788920402527,
+              -7.264030456542969
+            ],
+            "max": [
+              7.131807327270508,
+              21.19230079650879,
+              8.698562622070312
+            ]
+          }
+        },
+        "7": {
+          "leaves": 34788,
+          "barkVertices": 65900,
+          "barkTriangles": 92448,
+          "leafVertices": 208728,
+          "leafTriangles": 139152,
+          "totalTriangles": 231600,
+          "barkBounds": {
+            "min": [
+              -7.0927300453186035,
+              0,
+              -7.21181058883667
+            ],
+            "max": [
+              6.8530049324035645,
+              21.35015296936035,
+              8.526615142822266
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.09935474395752,
+              0.41130954027175903,
+              -8.272841453552246
+            ],
+            "max": [
+              7.6903395652771,
+              20.80327033996582,
+              9.270415306091309
+            ]
+          }
+        },
+        "42": {
+          "leaves": 34816,
+          "barkVertices": 65815,
+          "barkTriangles": 92288,
+          "leafVertices": 208896,
+          "leafTriangles": 139264,
+          "totalTriangles": 231552,
+          "barkBounds": {
+            "min": [
+              -6.5090155601501465,
+              0,
+              -6.470015525817871
+            ],
+            "max": [
+              7.258862018585205,
+              21.340654373168945,
+              7.933943271636963
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.595043659210205,
+              0.2852758467197418,
+              -7.747499465942383
+            ],
+            "max": [
+              8.005034446716309,
+              20.80153465270996,
+              8.911352157592773
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Eastern White Pine",
+      "botanicalName": "Pinus strobus",
+      "slug": "eastern_white_pine",
+      "family": "pine/furrowed",
+      "blockers": [
+        "grow:species_custom"
+      ],
+      "firstBlocker": "grow:species_custom",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 27441,
+          "barkVertices": 48106,
+          "barkTriangles": 69184,
+          "leafVertices": 164646,
+          "leafTriangles": 109764,
+          "totalTriangles": 178948,
+          "barkBounds": {
+            "min": [
+              -7.55967903137207,
+              0,
+              -6.843255519866943
+            ],
+            "max": [
+              6.390357971191406,
+              23.06273078918457,
+              5.888032913208008
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.41889762878418,
+              6.174096584320068,
+              -7.634912490844727
+            ],
+            "max": [
+              7.111032485961914,
+              23.88847541809082,
+              6.515538692474365
+            ]
+          }
+        },
+        "7": {
+          "leaves": 27666,
+          "barkVertices": 48106,
+          "barkTriangles": 69184,
+          "leafVertices": 165996,
+          "leafTriangles": 110664,
+          "totalTriangles": 179848,
+          "barkBounds": {
+            "min": [
+              -5.956050395965576,
+              0,
+              -5.232674598693848
+            ],
+            "max": [
+              5.661834239959717,
+              22.822450637817383,
+              5.619894027709961
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.8053789138793945,
+              6.686091899871826,
+              -6.04920768737793
+            ],
+            "max": [
+              6.3719964027404785,
+              23.724853515625,
+              6.352675914764404
+            ]
+          }
+        },
+        "42": {
+          "leaves": 27344,
+          "barkVertices": 48106,
+          "barkTriangles": 69184,
+          "leafVertices": 164064,
+          "leafTriangles": 109376,
+          "totalTriangles": 178560,
+          "barkBounds": {
+            "min": [
+              -6.666149616241455,
+              0,
+              -6.221479415893555
+            ],
+            "max": [
+              5.482335567474365,
+              22.875795364379883,
+              6.454283714294434
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.456429958343506,
+              6.346238613128662,
+              -6.897458076477051
+            ],
+            "max": [
+              6.012850761413574,
+              23.810129165649414,
+              7.220195293426514
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Great Basin Bristlecone Pine",
+      "botanicalName": "Pinus longaeva",
+      "slug": "great_basin_bristlecone_pine",
+      "family": "pine/furrowed",
+      "blockers": [
+        "grow:species_custom"
+      ],
+      "firstBlocker": "grow:species_custom",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 7108,
+          "barkVertices": 20430,
+          "barkTriangles": 32152,
+          "leafVertices": 42648,
+          "leafTriangles": 28432,
+          "totalTriangles": 60584,
+          "barkBounds": {
+            "min": [
+              -1.6856791973114014,
+              0,
+              -2.0999844074249268
+            ],
+            "max": [
+              3.771648406982422,
+              7.5589189529418945,
+              1.7772371768951416
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -1.7924476861953735,
+              2.3729026317596436,
+              -2.355872631072998
+            ],
+            "max": [
+              4.045778274536133,
+              7.599485874176025,
+              2.0487172603607178
+            ]
+          }
+        },
+        "7": {
+          "leaves": 7234,
+          "barkVertices": 20515,
+          "barkTriangles": 32312,
+          "leafVertices": 43404,
+          "leafTriangles": 28936,
+          "totalTriangles": 61248,
+          "barkBounds": {
+            "min": [
+              -1.3794593811035156,
+              0,
+              -2.955636501312256
+            ],
+            "max": [
+              4.694121360778809,
+              7.504135608673096,
+              2.4749605655670166
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -1.6040316820144653,
+              1.797881841659546,
+              -3.189436674118042
+            ],
+            "max": [
+              4.893630027770996,
+              7.331896781921387,
+              2.6647067070007324
+            ]
+          }
+        },
+        "42": {
+          "leaves": 7268,
+          "barkVertices": 20430,
+          "barkTriangles": 32152,
+          "leafVertices": 43608,
+          "leafTriangles": 29072,
+          "totalTriangles": 61224,
+          "barkBounds": {
+            "min": [
+              -1.8463503122329712,
+              0,
+              -3.305781602859497
+            ],
+            "max": [
+              3.7273757457733154,
+              7.522261142730713,
+              2.725799798965454
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.0694570541381836,
+              2.2458956241607666,
+              -3.637624979019165
+            ],
+            "max": [
+              3.925964593887329,
+              7.3486328125,
+              2.90995192527771
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Himalayan Blue Pine",
+      "botanicalName": "Pinus wallichiana",
+      "slug": "himalayan_blue_pine",
+      "family": "pine/plate",
+      "blockers": [
+        "crown:spire",
+        "crown:tiers=9"
+      ],
+      "firstBlocker": "crown:spire",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 9286,
+          "barkVertices": 42308,
+          "barkTriangles": 63008,
+          "leafVertices": 55716,
+          "leafTriangles": 37144,
+          "totalTriangles": 100152,
+          "barkBounds": {
+            "min": [
+              -8.32819652557373,
+              0,
+              -7.693938732147217
+            ],
+            "max": [
+              7.311591148376465,
+              25.4356689453125,
+              8.337089538574219
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.408164024353027,
+              1.7176233530044556,
+              -8.745445251464844
+            ],
+            "max": [
+              8.551488876342773,
+              25.88682746887207,
+              9.562994956970215
+            ]
+          }
+        },
+        "7": {
+          "leaves": 9378,
+          "barkVertices": 42308,
+          "barkTriangles": 63008,
+          "leafVertices": 56268,
+          "leafTriangles": 37512,
+          "totalTriangles": 100520,
+          "barkBounds": {
+            "min": [
+              -7.716040134429932,
+              0,
+              -8.53817367553711
+            ],
+            "max": [
+              7.6375250816345215,
+              25.05181121826172,
+              6.65652322769165
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.165653228759766,
+              1.6234861612319946,
+              -9.951425552368164
+            ],
+            "max": [
+              8.992053031921387,
+              25.16510772705078,
+              7.550766468048096
+            ]
+          }
+        },
+        "42": {
+          "leaves": 9255,
+          "barkVertices": 42308,
+          "barkTriangles": 63008,
+          "leafVertices": 55530,
+          "leafTriangles": 37020,
+          "totalTriangles": 100028,
+          "barkBounds": {
+            "min": [
+              -6.645964622497559,
+              0,
+              -7.697547435760498
+            ],
+            "max": [
+              7.306361675262451,
+              25.318843841552734,
+              9.631053924560547
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.9761433601379395,
+              1.7031902074813843,
+              -8.662808418273926
+            ],
+            "max": [
+              8.115297317504883,
+              25.634206771850586,
+              11.280489921569824
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Italian Stone Pine",
+      "botanicalName": "Pinus pinea",
+      "slug": "italian_stone_pine",
+      "family": "pine/block",
+      "blockers": [
+        "bark:block",
+        "grow:species_custom"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 26015,
+          "barkVertices": 35173,
+          "barkTriangles": 50432,
+          "leafVertices": 156090,
+          "leafTriangles": 104060,
+          "totalTriangles": 154492,
+          "barkBounds": {
+            "min": [
+              -6.560662269592285,
+              0,
+              -7.821082592010498
+            ],
+            "max": [
+              7.82749605178833,
+              16.003223419189453,
+              7.451953887939453
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.192856311798096,
+              10.077313423156738,
+              -8.536582946777344
+            ],
+            "max": [
+              8.382760047912598,
+              16.449296951293945,
+              8.037857055664062
+            ]
+          }
+        },
+        "7": {
+          "leaves": 26033,
+          "barkVertices": 35258,
+          "barkTriangles": 50592,
+          "leafVertices": 156198,
+          "leafTriangles": 104132,
+          "totalTriangles": 154724,
+          "barkBounds": {
+            "min": [
+              -6.963620185852051,
+              0,
+              -8.66830825805664
+            ],
+            "max": [
+              8.653965950012207,
+              16.050302505493164,
+              9.277173042297363
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.441818714141846,
+              9.983963966369629,
+              -9.18149185180664
+            ],
+            "max": [
+              9.094185829162598,
+              16.549970626831055,
+              10.11943244934082
+            ]
+          }
+        },
+        "42": {
+          "leaves": 25865,
+          "barkVertices": 35428,
+          "barkTriangles": 50912,
+          "leafVertices": 155190,
+          "leafTriangles": 103460,
+          "totalTriangles": 154372,
+          "barkBounds": {
+            "min": [
+              -6.130246639251709,
+              0,
+              -7.662759780883789
+            ],
+            "max": [
+              9.252458572387695,
+              15.98548698425293,
+              8.157808303833008
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.7509870529174805,
+              10.011967658996582,
+              -8.159939765930176
+            ],
+            "max": [
+              9.713651657104492,
+              16.52788543701172,
+              8.728093147277832
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Jack Pine",
+      "botanicalName": "Pinus banksiana",
+      "slug": "jack_pine",
+      "family": "pine/block",
+      "blockers": [
+        "bark:block",
+        "grow:species_custom"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 13923,
+          "barkVertices": 31129,
+          "barkTriangles": 46112,
+          "leafVertices": 83538,
+          "leafTriangles": 55692,
+          "totalTriangles": 101804,
+          "barkBounds": {
+            "min": [
+              -5.85745096206665,
+              0,
+              -6.325711727142334
+            ],
+            "max": [
+              4.0645246505737305,
+              14.498226165771484,
+              5.243166446685791
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.162857532501221,
+              5.678477764129639,
+              -6.67922306060791
+            ],
+            "max": [
+              4.489824295043945,
+              14.890549659729004,
+              5.640876293182373
+            ]
+          }
+        },
+        "7": {
+          "leaves": 13806,
+          "barkVertices": 31214,
+          "barkTriangles": 46272,
+          "leafVertices": 82836,
+          "leafTriangles": 55224,
+          "totalTriangles": 101496,
+          "barkBounds": {
+            "min": [
+              -3.6154325008392334,
+              0,
+              -3.971839666366577
+            ],
+            "max": [
+              4.898482322692871,
+              14.316661834716797,
+              4.86926794052124
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.9488935470581055,
+              5.884533882141113,
+              -4.344645977020264
+            ],
+            "max": [
+              5.443246841430664,
+              14.743863105773926,
+              5.343320369720459
+            ]
+          }
+        },
+        "42": {
+          "leaves": 13862,
+          "barkVertices": 31214,
+          "barkTriangles": 46272,
+          "leafVertices": 83172,
+          "leafTriangles": 55448,
+          "totalTriangles": 101720,
+          "barkBounds": {
+            "min": [
+              -5.071999549865723,
+              0,
+              -5.567008972167969
+            ],
+            "max": [
+              4.741684913635254,
+              14.312654495239258,
+              4.825377941131592
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.519088268280029,
+              5.644184112548828,
+              -5.937305450439453
+            ],
+            "max": [
+              5.179625988006592,
+              14.70935344696045,
+              5.171368598937988
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Japanese Black Pine",
+      "botanicalName": "Pinus thunbergii",
+      "slug": "japanese_black_pine",
+      "family": "pine/furrowed",
+      "blockers": [
+        "grow:species_custom"
+      ],
+      "firstBlocker": "grow:species_custom",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 16533,
+          "barkVertices": 30296,
+          "barkTriangles": 44640,
+          "leafVertices": 99198,
+          "leafTriangles": 66132,
+          "totalTriangles": 110772,
+          "barkBounds": {
+            "min": [
+              -3.5120630264282227,
+              0,
+              -5.758961200714111
+            ],
+            "max": [
+              8.201275825500488,
+              7.380918025970459,
+              4.822305202484131
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.719648838043213,
+              1.9030239582061768,
+              -5.997448921203613
+            ],
+            "max": [
+              8.454861640930176,
+              7.699625015258789,
+              5.22619104385376
+            ]
+          }
+        },
+        "7": {
+          "leaves": 16309,
+          "barkVertices": 30296,
+          "barkTriangles": 44640,
+          "leafVertices": 97854,
+          "leafTriangles": 65236,
+          "totalTriangles": 109876,
+          "barkBounds": {
+            "min": [
+              -2.341789484024048,
+              0,
+              -3.563152313232422
+            ],
+            "max": [
+              6.1343536376953125,
+              7.5024189949035645,
+              4.831088066101074
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -2.657637357711792,
+              2.2298388481140137,
+              -3.945701837539673
+            ],
+            "max": [
+              6.372615814208984,
+              7.811682224273682,
+              5.085978984832764
+            ]
+          }
+        },
+        "42": {
+          "leaves": 16512,
+          "barkVertices": 30296,
+          "barkTriangles": 44640,
+          "leafVertices": 99072,
+          "leafTriangles": 66048,
+          "totalTriangles": 110688,
+          "barkBounds": {
+            "min": [
+              -2.66904878616333,
+              0,
+              -5.422793865203857
+            ],
+            "max": [
+              7.2963972091674805,
+              7.425347805023193,
+              5.238528728485107
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.020221710205078,
+              2.1670501232147217,
+              -5.663928508758545
+            ],
+            "max": [
+              7.563774108886719,
+              7.7507405281066895,
+              5.478474140167236
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Jeffrey Pine",
+      "botanicalName": "Pinus jeffreyi",
+      "slug": "jeffrey_pine",
+      "family": "pine/plate",
+      "blockers": [
+        "crown:spire",
+        "crown:tiers=11"
+      ],
+      "firstBlocker": "crown:spire",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 10964,
+          "barkVertices": 40999,
+          "barkTriangles": 60672,
+          "leafVertices": 65784,
+          "leafTriangles": 43856,
+          "totalTriangles": 104528,
+          "barkBounds": {
+            "min": [
+              -7.158009052276611,
+              0,
+              -7.932918548583984
+            ],
+            "max": [
+              6.843782424926758,
+              26.23134994506836,
+              8.662222862243652
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.413100242614746,
+              6.454689979553223,
+              -8.753121376037598
+            ],
+            "max": [
+              7.579849720001221,
+              27.453664779663086,
+              9.614409446716309
+            ]
+          }
+        },
+        "7": {
+          "leaves": 10946,
+          "barkVertices": 40999,
+          "barkTriangles": 60672,
+          "leafVertices": 65676,
+          "leafTriangles": 43784,
+          "totalTriangles": 104456,
+          "barkBounds": {
+            "min": [
+              -7.838860034942627,
+              0,
+              -7.454977512359619
+            ],
+            "max": [
+              6.1340179443359375,
+              26.46550750732422,
+              7.261435508728027
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.086113929748535,
+              6.16579532623291,
+              -8.543641090393066
+            ],
+            "max": [
+              7.188324928283691,
+              27.59920883178711,
+              8.266054153442383
+            ]
+          }
+        },
+        "42": {
+          "leaves": 10875,
+          "barkVertices": 40999,
+          "barkTriangles": 60672,
+          "leafVertices": 65250,
+          "leafTriangles": 43500,
+          "totalTriangles": 104172,
+          "barkBounds": {
+            "min": [
+              -6.968409061431885,
+              0,
+              -7.197267532348633
+            ],
+            "max": [
+              7.15229606628418,
+              26.374460220336914,
+              7.169192314147949
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.901670455932617,
+              6.034762382507324,
+              -8.367447853088379
+            ],
+            "max": [
+              8.671518325805664,
+              27.361602783203125,
+              8.544875144958496
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Knobcone Pine",
+      "botanicalName": "Pinus attenuata",
+      "slug": "knobcone_pine",
+      "family": "pine/furrowed",
+      "blockers": [
+        "organ:cone",
+        "crown:spire",
+        "crown:tiers=8"
+      ],
+      "firstBlocker": "organ:cone",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "cone",
+      "seeds": {
+        "1": {
+          "leaves": 9732,
+          "barkVertices": 33356,
+          "barkTriangles": 49616,
+          "leafVertices": 58392,
+          "leafTriangles": 38928,
+          "totalTriangles": 88544,
+          "barkBounds": {
+            "min": [
+              -3.8473334312438965,
+              0,
+              -4.465980529785156
+            ],
+            "max": [
+              3.5774588584899902,
+              11.847799301147461,
+              4.606292724609375
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.438706874847412,
+              2.3415582180023193,
+              -5.108733177185059
+            ],
+            "max": [
+              4.114072799682617,
+              12.238423347473145,
+              5.1545915603637695
+            ]
+          }
+        },
+        "7": {
+          "leaves": 9704,
+          "barkVertices": 33356,
+          "barkTriangles": 49616,
+          "leafVertices": 58224,
+          "leafTriangles": 38816,
+          "totalTriangles": 88432,
+          "barkBounds": {
+            "min": [
+              -3.5420188903808594,
+              0,
+              -4.355576515197754
+            ],
+            "max": [
+              4.011417865753174,
+              11.860706329345703,
+              4.59787654876709
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.034363746643066,
+              2.2306926250457764,
+              -4.8778204917907715
+            ],
+            "max": [
+              4.590575695037842,
+              12.196399688720703,
+              5.060222625732422
+            ]
+          }
+        },
+        "42": {
+          "leaves": 9712,
+          "barkVertices": 33356,
+          "barkTriangles": 49616,
+          "leafVertices": 58272,
+          "leafTriangles": 38848,
+          "totalTriangles": 88464,
+          "barkBounds": {
+            "min": [
+              -3.282991647720337,
+              0,
+              -3.5330936908721924
+            ],
+            "max": [
+              3.718143939971924,
+              11.959208488464355,
+              4.557595729827881
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.800154447555542,
+              2.024747610092163,
+              -3.9686779975891113
+            ],
+            "max": [
+              4.114981174468994,
+              12.424870491027832,
+              5.1085591316223145
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Korean Pine",
+      "botanicalName": "Pinus koraiensis",
+      "slug": "korean_pine",
+      "family": "pine/plate",
+      "blockers": [
+        "crown:spire",
+        "crown:tiers=11"
+      ],
+      "firstBlocker": "crown:spire",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 11348,
+          "barkVertices": 42350,
+          "barkTriangles": 62624,
+          "leafVertices": 68088,
+          "leafTriangles": 45392,
+          "totalTriangles": 108016,
+          "barkBounds": {
+            "min": [
+              -7.4542365074157715,
+              0,
+              -8.138935089111328
+            ],
+            "max": [
+              7.136282920837402,
+              24.773216247558594,
+              9.058746337890625
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.497648239135742,
+              4.554675102233887,
+              -8.853944778442383
+            ],
+            "max": [
+              7.793482780456543,
+              25.881681442260742,
+              9.908910751342773
+            ]
+          }
+        },
+        "7": {
+          "leaves": 11318,
+          "barkVertices": 42265,
+          "barkTriangles": 62464,
+          "leafVertices": 67908,
+          "leafTriangles": 45272,
+          "totalTriangles": 107736,
+          "barkBounds": {
+            "min": [
+              -8.160041809082031,
+              0,
+              -7.573184490203857
+            ],
+            "max": [
+              6.2445068359375,
+              25.019655227661133,
+              7.601268291473389
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.258757591247559,
+              4.296085357666016,
+              -8.535932540893555
+            ],
+            "max": [
+              7.164621353149414,
+              25.92717742919922,
+              8.451294898986816
+            ]
+          }
+        },
+        "42": {
+          "leaves": 11254,
+          "barkVertices": 42350,
+          "barkTriangles": 62624,
+          "leafVertices": 67524,
+          "leafTriangles": 45016,
+          "totalTriangles": 107640,
+          "barkBounds": {
+            "min": [
+              -7.245682716369629,
+              0,
+              -7.322228908538818
+            ],
+            "max": [
+              7.528721809387207,
+              24.86730194091797,
+              7.376079082489014
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.04948616027832,
+              4.146590709686279,
+              -8.355024337768555
+            ],
+            "max": [
+              8.8833646774292,
+              25.929229736328125,
+              8.580290794372559
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Loblolly Pine",
+      "botanicalName": "Pinus taeda",
+      "slug": "loblolly_pine",
+      "family": "pine/plate",
+      "blockers": [
+        "crown:spire",
+        "crown:tiers=8"
+      ],
+      "firstBlocker": "crown:spire",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 8428,
+          "barkVertices": 35935,
+          "barkTriangles": 53504,
+          "leafVertices": 50568,
+          "leafTriangles": 33712,
+          "totalTriangles": 87216,
+          "barkBounds": {
+            "min": [
+              -9.164889335632324,
+              0,
+              -8.530424118041992
+            ],
+            "max": [
+              6.706372261047363,
+              27.86093521118164,
+              9.242923736572266
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -10.140556335449219,
+              10.038269996643066,
+              -9.952815055847168
+            ],
+            "max": [
+              7.757787227630615,
+              28.89090347290039,
+              10.237309455871582
+            ]
+          }
+        },
+        "7": {
+          "leaves": 8483,
+          "barkVertices": 36020,
+          "barkTriangles": 53664,
+          "leafVertices": 50898,
+          "leafTriangles": 33932,
+          "totalTriangles": 87596,
+          "barkBounds": {
+            "min": [
+              -8.850074768066406,
+              0,
+              -7.970135688781738
+            ],
+            "max": [
+              7.269412517547607,
+              28.031688690185547,
+              8.03635311126709
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -10.019124031066895,
+              10.02172565460205,
+              -9.580865859985352
+            ],
+            "max": [
+              8.381025314331055,
+              29.19548988342285,
+              9.088361740112305
+            ]
+          }
+        },
+        "42": {
+          "leaves": 8398,
+          "barkVertices": 35935,
+          "barkTriangles": 53504,
+          "leafVertices": 50388,
+          "leafTriangles": 33592,
+          "totalTriangles": 87096,
+          "barkBounds": {
+            "min": [
+              -8.98397445678711,
+              0,
+              -7.61240291595459
+            ],
+            "max": [
+              7.694244384765625,
+              27.883455276489258,
+              7.529806613922119
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.73099136352539,
+              9.714605331420898,
+              -9.150059700012207
+            ],
+            "max": [
+              8.611045837402344,
+              28.77958869934082,
+              8.392967224121094
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Lodgepole Pine",
+      "botanicalName": "Pinus contorta",
+      "slug": "lodgepole_pine",
+      "family": "pine/plate",
+      "blockers": [
+        "crown:spire",
+        "crown:tiers=15"
+      ],
+      "firstBlocker": "crown:spire",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 19538,
+          "barkVertices": 54146,
+          "barkTriangles": 78836,
+          "leafVertices": 117228,
+          "leafTriangles": 78152,
+          "totalTriangles": 156988,
+          "barkBounds": {
+            "min": [
+              -5.349193096160889,
+              0,
+              -5.97465181350708
+            ],
+            "max": [
+              4.950036525726318,
+              24.086904525756836,
+              5.771405220031738
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.303718090057373,
+              7.191723823547363,
+              -6.83011531829834
+            ],
+            "max": [
+              5.915406703948975,
+              25.045143127441406,
+              7.0405659675598145
+            ]
+          }
+        },
+        "7": {
+          "leaves": 19597,
+          "barkVertices": 54061,
+          "barkTriangles": 78676,
+          "leafVertices": 117582,
+          "leafTriangles": 78388,
+          "totalTriangles": 157064,
+          "barkBounds": {
+            "min": [
+              -4.738417148590088,
+              0,
+              -5.525990009307861
+            ],
+            "max": [
+              5.485991954803467,
+              24.20882797241211,
+              6.372066974639893
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.492032527923584,
+              6.997525691986084,
+              -6.463089466094971
+            ],
+            "max": [
+              6.40529203414917,
+              25.161151885986328,
+              7.3147053718566895
+            ]
+          }
+        },
+        "42": {
+          "leaves": 19607,
+          "barkVertices": 54061,
+          "barkTriangles": 78676,
+          "leafVertices": 117642,
+          "leafTriangles": 78428,
+          "totalTriangles": 157104,
+          "barkBounds": {
+            "min": [
+              -4.52603816986084,
+              0,
+              -5.149515151977539
+            ],
+            "max": [
+              5.2446818351745605,
+              24.500694274902344,
+              5.92200231552124
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.343099117279053,
+              7.059189796447754,
+              -5.6724958419799805
+            ],
+            "max": [
+              5.802905082702637,
+              25.367341995239258,
+              6.649946689605713
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Longleaf Pine",
+      "botanicalName": "Pinus palustris",
+      "slug": "longleaf_pine",
+      "family": "pine/block",
+      "blockers": [
+        "bark:block",
+        "crown:tiers=4"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 4477,
+          "barkVertices": 21470,
+          "barkTriangles": 32704,
+          "leafVertices": 26862,
+          "leafTriangles": 17908,
+          "totalTriangles": 50612,
+          "barkBounds": {
+            "min": [
+              -9.25259780883789,
+              0,
+              -10.97012710571289
+            ],
+            "max": [
+              8.257554054260254,
+              25.07552719116211,
+              10.566237449645996
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -10.246993064880371,
+              10.866595268249512,
+              -12.092864036560059
+            ],
+            "max": [
+              9.768802642822266,
+              25.638904571533203,
+              11.94455623626709
+            ]
+          }
+        },
+        "7": {
+          "leaves": 4457,
+          "barkVertices": 21470,
+          "barkTriangles": 32704,
+          "leafVertices": 26742,
+          "leafTriangles": 17828,
+          "totalTriangles": 50532,
+          "barkBounds": {
+            "min": [
+              -9.61528205871582,
+              0,
+              -8.034887313842773
+            ],
+            "max": [
+              9.51694393157959,
+              24.52752685546875,
+              9.867083549499512
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -11.311367988586426,
+              10.943310737609863,
+              -9.215858459472656
+            ],
+            "max": [
+              10.982741355895996,
+              26.086246490478516,
+              11.171610832214355
+            ]
+          }
+        },
+        "42": {
+          "leaves": 4393,
+          "barkVertices": 21470,
+          "barkTriangles": 32704,
+          "leafVertices": 26358,
+          "leafTriangles": 17572,
+          "totalTriangles": 50276,
+          "barkBounds": {
+            "min": [
+              -9.1170015335083,
+              0,
+              -10.568262100219727
+            ],
+            "max": [
+              8.599414825439453,
+              24.87063980102539,
+              9.797618865966797
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -10.496478080749512,
+              10.444835662841797,
+              -12.014405250549316
+            ],
+            "max": [
+              10.272623062133789,
+              25.882339477539062,
+              10.902402877807617
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Maritime Pine",
+      "botanicalName": "Pinus pinaster",
+      "slug": "maritime_pine",
+      "family": "pine/block",
+      "blockers": [
+        "bark:block"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 10214,
+          "barkVertices": 25039,
+          "barkTriangles": 37632,
+          "leafVertices": 61284,
+          "leafTriangles": 40856,
+          "totalTriangles": 78488,
+          "barkBounds": {
+            "min": [
+              -7.3069281578063965,
+              0,
+              -11.303983688354492
+            ],
+            "max": [
+              7.299987316131592,
+              22.468921661376953,
+              8.07970142364502
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.42866039276123,
+              9.158377647399902,
+              -12.278214454650879
+            ],
+            "max": [
+              8.048277854919434,
+              23.410648345947266,
+              8.60690689086914
+            ]
+          }
+        },
+        "7": {
+          "leaves": 10250,
+          "barkVertices": 25124,
+          "barkTriangles": 37792,
+          "leafVertices": 61500,
+          "leafTriangles": 41000,
+          "totalTriangles": 78792,
+          "barkBounds": {
+            "min": [
+              -7.017621040344238,
+              0,
+              -7.698073863983154
+            ],
+            "max": [
+              8.318804740905762,
+              22.358869552612305,
+              9.012266159057617
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.902963638305664,
+              8.979207038879395,
+              -8.628923416137695
+            ],
+            "max": [
+              8.920760154724121,
+              23.411052703857422,
+              9.711518287658691
+            ]
+          }
+        },
+        "42": {
+          "leaves": 10424,
+          "barkVertices": 25039,
+          "barkTriangles": 37632,
+          "leafVertices": 62544,
+          "leafTriangles": 41696,
+          "totalTriangles": 79328,
+          "barkBounds": {
+            "min": [
+              -10.49282169342041,
+              0,
+              -7.049710750579834
+            ],
+            "max": [
+              5.179941177368164,
+              22.563947677612305,
+              6.6841888427734375
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -11.691672325134277,
+              9.525152206420898,
+              -7.811969757080078
+            ],
+            "max": [
+              6.185669422149658,
+              23.61747932434082,
+              7.483877182006836
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Mexican Blue Pine",
+      "botanicalName": "Pinus maximartinezii",
+      "slug": "mexican_blue_pine",
+      "family": "pine/plate",
+      "blockers": [
+        "crown:spire"
+      ],
+      "firstBlocker": "crown:spire",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 7479,
+          "barkVertices": 34201,
+          "barkTriangles": 51396,
+          "leafVertices": 44874,
+          "leafTriangles": 29916,
+          "totalTriangles": 81312,
+          "barkBounds": {
+            "min": [
+              -4.7817182540893555,
+              0,
+              -3.6939857006073
+            ],
+            "max": [
+              3.522019863128662,
+              7.731431007385254,
+              4.337310791015625
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.317126750946045,
+              1.6434975862503052,
+              -4.275110244750977
+            ],
+            "max": [
+              3.9405884742736816,
+              8.232865333557129,
+              4.80265474319458
+            ]
+          }
+        },
+        "7": {
+          "leaves": 7478,
+          "barkVertices": 34201,
+          "barkTriangles": 51396,
+          "leafVertices": 44868,
+          "leafTriangles": 29912,
+          "totalTriangles": 81308,
+          "barkBounds": {
+            "min": [
+              -3.7301197052001953,
+              0,
+              -3.668459892272949
+            ],
+            "max": [
+              4.244993686676025,
+              7.651065826416016,
+              4.920694828033447
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.199274063110352,
+              1.1598660945892334,
+              -4.205956935882568
+            ],
+            "max": [
+              4.5815205574035645,
+              8.0978364944458,
+              5.29135274887085
+            ]
+          }
+        },
+        "42": {
+          "leaves": 7377,
+          "barkVertices": 34286,
+          "barkTriangles": 51556,
+          "leafVertices": 44262,
+          "leafTriangles": 29508,
+          "totalTriangles": 81064,
+          "barkBounds": {
+            "min": [
+              -4.129751682281494,
+              0,
+              -4.348634243011475
+            ],
+            "max": [
+              4.1538920402526855,
+              7.667230606079102,
+              4.254067897796631
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.434167385101318,
+              1.5134793519973755,
+              -4.822707176208496
+            ],
+            "max": [
+              4.610833644866943,
+              8.113384246826172,
+              4.58656644821167
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Mexican Weeping Pine",
+      "botanicalName": "Pinus patula",
+      "slug": "mexican_weeping_pine",
+      "family": "pine/plate",
+      "blockers": [
+        "grow:species_custom"
+      ],
+      "firstBlocker": "grow:species_custom",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 9105,
+          "barkVertices": 46807,
+          "barkTriangles": 69392,
+          "leafVertices": 54630,
+          "leafTriangles": 36420,
+          "totalTriangles": 105812,
+          "barkBounds": {
+            "min": [
+              -6.3468828201293945,
+              0,
+              -7.091374397277832
+            ],
+            "max": [
+              6.663403034210205,
+              20.68500328063965,
+              7.9523091316223145
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.909820556640625,
+              4.172314167022705,
+              -7.780457496643066
+            ],
+            "max": [
+              7.259487152099609,
+              20.784648895263672,
+              8.901622772216797
+            ]
+          }
+        },
+        "7": {
+          "leaves": 9015,
+          "barkVertices": 46807,
+          "barkTriangles": 69392,
+          "leafVertices": 54090,
+          "leafTriangles": 36060,
+          "totalTriangles": 105452,
+          "barkBounds": {
+            "min": [
+              -7.414208889007568,
+              0,
+              -6.3440842628479
+            ],
+            "max": [
+              7.879159927368164,
+              20.83234977722168,
+              7.8479838371276855
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.349983215332031,
+              4.155033588409424,
+              -6.871011734008789
+            ],
+            "max": [
+              8.583993911743164,
+              20.813650131225586,
+              8.809721946716309
+            ]
+          }
+        },
+        "42": {
+          "leaves": 9082,
+          "barkVertices": 46722,
+          "barkTriangles": 69232,
+          "leafVertices": 54492,
+          "leafTriangles": 36328,
+          "totalTriangles": 105560,
+          "barkBounds": {
+            "min": [
+              -5.903076648712158,
+              0,
+              -7.653812885284424
+            ],
+            "max": [
+              7.444176197052002,
+              20.61762046813965,
+              6.42859411239624
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.788690090179443,
+              4.295694828033447,
+              -8.397209167480469
+            ],
+            "max": [
+              8.047096252441406,
+              20.673295974731445,
+              7.334226131439209
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Pitch Pine",
+      "botanicalName": "Pinus rigida",
+      "slug": "pitch_pine",
+      "family": "pine/block",
+      "blockers": [
+        "bark:block"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 13785,
+          "barkVertices": 31581,
+          "barkTriangles": 46368,
+          "leafVertices": 82710,
+          "leafTriangles": 55140,
+          "totalTriangles": 101508,
+          "barkBounds": {
+            "min": [
+              -5.930381774902344,
+              0,
+              -7.463711738586426
+            ],
+            "max": [
+              6.800241947174072,
+              13.248711585998535,
+              7.2960638999938965
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.6334967613220215,
+              3.5983898639678955,
+              -8.066193580627441
+            ],
+            "max": [
+              7.279090404510498,
+              13.893922805786133,
+              7.78114652633667
+            ]
+          }
+        },
+        "7": {
+          "leaves": 13910,
+          "barkVertices": 31581,
+          "barkTriangles": 46368,
+          "leafVertices": 83460,
+          "leafTriangles": 55640,
+          "totalTriangles": 102008,
+          "barkBounds": {
+            "min": [
+              -7.592379570007324,
+              0,
+              -5.210104942321777
+            ],
+            "max": [
+              7.426141738891602,
+              13.021157264709473,
+              7.716677665710449
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.056827545166016,
+              3.0756046772003174,
+              -5.812293529510498
+            ],
+            "max": [
+              7.829959392547607,
+              13.480563163757324,
+              8.149377822875977
+            ]
+          }
+        },
+        "42": {
+          "leaves": 13799,
+          "barkVertices": 31326,
+          "barkTriangles": 45888,
+          "leafVertices": 82794,
+          "leafTriangles": 55196,
+          "totalTriangles": 101084,
+          "barkBounds": {
+            "min": [
+              -8.676093101501465,
+              0,
+              -6.238874435424805
+            ],
+            "max": [
+              5.935377597808838,
+              13.868239402770996,
+              6.248060703277588
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.279219627380371,
+              3.44270396232605,
+              -6.7077226638793945
+            ],
+            "max": [
+              6.4381022453308105,
+              14.285660743713379,
+              6.826498031616211
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Ponderosa Pine",
+      "botanicalName": "Pinus ponderosa",
+      "slug": "ponderosa_pine",
+      "family": "pine/block",
+      "blockers": [
+        "bark:block",
+        "crown:spire",
+        "crown:tiers=8"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 7566,
+          "barkVertices": 35432,
+          "barkTriangles": 53192,
+          "leafVertices": 45396,
+          "leafTriangles": 30264,
+          "totalTriangles": 83456,
+          "barkBounds": {
+            "min": [
+              -8.493980407714844,
+              0,
+              -7.380257606506348
+            ],
+            "max": [
+              7.235306262969971,
+              27.37473487854004,
+              7.824257850646973
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.14572525024414,
+              10.443994522094727,
+              -8.470273971557617
+            ],
+            "max": [
+              8.001558303833008,
+              28.54152488708496,
+              8.95671558380127
+            ]
+          }
+        },
+        "7": {
+          "leaves": 7611,
+          "barkVertices": 35432,
+          "barkTriangles": 53192,
+          "leafVertices": 45666,
+          "leafTriangles": 30444,
+          "totalTriangles": 83636,
+          "barkBounds": {
+            "min": [
+              -7.3612895011901855,
+              0,
+              -8.160319328308105
+            ],
+            "max": [
+              7.823462963104248,
+              27.69710922241211,
+              6.781448841094971
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.905284881591797,
+              10.348464012145996,
+              -9.654656410217285
+            ],
+            "max": [
+              8.910134315490723,
+              28.9163761138916,
+              7.708892822265625
+            ]
+          }
+        },
+        "42": {
+          "leaves": 7584,
+          "barkVertices": 35347,
+          "barkTriangles": 53032,
+          "leafVertices": 45504,
+          "leafTriangles": 30336,
+          "totalTriangles": 83368,
+          "barkBounds": {
+            "min": [
+              -6.809961795806885,
+              0,
+              -7.626199245452881
+            ],
+            "max": [
+              6.8098626136779785,
+              27.691740036010742,
+              9.195677757263184
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.226162910461426,
+              9.852124214172363,
+              -9.105672836303711
+            ],
+            "max": [
+              8.154573440551758,
+              29.04833984375,
+              10.811551094055176
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Radiata Pine",
+      "botanicalName": "Pinus radiata",
+      "slug": "radiata_pine",
+      "family": "pine/furrowed",
+      "blockers": [
+        "organ:cone",
+        "crown:spire",
+        "crown:tiers=9"
+      ],
+      "firstBlocker": "organ:cone",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "cone",
+      "seeds": {
+        "1": {
+          "leaves": 5711,
+          "barkVertices": 41162,
+          "barkTriangles": 61372,
+          "leafVertices": 34266,
+          "leafTriangles": 22844,
+          "totalTriangles": 84216,
+          "barkBounds": {
+            "min": [
+              -9.035883903503418,
+              0,
+              -8.28934383392334
+            ],
+            "max": [
+              7.716114044189453,
+              25.52126121520996,
+              9.037297248840332
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.856918334960938,
+              6.957210063934326,
+              -9.582353591918945
+            ],
+            "max": [
+              8.97297191619873,
+              26.839773178100586,
+              10.182256698608398
+            ]
+          }
+        },
+        "7": {
+          "leaves": 5659,
+          "barkVertices": 41162,
+          "barkTriangles": 61372,
+          "leafVertices": 33954,
+          "leafTriangles": 22636,
+          "totalTriangles": 84008,
+          "barkBounds": {
+            "min": [
+              -8.243234634399414,
+              0,
+              -9.289010047912598
+            ],
+            "max": [
+              8.357020378112793,
+              25.548227310180664,
+              7.130462169647217
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.564106941223145,
+              6.764736652374268,
+              -10.390039443969727
+            ],
+            "max": [
+              9.37390422821045,
+              26.698436737060547,
+              8.351919174194336
+            ]
+          }
+        },
+        "42": {
+          "leaves": 5707,
+          "barkVertices": 41162,
+          "barkTriangles": 61372,
+          "leafVertices": 34242,
+          "leafTriangles": 22828,
+          "totalTriangles": 84200,
+          "barkBounds": {
+            "min": [
+              -7.322585582733154,
+              0,
+              -8.26950454711914
+            ],
+            "max": [
+              7.827995777130127,
+              25.782752990722656,
+              10.315202713012695
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.574630737304688,
+              6.250775337219238,
+              -9.756092071533203
+            ],
+            "max": [
+              9.176372528076172,
+              26.88383674621582,
+              11.399299621582031
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Red Pine",
+      "botanicalName": "Pinus resinosa",
+      "slug": "red_pine",
+      "family": "pine/plate",
+      "blockers": [
+        "crown:spire",
+        "crown:tiers=8"
+      ],
+      "firstBlocker": "crown:spire",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 7727,
+          "barkVertices": 33488,
+          "barkTriangles": 50080,
+          "leafVertices": 46362,
+          "leafTriangles": 30908,
+          "totalTriangles": 80988,
+          "barkBounds": {
+            "min": [
+              -6.979280471801758,
+              0,
+              -6.861428260803223
+            ],
+            "max": [
+              5.266957759857178,
+              23.517807006835938,
+              7.226032733917236
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.7928314208984375,
+              9.124761581420898,
+              -8.00601577758789
+            ],
+            "max": [
+              6.138199329376221,
+              24.479280471801758,
+              8.050308227539062
+            ]
+          }
+        },
+        "7": {
+          "leaves": 7754,
+          "barkVertices": 33488,
+          "barkTriangles": 50080,
+          "leafVertices": 46524,
+          "leafTriangles": 31016,
+          "totalTriangles": 81096,
+          "barkBounds": {
+            "min": [
+              -6.832189559936523,
+              0,
+              -6.31542444229126
+            ],
+            "max": [
+              5.538926124572754,
+              24.081806182861328,
+              6.243478298187256
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.803543567657471,
+              9.137866020202637,
+              -7.7838850021362305
+            ],
+            "max": [
+              6.690252304077148,
+              24.79409408569336,
+              7.120237827301025
+            ]
+          }
+        },
+        "42": {
+          "leaves": 7707,
+          "barkVertices": 33488,
+          "barkTriangles": 50080,
+          "leafVertices": 46242,
+          "leafTriangles": 30828,
+          "totalTriangles": 80908,
+          "barkBounds": {
+            "min": [
+              -6.812813758850098,
+              0,
+              -6.149199485778809
+            ],
+            "max": [
+              6.002462863922119,
+              23.85784149169922,
+              5.991748332977295
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.4348859786987305,
+              8.809605598449707,
+              -7.201148986816406
+            ],
+            "max": [
+              6.76355504989624,
+              25.032081604003906,
+              6.69509220123291
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Rocky Mountain Bristlecone Pine",
+      "botanicalName": "Pinus aristata",
+      "slug": "rocky_mountain_bristlecone_pine",
+      "family": "pine/furrowed",
+      "blockers": [],
+      "firstBlocker": null,
+      "ready": true,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 13321,
+          "barkVertices": 25252,
+          "barkTriangles": 37376,
+          "leafVertices": 79926,
+          "leafTriangles": 53284,
+          "totalTriangles": 90660,
+          "barkBounds": {
+            "min": [
+              -4.848348140716553,
+              0,
+              -3.4421181678771973
+            ],
+            "max": [
+              3.2863800525665283,
+              7.544232368469238,
+              4.1194634437561035
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.167065143585205,
+              2.1092331409454346,
+              -3.680929660797119
+            ],
+            "max": [
+              3.541208267211914,
+              7.794184684753418,
+              4.301542282104492
+            ]
+          }
+        },
+        "7": {
+          "leaves": 13272,
+          "barkVertices": 25422,
+          "barkTriangles": 37696,
+          "leafVertices": 79632,
+          "leafTriangles": 53088,
+          "totalTriangles": 90784,
+          "barkBounds": {
+            "min": [
+              -3.4987246990203857,
+              0,
+              -4.7717509269714355
+            ],
+            "max": [
+              4.535743236541748,
+              7.508627414703369,
+              3.291121244430542
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.719994068145752,
+              1.690477728843689,
+              -4.997305393218994
+            ],
+            "max": [
+              4.7720723152160645,
+              7.697043418884277,
+              3.5012965202331543
+            ]
+          }
+        },
+        "42": {
+          "leaves": 13148,
+          "barkVertices": 25252,
+          "barkTriangles": 37376,
+          "leafVertices": 78888,
+          "leafTriangles": 52592,
+          "totalTriangles": 89968,
+          "barkBounds": {
+            "min": [
+              -3.804497480392456,
+              0,
+              -3.625338315963745
+            ],
+            "max": [
+              2.5544466972351074,
+              7.564187049865723,
+              3.231295347213745
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.031581401824951,
+              1.8926447629928589,
+              -3.8604185581207275
+            ],
+            "max": [
+              2.763422727584839,
+              7.7365522384643555,
+              3.465043067932129
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Shortleaf Pine",
+      "botanicalName": "Pinus echinata",
+      "slug": "shortleaf_pine",
+      "family": "pine/plate",
+      "blockers": [
+        "crown:spire",
+        "crown:tiers=11"
+      ],
+      "firstBlocker": "crown:spire",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 10550,
+          "barkVertices": 39733,
+          "barkTriangles": 58880,
+          "leafVertices": 63300,
+          "leafTriangles": 42200,
+          "totalTriangles": 101080,
+          "barkBounds": {
+            "min": [
+              -6.548719882965088,
+              0,
+              -7.272206783294678
+            ],
+            "max": [
+              6.215872287750244,
+              24.233686447143555,
+              7.8983869552612305
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.350778579711914,
+              7.196548938751221,
+              -7.835533142089844
+            ],
+            "max": [
+              6.749719619750977,
+              24.96596336364746,
+              8.588981628417969
+            ]
+          }
+        },
+        "7": {
+          "leaves": 10575,
+          "barkVertices": 39818,
+          "barkTriangles": 59040,
+          "leafVertices": 63450,
+          "leafTriangles": 42300,
+          "totalTriangles": 101340,
+          "barkBounds": {
+            "min": [
+              -7.121515274047852,
+              0,
+              -6.824341773986816
+            ],
+            "max": [
+              5.642913341522217,
+              23.761837005615234,
+              6.63512659072876
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.008277893066406,
+              7.02517032623291,
+              -7.5912604331970215
+            ],
+            "max": [
+              6.407572269439697,
+              24.60963249206543,
+              7.304352283477783
+            ]
+          }
+        },
+        "42": {
+          "leaves": 10483,
+          "barkVertices": 39818,
+          "barkTriangles": 59040,
+          "leafVertices": 62898,
+          "leafTriangles": 41932,
+          "totalTriangles": 100972,
+          "barkBounds": {
+            "min": [
+              -6.381786823272705,
+              0,
+              -6.597951412200928
+            ],
+            "max": [
+              6.525328636169434,
+              23.796812057495117,
+              6.538167476654053
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.004966735839844,
+              6.89743709564209,
+              -7.424774169921875
+            ],
+            "max": [
+              7.6238932609558105,
+              24.521677017211914,
+              7.492043972015381
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Sugar Pine",
+      "botanicalName": "Pinus lambertiana",
+      "slug": "sugar_pine",
+      "family": "pine/furrowed",
+      "blockers": [
+        "organ:cone",
+        "crown:spire",
+        "crown:tiers=8"
+      ],
+      "firstBlocker": "organ:cone",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "cone",
+      "seeds": {
+        "1": {
+          "leaves": 8415,
+          "barkVertices": 36020,
+          "barkTriangles": 53664,
+          "leafVertices": 50490,
+          "leafTriangles": 33660,
+          "totalTriangles": 87324,
+          "barkBounds": {
+            "min": [
+              -10.4944486618042,
+              0,
+              -9.675355911254883
+            ],
+            "max": [
+              7.715171813964844,
+              29.807783126831055,
+              10.830052375793457
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -11.74344253540039,
+              9.50344181060791,
+              -10.362296104431152
+            ],
+            "max": [
+              8.643815040588379,
+              30.763582229614258,
+              11.957548141479492
+            ]
+          }
+        },
+        "7": {
+          "leaves": 8400,
+          "barkVertices": 36020,
+          "barkTriangles": 53664,
+          "leafVertices": 50400,
+          "leafTriangles": 33600,
+          "totalTriangles": 87264,
+          "barkBounds": {
+            "min": [
+              -10.29477310180664,
+              0,
+              -9.349410057067871
+            ],
+            "max": [
+              8.311040878295898,
+              29.9797306060791,
+              9.123353958129883
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -11.628745079040527,
+              9.229157447814941,
+              -10.1234130859375
+            ],
+            "max": [
+              9.400398254394531,
+              30.891164779663086,
+              10.39993953704834
+            ]
+          }
+        },
+        "42": {
+          "leaves": 8467,
+          "barkVertices": 35935,
+          "barkTriangles": 53504,
+          "leafVertices": 50802,
+          "leafTriangles": 33868,
+          "totalTriangles": 87372,
+          "barkBounds": {
+            "min": [
+              -10.274685859680176,
+              0,
+              -8.588547706604004
+            ],
+            "max": [
+              8.990803718566895,
+              29.842636108398438,
+              8.709602355957031
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -11.514558792114258,
+              8.696226119995117,
+              -9.895606994628906
+            ],
+            "max": [
+              9.940506935119629,
+              30.833282470703125,
+              10.070212364196777
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Swiss Stone Pine",
+      "botanicalName": "Pinus cembra",
+      "slug": "swiss_stone_pine",
+      "family": "pine/plate",
+      "blockers": [
+        "grow:species_custom"
+      ],
+      "firstBlocker": "grow:species_custom",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": true,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 38255,
+          "barkVertices": 53416,
+          "barkTriangles": 76416,
+          "leafVertices": 229530,
+          "leafTriangles": 153020,
+          "totalTriangles": 229436,
+          "barkBounds": {
+            "min": [
+              -4.883300304412842,
+              0,
+              -4.148169994354248
+            ],
+            "max": [
+              5.0328049659729,
+              17.312664031982422,
+              4.415220260620117
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.582766056060791,
+              1.9828356504440308,
+              -4.729391574859619
+            ],
+            "max": [
+              5.473402500152588,
+              18.040624618530273,
+              4.912802219390869
+            ]
+          }
+        },
+        "7": {
+          "leaves": 38181,
+          "barkVertices": 53501,
+          "barkTriangles": 76576,
+          "leafVertices": 229086,
+          "leafTriangles": 152724,
+          "totalTriangles": 229300,
+          "barkBounds": {
+            "min": [
+              -4.294984340667725,
+              0,
+              -4.12045431137085
+            ],
+            "max": [
+              3.9096951484680176,
+              17.398616790771484,
+              4.6208271980285645
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.809514045715332,
+              2.078808546066284,
+              -4.6582536697387695
+            ],
+            "max": [
+              4.515361309051514,
+              17.960769653320312,
+              5.032482624053955
+            ]
+          }
+        },
+        "42": {
+          "leaves": 38008,
+          "barkVertices": 53586,
+          "barkTriangles": 76736,
+          "leafVertices": 228048,
+          "leafTriangles": 152032,
+          "totalTriangles": 228768,
+          "barkBounds": {
+            "min": [
+              -3.9212160110473633,
+              0,
+              -4.930370330810547
+            ],
+            "max": [
+              4.274628162384033,
+              17.130115509033203,
+              4.816040515899658
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.458949089050293,
+              2.1169652938842773,
+              -5.401490211486816
+            ],
+            "max": [
+              4.685227394104004,
+              17.946088790893555,
+              5.353940486907959
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Torrey Pine",
+      "botanicalName": "Pinus torreyana",
+      "slug": "torrey_pine",
+      "family": "pine/furrowed",
+      "blockers": [
+        "crown:tiers=5"
+      ],
+      "firstBlocker": "crown:tiers=5",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 10862,
+          "barkVertices": 26186,
+          "barkTriangles": 38976,
+          "leafVertices": 65172,
+          "leafTriangles": 43448,
+          "totalTriangles": 82424,
+          "barkBounds": {
+            "min": [
+              -6.743124485015869,
+              0,
+              -7.225030899047852
+            ],
+            "max": [
+              6.8139967918396,
+              10.18254280090332,
+              7.1427435874938965
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.455117702484131,
+              3.2838518619537354,
+              -7.763453483581543
+            ],
+            "max": [
+              7.460215091705322,
+              11.014591217041016,
+              8.037174224853516
+            ]
+          }
+        },
+        "7": {
+          "leaves": 10955,
+          "barkVertices": 26186,
+          "barkTriangles": 38976,
+          "leafVertices": 65730,
+          "leafTriangles": 43820,
+          "totalTriangles": 82796,
+          "barkBounds": {
+            "min": [
+              -5.994168758392334,
+              0,
+              -7.819577693939209
+            ],
+            "max": [
+              7.33144998550415,
+              10.323593139648438,
+              6.290194511413574
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.543595790863037,
+              3.0039010047912598,
+              -8.499263763427734
+            ],
+            "max": [
+              8.089284896850586,
+              11.073846817016602,
+              6.957507610321045
+            ]
+          }
+        },
+        "42": {
+          "leaves": 10923,
+          "barkVertices": 26186,
+          "barkTriangles": 38976,
+          "leafVertices": 65538,
+          "leafTriangles": 43692,
+          "totalTriangles": 82668,
+          "barkBounds": {
+            "min": [
+              -6.64375114440918,
+              0,
+              -7.301323890686035
+            ],
+            "max": [
+              5.386474609375,
+              10.083401679992676,
+              5.994958877563477
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.115798473358154,
+              2.899817943572998,
+              -7.981808662414551
+            ],
+            "max": [
+              6.008931636810303,
+              10.838998794555664,
+              6.501467704772949
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Turkish Pine",
+      "botanicalName": "Pinus brutia",
+      "slug": "turkish_pine",
+      "family": "pine/block",
+      "blockers": [
+        "bark:block"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 11742,
+          "barkVertices": 28841,
+          "barkTriangles": 42592,
+          "leafVertices": 70452,
+          "leafTriangles": 46968,
+          "totalTriangles": 89560,
+          "barkBounds": {
+            "min": [
+              -7.846039772033691,
+              0,
+              -8.517030715942383
+            ],
+            "max": [
+              8.119780540466309,
+              17.305091857910156,
+              8.750593185424805
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.652572631835938,
+              5.93054723739624,
+              -9.482419967651367
+            ],
+            "max": [
+              9.190982818603516,
+              17.86980628967285,
+              9.440336227416992
+            ]
+          }
+        },
+        "7": {
+          "leaves": 11750,
+          "barkVertices": 28841,
+          "barkTriangles": 42592,
+          "leafVertices": 70500,
+          "leafTriangles": 47000,
+          "totalTriangles": 89592,
+          "barkBounds": {
+            "min": [
+              -8.448970794677734,
+              0,
+              -6.179992198944092
+            ],
+            "max": [
+              9.248698234558105,
+              16.94109535217285,
+              8.940701484680176
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.277976989746094,
+              5.339539051055908,
+              -6.967155933380127
+            ],
+            "max": [
+              9.975580215454102,
+              17.563310623168945,
+              9.563689231872559
+            ]
+          }
+        },
+        "42": {
+          "leaves": 11803,
+          "barkVertices": 28841,
+          "barkTriangles": 42592,
+          "leafVertices": 70818,
+          "leafTriangles": 47212,
+          "totalTriangles": 89804,
+          "barkBounds": {
+            "min": [
+              -9.158343315124512,
+              0,
+              -7.235581398010254
+            ],
+            "max": [
+              6.576980113983154,
+              17.42491340637207,
+              6.704287052154541
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.810370445251465,
+              6.09572172164917,
+              -8.033256530761719
+            ],
+            "max": [
+              7.145536422729492,
+              18.1241455078125,
+              7.569553852081299
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Western White Pine",
+      "botanicalName": "Pinus monticola",
+      "slug": "western_white_pine",
+      "family": "pine/block",
+      "blockers": [
+        "bark:block",
+        "crown:spire",
+        "crown:tiers=11"
+      ],
+      "firstBlocker": "bark:block",
+      "ready": false,
+      "nativeBarkEntry": null,
+      "inGrowJs": false,
+      "branchCards": "off",
+      "margin": "native",
+      "organ": "native",
+      "seeds": {
+        "1": {
+          "leaves": 12108,
+          "barkVertices": 44797,
+          "barkTriangles": 66048,
+          "leafVertices": 72648,
+          "leafTriangles": 48432,
+          "totalTriangles": 114480,
+          "barkBounds": {
+            "min": [
+              -7.660140514373779,
+              0,
+              -8.240556716918945
+            ],
+            "max": [
+              7.022751808166504,
+              27.722871780395508,
+              8.941816329956055
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.392012596130371,
+              6.712229251861572,
+              -8.902203559875488
+            ],
+            "max": [
+              7.645573616027832,
+              28.599517822265625,
+              9.747509002685547
+            ]
+          }
+        },
+        "7": {
+          "leaves": 12095,
+          "barkVertices": 44882,
+          "barkTriangles": 66208,
+          "leafVertices": 72570,
+          "leafTriangles": 48380,
+          "totalTriangles": 114588,
+          "barkBounds": {
+            "min": [
+              -8.122284889221191,
+              0,
+              -7.78375244140625
+            ],
+            "max": [
+              6.376954078674316,
+              27.84337043762207,
+              7.455205917358398
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.133870124816895,
+              6.502880573272705,
+              -8.67828369140625
+            ],
+            "max": [
+              7.269055366516113,
+              28.863080978393555,
+              8.23818588256836
+            ]
+          }
+        },
+        "42": {
+          "leaves": 12025,
+          "barkVertices": 44797,
+          "barkTriangles": 66048,
+          "leafVertices": 72150,
+          "leafTriangles": 48100,
+          "totalTriangles": 114148,
+          "barkBounds": {
+            "min": [
+              -7.431567192077637,
+              0,
+              -7.507189750671387
+            ],
+            "max": [
+              7.4014058113098145,
+              27.850460052490234,
+              7.4623026847839355
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.166155815124512,
+              6.375364303588867,
+              -8.47489070892334
+            ],
+            "max": [
+              8.683526992797852,
+              28.762147903442383,
+              8.581324577331543
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "errors": []
+}

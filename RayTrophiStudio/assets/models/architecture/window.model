@@ -1,0 +1,23 @@
+# title: Window
+# about: Framed window with a sill, glazing bars and glass
+# tags: pencere, cam, glass
+model window m
+let w=1.2  #: Width | 0.05..50
+let h=1.4  #: Height | 0.05..50
+let f=min(w,h)*0.06  #: Frame width | min(w,h)*0.01..min(w,h)*0.2
+let dp=f*1.2  #: Depth | f*0.3..f*6
+let cols=2  #: Panes across | 1..20 int
+let rows=2  #: Panes high | 1..20 int
+let out=dp*0.6  #: Sill overhang | dp*0.05..dp*3
+let iw=w-2*f
+let ih=h-2*f
+let b=min(f*0.5,min(iw/cols,ih/rows)*0.3)
+let y=f*0.35
+frame = box w,h,dp at=0,h/2,0
+- box iw,ih,dp*3
+sill = box w+f,y*2,dp+out at=0,y,out/2
+glass = box iw+f*0.2,ih+f*0.2,dp*0.08 at=0,h/2,0
+upright = box b,ih+f*0.2,dp*0.5 at=-iw/2,h/2,0 line=cols+1,iw/cols,0,0
+cross = box iw+f*0.2,b,dp*0.46 at=0,f,0 line=rows+1,0,ih/rows,0
+mat glass color=.9,.96,.98 rough=.02 glass=1
+mat * color=.9,.9,.88 rough=.5

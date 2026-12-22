@@ -19,6 +19,32 @@ bool waterV4BodyIsActive(GpuWaterBodyParams b) {
     return (b.identity.z & 2u) != 0u;
 }
 
+// Body the shore field belongs to (the only one with a shore region), or -1.
+int waterV4ShoreBodySlot() {
+    int n = min(waterV4Bodies.bodies.length(), 16);
+    for (int i = 0; i < n; ++i) {
+        GpuWaterBodyParams b = waterV4Bodies.bodies[i];
+        if (waterV4BodyIsActive(b) && b.shoreRegion.z > 0.0 && b.shoreWave.y > 0.0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// W4a-3 wet sand on any opaque surface the swash reaches (water_shore_field.glsl).
+void waterV4ApplyShoreWetness(vec3 hitPos, float footprint, vec3 macroNormal, inout vec3 N,
+                              inout vec3 albedo, inout float roughness) {
+    int slot = waterV4ShoreBodySlot();
+    if (slot < 0) {
+        return;
+    }
+    GpuWaterBodyParams b = waterV4Bodies.bodies[slot];
+    WaterShoreSample shore = waterSampleShore(uWaterV4ShoreField, b.shoreRegion, hitPos.xz);
+    WaterShoreWet wet = waterShoreWetness(shore, hitPos.xz, b.shoreWave,
+                                          hitPos.y - b.boundsMinElevation.w, footprint);
+    waterApplyShoreWet(wet, macroNormal, N, albedo, roughness);
+}
+
 bool waterV4BodyContainsXZ(GpuWaterBodyParams b, vec2 xz) {
     if ((b.identity.z & 1u) != 0u) {
         return true; // infinite ocean

@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "West Indian Locust",
+  "botanicalName": "Hymenaea courbaril",
+  "slug": "west_indian_locust",
+  "family": "compound/smooth",
+  "shape": "compound",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.805,
+    "widths": [
+      0.915,
+      1,
+      0.954,
+      0.741,
+      0.434
+    ],
+    "arch": 0.104,
+    "forkStart": null,
+    "forkLift": 0.742,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.425,
+    "pairs": 1,
+    "pinnae": 0,
+    "terminal": false,
+    "bifoliate": true
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#827c73",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.12,
+    "barkScale": 1.37,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.302,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 20.6,
+    "radius": 0.658,
+    "bend": 0.222,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.371,
+    "spread": 0.515,
+    "lift": 0.393,
+    "twist": 0.67,
+    "branches": 25,
+    "forks": 8,
+    "density": 1.29,
+    "leafSize": 0.202,
+    "droop": 0.182,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "compound:bifoliate"
+  ],
+  "firstBlocker": "compound:bifoliate",
+  "clusters": [
+    "compound_bifoliate"
+  ],
+  "ready": false
+}

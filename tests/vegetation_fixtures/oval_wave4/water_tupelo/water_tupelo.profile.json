@@ -1,0 +1,79 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Water Tupelo",
+  "botanicalName": "Nyssa aquatica",
+  "slug": "water_tupelo",
+  "family": "oval/furrowed",
+  "nonAscii": [],
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nativeBarkEntry": null,
+  "margin": "native",
+  "foliageShape": "oval",
+  "foliageProfile": {
+    "width": 0.294,
+    "form": "ovate",
+    "ribs": 10,
+    "teeth": 6,
+    "bend": 0
+  },
+  "crownForm": {
+    "stem": 0.99,
+    "widths": [
+      0.8139545454545454,
+      1.0217836363636363,
+      0.96,
+      0.6414336363636365,
+      0.19209272727272728
+    ],
+    "arch": 0.067,
+    "forkStart": null,
+    "forkLift": 0.65,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "blockers": [],
+  "notes": [
+    "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+    "additional foliage keys: form=\"ovate\""
+  ],
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#72685e",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.4804761904761905,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.26,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 22,
+    "radius": 0.79,
+    "bend": 0.16,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.33,
+    "spread": 0.45,
+    "lift": 0.53,
+    "twist": 0.37720000000000004,
+    "branches": 19,
+    "forks": 8,
+    "density": 1.16,
+    "leafSize": 0.28,
+    "droop": 0.32,
+    "irregularity": 0.5
+  }
+}

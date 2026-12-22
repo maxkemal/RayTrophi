@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Yellow Mombin",
+  "family": "compound/cork",
+  "seed": 1,
+  "barkType": "cork",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      79.22,
+      67.7,
+      54.61,
+      255
+    ],
+    "minRgba": [
+      5,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      207,
+      206,
+      171,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        88,
+        76,
+        62,
+        255
+      ],
+      "center": [
+        107,
+        92,
+        76,
+        255
+      ],
+      "midRight": [
+        87,
+        74,
+        60,
+        255
+      ],
+      "bottomMid": [
+        84,
+        71,
+        57,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.69,
+      128.17,
+      215.92,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      142,
+      255
+    ],
+    "maxRgba": [
+      254,
+      254,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        230,
+        124,
+        204,
+        255
+      ],
+      "center": [
+        91,
+        72,
+        236,
+        255
+      ],
+      "midRight": [
+        127,
+        77,
+        244,
+        255
+      ],
+      "bottomMid": [
+        32,
+        109,
+        209,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      205.9,
+      244.78,
+      0,
+      105.63
+    ],
+    "minRgba": [
+      51,
+      179,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      250
+    ],
+    "alphaCoverageGe050": 0.32489,
+    "samples": {
+      "topLeft": [
+        236,
+        246,
+        0,
+        109
+      ],
+      "center": [
+        254,
+        255,
+        0,
+        158
+      ],
+      "midRight": [
+        251,
+        247,
+        0,
+        137
+      ],
+      "bottomMid": [
+        225,
+        248,
+        0,
+        132
+      ]
+    }
+  },
+  "barkAlbedoSha256": "9829d2f8a519a330407389684d711e06dcf39b342fe4748f0ad2496be339368e",
+  "barkNormalSha256": "a1a92bf0ca04a62f0beabc6130770744d72eebe05a8f92227c652f4e0f0fe0a3",
+  "barkOrmSha256": "a29c96912256343b1533b1dcaaf63e3cf34a47e6d7012c7053edbb401f0df318"
+}

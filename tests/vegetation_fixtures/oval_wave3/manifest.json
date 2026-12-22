@@ -1,0 +1,1249 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 20 (oval_wave3)",
+  "family": "oval/smooth",
+  "sourceScan": "tests/vegetation_fixtures/birch_wave1/missing_trees_scan.json (historical, untouched)",
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "totalCandidates": 12,
+  "exportedSpecies": [
+    {
+      "species": "Breadfruit",
+      "botanicalName": "Artocarpus altilis",
+      "slug": "breadfruit",
+      "family": "oval/smooth",
+      "margin": "native",
+      "foliageShape": "oval",
+      "nativeBarkEntry": null,
+      "inBroadleavesTable": true,
+      "forkStart": null,
+      "notes": [
+        "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "in broadleaves.js table ({\"crown\":{\"lower\":1.21,\"upper\":1.05,\"fork\":0.76,\"tip\":-0.08},\"blade\":{\"petiole\":0.114},\"defaults\":{\"bark\":\"#948671\",\"grooveScale\":1.29,\"grooveDepth\":0.65,\"lichen\":0.12,\"scars\":0.22,\"leafFold\":0.21,\"leafTwist\":0.12,\"veins\":1,\"leafRoughness\":0.36,\"spots\":0.09}})",
+        "additional foliage keys: form=\"lobed\""
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 16846,
+          "barkVertices": 30296,
+          "barkTriangles": 44640,
+          "leafVertices": 101076,
+          "leafTriangles": 67384,
+          "totalTriangles": 112024,
+          "barkBounds": {
+            "min": [
+              -7.634469985961914,
+              0,
+              -10.455439567565918
+            ],
+            "max": [
+              9.44106388092041,
+              16.23818588256836,
+              8.461932182312012
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.231017112731934,
+              5.16757869720459,
+              -11.1884765625
+            ],
+            "max": [
+              10.03573226928711,
+              16.87891387939453,
+              9.125901222229004
+            ]
+          }
+        },
+        "7": {
+          "leaves": 16870,
+          "barkVertices": 30296,
+          "barkTriangles": 44640,
+          "leafVertices": 101220,
+          "leafTriangles": 67480,
+          "totalTriangles": 112120,
+          "barkBounds": {
+            "min": [
+              -9.513971328735352,
+              0,
+              -6.6782002449035645
+            ],
+            "max": [
+              9.16455364227295,
+              16.000171661376953,
+              9.934298515319824
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -10.304354667663574,
+              4.211286544799805,
+              -7.316410541534424
+            ],
+            "max": [
+              9.902084350585938,
+              16.877412796020508,
+              10.541132926940918
+            ]
+          }
+        },
+        "42": {
+          "leaves": 16754,
+          "barkVertices": 30296,
+          "barkTriangles": 44640,
+          "leafVertices": 100524,
+          "leafTriangles": 67016,
+          "totalTriangles": 111656,
+          "barkBounds": {
+            "min": [
+              -11.228397369384766,
+              0,
+              -7.890299320220947
+            ],
+            "max": [
+              7.687977313995361,
+              16.675920486450195,
+              7.123534679412842
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -11.902647018432617,
+              4.954852104187012,
+              -8.431022644042969
+            ],
+            "max": [
+              8.204402923583984,
+              17.607332229614258,
+              7.818350791931152
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Grey Alder",
+      "botanicalName": "Alnus incana",
+      "slug": "grey_alder",
+      "family": "oval/smooth",
+      "margin": "native",
+      "foliageShape": "oval",
+      "nativeBarkEntry": null,
+      "inBroadleavesTable": false,
+      "forkStart": null,
+      "notes": [
+        "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "alder genus (check multi-stem / generic grow.js path)",
+        "additional foliage keys: form=\"ovate\""
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 22900,
+          "barkVertices": 37598,
+          "barkTriangles": 54336,
+          "leafVertices": 137400,
+          "leafTriangles": 91600,
+          "totalTriangles": 145936,
+          "barkBounds": {
+            "min": [
+              -5.686084270477295,
+              0,
+              -5.265324115753174
+            ],
+            "max": [
+              5.068976402282715,
+              16.70712661743164,
+              5.074213981628418
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.838675022125244,
+              5.9408860206604,
+              -5.529571056365967
+            ],
+            "max": [
+              5.234049320220947,
+              16.96314811706543,
+              5.300107955932617
+            ]
+          }
+        },
+        "7": {
+          "leaves": 22562,
+          "barkVertices": 37513,
+          "barkTriangles": 54176,
+          "leafVertices": 135372,
+          "leafTriangles": 90248,
+          "totalTriangles": 144424,
+          "barkBounds": {
+            "min": [
+              -6.292007923126221,
+              0,
+              -6.239576816558838
+            ],
+            "max": [
+              6.3437323570251465,
+              16.844276428222656,
+              5.639937400817871
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.433250427246094,
+              5.230420112609863,
+              -6.5767436027526855
+            ],
+            "max": [
+              6.614415168762207,
+              17.05152130126953,
+              5.873672008514404
+            ]
+          }
+        },
+        "42": {
+          "leaves": 22657,
+          "barkVertices": 37513,
+          "barkTriangles": 54176,
+          "leafVertices": 135942,
+          "leafTriangles": 90628,
+          "totalTriangles": 144804,
+          "barkBounds": {
+            "min": [
+              -7.390360355377197,
+              0,
+              -4.80112886428833
+            ],
+            "max": [
+              6.429146766662598,
+              16.804649353027344,
+              5.131937503814697
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -7.572272300720215,
+              5.582282066345215,
+              -4.985456466674805
+            ],
+            "max": [
+              6.652678489685059,
+              17.03022003173828,
+              5.3842949867248535
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Japanese Blue Oak",
+      "botanicalName": "Quercus glauca",
+      "slug": "japanese_blue_oak",
+      "family": "oval/smooth",
+      "margin": "native",
+      "foliageShape": "oval",
+      "nativeBarkEntry": null,
+      "inBroadleavesTable": false,
+      "forkStart": null,
+      "notes": [
+        "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "additional foliage keys: form=\"ellipse\""
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 22577,
+          "barkVertices": 35906,
+          "barkTriangles": 51936,
+          "leafVertices": 135462,
+          "leafTriangles": 90308,
+          "totalTriangles": 142244,
+          "barkBounds": {
+            "min": [
+              -8.135320663452148,
+              0,
+              -6.047797679901123
+            ],
+            "max": [
+              6.124773025512695,
+              16.297618865966797,
+              6.706353664398193
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.455438613891602,
+              4.668302536010742,
+              -6.344940185546875
+            ],
+            "max": [
+              6.402561664581299,
+              16.595809936523438,
+              7.087812900543213
+            ]
+          }
+        },
+        "7": {
+          "leaves": 22517,
+          "barkVertices": 36076,
+          "barkTriangles": 52256,
+          "leafVertices": 135102,
+          "leafTriangles": 90068,
+          "totalTriangles": 142324,
+          "barkBounds": {
+            "min": [
+              -6.4453301429748535,
+              0,
+              -8.141267776489258
+            ],
+            "max": [
+              7.896356105804443,
+              16.508392333984375,
+              5.933873653411865
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.82728385925293,
+              3.7261829376220703,
+              -8.499770164489746
+            ],
+            "max": [
+              8.171236038208008,
+              16.804317474365234,
+              6.185403823852539
+            ]
+          }
+        },
+        "42": {
+          "leaves": 22550,
+          "barkVertices": 36076,
+          "barkTriangles": 52256,
+          "leafVertices": 135300,
+          "leafTriangles": 90200,
+          "totalTriangles": 142456,
+          "barkBounds": {
+            "min": [
+              -8.32851791381836,
+              0,
+              -6.146431922912598
+            ],
+            "max": [
+              6.535726547241211,
+              15.598958969116211,
+              5.754810333251953
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.639193534851074,
+              3.944511651992798,
+              -6.542549133300781
+            ],
+            "max": [
+              6.802557468414307,
+              15.893277168273926,
+              5.872708797454834
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Japanese Hornbeam",
+      "botanicalName": "Carpinus japonica",
+      "slug": "japanese_hornbeam",
+      "family": "oval/smooth",
+      "margin": "native",
+      "foliageShape": "oval",
+      "nativeBarkEntry": null,
+      "inBroadleavesTable": false,
+      "forkStart": null,
+      "notes": [
+        "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "hornbeam genus (check fluted/smooth bark)",
+        "additional foliage keys: form=\"ovate\""
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 20709,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 124254,
+          "leafTriangles": 82836,
+          "totalTriangles": 133012,
+          "barkBounds": {
+            "min": [
+              -5.217635631561279,
+              0,
+              -4.727900981903076
+            ],
+            "max": [
+              4.634161472320557,
+              13.361510276794434,
+              4.746963024139404
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.3697404861450195,
+              4.514885425567627,
+              -4.959092617034912
+            ],
+            "max": [
+              4.770096302032471,
+              13.587696075439453,
+              4.993127346038818
+            ]
+          }
+        },
+        "7": {
+          "leaves": 20428,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 122568,
+          "leafTriangles": 81712,
+          "totalTriangles": 131888,
+          "barkBounds": {
+            "min": [
+              -5.061298370361328,
+              0,
+              -5.7785162925720215
+            ],
+            "max": [
+              5.8863630294799805,
+              13.822855949401855,
+              4.374220848083496
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.196241855621338,
+              3.852484703063965,
+              -6.010263442993164
+            ],
+            "max": [
+              6.122403144836426,
+              14.008624076843262,
+              4.527999401092529
+            ]
+          }
+        },
+        "42": {
+          "leaves": 20491,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 122946,
+          "leafTriangles": 81964,
+          "totalTriangles": 132140,
+          "barkBounds": {
+            "min": [
+              -6.622123718261719,
+              0,
+              -4.442451000213623
+            ],
+            "max": [
+              5.219809532165527,
+              13.380284309387207,
+              4.045675277709961
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.780028343200684,
+              4.201519012451172,
+              -4.55171012878418
+            ],
+            "max": [
+              5.417644500732422,
+              13.617833137512207,
+              4.258179664611816
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Karaka",
+      "botanicalName": "Corynocarpus laevigatus",
+      "slug": "karaka",
+      "family": "oval/smooth",
+      "margin": "native",
+      "foliageShape": "oval",
+      "nativeBarkEntry": null,
+      "inBroadleavesTable": false,
+      "forkStart": null,
+      "notes": [
+        "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "additional foliage keys: form=\"ellipse\""
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 22900,
+          "barkVertices": 37598,
+          "barkTriangles": 54336,
+          "leafVertices": 137400,
+          "leafTriangles": 91600,
+          "totalTriangles": 145936,
+          "barkBounds": {
+            "min": [
+              -4.535107135772705,
+              0,
+              -4.01260232925415
+            ],
+            "max": [
+              4.029376983642578,
+              12.520322799682617,
+              4.066739559173584
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.709031581878662,
+              3.8008389472961426,
+              -4.275213718414307
+            ],
+            "max": [
+              4.200908660888672,
+              12.761007308959961,
+              4.347863674163818
+            ]
+          }
+        },
+        "7": {
+          "leaves": 22562,
+          "barkVertices": 37513,
+          "barkTriangles": 54176,
+          "leafVertices": 135372,
+          "leafTriangles": 90248,
+          "totalTriangles": 144424,
+          "barkBounds": {
+            "min": [
+              -4.4655327796936035,
+              0,
+              -4.9672088623046875
+            ],
+            "max": [
+              4.966891288757324,
+              12.465340614318848,
+              3.9497830867767334
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.630216121673584,
+              3.2089712619781494,
+              -5.226752281188965
+            ],
+            "max": [
+              5.238968849182129,
+              12.69070816040039,
+              4.210898399353027
+            ]
+          }
+        },
+        "42": {
+          "leaves": 22657,
+          "barkVertices": 37513,
+          "barkTriangles": 54176,
+          "leafVertices": 135942,
+          "leafTriangles": 90628,
+          "totalTriangles": 144804,
+          "barkBounds": {
+            "min": [
+              -5.598097324371338,
+              0,
+              -3.82600474357605
+            ],
+            "max": [
+              4.576724052429199,
+              12.59447193145752,
+              3.641636371612549
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.785874843597412,
+              3.492859363555908,
+              -3.9790186882019043
+            ],
+            "max": [
+              4.808854103088379,
+              12.81187629699707,
+              3.883049964904785
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "Oriental Hackberry",
+      "botanicalName": "Celtis tournefortii",
+      "slug": "oriental_hackberry",
+      "family": "oval/smooth",
+      "margin": "native",
+      "foliageShape": "oval",
+      "nativeBarkEntry": null,
+      "inBroadleavesTable": false,
+      "forkStart": null,
+      "notes": [
+        "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "additional foliage keys: form=\"elm\""
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 10159,
+          "barkVertices": 24731,
+          "barkTriangles": 36928,
+          "leafVertices": 60954,
+          "leafTriangles": 40636,
+          "totalTriangles": 77564,
+          "barkBounds": {
+            "min": [
+              -3.498659372329712,
+              0,
+              -4.247650623321533
+            ],
+            "max": [
+              3.7007060050964355,
+              7.442084312438965,
+              4.32553243637085
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.6589367389678955,
+              2.0235283374786377,
+              -4.363720893859863
+            ],
+            "max": [
+              3.6966872215270996,
+              7.524441719055176,
+              4.462642669677734
+            ]
+          }
+        },
+        "7": {
+          "leaves": 10209,
+          "barkVertices": 24731,
+          "barkTriangles": 36928,
+          "leafVertices": 61254,
+          "leafTriangles": 40836,
+          "totalTriangles": 77764,
+          "barkBounds": {
+            "min": [
+              -3.889404773712158,
+              0,
+              -3.071049451828003
+            ],
+            "max": [
+              4.434340953826904,
+              7.566910743713379,
+              3.97225284576416
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.926055431365967,
+              1.4438605308532715,
+              -3.1395151615142822
+            ],
+            "max": [
+              4.543169975280762,
+              7.673007011413574,
+              4.077836036682129
+            ]
+          }
+        },
+        "42": {
+          "leaves": 10220,
+          "barkVertices": 24646,
+          "barkTriangles": 36768,
+          "leafVertices": 61320,
+          "leafTriangles": 40880,
+          "totalTriangles": 77648,
+          "barkBounds": {
+            "min": [
+              -4.366837978363037,
+              0,
+              -3.299933433532715
+            ],
+            "max": [
+              2.6945858001708984,
+              7.327834606170654,
+              3.4073410034179688
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.495805263519287,
+              1.8944190740585327,
+              -3.430314779281616
+            ],
+            "max": [
+              2.8332018852233887,
+              7.423515319824219,
+              3.5180282592773438
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "South American Sapote",
+      "botanicalName": "Matisia cordata",
+      "slug": "south_american_sapote",
+      "family": "oval/smooth",
+      "margin": "native",
+      "foliageShape": "oval",
+      "nativeBarkEntry": null,
+      "inBroadleavesTable": false,
+      "forkStart": null,
+      "notes": [
+        "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "foliage.pointedHeart=true",
+        "additional foliage keys: form=\"cordate\""
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 11152,
+          "barkVertices": 26257,
+          "barkTriangles": 39328,
+          "leafVertices": 66912,
+          "leafTriangles": 44608,
+          "totalTriangles": 83936,
+          "barkBounds": {
+            "min": [
+              -4.938509941101074,
+              0,
+              -6.212768077850342
+            ],
+            "max": [
+              5.568056583404541,
+              11.049525260925293,
+              5.855067253112793
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.367039680480957,
+              4.616013526916504,
+              -6.694495677947998
+            ],
+            "max": [
+              5.965246200561523,
+              11.493244171142578,
+              6.2264909744262695
+            ]
+          }
+        },
+        "7": {
+          "leaves": 11169,
+          "barkVertices": 26342,
+          "barkTriangles": 39488,
+          "leafVertices": 67014,
+          "leafTriangles": 44676,
+          "totalTriangles": 84164,
+          "barkBounds": {
+            "min": [
+              -5.343255519866943,
+              0,
+              -5.957447052001953
+            ],
+            "max": [
+              5.670324325561523,
+              11.191169738769531,
+              5.555629730224609
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.732415676116943,
+              4.034903049468994,
+              -6.455671310424805
+            ],
+            "max": [
+              6.165657997131348,
+              11.604467391967773,
+              5.954997539520264
+            ]
+          }
+        },
+        "42": {
+          "leaves": 11234,
+          "barkVertices": 26257,
+          "barkTriangles": 39328,
+          "leafVertices": 67404,
+          "leafTriangles": 44936,
+          "totalTriangles": 84264,
+          "barkBounds": {
+            "min": [
+              -6.3935394287109375,
+              0,
+              -4.643841743469238
+            ],
+            "max": [
+              3.975580930709839,
+              11.428199768066406,
+              4.8570356369018555
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -6.953014850616455,
+              4.438989162445068,
+              -5.25063419342041
+            ],
+            "max": [
+              4.403010845184326,
+              11.823987007141113,
+              5.209103584289551
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "White Alder",
+      "botanicalName": "Alnus rhombifolia",
+      "slug": "white_alder",
+      "family": "oval/smooth",
+      "margin": "serrate",
+      "foliageShape": "oval",
+      "nativeBarkEntry": null,
+      "inBroadleavesTable": false,
+      "forkStart": null,
+      "notes": [
+        "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "alder genus (check multi-stem / generic grow.js path)",
+        "additional foliage keys: form=\"diamond\""
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 22900,
+          "barkVertices": 37598,
+          "barkTriangles": 54336,
+          "leafVertices": 137400,
+          "leafTriangles": 91600,
+          "totalTriangles": 145936,
+          "barkBounds": {
+            "min": [
+              -8.15726375579834,
+              0,
+              -7.541454315185547
+            ],
+            "max": [
+              7.370534420013428,
+              20.880212783813477,
+              7.396521091461182
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.394997596740723,
+              7.178660869598389,
+              -7.906959056854248
+            ],
+            "max": [
+              7.599571228027344,
+              21.229738235473633,
+              7.789182662963867
+            ]
+          }
+        },
+        "7": {
+          "leaves": 22562,
+          "barkVertices": 37513,
+          "barkTriangles": 54176,
+          "leafVertices": 135372,
+          "leafTriangles": 90248,
+          "totalTriangles": 144424,
+          "barkBounds": {
+            "min": [
+              -8.987303733825684,
+              0,
+              -8.997481346130371
+            ],
+            "max": [
+              9.160688400268555,
+              21.361425399780273,
+              7.916482448577881
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.18860149383545,
+              6.206730365753174,
+              -9.450655937194824
+            ],
+            "max": [
+              9.53663444519043,
+              21.650096893310547,
+              8.245024681091309
+            ]
+          }
+        },
+        "42": {
+          "leaves": 22657,
+          "barkVertices": 37513,
+          "barkTriangles": 54176,
+          "leafVertices": 135942,
+          "leafTriangles": 90628,
+          "totalTriangles": 144804,
+          "barkBounds": {
+            "min": [
+              -10.708670616149902,
+              0,
+              -6.905881881713867
+            ],
+            "max": [
+              9.247390747070312,
+              21.0089054107666,
+              7.394021034240723
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -10.960770606994629,
+              6.66630220413208,
+              -7.076844692230225
+            ],
+            "max": [
+              9.558128356933594,
+              21.319473266601562,
+              7.739976406097412
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "White Beam",
+      "botanicalName": "Sorbus aria",
+      "slug": "white_beam",
+      "family": "oval/smooth",
+      "margin": "native",
+      "foliageShape": "oval",
+      "nativeBarkEntry": null,
+      "inBroadleavesTable": false,
+      "forkStart": null,
+      "notes": [
+        "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "additional foliage keys: form=\"ellipse\""
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 18545,
+          "barkVertices": 31510,
+          "barkTriangles": 46016,
+          "leafVertices": 111270,
+          "leafTriangles": 74180,
+          "totalTriangles": 120196,
+          "barkBounds": {
+            "min": [
+              -4.270511150360107,
+              0,
+              -3.880307197570801
+            ],
+            "max": [
+              3.750509738922119,
+              11.493684768676758,
+              3.8894267082214355
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -4.394110679626465,
+              4.028753280639648,
+              -4.071517467498779
+            ],
+            "max": [
+              3.870290756225586,
+              11.683199882507324,
+              4.094329357147217
+            ]
+          }
+        },
+        "7": {
+          "leaves": 18240,
+          "barkVertices": 31510,
+          "barkTriangles": 46016,
+          "leafVertices": 109440,
+          "leafTriangles": 72960,
+          "totalTriangles": 118976,
+          "barkBounds": {
+            "min": [
+              -3.734548568725586,
+              0,
+              -4.755491733551025
+            ],
+            "max": [
+              4.807986259460449,
+              11.649885177612305,
+              3.5716357231140137
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -3.98190975189209,
+              3.4718592166900635,
+              -4.948415756225586
+            ],
+            "max": [
+              5.004164695739746,
+              11.819723129272461,
+              3.704374074935913
+            ]
+          }
+        },
+        "42": {
+          "leaves": 18319,
+          "barkVertices": 31425,
+          "barkTriangles": 45856,
+          "leafVertices": 109914,
+          "leafTriangles": 73276,
+          "totalTriangles": 119132,
+          "barkBounds": {
+            "min": [
+              -5.249520301818848,
+              0,
+              -3.68023419380188
+            ],
+            "max": [
+              3.867283344268799,
+              11.47889518737793,
+              3.3000295162200928
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -5.382038593292236,
+              3.8068244457244873,
+              -3.7673141956329346
+            ],
+            "max": [
+              4.035693168640137,
+              11.59903621673584,
+              3.471270799636841
+            ]
+          }
+        }
+      }
+    },
+    {
+      "species": "White Stinkwood",
+      "botanicalName": "Celtis africana",
+      "slug": "white_stinkwood",
+      "family": "oval/smooth",
+      "margin": "native",
+      "foliageShape": "oval",
+      "nativeBarkEntry": null,
+      "inBroadleavesTable": false,
+      "forkStart": null,
+      "notes": [
+        "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "additional foliage keys: form=\"pointed\""
+      ],
+      "seeds": {
+        "1": {
+          "leaves": 18591,
+          "barkVertices": 31581,
+          "barkTriangles": 46368,
+          "leafVertices": 111546,
+          "leafTriangles": 74364,
+          "totalTriangles": 120732,
+          "barkBounds": {
+            "min": [
+              -7.709426403045654,
+              0,
+              -10.253155708312988
+            ],
+            "max": [
+              9.248576164245605,
+              19.38775062561035,
+              8.104694366455078
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -8.12271499633789,
+              5.922188758850098,
+              -10.46877384185791
+            ],
+            "max": [
+              9.477938652038574,
+              19.761947631835938,
+              8.469281196594238
+            ]
+          }
+        },
+        "7": {
+          "leaves": 18627,
+          "barkVertices": 31666,
+          "barkTriangles": 46528,
+          "leafVertices": 111762,
+          "leafTriangles": 74508,
+          "totalTriangles": 121036,
+          "barkBounds": {
+            "min": [
+              -9.14409351348877,
+              0,
+              -6.6700334548950195
+            ],
+            "max": [
+              8.93034839630127,
+              20.076797485351562,
+              9.721546173095703
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -9.517146110534668,
+              5.447107791900635,
+              -6.98582124710083
+            ],
+            "max": [
+              9.168536186218262,
+              20.306976318359375,
+              10.028563499450684
+            ]
+          }
+        },
+        "42": {
+          "leaves": 18470,
+          "barkVertices": 31581,
+          "barkTriangles": 46368,
+          "leafVertices": 110820,
+          "leafTriangles": 73880,
+          "totalTriangles": 120248,
+          "barkBounds": {
+            "min": [
+              -11.141852378845215,
+              0,
+              -7.838328838348389
+            ],
+            "max": [
+              7.7977166175842285,
+              20.302942276000977,
+              6.990524768829346
+            ]
+          },
+          "leafBounds": {
+            "min": [
+              -11.505850791931152,
+              6.181978702545166,
+              -8.165278434753418
+            ],
+            "max": [
+              8.169954299926758,
+              20.66356086730957,
+              7.309792518615723
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "heldBackSpecies": [
+    {
+      "species": "Giant Yellow Fig",
+      "botanicalName": "Ficus lutea",
+      "slug": "giant_yellow_fig",
+      "family": "oval/smooth",
+      "nonAscii": [],
+      "inGrowJs": false,
+      "inBarkPatternsJs": false,
+      "inMapsJs": false,
+      "inFoliageJs": false,
+      "inBroadleavesTable": false,
+      "broadleavesEntry": null,
+      "nativeBarkEntry": null,
+      "margin": "native",
+      "foliageShape": "oval",
+      "foliageProfile": {
+        "width": 0.315,
+        "form": "obovate",
+        "ribs": 9,
+        "teeth": 0,
+        "bend": 0.119
+      },
+      "crownForm": {
+        "stem": 0.767,
+        "widths": [
+          0.96,
+          1,
+          0.962,
+          0.827,
+          0.49
+        ],
+        "arch": 0.165,
+        "forkStart": null,
+        "forkLift": 0.583,
+        "spire": false,
+        "tiers": 0,
+        "lowerDrop": 0,
+        "buttress": true,
+        "bole": null
+      },
+      "blockers": [
+        "crownForm.buttress=true (buttress roots)"
+      ],
+      "notes": [
+        "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "fig genus (check aerial/prop roots or special fig handling)",
+        "additional foliage keys: form=\"obovate\""
+      ]
+    },
+    {
+      "species": "Wild Fig",
+      "botanicalName": "Ficus insipida",
+      "slug": "wild_fig",
+      "family": "oval/smooth",
+      "nonAscii": [],
+      "inGrowJs": false,
+      "inBarkPatternsJs": false,
+      "inMapsJs": false,
+      "inFoliageJs": false,
+      "inBroadleavesTable": false,
+      "broadleavesEntry": null,
+      "nativeBarkEntry": null,
+      "margin": "native",
+      "foliageShape": "oval",
+      "foliageProfile": {
+        "width": 0.244,
+        "form": "oblong",
+        "ribs": 11,
+        "teeth": 0,
+        "bend": 0.107
+      },
+      "crownForm": {
+        "stem": 0.841,
+        "widths": [
+          0.932,
+          1,
+          0.86,
+          0.65,
+          0.294
+        ],
+        "arch": 0.087,
+        "forkStart": null,
+        "forkLift": 0.855,
+        "spire": false,
+        "tiers": 0,
+        "lowerDrop": 0,
+        "buttress": true,
+        "bole": null
+      },
+      "blockers": [
+        "crownForm.buttress=true (buttress roots)"
+      ],
+      "notes": [
+        "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+        "fig genus (check aerial/prop roots or special fig handling)",
+        "additional foliage keys: form=\"oblong\""
+      ]
+    }
+  ]
+}

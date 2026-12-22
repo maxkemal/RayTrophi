@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Himalayan Blue Pine",
+  "family": "pine/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.303,
+    "pairs": 6,
+    "rise": 0.72,
+    "tuft": 5,
+    "pine": {
+      "needle": 0.14,
+      "length": 1.13,
+      "weep": 1,
+      "scale": 2.8680203045685277,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      69.39,
+      103.17,
+      97.01,
+      63.41
+    ],
+    "minRgba": [
+      33,
+      51,
+      32,
+      0
+    ],
+    "maxRgba": [
+      145,
+      185,
+      160,
+      255
+    ],
+    "alphaCoverageGe050": 0.24865,
+    "samples": {
+      "topLeft": [
+        67,
+        102,
+        97,
+        0
+      ],
+      "center": [
+        67,
+        102,
+        97,
+        0
+      ],
+      "midRight": [
+        67,
+        102,
+        97,
+        0
+      ],
+      "bottomMid": [
+        67,
+        102,
+        97,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "791b9950c611cb0b66a1177c489c895e610909aa6f9b85338befcf359af8911c",
+  "leafNormalSha256": "54a2376634ed602690f09351b815072a9e2fb57f7121140065d370bf83986a99",
+  "leafOrmSha256": "4a0b8584eab6ba6aa4be0d21828aabc697a602d258f3514d386d64ab52d1422d"
+}

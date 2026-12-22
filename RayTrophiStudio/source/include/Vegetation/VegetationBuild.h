@@ -58,6 +58,12 @@ struct LimbInfo {
     uint32_t woodVertices = 0; // without the cut tip face
 };
 
+struct GrowthReport {
+    std::string stage;
+    double height = 0, radius = 0, vigour = 0, increment = 0, stress = 0;
+    std::vector<double> annualHeight;
+};
+
 struct BuildResult {
     std::string error; // empty on success
     std::vector<Part> parts;
@@ -67,6 +73,7 @@ struct BuildResult {
     std::string recipeJson;
     std::string generatorVersion;
     std::string growthForm;
+    GrowthReport growth;
 
     bool ok() const { return error.empty(); }
 };

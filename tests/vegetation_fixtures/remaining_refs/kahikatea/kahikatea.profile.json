@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Kahikatea",
+  "botanicalName": "Dacrycarpus dacrydioides",
+  "slug": "kahikatea",
+  "family": "scale/plate",
+  "shape": "scale",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.99,
+    "widths": [
+      0.6525,
+      0.9163,
+      0.96,
+      0.71355,
+      0.23729999999999996
+    ],
+    "arch": 0.067,
+    "forkStart": null,
+    "forkLift": 0.65,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.341,
+    "scales": true,
+    "rows": 11,
+    "rise": 0.39,
+    "branchlet": {
+      "layout": "awl",
+      "length": 0.63,
+      "size": 0.0058,
+      "width": 0.00079,
+      "aspect": 1.07,
+      "forks": 17,
+      "scale": 2.52
+    }
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#57534e",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.3971428571428572,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.26,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 30,
+    "radius": 0.72,
+    "bend": 0.16,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.53,
+    "spread": 0.29,
+    "lift": 0.53,
+    "twist": 0.37720000000000004,
+    "branches": 19,
+    "forks": 9,
+    "density": 1.4267999999999998,
+    "leafSize": 0.25,
+    "droop": 0.32,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:scale"
+  ],
+  "firstBlocker": "shape:scale",
+  "clusters": [
+    "leaf_shape:scale"
+  ],
+  "ready": false
+}

@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Eastern White Pine",
+  "family": "pine/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.37,
+    "pairs": 5,
+    "rise": 0.47,
+    "tuft": 5,
+    "pine": {
+      "needle": 0.09,
+      "length": 0.7536409999999999,
+      "weep": 0,
+      "scale": 3.4729999999999994,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      45.45,
+      88.07,
+      66.87,
+      56.83
+    ],
+    "minRgba": [
+      21,
+      44,
+      32,
+      0
+    ],
+    "maxRgba": [
+      145,
+      188,
+      127,
+      255
+    ],
+    "alphaCoverageGe050": 0.22285,
+    "samples": {
+      "topLeft": [
+        40,
+        84,
+        65,
+        0
+      ],
+      "center": [
+        40,
+        84,
+        65,
+        0
+      ],
+      "midRight": [
+        40,
+        84,
+        65,
+        0
+      ],
+      "bottomMid": [
+        40,
+        84,
+        65,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "b4a2f4149a9425142375321d315889f0acf65a759a238e2d2c9d19a13a0b49c7",
+  "leafNormalSha256": "3c893f2c61582bbaf4d6424dd6a6bb4e76dfb548e54af2027e078ed3f7ee2c65",
+  "leafOrmSha256": "2246e6e0418aeb56edc1778d035e1cf9678bd550d226315b4ea46d74b82832a7"
+}

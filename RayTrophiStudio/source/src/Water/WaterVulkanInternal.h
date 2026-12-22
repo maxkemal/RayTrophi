@@ -24,16 +24,7 @@ inline constexpr uint32_t kWaterFftCascades = kWaterSpectrumCascades;
 inline constexpr uint32_t kWaterLayers = kWaterWaveLayers;
 inline constexpr uint32_t kMaxDrawnWaterBodies = kWaterMaxDrawnBodies;
 inline constexpr uint32_t kWaterFrameSlots = 2u; // Matches RasterViewportFrameRing::kSlotCount
-inline constexpr VkDeviceSize kSlwUboStride = 512u; // >= max minUniformBufferOffsetAlignment
-
-struct RiverGpuMesh {
-    uint64_t bodyId = 0;
-    VkBuffer vb = VK_NULL_HANDLE;
-    VkDeviceMemory vbMem = VK_NULL_HANDLE;
-    VkBuffer ib = VK_NULL_HANDLE;
-    VkDeviceMemory ibMem = VK_NULL_HANDLE;
-    uint32_t indexCount = 0;
-};
+inline constexpr VkDeviceSize kSlwUboStride = 1024u; // >= max minUniformBufferOffsetAlignment
 
 struct OwnedImage {
     VkImage image = VK_NULL_HANDLE;
@@ -44,6 +35,29 @@ struct OwnedImage {
     uint32_t height = 0;
     uint32_t layers = 1;
     VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
+};
+
+struct RiverGpuMesh {
+    uint64_t bodyId = 0;
+    VkBuffer vb = VK_NULL_HANDLE;
+    VkDeviceMemory vbMem = VK_NULL_HANDLE;
+    VkBuffer ib = VK_NULL_HANDLE;
+    VkDeviceMemory ibMem = VK_NULL_HANDLE;
+    uint32_t indexCount = 0;
+    // W6b falls (WaterFalls.h): torn curtain, then the spray cards.
+    VkBuffer fallVb = VK_NULL_HANDLE;
+    VkDeviceMemory fallVbMem = VK_NULL_HANDLE;
+    VkBuffer fallIb = VK_NULL_HANDLE;
+    VkDeviceMemory fallIbMem = VK_NULL_HANDLE;
+    uint32_t curtainIndices = 0;
+    uint32_t sprayCards = 0;
+    uint64_t curveHash = 0;      // RiverCurve the buffers were built from
+    float meanSpeed = 0.0f;
+    float lengthMeters = 0.0f;
+    // W6a flow field (WaterRiverFlow.h): RGBA16F, 2 layers, x = downstream,
+    // y = across. No view = not baked: the shared empty image is bound.
+    OwnedImage flow;
+    uint64_t flowGroundHash = 0;
 };
 
 struct State {
@@ -80,6 +94,11 @@ struct State {
     // 2D_ARRAY, kWaterLayers layers: set w, cascade c (16/64/256/1024 m) at w*4+c.
     OwnedImage animatedWaves;
     VkImageView animatedWavesSliceViews[kWaterLayers] = {};
+    // W2b: animatedWaves as the previous frame drew it (viewport instance only),
+    // for the surface's motion vectors.
+    OwnedImage prevWaves;
+    bool prevWavesStale = false;   // differs from animatedWaves
+    float frameWaveStep = 0.0f;    // water seconds since the previous frame, 0 after a jump
     OwnedImage foam;
     VkImageView foamSliceViews[kWaterLayers] = {};
 
@@ -103,6 +122,23 @@ struct State {
     void* slwUboMapped = nullptr;
 
     VkRenderPass slwRenderPass = VK_NULL_HANDLE;
+    VkRenderPass slwRenderPassClearMotion = VK_NULL_HANDLE; // compatible; see WaterTemporalTargets
+    VkImageView cachedSlwMotionView = VK_NULL_HANDLE;
+    VkImageView cachedSlwReactiveView = VK_NULL_HANDLE;
+    // W2b shadow inputs: a 1x1 stand-in for frames without a cascade atlas.
+    OwnedImage shadowFallback;
+    VkSampler shadowFallbackSampler = VK_NULL_HANDLE;
+    // W2b: water depth -> scene depth (water_depth_merge).
+    VkRenderPass mergeRenderPass = VK_NULL_HANDLE;
+    VkFramebuffer mergeFramebuffer = VK_NULL_HANDLE;
+    VkImageView cachedMergeDepthView = VK_NULL_HANDLE;
+    uint32_t cachedMergeWidth = 0;
+    uint32_t cachedMergeHeight = 0;
+    VkDescriptorSetLayout mergeLayout = VK_NULL_HANDLE;
+    VkPipelineLayout mergePipeLayout = VK_NULL_HANDLE;
+    VkPipeline mergePipeline = VK_NULL_HANDLE;
+    VkDescriptorSet mergeSets[kWaterFrameSlots] = {};
+    bool surfaceDrawn = false;     // this frame's slwWaterDepth holds water
     VkFramebuffer slwFramebuffer = VK_NULL_HANDLE;
     VkImageView cachedSlwHdrView = VK_NULL_HANDLE;
     VkImageView cachedSlwDepthView = VK_NULL_HANDLE;
@@ -122,9 +158,20 @@ struct State {
     VkDescriptorSetLayout riverLayout = VK_NULL_HANDLE;
     VkPipelineLayout riverPipeLayout = VK_NULL_HANDLE;
     VkPipeline riverPipeline = VK_NULL_HANDLE;
-    VkDescriptorSet riverDescSets[kWaterFrameSlots] = {};
+    VkPipeline fallPipeline = VK_NULL_HANDLE; // W6b, uses riverPipeLayout; no depth writes
+    // One set per drawn river and frame slot: each river binds its own flow.
+    // `views` = what the set holds, so a slot is rewritten only when that moved.
+    struct RiverSet {
+        VkDescriptorSet set = VK_NULL_HANDLE;
+        VkImageView views[5] = {};  // colour, depth, env, flow, dynamic
+        VkSampler envSampler = VK_NULL_HANDLE;
+        uint64_t flowKey = 0;
+    };
+    RiverSet riverSets[kWaterFrameSlots][kMaxDrawnWaterBodies];
     std::vector<RiverGpuMesh> riverMeshes;
     uint64_t cachedRiverLayoutVersion = 0;
+    uint64_t cachedRiverFlowVersion = ~0ull;
+    OwnedImage riverNoFlow;  // 1x1x2 zeros
 
     VkDescriptorPool descPool = VK_NULL_HANDLE;
 
@@ -148,21 +195,53 @@ struct State {
     VkPipeline uwPipeline = VK_NULL_HANDLE;
     VkDescriptorSet uwDescSets[kWaterFrameSlots] = {};
 
-    // Live 2D active-pixel SWE & foam advection (water_swe_step.spv / water_foam_update.spv)
-    static constexpr uint32_t kSweRes = 128u;
-    static constexpr float kSweSpanMeters = 64.0f;
-    OwnedImage sweState[2];
-    OwnedImage sweDepth;
-    OwnedImage sweFlow;
-    OwnedImage sweImpulse;
-    OwnedImage localFoam[2];
-    VkBuffer sweImpulseStaging = VK_NULL_HANDLE;
-    VkDeviceMemory sweImpulseStagingMem = VK_NULL_HANDLE;
-    void* sweImpulseStagingMapped = nullptr;
-    VkBuffer sweDepthStaging = VK_NULL_HANDLE;
-    VkDeviceMemory sweDepthStagingMem = VK_NULL_HANDLE;
-    void* sweDepthStagingMapped = nullptr;
-    uint64_t uploadedShoreVersion = 0;
+    // W4b dynamic waves (water_dynamic_step.spv, WaterVulkanDynamic.cpp):
+    // world-locked toroidal RGBA16F (h, v, foam, 0) ping-pong, the wake
+    // sources of each frame slot, and the readback for water.dynamic_status.
+    // ★ The images are mandatory (the surface binds one at binding 7 even
+    //   when the step pipeline is missing: they are cleared, i.e. flat).
+    OwnedImage dynState[2];
+    uint32_t dynCurrent = 0;              // image holding the latest state
+    VkBuffer dynSourceBuf = VK_NULL_HANDLE;   // kWaterFrameSlots x kWaterDynamicMaxSources
+    VkDeviceMemory dynSourceMem = VK_NULL_HANDLE;
+    void* dynSourceMapped = nullptr;
+    // W6a river currents (kWaterCurrentRes^2 vec4 per frame slot, binding 4).
+    VkBuffer dynCurrentBuf = VK_NULL_HANDLE;
+    VkDeviceMemory dynCurrentMem = VK_NULL_HANDLE;
+    void* dynCurrentMapped = nullptr;
+    std::vector<float> dynCurrentData;
+    float dynCurrentOrigin[2] = {};
+    uint32_t dynCurrentNodes = 0;
+    uint64_t dynCurrentStamp = 0;      // 0 = never filled
+    uint64_t dynCurrentFlow = 0;
+    uint64_t dynCurrentLayout = 0;
+    uint64_t dynCurrentSlotStamp[kWaterFrameSlots] = {};
+    VkDescriptorSetLayout dynLayout = VK_NULL_HANDLE;
+    VkPipelineLayout dynPipeLayout = VK_NULL_HANDLE;
+    VkPipeline dynPipeline = VK_NULL_HANDLE;
+    VkDescriptorSet dynDescSets[2] = {};  // [i] reads dynState[i], writes dynState[i ^ 1]
+    bool dynReady = false;                // pipeline + sets exist
+    bool dynActive = false;
+    bool dynCleared = true;               // both images hold zeros
+    bool dynOriginValid = false;
+    int32_t dynOrigin[2] = {};
+    double dynLastTime = std::numeric_limits<double>::quiet_NaN();
+    double dynAccum = 0.0;
+    double dynQuietUntil = -1.0;
+    uint64_t dynStepsTotal = 0;
+    uint64_t dynResets = 0;
+    uint64_t dynScrolls = 0;
+    VkImageView cachedSlwSetDynView[kWaterFrameSlots] = {};
+    // Readback (host-visible, created on the first request).
+    VkBuffer dynProbeBuf = VK_NULL_HANDLE;
+    VkDeviceMemory dynProbeMem = VK_NULL_HANDLE;
+    void* dynProbeMapped = nullptr;
+    bool dynProbeInFlight = false;
+    uint64_t dynProbeFrame = 0;
+    uint64_t dynProbeRequest = 0;
+    int32_t dynProbeOrigin[2] = {};
+    double dynProbeTime = 0.0;
+    bool dynProbeActive = false;
 
     // W4a shore field (WaterShoreBake): world-locked RGBA16F
     // (depth, signed distance, shore normal xz), uploaded when its version moves.
@@ -179,21 +258,6 @@ struct State {
     float shoreElevation = 0.0f;
     float shoreMaxDistance = 0.0f;
     VkImageView cachedSlwSetShoreView[kWaterFrameSlots] = {};
-    uint32_t swePing = 0;
-    uint32_t foamPing = 0;
-    bool sweReady = false;
-    bool sweImpulseDirty = false;
-
-    VkDescriptorSetLayout sweLayout = VK_NULL_HANDLE;
-    VkPipelineLayout swePipeLayout = VK_NULL_HANDLE;
-    VkPipeline swePipeline = VK_NULL_HANDLE;
-    VkDescriptorSet sweDescSets[2] = {};
-
-    VkDescriptorSetLayout foamAdvLayout = VK_NULL_HANDLE;
-    VkPipelineLayout foamAdvPipeLayout = VK_NULL_HANDLE;
-    VkPipeline foamAdvPipeline = VK_NULL_HANDLE;
-    VkDescriptorSet foamAdvDescSets[2] = {};
-
     // Always-valid RT descriptor bridge (Set 0, Bindings 41..43)
     VkDevice rtFallbackDevice = VK_NULL_HANDLE;
     VkSampler rtFallbackSampler = VK_NULL_HANDLE;
@@ -233,6 +297,33 @@ void uploadShoreFieldIfChanged(State& s, VkCommandBuffer cmd);
 // First use: clear it to "no field" and leave it in GENERAL for every stage.
 void ensureShoreTexReadable(State& s, VkCommandBuffer cmd);
 void destroyBuffer(VkDevice device, VkBuffer& buf, VkDeviceMemory& mem);
+// Shared helpers defined in WaterVulkanRenderer.cpp.
+bool createImage(VkDevice device, VkPhysicalDevice phys, uint32_t width, uint32_t height,
+                 VkFormat format, VkImageUsageFlags usage, OwnedImage& out, uint32_t arrayLayers);
+void destroyImage(VkDevice device, OwnedImage& img);
+bool createComputePipeline(VkDevice device, const std::string& spvPath,
+                           const std::vector<VkDescriptorSetLayoutBinding>& bindings,
+                           uint32_t pushSize, VkDescriptorSetLayout& outSetLayout,
+                           VkPipelineLayout& outPipeLayout, VkPipeline& outPipeline);
+void writeStorageImage(VkDevice device, VkDescriptorSet set, uint32_t binding, VkImageView view);
+void writeStorageBuffer(VkDevice device, VkDescriptorSet set, uint32_t binding, VkBuffer buf,
+                        VkDeviceSize range);
+void writeCombinedSampler(VkDevice device, VkDescriptorSet set, uint32_t binding, VkImageView view,
+                          VkSampler sampler, VkImageLayout layout);
+VkDescriptorSet allocSet(VkDevice device, VkDescriptorPool pool, VkDescriptorSetLayout layout);
+
+// W4b dynamic waves (WaterVulkanDynamic.cpp). create: images are mandatory
+// (false = out of memory), the pipeline is optional (dynReady). Call after
+// the descriptor pool and the shore texture exist.
+bool createDynamicWaves(State& s, const std::string& shaderDir);
+void destroyDynamicWaves(State& s);
+// Once per viewport frame, after the FFT: steps the field from the water clock.
+void recordDynamicWaves(State& s, VkCommandBuffer cmd, float cameraX, float cameraZ,
+                        float defaultDepth, float foamDecay);
+// Every frame: publishes a finished readback.
+void pollDynamicProbe(State& s);
+// Before the surface samples it: first-use clear and GENERAL layout.
+void ensureDynamicReadable(State& s, VkCommandBuffer cmd);
 bool createHostBuffer(VkDevice device,
                       VkPhysicalDevice phys,
                       VkDeviceSize size,

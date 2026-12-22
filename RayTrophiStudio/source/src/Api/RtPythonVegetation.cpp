@@ -24,11 +24,18 @@ Vec3 position(const py::object& value) { return value.is_none() ? Vec3(0.0f) : v
 
 void registerVegetationBindings(py::module_& module) {
     auto vegetation = module.def_submodule("vegetation", "Plant generator and its library assets");
-    vegetation.def("species", []() {
+    vegetation.def("catalog_preferences", [](const py::dict& patch) {
         json out;
-        requireResult(rtapi::vegetationSpecies(out));
+        requireResult(rtapi::vegetationCatalogPreferences(fromPython(patch), out));
         return toPython(out);
-    }, "Species that can be generated.");
+    }, py::arg("patch") = py::dict(), "Read or update this user's plant library preferences.");
+    vegetation.def("species", [](const std::string& search, const std::string& category,
+                                 const std::string& sort) {
+        json out;
+        requireResult(rtapi::vegetationSpecies(out, search, category, sort));
+        return toPython(out);
+    }, py::arg("search") = "", py::arg("category") = "all", py::arg("sort") = "catalog",
+       "Search names and tags. Sort by catalog, name, height_asc or height_desc.");
     vegetation.def("parameters", [](const std::string& species) {
         json out;
         requireResult(rtapi::vegetationParameters(species, out));
@@ -78,6 +85,11 @@ void registerVegetationBindings(py::module_& module) {
        "Generate a plant. Use save=False, preview=dict(yaw=32, zoom=1) for jpeg_hex. "
        "preview=dict(impostor=True, atlas=True, mip=0) returns the 4 x 2 RGBA sheet in "
        "impostor.atlas. Integer mip 0..5 selects 160..5 px per view, also for single cards.");
+    vegetation.def("path", [](const py::dict& request) {
+        json out;
+        requireResult(rtapi::vegetationPath(fromPython(request), out));
+        return toPython(out);
+    }, py::arg("request"), "Sample a world guide into a local ivy or hedge path.");
     vegetation.def("scene_get", [](const std::string& object) {
         json out;
         requireResult(rtapi::vegetationSceneGet(object, out));

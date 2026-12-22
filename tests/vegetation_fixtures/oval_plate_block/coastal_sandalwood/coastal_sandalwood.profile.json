@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Coastal Sandalwood",
+  "botanicalName": "Santalum ellipticum",
+  "slug": "coastal_sandalwood",
+  "family": "oval/block",
+  "shape": "oval",
+  "barkType": "block",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.54,
+    "widths": [
+      0.936,
+      1,
+      0.972,
+      0.847,
+      0.483
+    ],
+    "arch": 0.135,
+    "forkStart": null,
+    "forkLift": 0.659,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.372,
+    "form": "obovate",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "block",
+    "bark": "#575450",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.81,
+    "barkScale": 0.674,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.31,
+    "lichen": 0.248,
+    "weathering": 0.52,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 3.29,
+    "radius": 0.188,
+    "bend": 0.643,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.119,
+    "spread": 0.78,
+    "lift": 0.383,
+    "twist": 0.82,
+    "branches": 18,
+    "forks": 8,
+    "density": 1.329,
+    "leafSize": 0.34,
+    "droop": 0.422,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:block",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "bark:block",
+  "clusters": [
+    "bark_type:block",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

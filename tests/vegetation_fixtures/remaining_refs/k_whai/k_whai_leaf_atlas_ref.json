@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Kōwhai",
+  "family": "compound/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.174,
+    "pairs": 17,
+    "pinnae": 0,
+    "terminal": true,
+    "divided": true,
+    "equalPairs": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      158.41,
+      149.6,
+      53.15,
+      105.21
+    ],
+    "minRgba": [
+      56,
+      79,
+      34,
+      0
+    ],
+    "maxRgba": [
+      255,
+      231,
+      95,
+      255
+    ],
+    "alphaCoverageGe050": 0.41261,
+    "samples": {
+      "topLeft": [
+        71,
+        97,
+        42,
+        0
+      ],
+      "center": [
+        208,
+        166,
+        47,
+        0
+      ],
+      "midRight": [
+        213,
+        170,
+        48,
+        0
+      ],
+      "bottomMid": [
+        248,
+        198,
+        56,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ce158a36141a2f020ec4bf74d0758bd7d5bbadaff36be0100aa39954a65a572e",
+  "leafNormalSha256": "1b7469986c065f426d3c0469594805151e1873dc0be50c4ac006a2715ada2abb",
+  "leafOrmSha256": "11ec357595af92e479c3c60fb675f0170ea030850d24108d893bc971207e81ef"
+}

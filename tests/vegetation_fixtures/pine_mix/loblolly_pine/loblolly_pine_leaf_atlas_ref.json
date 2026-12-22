@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Loblolly Pine",
+  "family": "pine/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.402,
+    "pairs": 7,
+    "rise": 0.45754000000000006,
+    "tuft": 3,
+    "pine": {
+      "needle": 0.174,
+      "length": 1.13,
+      "weep": 0.168,
+      "scale": 3.896551724137931,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      54.84,
+      93.32,
+      52.37,
+      72.7
+    ],
+    "minRgba": [
+      25,
+      44,
+      25,
+      0
+    ],
+    "maxRgba": [
+      137,
+      185,
+      107,
+      255
+    ],
+    "alphaCoverageGe050": 0.2851,
+    "samples": {
+      "topLeft": [
+        49,
+        88,
+        49,
+        0
+      ],
+      "center": [
+        49,
+        88,
+        49,
+        0
+      ],
+      "midRight": [
+        49,
+        88,
+        49,
+        0
+      ],
+      "bottomMid": [
+        49,
+        88,
+        49,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7614d5d42365babad2dfd0e0a09d78b02a948772965bdebb32b4e669f88ed3ad",
+  "leafNormalSha256": "250e65ab34e2239a84d714b2c499ee7ca9c3ffaf4ca36b69f9f3b2678d5fa510",
+  "leafOrmSha256": "1cce17e9bbc033d6bf76d06343914fb0ef2c1357176bb7908800cb3a1a2092d0"
+}

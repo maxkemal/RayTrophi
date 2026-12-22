@@ -74,6 +74,16 @@ def check_receiver():
 
 def check_sources():
     header = (SOURCE / "src/Viewport/PlantCardMesh.h").read_text(encoding="utf-8")
+    backend = SOURCE / "src/Backend"
+    viewport = (backend / "VulkanViewportBackend.cpp").read_text(encoding="utf-8")
+    lod = (backend / "VulkanBackend_ScatterLod.cpp").read_text(encoding="utf-8")
+    refresh = (backend / "VulkanBackend.cpp").read_text(encoding="utf-8")
+    # A material-table refresh must not replace GPU words with lookup-only IDs.
+    assert "proxyMesh.packedPlantIds = PlantCard::restoreMaterialIds(matIds)" in viewport
+    assert "rmb.packedPlantIds ? grp.plantTintIds : grp.matIds" in viewport
+    assert "m.packedPlantIds = true" in lod
+    assert "if (!rmb.packedPlantIds && !rmb.cpuMatIds.empty() && rmb.matIdBuffer.buffer)" in refresh
+    assert "packed = true" in header and "return packed" in header
     assert "0xe0000000u" in header and "0xe0000000u" in shader("plant_card_id.glsl")
     card = shader("plant_card.glsl")
     assert "smoothstep(0.25, 0.75, fract(view))" in card
@@ -82,6 +92,7 @@ def check_sources():
     for name in ("material_preview.vert", "material_preview_shadow.vert"):
         stage = shader(name)
         assert "inMaterialID | blendBits" in stage
+        assert "if (hasPlantTint(inMaterialID)) vMaterialID &= 0xffffu" in stage
         assert "bendPlantCard(" in stage and "loadWindRecord(" in stage
     main = shader("material_preview.vert")
     assert "bendPlantCard(prevWindPos" in main and "mat3(previousModel), true" in main
@@ -92,8 +103,18 @@ def check_sources():
         assert "plantCardGradients(vMaterialID" in stage
     assert "previewCardAlbedo(vMaterialID" in shader("material_preview_frag.frag")
     frag = shader("material_preview_frag.frag")
+    assert "albedo *= vPlantTint" in frag
+    assert "vPlantTint = plantVertexTint(inMaterialID)" in main
+    assert "0x20000000u" in shader("plant_vertex_tint.glsl")
+    for rgb in range(8192):
+        word = 0x20000000 | (rgb << 16) | 65534
+        assert word & 0xe0000000 == 0x20000000 and word & 65535 == 65534
     assert frag.index("plantCardLighting(vMaterialID") < frag.index("plantCardGradients(vMaterialID")
     assert "plantShadowPoint(cardLight" in frag and "plantDiffuse(cardLight" in frag
+    diffuse = frag.index("diffuseLit += lightDiffuse")
+    assert diffuse < frag.index("if (plantCard) continue;", diffuse) < frag.index("vec3 lightSpec", diffuse)
+    assert "rfEnvSpecularWeight = vec3(0.0);" in frag[frag.index("if (plantCard) {", diffuse):]
+    assert frag.count("plantCard ? cardLight.up : N") == 2
     assert "max(0.0, -dot(card.fromCenter, light))" in shader("plant_card_lighting.glsl")
 
 

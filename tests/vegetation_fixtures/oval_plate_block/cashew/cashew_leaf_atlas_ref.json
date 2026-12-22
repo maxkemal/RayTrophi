@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cashew",
+  "family": "oval/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.352,
+    "form": "obovate",
+    "ribs": 11,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      105.13,
+      109.44,
+      54.22,
+      147.26
+    ],
+    "minRgba": [
+      51,
+      79,
+      32,
+      0
+    ],
+    "maxRgba": [
+      212,
+      157,
+      96,
+      255
+    ],
+    "alphaCoverageGe050": 0.57749,
+    "samples": {
+      "topLeft": [
+        66,
+        94,
+        40,
+        0
+      ],
+      "center": [
+        95,
+        102,
+        50,
+        0
+      ],
+      "midRight": [
+        124,
+        119,
+        62,
+        0
+      ],
+      "bottomMid": [
+        160,
+        128,
+        74,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "bb7e1eece2b0c91e6df282d8d5fd120a173625bf87ad10b6c7f6af5e8054520f",
+  "leafNormalSha256": "d095a11a9c127758476a4d87e24b827851cb5d3abb79b46e146d55791473d397",
+  "leafOrmSha256": "e5b9d05a400455ed1255953cf49cd4435a809037e7630eb14efbe9b5a196f5eb"
+}

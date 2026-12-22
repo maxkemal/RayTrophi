@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Coulter Pine",
+  "family": "pine/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.468,
+    "pairs": 6,
+    "rise": 0.44236000000000003,
+    "tuft": 3,
+    "pine": {
+      "needle": 0.21,
+      "length": 0.8969400000000001,
+      "weep": 0,
+      "scale": 2.718,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      104.24,
+      93.73,
+      62.8,
+      93.05
+    ],
+    "minRgba": [
+      45,
+      53,
+      32,
+      0
+    ],
+    "maxRgba": [
+      150,
+      190,
+      120,
+      255
+    ],
+    "alphaCoverageGe050": 0.36489,
+    "samples": {
+      "topLeft": [
+        83,
+        102,
+        77,
+        0
+      ],
+      "center": [
+        117,
+        78,
+        46,
+        0
+      ],
+      "midRight": [
+        116,
+        77,
+        45,
+        0
+      ],
+      "bottomMid": [
+        141,
+        94,
+        55,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "27a15b74047729eacd024a534cc0ecaa29f9af05799a2015e13e2c2363f981b5",
+  "leafNormalSha256": "023868651b48fa54b2d4547c926ccec0f687940b140b5042858aa557cde79ac5",
+  "leafOrmSha256": "d86efce8e23fb4e8d975801eabde32f3605040527d85bfa758ce486854c67453"
+}

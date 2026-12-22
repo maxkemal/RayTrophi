@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mexican White Oak",
+  "family": "oval/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.254,
+    "form": "oblong",
+    "ribs": 8,
+    "teeth": 3,
+    "bend": 0.053
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      70.8,
+      91.49,
+      46.62,
+      154.57
+    ],
+    "minRgba": [
+      34,
+      53,
+      27,
+      0
+    ],
+    "maxRgba": [
+      148,
+      170,
+      85,
+      255
+    ],
+    "alphaCoverageGe050": 0.60616,
+    "samples": {
+      "topLeft": [
+        44,
+        65,
+        34,
+        0
+      ],
+      "center": [
+        63,
+        83,
+        42,
+        0
+      ],
+      "midRight": [
+        88,
+        110,
+        56,
+        0
+      ],
+      "bottomMid": [
+        107,
+        126,
+        64,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "a936aecde6e1d3906af18745e4ba966f8f1b97b1a37386f9e9c9bd2d3a6ca984",
+  "leafNormalSha256": "b0ea530fbd4acff060a3b9c830a7ad276eb5c8e1a6ce4e1e8c17c76c695570d9",
+  "leafOrmSha256": "577b35157114a05296986fe16bde1208f78bc740448201aeacc3980dab6d5f4d"
+}

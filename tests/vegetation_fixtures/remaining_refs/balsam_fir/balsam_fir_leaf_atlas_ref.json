@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Balsam Fir",
+  "family": "needle/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.392,
+    "pairs": 15,
+    "rise": 0.14,
+    "tuft": 1,
+    "blunt": true,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.545,
+      "size": 0.024,
+      "width": 0.00103,
+      "aspect": 0.95,
+      "forks": 8,
+      "scale": 2.18
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      53.04,
+      94.89,
+      68.77,
+      66.65
+    ],
+    "minRgba": [
+      28,
+      53,
+      32,
+      0
+    ],
+    "maxRgba": [
+      147,
+      192,
+      121,
+      255
+    ],
+    "alphaCoverageGe050": 0.26138,
+    "samples": {
+      "topLeft": [
+        45,
+        88,
+        66,
+        0
+      ],
+      "center": [
+        45,
+        88,
+        66,
+        0
+      ],
+      "midRight": [
+        45,
+        88,
+        66,
+        0
+      ],
+      "bottomMid": [
+        45,
+        88,
+        66,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "aace1fc24591acde3782d9b615d553e870b1000ee426926971169e0b5c18ed79",
+  "leafNormalSha256": "945b4a322c959eb77df51b7191cb9cfb5a8f5713208f4a79eecbce4a3d72bdf6",
+  "leafOrmSha256": "b84719ee8717c8dd8ace2a28d78a2bc8fda828daf78cd78e15dec61573eef95f"
+}

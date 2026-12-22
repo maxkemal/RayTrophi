@@ -1,0 +1,79 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Blue Spruce",
+  "botanicalName": "Picea pungens",
+  "slug": "blue_spruce",
+  "family": "needle/scaly",
+  "shape": "needle",
+  "barkType": "scaly",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "scaly",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.39,
+    "pairs": 15,
+    "rise": 0.22,
+    "tuft": 1,
+    "spruce": {
+      "min": 16,
+      "max": 30,
+      "length": 0.54,
+      "sweep": 0.39,
+      "depth": 1,
+      "aspect": 0.81,
+      "scale": 1.8620689655172415
+    }
+  },
+  "bark": {
+    "barkType": "scaly",
+    "bark": "#736c70",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.28,
+    "lichen": 0.12,
+    "weathering": 0.43,
+    "roughness": 0.83
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 14,
+    "radius": 0.28,
+    "bend": 0.055,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.08,
+    "spread": 0.245,
+    "lift": 0.14,
+    "twist": 0.54,
+    "branches": 53,
+    "forks": 8,
+    "density": 1.27,
+    "leafSize": 0.29,
+    "droop": 0.32,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "grow:species_custom"
+  ],
+  "firstBlocker": "grow:species_custom",
+  "clusters": [
+    "grow:species_custom"
+  ],
+  "ready": false
+}

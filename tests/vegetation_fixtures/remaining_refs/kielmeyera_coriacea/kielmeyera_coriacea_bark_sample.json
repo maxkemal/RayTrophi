@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Kielmeyera coriacea",
+  "family": "bloom/cork",
+  "seed": 1,
+  "barkType": "cork",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      77.64,
+      62.83,
+      53.71,
+      255
+    ],
+    "minRgba": [
+      5,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      205,
+      180,
+      154,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        88,
+        71,
+        62,
+        255
+      ],
+      "center": [
+        106,
+        87,
+        76,
+        255
+      ],
+      "midRight": [
+        86,
+        70,
+        60,
+        255
+      ],
+      "bottomMid": [
+        83,
+        67,
+        57,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.72,
+      128.18,
+      214.25,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      141,
+      255
+    ],
+    "maxRgba": [
+      254,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        232,
+        124,
+        201,
+        255
+      ],
+      "center": [
+        89,
+        70,
+        234,
+        255
+      ],
+      "midRight": [
+        127,
+        75,
+        243,
+        255
+      ],
+      "bottomMid": [
+        30,
+        108,
+        207,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      205.08,
+      245.03,
+      0,
+      105.29
+    ],
+    "minRgba": [
+      50,
+      179,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      246
+    ],
+    "alphaCoverageGe050": 0.32154,
+    "samples": {
+      "topLeft": [
+        236,
+        246,
+        0,
+        109
+      ],
+      "center": [
+        254,
+        255,
+        0,
+        158
+      ],
+      "midRight": [
+        251,
+        247,
+        0,
+        137
+      ],
+      "bottomMid": [
+        225,
+        248,
+        0,
+        132
+      ]
+    }
+  },
+  "barkAlbedoSha256": "e02d2aa5a969a1047f8ab320f3029da3664551645c3300b5764b866ac79eb95f",
+  "barkNormalSha256": "e83dcd9fc5288313980fc94997d236159af179f40f756c818e0f18a885bc7342",
+  "barkOrmSha256": "6f3a54d196ec1869275ce79a0a42081d338753dce1b8940cc0a48e80ae1046e1"
+}

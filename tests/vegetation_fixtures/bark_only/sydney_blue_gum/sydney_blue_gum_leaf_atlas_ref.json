@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sydney Blue Gum",
+  "family": "lance/ribbon",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.126,
+    "form": "lance",
+    "ribs": 18,
+    "teeth": 0,
+    "bend": 0.17,
+    "adultLength": 0.16,
+    "blade": "Sydney Blue Gum",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      81.93,
+      117.36,
+      72.75,
+      106.22
+    ],
+    "minRgba": [
+      29,
+      53,
+      35,
+      0
+    ],
+    "maxRgba": [
+      193,
+      229,
+      124,
+      255
+    ],
+    "alphaCoverageGe050": 0.41655,
+    "samples": {
+      "topLeft": [
+        50,
+        87,
+        59,
+        0
+      ],
+      "center": [
+        72,
+        107,
+        68,
+        0
+      ],
+      "midRight": [
+        116,
+        154,
+        91,
+        0
+      ],
+      "bottomMid": [
+        123,
+        157,
+        90,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "43de96e56a20f98128d60d4d6974adc17fe6afa867ba378fe564208bb76abd98",
+  "leafNormalSha256": "130b52882714d19acd4a60e22c96d2406119d28c32c74a63fde3539a32cd04c8",
+  "leafOrmSha256": "c6ae12ed082fe286ec7a3c9dcccd835c12bccb871e5ac6c97bc833d48b1eb24b"
+}

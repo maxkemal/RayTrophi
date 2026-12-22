@@ -1,0 +1,79 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sal",
+  "botanicalName": "Shorea robusta",
+  "slug": "sal",
+  "family": "oval/furrowed",
+  "nonAscii": [],
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nativeBarkEntry": null,
+  "margin": "native",
+  "foliageShape": "oval",
+  "foliageProfile": {
+    "width": 0.303,
+    "form": "ovate",
+    "ribs": 14,
+    "teeth": 0,
+    "bend": 0
+  },
+  "crownForm": {
+    "stem": 0.99,
+    "widths": [
+      0.7011923076923077,
+      0.9481123076923077,
+      0.96,
+      0.6918007692307694,
+      0.22366615384615382
+    ],
+    "arch": 0.067,
+    "forkStart": null,
+    "forkLift": 0.65,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "blockers": [],
+  "notes": [
+    "crownForm.forkStart=null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+    "additional foliage keys: form=\"ovate\""
+  ],
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#645242",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.301904761904762,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.26,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 26,
+    "radius": 0.64,
+    "bend": 0.16,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.43,
+    "spread": 0.33,
+    "lift": 0.53,
+    "twist": 0.37720000000000004,
+    "branches": 15,
+    "forks": 8,
+    "density": 1.16,
+    "leafSize": 0.28,
+    "droop": 0.32,
+    "irregularity": 0.5
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Grand Fir",
+  "family": "needle/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.446,
+    "pairs": 14,
+    "rise": 0.115,
+    "tuft": 1,
+    "blunt": true,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.57,
+      "size": 0.044,
+      "width": 0.00122,
+      "aspect": 0.98,
+      "forks": 7,
+      "scale": 2.375
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      49.88,
+      98.25,
+      61.44,
+      80.24
+    ],
+    "minRgba": [
+      25,
+      53,
+      32,
+      0
+    ],
+    "maxRgba": [
+      147,
+      194,
+      116,
+      255
+    ],
+    "alphaCoverageGe050": 0.31465,
+    "samples": {
+      "topLeft": [
+        40,
+        90,
+        57,
+        0
+      ],
+      "center": [
+        40,
+        90,
+        57,
+        0
+      ],
+      "midRight": [
+        40,
+        90,
+        57,
+        0
+      ],
+      "bottomMid": [
+        40,
+        90,
+        57,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "368a44ce6319192de2b070c8fedd01df42eac4e28a87e3703f30da9398370261",
+  "leafNormalSha256": "da66bfc0c2eddf10ec48a44354bb721e35dc40e8747f79294fa808ec41c17fb9",
+  "leafOrmSha256": "8d1d519d5875695c79b979874b3cd31a8334e4a92ad69dba94aa4421f7eb04b6"
+}

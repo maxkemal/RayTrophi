@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Northern Catalpa",
+  "family": "oval/shaggy",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.436,
+    "form": "cordate",
+    "ribs": 8,
+    "teeth": 0,
+    "bend": 0,
+    "pointedHeart": true,
+    "petiole": 0.18
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      169.16,
+      176.9,
+      128.32,
+      101.72
+    ],
+    "minRgba": [
+      69,
+      89,
+      37,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.39891,
+    "samples": {
+      "topLeft": [
+        86,
+        109,
+        46,
+        0
+      ],
+      "center": [
+        215,
+        207,
+        187,
+        0
+      ],
+      "midRight": [
+        219,
+        211,
+        191,
+        0
+      ],
+      "bottomMid": [
+        255,
+        246,
+        223,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "d0b59059bec9d07ececbce0656fbcc079d22b4b975c746678c87806980ffe592",
+  "leafNormalSha256": "44ba14955e61b08c910fdee511e78e9e5f1926959f8d43f7254151f7278a93df",
+  "leafOrmSha256": "85a90ed39dbb003edb8d2c5b8b0f01b29041f8b3b4256a6a24fabe10643b6793"
+}

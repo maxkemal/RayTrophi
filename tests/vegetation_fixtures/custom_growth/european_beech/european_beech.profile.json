@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "European Beech",
+  "botanicalName": "Fagus sylvatica",
+  "slug": "european_beech",
+  "family": "oval/smooth",
+  "shape": "oval",
+  "barkType": "smooth",
+  "margin": "wavy",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "smooth",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.21,
+      "upper": 1.05,
+      "fork": 0.76,
+      "tip": -0.08
+    },
+    "blade": {
+      "petiole": 0.118
+    },
+    "defaults": {
+      "bark": "#a5a4a0",
+      "grooveScale": 1.48,
+      "grooveDepth": 0.47,
+      "lichen": 0.092,
+      "scars": 0.31,
+      "margin": "wavy",
+      "toothDepth": 0.021,
+      "leafFold": 0.14,
+      "veins": 0.95,
+      "leafRoughness": 0.39,
+      "spots": 0.09
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.36,
+    "form": "ellipse",
+    "ribs": 8,
+    "teeth": 8,
+    "bend": 0,
+    "petiole": 0.118,
+    "blade": "European Beech"
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#a5a4a0",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.34,
+    "barkScale": 1,
+    "grooveScale": 1.48,
+    "grooveDepth": 0.47,
+    "scars": 0.31,
+    "lichen": 0.092,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 17,
+    "radius": 0.52,
+    "bend": 0.26,
+    "lean": 0,
+    "flare": 0.55,
+    "start": 0.15,
+    "spread": 0.48,
+    "lift": 0.61,
+    "twist": 0.38,
+    "branches": 24,
+    "forks": 8,
+    "density": 1.48,
+    "leafSize": 0.228,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "grow:species_custom"
+  ],
+  "firstBlocker": "grow:species_custom",
+  "clusters": [
+    "grow:species_custom"
+  ],
+  "ready": false
+}

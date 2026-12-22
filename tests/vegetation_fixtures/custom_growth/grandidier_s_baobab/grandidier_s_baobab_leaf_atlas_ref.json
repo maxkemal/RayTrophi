@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Grandidier’s Baobab",
+  "family": "palmate/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.59,
+    "fingers": 9,
+    "petiolule": 0.042,
+    "petiole": 0.093,
+    "fingerWidth": 0.72,
+    "blade": "Grandidier’s Baobab"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      108.94,
+      124.12,
+      57.4,
+      63.98
+    ],
+    "minRgba": [
+      59,
+      73,
+      30,
+      0
+    ],
+    "maxRgba": [
+      214,
+      227,
+      115,
+      255
+    ],
+    "alphaCoverageGe050": 0.25092,
+    "samples": {
+      "topLeft": [
+        75,
+        91,
+        39,
+        0
+      ],
+      "center": [
+        96,
+        110,
+        50,
+        0
+      ],
+      "midRight": [
+        95,
+        109,
+        50,
+        0
+      ],
+      "bottomMid": [
+        148,
+        161,
+        79,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "d8878581cc2eda9932ce8fb6149975d15bdf4761915a2b79465806dd6a8bf6ad",
+  "leafNormalSha256": "b6a5271cb5664708b4bcc94b20bc89baf5ec1974a6198d115f7e856c0d8e8e31",
+  "leafOrmSha256": "b6ce772b7031b903f6433b9df198e2f090fa8bc84056c1e372db44f322fff7b5"
+}

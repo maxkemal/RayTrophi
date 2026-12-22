@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Saw-Toothed Hawthorn",
+  "family": "bloom/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "serrate",
+  "foliageProfile": {
+    "width": 0.435,
+    "lobes": 5,
+    "palm": "hawthorn",
+    "spread": 1.46,
+    "depth": 0.373,
+    "teeth": 24,
+    "petiole": 0.174,
+    "axillary": "bloom"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      144.15,
+      162.81,
+      129.22,
+      79.02
+    ],
+    "minRgba": [
+      45,
+      75,
+      29,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.30988,
+    "samples": {
+      "topLeft": [
+        54,
+        90,
+        36,
+        0
+      ],
+      "center": [
+        213,
+        212,
+        204,
+        0
+      ],
+      "midRight": [
+        217,
+        216,
+        208,
+        0
+      ],
+      "bottomMid": [
+        255,
+        255,
+        248,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "f9a4ce83d50657863302b63f7ba4c5f06f1ed15ae19be8dadf00cf8d50752f33",
+  "leafNormalSha256": "9447264ff7bc228b9965924d9d71a069f13d4d405829fbae010d6771890a8d15",
+  "leafOrmSha256": "9d3cbcca31ff53dd8679569207987a4c9d901d0c1a7e78aacba2477ae2d2d026"
+}

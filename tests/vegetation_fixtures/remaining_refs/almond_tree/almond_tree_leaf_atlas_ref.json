@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Almond Tree",
+  "family": "apple/satin",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.147,
+    "form": "lance",
+    "ribs": 12,
+    "teeth": 19,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      102.03,
+      113.41,
+      62.15,
+      136.69
+    ],
+    "minRgba": [
+      48,
+      49,
+      28,
+      0
+    ],
+    "maxRgba": [
+      200,
+      205,
+      121,
+      255
+    ],
+    "alphaCoverageGe050": 0.53604,
+    "samples": {
+      "topLeft": [
+        85,
+        103,
+        52,
+        0
+      ],
+      "center": [
+        59,
+        61,
+        36,
+        0
+      ],
+      "midRight": [
+        58,
+        60,
+        36,
+        0
+      ],
+      "bottomMid": [
+        70,
+        72,
+        43,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "cffeb4d9b51eb489d4c5c098df71bda3e06abf9632e1d57880011c1c7bbec68c",
+  "leafNormalSha256": "5d09e2780bd9e604b568e3a02cfc4e0a840c063b0924c748fcebb292158e0fbf",
+  "leafOrmSha256": "31607c34eecfb5518b2d6ccd12bd8e3f2b4f69ee3db9ff3c3e613f18f03e1c9f"
+}

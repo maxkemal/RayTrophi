@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Madagascar Bottle Tree",
+  "family": "compound/satin",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.485,
+    "pairs": 6,
+    "pinnae": 3,
+    "terminal": true,
+    "divided": true,
+    "terminalWidth": 0.081
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      85.44,
+      116.51,
+      53.49,
+      64.57
+    ],
+    "minRgba": [
+      45,
+      70,
+      33,
+      0
+    ],
+    "maxRgba": [
+      168,
+      209,
+      94,
+      255
+    ],
+    "alphaCoverageGe050": 0.2532,
+    "samples": {
+      "topLeft": [
+        57,
+        87,
+        41,
+        0
+      ],
+      "center": [
+        75,
+        105,
+        48,
+        0
+      ],
+      "midRight": [
+        74,
+        104,
+        48,
+        0
+      ],
+      "bottomMid": [
+        120,
+        154,
+        69,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ad69c1fb65a2e829c46668de3e5a3cb4c73497128bf42f0dfbce4a3b47d761e8",
+  "leafNormalSha256": "7f021bb88849368c1e7c1327e59df6ec0ff584fe26b0dbc25185e137d844bb2a",
+  "leafOrmSha256": "ad232306e0b761fe96320929ddf1ef54caa8d5cdb4a767e45067a5b218d7279a"
+}

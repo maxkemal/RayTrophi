@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "White Fir",
+  "family": "needle/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.462,
+    "pairs": 12,
+    "rise": 0.119,
+    "tuft": 1,
+    "blunt": true,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.615,
+      "size": 0.048,
+      "width": 0.00128,
+      "aspect": 0.93,
+      "forks": 7,
+      "scale": 2.3653846153846154
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      96.62,
+      133.79,
+      121.33,
+      76.02
+    ],
+    "minRgba": [
+      52,
+      53,
+      32,
+      0
+    ],
+    "maxRgba": [
+      205,
+      241,
+      214,
+      255
+    ],
+    "alphaCoverageGe050": 0.29811,
+    "samples": {
+      "topLeft": [
+        87,
+        127,
+        116,
+        0
+      ],
+      "center": [
+        87,
+        127,
+        116,
+        0
+      ],
+      "midRight": [
+        87,
+        127,
+        116,
+        0
+      ],
+      "bottomMid": [
+        87,
+        127,
+        116,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "bef52d8745bff049a006ba2729df28b389e92bf4c4b498baf3abada73c523525",
+  "leafNormalSha256": "b821b39bd6814c66b24cb0a883ed80edd2668927225353f75d60ece68c6beeff",
+  "leafOrmSha256": "b9801bc602b8f76dc51541bf5127df5a27b4a1713d8b40697c1e2566cb9ae1c7"
+}

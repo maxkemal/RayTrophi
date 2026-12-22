@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "African Wild Fig",
+  "family": "oval/mottled",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.396,
+    "form": "ovate",
+    "ribs": 8,
+    "teeth": 4,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      100.43,
+      128.93,
+      61.76,
+      147.25
+    ],
+    "minRgba": [
+      61,
+      85,
+      39,
+      0
+    ],
+    "maxRgba": [
+      181,
+      215,
+      109,
+      255
+    ],
+    "alphaCoverageGe050": 0.57746,
+    "samples": {
+      "topLeft": [
+        74,
+        102,
+        47,
+        0
+      ],
+      "center": [
+        90,
+        118,
+        56,
+        0
+      ],
+      "midRight": [
+        115,
+        146,
+        71,
+        0
+      ],
+      "bottomMid": [
+        134,
+        163,
+        81,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "491c5cb00dc28459b8259eac71cb060a43f4258902ba2d455ea9f879194b8dc3",
+  "leafNormalSha256": "17ee49c4bd34d56b85f834c7dc2bbee73049b1f1345b9d517c6c85b340047e55",
+  "leafOrmSha256": "1eb13784a1027b58c183ea278f7e08572f62c66f1bd7175eb9c140b23a944d75"
+}

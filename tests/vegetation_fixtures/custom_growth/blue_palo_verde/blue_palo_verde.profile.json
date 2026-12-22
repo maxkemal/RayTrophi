@@ -1,0 +1,100 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Blue Palo Verde",
+  "botanicalName": "Parkinsonia florida",
+  "slug": "blue_palo_verde",
+  "family": "flame/smooth",
+  "shape": "flame",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "smooth",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.21,
+      "upper": 1.05,
+      "fork": 0.76,
+      "tip": -0.08
+    },
+    "blade": {
+      "rise": 0.104,
+      "pinnae": 4
+    },
+    "defaults": {
+      "bark": "#749050",
+      "grooveScale": 0.84,
+      "grooveDepth": 0.51,
+      "lichen": 0.027,
+      "scars": 0.24,
+      "branches": 23,
+      "forks": 9,
+      "density": 1.39,
+      "twigSmooth": 0.94,
+      "youngBark": "#82a052",
+      "spots": 0.043,
+      "leafTwist": 0.19,
+      "veins": 0.66
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.39,
+    "pairs": 3,
+    "pinnae": 4,
+    "terminal": false,
+    "rise": 0.104,
+    "blade": "Blue Palo Verde"
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#749050",
+    "youngBark": "#82a052",
+    "barkTransition": 1,
+    "ridges": 0.43,
+    "barkScale": 1,
+    "grooveScale": 0.84,
+    "grooveDepth": 0.51,
+    "scars": 0.24,
+    "lichen": 0.027,
+    "weathering": 0.18,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7,
+    "radius": 0.23,
+    "bend": 0.91,
+    "lean": 0,
+    "flare": 0.56,
+    "start": 0.15,
+    "spread": 0.71,
+    "lift": 0.66,
+    "twist": 0.84,
+    "branches": 23,
+    "forks": 9,
+    "density": 1.39,
+    "leafSize": 0.178,
+    "droop": 0.13,
+    "irregularity": 0.89,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:flame",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:flame",
+  "clusters": [
+    "leaf_shape:flame",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

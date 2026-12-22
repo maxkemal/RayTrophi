@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Golden Wattle",
+  "botanicalName": "Acacia pycnantha",
+  "slug": "golden_wattle",
+  "family": "wattle/fine",
+  "shape": "wattle",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "fine",
+  "inGrowJs": false,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.12,
+      "upper": 1.16,
+      "fork": 0.77,
+      "tip": -0.36
+    },
+    "blade": {
+      "petiole": 0.066,
+      "bend": 0.244
+    },
+    "defaults": {
+      "bark": "#746052",
+      "grooveScale": 0.79,
+      "grooveDepth": 0.94,
+      "lichen": 0.12,
+      "scars": 0.24,
+      "leafTwist": 0.27,
+      "veins": 0.91,
+      "spots": 0.083
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.12,
+    "form": "obovate",
+    "ribs": 19,
+    "teeth": 0,
+    "bend": 0.244,
+    "petiole": 0.066,
+    "blade": "Golden Wattle"
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#746052",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.85,
+    "barkScale": 1,
+    "grooveScale": 0.79,
+    "grooveDepth": 0.94,
+    "scars": 0.24,
+    "lichen": 0.12,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7,
+    "radius": 0.19,
+    "bend": 0.66,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.119,
+    "spread": 0.537,
+    "lift": 0.66,
+    "twist": 0.54,
+    "branches": 20,
+    "forks": 8,
+    "density": 1.61,
+    "leafSize": 0.273,
+    "droop": 0.51,
+    "irregularity": 0.77,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:wattle",
+    "bark:fine"
+  ],
+  "firstBlocker": "shape:wattle",
+  "clusters": [
+    "leaf_shape:wattle",
+    "bark_type:fine"
+  ],
+  "ready": false
+}

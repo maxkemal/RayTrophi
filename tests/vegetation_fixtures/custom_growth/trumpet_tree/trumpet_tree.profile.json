@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Trumpet Tree",
+  "botanicalName": "Cecropia peltata",
+  "slug": "trumpet_tree",
+  "family": "maple/ringed",
+  "shape": "maple",
+  "barkType": "ringed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.751,
+    "widths": [
+      0.817,
+      0.966,
+      0.935,
+      0.887,
+      0.438
+    ],
+    "arch": 0.039,
+    "forkStart": null,
+    "forkLift": 0.831,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.554,
+    "lobes": 9,
+    "depth": 0.637,
+    "tooth": 0.002,
+    "palm": "rounded"
+  },
+  "bark": {
+    "barkType": "ringed",
+    "bark": "#9b9285",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.495,
+    "barkScale": 0.93,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0,
+    "lichen": 0.31,
+    "weathering": 0.42,
+    "roughness": 0.74
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 14.721,
+    "radius": 0.258,
+    "bend": 0.316,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.576,
+    "spread": 0.416,
+    "lift": 0.778,
+    "twist": 0.345,
+    "branches": 8,
+    "forks": 4,
+    "density": 0.737,
+    "leafSize": 0.399,
+    "droop": 0.078,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:maple",
+    "bark:ringed",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:maple",
+  "clusters": [
+    "leaf_shape:maple",
+    "bark_type:ringed",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

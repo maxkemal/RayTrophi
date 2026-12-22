@@ -105,6 +105,7 @@ layout(location = 8) flat in vec3 vWorldToObject2;
 layout(location = 9) flat in float vObjectRandom;
 layout(location = 10) in vec4 vPreviousClip;
 layout(location = 11) in vec4 vCurrentClip;
+layout(location = 12) in vec3 vPlantTint;
 #endif
 
 layout(location = 0) out mediump vec4 outColor;
@@ -292,7 +293,14 @@ layout(std140, set = 0, binding = 28) uniform RayFusionFrameUniform {
     mat4 curViewProj;
     mat4 prevViewProj;
     vec4 motionMeta;
+    // W4a-3 wet sand (RayFusionViewportPasses.cpp): the water shore field.
+    vec4 shoreRegion;   // originX, originZ, 1/sizeX, 1/sizeZ (0 = none)
+    vec4 shoreWave;     // Hb, T, run-up R, water time / T
+    vec4 shoreMeta;     // x = bound, y = still water elevation
 } rayFusionFrame;
+// W4a-3: the baked water shore field (WaterVulkanRenderer), partially bound.
+layout(set = 0, binding = 32) uniform sampler2D previewShoreField;
+#include "water/water_shore_field.glsl"
 
 layout(push_constant) uniform MaterialPreviewPushConstants {
     mat4 viewProj;
@@ -1302,6 +1310,9 @@ void main() {
             albedo = vec3(mat.albedo_r, mat.albedo_g, mat.albedo_b);
         }
     }
+#ifndef RT_SPHERE_IMPOSTOR
+    albedo *= vPlantTint;
+#endif
     // Only fall back to neutral gray when no albedo source is bound.
     // Previously this fired whenever base color × texture went to ~0, which
     // turned black-paint strokes into gray in the raster material preview.
@@ -1483,6 +1494,20 @@ void main() {
         N = weatherSurfaceNormal(vWorldPos, N, support);
         if (RT_SPEC_TERRAIN && (matFlags & FLAG_TERRAIN) != 0u && WEATHER_DATA.state.y == 2)
             powderTrail(vWorldPos, N, albedo, roughness);
+    }
+    // W4a-3: sand the swash ran over stays dark and dries; one formula with
+    // the RT path (water_rt_bridge.glsl waterV4ApplyShoreWetness).
+    // Footprint in uniform control flow (derivatives).
+    float wetFootprint = max(length(dFdx(vWorldPos)), length(dFdy(vWorldPos)));
+    if (!transmissiveFragment && rayFusionFrame.shoreMeta.x > 0.5) {
+        WaterShoreSample shore = waterSampleShore(previewShoreField,
+                                                  rayFusionFrame.shoreRegion, vWorldPos.xz);
+        if (shore.valid > 0.5) {
+            WaterShoreWet wet = waterShoreWetness(shore, vWorldPos.xz, rayFusionFrame.shoreWave,
+                                                  vWorldPos.y - rayFusionFrame.shoreMeta.y,
+                                                  wetFootprint);
+            waterApplyShoreWet(wet, normalize(vWorldNormal), N, albedo, roughness);
+        }
     }
 
     // Measure screen-space normal curvature BEFORE double-sided normal flips so
@@ -1746,6 +1771,9 @@ void main() {
                             translucency * (1.0 / PI) * baseLayerWeight;
         }
         diffuseLit += lightDiffuse;
+        // The atlas represents thousands of differently oriented leaves.
+        // A single GGX lobe on the rotating quad flashes across the whole tree.
+        if (plantCard) continue;
 
         // Scene is the path-traced comparison surface and always uses GGX.
         // The cheap lobe remains only in the independent inspection rig.
@@ -1833,7 +1861,9 @@ void main() {
                 if (RT_SPEC_RAYFUSION_GI && !sampleScreenGiSkyVisibility(N, skyVisibility))
                     skyVisibility = rfSpecularSkyVisibility(vWorldPos, N, N);
 
-                mediump vec3 fallbackIrradiance = texture(worldIrradiance, worldDirToUV(N)).rgb * intensity;
+                vec3 skyNormal = plantCard ? cardLight.up : N;
+                mediump vec3 fallbackIrradiance = texture(worldIrradiance, worldDirToUV(skyNormal)).rgb * intensity;
+                if (plantCard) fallbackIrradiance *= mix(0.32, 0.68, cardLight.crown);
                 bool probeLit = RT_SPEC_RAYFUSION_GI && rfSampleProbeField(vWorldPos, N, probeIrradiance);
                 if (probeLit)
                     fallbackIrradiance = probeIrradiance * intensity;
@@ -1896,9 +1926,11 @@ void main() {
             // partial materials retain the complete existing filter.
             vec3 envDiffuse = vec3(0.0);
             if (any(notEqual(diffuseColor, vec3(0.0)))) {
+                vec3 skyNormal = plantCard ? cardLight.up : N;
                 envDiffuse = worldMode == 2u
-                    ? samplePhysicalSkyFiltered(N, 1.0)
-                    : sampleCanonicalWorld(N);
+                    ? samplePhysicalSkyFiltered(skyNormal, 1.0)
+                    : sampleCanonicalWorld(skyNormal);
+                if (plantCard) envDiffuse *= mix(0.32, 0.68, cardLight.crown);
             }
             // Physical Sky gets a bounded deterministic approximation of RT's
             // rough GGX environment integral instead of a blue-biased bent ray.
@@ -2192,6 +2224,10 @@ void main() {
     // referred. Direct-light GGX remains, so local lights still make highlights.
     // Interior Depth already selected IOR + Coat Glossy as the canonical
     // surface lobe above; a second resin environment term would double it.
+    if (plantCard) {
+        envSpecular = vec3(0.0);
+        rfEnvSpecularWeight = vec3(0.0);
+    }
     if (sceneReflectionValid) {
         envSpecular = vec3(0.0);
     }

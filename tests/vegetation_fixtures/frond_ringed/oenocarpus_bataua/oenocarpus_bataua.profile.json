@@ -1,0 +1,72 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Oenocarpus bataua",
+  "botanicalName": "Oenocarpus bataua",
+  "slug": "oenocarpus_bataua",
+  "family": "frond/ringed",
+  "shape": "frond",
+  "barkType": "ringed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.049,
+    "form": "strap",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.133
+  },
+  "bark": {
+    "barkType": "ringed",
+    "bark": "#77756f",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.56,
+    "barkScale": 1.59,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0,
+    "lichen": 0.273,
+    "weathering": 0.42,
+    "roughness": 0.74
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 18,
+    "radius": 0.194,
+    "bend": 0.068,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.58,
+    "spread": 0.323,
+    "lift": 0.739,
+    "twist": 0.132,
+    "branches": 16,
+    "forks": 7,
+    "density": 1.16,
+    "leafSize": 0.258,
+    "droop": 0.251,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:frond",
+    "bark:ringed"
+  ],
+  "firstBlocker": "shape:frond",
+  "clusters": [
+    "leaf_shape:frond",
+    "bark_type:ringed"
+  ],
+  "ready": false
+}

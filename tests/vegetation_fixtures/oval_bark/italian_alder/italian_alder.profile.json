@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Italian Alder",
+  "botanicalName": "Alnus cordata",
+  "slug": "italian_alder",
+  "family": "oval/lenticel",
+  "shape": "oval",
+  "barkType": "lenticel",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.98,
+    "widths": [
+      0.6570473684210527,
+      0.8747163157894737,
+      1,
+      0.805608947368421,
+      0.2670726315789474
+    ],
+    "arch": 0.049,
+    "forkStart": null,
+    "forkLift": 1.05,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.379,
+    "form": "cordate",
+    "ribs": 8,
+    "teeth": 24,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "lenticel",
+    "bark": "#777769",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 1.04,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.2,
+    "lichen": 0.26,
+    "weathering": 0.26,
+    "roughness": 0.63
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 19,
+    "radius": 0.42,
+    "bend": 0.13,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.27,
+    "spread": 0.34,
+    "lift": 0.85,
+    "twist": 0.35710000000000003,
+    "branches": 21,
+    "forks": 7,
+    "density": 1.46,
+    "leafSize": 0.18,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:lenticel"
+  ],
+  "firstBlocker": "bark:lenticel",
+  "clusters": [
+    "bark_type:lenticel"
+  ],
+  "ready": false
+}

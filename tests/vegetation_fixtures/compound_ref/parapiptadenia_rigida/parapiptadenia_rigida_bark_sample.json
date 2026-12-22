@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Parapiptadenia rigida",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      94.68,
+      80.08,
+      64.98,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      235,
+      222,
+      182,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        103,
+        89,
+        74,
+        255
+      ],
+      "center": [
+        122,
+        102,
+        84,
+        255
+      ],
+      "midRight": [
+        62,
+        48,
+        37,
+        255
+      ],
+      "bottomMid": [
+        109,
+        93,
+        78,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.07,
+      128.02,
+      221.1,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      141,
+      255
+    ],
+    "maxRgba": [
+      253,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        232,
+        137,
+        200,
+        255
+      ],
+      "center": [
+        85,
+        81,
+        238,
+        255
+      ],
+      "midRight": [
+        10,
+        153,
+        168,
+        255
+      ],
+      "bottomMid": [
+        152,
+        84,
+        245,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      214.86,
+      226.15,
+      0,
+      113.74
+    ],
+    "minRgba": [
+      50,
+      149,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.39523,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        186,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "133150297f4c31a11105ee49664815b3d000155deb08a59714c4a688dba9ea44",
+  "barkNormalSha256": "4bb7acd5685dc842cdfc30390c9a08df5cd6178f9f92899ba482e5f1e4f91f9d",
+  "barkOrmSha256": "5cdbfa11c95e9521b51af400aa54ffac20adf2c2df260637509c3015e84d6a3d"
+}

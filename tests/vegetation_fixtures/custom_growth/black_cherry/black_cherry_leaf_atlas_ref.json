@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Black Cherry",
+  "family": "lance/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.21,
+    "form": "pointed",
+    "ribs": 12,
+    "teeth": 30,
+    "bend": 0.035
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      71.06,
+      108.92,
+      51.82,
+      138.27
+    ],
+    "minRgba": [
+      39,
+      69,
+      34,
+      0
+    ],
+    "maxRgba": [
+      131,
+      182,
+      83,
+      255
+    ],
+    "alphaCoverageGe050": 0.54223,
+    "samples": {
+      "topLeft": [
+        49,
+        84,
+        41,
+        0
+      ],
+      "center": [
+        63,
+        99,
+        47,
+        0
+      ],
+      "midRight": [
+        84,
+        126,
+        59,
+        0
+      ],
+      "bottomMid": [
+        99,
+        141,
+        65,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "945610a56c4453844b60aff2281d2a9e1e20b2b50493b764ef7d1c8c35bdacaf",
+  "leafNormalSha256": "97e7854ab0db330751ca15dd705654965e929b68b9224d8891be4013467486a3",
+  "leafOrmSha256": "490b5c73839970f2625e3be53b4f2dfe37c552351415548ee2f29862e0428bc0"
+}

@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bohemian Whitebeam",
+  "botanicalName": "Aria bohemica",
+  "slug": "bohemian_whitebeam",
+  "family": "bloom/scaly",
+  "shape": "bloom",
+  "barkType": "scaly",
+  "margin": "double",
+  "organ": "native",
+  "arrangement": "alternate",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.785,
+    "widths": [
+      0.797,
+      1,
+      0.955,
+      0.685,
+      0.226
+    ],
+    "arch": 0.105,
+    "forkStart": null,
+    "forkLift": 0.89,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0.16,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.358,
+    "form": "lobed",
+    "ribs": 9,
+    "teeth": 16,
+    "bend": 0.016,
+    "depth": 0.205,
+    "petiole": 0.178,
+    "axillary": "bloom"
+  },
+  "bark": {
+    "barkType": "scaly",
+    "bark": "#68635b",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.17,
+    "barkScale": 0.79,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.28,
+    "lichen": 0.335,
+    "weathering": 0.43,
+    "roughness": 0.83
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 4.45,
+    "radius": 0.131,
+    "bend": 0.387,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.185,
+    "spread": 0.419,
+    "lift": 0.621,
+    "twist": 0.508,
+    "branches": 16,
+    "forks": 7,
+    "density": 1.368,
+    "leafSize": 0.225,
+    "droop": 0.164,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom"
+  ],
+  "ready": false
+}

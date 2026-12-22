@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chilean Cedar",
+  "family": "scale/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.37,
+    "scales": true,
+    "rows": 8,
+    "rise": 0.36,
+    "branchlet": {
+      "layout": "cypress",
+      "length": 0.33,
+      "size": 0.0050999999999999995,
+      "width": 0.00136,
+      "aspect": 1.11,
+      "forks": 11,
+      "scale": 1.853932584269663
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      58.5,
+      88.03,
+      62.69,
+      54.56
+    ],
+    "minRgba": [
+      33,
+      52,
+      32,
+      0
+    ],
+    "maxRgba": [
+      141,
+      175,
+      109,
+      255
+    ],
+    "alphaCoverageGe050": 0.21395,
+    "samples": {
+      "topLeft": [
+        52,
+        82,
+        60,
+        0
+      ],
+      "center": [
+        52,
+        82,
+        60,
+        0
+      ],
+      "midRight": [
+        52,
+        82,
+        60,
+        0
+      ],
+      "bottomMid": [
+        52,
+        82,
+        60,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "3745d0dd161fdb7d2f0a1af396454e24a51bb145aa68f46564f51254338d3b14",
+  "leafNormalSha256": "4846258125e53956482ab1e1b7f734bacf22eae42bf76c603d228a4ec74718f0",
+  "leafOrmSha256": "72d9a4440dfcc5d3d25d23451bf3593935d9bd6bc66eceee1f840b0b55c96514"
+}

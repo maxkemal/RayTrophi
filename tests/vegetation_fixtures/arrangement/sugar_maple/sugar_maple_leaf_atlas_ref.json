@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sugar Maple",
+  "family": "maple/shaggy",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.49,
+    "lobes": 5,
+    "depth": 0.46,
+    "tooth": 0,
+    "petiole": 0.183,
+    "palm": "sugar",
+    "blade": "Sugar Maple"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      197.55,
+      93.96,
+      17.17,
+      89.89
+    ],
+    "minRgba": [
+      134,
+      39,
+      8,
+      0
+    ],
+    "maxRgba": [
+      255,
+      234,
+      41,
+      255
+    ],
+    "alphaCoverageGe050": 0.35252,
+    "samples": {
+      "topLeft": [
+        163,
+        53,
+        10,
+        0
+      ],
+      "center": [
+        181,
+        80,
+        15,
+        0
+      ],
+      "midRight": [
+        179,
+        79,
+        14,
+        0
+      ],
+      "bottomMid": [
+        237,
+        145,
+        26,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "fd19000d77ee530f159df60d4f19e08830a8d7487409b5877753414be3f5ec1f",
+  "leafNormalSha256": "5ac348117ae0d30117a2a45f893856d3fcff298273c2a28bc2fcbfb1f9c019a4",
+  "leafOrmSha256": "d92f699e21078191a005e333e63efcff8af6351043f33f1872d1e966b9b909cf"
+}

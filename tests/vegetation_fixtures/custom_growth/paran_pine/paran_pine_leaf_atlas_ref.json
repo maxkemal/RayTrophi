@@ -1,0 +1,102 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Paraná Pine",
+  "family": "scale/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.15,
+    "form": "scale",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0,
+    "branchlet": {
+      "layout": "lance",
+      "length": 0.58,
+      "size": 0.049,
+      "width": 0.0035499999999999998,
+      "aspect": 1.83,
+      "forks": 6,
+      "scale": 3.6477987421383644
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      25.67,
+      72.75,
+      42.5,
+      69.42
+    ],
+    "minRgba": [
+      10,
+      38,
+      23,
+      0
+    ],
+    "maxRgba": [
+      132,
+      147,
+      74,
+      255
+    ],
+    "alphaCoverageGe050": 0.27224,
+    "samples": {
+      "topLeft": [
+        19,
+        68,
+        41,
+        0
+      ],
+      "center": [
+        19,
+        68,
+        41,
+        0
+      ],
+      "midRight": [
+        19,
+        68,
+        41,
+        0
+      ],
+      "bottomMid": [
+        19,
+        68,
+        41,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "45001dbeff3077d507b7926020677a8afb320b407325ae3b7bf8e44af7eb0d49",
+  "leafNormalSha256": "6c4af0b84d29741b6d5e365a9246c0f0584e3fb2bc6bdc62c2a06dbff40a810d",
+  "leafOrmSha256": "69a2a13d7b603d9c5ea639ab2356fe28e9d8530442467716f752510f07e90134"
+}

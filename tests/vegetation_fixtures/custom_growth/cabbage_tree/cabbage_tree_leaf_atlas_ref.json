@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cabbage Tree",
+  "family": "sword/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.057,
+    "form": "strap",
+    "ribs": 11,
+    "teeth": 0,
+    "bend": 0.06,
+    "blade": "Cabbage Tree"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      91.77,
+      113.29,
+      51.19,
+      154.57
+    ],
+    "minRgba": [
+      47,
+      66,
+      28,
+      0
+    ],
+    "maxRgba": [
+      151,
+      173,
+      82,
+      255
+    ],
+    "alphaCoverageGe050": 0.60617,
+    "samples": {
+      "topLeft": [
+        60,
+        83,
+        35,
+        0
+      ],
+      "center": [
+        77,
+        99,
+        44,
+        0
+      ],
+      "midRight": [
+        83,
+        106,
+        47,
+        0
+      ],
+      "bottomMid": [
+        135,
+        156,
+        73,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "a117b819d1c483ee0dddfde00acc33d2d183559b63dff06e02302989ad0e3c6e",
+  "leafNormalSha256": "a5d41d5580f790fec5a87caeed3265551fc9a8af36c05008a5d54c4e69729fc2",
+  "leafOrmSha256": "09bc6489a9693c6a4fcda1c0c5efe15eb5fe6b6197f2d7059ecfa3cb72334ef8"
+}

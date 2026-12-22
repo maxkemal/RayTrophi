@@ -1,0 +1,77 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bigleaf Mahogany",
+  "botanicalName": "Swietenia macrophylla",
+  "slug": "bigleaf_mahogany",
+  "family": "compound/furrowed",
+  "shape": "compound",
+  "barkType": "furrowed",
+  "deviations": [
+    "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+    "crownForm.buttress=true (enables buttress roots)",
+    "terminal=false (even-pinnate)",
+    "slender=0.344",
+    "curve=0.223"
+  ],
+  "crownForm": {
+    "stem": 0.914,
+    "widths": [
+      0.841,
+      0.987,
+      1,
+      0.863,
+      0.427
+    ],
+    "arch": 0.074,
+    "forkStart": null,
+    "forkStartFallbackPerGrowJs": 0.17,
+    "forkLift": 0.746,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": true,
+    "bole": null
+  },
+  "compoundLeaf": {
+    "pairs": 5,
+    "terminal": false,
+    "width": 0.274,
+    "slender": 0.344,
+    "stagger": 0,
+    "curve": 0.223,
+    "rise": null,
+    "blade": null,
+    "margin": "native",
+    "resolution": 512
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#655040",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.63,
+    "barkScale": 1.71,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.243,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 25.5,
+    "radius": 0.735,
+    "bend": 0.175,
+    "flare": 0.65,
+    "start": 0.527,
+    "spread": 0.436,
+    "lift": 0.461,
+    "twist": 0.457,
+    "branches": 23,
+    "forks": 8,
+    "density": 1.245,
+    "leafSize": 0.253,
+    "droop": 0.233
+  }
+}

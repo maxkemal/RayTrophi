@@ -1,4 +1,5 @@
 #include "Vegetation/ShrubGenerator.h"
+#include "PlantBloom.h"
 
 #include <algorithm>
 #include <cmath>
@@ -209,6 +210,110 @@ void emitLeafCard(const ShrubParams& params,
     leaf.indices.push_back(v0 + 3u);
 }
 
+#include "PlantBloomGeometry.inl"
+
+// Syringa vulgaris: opposite pairs and terminal, tapering panicles. See
+// ProcThreeTree plants/bushes.js for the habit, colours and leaf form.
+void lilacShoot(const ShrubParams& p, const std::vector<Vec3f>& spine, uint32_t stem,
+                uint32_t branch, bool bloom, Part& bark, Part& leaf, uint32_t& count) {
+    const bool low = p.detail == ShrubDetail::Low;
+    const float phase = kTwoPi * unitFloat(p.seed, stem, branch, 32);
+    const auto last = static_cast<uint32_t>(spine.size() - 1);
+    const float blade = (std::min)(p.height * 0.23f, p.leafSize * 2.6f);
+    const int pairs = (std::max)(2, int(std::round(p.leafDensity * (low ? 4 : 8))));
+    for (int i = 0; i < pairs; ++i) {
+        const float t = (i + 0.5f) / pairs;
+        const float u = (branch ? 0.18f + 0.82f * t : 0.35f + 0.65f * t) * last;
+        const auto k = (std::min)(last - 1, static_cast<uint32_t>(u));
+        const auto pos = add(spine[k], mul(sub(spine[k + 1], spine[k]), u - k));
+        const float angle = phase + i * 1.67f;
+        const float size = blade * (1.1f - 0.38f * t) * (low ? 1.27f : 1.f);
+        for (int sign : {-1, 1}) {
+            const Vec3f dir = normalizeOr({sign * std::cos(angle), 0.09f + 0.69f * t,
+                                           sign * std::sin(angle)}, {0, 1, 0});
+            bloomLeaf(leaf, pos, dir, size, size * p.leafAspect, p.leafColor,
+                      0.68f + 0.48f * t, true, low);
+            ++count;
+        }
+    }
+    if (!bloom) {
+        return;
+    }
+    const Vec3f axis = normalizeOr({0.38f * std::cos(phase), 1.f, 0.38f * std::sin(phase)},
+                                   {0, 1, 0});
+    const float len = blade * (1.28f + 0.48f * unitFloat(p.seed, stem, branch, 33));
+    std::vector<Vec3f> stalk;
+    emitTube(spine.back(), axis, len, len * 0.024f, len * 0.007f, 0.f,
+             1, low ? 3 : 5, p.barkColor, bark, stalk);
+    Vec3f side{}, up{};
+    makeBasis(axis, side, up);
+    const int levels = low ? 5 : 8;
+    for (int i = 0; i < levels; ++i) {
+        const float t = float(i) / levels;
+        const int ring = (low ? 4 : 7) - int(t * (low ? 2 : 4));
+        const auto base = add(spine.back(), mul(axis, len * (0.12f + 0.86f * t)));
+        for (int j = 0; j < ring; ++j) {
+            const float angle = phase + 2.4f * i + kTwoPi * j / ring;
+            const Vec3f radial = add(mul(side, std::cos(angle)), mul(up, std::sin(angle)));
+            const Vec3f dir = normalizeOr(add(radial, mul(axis, 0.45f + t)), axis);
+            const float reach = len * (0.31f - 0.21f * t);
+            floret(leaf, base, dir, reach, len * (low ? 0.16f : 0.11f) * (1 - 0.45f * t),
+                   p.tipColor, 0.78f + 0.42f * unitFloat(p.seed, stem, branch, 50 + i * 8 + j), low);
+            ++count;
+        }
+    }
+}
+
+// The shrub profiles in ProcThreeTree plants/catalog.js distinguish a rounded
+// hydrangea head from the narrow upright foliage of rosemary.
+void gardenShoot(const ShrubParams& p, const std::vector<Vec3f>& spine, uint32_t stem,
+                 uint32_t branch, bool rosemary, bool bloom, Part& leaf, uint32_t& count) {
+    const bool low = p.detail == ShrubDetail::Low;
+    const auto last = static_cast<uint32_t>(spine.size() - 1);
+    const float phase = kTwoPi * unitFloat(p.seed, stem, branch, 86);
+    const float length = (std::min)(p.height * 0.24f, p.leafSize);
+    const float density = rosemary ? (branch ? 9.f : 15.f) : (branch ? 4.f : 7.f);
+    const int pairs = (std::max)(2, int(std::round(density * p.leafDensity * (low ? 0.54f : 1.f))));
+    for (int i = 0; i < pairs; ++i) {
+        const float t = (i + 0.5f) / pairs;
+        const float u = last * (branch ? 0.08f + 0.92f * t : 0.2f + 0.8f * t);
+        const auto k = (std::min)(last - 1, static_cast<uint32_t>(u));
+        const auto delta = sub(spine[k + 1], spine[k]);
+        const auto anchor = add(spine[k], mul(delta, u - k));
+        const auto axis = normalizeOr(delta, {0, 1, 0});
+        Vec3f side{}, up{};
+        makeBasis(axis, side, up);
+        const float angle = phase + 1.57f * i + 0.17f * signedFloat(p.seed, stem, branch, 90 + i);
+        const auto lateral = add(mul(side, std::cos(angle)), mul(up, std::sin(angle)));
+        const float size = length * (1.1f - 0.31f * t) * (low ? 1.19f : 1.f);
+        for (int sign : {-1, 1}) {
+            const Vec3f dir = normalizeOr(add(mul(lateral, float(sign)),
+                mul(axis, rosemary ? 0.86f + t : 0.15f + 0.46f * t)), axis);
+            const auto& tint = rosemary && t > 0.82f ? p.tipColor : p.leafColor;
+            bloomLeaf(leaf, anchor, dir, size, size * p.leafAspect, tint,
+                      0.69f + 0.42f * t, !rosemary, low);
+            ++count;
+        }
+    }
+    if (rosemary || !bloom) {
+        return;
+    }
+    // Place four-lobed florets on a golden-angle dome, including a skirt
+    // below the equator to retain volume from a low camera.
+    const float radius = length * (0.56f + 0.22f * unitFloat(p.seed, stem, branch, 162));
+    const int flowers = low ? 15 : 44;
+    for (int j = 0; j < flowers; ++j) {
+        const float y = 1.f - 1.38f * (j + 0.5f) / flowers;
+        const float r = std::sqrt(1.f - y * y);
+        const float a = phase + 2.399963f * j;
+        const Vec3f axis{r * std::cos(a), y, r * std::sin(a)};
+        const float variation = unitFloat(p.seed, stem, branch, 180 + j);
+        floret(leaf, spine.back(), axis, radius * (0.90f + 0.12f * variation),
+               radius * (low ? 0.5f : 0.31f), p.tipColor, 0.79f + 0.43f * variation, low);
+        ++count;
+    }
+}
+
 void scatterLeavesAlongSpine(const ShrubParams& params,
                              uint32_t stemIdx,
                              uint32_t branchIdx,
@@ -387,9 +492,15 @@ std::string validateShrubParams(const ShrubParams& params) {
     return {};
 }
 
-BuildResult buildShrub(const ShrubParams& params) {
+enum class ShrubForm { Generic, Lilac, Hydrangea, Rosemary };
+
+static BuildResult generateShrub(const ShrubParams& params, ShrubForm form) {
     BuildResult result;
-    result.generatorVersion = kShrubGeneratorVersion;
+    const bool lilac = form == ShrubForm::Lilac;
+    const bool rosemary = form == ShrubForm::Rosemary;
+    const bool garden = rosemary || form == ShrubForm::Hydrangea;
+    result.generatorVersion = lilac ? kLilacVersion : rosemary ? kRosemaryVersion :
+                              garden ? kHydrangeaVersion : kShrubGeneratorVersion;
 
     const std::string error = validateShrubParams(params);
     if (!error.empty()) {
@@ -434,7 +545,13 @@ BuildResult buildShrub(const ShrubParams& params) {
 
         emitTube(root, dir, length, params.stemRadius, params.stemRadius * 0.34f,
                  params.droop, stemSegs, stemSides, params.barkColor, bark, stemSpine);
-        scatterLeavesAlongSpine(params, s, 0u, stemSpine, stemLeaves, leaf, leafCounter);
+        if (garden) {
+            gardenShoot(params, stemSpine, s, 0, rosemary, true, leaf, leafCounter);
+        } else if (lilac) {
+            lilacShoot(params, stemSpine, s, 0, true, bark, leaf, leafCounter);
+        } else {
+            scatterLeavesAlongSpine(params, s, 0u, stemSpine, stemLeaves, leaf, leafCounter);
+        }
 
         for (uint32_t b = 0; b < params.branchesPerStem; ++b) {
             const float attach =
@@ -447,7 +564,8 @@ BuildResult buildShrub(const ShrubParams& params) {
             const Vec3f forkPos = add(stemSpine[k], mul(sub(stemSpine[k + 1u], stemSpine[k]), frac));
 
             const float branchYaw = baseAngle + signedFloat(params.seed, s, b + 1u, 5u) * 1.15f;
-            const float branchPitch = 0.28f + 0.55f * unitFloat(params.seed, s, b + 1u, 6u);
+            const float branchPitch = (rosemary ? 0.79f : 0.28f) +
+                                      0.55f * unitFloat(params.seed, s, b + 1u, 6u);
             const Vec3f branchDir = normalizeOr(
                 {std::cos(branchYaw) * std::cos(branchPitch),
                  std::sin(branchPitch),
@@ -459,7 +577,15 @@ BuildResult buildShrub(const ShrubParams& params) {
             emitTube(forkPos, branchDir, branchLen, rBase, rBase * 0.30f,
                      params.droop * 0.65f, branchSegs, branchSides, params.barkColor,
                      bark, branchSpine);
-            scatterLeavesAlongSpine(params, s, b + 1u, branchSpine, branchLeaves, leaf, leafCounter);
+            if (garden) {
+                gardenShoot(params, branchSpine, s, b + 1, rosemary, attach > 0.65f,
+                            leaf, leafCounter);
+            } else if (lilac) {
+                lilacShoot(params, branchSpine, s, b + 1, attach > 0.57f, bark, leaf, leafCounter);
+            } else {
+                scatterLeavesAlongSpine(params, s, b + 1u, branchSpine, branchLeaves,
+                                        leaf, leafCounter);
+            }
         }
     }
 
@@ -467,6 +593,22 @@ BuildResult buildShrub(const ShrubParams& params) {
     result.parts.push_back(std::move(bark));
     result.parts.push_back(std::move(leaf));
     return result;
+}
+
+BuildResult buildShrub(const ShrubParams& params) {
+    return generateShrub(params, ShrubForm::Generic);
+}
+
+BuildResult buildLilac(const ShrubParams& params) {
+    return generateShrub(params, ShrubForm::Lilac);
+}
+
+BuildResult buildHydrangea(const ShrubParams& params) {
+    return generateShrub(params, ShrubForm::Hydrangea);
+}
+
+BuildResult buildRosemary(const ShrubParams& params) {
+    return generateShrub(params, ShrubForm::Rosemary);
 }
 
 } // namespace Vegetation

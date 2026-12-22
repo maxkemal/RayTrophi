@@ -17,21 +17,37 @@ struct BarkSample {
     double groove = 0.0, relief = 0.0, stain = 0.0, fleck = 0.0;
 };
 
-// Furrowed, plate and reticulate bark. The noise source must outlive the field.
+// The noise source must outlive the field.
 class BarkField {
 public:
     BarkField(const NoiseSource& noise, const Recipe& recipe);
     BarkSample sample(double u, double v) const;
+    bool nativePaper() const { return paper_ != Paper::None && paper_ != Paper::Generic; }
+    bool displacesTrunk() const { return coarse_; }
 
 private:
+    enum class Paper { None, Generic, Silver, River, White };
+    Paper paper_ = Paper::None;
     struct Site {
         double x = 0.0, y = 0.0, size = 0.0, slant = 0.0, stretch = 0.0;
     };
     void fractures(BarkSample& s) const;
+    void finish(BarkSample& s, double u, double v) const;
+    enum class Finish { None, Fine, Mottled, Scroll, Fibrous, Lenticel, Satin, Cherry };
+    Finish finish_ = Finish::None;
+    bool coarse_ = false;
+    bool diamond_ = false;
+    bool cork_ = false;
+    bool shaggy_ = false;
 
     const NoiseSource& noise_;
     bool scarred_ = false;
     bool net_ = false;
+    bool smoothSkin_ = false;
+    bool fluted_ = false;
+    bool block_ = false;
+    bool scaly_ = false;
+    int wrinkleAcross_ = 0, wrinkleAlong_ = 0;
     double width_ = 0.235, checks_ = 0.24, rough_ = 0.83;
     std::array<Site, 12> sites_{};
     double grainLean_ = 0.0, depth_ = 1.0;

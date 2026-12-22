@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Brazil Nut Tree",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      93.26,
+      82.14,
+      68.94,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      229,
+      222,
+      183,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        101,
+        90,
+        78,
+        255
+      ],
+      "center": [
+        119,
+        103,
+        88,
+        255
+      ],
+      "midRight": [
+        60,
+        49,
+        39,
+        255
+      ],
+      "bottomMid": [
+        107,
+        94,
+        82,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.19,
+      128.03,
+      218.87,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      139,
+      255
+    ],
+    "maxRgba": [
+      253,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        234,
+        137,
+        197,
+        255
+      ],
+      "center": [
+        83,
+        79,
+        236,
+        255
+      ],
+      "midRight": [
+        9,
+        154,
+        166,
+        255
+      ],
+      "bottomMid": [
+        153,
+        85,
+        245,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      213.56,
+      225.61,
+      0,
+      114.23
+    ],
+    "minRgba": [
+      50,
+      149,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.4018,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        185,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "a650e019313bea561a47d150d0c36f320c9a8bd1dd1a0448c34b18d2f4f1448f",
+  "barkNormalSha256": "585082b0b3987c27163a51193a4b452555e9cdd905fe018d1ee04d787b478201",
+  "barkOrmSha256": "c387f8bb6531396b5a205bf75d95e4e503e7f4d44c6f9374e8819f2d4e828600"
+}

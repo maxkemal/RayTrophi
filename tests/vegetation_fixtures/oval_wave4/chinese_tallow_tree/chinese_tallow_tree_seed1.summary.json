@@ -1,0 +1,174 @@
+{
+ "upstream": "ProcThreeTree 3f0e5cf63ac037567bad71b8d886efa21f92c377",
+ "three": "0.187.0",
+ "node": "v24.22.1",
+ "species": "Chinese Tallow Tree",
+ "seed": 1,
+ "leaves": 18545,
+ "geometry": {
+  "bark": {
+   "vertices": 31510,
+   "triangles": 46016,
+   "min": [
+    -5.471861839294434,
+    0,
+    -4.883967399597168
+   ],
+   "max": [
+    4.792420864105225,
+    12.531071662902832,
+    5.058226108551025
+   ]
+  },
+  "leaf": {
+   "vertices": 111270,
+   "triangles": 74180,
+   "min": [
+    -5.618422031402588,
+    4.161233425140381,
+    -5.116189956665039
+   ],
+   "max": [
+    4.955055236816406,
+    12.774582862854004,
+    5.310363292694092
+   ]
+  }
+ },
+ "maps": {
+  "bark.albedo": {
+   "width": 512,
+   "height": 512
+  },
+  "bark.normal": {
+   "width": 512,
+   "height": 512
+  },
+  "bark.orm": {
+   "width": 512,
+   "height": 512
+  },
+  "leaf.albedo": {
+   "width": 512,
+   "height": 512
+  },
+  "leaf.normal": {
+   "width": 512,
+   "height": 512
+  },
+  "leaf.orm": {
+   "width": 512,
+   "height": 512
+  }
+ },
+ "buffers": {
+  "bark.color": {
+   "type": "Float32Array",
+   "itemSize": 3,
+   "length": 94530,
+   "sha256": "5a4c6088f6e2a58f755b838fd8b6a8f380b17eff57c2547ffac8f255b8915239"
+  },
+  "bark.index": {
+   "type": "Uint16Array",
+   "itemSize": 1,
+   "length": 138048,
+   "sha256": "f712ab0696b57ef8c80a7f6dd5a378d128763563405814c1df31874032e70cae"
+  },
+  "bark.joint": {
+   "type": "Float32Array",
+   "itemSize": 3,
+   "length": 94530,
+   "sha256": "c80a528e2c9e3482d62b125d9df1541fa1581b5dafd5ab4f3d6b35638f42993c"
+  },
+  "bark.map.albedo": {
+   "type": "Uint8Array",
+   "itemSize": 4,
+   "length": 1048576,
+   "sha256": "0b00ba8c5661441125e06b4a5153540d106e25dc9ee5c2b3537deed2ceaf37d8"
+  },
+  "bark.map.normal": {
+   "type": "Uint8Array",
+   "itemSize": 4,
+   "length": 1048576,
+   "sha256": "364f1f170b80a9c56ddd00bcac3549e00829aa25fb805f3e70783d2b105e1746"
+  },
+  "bark.map.orm": {
+   "type": "Uint8Array",
+   "itemSize": 4,
+   "length": 1048576,
+   "sha256": "443f7438b277ea7b6b8f90aaa84dbb0107a2aa77db8bc93361a878ce9e983a78"
+  },
+  "bark.normal": {
+   "type": "Float32Array",
+   "itemSize": 3,
+   "length": 94530,
+   "sha256": "d29e39a781d03dc519606bea86118e9c5906451b75d2b628423b955035a5bc00"
+  },
+  "bark.position": {
+   "type": "Float32Array",
+   "itemSize": 3,
+   "length": 94530,
+   "sha256": "8af40511e2d0a6905f617c48905b217c1bc0fbf419a9fb399bf571b6a399501e"
+  },
+  "bark.uv": {
+   "type": "Float32Array",
+   "itemSize": 2,
+   "length": 63020,
+   "sha256": "8df6f799e51319bba7040c2e8693c9c10bba930d62b4032c2b2307791a457f32"
+  },
+  "bark.youngSkin": {
+   "type": "Float32Array",
+   "itemSize": 1,
+   "length": 31510,
+   "sha256": "82aefdfd6b2803cf16d3adc153fd884a9df50dc2b2bf8e8389c926b9801bdc46"
+  },
+  "leaf.color": {
+   "type": "Float32Array",
+   "itemSize": 3,
+   "length": 333810,
+   "sha256": "94e11eb3ff8c101dfa3517ca45327775e82b3efdaa29384faf6cda70bc2cc281"
+  },
+  "leaf.index": {
+   "type": "Uint32Array",
+   "itemSize": 1,
+   "length": 222540,
+   "sha256": "ad445004bdc1286840b0ba9db47672819123f47e6679d9d41b94e862a554ef4f"
+  },
+  "leaf.map.albedo": {
+   "type": "Uint8Array",
+   "itemSize": 4,
+   "length": 1048576,
+   "sha256": "f69358876c8336e80027b20daf66335ff9145e208f606b925c8c255478833f39"
+  },
+  "leaf.map.normal": {
+   "type": "Uint8Array",
+   "itemSize": 4,
+   "length": 1048576,
+   "sha256": "6f7d3446402a525339babd97eaed13ccfb2a6d9226ad473c175c758a5d0557f9"
+  },
+  "leaf.map.orm": {
+   "type": "Uint8Array",
+   "itemSize": 4,
+   "length": 1048576,
+   "sha256": "f3dbe3fcd35b8d7311f41d621de9e920d15b203d68cc8149314bf77cc7afa800"
+  },
+  "leaf.normal": {
+   "type": "Float32Array",
+   "itemSize": 3,
+   "length": 333810,
+   "sha256": "86ffe11f0469cc178a27db79f539e09ca49c341b069f95df90e51540f8959de4"
+  },
+  "leaf.position": {
+   "type": "Float32Array",
+   "itemSize": 3,
+   "length": 333810,
+   "sha256": "45ae439c05bca6d1cdb4905963ba076bf4415cb162b9accb7ed22a7229739cfe"
+  },
+  "leaf.uv": {
+   "type": "Float32Array",
+   "itemSize": 2,
+   "length": 222540,
+   "sha256": "b1a911bdbf53fea22301f70fca1ae813060514838f22f3f2725b800a322aaaeb"
+  }
+ }
+}

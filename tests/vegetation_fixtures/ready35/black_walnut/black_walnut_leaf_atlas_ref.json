@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Black Walnut",
+  "family": "compound/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.32,
+    "pairs": 9,
+    "pinnae": 0,
+    "terminal": false,
+    "rise": 0.17,
+    "tooth": 0.16,
+    "stagger": 0.21,
+    "blade": "Black Walnut"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      102.8,
+      126.65,
+      52.13,
+      90.59
+    ],
+    "minRgba": [
+      55,
+      77,
+      26,
+      0
+    ],
+    "maxRgba": [
+      192,
+      214,
+      102,
+      255
+    ],
+    "alphaCoverageGe050": 0.35524,
+    "samples": {
+      "topLeft": [
+        70,
+        96,
+        34,
+        0
+      ],
+      "center": [
+        91,
+        114,
+        46,
+        0
+      ],
+      "midRight": [
+        90,
+        113,
+        45,
+        0
+      ],
+      "bottomMid": [
+        143,
+        164,
+        75,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "4506c0e10f2bdcf5c8954ad2998cdb96c58be5e15c894cef5826c6b979e2be6c",
+  "leafNormalSha256": "524ce30d66313279651bd65e1e6b23d71c27cbf19e40325c5b55c3403f03ee2a",
+  "leafOrmSha256": "ba35a698689a6d8136fc56ef2876f1bb5e3a78387026f8b9c6a50d44ba4b9623"
+}

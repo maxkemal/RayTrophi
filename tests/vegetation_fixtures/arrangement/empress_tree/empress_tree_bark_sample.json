@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Empress Tree",
+  "family": "oval/reticulate",
+  "seed": 1,
+  "barkType": "reticulate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      94.92,
+      88.08,
+      77.97,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      246,
+      227,
+      214,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        115,
+        110,
+        102,
+        255
+      ],
+      "center": [
+        92,
+        80,
+        67,
+        255
+      ],
+      "midRight": [
+        108,
+        100,
+        90,
+        255
+      ],
+      "bottomMid": [
+        108,
+        100,
+        89,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.61,
+      127.98,
+      220.9,
+      255
+    ],
+    "minRgba": [
+      3,
+      5,
+      145,
+      255
+    ],
+    "maxRgba": [
+      253,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        236,
+        142,
+        193,
+        255
+      ],
+      "center": [
+        212,
+        149,
+        221,
+        255
+      ],
+      "midRight": [
+        121,
+        114,
+        254,
+        255
+      ],
+      "bottomMid": [
+        10,
+        127,
+        174,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      205.6,
+      229.95,
+      0,
+      99.51
+    ],
+    "minRgba": [
+      51,
+      158,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      241
+    ],
+    "alphaCoverageGe050": 0.29443,
+    "samples": {
+      "topLeft": [
+        241,
+        232,
+        0,
+        124
+      ],
+      "center": [
+        207,
+        238,
+        0,
+        93
+      ],
+      "midRight": [
+        251,
+        226,
+        0,
+        133
+      ],
+      "bottomMid": [
+        235,
+        228,
+        0,
+        139
+      ]
+    }
+  },
+  "barkAlbedoSha256": "fcd4911a949d45d9af6ce9f9c10478c8dedada77a9252b11a9e5d645538ab9ca",
+  "barkNormalSha256": "7d0e7c0df16baa7a0d6734c8ecc90290446e762243803a2670b17bd3ede9ca29",
+  "barkOrmSha256": "f5bad66d4fefbe1b401faf2d855827c094a7f4d3cd5b350d1e736360f3ff3a6f"
+}

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sandpaper Tree",
+  "family": "oval/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.308,
+    "form": "obovate",
+    "ribs": 9,
+    "teeth": 8,
+    "bend": 0.092
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      84.54,
+      105.8,
+      42.19,
+      146.09
+    ],
+    "minRgba": [
+      43,
+      62,
+      23,
+      0
+    ],
+    "maxRgba": [
+      180,
+      201,
+      86,
+      255
+    ],
+    "alphaCoverageGe050": 0.57292,
+    "samples": {
+      "topLeft": [
+        55,
+        77,
+        29,
+        0
+      ],
+      "center": [
+        78,
+        99,
+        39,
+        0
+      ],
+      "midRight": [
+        99,
+        121,
+        49,
+        0
+      ],
+      "bottomMid": [
+        124,
+        144,
+        60,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "819c8d87a3cd3828365922d8075001de2e0c108ffff44fed1c5a841562907199",
+  "leafNormalSha256": "1dbb7920270594ac2ba8e6f6662c5c444b0a54216d140b415d896c0d6a5a09cf",
+  "leafOrmSha256": "2c508835b1c759c35b0e9699b41a159307e9221daa309c0189ac533e5d282d5f"
+}

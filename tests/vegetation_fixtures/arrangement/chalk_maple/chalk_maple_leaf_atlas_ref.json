@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chalk Maple",
+  "family": "maple/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.517,
+    "lobes": 5,
+    "depth": 0.56,
+    "tooth": 0.007,
+    "palm": "sugar",
+    "petiole": 0.18
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      108.53,
+      137.13,
+      61.24,
+      82.01
+    ],
+    "minRgba": [
+      56,
+      81,
+      34,
+      0
+    ],
+    "maxRgba": [
+      227,
+      255,
+      121,
+      255
+    ],
+    "alphaCoverageGe050": 0.32162,
+    "samples": {
+      "topLeft": [
+        72,
+        101,
+        43,
+        0
+      ],
+      "center": [
+        96,
+        124,
+        55,
+        0
+      ],
+      "midRight": [
+        94,
+        122,
+        54,
+        0
+      ],
+      "bottomMid": [
+        155,
+        183,
+        84,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0ac6478eb2523d718673f7fe887cf705ca90f95c3c74df14da6f6132a881105e",
+  "leafNormalSha256": "f9737af2c5288e1760ead314020a34fa80d75ca63ed40b104a0f60ab8118d75d",
+  "leafOrmSha256": "04e74932e0bc619705d1cf4e68a1abeeb267140d09a81d10bf7156c76d1fcd48"
+}

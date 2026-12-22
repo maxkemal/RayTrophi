@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "European Hop Hornbeam",
+  "family": "oval/shaggy",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.279,
+    "form": "elm",
+    "ribs": 13,
+    "teeth": 22,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      107.7,
+      132,
+      61.59,
+      141.28
+    ],
+    "minRgba": [
+      57,
+      77,
+      36,
+      0
+    ],
+    "maxRgba": [
+      206,
+      237,
+      111,
+      255
+    ],
+    "alphaCoverageGe050": 0.55402,
+    "samples": {
+      "topLeft": [
+        72,
+        95,
+        44,
+        0
+      ],
+      "center": [
+        98,
+        121,
+        57,
+        0
+      ],
+      "midRight": [
+        124,
+        150,
+        70,
+        0
+      ],
+      "bottomMid": [
+        157,
+        183,
+        86,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "82f80f45a121907f0dbeabec0782985f56cfe178d45dd3eb672c9af82f3e6184",
+  "leafNormalSha256": "de575d8d72b67d2943006aeb553efa27d8da1d9c9513c3147039399fb266f90e",
+  "leafOrmSha256": "73bcf6402c14577996ba709627eda9b9f6e1cbe52cb98c361c5aaa7e5d02b197"
+}

@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Andesanthus lepidotus",
+  "botanicalName": "Andesanthus lepidotus",
+  "slug": "andesanthus_lepidotus",
+  "family": "bloom/plate",
+  "shape": "bloom",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.857,
+    "widths": [
+      0.844,
+      1,
+      0.976,
+      0.677,
+      0.334
+    ],
+    "arch": 0.057,
+    "forkStart": null,
+    "forkLift": 0.887,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.282,
+    "form": "pointed",
+    "ribs": 5,
+    "teeth": 0,
+    "bend": 0.087,
+    "basalRibs": true,
+    "bloom": 0.447
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#756455",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.976,
+    "barkScale": 1.54,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.218,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7.84,
+    "radius": 0.243,
+    "bend": 0.231,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.354,
+    "spread": 0.525,
+    "lift": 0.449,
+    "twist": 0.516,
+    "branches": 16,
+    "forks": 7,
+    "density": 1.238,
+    "leafSize": 0.217,
+    "droop": 0.148,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:bloom",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:bloom",
+  "clusters": [
+    "leaf_shape:bloom",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

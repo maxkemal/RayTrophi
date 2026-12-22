@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "American Sycamore",
+  "family": "maple/lace",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.61,
+    "lobes": 5,
+    "depth": 0.34,
+    "tooth": 0.023,
+    "petiole": 0.155,
+    "palm": "broad",
+    "blade": "American Sycamore"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      98,
+      127.49,
+      44.89,
+      89.39
+    ],
+    "minRgba": [
+      46,
+      74,
+      26,
+      0
+    ],
+    "maxRgba": [
+      234,
+      255,
+      93,
+      255
+    ],
+    "alphaCoverageGe050": 0.35053,
+    "samples": {
+      "topLeft": [
+        59,
+        91,
+        32,
+        0
+      ],
+      "center": [
+        85,
+        114,
+        40,
+        0
+      ],
+      "midRight": [
+        83,
+        112,
+        39,
+        0
+      ],
+      "bottomMid": [
+        145,
+        171,
+        61,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "a660adb754654719e6c98ad20136e4a1a5598f15c55a40ff2e8c565c238eefb7",
+  "leafNormalSha256": "318bc7bf3d67910da2e3146b13a83054b49065bb447bae143f7ef61c7d24bef3",
+  "leafOrmSha256": "fb28845c4cffd75ac65610d682966f3c29d0043dd33c6a30a350ad0418f01fcb"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Small-leaved Lime",
+  "family": "oval/diamond",
+  "seed": 1,
+  "barkType": "diamond",
+  "nativeBarkEntry": "diamond",
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      83.93,
+      74.02,
+      58.93,
+      255
+    ],
+    "minRgba": [
+      15,
+      13,
+      9,
+      255
+    ],
+    "maxRgba": [
+      230,
+      211,
+      178,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        97,
+        87,
+        71,
+        255
+      ],
+      "center": [
+        121,
+        109,
+        88,
+        255
+      ],
+      "midRight": [
+        92,
+        81,
+        64,
+        255
+      ],
+      "bottomMid": [
+        106,
+        97,
+        80,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.05,
+      128.02,
+      233.23,
+      255
+    ],
+    "minRgba": [
+      5,
+      7,
+      156,
+      255
+    ],
+    "maxRgba": [
+      251,
+      248,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        233,
+        128,
+        200,
+        255
+      ],
+      "center": [
+        130,
+        98,
+        252,
+        255
+      ],
+      "midRight": [
+        97,
+        129,
+        251,
+        255
+      ],
+      "bottomMid": [
+        122,
+        100,
+        252,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      208.8,
+      221.23,
+      0,
+      99.88
+    ],
+    "minRgba": [
+      66,
+      155,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      226
+    ],
+    "alphaCoverageGe050": 0.27085,
+    "samples": {
+      "topLeft": [
+        233,
+        220,
+        0,
+        109
+      ],
+      "center": [
+        254,
+        229,
+        0,
+        155
+      ],
+      "midRight": [
+        250,
+        215,
+        0,
+        109
+      ],
+      "bottomMid": [
+        247,
+        219,
+        0,
+        149
+      ]
+    }
+  },
+  "barkAlbedoSha256": "d1ca3c7799c9eb952a03c1e072525bcb0e1a283dfacf429f86d6d6ab16ec1a8f",
+  "barkNormalSha256": "180b72fbb8c730ab53957d886f8434845f2389b1534faff3441a543615859f50",
+  "barkOrmSha256": "fa9ab8a8b465d5287969ccc182041795fdd07351a55de462d8bd8d7c34318f8f"
+}

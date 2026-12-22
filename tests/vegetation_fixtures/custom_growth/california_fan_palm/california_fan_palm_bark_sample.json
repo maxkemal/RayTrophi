@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "California Fan Palm",
+  "family": "pleated/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      132.65,
+      116.04,
+      91.92,
+      255
+    ],
+    "minRgba": [
+      20,
+      17,
+      13,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      222,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        92,
+        80,
+        63,
+        255
+      ],
+      "center": [
+        130,
+        113,
+        88,
+        255
+      ],
+      "midRight": [
+        120,
+        105,
+        82,
+        255
+      ],
+      "bottomMid": [
+        79,
+        66,
+        51,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.06,
+      129.04,
+      239.96,
+      255
+    ],
+    "minRgba": [
+      12,
+      7,
+      165,
+      255
+    ],
+    "maxRgba": [
+      244,
+      245,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        154,
+        196,
+        232,
+        255
+      ],
+      "center": [
+        88,
+        170,
+        241,
+        255
+      ],
+      "midRight": [
+        128,
+        129,
+        255,
+        255
+      ],
+      "bottomMid": [
+        123,
+        121,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      234.76,
+      188.18,
+      0,
+      123.59
+    ],
+    "minRgba": [
+      77,
+      110,
+      0,
+      27
+    ],
+    "maxRgba": [
+      255,
+      254,
+      0,
+      201
+    ],
+    "alphaCoverageGe050": 0.43176,
+    "samples": {
+      "topLeft": [
+        217,
+        197,
+        0,
+        95
+      ],
+      "center": [
+        249,
+        200,
+        0,
+        127
+      ],
+      "midRight": [
+        249,
+        188,
+        0,
+        110
+      ],
+      "bottomMid": [
+        203,
+        190,
+        0,
+        85
+      ]
+    }
+  },
+  "barkAlbedoSha256": "fc9fcc90783b6fbb3f9445308fe94c76b380ed35ab927758024353cada2fa81b",
+  "barkNormalSha256": "b069ca57f4c621ce2ec34e529b9cb6798c9e6bdac520bd8ca9af0e6b910df68a",
+  "barkOrmSha256": "c9ce6405596d7f0d919d1c5e6d2318aaa2d65f0d8b1d3d192e3947b2e8f13b02"
+}

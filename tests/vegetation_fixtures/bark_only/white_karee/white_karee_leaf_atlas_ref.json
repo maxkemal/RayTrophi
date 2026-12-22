@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "White Karee",
+  "family": "compound/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.397,
+    "pairs": 1,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.121,
+    "terminalWidth": 0.151,
+    "rise": 0.286
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      99.92,
+      138.87,
+      63.12,
+      35.73
+    ],
+    "minRgba": [
+      52,
+      87,
+      38,
+      0
+    ],
+    "maxRgba": [
+      191,
+      232,
+      109,
+      255
+    ],
+    "alphaCoverageGe050": 0.14013,
+    "samples": {
+      "topLeft": [
+        67,
+        108,
+        48,
+        0
+      ],
+      "center": [
+        89,
+        127,
+        57,
+        0
+      ],
+      "midRight": [
+        87,
+        125,
+        57,
+        0
+      ],
+      "bottomMid": [
+        143,
+        179,
+        83,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "4975d2b9a44913aa7ae1dfddaa3b002bcb386f864ee145c5a1ccba028d2bdbbf",
+  "leafNormalSha256": "2dc00322f03529ef0824f592a3e31e227eab832151106a7287ca349b095a2e1d",
+  "leafOrmSha256": "3da8bc64637c883ed32ee4fb995f89291ed3f1d83b835e1306ca26b233440235"
+}

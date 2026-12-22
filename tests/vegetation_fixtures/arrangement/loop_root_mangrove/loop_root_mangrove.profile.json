@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Loop-root Mangrove",
+  "botanicalName": "Rhizophora mucronata",
+  "slug": "loop_root_mangrove",
+  "family": "oval/box",
+  "shape": "oval",
+  "barkType": "box",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "box",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.21,
+      "upper": 1.05,
+      "fork": 0.76,
+      "tip": -0.08
+    },
+    "blade": {
+      "petiole": 0.108
+    },
+    "defaults": {
+      "bark": "#4d4038",
+      "grooveScale": 0.81,
+      "grooveDepth": 0.92,
+      "lichen": 0.087,
+      "scars": 0.28,
+      "arrangement": "opposite",
+      "leafRoughness": 0.31,
+      "leafCup": 0.16,
+      "leafFold": 0.12,
+      "spots": 0.09
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.32,
+    "form": "mucronate",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.108,
+    "blade": "Loop-root Mangrove"
+  },
+  "bark": {
+    "barkType": "box",
+    "bark": "#4d4038",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.09,
+    "barkScale": 1,
+    "grooveScale": 0.81,
+    "grooveDepth": 0.92,
+    "scars": 0.28,
+    "lichen": 0.087,
+    "weathering": 0.5,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 13,
+    "radius": 0.309,
+    "bend": 0.39,
+    "lean": 0,
+    "flare": 0.23,
+    "start": 0.42,
+    "spread": 0.464,
+    "lift": 0.59,
+    "twist": 0.54,
+    "branches": 18,
+    "forks": 7,
+    "density": 1.48,
+    "leafSize": 0.24,
+    "droop": 0.22,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:box",
+    "blade_form:mucronate",
+    "arrangement:opposite",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "bark:box",
+  "clusters": [
+    "bark_type:box",
+    "blade_form:mucronate",
+    "arrangement:opposite",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Velvet Mesquite",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      76.37,
+      63.75,
+      54.76,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      2,
+      255
+    ],
+    "maxRgba": [
+      193,
+      162,
+      145,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        85,
+        73,
+        65,
+        255
+      ],
+      "center": [
+        100,
+        84,
+        73,
+        255
+      ],
+      "midRight": [
+        51,
+        40,
+        32,
+        255
+      ],
+      "bottomMid": [
+        90,
+        77,
+        68,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.12,
+      128.05,
+      219.83,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      140,
+      255
+    ],
+    "maxRgba": [
+      253,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        234,
+        137,
+        197,
+        255
+      ],
+      "center": [
+        83,
+        79,
+        236,
+        255
+      ],
+      "midRight": [
+        9,
+        154,
+        165,
+        255
+      ],
+      "bottomMid": [
+        153,
+        82,
+        244,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      214.37,
+      227.13,
+      0,
+      112.78
+    ],
+    "minRgba": [
+      50,
+      165,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      252
+    ],
+    "alphaCoverageGe050": 0.38229,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        185,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "6de0d42d9154dfecfe58f36fea72902aa4b7c065361a50ed4cef65692203ade2",
+  "barkNormalSha256": "5379f0b00e9ddeba9ad5fa6b1b373cc3062dcca1ae7fe5181c780a24a9d98090",
+  "barkOrmSha256": "2bed9a9826fdec0cbeb1e2f4a8fb03442b678f772b774c9cb33a6ba90763ff8e"
+}

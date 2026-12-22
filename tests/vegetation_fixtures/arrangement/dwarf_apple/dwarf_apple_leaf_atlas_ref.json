@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Dwarf Apple",
+  "family": "oval/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.394,
+    "form": "ovate",
+    "ribs": 12,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      98.64,
+      124.15,
+      71.32,
+      147.25
+    ],
+    "minRgba": [
+      58,
+      79,
+      49,
+      0
+    ],
+    "maxRgba": [
+      174,
+      207,
+      109,
+      255
+    ],
+    "alphaCoverageGe050": 0.57744,
+    "samples": {
+      "topLeft": [
+        72,
+        96,
+        59,
+        0
+      ],
+      "center": [
+        89,
+        113,
+        66,
+        0
+      ],
+      "midRight": [
+        112,
+        139,
+        78,
+        0
+      ],
+      "bottomMid": [
+        133,
+        161,
+        87,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "89cd368fece7a5abc7dfc8cfd158a336488e908dd0c0e0b84b2b48ce03bbf88d",
+  "leafNormalSha256": "cf571a8f9b3ac0a6a8745602ae1412b118c093e7b5fecbcc13223d8b05429509",
+  "leafOrmSha256": "36fbe81289ba822937d6031c70c8cc537af98f0e6ed1783bff7e650eecb3f64a"
+}

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Amazon Grape",
+  "family": "maple/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.522,
+    "lobes": 9,
+    "depth": 0.574,
+    "tooth": 0.003,
+    "palm": "rounded"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      90.52,
+      122.15,
+      75.31,
+      87.83
+    ],
+    "minRgba": [
+      43,
+      72,
+      40,
+      0
+    ],
+    "maxRgba": [
+      223,
+      252,
+      171,
+      255
+    ],
+    "alphaCoverageGe050": 0.34444,
+    "samples": {
+      "topLeft": [
+        55,
+        89,
+        51,
+        0
+      ],
+      "center": [
+        79,
+        110,
+        67,
+        0
+      ],
+      "midRight": [
+        76,
+        106,
+        65,
+        0
+      ],
+      "bottomMid": [
+        138,
+        167,
+        110,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "4a5a13336b8b70cf87f4933e13024c5e2d2fae279c269331c5bc67c4d9d90731",
+  "leafNormalSha256": "dec8e2b711d7afa8c488123b090df87f907db06de878c6286a63ef8bf447f8d7",
+  "leafOrmSha256": "83090433aabd6b226d69d02673fbb3e5ccf604a381da4e8da93a79aaf7abae3a"
+}

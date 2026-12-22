@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mountain Cabbage Tree",
+  "botanicalName": "Cordyline indivisa",
+  "slug": "mountain_cabbage_tree",
+  "family": "lance/cork",
+  "shape": "lance",
+  "barkType": "cork",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.98,
+    "widths": [
+      0.5900142857142857,
+      0.8298557142857143,
+      1,
+      0.8473757142857142,
+      0.2949171428571429
+    ],
+    "arch": 0.049,
+    "forkStart": null,
+    "forkLift": 1.05,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.121,
+    "form": "strap",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0.067
+  },
+  "bark": {
+    "barkType": "cork",
+    "bark": "#958775",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.81,
+    "barkScale": 0.7542857142857143,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.45,
+    "lichen": 0.26,
+    "weathering": 0.58,
+    "roughness": 0.97
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7,
+    "radius": 0.18,
+    "bend": 0.13,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.49,
+    "spread": 0.26,
+    "lift": 0.85,
+    "twist": 0.35710000000000003,
+    "branches": 16,
+    "forks": 7,
+    "density": 1.46,
+    "leafSize": 0.39,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:cork"
+  ],
+  "firstBlocker": "bark:cork",
+  "clusters": [
+    "bark_type:cork"
+  ],
+  "ready": false
+}

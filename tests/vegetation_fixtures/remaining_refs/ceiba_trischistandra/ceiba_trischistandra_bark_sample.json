@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ceiba trischistandra",
+  "family": "palmate/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      103.03,
+      104.36,
+      53.27,
+      255
+    ],
+    "minRgba": [
+      37,
+      35,
+      16,
+      255
+    ],
+    "maxRgba": [
+      184,
+      189,
+      144,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        109,
+        114,
+        59,
+        255
+      ],
+      "center": [
+        102,
+        102,
+        51,
+        255
+      ],
+      "midRight": [
+        88,
+        88,
+        44,
+        255
+      ],
+      "bottomMid": [
+        104,
+        107,
+        54,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      254.12,
+      255
+    ],
+    "minRgba": [
+      17,
+      18,
+      169,
+      255
+    ],
+    "maxRgba": [
+      236,
+      237,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        141,
+        141,
+        254,
+        255
+      ],
+      "center": [
+        121,
+        130,
+        255,
+        255
+      ],
+      "midRight": [
+        124,
+        123,
+        255,
+        255
+      ],
+      "bottomMid": [
+        132,
+        137,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      248.72,
+      168.59,
+      0,
+      130.3
+    ],
+    "minRgba": [
+      106,
+      114,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      204
+    ],
+    "alphaCoverageGe050": 0.66301,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        133
+      ],
+      "center": [
+        254,
+        178,
+        0,
+        132
+      ],
+      "midRight": [
+        250,
+        165,
+        0,
+        126
+      ],
+      "bottomMid": [
+        250,
+        171,
+        0,
+        137
+      ]
+    }
+  },
+  "barkAlbedoSha256": "d178ea9c248f8aa734b834134c0222f528765a698cb85adcb8cbbe8d7e75608e",
+  "barkNormalSha256": "0c210b35e91416e9724b04a6020d118107a0224f1431e9296ca8f6e3b12d28ca",
+  "barkOrmSha256": "5fbddfff4d07e079f6c21f37057fae148e966fd9c6907123bc7c74f7a13a4f9c"
+}

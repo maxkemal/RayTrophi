@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Umbu Tree",
+  "family": "citrus/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      97.61,
+      84.48,
+      72.38,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      253,
+      232,
+      211,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        108,
+        92,
+        77,
+        255
+      ],
+      "center": [
+        127,
+        111,
+        98,
+        255
+      ],
+      "midRight": [
+        105,
+        92,
+        80,
+        255
+      ],
+      "bottomMid": [
+        109,
+        97,
+        87,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.23,
+      128.03,
+      228.08,
+      255
+    ],
+    "minRgba": [
+      3,
+      4,
+      146,
+      255
+    ],
+    "maxRgba": [
+      252,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        203,
+        111,
+        229,
+        255
+      ],
+      "center": [
+        92,
+        90,
+        244,
+        255
+      ],
+      "midRight": [
+        138,
+        100,
+        251,
+        255
+      ],
+      "bottomMid": [
+        85,
+        101,
+        244,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      214.02,
+      222.3,
+      0,
+      104.88
+    ],
+    "minRgba": [
+      55,
+      158,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.29727,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        247,
+        225,
+        0,
+        125
+      ]
+    }
+  },
+  "barkAlbedoSha256": "b42176e5a9e711ef3dc43d91813cfe6c77e57aba2188e20bec605b89dfd9114d",
+  "barkNormalSha256": "654547598dd57cadb88025d82ec4ad351fb4a7825b0326a5a3eab4543a7f02b5",
+  "barkOrmSha256": "9569539e78257b2e7f47ea2aebbd3ffd53e379951966986963d919d2c046fdc9"
+}

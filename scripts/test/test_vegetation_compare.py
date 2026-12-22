@@ -28,6 +28,10 @@ def assert_preview(result):
     assert result["stats"]["triangles"] > 0
     assert result["stats"]["leaves"] > 0
     assert result["stats"]["build_ms"] >= 0 and result["preview_ms"] >= 0
+    assert result["stats"]["cache_hit"] is False
+    assert result["preview_format"] == "jpeg"
+    assert result["preview_bytes"] * 2 == len(result["jpeg_hex"])
+    assert result["hex_ms"] >= 0
     assert "asset" not in result
     assert isinstance(result.get("recipe"), dict)
 
@@ -49,6 +53,7 @@ def main():
         assert_preview(first)
         assert_preview(repeat)
         assert_preview(first["reference"])
+        assert first["pair_ms"] >= first["preview_ms"] + first["reference"]["preview_ms"]
         assert_preview(repeat["reference"])
 
         # The same A/B recipe and camera must be byte-identical on repetition.

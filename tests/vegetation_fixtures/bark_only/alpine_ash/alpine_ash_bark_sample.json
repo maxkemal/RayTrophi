@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Alpine Ash",
+  "family": "lance/ribbon",
+  "seed": 1,
+  "barkType": "ribbon",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      134.09,
+      115.03,
+      89.98,
+      255
+    ],
+    "minRgba": [
+      16,
+      12,
+      8,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      215,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        130,
+        113,
+        90,
+        255
+      ],
+      "center": [
+        168,
+        143,
+        112,
+        255
+      ],
+      "midRight": [
+        114,
+        93,
+        70,
+        255
+      ],
+      "bottomMid": [
+        113,
+        93,
+        71,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      127.97,
+      128.05,
+      233.61,
+      255
+    ],
+    "minRgba": [
+      4,
+      4,
+      147,
+      255
+    ],
+    "maxRgba": [
+      252,
+      251,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        161,
+        151,
+        248,
+        255
+      ],
+      "center": [
+        96,
+        89,
+        245,
+        255
+      ],
+      "midRight": [
+        124,
+        110,
+        254,
+        255
+      ],
+      "bottomMid": [
+        179,
+        128,
+        244,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      231.35,
+      173.71,
+      0,
+      145.05
+    ],
+    "minRgba": [
+      70,
+      94,
+      0,
+      36
+    ],
+    "maxRgba": [
+      255,
+      248,
+      0,
+      248
+    ],
+    "alphaCoverageGe050": 0.83758,
+    "samples": {
+      "topLeft": [
+        249,
+        178,
+        0,
+        146
+      ],
+      "center": [
+        254,
+        189,
+        0,
+        159
+      ],
+      "midRight": [
+        250,
+        167,
+        0,
+        129
+      ],
+      "bottomMid": [
+        204,
+        169,
+        0,
+        128
+      ]
+    }
+  },
+  "barkAlbedoSha256": "a6f78c9c67ec94d7f59976f600c914bec5431b181e6c0243ddf35d4e9f60fcf0",
+  "barkNormalSha256": "eb800cb0a04e8fe95825caf39a254310e6e78f7ce25afc318aef0225f82f993b",
+  "barkOrmSha256": "39edbae4431ed6f5b4c84432184e771d1457dfd355043dc2f6ef3b496462993a"
+}

@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Korean Maple",
+  "family": "maple/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.561,
+    "lobes": 9,
+    "depth": 0.47,
+    "tooth": 0.039,
+    "palm": "fine",
+    "petiole": 0.164
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      109.95,
+      139.28,
+      56.2,
+      77.39
+    ],
+    "minRgba": [
+      57,
+      83,
+      28,
+      0
+    ],
+    "maxRgba": [
+      230,
+      255,
+      121,
+      255
+    ],
+    "alphaCoverageGe050": 0.3035,
+    "samples": {
+      "topLeft": [
+        73,
+        103,
+        36,
+        0
+      ],
+      "center": [
+        97,
+        126,
+        50,
+        0
+      ],
+      "midRight": [
+        94,
+        122,
+        48,
+        0
+      ],
+      "bottomMid": [
+        162,
+        192,
+        85,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "88c6696fd651a96e0add92d7fabcedf417ddf3da1771b161cfe19b83161165f3",
+  "leafNormalSha256": "9f0543b6356c45ed328bb7182e6b4c461b884044fb1274349f52042113f58ce8",
+  "leafOrmSha256": "3ede2f1f929f8ac3d5daf56aa4d43c5d68bb8e5fa3595f54d61871856c52212e"
+}

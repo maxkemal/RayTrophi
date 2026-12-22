@@ -1,0 +1,159 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Lombardy",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "inBroadleavesTable": false,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      80,
+      78.47,
+      72.82,
+      255
+    ],
+    "minRgba": [
+      3,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      209,
+      221,
+      186,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        85,
+        85,
+        83,
+        255
+      ],
+      "center": [
+        100,
+        98,
+        93,
+        255
+      ],
+      "midRight": [
+        51,
+        46,
+        41,
+        255
+      ],
+      "bottomMid": [
+        90,
+        90,
+        87,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.71,
+      128.04,
+      231.63,
+      255
+    ],
+    "minRgba": [
+      4,
+      5,
+      146,
+      255
+    ],
+    "maxRgba": [
+      251,
+      247,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        217,
+        136,
+        218,
+        255
+      ],
+      "center": [
+        97,
+        94,
+        246,
+        255
+      ],
+      "midRight": [
+        16,
+        152,
+        183,
+        255
+      ],
+      "bottomMid": [
+        145,
+        99,
+        250,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      220.36,
+      218.17,
+      0,
+      114.2
+    ],
+    "minRgba": [
+      60,
+      142,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.40154,
+    "samples": {
+      "topLeft": [
+        241,
+        222,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        229,
+        0,
+        160
+      ],
+      "midRight": [
+        192,
+        221,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        219,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "03e13d762689146edf5affffc3239174ee06cc5a21257972aab5077abe12769d",
+  "barkNormalSha256": "9f53a90bfc9e4c37d1b17e4209d5976209bf45e69f060c7f149e0c5a321b4f4a",
+  "barkOrmSha256": "b98bff65f2abd783113488c741f4b2f724f78021b097f7533b6aeca1ddd39e43"
+}

@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sugar Pine",
+  "botanicalName": "Pinus lambertiana",
+  "slug": "sugar_pine",
+  "family": "pine/furrowed",
+  "shape": "pine",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "cone",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.97,
+    "widths": [
+      0.8271066666666665,
+      1.0043333333333333,
+      0.97,
+      0.68701,
+      0.1487
+    ],
+    "arch": 0.062,
+    "forkStart": null,
+    "forkLift": 0.58,
+    "spire": true,
+    "tiers": 8,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.407,
+    "pairs": 7,
+    "rise": 0.4563900000000001,
+    "tuft": 5,
+    "pine": {
+      "needle": 0.082,
+      "length": 0.9965999999999999,
+      "weep": 0.168,
+      "scale": 4.529999999999999,
+      "aspect": 0.94
+    }
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#74574c",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.4804761904761905,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.26,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 30,
+    "radius": 0.79,
+    "bend": 0.24,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.33,
+    "spread": 0.31,
+    "lift": 0.42,
+    "twist": 0.4308,
+    "branches": 24,
+    "forks": 8,
+    "density": 1.22,
+    "leafSize": 0.22,
+    "droop": 0.34,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "organ:cone",
+    "crown:spire",
+    "crown:tiers=8"
+  ],
+  "firstBlocker": "organ:cone",
+  "clusters": [
+    "organ:cone",
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

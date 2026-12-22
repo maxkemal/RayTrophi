@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pequi",
+  "botanicalName": "Caryocar brasiliense",
+  "slug": "pequi",
+  "family": "brush/cork",
+  "shape": "brush",
+  "barkType": "cork",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.739,
+    "widths": [
+      0.91,
+      1,
+      0.94,
+      0.784,
+      0.449
+    ],
+    "arch": 0.076,
+    "forkStart": null,
+    "forkLift": 0.784,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.478,
+    "fingers": 3,
+    "fingerWidth": 1.055,
+    "petiolule": 0.096,
+    "serrated": true,
+    "tooth": 0.09
+  },
+  "bark": {
+    "barkType": "cork",
+    "bark": "#75604c",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.62,
+    "barkScale": 1.26,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.45,
+    "lichen": 0.213,
+    "weathering": 0.58,
+    "roughness": 0.97
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 8.21,
+    "radius": 0.29,
+    "bend": 0.536,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.175,
+    "spread": 0.633,
+    "lift": 0.416,
+    "twist": 0.81,
+    "branches": 19,
+    "forks": 7,
+    "density": 1.081,
+    "leafSize": 0.271,
+    "droop": 0.176,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:brush",
+    "bark:cork"
+  ],
+  "firstBlocker": "shape:brush",
+  "clusters": [
+    "leaf_shape:brush",
+    "bark_type:cork"
+  ],
+  "ready": false
+}

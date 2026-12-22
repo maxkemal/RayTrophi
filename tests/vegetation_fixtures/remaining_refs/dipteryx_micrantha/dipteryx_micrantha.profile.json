@@ -1,0 +1,89 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Dipteryx micrantha",
+  "botanicalName": "Dipteryx micrantha",
+  "slug": "dipteryx_micrantha",
+  "family": "compound/reticulate",
+  "shape": "compound",
+  "barkType": "reticulate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.929,
+    "widths": [
+      0.737,
+      0.912,
+      1,
+      0.873,
+      0.452
+    ],
+    "arch": 0.11,
+    "forkStart": null,
+    "forkLift": 0.704,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": true,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.269,
+    "pairs": 5,
+    "pinnae": 0,
+    "terminal": false,
+    "slender": 0.349,
+    "stagger": 0.368
+  },
+  "bark": {
+    "barkType": "reticulate",
+    "bark": "#967c55",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.919,
+    "barkScale": 0.984,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.41,
+    "lichen": 0.328,
+    "weathering": 0.47,
+    "roughness": 0.89
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 29.2,
+    "radius": 0.764,
+    "bend": 0.078,
+    "lean": 0,
+    "flare": 0.192,
+    "start": 0.634,
+    "spread": 0.391,
+    "lift": 0.453,
+    "twist": 0.353,
+    "branches": 15,
+    "forks": 7,
+    "density": 1.062,
+    "leafSize": 0.272,
+    "droop": 0.099,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "crown:buttress"
+  ],
+  "firstBlocker": "crown:buttress",
+  "clusters": [
+    "crown:buttress"
+  ],
+  "ready": false
+}

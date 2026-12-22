@@ -10,6 +10,9 @@
 
 #include "RtIpcTemplates.h"
 #include "RtIpcVegetation.h"
+#include "RtIpcModelGen.h"
+#include "RtIpcMeshBoolean.h"
+#include "RtIpcPropertyKeys.h"
 
 // template.* : TemplateSession / TemplateHubUI are Studio UI services.
 bool dispatchTemplateIpc(const std::string& /*method*/,
@@ -24,5 +27,29 @@ bool dispatchVegetationIpc(const std::string& /*method*/,
                            const nlohmann::json& /*params*/,
                            const RtIpcVegetationEnqueue& /*enqueue*/,
                            nlohmann::json& /*output*/) {
+    return false;
+}
+
+// model.* : compiling text into meshes is a Studio authoring step.
+bool dispatchModelGenIpc(const std::string& /*method*/,
+                         const nlohmann::json& /*params*/,
+                         const RtIpcModelGenEnqueue& /*enqueue*/,
+                         nlohmann::json& /*output*/) {
+    return false;
+}
+
+// mesh.boolean : needs Manifold, which only Studio builds.
+bool dispatchMeshBooleanIpc(const std::string& /*method*/,
+                            const nlohmann::json& /*params*/,
+                            const RtIpcMeshBooleanEnqueue& /*enqueue*/,
+                            nlohmann::json& /*output*/) {
+    return false;
+}
+
+// anim.*_property_key(s) : timeline authoring; needs the Studio-only V3 water manager.
+bool dispatchPropertyKeysIpc(const std::string& /*method*/,
+                             const nlohmann::json& /*params*/,
+                             const RtIpcPropertyKeysEnqueue& /*enqueue*/,
+                             nlohmann::json& /*output*/) {
     return false;
 }

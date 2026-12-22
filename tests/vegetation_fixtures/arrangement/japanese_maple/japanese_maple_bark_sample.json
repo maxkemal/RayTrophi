@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Maple",
+  "family": "maple/lenticel",
+  "seed": 1,
+  "barkType": "lenticel",
+  "nativeBarkEntry": "lenticel",
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      118.57,
+      112.69,
+      109.22,
+      255
+    ],
+    "minRgba": [
+      45,
+      40,
+      36,
+      255
+    ],
+    "maxRgba": [
+      195,
+      182,
+      173,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        124,
+        122,
+        122,
+        255
+      ],
+      "center": [
+        117,
+        111,
+        107,
+        255
+      ],
+      "midRight": [
+        103,
+        96,
+        92,
+        255
+      ],
+      "bottomMid": [
+        108,
+        102,
+        99,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128.01,
+      252.9,
+      255
+    ],
+    "minRgba": [
+      9,
+      12,
+      162,
+      255
+    ],
+    "maxRgba": [
+      246,
+      247,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        149,
+        149,
+        252,
+        255
+      ],
+      "center": [
+        117,
+        133,
+        254,
+        255
+      ],
+      "midRight": [
+        122,
+        118,
+        254,
+        255
+      ],
+      "bottomMid": [
+        135,
+        157,
+        251,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      246.92,
+      163.01,
+      0,
+      129.57
+    ],
+    "minRgba": [
+      94,
+      108,
+      0,
+      49
+    ],
+    "maxRgba": [
+      255,
+      219,
+      0,
+      194
+    ],
+    "alphaCoverageGe050": 0.64745,
+    "samples": {
+      "topLeft": [
+        252,
+        171,
+        0,
+        133
+      ],
+      "center": [
+        254,
+        173,
+        0,
+        133
+      ],
+      "midRight": [
+        249,
+        160,
+        0,
+        127
+      ],
+      "bottomMid": [
+        244,
+        165,
+        0,
+        130
+      ]
+    }
+  },
+  "barkAlbedoSha256": "fcbbc46de36493295c04df8728cb7201c4c5f5b3003e0984e6e13edb49e69d8c",
+  "barkNormalSha256": "bc074aaab7d8232d2e623890e9107844ad4af623d6416d986f8ef3c3ab5ab4d0",
+  "barkOrmSha256": "a7266ff32c51e4b8874b891d1c92602607b94b381818fb9ad860be67d3b75c24"
+}

@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tawa",
+  "family": "lance/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.147,
+    "form": "pointed",
+    "ribs": 14,
+    "teeth": 0,
+    "bend": 0.043,
+    "petiole": 0.116,
+    "blade": "Tawa"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      93.32,
+      112.16,
+      51,
+      131.44
+    ],
+    "minRgba": [
+      41,
+      57,
+      24,
+      0
+    ],
+    "maxRgba": [
+      212,
+      235,
+      114,
+      255
+    ],
+    "alphaCoverageGe050": 0.51546,
+    "samples": {
+      "topLeft": [
+        54,
+        73,
+        31,
+        0
+      ],
+      "center": [
+        81,
+        99,
+        45,
+        0
+      ],
+      "midRight": [
+        122,
+        143,
+        67,
+        0
+      ],
+      "bottomMid": [
+        144,
+        163,
+        78,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2010831a5bd553f443a7cf7a0047fc852e184ec34b4df1548820ca14a549503f",
+  "leafNormalSha256": "a454221ed2da66f7fce00b4830ba27f42c4c463bdc316ac97304a7431694c25c",
+  "leafOrmSha256": "ec404a81ea3751878ebbf46cb44e8f45f2f97956e90f370638774e24721bb826"
+}

@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "American Elm",
+  "family": "oval/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "double",
+  "foliageProfile": {
+    "width": 0.318,
+    "form": "elm",
+    "ribs": 15,
+    "teeth": 23,
+    "bend": 0,
+    "petiole": 0.077,
+    "blade": "American Elm"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      102.25,
+      131.89,
+      58.42,
+      136.31
+    ],
+    "minRgba": [
+      58,
+      85,
+      36,
+      0
+    ],
+    "maxRgba": [
+      218,
+      248,
+      116,
+      255
+    ],
+    "alphaCoverageGe050": 0.53453,
+    "samples": {
+      "topLeft": [
+        71,
+        103,
+        44,
+        0
+      ],
+      "center": [
+        91,
+        120,
+        53,
+        0
+      ],
+      "midRight": [
+        128,
+        159,
+        72,
+        0
+      ],
+      "bottomMid": [
+        140,
+        167,
+        77,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2599dea580284d86be996d4068530b82fba45cbf337e3fb3b9e674072a70fa4a",
+  "leafNormalSha256": "f1c0a8d8f26093843c5b63ffb4e8e908946ef1947390168e860ad7b0af00e7d3",
+  "leafOrmSha256": "2ef2c228a72f53f3be3270a7767793d3843bcf73d75d8a5a10f92c7c131d607b"
+}

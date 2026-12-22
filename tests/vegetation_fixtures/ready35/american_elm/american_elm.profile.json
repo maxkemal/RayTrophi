@@ -1,0 +1,109 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "American Elm",
+  "botanicalName": "Ulmus americana",
+  "slug": "american_elm",
+  "family": "oval/reticulate",
+  "shape": "oval",
+  "barkType": "reticulate",
+  "margin": "double",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "reticulate",
+  "inGrowJs": false,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 0.89,
+      "upper": 1.29,
+      "fork": 1.08,
+      "tip": -0.19
+    },
+    "blade": {
+      "petiole": 0.077
+    },
+    "defaults": {
+      "bark": "#6c5d4c",
+      "grooveScale": 0.87,
+      "grooveDepth": 1.16,
+      "lichen": 0.18,
+      "scars": 0.35,
+      "asymmetry": 0.128,
+      "margin": "double",
+      "toothDepth": 0.087,
+      "leafFold": 0.17,
+      "veins": 0.99,
+      "branches": 22
+    }
+  },
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.68,
+    "widths": [
+      0.93,
+      1,
+      0.87,
+      0.64,
+      0.33
+    ],
+    "arch": 0.19,
+    "forkStart": null,
+    "forkLift": 0.56,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.318,
+    "form": "elm",
+    "ribs": 15,
+    "teeth": 23,
+    "bend": 0,
+    "petiole": 0.077,
+    "blade": "American Elm"
+  },
+  "bark": {
+    "barkType": "reticulate",
+    "bark": "#6c5d4c",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.45,
+    "barkScale": 1,
+    "grooveScale": 0.87,
+    "grooveDepth": 1.16,
+    "scars": 0.35,
+    "lichen": 0.18,
+    "weathering": 0.47,
+    "roughness": 0.89
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 21,
+    "radius": 0.55,
+    "bend": 0.28,
+    "lean": 0,
+    "flare": 1.13,
+    "start": 0.27,
+    "spread": 0.59,
+    "lift": 0.89,
+    "twist": 0.48,
+    "branches": 22,
+    "forks": 9,
+    "density": 1.43,
+    "leafSize": 0.199,
+    "droop": 0.55,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [],
+  "firstBlocker": null,
+  "clusters": [],
+  "ready": true
+}

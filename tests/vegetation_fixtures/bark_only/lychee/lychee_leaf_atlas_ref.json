@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Lychee",
+  "family": "compound/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.337,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": false,
+    "slender": 0.225,
+    "stagger": 0.14,
+    "curve": 0.32
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      83,
+      90.09,
+      53.9,
+      62.5
+    ],
+    "minRgba": [
+      24,
+      56,
+      31,
+      0
+    ],
+    "maxRgba": [
+      204,
+      148,
+      96,
+      255
+    ],
+    "alphaCoverageGe050": 0.2451,
+    "samples": {
+      "topLeft": [
+        36,
+        69,
+        39,
+        0
+      ],
+      "center": [
+        69,
+        82,
+        48,
+        0
+      ],
+      "midRight": [
+        68,
+        81,
+        48,
+        0
+      ],
+      "bottomMid": [
+        145,
+        116,
+        73,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "b0a04f57c3350d27ad310c44b563c08da11831748b1da182a43271acec102133",
+  "leafNormalSha256": "93de4fee6ef32b3abf42f6d8515b8986899c0bd23c6908f78567c8d19d94f83e",
+  "leafOrmSha256": "0ed6923f5a598f9ae621977c42f8d0f6112865b058c33180bc59ae4c4e464a1b"
+}

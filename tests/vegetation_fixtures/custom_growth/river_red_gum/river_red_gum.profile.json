@@ -1,0 +1,100 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "River Red Gum",
+  "botanicalName": "Eucalyptus camaldulensis",
+  "slug": "river_red_gum",
+  "family": "lance/spotted",
+  "shape": "lance",
+  "barkType": "spotted",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.1,
+      "upper": 1.13,
+      "fork": 0.74,
+      "tip": -0.17
+    },
+    "blade": {
+      "petiole": 0.096,
+      "bend": 0.24
+    },
+    "defaults": {
+      "bark": "#c5b59e",
+      "grooveScale": 1.38,
+      "grooveDepth": 0.48,
+      "lichen": 0.065,
+      "scars": 0.39,
+      "branches": 18,
+      "leafTwist": 0.39,
+      "leafFold": 0.14,
+      "spots": 0.16,
+      "veins": 0.82,
+      "youngBark": "#dfd5c6"
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.093,
+    "form": "lance",
+    "ribs": 24,
+    "teeth": 0,
+    "bend": 0.24,
+    "adultLength": 0.19,
+    "petiole": 0.096,
+    "blade": "River Red Gum"
+  },
+  "bark": {
+    "barkType": "spotted",
+    "bark": "#cfc6b5",
+    "youngBark": "#e3ddca",
+    "barkTransition": 1,
+    "ridges": 0.51,
+    "barkScale": 2.3,
+    "grooveScale": 1.38,
+    "grooveDepth": 0.48,
+    "scars": 0.39,
+    "lichen": 0.065,
+    "weathering": 0.22,
+    "roughness": 0.62
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 24,
+    "radius": 0.87,
+    "bend": 0.68,
+    "lean": 0,
+    "flare": 0.72,
+    "start": 0.217,
+    "spread": 0.62,
+    "lift": 0.52,
+    "twist": 0.88,
+    "branches": 23,
+    "forks": 8,
+    "density": 1.29,
+    "leafSize": 0.226,
+    "droop": 0.5,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:spotted",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "bark:spotted",
+  "clusters": [
+    "bark_type:spotted",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

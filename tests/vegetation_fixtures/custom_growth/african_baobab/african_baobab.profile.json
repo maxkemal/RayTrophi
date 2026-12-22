@@ -1,0 +1,97 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "African Baobab",
+  "botanicalName": "Adansonia digitata",
+  "slug": "african_baobab",
+  "family": "palmate/smooth",
+  "shape": "palmate",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "smooth",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.16,
+      "upper": 1.16,
+      "fork": 0.7,
+      "tip": 0.035
+    },
+    "blade": {
+      "petiole": 0.111,
+      "fingerWidth": 0.84,
+      "petiolule": 0.045
+    },
+    "defaults": {
+      "bark": "#a28a77",
+      "grooveScale": 1.52,
+      "grooveDepth": 0.67,
+      "lichen": 0.081,
+      "scars": 0.46,
+      "leafFold": 0.09,
+      "veins": 0.96,
+      "leafCurl": 0.08,
+      "spots": 0.14
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.58,
+    "fingers": 7,
+    "petiole": 0.111,
+    "fingerWidth": 0.84,
+    "petiolule": 0.045,
+    "blade": "African Baobab"
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#a28a77",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.53,
+    "barkScale": 1,
+    "grooveScale": 1.52,
+    "grooveDepth": 0.67,
+    "scars": 0.46,
+    "lichen": 0.081,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 11,
+    "radius": 0.88,
+    "bend": 0.23,
+    "lean": 0,
+    "flare": 0.39,
+    "start": 0.63,
+    "spread": 0.55,
+    "lift": 0.75,
+    "twist": 0.88,
+    "branches": 12,
+    "forks": 7,
+    "density": 0.96,
+    "leafSize": 0.21,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:palmate",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:palmate",
+  "clusters": [
+    "leaf_shape:palmate",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

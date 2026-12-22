@@ -1,0 +1,89 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Gumbo Limbo",
+  "botanicalName": "Bursera simaruba",
+  "slug": "gumbo_limbo",
+  "family": "compound/scroll",
+  "shape": "compound",
+  "barkType": "scroll",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.669,
+    "widths": [
+      0.889,
+      1,
+      0.884,
+      0.724,
+      0.326
+    ],
+    "arch": 0.156,
+    "forkStart": null,
+    "forkLift": 0.74,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.428,
+    "pairs": 3,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.298,
+    "terminalWidth": 0.197
+  },
+  "bark": {
+    "barkType": "scroll",
+    "bark": "#a85435",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.186,
+    "barkScale": 1.32,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.23,
+    "lichen": 0.167,
+    "weathering": 0.41,
+    "roughness": 0.76
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 13.83,
+    "radius": 0.51,
+    "bend": 0.79,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.191,
+    "spread": 0.568,
+    "lift": 0.539,
+    "twist": 0.911,
+    "branches": 19,
+    "forks": 8,
+    "density": 1.117,
+    "leafSize": 0.315,
+    "droop": 0.31,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:scroll"
+  ],
+  "firstBlocker": "bark:scroll",
+  "clusters": [
+    "bark_type:scroll"
+  ],
+  "ready": false
+}

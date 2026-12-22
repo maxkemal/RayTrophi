@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Babul",
+  "botanicalName": "Vachellia nilotica",
+  "slug": "babul",
+  "family": "wattle/furrowed",
+  "shape": "wattle",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": true,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.8,
+    "widths": [
+      0.61,
+      0.96,
+      1,
+      0.82,
+      0.17
+    ],
+    "arch": 0.11,
+    "forkStart": null,
+    "forkLift": 0.84,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.42,
+    "pairs": 5,
+    "pinnae": 12,
+    "terminal": false,
+    "divided": true,
+    "curve": 0.41
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#504436",
+    "youngBark": "#806d50",
+    "barkTransition": 1,
+    "ridges": 1.76,
+    "barkScale": 0.85,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.08,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 8.5,
+    "radius": 0.262,
+    "bend": 0.38,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.25,
+    "spread": 0.607,
+    "lift": 0.5,
+    "twist": 0.7,
+    "branches": 25,
+    "forks": 8,
+    "density": 1.47,
+    "leafSize": 0.228,
+    "droop": 0.24,
+    "irregularity": 0.22,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:wattle",
+    "grow:species_custom",
+    "maps:species_custom"
+  ],
+  "firstBlocker": "shape:wattle",
+  "clusters": [
+    "leaf_shape:wattle",
+    "grow:species_custom",
+    "maps:species_custom"
+  ],
+  "ready": false
+}

@@ -36,7 +36,6 @@ bool rasterStageMarkIsOutsideRenderPass(RasterStage stage) {
         case RasterStage::TransmissionPrep:
         case RasterStage::WaterWaves:
         case RasterStage::TransientVfx:
-        case RasterStage::WaterSurfaceFsr:
         case RasterStage::WaterSurface:
         case RasterStage::WaterUnderwater:
         // Compute dispatches between the depth prepass and the main pass:

@@ -2,6 +2,7 @@
 #include "Vegetation/VegetationScatter.h"
 #include "Vegetation/VegetationAsset.h"
 #include "Vegetation/PlantCard.h"
+#include "Vegetation/PlantWind.h"
 #include "globals.h"
 #include "Vegetation/VegetationVariants.h"
 #include "Api/RtApiVegetation.h"
@@ -269,6 +270,28 @@ public:
 } // namespace
 
 namespace Vegetation {
+PlantMesh windTarget(UIContext& ctx, const std::string& key) {
+    if (!key.starts_with("plant:") || key.size() == 6) {
+        return {};
+    }
+    const auto id = key.substr(6);
+    // Linked snapshots share the recipe UUID. Only a live world object can
+    // receive a direct edit, even when a detached source still exists.
+    const auto& objects = ctx.scene.world.objects;
+    std::lock_guard lock(bindingsMutex);
+    for (const auto& [owner, data] : bindings) {
+        if (!data.contains("source_id") || data.at("source_id") != id) {
+            continue;
+        }
+        auto mesh = owner.lock();
+        if (mesh && !mesh->transient && !ctx.scene.isEditorPendingDeleteObjectName(mesh->nodeName) &&
+            std::find(objects.begin(), objects.end(), mesh) != objects.end()) {
+            return mesh;
+        }
+    }
+    return {};
+}
+
 std::mutex& topologyMutex() {
     static std::mutex mutex;
     return mutex;
@@ -307,6 +330,7 @@ PlantMesh makeVariantMesh(const PreviewCache& cache, const json& prepared,
 void saveSceneMesh(json& records, size_t ordinal, const PlantMesh& mesh) {
     auto value = binding(mesh);
     if (value.is_object()) {
+        PlantWind::save(mesh, value);
         records[std::to_string(ordinal)]["vegetation"] = std::move(value);
     }
 }
@@ -327,6 +351,8 @@ void duplicateSceneMesh(const PlantMesh& source, const PlantMesh& copy) {
     if (value.is_object()) {
         value["source_id"] = newId();
         value["revision"] = 1;
+        PlantWind::save(source, value);
+        PlantWind::restore(copy, value);
         attach(copy, value);
     }
 }
@@ -348,6 +374,9 @@ Result vegetationSceneGet(const std::string& object, json& out) {
     }
     auto mesh = findMesh(*g_ctx, name);
     auto value = binding(mesh);
+    if (mesh && value.is_object()) {
+        PlantWind::save(mesh, value);
+    }
     if (!mesh || !value.is_object()) {
         return Result::fail("Select a plant created with Add to scene.");
     }

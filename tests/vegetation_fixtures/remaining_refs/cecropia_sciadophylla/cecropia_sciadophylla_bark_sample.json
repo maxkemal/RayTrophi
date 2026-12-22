@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cecropia sciadophylla",
+  "family": "palmate/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      135.79,
+      134.46,
+      127.31,
+      255
+    ],
+    "minRgba": [
+      24,
+      23,
+      21,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        174,
+        182,
+        181,
+        255
+      ],
+      "center": [
+        154,
+        152,
+        144,
+        255
+      ],
+      "midRight": [
+        124,
+        122,
+        114,
+        255
+      ],
+      "bottomMid": [
+        139,
+        140,
+        136,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      126.04,
+      251.41,
+      255
+    ],
+    "minRgba": [
+      37,
+      39,
+      182,
+      255
+    ],
+    "maxRgba": [
+      222,
+      237,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        133,
+        219,
+        216,
+        255
+      ],
+      "center": [
+        129,
+        105,
+        253,
+        255
+      ],
+      "midRight": [
+        125,
+        122,
+        255,
+        255
+      ],
+      "bottomMid": [
+        130,
+        215,
+        221,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      238.15,
+      189.17,
+      0,
+      123.23
+    ],
+    "minRgba": [
+      92,
+      129,
+      0,
+      31
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      209
+    ],
+    "alphaCoverageGe050": 0.52943,
+    "samples": {
+      "topLeft": [
+        252,
+        195,
+        0,
+        151
+      ],
+      "center": [
+        254,
+        198,
+        0,
+        137
+      ],
+      "midRight": [
+        251,
+        186,
+        0,
+        125
+      ],
+      "bottomMid": [
+        250,
+        189,
+        0,
+        140
+      ]
+    }
+  },
+  "barkAlbedoSha256": "6f8588b355563df492fc6c774d36e89e212ef03ca2cc8e53e2976f5af4cc324e",
+  "barkNormalSha256": "0eb322b8e0137be4846b6092fe3bc0d3170b60913c66eebba1b6fa81a0d2b309",
+  "barkOrmSha256": "9ca4de95b47a67ce06a9ab6d18d6e8599a03d48521973f93b2efcc57129d5af8"
+}

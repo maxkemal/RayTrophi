@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Traveller’s Tree",
+  "family": "paddle/ringed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.143,
+    "blade": "Traveller’s Tree"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      76.77,
+      123.77,
+      57.43,
+      156.59
+    ],
+    "minRgba": [
+      39,
+      79,
+      37,
+      0
+    ],
+    "maxRgba": [
+      184,
+      243,
+      111,
+      255
+    ],
+    "alphaCoverageGe050": 0.61408,
+    "samples": {
+      "topLeft": [
+        51,
+        97,
+        46,
+        0
+      ],
+      "center": [
+        67,
+        112,
+        52,
+        0
+      ],
+      "midRight": [
+        115,
+        168,
+        77,
+        0
+      ],
+      "bottomMid": [
+        109,
+        155,
+        72,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ad4da768da0848850d571eafab28d643b547da6da81bb800dd504f2062ae6086",
+  "leafNormalSha256": "3fe337eeb51e8b924b78c3d882f759b5ac37419d71967afd59fe89e1a30afc7d",
+  "leafOrmSha256": "fb6828c786ad262c3a34ed26f91211714c86d02e7b9cf7706cb799a2194cf4c8"
+}

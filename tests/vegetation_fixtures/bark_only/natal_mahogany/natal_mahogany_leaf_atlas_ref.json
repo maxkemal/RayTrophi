@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Natal Mahogany",
+  "family": "compound/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.387,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.35,
+    "terminalWidth": 0.236
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      71.09,
+      105.32,
+      54.72,
+      88.62
+    ],
+    "minRgba": [
+      25,
+      56,
+      30,
+      0
+    ],
+    "maxRgba": [
+      171,
+      209,
+      107,
+      255
+    ],
+    "alphaCoverageGe050": 0.34751,
+    "samples": {
+      "topLeft": [
+        36,
+        71,
+        38,
+        0
+      ],
+      "center": [
+        60,
+        94,
+        49,
+        0
+      ],
+      "midRight": [
+        59,
+        92,
+        48,
+        0
+      ],
+      "bottomMid": [
+        117,
+        150,
+        77,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "9245bffd294cefda4536f7c9818b6ce25d060a35bd71c92beaa29d112816f420",
+  "leafNormalSha256": "38d6d7379745f7b5a6078f08accf45069ced9770a3e71f36ae66218e4dda0bc4",
+  "leafOrmSha256": "870625d4e81af1a790bcc5a16f512a4c274ffe990032f982c7fd216bd6ad2363"
+}

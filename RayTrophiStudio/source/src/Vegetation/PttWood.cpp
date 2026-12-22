@@ -9,6 +9,7 @@
 #include "Vegetation/PttGrow.h"
 #include "Vegetation/PttGrowShared.h"
 #include "Vegetation/PttRandom.h"
+#include "AustralianCrown.h"
 
 #include <limits>
 #include <optional>
@@ -111,6 +112,7 @@ private:
     void blendRoot(const Vec3& position, Vec3& normal, Color& colour, double startAngle, Vec3& joint) const;
     std::vector<RootSection> traceRoot(const Vec3& base, const Vec3& direction, double length, double width, bool low,
                                        double foot, bool fork);
+    void peelBark();
     void capTips();
 
     const Recipe& p_;
@@ -135,12 +137,16 @@ void WoodMesher::limb(const GrowthLimb& limb, int parentGrid) {
     const std::vector<Vec3> points = woodAxis(p_, tree_, limb);
     const int segments = static_cast<int>(points.size()) - 1;
 
+    const auto* dense = Australian::profile(p_);
+    const bool grounded = p_.species != "Mountain Cabbage Tree";
+    const bool twistedTrunk = !level && p_.species.starts_with("Polylepis ");
     const double circumference = kTwoPi * radius;
     const double loops = (std::max)(1.0, jsRound(circumference / (0.91 * p_.barkScale)));
     const double tileHeight = (std::min)(1.14 * p_.barkScale, (std::max)(0.15, circumference * 1.6));
     if (!level) trunk_ = {points, sides, loops};
     const std::optional<Junction> join =
-        level == 1 && limb.attach != 0.0 ? junction(limb.attach, points, radius) : std::nullopt;
+        level == 1 && parentGrid == 0 && limb.attach != 0.0
+            ? junction(limb.attach, points, radius) : std::nullopt;
     const int extra = join ? kCollarRows : 0;
     const uint32_t start = wood_.count();
     const auto stride = static_cast<uint32_t>(sides + 1);
@@ -177,6 +183,16 @@ void WoodMesher::limb(const GrowthLimb& limb, int parentGrid) {
         const double collarScale = level && level < 3 ? 1.0 + 0.28 * std::exp(-t * 15.0) : 1.0;
         const double power = level ? 0.86 : profile_.trunkTaper;
         double rad = radius * collarScale * (tipFloor + (1.0 - tipFloor) * std::pow(1.0 - t, power));
+        if (dense && !level) {
+            rad = radius * Australian::boleRadius(*dense, p_.start, t);
+        } else if (dense && level == 1 && limb.id.starts_with("t/arm")) {
+            rad = radius * 0.095 + rad * (1 - 0.095);
+        }
+        if (p_.cutHeight > 0 && (!level || (level == 1 && limb.id.starts_with("t/cut")))) {
+            const double ratio = level ? 0.84 :
+                ((std::min)(p_.height, p_.cutHeight) < 0.6 ? 0.94 : 0.72);
+            rad = radius * ratio + rad * (1.0 - ratio);
+        }
         if (level == 3 && profile_.form == GrowthForm::Conifer) {
             rad = radius * 0.49 + rad * (1.0 - 0.49);
         }
@@ -192,8 +208,20 @@ void WoodMesher::limb(const GrowthLimb& limb, int parentGrid) {
                 level ? 0.0
                       : 0.012 * std::sin(23.0 * a + std::sin(9.0 * t + phase) * 2.0 + std::sin(41.0 * t)) +
                             0.007 * std::sin(29.0 * a + t * 25.0 + phase) + 0.003 * std::cos(a * 44.0 + 12.0 * t);
-            const double k = (ripple + fluting) + 1.0 + 0.056 * std::sin(5.0 * a + 3.0 * t) +
-                             0.035 * std::cos(3.0 * a - 2.0 * t) + flare * (1.0 + 0.35 * std::cos(9.0 * a + 2.0 * t));
+            const bool bands = !level && p_.barkType == "paper";
+            double k = (bands ? 0.31 : 1.0) * (ripple + fluting)
+                     + 1.0 + 0.056 * std::sin(5.0 * a + 3.0 * t)
+                     + 0.035 * std::cos(3.0 * a - 2.0 * t)
+                     + flare * (1.0 + (grounded ? 0.35 : 0.56) * std::cos(9.0 * a + 2.0 * t));
+            if (twistedTrunk) {
+                k += 0.16 * std::sin(6 * a + 12 * t) + 0.083 * std::cos(4 * a - 7 * t);
+            }
+            if (!level && t < 0.29 && profile_.crown && profile_.crown->buttress) {
+                // ProcThreeTree grow.js blends seven root fins into the lower trunk.
+                const double angle = 7 * a + 0.55 * std::sin(10 * t);
+                const double ridge = std::pow(0.5 + 0.5 * std::cos(angle), 12);
+                k += ridge * (1.6 + 2.25 * p_.flare) * std::pow(1 - t / 0.29, 2.6);
+            }
             const double around = static_cast<double>(s) / sides;
             double u = around * loops + phase;
             double v = distance / tileHeight + phase;
@@ -201,8 +229,11 @@ void WoodMesher::limb(const GrowthLimb& limb, int parentGrid) {
             if (!level) {
                 const double drift = noise_.noise(around, t, 5, 11) - 0.5;
                 u += 0.12 * drift + 0.14 * std::sin(9.0 * t + phase);
-                v += 0.78 * (0.16 * drift + 0.073 * std::cos(3.0 * a + 4.0 * t));
-                reliefOffset = (std::min)(0.019 * p_.barkScale, rad * 0.065) * bark_.sample(u, v).relief;
+                v += (bands ? 0.055 : 0.78) * (0.16 * drift + 0.073 * std::cos(3.0 * a + 4.0 * t));
+                if (bark_.displacesTrunk()) {
+                    reliefOffset = (std::min)(0.019 * p_.barkScale, rad * 0.065)
+                                 * bark_.sample(u, v).relief;
+                }
                 stain = noise_.noise(around, t, 8, 6) - 0.5;
             }
             const double upper = p_.barkTransition < 1.0
@@ -212,7 +243,7 @@ void WoodMesher::limb(const GrowthLimb& limb, int parentGrid) {
             const double age = (std::max)(upper, (std::min)(1.0, (level + t) * 0.44) * p_.twigSmooth);
             reliefOffset *= 1.0 - age;
             Vec3 ring = Vec3(point).addScaledVector(n, k * rad + reliefOffset);
-            ring.y = !level && !i ? 0.0 : (std::max)(0.0, ring.y);
+            ring.y = grounded && !level && !i ? 0.0 : (std::max)(0.0, ring.y);
             const double clearance = ring.y;
             const double moss = p_.weathering * (std::max)(0.0, 1.0 - clearance / (h * 0.21)) *
                                 (0.6 + 0.4 * std::sin(a * 4.0 + phase + t * 15.0));
@@ -240,7 +271,7 @@ void WoodMesher::limb(const GrowthLimb& limb, int parentGrid) {
     }
 
     // Tip faces follow every grid, so their planar UVs leave the last bark ring alone.
-    if (level && (tipFloor > 0.027 || limb.end < 1)) {
+    if ((!level && p_.cutHeight > 0) || (level && (tipFloor > 0.027 || limb.end < 1))) {
         TipCap tip;
         tip.rim = start + static_cast<uint32_t>(extra + segments) * stride;
         tip.sides = sides;
@@ -486,7 +517,8 @@ std::vector<WoodMesher::RootSection> WoodMesher::traceRoot(const Vec3& base, con
         const double slope = (prev.height - next.height) / tangent.length();
         tangent.normalize();
         const Vec3 across = Vec3(tangent).cross(kUp);
-        const double earth = (fork ? 1.0 : smoothstep((distance - foot) / r, -0.3, 1.9)) * 0.23;
+        const double earth = (fork ? 1.0 : smoothstep((distance - foot) / r, -0.3, 1.9))
+            * (p_.barkType == "paper" || p_.barkType == "scroll" ? 0.82 : 0.23);
         for (int j = 0; j <= sides; ++j) {
             const double a = (2.0 * kPi * j) / sides;
             const double ca = std::cos(a), sa = std::sin(a);
@@ -575,6 +607,75 @@ void WoodMesher::capTips() {
     }
 }
 
+// ProcThreeTree peeling.js. Anchor each sheet to the finished trunk grid,
+// after all limbs so peeling never changes a twig's index or random stream.
+void WoodMesher::peelBark() {
+    const auto& bark = p_.barkType;
+    const bool paper = bark == "paper" || bark == "scroll";
+    const bool shag = bark == "shaggy";
+    const bool fibre = bark == "stringybark" || bark == "fibrous";
+    if ((!paper && !shag && !fibre && bark != "ribbon") ||
+        !p_.peelAmount || !p_.peelLift || mesh_.grids.empty()) {
+        return;
+    }
+    const int cols = paper ? 5 : fibre ? 1 : 3;
+    const int rows = paper ? 10 : 7;
+    const int segments = mesh_.grids.front().segments;
+    const int sides = mesh_.grids.front().sides;
+    if (segments < 10 || sides < cols) {
+        return;
+    }
+    Random rng(p_.seed + 80731);
+    const int sheets = fibre ? 112 : paper ? 54 : 34;
+    const int count = int(jsRound(p_.peelAmount * sheets * (p_.detail == "closeup" ? 1 : 0.57)));
+    const double lengthScale = paper ? 0.59 : shag ? 1.9 : fibre ? 2.2 : 3.75;
+    const double widthScale = fibre ? 0.19 : paper ? 0.89 : 0.66;
+    const int stride = sides + 1;
+    for (int i = 0; i < count; ++i) {
+        const double t = p_.barkTransition < 1 ? p_.barkTransition * (0.5 + 0.54 * rng())
+                                               : 0.19 + 0.56 * rng();
+        const int row = std::clamp(int(jsRound(t * segments)), 2, segments - 1);
+        const int a = row * stride + int(std::floor(rng() * (sides - cols)));
+        const double roll = paper ? 3.6 + rng() * 1.72 : shag ? 1.35 : 0.47;
+        const double len = (std::min)({p_.height * 0.21, p_.radius * (0.6 + rng()) * lengthScale,
+                                       p_.height * t * 0.86});
+        Vec3 axis = Batch::read(mesh_.position, a + stride);
+        axis.sub(Batch::read(mesh_.position, a - stride)).normalize();
+        const double fraction = widthScale * (0.69 + 0.3 * rng());
+        const Vec3 shade = Vec3{1.16, 0.95, 0.73}.multiplyScalar(0.72 + rng() * 0.55);
+        mesh_.grids.push_back({rows, cols, 4, 0, double(row) / segments, 0});
+        for (int j = 0; j <= rows; ++j) {
+            for (int k = 0; k <= cols; ++k) {
+                const int b = a + k;
+                const double z = double(j) / rows * (0.93 + 0.07 * std::sin(k * 5.3 + i));
+                const double angle = z * roll;
+                const double width = fraction * (1 - z * (0.23 + 0.1 * std::sin(j * 4 + i)));
+                const auto from = [&](const std::vector<float>& data) -> Vec3 {
+                    return Batch::read(data, a).lerp(Batch::read(data, b), width);
+                };
+                Vec3 normal = from(mesh_.normal).normalize();
+                Vec3 point = from(mesh_.position);
+                point.addScaledVector(axis, -len * std::sin(angle) / roll);
+                const double curl = (1 - std::cos(angle)) / roll * (shag ? 0.45 : 1.0);
+                point.addScaledVector(normal, p_.peelLift * len * (curl
+                    + 0.09 * z + 0.042 * z * std::sin(kPi * k / cols)));
+                if (p_.habit != "uprooted") {
+                    point.y = (std::max)(0.001, point.y);
+                }
+                const double u0 = mesh_.uv[2 * a];
+                const double u = u0 + width * (mesh_.uv[2 * b] - u0);
+                const double v = mesh_.uv[2 * a + 1] - len * z / p_.barkScale;
+                normal.multiplyScalar(std::cos(angle)).addScaledVector(axis, std::sin(angle)).normalize();
+                const uint32_t cur = wood_.count();
+                wood_.vertex(point, normal, u, v, shade);
+                if (j && k) {
+                    wood_.quad(cur - cols - 2, cur - 1, cur, cur - cols - 1);
+                }
+            }
+        }
+    }
+}
+
 bool WoodMesher::run(const std::atomic<bool>* cancel) {
     const auto rootDraws = [this] { return rootRng_.draws() + rootRelief_.draws() + rootForks_.draws(); };
     std::vector<int> gridOf(tree_.limbs.size(), -1);
@@ -584,12 +685,16 @@ bool WoodMesher::run(const std::atomic<bool>* cancel) {
         const uint32_t first = wood_.count();
         const uint64_t before = rootDraws();
         gridOf[i] = static_cast<int>(mesh_.grids.size());
-        if (grown.kind == LimbKind::Root) root(grown);
-        else limb(grown, grown.parent < 0 ? 0 : gridOf[static_cast<size_t>(grown.parent)]);
+        if (grown.kind == LimbKind::Root && p_.species != "Mountain Cabbage Tree") {
+            root(grown);
+        } else {
+            limb(grown, grown.parent < 0 ? 0 : gridOf[static_cast<size_t>(grown.parent)]);
+        }
         mesh_.limbFirstVertex.push_back(first);
         mesh_.limbVertices.push_back(wood_.count() - first);
         mesh_.limbDraws.push_back(grown.draws + static_cast<uint32_t>(rootDraws() - before));
     }
+    peelBark();
     capTips();
     mesh_.streams = {{p_.seed + 13.0, 65536u},
                      {stream(0x4f1bbcddu), rootRng_.draws()},

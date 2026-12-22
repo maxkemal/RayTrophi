@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Small-leaved Lime",
+  "family": "oval/diamond",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "serrate",
+  "foliageProfile": {
+    "width": 0.51,
+    "form": "cordate",
+    "ribs": 7,
+    "teeth": 24,
+    "bend": 0,
+    "petiole": 0.169,
+    "blade": "Small-leaved Lime"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      118.05,
+      147.36,
+      61.97,
+      110.88
+    ],
+    "minRgba": [
+      70,
+      97,
+      34,
+      0
+    ],
+    "maxRgba": [
+      241,
+      255,
+      137,
+      255
+    ],
+    "alphaCoverageGe050": 0.43481,
+    "samples": {
+      "topLeft": [
+        87,
+        117,
+        43,
+        0
+      ],
+      "center": [
+        107,
+        136,
+        56,
+        0
+      ],
+      "midRight": [
+        167,
+        199,
+        91,
+        0
+      ],
+      "bottomMid": [
+        160,
+        188,
+        89,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "d269cb09c4712fcf38f61059e76dee7e5e419928ea80f3138fa5f4eba86aa9db",
+  "leafNormalSha256": "2deacef8d37d3ecd8896a551b3fc424b5608b68072188424fa65523b7015e0e5",
+  "leafOrmSha256": "cfa4c40eb4771844da384320a24be1cd0d4c0993cc6d626d6072865cd153d3c7"
+}

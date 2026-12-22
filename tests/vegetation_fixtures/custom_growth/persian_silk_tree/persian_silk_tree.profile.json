@@ -1,0 +1,97 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Persian Silk Tree",
+  "botanicalName": "Albizia julibrissin",
+  "slug": "persian_silk_tree",
+  "family": "silk/fine",
+  "shape": "silk",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "fine",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.21,
+      "upper": 0.95,
+      "fork": 0.59,
+      "tip": -0.18
+    },
+    "blade": {
+      "rise": 0.21,
+      "pinnae": 13
+    },
+    "defaults": {
+      "bark": "#837568",
+      "grooveScale": 1.16,
+      "grooveDepth": 0.64,
+      "lichen": 0.091,
+      "scars": 0.2,
+      "leafCurl": 0.13,
+      "leafTwist": 0.17,
+      "spots": 0.053
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.43,
+    "pairs": 7,
+    "pinnae": 13,
+    "terminal": false,
+    "rise": 0.21,
+    "blade": "Persian Silk Tree"
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#837568",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.62,
+    "barkScale": 1,
+    "grooveScale": 1.16,
+    "grooveDepth": 0.64,
+    "scars": 0.2,
+    "lichen": 0.091,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 8,
+    "radius": 0.255,
+    "bend": 0.56,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.27,
+    "spread": 0.79,
+    "lift": 0.54,
+    "twist": 0.67,
+    "branches": 16,
+    "forks": 8,
+    "density": 1.26,
+    "leafSize": 0.259,
+    "droop": 0.15,
+    "irregularity": 0.61,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:silk",
+    "bark:fine",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:silk",
+  "clusters": [
+    "leaf_shape:silk",
+    "bark_type:fine",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

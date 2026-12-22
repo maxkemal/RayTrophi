@@ -19,6 +19,7 @@
 #include "Audio/AudioReaction.h"
 #include "Audio/AudioEnvironment.h"
 #include "Audio/AudioThunder.h"
+#include "Audio/AudioWaterVoices.h"
 #include "Audio/AudioTransport.h"
 #include "Audio/AudioClips.h"
 #include "Audio/AudioClipBatch.h"
@@ -134,6 +135,10 @@ struct AudioService::Impl {
     // Transient positional voices: thunder strikes and play_at one-shots (an
     // event carrying "source_id"). Each plays once at its own position.
     std::vector<ThunderVoice> thunderVoices;
+    AudioWaterVoices waterVoices;
+    bool waterStopped = false;   // by stop_all, until automatic audio resumes
+    std::chrono::steady_clock::time_point waterTick{};
+    std::chrono::steady_clock::time_point waterRetry{};
     PreparedAudioCues preparedCues;
     std::uint64_t oneShotSerial = 0;
     std::string thunderError;
@@ -293,6 +298,8 @@ struct AudioService::Impl {
         routedBuses.clear();
         transportHeld.clear();
         stopThunder();
+        waterVoices.stop();
+        waterStopped = false;
         thunder.reset(true);
         for (auto& item : sounds) {
             ma_sound_uninit(item.second.get());
@@ -1248,6 +1255,7 @@ json AudioService::invoke(const std::string& op, const json& p) {
     if (op == "resume_automatic") {
         s.designer.stop();
         s.clipsSuspended = false;
+        s.waterStopped = false;
         if (s.preview) {
             ma_sound_uninit(s.preview.get());
             s.preview.reset();
@@ -1435,6 +1443,7 @@ json AudioService::invoke(const std::string& op, const json& p) {
                 {"reaction_runtime", s.reactions.status()}, {"automatic_errors", s.autoErrors},
                 {"automatic_suspended", s.suspended}, {"thunder_runtime", s.thunder.status()},
                 {"thunder_voices", thunderVoices}, {"thunder_error", s.thunderError},
+                {"water_voices", s.waterVoices.status()},
                 {"clip_runtime", s.clips.status()}, {"export", s.offline.status()},
                 {"capture", s.capture.status()},
                 {"playback_runtime", s.transport.status()}, {"transport_held_sources", s.transportHeld}};
@@ -1633,6 +1642,7 @@ json AudioService::invoke(const std::string& op, const json& p) {
             }
         }
         s.stopAll();
+        s.waterStopped = true;
     } else if (op == "preview_mute") {
         s.muted = p.at("muted").get<bool>();
         if (s.initialized) {
@@ -2091,6 +2101,32 @@ void AudioService::tickThunder() {
         s.status = std::string("Audio capture stopped: ") + error.what();
     }
 }
+void AudioService::tickWater(const std::vector<WaterVoiceTarget>& targets) {
+    auto& s = *impl_;
+    const bool silent = s.waterStopped || s.transport.paused() || s.preview ||
+                        s.designer.playing() || s.arrangement.playing();
+    static const std::vector<WaterVoiceTarget> none;
+    const auto& wanted = silent ? none : targets;
+    if (wanted.empty() && s.waterVoices.size() == 0) {
+        return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (!s.initialized) {
+        if (now < s.waterRetry) {
+            return;
+        }
+        try {
+            s.ensureDevice();
+        } catch (const std::exception&) {
+            s.waterRetry = now + std::chrono::seconds(10); // no output device: status says so
+            return;
+        }
+    }
+    const double dt = std::chrono::duration<double>(now - s.waterTick).count();
+    s.waterTick = now;
+    s.waterVoices.update(s.engine, s.mixer.group("Ambience"), wanted, 1.0f, dt);
+}
+
 std::uint64_t AudioService::generation() const {
     return impl_->generation;
 }

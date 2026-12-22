@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "African Tulip Tree",
+  "family": "compound/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.395,
+    "pairs": 6,
+    "pinnae": 0,
+    "terminal": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      147.19,
+      113.52,
+      43.24,
+      96.76
+    ],
+    "minRgba": [
+      34,
+      60,
+      28,
+      0
+    ],
+    "maxRgba": [
+      255,
+      174,
+      87,
+      255
+    ],
+    "alphaCoverageGe050": 0.37943,
+    "samples": {
+      "topLeft": [
+        46,
+        76,
+        37,
+        0
+      ],
+      "center": [
+        207,
+        116,
+        33,
+        0
+      ],
+      "midRight": [
+        212,
+        118,
+        34,
+        0
+      ],
+      "bottomMid": [
+        247,
+        138,
+        39,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ac41051786d9059c538cd2f20571eb7ba0c034a399e076800fa6c41fc0803040",
+  "leafNormalSha256": "4e77b80e1ae66ea61cffa7036d74a5a20df34cebf9c14903f8e40099e15affaa",
+  "leafOrmSha256": "1bcbfca6c4c9e73df6eda698c905214f831f988011ffc3c3fc8c9e10fad76331"
+}

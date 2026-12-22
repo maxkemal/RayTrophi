@@ -1,0 +1,15 @@
+# title: Hex Bolt
+# about: Bolt with a chamfered six-sided head, standing on its head; the thread is a plain cylinder
+# tags: screw, civata, vida
+model hex_bolt mm
+let d=8  #: Thread diameter | 0.5..500
+let l=40  #: Length under the head | d*0.5..d*60
+let s=d*1.6  #: Head width across flats | d*1.15..d*3
+let k=d*0.65  #: Head height | d*0.2..d*2
+let r=s/2/cos(30)
+let c=min((r-s*0.47)*0.577,k*0.3)
+head = cyl r=r h=k sides=6 move=0,k/2,0
+- revolve s*0.47,-k/2 r*1.2,c*(r*1.2-s*0.47)/(r-s*0.47)-k/2 r*1.2,-k s*0.47,-k
+collar = cyl d=s*0.95 h=d*0.06 on=head.top
+shaft = cyl d=d h=l+k/2 bevel=d*0.1 move=0,k+l/2-k/4,0
+mat * color=.6,.62,.65 rough=.35 metal=1

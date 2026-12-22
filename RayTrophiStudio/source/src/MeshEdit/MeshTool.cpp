@@ -136,6 +136,11 @@ void registerBuiltInMeshTools() {
         profilePreview, true, true, true,
         "Preview a rotational mesh from an editable closed radial profile."});
     registry.registerTool({
+        "boolean.mesh", "Boolean", MeshToolWorkspace::Boolean,
+        MeshSelectionDomain::Object, MeshToolAvailability::Implemented,
+        editCpu, false, true, true,
+        "Union, difference or intersection of two closed mesh objects (mesh.boolean)."});
+    registry.registerTool({
         "boolean.sdf", "SDF Boolean", MeshToolWorkspace::Boolean,
         MeshSelectionDomain::Object, MeshToolAvailability::Planned,
         {}, true, false, false,

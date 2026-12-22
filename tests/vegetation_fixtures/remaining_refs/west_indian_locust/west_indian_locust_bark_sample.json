@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "West Indian Locust",
+  "family": "compound/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      118.47,
+      116.09,
+      108.72,
+      255
+    ],
+    "minRgba": [
+      42,
+      38,
+      21,
+      255
+    ],
+    "maxRgba": [
+      213,
+      225,
+      188,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        125,
+        125,
+        121,
+        255
+      ],
+      "center": [
+        116,
+        112,
+        106,
+        255
+      ],
+      "midRight": [
+        101,
+        97,
+        90,
+        255
+      ],
+      "bottomMid": [
+        119,
+        117,
+        112,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.02,
+      128.01,
+      251.11,
+      255
+    ],
+    "minRgba": [
+      7,
+      7,
+      151,
+      255
+    ],
+    "maxRgba": [
+      246,
+      249,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        152,
+        151,
+        251,
+        255
+      ],
+      "center": [
+        115,
+        132,
+        254,
+        255
+      ],
+      "midRight": [
+        120,
+        118,
+        254,
+        255
+      ],
+      "bottomMid": [
+        135,
+        144,
+        254,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      245.65,
+      167.47,
+      0,
+      131.35
+    ],
+    "minRgba": [
+      89,
+      95,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      204
+    ],
+    "alphaCoverageGe050": 0.67508,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        133
+      ],
+      "center": [
+        254,
+        178,
+        0,
+        132
+      ],
+      "midRight": [
+        249,
+        165,
+        0,
+        126
+      ],
+      "bottomMid": [
+        250,
+        171,
+        0,
+        137
+      ]
+    }
+  },
+  "barkAlbedoSha256": "4f349cf90ce92ccb5b127fce7eb32c5dc69049ecce353db9082003144c53c191",
+  "barkNormalSha256": "b09ef17398fa9845cbd9957f320db7122f7144730345df61fa2c2e7d803968e9",
+  "barkOrmSha256": "ab435d0bc152ce96865f289fbc5dde20483b73387febc9ab5a8d5265deee490f"
+}

@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Salmon Gum",
+  "family": "lance/satin",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.115,
+    "form": "lance",
+    "ribs": 17,
+    "teeth": 0,
+    "bend": 0.23,
+    "adultLength": 0.1,
+    "blade": "Salmon Gum",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      92.48,
+      115.62,
+      61.17,
+      103.88
+    ],
+    "minRgba": [
+      35,
+      47,
+      24,
+      0
+    ],
+    "maxRgba": [
+      202,
+      236,
+      126,
+      255
+    ],
+    "alphaCoverageGe050": 0.40736,
+    "samples": {
+      "topLeft": [
+        63,
+        84,
+        44,
+        0
+      ],
+      "center": [
+        82,
+        104,
+        56,
+        0
+      ],
+      "midRight": [
+        127,
+        155,
+        83,
+        0
+      ],
+      "bottomMid": [
+        129,
+        155,
+        83,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "a5431bcce53763f69d2c6c1cd000cca222c1e7ef11171e6c8aaa1a51dfa177a8",
+  "leafNormalSha256": "85b9a6a06f0bc211ccc3bb65e1810b88dbb33b4e95e493b0e09375916683714a",
+  "leafOrmSha256": "4715e7f72c4c5c9b09654dfc4d78afe5a41ff676f6b446226c59027c4aa2a1bb"
+}

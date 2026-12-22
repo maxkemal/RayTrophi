@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Palo Santo",
+  "family": "compound/mottled",
+  "seed": 1,
+  "barkType": "mottled",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      100.53,
+      71.86,
+      64.75,
+      255
+    ],
+    "minRgba": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "maxRgba": [
+      243,
+      203,
+      184,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        112,
+        80,
+        74,
+        255
+      ],
+      "center": [
+        92,
+        59,
+        47,
+        255
+      ],
+      "midRight": [
+        104,
+        69,
+        58,
+        255
+      ],
+      "bottomMid": [
+        87,
+        58,
+        49,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128.02,
+      251.26,
+      255
+    ],
+    "minRgba": [
+      13,
+      13,
+      164,
+      255
+    ],
+    "maxRgba": [
+      240,
+      244,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        167,
+        153,
+        246,
+        255
+      ],
+      "center": [
+        138,
+        98,
+        251,
+        255
+      ],
+      "midRight": [
+        123,
+        127,
+        255,
+        255
+      ],
+      "bottomMid": [
+        130,
+        102,
+        252,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      242.17,
+      151.56,
+      0,
+      133.69
+    ],
+    "minRgba": [
+      97,
+      73,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      246,
+      0,
+      232
+    ],
+    "alphaCoverageGe050": 0.66359,
+    "samples": {
+      "topLeft": [
+        232,
+        168,
+        0,
+        126
+      ],
+      "center": [
+        252,
+        140,
+        0,
+        127
+      ],
+      "midRight": [
+        251,
+        140,
+        0,
+        135
+      ],
+      "bottomMid": [
+        250,
+        138,
+        0,
+        127
+      ]
+    }
+  },
+  "barkAlbedoSha256": "237f891041502c0de00f8d763ae9149b2b6161274f2c9122ebd018772afe5f57",
+  "barkNormalSha256": "0b942f18b22950bbd51f7dff641f0285457fe27e9811173b0b3410afac229f60",
+  "barkOrmSha256": "2f8e185deaf1807e755ed31e61e477a8bc566049a1fe40aabb80aa33fa71e8de"
+}

@@ -1,0 +1,109 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pōhutukawa",
+  "botanicalName": "Metrosideros excelsa",
+  "slug": "p_hutukawa",
+  "family": "brush/furrowed",
+  "shape": "brush",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.21,
+      "upper": 0.95,
+      "fork": 0.59,
+      "tip": -0.18
+    },
+    "blade": {
+      "petiole": 0.087
+    },
+    "defaults": {
+      "bark": "#70584a",
+      "grooveScale": 0.79,
+      "grooveDepth": 1.29,
+      "lichen": 0.19,
+      "scars": 0.42,
+      "barkType": "furrowed",
+      "arrangement": "opposite",
+      "leafCup": 0.19,
+      "leafFold": 0.14,
+      "spots": 0.09,
+      "underside": "#d9dbd2",
+      "undersideMix": 0.77
+    }
+  },
+  "nonAscii": [
+    {
+      "index": 1,
+      "char": "ō",
+      "codePoint": "U+014D"
+    }
+  ],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.24,
+    "form": "oblong",
+    "ribs": 10,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.087,
+    "blade": "Pōhutukawa"
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#70584a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.68,
+    "barkScale": 1,
+    "grooveScale": 0.79,
+    "grooveDepth": 1.29,
+    "scars": 0.42,
+    "lichen": 0.19,
+    "weathering": 0.64,
+    "roughness": 0.62
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 10,
+    "radius": 0.48,
+    "bend": 0.92,
+    "lean": 0.09,
+    "flare": 0.96,
+    "start": 0.18,
+    "spread": 0.79,
+    "lift": 0.62,
+    "twist": 0.87,
+    "branches": 17,
+    "forks": 8,
+    "density": 1.36,
+    "leafSize": 0.224,
+    "droop": 0.18,
+    "irregularity": 0.86,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:brush",
+    "arrangement:opposite",
+    "grow:species_custom",
+    "name:non_ascii(U+014D)"
+  ],
+  "firstBlocker": "shape:brush",
+  "clusters": [
+    "leaf_shape:brush",
+    "arrangement:opposite",
+    "grow:species_custom",
+    "name:utf8_escape_non_ascii"
+  ],
+  "ready": false
+}

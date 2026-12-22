@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Goat Willow",
+  "botanicalName": "Salix caprea",
+  "slug": "goat_willow",
+  "family": "oval/diamond",
+  "shape": "oval",
+  "barkType": "diamond",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.85,
+    "widths": [
+      0.9761399999999999,
+      1.03978,
+      0.79,
+      0.6573,
+      0.29852
+    ],
+    "arch": 0.07,
+    "forkStart": null,
+    "forkLift": 0.75,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.311,
+    "form": "ellipse",
+    "ribs": 10,
+    "teeth": 13,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "diamond",
+    "bark": "#706858",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 0.8614285714285714,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.37,
+    "lichen": 0.26,
+    "weathering": 0.52,
+    "roughness": 0.85
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9,
+    "radius": 0.27,
+    "bend": 0.59,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.19,
+    "spread": 0.54,
+    "lift": 0.46,
+    "twist": 0.6653,
+    "branches": 17,
+    "forks": 7,
+    "density": 0.97,
+    "leafSize": 0.19,
+    "droop": 0.42,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:diamond"
+  ],
+  "firstBlocker": "bark:diamond",
+  "clusters": [
+    "bark_type:diamond"
+  ],
+  "ready": false
+}

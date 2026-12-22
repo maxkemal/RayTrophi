@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sydney Red Gum",
+  "family": "lance/spotted",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.14,
+    "form": "lance",
+    "ribs": 21,
+    "teeth": 0,
+    "bend": 0.15,
+    "adultLength": 0.15,
+    "blade": "Sydney Red Gum",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      79.53,
+      105.32,
+      65.06,
+      107.9
+    ],
+    "minRgba": [
+      30,
+      46,
+      31,
+      0
+    ],
+    "maxRgba": [
+      175,
+      202,
+      111,
+      255
+    ],
+    "alphaCoverageGe050": 0.42314,
+    "samples": {
+      "topLeft": [
+        51,
+        78,
+        52,
+        0
+      ],
+      "center": [
+        71,
+        97,
+        61,
+        0
+      ],
+      "midRight": [
+        110,
+        138,
+        82,
+        0
+      ],
+      "bottomMid": [
+        118,
+        143,
+        82,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "7a3c8fa03928ae424a603f98a1840dc73369553979295d5ba56623eeadcdcb06",
+  "leafNormalSha256": "8ddbb4a42ff431bafbd13121419f253d875fbfc8ba603859998362d1aa51e8b6",
+  "leafOrmSha256": "0dadb4431dca04715b7e783268a8cb28b912f68cf966d4005b54c4744970d38f"
+}

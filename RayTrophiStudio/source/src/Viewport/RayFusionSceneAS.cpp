@@ -602,6 +602,7 @@ public:
     uint32_t hairInstanceCount = 0;  // hair AABB BLAS instances in TLAS
     std::string inactiveReason = "not built yet";
     bool ready = false;
+    bool retained = false;
 };
 
 const SkinnedAsScheduler* rayFusionSkinnedAsScheduler(const RayFusionSceneASResources* state) {
@@ -686,9 +687,13 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
     state->lastSignatureMs = std::chrono::duration<double, std::milli>(
         std::chrono::steady_clock::now() - signatureStart).count();
 
-    if (state->ready && state->geometrySignature == geometrySignature &&
+    const bool reusable = state->ready || state->retained;
+    state->retained = false;
+    if (reusable && state->geometrySignature == geometrySignature &&
         state->tlasSerial == m_device->motionInstanceSerial() &&
         state->tlasCount == m_device->tlasInstanceCount() && m_device->m_motionLastSource == 0) {
+        state->ready = true;
+        state->inactiveReason.clear();
         state->shadow.service(*m_device, m_rasterMeshes, m_cachedGpuMaterials,
                               rayFusionMeshKeys, m_meshletMegaBuffer.get(),
                               [&] { drainInteractiveViewportInFlight(); });
@@ -1948,13 +1953,26 @@ VkDeviceSize VulkanBackendAdapter::rayFusionSphereSsboSize() const {
     return sizeof(RayFusion::RayFusionSphereGpuRecord);
 }
 
-void VulkanBackendAdapter::yieldRayFusionSceneAS() {
+void VulkanBackendAdapter::yieldRayFusionSceneAS(bool allowReuse) {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    if (m_rayFusionSceneASYielded) return;
+    if (m_rayFusionSceneASYielded && allowReuse) return;
     m_rayFusionSceneASYielded = true;
-    if (!m_rayFusionSceneAS) return;
-    uint64_t released = 0;
-    if (const auto state = m_rayFusionSceneAS) released = state->asBytes + state->shadow.bytes;
+    const auto state = m_rayFusionSceneAS;
+    if (!state) return;
+    constexpr uint64_t mib = 1024ull * 1024ull;
+    const uint64_t released = state->asBytes + state->shadow.bytes;
+    uint64_t usage = 0;
+    uint64_t budget = 0;
+    if (allowReuse && (state->ready || state->retained) && released <= 128 * mib &&
+        m_device && m_device->queryDeviceLocalMemory(usage, budget) && budget > usage &&
+        budget - usage >= (std::max)(uint64_t(2048 * mib), budget / 4)) {
+        state->retained = true;
+        state->ready = false;
+        state->inactiveReason = "yielded: retained until viewport geometry revalidation";
+        SCENE_LOG_INFO("[RayFusion] scene AS retained for viewport return: " +
+                       std::to_string(released / mib) + " MB");
+        return;
+    }
     // The caller drained this backend; the AS must not be referenced by an
     // in-flight shadow/probe submit when its memory goes.
     destroyRayFusionSceneAS();

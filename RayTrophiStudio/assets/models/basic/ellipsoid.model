@@ -1,0 +1,8 @@
+# title: Ellipsoid
+# about: Ball with three separate sizes
+# tags: egg, oval, elips
+model ellipsoid m
+let w=1.5  #: Width | 0.001..1000
+let h=1  #: Height | 0.001..1000
+let d=1  #: Depth | 0.001..1000
+body = sphere w/2,h/2,d/2 move=0,h/2,0

@@ -1,0 +1,89 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Weeping Boer-bean",
+  "botanicalName": "Schotia brachypetala",
+  "slug": "weeping_boer_bean",
+  "family": "compound/fine",
+  "shape": "compound",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "flower",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.78,
+    "widths": [
+      1.09382,
+      1.101,
+      0.95,
+      0.64728,
+      0.27132000000000006
+    ],
+    "arch": 0.13,
+    "forkStart": null,
+    "forkLift": 1.1,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.365,
+    "pairs": 5,
+    "pinnae": 0,
+    "terminal": false
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#7b685d",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 1.1114285714285714,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.26,
+    "lichen": 0.26,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 12,
+    "radius": 0.48,
+    "bend": 0.47,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.19,
+    "spread": 0.54,
+    "lift": 0.64,
+    "twist": 0.5849,
+    "branches": 17,
+    "forks": 8,
+    "density": 1.39,
+    "leafSize": 0.23,
+    "droop": 0.21,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:fine",
+    "organ:flower"
+  ],
+  "firstBlocker": "bark:fine",
+  "clusters": [
+    "bark_type:fine",
+    "organ:flower"
+  ],
+  "ready": false
+}

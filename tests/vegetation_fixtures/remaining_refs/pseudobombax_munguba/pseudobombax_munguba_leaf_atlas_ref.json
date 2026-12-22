@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pseudobombax munguba",
+  "family": "palmate/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.485,
+    "fingers": 7,
+    "fingerWidth": 0.84,
+    "petiolule": 0.13
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      80.85,
+      111.3,
+      51.44,
+      66.71
+    ],
+    "minRgba": [
+      38,
+      63,
+      28,
+      0
+    ],
+    "maxRgba": [
+      172,
+      208,
+      101,
+      255
+    ],
+    "alphaCoverageGe050": 0.26159,
+    "samples": {
+      "topLeft": [
+        49,
+        80,
+        35,
+        0
+      ],
+      "center": [
+        70,
+        99,
+        46,
+        0
+      ],
+      "midRight": [
+        69,
+        98,
+        45,
+        0
+      ],
+      "bottomMid": [
+        123,
+        154,
+        74,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2621aea668e752b948a4c54992dbc5ba6fafccdfa0563e1b4272d06bf573a350",
+  "leafNormalSha256": "1925b83d46c9c9f9cd5afcefc7f0c43a8b5b516e8cb097f93e26afbeac4f115d",
+  "leafOrmSha256": "6375c3c835b23154c99b3be60bd919e8e43f8ed3bd76a9379a82bac395eb64f8"
+}

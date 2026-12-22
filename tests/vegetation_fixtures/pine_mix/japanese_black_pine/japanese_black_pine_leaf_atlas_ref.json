@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Black Pine",
+  "family": "pine/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.42,
+    "pairs": 8,
+    "rise": 0.51,
+    "tuft": 2,
+    "pine": {
+      "needle": 0.103,
+      "length": 0.279954,
+      "weep": 0,
+      "scale": 1.359,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      33.51,
+      72.24,
+      37.93,
+      50.38
+    ],
+    "minRgba": [
+      15,
+      35,
+      19,
+      0
+    ],
+    "maxRgba": [
+      138,
+      161,
+      71,
+      255
+    ],
+    "alphaCoverageGe050": 0.19758,
+    "samples": {
+      "topLeft": [
+        29,
+        69,
+        37,
+        0
+      ],
+      "center": [
+        29,
+        69,
+        37,
+        0
+      ],
+      "midRight": [
+        29,
+        69,
+        37,
+        0
+      ],
+      "bottomMid": [
+        29,
+        69,
+        37,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "f86c0f0c74caf5f0dfe9c70c3b34df183b720709292268a300de2be57eaff5b3",
+  "leafNormalSha256": "22d219f242ace6efe39ec6c11ffb15e3f59e1dba3b51b90755cc3f07e9301f5b",
+  "leafOrmSha256": "63961292464ea4a59c095623b39f844e0a0fb1972e01f4ce4c1a89be2941bcb6"
+}

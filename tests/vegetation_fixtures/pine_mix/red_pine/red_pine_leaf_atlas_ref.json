@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Red Pine",
+  "family": "pine/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.356,
+    "pairs": 8,
+    "rise": 0.46812000000000004,
+    "tuft": 2,
+    "pine": {
+      "needle": 0.135,
+      "length": 0.94224,
+      "weep": 0.168,
+      "scale": 3.6239999999999997,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      54.74,
+      89.54,
+      48.64,
+      72.55
+    ],
+    "minRgba": [
+      25,
+      42,
+      23,
+      0
+    ],
+    "maxRgba": [
+      139,
+      180,
+      104,
+      255
+    ],
+    "alphaCoverageGe050": 0.28453,
+    "samples": {
+      "topLeft": [
+        49,
+        84,
+        45,
+        0
+      ],
+      "center": [
+        49,
+        84,
+        45,
+        0
+      ],
+      "midRight": [
+        49,
+        84,
+        45,
+        0
+      ],
+      "bottomMid": [
+        49,
+        84,
+        45,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "8ba20e5db271208c64621684557c788fc04bd2d4cdafb45e89291a3f14efbea7",
+  "leafNormalSha256": "7bd7e6f764e5cfbd3620484fa21892be6a45f018173e0e06d2714c33630307c7",
+  "leafOrmSha256": "eec1877de2f4ebf53428f2f538ef42d530d6018daaee2215a110ea9508ee634b"
+}

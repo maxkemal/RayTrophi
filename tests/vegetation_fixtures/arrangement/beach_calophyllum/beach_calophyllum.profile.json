@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Beach Calophyllum",
+  "botanicalName": "Calophyllum inophyllum",
+  "slug": "beach_calophyllum",
+  "family": "oval/reticulate",
+  "shape": "oval",
+  "barkType": "reticulate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.778,
+    "widths": [
+      0.87,
+      1,
+      0.927,
+      0.804,
+      0.447
+    ],
+    "arch": 0.122,
+    "forkStart": null,
+    "forkLift": 0.69,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.287,
+    "form": "oblong",
+    "ribs": 18,
+    "teeth": 0,
+    "bend": 0.09
+  },
+  "bark": {
+    "barkType": "reticulate",
+    "bark": "#625343",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.565,
+    "barkScale": 1.22,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.41,
+    "lichen": 0.272,
+    "weathering": 0.47,
+    "roughness": 0.89
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 11.55,
+    "radius": 0.461,
+    "bend": 0.459,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.14,
+    "spread": 0.571,
+    "lift": 0.459,
+    "twist": 0.546,
+    "branches": 28,
+    "forks": 7,
+    "density": 1.327,
+    "leafSize": 0.221,
+    "droop": 0.346,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "arrangement:opposite",
+  "clusters": [
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

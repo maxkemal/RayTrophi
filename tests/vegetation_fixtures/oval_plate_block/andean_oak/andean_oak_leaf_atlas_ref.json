@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Andean Oak",
+  "family": "oval/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.243,
+    "form": "lance",
+    "ribs": 10,
+    "teeth": 0,
+    "bend": 0.04
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      70.84,
+      89.11,
+      49.96,
+      127.72
+    ],
+    "minRgba": [
+      35,
+      50,
+      29,
+      0
+    ],
+    "maxRgba": [
+      149,
+      173,
+      95,
+      255
+    ],
+    "alphaCoverageGe050": 0.50087,
+    "samples": {
+      "topLeft": [
+        44,
+        62,
+        36,
+        0
+      ],
+      "center": [
+        62,
+        80,
+        45,
+        0
+      ],
+      "midRight": [
+        86,
+        106,
+        59,
+        0
+      ],
+      "bottomMid": [
+        104,
+        124,
+        68,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "3666f4b11254028cfa8731c34edf3ccf3b8a3e0c9f1c50252b3c1df579e0aa66",
+  "leafNormalSha256": "4c52d64e1cd288fe7c36f7b9bb9c924e36c367a2e096746336e57e7eba712dd3",
+  "leafOrmSha256": "c90f1f69925a860694644de756545bd7dc1def78335f5a9cbfd31289935a7da5"
+}

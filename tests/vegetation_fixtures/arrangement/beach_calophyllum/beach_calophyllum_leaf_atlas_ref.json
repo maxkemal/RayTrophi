@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Beach Calophyllum",
+  "family": "oval/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.287,
+    "form": "oblong",
+    "ribs": 18,
+    "teeth": 0,
+    "bend": 0.09
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      50.59,
+      88.18,
+      36.34,
+      154.03
+    ],
+    "minRgba": [
+      22,
+      50,
+      23,
+      0
+    ],
+    "maxRgba": [
+      114,
+      171,
+      64,
+      255
+    ],
+    "alphaCoverageGe050": 0.60403,
+    "samples": {
+      "topLeft": [
+        30,
+        63,
+        28,
+        0
+      ],
+      "center": [
+        46,
+        83,
+        34,
+        0
+      ],
+      "midRight": [
+        59,
+        100,
+        40,
+        0
+      ],
+      "bottomMid": [
+        78,
+        122,
+        47,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "32d199f9440a65f51f8d94a6e826992503557fbea3611897fe1b6cc922ad79ef",
+  "leafNormalSha256": "744fc7d7fab586a86d59bdebbb478b24af7308a19a8108b4d346364b09a1cb00",
+  "leafOrmSha256": "b112a958344f181c109c466ff0a65a099e83c4b1f0dc40f93158a895dc9e37bd"
+}

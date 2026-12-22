@@ -2738,6 +2738,9 @@
     <ClCompile Include="source\src\Scene\AudioTransport.cpp">
       <Filter>source\src\Scene</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Scene\AudioWaterVoices.cpp">
+      <Filter>source\src\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Scene\AudioWeatherBridge.cpp">
       <Filter>source\src\Scene</Filter>
     </ClCompile>
@@ -3143,16 +3146,28 @@
     <ClCompile Include="source\src\Water\WaterCascadeManager.cpp">
       <Filter>source\src\Water</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Water\WaterDynamicWaves.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterFalls.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Water\WaterGpuResources.cpp">
       <Filter>source\src\Water</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Water\WaterInteractionQueue.cpp">
       <Filter>source\src\Water</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\Water\WaterPhysicsBridge.cpp">
+    <ClCompile Include="source\src\Water\WaterQuery.cpp">
       <Filter>source\src\Water</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\Water\WaterQuery.cpp">
+    <ClCompile Include="source\src\Water\WaterRiverCurve.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterRiverFlow.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterRiverFlowBake.cpp">
       <Filter>source\src\Water</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Water\WaterRiverMesh.cpp">
@@ -3174,6 +3189,9 @@
       <Filter>source\src\Water</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Water\WaterUnderwater.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterVulkanDynamic.cpp">
       <Filter>source\src\Water</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Water\WaterVulkanRenderer.cpp">

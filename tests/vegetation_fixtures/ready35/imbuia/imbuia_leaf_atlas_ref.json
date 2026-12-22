@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Imbuia",
+  "family": "lance/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.212,
+    "form": "pointed",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0.086
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      81.14,
+      108.06,
+      52.12,
+      137.89
+    ],
+    "minRgba": [
+      34,
+      58,
+      26,
+      0
+    ],
+    "maxRgba": [
+      196,
+      224,
+      116,
+      255
+    ],
+    "alphaCoverageGe050": 0.54074,
+    "samples": {
+      "topLeft": [
+        45,
+        73,
+        33,
+        0
+      ],
+      "center": [
+        75,
+        102,
+        49,
+        0
+      ],
+      "midRight": [
+        99,
+        127,
+        62,
+        0
+      ],
+      "bottomMid": [
+        129,
+        154,
+        78,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "8275392639012ac48881db56d4d4aa63c234dfd556a71b23d9744143aead4281",
+  "leafNormalSha256": "0f39c5b26e060630db3415adeb45f4365c63bad2e685b71373e948c9e5daa531",
+  "leafOrmSha256": "73f97a258ee8a94000714460539e9dd17cdeabf97669aabb4647d2b1a661ed6a"
+}

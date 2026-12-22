@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sal",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.303,
+    "form": "ovate",
+    "ribs": 14,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      90.28,
+      117.58,
+      55.79,
+      147.25
+    ],
+    "minRgba": [
+      49,
+      71,
+      32,
+      0
+    ],
+    "maxRgba": [
+      171,
+      204,
+      102,
+      255
+    ],
+    "alphaCoverageGe050": 0.57744,
+    "samples": {
+      "topLeft": [
+        61,
+        87,
+        39,
+        0
+      ],
+      "center": [
+        80,
+        106,
+        50,
+        0
+      ],
+      "midRight": [
+        103,
+        133,
+        64,
+        0
+      ],
+      "bottomMid": [
+        128,
+        157,
+        78,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "1bafb8a4aef7573ef733e6ed64e6b22fedf01b905dc9c1804636e47c2b51ae72",
+  "leafNormalSha256": "00d97fc1387f846d1fbbd559fc699ef01d293f6494450a6b654a2a53c2c48b10",
+  "leafOrmSha256": "50fb9beeeca044f9937ab2e151097e3c7525a23ceea07362e313ad4c70988ed0"
+}

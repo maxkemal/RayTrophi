@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Hinoki Cypress",
+  "family": "scale/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.433,
+    "scales": true,
+    "rows": 7,
+    "rise": 0.3,
+    "branchlet": {
+      "layout": "fan",
+      "length": 0.48,
+      "size": 0.0032,
+      "width": 0.00102,
+      "aspect": 1.04,
+      "forks": 15,
+      "scale": 2.1524663677130045
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      34.33,
+      73.67,
+      44.41,
+      55.34
+    ],
+    "minRgba": [
+      18,
+      42,
+      26,
+      0
+    ],
+    "maxRgba": [
+      119,
+      152,
+      76,
+      255
+    ],
+    "alphaCoverageGe050": 0.21703,
+    "samples": {
+      "topLeft": [
+        29,
+        69,
+        43,
+        0
+      ],
+      "center": [
+        29,
+        69,
+        43,
+        0
+      ],
+      "midRight": [
+        29,
+        69,
+        43,
+        0
+      ],
+      "bottomMid": [
+        29,
+        69,
+        43,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "72fab4a594574a0be304675e7c886bc6870b3c8f0a931eede132b07281edffc8",
+  "leafNormalSha256": "570fb7e17bbe2c2ddf093b5cf5fee54e92f0957d3d5b88055ebadbb6c6374e79",
+  "leafOrmSha256": "34f74b50510efefe3995591310b6bd308668d7ff61656806e7171027cc5fbc56"
+}

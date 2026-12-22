@@ -1,0 +1,85 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chinese Tulip Tree",
+  "botanicalName": "Liriodendron chinense",
+  "slug": "chinese_tulip_tree",
+  "family": "tulip/reticulate",
+  "shape": "tulip",
+  "barkType": "reticulate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.99,
+    "widths": [
+      0.7277608695652175,
+      0.9654704347826086,
+      0.96,
+      0.6799334782608696,
+      0.21622695652173912
+    ],
+    "arch": 0.067,
+    "forkStart": null,
+    "forkLift": 0.65,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.537,
+    "ribs": 7
+  },
+  "bark": {
+    "barkType": "reticulate",
+    "bark": "#786b5b",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.170952380952381,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.41,
+    "lichen": 0.26,
+    "weathering": 0.47,
+    "roughness": 0.89
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 23,
+    "radius": 0.53,
+    "bend": 0.16,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.35,
+    "spread": 0.39,
+    "lift": 0.53,
+    "twist": 0.37720000000000004,
+    "branches": 21,
+    "forks": 8,
+    "density": 1.16,
+    "leafSize": 0.27,
+    "droop": 0.32,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:tulip"
+  ],
+  "firstBlocker": "shape:tulip",
+  "clusters": [
+    "leaf_shape:tulip"
+  ],
+  "ready": false
+}

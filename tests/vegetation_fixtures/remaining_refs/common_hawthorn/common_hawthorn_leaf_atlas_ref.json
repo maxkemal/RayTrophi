@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Common Hawthorn",
+  "family": "bloom/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.395,
+    "lobes": 5,
+    "depth": 0.54,
+    "tooth": 0.027,
+    "bloom": 0.35,
+    "palm": "hawthorn",
+    "petiole": 0.234
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      144.58,
+      155.88,
+      123.79,
+      70.61
+    ],
+    "minRgba": [
+      48,
+      68,
+      22,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.27691,
+    "samples": {
+      "topLeft": [
+        57,
+        81,
+        26,
+        0
+      ],
+      "center": [
+        213,
+        210,
+        206,
+        0
+      ],
+      "midRight": [
+        217,
+        214,
+        210,
+        0
+      ],
+      "bottomMid": [
+        255,
+        253,
+        249,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "8858e5a04d4c2b46f7095169a144d3c1a7e02a418d63894fc272ca2d4ccdee3e",
+  "leafNormalSha256": "735d93121c54755f55c963c9c917f5bfeecf6bf5a0ca828bd6d0d0b3577d7f50",
+  "leafOrmSha256": "5640a1e0912fdbacd4b3c381febd639b52044b6bad9d8d13b8fdec66ef112966"
+}

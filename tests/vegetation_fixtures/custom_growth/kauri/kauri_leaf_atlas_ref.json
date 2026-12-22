@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Kauri",
+  "family": "lance/lace",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.18,
+    "form": "strap",
+    "ribs": 11,
+    "teeth": 0,
+    "bend": 0,
+    "blade": "Kauri",
+    "petiole": 0.027
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      69.01,
+      91.94,
+      46.16,
+      178.67
+    ],
+    "minRgba": [
+      35,
+      54,
+      29,
+      0
+    ],
+    "maxRgba": [
+      141,
+      169,
+      77,
+      255
+    ],
+    "alphaCoverageGe050": 0.70066,
+    "samples": {
+      "topLeft": [
+        49,
+        72,
+        38,
+        0
+      ],
+      "center": [
+        67,
+        90,
+        45,
+        0
+      ],
+      "midRight": [
+        93,
+        118,
+        57,
+        0
+      ],
+      "bottomMid": [
+        100,
+        124,
+        58,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "bb4499a4be47ec02ca8838818e3d08fe43d66ff423c96d08d0d810efd9aca571",
+  "leafNormalSha256": "491067f98853874fba06b0acfe1e7b868126f16cc387b0ad4a6a157506f6f81a",
+  "leafOrmSha256": "284d407bda79abf507463fa6bad365d9051de3893b7688bc94894e2ddb63ca61"
+}

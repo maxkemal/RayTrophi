@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Decary’s Delonix",
+  "family": "raceme/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.523,
+    "pairs": 3,
+    "pinnae": 14,
+    "terminal": false,
+    "divided": true,
+    "compound": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      143.29,
+      153.85,
+      122.89,
+      88.29
+    ],
+    "minRgba": [
+      48,
+      71,
+      44,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      240,
+      255
+    ],
+    "alphaCoverageGe050": 0.34622,
+    "samples": {
+      "topLeft": [
+        57,
+        85,
+        52,
+        0
+      ],
+      "center": [
+        205,
+        197,
+        173,
+        0
+      ],
+      "midRight": [
+        209,
+        201,
+        177,
+        0
+      ],
+      "bottomMid": [
+        247,
+        237,
+        209,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ecc10f0a63b38943bc56defd8b0af3024b0d807d5a50227e834c4a63c193daa7",
+  "leafNormalSha256": "2499f3d306a998bec2d6eb025dfaea80b6f9dc80d2aec587a3e2f2d188cd5a73",
+  "leafOrmSha256": "3255d000c02f30cf82718ad5332faa4f128c23596f6cac36ebe91de80ca07b2d"
+}

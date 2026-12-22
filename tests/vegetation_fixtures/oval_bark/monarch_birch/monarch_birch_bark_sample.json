@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Monarch Birch",
+  "family": "oval/lenticel",
+  "seed": 1,
+  "barkType": "lenticel",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      166.03,
+      157.69,
+      146.49,
+      255
+    ],
+    "minRgba": [
+      47,
+      42,
+      25,
+      255
+    ],
+    "maxRgba": [
+      255,
+      254,
+      237,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        185,
+        181,
+        174,
+        255
+      ],
+      "center": [
+        172,
+        162,
+        150,
+        255
+      ],
+      "midRight": [
+        150,
+        140,
+        128,
+        255
+      ],
+      "bottomMid": [
+        167,
+        158,
+        148,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      127.97,
+      251.36,
+      255
+    ],
+    "minRgba": [
+      15,
+      23,
+      180,
+      255
+    ],
+    "maxRgba": [
+      237,
+      237,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        141,
+        141,
+        254,
+        255
+      ],
+      "center": [
+        121,
+        128,
+        255,
+        255
+      ],
+      "midRight": [
+        124,
+        128,
+        255,
+        255
+      ],
+      "bottomMid": [
+        137,
+        174,
+        246,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      244.08,
+      162.55,
+      0,
+      132.74
+    ],
+    "minRgba": [
+      106,
+      90,
+      0,
+      34
+    ],
+    "maxRgba": [
+      255,
+      219,
+      0,
+      217
+    ],
+    "alphaCoverageGe050": 0.79012,
+    "samples": {
+      "topLeft": [
+        252,
+        171,
+        0,
+        137
+      ],
+      "center": [
+        254,
+        173,
+        0,
+        134
+      ],
+      "midRight": [
+        250,
+        160,
+        0,
+        131
+      ],
+      "bottomMid": [
+        245,
+        165,
+        0,
+        141
+      ]
+    }
+  },
+  "barkAlbedoSha256": "0083e7d638726f8cdf27449d5ee63245e95f47d162302bf9312a919b95545db0",
+  "barkNormalSha256": "51363f54d9994863f514001ee152fe004072e755460094d1b37c8eb1dc89f12e",
+  "barkOrmSha256": "5c06537095905a74ff616d9a96d1dbff603a5fbebceba3cb4bd716eca7b81cd1"
+}

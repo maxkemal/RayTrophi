@@ -1,0 +1,159 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "South American Sapote",
+  "family": "oval/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": null,
+  "inBroadleavesTable": false,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      138.04,
+      131.48,
+      121.2,
+      255
+    ],
+    "minRgba": [
+      46,
+      44,
+      22,
+      255
+    ],
+    "maxRgba": [
+      225,
+      227,
+      190,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        147,
+        143,
+        136,
+        255
+      ],
+      "center": [
+        137,
+        129,
+        118,
+        255
+      ],
+      "midRight": [
+        118,
+        111,
+        101,
+        255
+      ],
+      "bottomMid": [
+        140,
+        134,
+        125,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128,
+      252.97,
+      255
+    ],
+    "minRgba": [
+      11,
+      12,
+      160,
+      255
+    ],
+    "maxRgba": [
+      242,
+      244,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        145,
+        145,
+        253,
+        255
+      ],
+      "center": [
+        118,
+        131,
+        255,
+        255
+      ],
+      "midRight": [
+        122,
+        121,
+        255,
+        255
+      ],
+      "bottomMid": [
+        133,
+        139,
+        254,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      247.43,
+      167.85,
+      0,
+      131.01
+    ],
+    "minRgba": [
+      95,
+      95,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      204
+    ],
+    "alphaCoverageGe050": 0.67057,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        133
+      ],
+      "center": [
+        254,
+        178,
+        0,
+        132
+      ],
+      "midRight": [
+        249,
+        165,
+        0,
+        126
+      ],
+      "bottomMid": [
+        250,
+        171,
+        0,
+        137
+      ]
+    }
+  },
+  "barkAlbedoSha256": "83299f8e73b8610918932d42359718b15830140ce4ddb887b3b6c4d07f3c7aa8",
+  "barkNormalSha256": "5ff520d684eb64a4ebb0c47897b02431328af9649e0ec1050e06a34ba83d6e1b",
+  "barkOrmSha256": "69a466e7016054cac245c7445c226735b130da890678c4fa40c3a11a1a8668df"
+}

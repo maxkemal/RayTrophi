@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Danube Whitebeam",
+  "family": "bloom/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      71.49,
+      67.75,
+      59.87,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      2,
+      255
+    ],
+    "maxRgba": [
+      197,
+      209,
+      173,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        74,
+        67,
+        59,
+        255
+      ],
+      "center": [
+        86,
+        81,
+        75,
+        255
+      ],
+      "midRight": [
+        72,
+        67,
+        62,
+        255
+      ],
+      "bottomMid": [
+        74,
+        71,
+        67,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.4,
+      128.08,
+      219.35,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      141,
+      255
+    ],
+    "maxRgba": [
+      253,
+      253,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        215,
+        108,
+        218,
+        255
+      ],
+      "center": [
+        84,
+        81,
+        238,
+        255
+      ],
+      "midRight": [
+        140,
+        92,
+        249,
+        255
+      ],
+      "bottomMid": [
+        89,
+        184,
+        235,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      209.28,
+      220.51,
+      0,
+      106.49
+    ],
+    "minRgba": [
+      50,
+      145,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.31345,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        237,
+        225,
+        0,
+        125
+      ]
+    }
+  },
+  "barkAlbedoSha256": "19da3112551a333c7516665069ed0308db49eaaf483cdfd6de09ddb4977349f9",
+  "barkNormalSha256": "2e1f1d37ebc2fa5cf18e587ae1921d6dfc36ba4402218b3cd3a61d69c5fa4ed2",
+  "barkOrmSha256": "031ff03ca4bb7019e7579344abde1094dfbb6cac2928766fe7793899574c8814"
+}

@@ -6,7 +6,9 @@
 //      RayTrophiStudio/source/src/Water/WaterQuery.cpp
 //      RayTrophiStudio/source/src/Water/WaterCascadeManager.cpp
 //      RayTrophiStudio/source/src/Water/WaterInteractionQueue.cpp
-//      RayTrophiStudio/source/src/Water/WaterPhysicsBridge.cpp
+//      RayTrophiStudio/source/src/Water/WaterDynamicWaves.cpp
+//      RayTrophiStudio/source/src/Water/WaterRiverCurve.cpp
+//      RayTrophiStudio/source/src/Water/WaterRiverFlow.cpp
 //      RayTrophiStudio/source/src/Water/WaterRiverMesh.cpp
 //      RayTrophiStudio/source/src/Water/WaterShoreField.cpp
 //      RayTrophiStudio/source/src/Water/WaterShoreline.cpp
@@ -19,8 +21,9 @@
 #include "Api/RtApiWater.h"
 #include "Water/WaterCascadeManager.h"
 #include "Water/WaterInteractionQueue.h"
-#include "Water/WaterPhysicsBridge.h"
+#include "Water/WaterDynamicWaves.h"
 #include "Water/WaterQuery.h"
+#include "Water/WaterRiverCurve.h"
 #include "Water/WaterRiverMesh.h"
 #include "Water/WaterShoreField.h"
 #include "Water/WaterShoreline.h"
@@ -272,15 +275,36 @@ int main() {
     assert(rtapi::waterCascadeInfo(Vec3(200.0f, 5.0f, 200.0f), cascadeOut).ok);
     assert(cascadeOut["culled_slices"].get<uint32_t>() > 0);
 
-    // 10. Shoreline wetness & river dual-phase flow / waterfall detection
-    const ShorelineWetnessSample wetBelow = evaluateShorelineWetness(1.0f, 0.2f, 0.8f, 0.5f);
-    assert(wetBelow.wetness == 1.0f);
-    assert(wetBelow.albedoDarkening < 0.7f);
-    assert(wetBelow.roughnessScale < 0.4f);
-
-    const ShorelineWetnessSample wetDry = evaluateShorelineWetness(1.0f, 0.2f, 2.5f, 0.5f);
-    assert(wetDry.wetness == 0.0f);
-    assert(wetDry.albedoDarkening == 1.0f);
+    // 10. Wet sand (W4a-3, mirror of water_shore_field.glsl) & river dual-phase flow
+    ShoreSurfInput surfIn;
+    surfIn.valid = true;
+    surfIn.depth = 0.0f;
+    surfIn.sdf = 4.0f;            // 4 m up the beach
+    surfIn.breakerHeight = 1.2f;
+    surfIn.period = 10.0f;
+    surfIn.runup = 1.0f;
+    // Under the still level on the sea side: always wet.
+    ShoreSurfInput seaIn = surfIn;
+    seaIn.sdf = -2.0f;
+    const ShoreWetnessSample wetSea = evaluateShoreWetness(seaIn, 0.0f, 0.0f, -0.5f, 0.0f);
+    assert(wetSea.moisture == 1.0f && wetSea.film == 1.0f);
+    // Far above any run-up: dry.
+    const ShoreWetnessSample wetHigh = evaluateShoreWetness(surfIn, 0.0f, 0.0f, 2.5f, 0.0f);
+    assert(wetHigh.moisture == 0.0f && wetHigh.film == 0.0f);
+    // Low on the beach: never drier than the damp band, and over a few
+    // periods the swash covers it at least once (film 1).
+    bool covered = false;
+    for (int i = 0; i < 64; ++i) {
+        surfIn.phase = 0.05f * static_cast<float>(i);
+        const ShoreWetnessSample w = evaluateShoreWetness(surfIn, 0.0f, 0.0f, 0.1f, 0.0f);
+        assert(w.moisture >= 0.55f - 1e-4f && w.moisture <= 1.0f);
+        covered = covered || w.film > 0.99f;
+    }
+    assert(covered);
+    // No surf (calm or no field): nothing.
+    ShoreSurfInput calm = surfIn;
+    calm.runup = 0.0f;
+    assert(evaluateShoreWetness(calm, 0.0f, 0.0f, 0.1f, 0.0f).moisture == 0.0f);
 
     const WaterRiverPoint rpTop{Vec3(0.0f, 10.0f, 0.0f), Vec3(0.0f), Vec3(0.0f), 4.0f, 1.0f, 8.0f, 4.0f, 1.2f, 0.2f, true};
     const WaterRiverPoint rpBot{Vec3(2.0f, 2.0f, 0.0f), Vec3(0.0f), Vec3(0.0f), 5.0f, 1.5f, 8.0f, 5.0f, 1.4f, 0.3f, true};
@@ -289,21 +313,32 @@ int main() {
     assert(wf.mistIntensity > 0.5f);
     assert(wf.foamIntensity > 0.8f);
 
-    // 11. Multi-point buoyancy, river current drag, wake impulses, splash & clip exclusion
-    std::vector<WaterBuoyancyPoint> hull;
-    hull.push_back(WaterBuoyancyPoint{Vec3(25.0f, 3.8f, 0.0f), Vec3(0.0f, -4.5f, 0.0f), 0.6f, 0.5f, 1.0f, false});
-    const WaterBuoyancyResult buoy = evaluateBodyBuoyancy(world, Vec3(25.0f, 4.0f, 0.0f), hull);
-    assert(buoy.valid);
-    assert(buoy.anySubmerged);
-    assert(buoy.totalForce.y > 0.0f);          // Archimedean lift
-    assert(buoy.totalForce.x > 0.0f);          // River current downstream drag
-    assert(!buoy.splashEvents.empty());        // High-speed entry splash
-
-    std::vector<WaterBuoyancyPoint> clippedHull;
-    clippedHull.push_back(WaterBuoyancyPoint{Vec3(103.0f, -1.0f, 102.0f), Vec3(0.0f), 0.5f, 0.5f, 1.0f, false});
-    const WaterBuoyancyResult clipBuoy = evaluateBodyBuoyancy(world, Vec3(103.0f, -1.0f, 102.0f), clippedHull);
-    assert(!clipBuoy.anySubmerged);
-    assert(clipBuoy.totalForce.y == 0.0f);
+    // 11. W4b wake registry: scripted wakes ramp in, move, expire.
+    {
+        clearWakeSources();
+        ScriptedWake sw;
+        sw.x = 1.0f;
+        sw.z = 2.0f;
+        sw.radius = 0.5f;
+        sw.depth = 0.4f;
+        sw.vx = 2.0f;
+        sw.durationSeconds = 1.0f;
+        sw.rampSeconds = 0.2f;
+        const double t0 = WaterWorld::global().timeSeconds();
+        const uint64_t wid = addScriptedWake(sw);
+        assert((wid >> 56) == static_cast<uint64_t>(WaterWakeKind::Script));
+        std::vector<WaterWakeSource> live;
+        assert(collectWakeSources(t0 + 0.1, 0.0f, 0.0f, live) == 1);
+        assert(std::fabs(live[0].depth - 0.2f) < 1e-4f);         // half way through the ramp
+        assert(live[0].depthRate > 0.0f);
+        assert(std::fabs(live[0].x - 1.2f) < 1e-4f);             // moved 0.1 s x 2 m/s
+        assert(collectWakeSources(t0 + 0.5, 0.0f, 0.0f, live) == 1);
+        assert(std::fabs(live[0].depth - 0.4f) < 1e-4f && live[0].depthRate == 0.0f);
+        assert(collectWakeSources(t0 + 0.5, 500.0f, 0.0f, live) == 0); // outside the window
+        assert(collectWakeSources(t0 + 1.5, 0.0f, 0.0f, live) == 0);   // expired
+        assert(registeredWakeSources() == 0);
+        assert(rainRingIntensity(0.0f) == 0.0f && rainRingIntensity(50.0f) > 0.99f);
+    }
 
     // 12. Underwater camera submersion, meniscus, exit hook & audio low-pass
     const UnderwaterCameraState underState =
@@ -322,7 +357,7 @@ int main() {
         packUnderwaterPushConstants(underState, 1920.0f, 1080.0f, 0.1f, 1000.0f, 42.5);
     assert(uwPush.depthNearFarTimeSub[3] > 0.99f);
 
-    // 13. Shore SDF / depth / normal / wetness baking from sloped beach heightmap
+    // 13. Shore SDF / depth / normal baking from sloped beach heightmap
     ShoreFieldDesc sfDesc;
     sfDesc.width = 16;
     sfDesc.height = 16;
@@ -356,28 +391,18 @@ int main() {
     wfRiver.riverPoints.push_back(WaterRiverPoint{Vec3(20.0f, 11.0f, 0.0f), Vec3(0.0f), Vec3(0.0f), 6.0f, 1.5f, 10.0f, 2.5f, 0.5f, 0.2f, true});
     wfRiver.riverPoints.push_back(WaterRiverPoint{Vec3(23.0f, 1.0f, 0.0f), Vec3(0.0f), Vec3(0.0f), 8.0f, 2.0f, 10.0f, 6.0f, 1.6f, 0.9f, true});
     wfRiver.riverPoints.push_back(WaterRiverPoint{Vec3(45.0f, 0.5f, 0.0f), Vec3(0.0f), Vec3(0.0f), 10.0f, 2.5f, 10.0f, 2.0f, 0.3f, 0.3f, true});
-    const WaterRiverMeshData riverMesh = buildRiverRibbonMesh(wfRiver);
+    const auto wfCurve = buildRiverCurve(wfRiver);
+    const WaterRiverMeshData riverMesh = buildRiverRibbonMesh(wfCurve);
     assert(riverMesh.valid());
     assert(riverMesh.indices.size() % 3 == 0);
     assert(riverMesh.totalLengthMeters > 40.0f);
-    assert(!riverMesh.plungePools.empty());
+    assert(wfCurve.falls.size() == 1);
 
-    // 15. WaterInteractionQueue wake impulse / splash / ShoreField & API parity
+    // 15. WaterInteractionQueue ShoreField & API parity
     WaterInteractionQueue& iq = WaterInteractionQueue::global();
-    iq.clearEvents();
-    nlohmann::json wakeOut;
-    assert(rtapi::waterWakeImpulse(Vec3(0.0f, 0.0f, 0.0f), 2.5f, 0.8f, wakeOut).ok);
-    assert(wakeOut["queued"].get<bool>());
-    assert(iq.pendingWakeCount() == 1);
-    std::vector<WaterWakeImpulse> drainedWakes;
-    assert(iq.drainWakeImpulses(drainedWakes) == 1);
-    std::vector<float> wakeGrid(32 * 32, 0.0f);
-    WaterInteractionQueue::rasterizeWakeImpulses(
-        drainedWakes.data(), drainedWakes.size(), 0.0f, 0.0f, 16.0f, 32, wakeGrid.data());
-    assert(wakeGrid[16 * 32 + 16] > 0.5f);
     iq.setShoreField(sf);
     nlohmann::json shoreOut;
-    assert(rtapi::waterShoreStatus(shoreOut).ok);
+    assert(rtapi::waterShoreStatus(nlohmann::json::object(), shoreOut).ok);
     assert(shoreOut["has_field"].get<bool>());
     assert(shoreOut["width"].get<uint32_t>() == 16);
 

@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Cherry Birch",
+  "family": "oval/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.335,
+    "form": "cordate",
+    "ribs": 11,
+    "teeth": 27,
+    "bend": 0,
+    "pointedHeart": true,
+    "petiole": 0.081
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      106.34,
+      132.37,
+      60.6,
+      124.8
+    ],
+    "minRgba": [
+      56,
+      78,
+      35,
+      0
+    ],
+    "maxRgba": [
+      218,
+      249,
+      116,
+      255
+    ],
+    "alphaCoverageGe050": 0.48943,
+    "samples": {
+      "topLeft": [
+        72,
+        97,
+        44,
+        0
+      ],
+      "center": [
+        95,
+        121,
+        55,
+        0
+      ],
+      "midRight": [
+        140,
+        169,
+        78,
+        0
+      ],
+      "bottomMid": [
+        154,
+        181,
+        84,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0c4a391d5e50df2f2443577fe83b74a3c2626adf3000433e3ce7e46cb42ec7e8",
+  "leafNormalSha256": "b006cff8e11faea2d63729d4e3ba12f06a17ebaa458df34dbd56b710a51774eb",
+  "leafOrmSha256": "a7096b9c94646386681d8a55b3f31b03d6689e1e5129dd1d537f8f9b19bccad4"
+}

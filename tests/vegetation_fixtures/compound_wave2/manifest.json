@@ -1,0 +1,198 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "batch": "Parti 13 (compound_wave2)",
+  "family": "compound/furrowed",
+  "excludes": [
+    "Carob (prior pilot)",
+    "Neem (prior pilot)"
+  ],
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "upstreamRefs": {
+    "compoundDefaults": "ptt/src/foliage.js:394-397 (pairs ??= 6, terminal ??= true)",
+    "broadleafSpray": "ptt/src/foliage.js:428-515",
+    "rowSpacing": "ptt/src/foliage.js:445-447 (start, end, pitch)",
+    "centralRachisAxis": "ptt/src/foliage.js:459 (x < 0.024 && v > 0.003 && v < end + ...)",
+    "terminalLeaflet": "ptt/src/foliage.js:460-467 (tipBase, apex, terminalWidth, tip)",
+    "lateralLeafletAndStalk": "ptt/src/foliage.js:503-511 (petiolule stalk, blade width, lateral)",
+    "atlasDispatch": "ptt/src/maps.js:874-882 (shape === compound -> leaflet())",
+    "atlasEdgeMargin": "ptt/src/maps.js:904 (u < 2/n || u > 1 - 2/n || v <= 0 || v >= 1)",
+    "defaultCardWidth": "ptt/src/grow.js:1105 (compound: 0.41)",
+    "bladeGridAndUv": "ptt/src/grow.js:1350-1402 (UV packing at 1388-1394)",
+    "forkStartBeginTable": "ptt/src/grow.js:2305-2325 (0.61 emergent, 0.5 umbrella/willow/baobab/poinciana/blackPine, 0.35 oak/gum/olive/banyan, 0.17 default)"
+  },
+  "species": [
+    {
+      "species": "Mopane",
+      "slug": "mopane",
+      "pairs": 1,
+      "terminal": false,
+      "width": 0.58,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default, NOT 0.35)",
+        "pairs=1 uses twin/butterfly start=0.334 branch (foliage.js:445)",
+        "butterfly=true (foliage.js:508)",
+        "terminal=false (even-pinnate)"
+      ],
+      "seed1Rng": {
+        "streamCount": 7,
+        "totalDraws": 190269,
+        "limbsTotal": 751
+      },
+      "seeds": {
+        "1": {
+          "leaves": 13820,
+          "barkVertices": 25252,
+          "barkTriangles": 37376,
+          "leafVertices": 82920,
+          "leafTriangles": 55280,
+          "totalTriangles": 92656
+        },
+        "7": {
+          "leaves": 13945,
+          "barkVertices": 25422,
+          "barkTriangles": 37696,
+          "leafVertices": 83670,
+          "leafTriangles": 55780,
+          "totalTriangles": 93476
+        },
+        "42": {
+          "leaves": 13773,
+          "barkVertices": 25422,
+          "barkTriangles": 37696,
+          "leafVertices": 82638,
+          "leafTriangles": 55092,
+          "totalTriangles": 92788
+        }
+      }
+    },
+    {
+      "species": "Sweet Thorn",
+      "slug": "sweet_thorn",
+      "pairs": 4,
+      "terminal": false,
+      "width": 0.39,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default, NOT 0.35)",
+        "terminal=false (even-pinnate)"
+      ],
+      "seed1Rng": {
+        "streamCount": 7,
+        "totalDraws": 176407,
+        "limbsTotal": 808
+      },
+      "seeds": {
+        "1": {
+          "leaves": 11955,
+          "barkVertices": 26944,
+          "barkTriangles": 39776,
+          "leafVertices": 71730,
+          "leafTriangles": 47820,
+          "totalTriangles": 87596
+        },
+        "7": {
+          "leaves": 11983,
+          "barkVertices": 26944,
+          "barkTriangles": 39776,
+          "leafVertices": 71898,
+          "leafTriangles": 47932,
+          "totalTriangles": 87708
+        },
+        "42": {
+          "leaves": 12150,
+          "barkVertices": 26859,
+          "barkTriangles": 39616,
+          "leafVertices": 72900,
+          "leafTriangles": 48600,
+          "totalTriangles": 88216
+        }
+      }
+    },
+    {
+      "species": "Indian Rosewood",
+      "slug": "indian_rosewood",
+      "pairs": 2,
+      "terminal": true,
+      "width": 0.51,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default, NOT 0.35)",
+        "petiolule=0.14"
+      ],
+      "seed1Rng": {
+        "streamCount": 7,
+        "totalDraws": 176557,
+        "limbsTotal": 751
+      },
+      "seeds": {
+        "1": {
+          "leaves": 12106,
+          "barkVertices": 25252,
+          "barkTriangles": 37376,
+          "leafVertices": 72636,
+          "leafTriangles": 48424,
+          "totalTriangles": 85800
+        },
+        "7": {
+          "leaves": 11991,
+          "barkVertices": 25422,
+          "barkTriangles": 37696,
+          "leafVertices": 71946,
+          "leafTriangles": 47964,
+          "totalTriangles": 85660
+        },
+        "42": {
+          "leaves": 11895,
+          "barkVertices": 25422,
+          "barkTriangles": 37696,
+          "leafVertices": 71370,
+          "leafTriangles": 47580,
+          "totalTriangles": 85276
+        }
+      }
+    },
+    {
+      "species": "Wild Plum",
+      "slug": "wild_plum",
+      "pairs": 5,
+      "terminal": true,
+      "width": 0.374,
+      "deviations": [
+        "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default, NOT 0.35)"
+      ],
+      "seed1Rng": {
+        "streamCount": 7,
+        "totalDraws": 275533,
+        "limbsTotal": 1162
+      },
+      "seeds": {
+        "1": {
+          "leaves": 23531,
+          "barkVertices": 35768,
+          "barkTriangles": 51552,
+          "leafVertices": 141186,
+          "leafTriangles": 94124,
+          "totalTriangles": 145676
+        },
+        "7": {
+          "leaves": 23680,
+          "barkVertices": 35768,
+          "barkTriangles": 51552,
+          "leafVertices": 142080,
+          "leafTriangles": 94720,
+          "totalTriangles": 146272
+        },
+        "42": {
+          "leaves": 23439,
+          "barkVertices": 35768,
+          "barkTriangles": 51552,
+          "leafVertices": 140634,
+          "leafTriangles": 93756,
+          "totalTriangles": 145308
+        }
+      }
+    }
+  ]
+}

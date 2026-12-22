@@ -1,0 +1,97 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Eastern Redbud",
+  "botanicalName": "Cercis canadensis",
+  "slug": "eastern_redbud",
+  "family": "redbud/shaggy",
+  "shape": "redbud",
+  "barkType": "shaggy",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": true,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.16,
+      "upper": 1.16,
+      "fork": 0.7,
+      "tip": 0.035
+    },
+    "blade": {
+      "petiole": 0.174
+    },
+    "defaults": {
+      "bark": "#685346",
+      "grooveScale": 0.82,
+      "grooveDepth": 0.9,
+      "lichen": 0.113,
+      "scars": 0.25,
+      "basalNotch": 0.141,
+      "leafTwist": 0.15,
+      "spots": 0.097,
+      "veins": 0.89,
+      "branches": 18
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.455,
+    "petiole": 0.174,
+    "blade": "Eastern Redbud"
+  },
+  "bark": {
+    "barkType": "shaggy",
+    "bark": "#685346",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1,
+    "barkScale": 0.7,
+    "grooveScale": 0.82,
+    "grooveDepth": 0.9,
+    "scars": 0.25,
+    "lichen": 0.113,
+    "weathering": 0.65,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7,
+    "radius": 0.24,
+    "bend": 0.69,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.17,
+    "spread": 0.65,
+    "lift": 0.6,
+    "twist": 0.75,
+    "branches": 18,
+    "forks": 8,
+    "density": 0.92,
+    "leafSize": 0.185,
+    "droop": 0.17,
+    "irregularity": 0.72,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:redbud",
+    "bark:shaggy",
+    "grow:species_custom",
+    "maps:species_custom"
+  ],
+  "firstBlocker": "shape:redbud",
+  "clusters": [
+    "leaf_shape:redbud",
+    "bark_type:shaggy",
+    "grow:species_custom",
+    "maps:species_custom"
+  ],
+  "ready": false
+}

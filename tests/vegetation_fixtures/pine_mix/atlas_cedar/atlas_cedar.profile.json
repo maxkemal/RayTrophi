@@ -1,0 +1,81 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Atlas Cedar",
+  "botanicalName": "Cedrus atlantica",
+  "slug": "atlas_cedar",
+  "family": "pine/block",
+  "shape": "pine",
+  "barkType": "block",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.34,
+    "pairs": 5,
+    "rise": 0.29,
+    "tuft": 6,
+    "branchlet": {
+      "layout": "spur",
+      "length": 0.65,
+      "size": 0.026,
+      "width": 0.00094,
+      "aspect": 0.91,
+      "forks": 10,
+      "scale": 2.6
+    }
+  },
+  "bark": {
+    "barkType": "block",
+    "bark": "#796f61",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1,
+    "barkScale": 1,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.28,
+    "lichen": 0.35,
+    "weathering": 0.43,
+    "roughness": 0.83
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 16,
+    "radius": 0.45,
+    "bend": 0.19,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.2,
+    "spread": 0.47,
+    "lift": 0.28,
+    "twist": 0.54,
+    "branches": 31,
+    "forks": 8,
+    "density": 1.1,
+    "leafSize": 0.25,
+    "droop": 0.19,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:block",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "bark:block",
+  "clusters": [
+    "bark_type:block",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

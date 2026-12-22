@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Atlas Cedar",
+  "family": "pine/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.34,
+    "pairs": 5,
+    "rise": 0.29,
+    "tuft": 6,
+    "branchlet": {
+      "layout": "spur",
+      "length": 0.65,
+      "size": 0.026,
+      "width": 0.00094,
+      "aspect": 0.91,
+      "forks": 10,
+      "scale": 2.6
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      48.72,
+      88.22,
+      80.83,
+      69.62
+    ],
+    "minRgba": [
+      25,
+      50,
+      32,
+      0
+    ],
+    "maxRgba": [
+      148,
+      187,
+      163,
+      255
+    ],
+    "alphaCoverageGe050": 0.27301,
+    "samples": {
+      "topLeft": [
+        40,
+        80,
+        75,
+        0
+      ],
+      "center": [
+        40,
+        80,
+        75,
+        0
+      ],
+      "midRight": [
+        40,
+        80,
+        75,
+        0
+      ],
+      "bottomMid": [
+        40,
+        80,
+        75,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "0355564378ca07c9e3ecd66c6611ba36cb0df5d0f5f95a65997c0a75e69c67aa",
+  "leafNormalSha256": "348598507439e7e0e874c2b2364c4f6dfc6901415db6a5090abade29a249a67f",
+  "leafOrmSha256": "44d8aa39fcd4937eeda4d36812271042ec24d2bfd2e69cc85f182ae262c5d2d0"
+}

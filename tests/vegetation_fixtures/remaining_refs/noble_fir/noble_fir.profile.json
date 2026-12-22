@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Noble Fir",
+  "botanicalName": "Abies procera",
+  "slug": "noble_fir",
+  "family": "needle/furrowed",
+  "shape": "needle",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 1,
+    "widths": [
+      0.9785172413793104,
+      1.0436206896551723,
+      0.71,
+      0.3921155172413793,
+      0.05476551724137931
+    ],
+    "arch": -0.03,
+    "forkStart": null,
+    "forkLift": 0.33,
+    "spire": true,
+    "tiers": 15,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.362,
+    "pairs": 16,
+    "rise": 0.315,
+    "tuft": 1,
+    "blunt": true,
+    "branchlet": {
+      "layout": "fir",
+      "length": 0.53,
+      "size": 0.031,
+      "width": 0.0010400000000000001,
+      "aspect": 1.02,
+      "forks": 8,
+      "scale": 2.409090909090909
+    }
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#706659",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.2185714285714286,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.26,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 29,
+    "radius": 0.57,
+    "bend": 0.045,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.11,
+    "spread": 0.21,
+    "lift": 0.33,
+    "twist": 0.30015000000000003,
+    "branches": 43,
+    "forks": 8,
+    "density": 1.53,
+    "leafSize": 0.22,
+    "droop": 0.12,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "conifer:non_spruce_needle",
+    "crown:spire",
+    "crown:tiers=15"
+  ],
+  "firstBlocker": "conifer:non_spruce_needle",
+  "clusters": [
+    "conifer_non_spruce_needle",
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

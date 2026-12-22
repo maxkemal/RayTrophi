@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Kobushi Magnolia",
+  "family": "oval/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.281,
+    "form": "obovate",
+    "ribs": 11,
+    "teeth": 0,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      157.45,
+      169.95,
+      128.08,
+      125.42
+    ],
+    "minRgba": [
+      42,
+      71,
+      34,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.49186,
+    "samples": {
+      "topLeft": [
+        54,
+        88,
+        42,
+        0
+      ],
+      "center": [
+        215,
+        207,
+        187,
+        0
+      ],
+      "midRight": [
+        219,
+        211,
+        191,
+        0
+      ],
+      "bottomMid": [
+        255,
+        246,
+        223,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c6e64ec8c476b4698bf35bc6bf264a83538894d9d21dae15b3cfab909d93ffa4",
+  "leafNormalSha256": "1acdf7ff6cbcc5569cf5a745314bd7aaf1274d7dfdc0dedab3125f95eb4806a1",
+  "leafOrmSha256": "dcd00dfc0ba74f447a4dcbef60364e60437896e1a43214eacb7cebf172f2193f"
+}

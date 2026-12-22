@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Brazilian Pepper Tree",
+  "botanicalName": "Schinus terebinthifolia",
+  "slug": "brazilian_pepper_tree",
+  "family": "citrus/furrowed",
+  "shape": "citrus",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.754,
+    "widths": [
+      0.952,
+      1,
+      0.966,
+      0.824,
+      0.482
+    ],
+    "arch": 0.082,
+    "forkStart": null,
+    "forkLift": 0.693,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.277,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.33,
+    "tooth": 0.084,
+    "compound": true
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#765b50",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.41,
+    "barkScale": 0.943,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.184,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7.41,
+    "radius": 0.261,
+    "bend": 0.487,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.142,
+    "spread": 0.62,
+    "lift": 0.429,
+    "twist": 0.756,
+    "branches": 23,
+    "forks": 7,
+    "density": 1.36,
+    "leafSize": 0.178,
+    "droop": 0.288,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:citrus"
+  ],
+  "firstBlocker": "shape:citrus",
+  "clusters": [
+    "leaf_shape:citrus"
+  ],
+  "ready": false
+}

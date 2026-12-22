@@ -3028,6 +3028,7 @@ inline void to_json(json& j, const WorldKeyframe& w) {
         {"fbgc", w.has_background_color}, {"fbgs", w.has_background_strength}, {"fhr", w.has_hdri_rotation},
         {"fse", w.has_sun_elevation}, {"fsa", w.has_sun_azimuth}, {"fsi", w.has_sun_intensity}, {"fss", w.has_sun_size},
         {"fad", w.has_air_density}, {"fdd", w.has_dust_density}, {"fod", w.has_ozone_density},
+        {"fatm", w.has_atmosphere_intensity}, {"atm", w.atmosphere_intensity},
         {"fclim", w.has_climate}, {"fozs", w.has_ozone_absorption_scale},
         {"falt", w.has_altitude}, {"fma", w.has_mie_anisotropy},
         {"fclds", w.has_clouds}, {"ffog", w.has_fog}, {"ffogp", w.has_fog_params},
@@ -3069,6 +3070,8 @@ inline void from_json(const json& j, WorldKeyframe& w) {
     // block replaced them with Kelvin and a keyed-as-group layout.
     w.has_climate = j.value("fclim", false);
     w.has_ozone_absorption_scale = j.value("fozs", false);
+    w.has_atmosphere_intensity = j.value("fatm", false);
+    w.atmosphere_intensity = j.value("atm", 10.0f);
     w.has_altitude = j.value("falt", false); w.has_mie_anisotropy = j.value("fma", false);
     // Legacy fcd/fcc/.../fcll cloud flags are NOT read (CloudState group).
     w.has_clouds = j.value("fclds", false);
@@ -3147,6 +3150,43 @@ inline void from_json(const json& j, TerrainKeyframe& t) {
     if(j.contains("hdat")) j.at("hdat").get_to(t.heightData);
     if(j.contains("hard")) j.at("hard").get_to(t.hardnessData);
     if(j.contains("sdat")) j.at("sdat").get_to(t.splatData);
+}
+
+// WaterKeyframe: only keyed properties are written, so a present name IS the flag.
+template <typename Key, typename Visit>
+inline void visitWaterKeyProperties(Key& k, Visit&& visit) {
+    visit("wave_height", k.has_wave_height, k.wave_height);
+    visit("wave_scale", k.has_wave_scale, k.wave_scale);
+    visit("wind_direction", k.has_wind_direction, k.wind_direction);
+    visit("choppiness", k.has_choppiness, k.choppiness);
+    visit("geo_speed", k.has_geo_speed, k.geo_speed);
+    visit("alignment", k.has_alignment, k.alignment);
+    visit("damping", k.has_damping, k.damping);
+    visit("swell_amplitude", k.has_swell_amplitude, k.swell_amplitude);
+    visit("sharpening", k.has_sharpening, k.sharpening);
+    visit("detail_strength", k.has_detail_strength, k.detail_strength);
+    visit("fft_wind_speed", k.has_fft_wind_speed, k.fft_wind_speed);
+    visit("fft_wind_direction", k.has_fft_wind_direction, k.fft_wind_direction);
+    visit("fft_amplitude", k.has_fft_amplitude, k.fft_amplitude);
+    visit("fft_choppiness", k.has_fft_choppiness, k.fft_choppiness);
+    visit("fft_time_scale", k.has_fft_time_scale, k.fft_time_scale);
+    visit("fft_ocean_size", k.has_fft_ocean_size, k.fft_ocean_size);
+}
+
+inline void to_json(json& j, const WaterKeyframe& w) {
+    j = json{{"id", w.water_surface_id}};
+    visitWaterKeyProperties(w, [&j](const char* name, bool keyed, float value) {
+        if (keyed) j[name] = value;
+    });
+}
+
+inline void from_json(const json& j, WaterKeyframe& w) {
+    w.water_surface_id = j.value("id", -1);
+    visitWaterKeyProperties(w, [&j](const char* name, bool& keyed, float& value) {
+        const auto it = j.find(name);
+        keyed = it != j.end() && it->is_number();
+        if (keyed) value = it->get<float>();
+    });
 }
 
 // TransformKeyframe
@@ -3234,6 +3274,7 @@ inline void to_json(json& j, const Keyframe& k) {
         {"ftr", k.has_transform}, {"fmat", k.has_material},
         {"fli", k.has_light}, {"fcam", k.has_camera},
         {"fwor", k.has_world}, {"fter", k.has_terrain}, {"femi", k.has_emitter},
+        {"fwat", k.has_water},
         {"fagr", k.has_anim_graph}, {"fspl", k.has_spline}
     };
     if(k.has_transform) j["tr"] = k.transform;
@@ -3242,6 +3283,7 @@ inline void to_json(json& j, const Keyframe& k) {
     if(k.has_camera) j["cam"] = k.camera;
     if(k.has_world) j["wor"] = k.world;
     if(k.has_terrain) j["ter"] = k.terrain;
+    if(k.has_water) j["wat"] = k.water;
     if(k.has_emitter) j["emi"] = k.emitter;
     if(k.has_anim_graph) j["agr"] = k.anim_graph;
     if(k.has_spline) j["spl"] = k.spline;
@@ -3257,6 +3299,7 @@ inline void from_json(const json& j, Keyframe& k) {
     k.has_camera = j.value("fcam", j.contains("cam"));
     k.has_world = j.value("fwor", j.contains("wor"));
     k.has_terrain = j.value("fter", j.contains("ter"));
+    k.has_water = j.value("fwat", j.contains("wat"));
     k.has_emitter = j.value("femi", j.contains("emi"));
     k.has_anim_graph = j.value("fagr", j.contains("agr"));
     k.has_spline = j.value("fspl", j.contains("spl"));
@@ -3267,6 +3310,7 @@ inline void from_json(const json& j, Keyframe& k) {
     if(k.has_camera && j.contains("cam")) j.at("cam").get_to(k.camera);
     if(k.has_world && j.contains("wor")) j.at("wor").get_to(k.world);
     if(k.has_terrain && j.contains("ter")) j.at("ter").get_to(k.terrain);
+    if(k.has_water && j.contains("wat")) j.at("wat").get_to(k.water);
     if(k.has_emitter && j.contains("emi")) j.at("emi").get_to(k.emitter);
     if(k.has_anim_graph && j.contains("agr")) j.at("agr").get_to(k.anim_graph);
     if(k.has_spline && j.contains("spl")) j.at("spl").get_to(k.spline);

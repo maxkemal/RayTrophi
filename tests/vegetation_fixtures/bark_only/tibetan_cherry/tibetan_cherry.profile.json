@@ -1,0 +1,113 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tibetan Cherry",
+  "botanicalName": "Prunus serrula",
+  "slug": "tibetan_cherry",
+  "family": "lance/satin",
+  "shape": "lance",
+  "barkType": "satin",
+  "margin": "serrate",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "satin",
+  "inGrowJs": false,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.16,
+      "upper": 1.16,
+      "fork": 0.7,
+      "tip": 0.035
+    },
+    "blade": {
+      "petiole": 0.108,
+      "bend": 0.069
+    },
+    "defaults": {
+      "bark": "#943d2a",
+      "grooveScale": 1.24,
+      "grooveDepth": 0.78,
+      "lichen": 0.015,
+      "scars": 0.12,
+      "toothDepth": 0.045,
+      "roughness": 0.36,
+      "veins": 0.82,
+      "leafTwist": 0.12,
+      "spots": 0.08
+    }
+  },
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.74,
+    "widths": [
+      0.86,
+      1,
+      0.96,
+      0.76,
+      0.4
+    ],
+    "arch": 0.15,
+    "forkStart": null,
+    "forkLift": 1.22,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.185,
+    "form": "lance",
+    "ribs": 16,
+    "teeth": 29,
+    "bend": 0.069,
+    "petiole": 0.108,
+    "blade": "Tibetan Cherry"
+  },
+  "bark": {
+    "barkType": "satin",
+    "bark": "#943d2a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.49,
+    "barkScale": 0.72,
+    "grooveScale": 1.24,
+    "grooveDepth": 0.78,
+    "scars": 0.12,
+    "lichen": 0.015,
+    "weathering": 0.19,
+    "roughness": 0.36
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 8,
+    "radius": 0.262,
+    "bend": 0.424,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.21,
+    "spread": 0.619,
+    "lift": 0.7,
+    "twist": 0.67,
+    "branches": 14,
+    "forks": 8,
+    "density": 1.38,
+    "leafSize": 0.225,
+    "droop": 0.33,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:satin"
+  ],
+  "firstBlocker": "bark:satin",
+  "clusters": [
+    "bark_type:satin"
+  ],
+  "ready": false
+}

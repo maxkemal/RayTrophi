@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Brazilian Rosewood",
+  "family": "compound/reticulate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.307,
+    "pairs": 6,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.37,
+    "stagger": 0.314
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      100.04,
+      125.33,
+      56.77,
+      82.66
+    ],
+    "minRgba": [
+      47,
+      68,
+      30,
+      0
+    ],
+    "maxRgba": [
+      213,
+      245,
+      114,
+      255
+    ],
+    "alphaCoverageGe050": 0.32416,
+    "samples": {
+      "topLeft": [
+        62,
+        87,
+        38,
+        0
+      ],
+      "center": [
+        88,
+        112,
+        51,
+        0
+      ],
+      "midRight": [
+        86,
+        110,
+        50,
+        0
+      ],
+      "bottomMid": [
+        150,
+        176,
+        82,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "6c6ac890c73a2ac2e8575acb8b3a460ccd628d4c8b75f59e9775e26fe212a9db",
+  "leafNormalSha256": "9b88a66b127c9b9a8786382f7378359867e4ecc4f75f347bed632dd5e0762871",
+  "leafOrmSha256": "0f012459050741e6ac5f02a4089b86c5b5ae7da633ae7c35aa8a181d0569acee"
+}

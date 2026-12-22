@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Camel Thorn",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "barkType": "furrowed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      63.87,
+      54.29,
+      45.18,
+      255
+    ],
+    "minRgba": [
+      3,
+      2,
+      1,
+      255
+    ],
+    "maxRgba": [
+      161,
+      141,
+      119,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        71,
+        62,
+        53,
+        255
+      ],
+      "center": [
+        84,
+        72,
+        60,
+        255
+      ],
+      "midRight": [
+        42,
+        34,
+        27,
+        255
+      ],
+      "bottomMid": [
+        75,
+        65,
+        56,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.36,
+      128.05,
+      212.63,
+      255
+    ],
+    "minRgba": [
+      2,
+      2,
+      138,
+      255
+    ],
+    "maxRgba": [
+      254,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        240,
+        138,
+        186,
+        255
+      ],
+      "center": [
+        76,
+        71,
+        229,
+        255
+      ],
+      "midRight": [
+        7,
+        154,
+        158,
+        255
+      ],
+      "bottomMid": [
+        158,
+        73,
+        238,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      210.31,
+      227.12,
+      0,
+      112.79
+    ],
+    "minRgba": [
+      50,
+      165,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      252
+    ],
+    "alphaCoverageGe050": 0.3825,
+    "samples": {
+      "topLeft": [
+        241,
+        230,
+        0,
+        123
+      ],
+      "center": [
+        254,
+        237,
+        0,
+        160
+      ],
+      "midRight": [
+        180,
+        229,
+        0,
+        74
+      ],
+      "bottomMid": [
+        247,
+        227,
+        0,
+        165
+      ]
+    }
+  },
+  "barkAlbedoSha256": "f30e5f00abc9235c82ee432e8e96e27dd2f11d157bb6bdc1865255deec826b29",
+  "barkNormalSha256": "b8a80d40f7b2665cf16a9242258854c58d0bea7137b81364199610ab4d13a1b2",
+  "barkOrmSha256": "30b88e78ea5b4b191bcbfc26f94790e9d2d05a6aa9ed952681c7943025eb0043"
+}

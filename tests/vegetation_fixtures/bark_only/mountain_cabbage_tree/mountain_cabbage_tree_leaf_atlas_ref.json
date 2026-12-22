@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mountain Cabbage Tree",
+  "family": "lance/cork",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.121,
+    "form": "strap",
+    "ribs": 7,
+    "teeth": 0,
+    "bend": 0.067
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      88.02,
+      118.86,
+      76.46,
+      148.9
+    ],
+    "minRgba": [
+      47,
+      74,
+      55,
+      0
+    ],
+    "maxRgba": [
+      183,
+      218,
+      117,
+      255
+    ],
+    "alphaCoverageGe050": 0.58392,
+    "samples": {
+      "topLeft": [
+        62,
+        93,
+        67,
+        0
+      ],
+      "center": [
+        88,
+        119,
+        76,
+        0
+      ],
+      "midRight": [
+        115,
+        148,
+        90,
+        0
+      ],
+      "bottomMid": [
+        127,
+        158,
+        90,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2d5d90c266acf79de80f2ad781d1d9188f4abbe064e5d949ba06746c3e380f09",
+  "leafNormalSha256": "24f9d86c58d17d7894165e2c1f77318734e48cf9964072fbf9e04b17e04166c5",
+  "leafOrmSha256": "c02076684a506b3f0b7cffb371765b31de1cf6d8d877537cbaba1c28146c0973"
+}

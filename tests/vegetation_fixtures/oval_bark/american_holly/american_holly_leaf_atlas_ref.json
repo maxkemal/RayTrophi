@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "American Holly",
+  "family": "oval/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "spiny",
+  "foliageProfile": {
+    "width": 0.274,
+    "form": "ellipse",
+    "ribs": 6,
+    "teeth": 5,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      66.32,
+      100.8,
+      53.97,
+      147.93
+    ],
+    "minRgba": [
+      22,
+      53,
+      30,
+      0
+    ],
+    "maxRgba": [
+      164,
+      201,
+      104,
+      255
+    ],
+    "alphaCoverageGe050": 0.58011,
+    "samples": {
+      "topLeft": [
+        31,
+        67,
+        37,
+        0
+      ],
+      "center": [
+        56,
+        90,
+        48,
+        0
+      ],
+      "midRight": [
+        83,
+        120,
+        64,
+        0
+      ],
+      "bottomMid": [
+        115,
+        147,
+        77,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ac00e6cb15eb6eff3f052ef8d6dc1209328d3a8c67cfcde01fe2f377de87c997",
+  "leafNormalSha256": "8e0907da3657dbf833e5e6b004bee5795c1a7861284f8a3eb55daca48d8d1ad0",
+  "leafOrmSha256": "a3c2b99e641de317647a3629f5a1a07b34c26f1b552e64a6029c6f2917d015f5"
+}

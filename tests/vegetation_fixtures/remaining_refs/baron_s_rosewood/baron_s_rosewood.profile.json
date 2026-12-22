@@ -1,0 +1,97 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Baron’s Rosewood",
+  "botanicalName": "Dalbergia baronii",
+  "slug": "baron_s_rosewood",
+  "family": "compound/furrowed",
+  "shape": "compound",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [
+    {
+      "index": 5,
+      "char": "’",
+      "codePoint": "U+2019"
+    }
+  ],
+  "crownForm": {
+    "stem": 0.864,
+    "widths": [
+      0.842,
+      1,
+      0.951,
+      0.756,
+      0.343
+    ],
+    "arch": 0.035,
+    "forkStart": null,
+    "forkLift": 0.905,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.211,
+    "pairs": 9,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.38,
+    "stagger": 0.29,
+    "rise": 0.066,
+    "terminalWidth": 0.163
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#ac967e",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.257,
+    "barkScale": 1.439,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.236,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 17.26,
+    "radius": 0.337,
+    "bend": 0.279,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.482,
+    "spread": 0.37,
+    "lift": 0.618,
+    "twist": 0.633,
+    "branches": 18,
+    "forks": 6,
+    "density": 0.967,
+    "leafSize": 0.209,
+    "droop": 0.299,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "name:non_ascii(U+2019)"
+  ],
+  "firstBlocker": "name:non_ascii(U+2019)",
+  "clusters": [
+    "name:utf8_escape_non_ascii"
+  ],
+  "ready": false
+}

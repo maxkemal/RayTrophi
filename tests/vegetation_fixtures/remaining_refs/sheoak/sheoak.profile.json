@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sheoak",
+  "botanicalName": "Allocasuarina fraseriana",
+  "slug": "sheoak",
+  "family": "needle/fibrous",
+  "shape": "needle",
+  "barkType": "fibrous",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.792,
+    "widths": [
+      0.71,
+      0.978,
+      0.967,
+      0.738,
+      0.31
+    ],
+    "arch": 0.14,
+    "forkStart": null,
+    "forkLift": 1.09,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.285,
+    "pairs": 15,
+    "rise": 0.72,
+    "tuft": 3,
+    "jointed": true
+  },
+  "bark": {
+    "barkType": "fibrous",
+    "bark": "#795441",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.73,
+    "barkScale": 0.83,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.16,
+    "lichen": 0.176,
+    "weathering": 0.49,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 11.84,
+    "radius": 0.348,
+    "bend": 0.49,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.274,
+    "spread": 0.415,
+    "lift": 0.688,
+    "twist": 0.646,
+    "branches": 18,
+    "forks": 8,
+    "density": 1.479,
+    "leafSize": 0.319,
+    "droop": 0.697,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:fibrous",
+    "conifer:non_spruce_needle"
+  ],
+  "firstBlocker": "bark:fibrous",
+  "clusters": [
+    "bark_type:fibrous",
+    "conifer_non_spruce_needle"
+  ],
+  "ready": false
+}

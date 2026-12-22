@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Vine Maple",
+  "botanicalName": "Acer circinatum",
+  "slug": "vine_maple",
+  "family": "maple/smooth",
+  "shape": "maple",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.66,
+    "widths": [
+      1.089737142857143,
+      1.0675714285714286,
+      0.91,
+      0.6713485714285714,
+      0.34594285714285716
+    ],
+    "arch": 0.098,
+    "forkStart": null,
+    "forkLift": 1.32,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.546,
+    "lobes": 9,
+    "depth": 0.26,
+    "tooth": 0.036,
+    "palm": "rounded",
+    "petiole": 0.18
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#69715a",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 0.7661904761904762,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.48,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7,
+    "radius": 0.19,
+    "bend": 0.75,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.13,
+    "spread": 0.64,
+    "lift": 0.77,
+    "twist": 0.7725000000000001,
+    "branches": 14,
+    "forks": 7,
+    "density": 1.22,
+    "leafSize": 0.18,
+    "droop": 0.26,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:maple",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "shape:maple",
+  "clusters": [
+    "leaf_shape:maple",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

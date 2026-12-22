@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "African Tulip Tree",
+  "botanicalName": "Spathodea campanulata",
+  "slug": "african_tulip_tree",
+  "family": "compound/fine",
+  "shape": "compound",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "flower",
+  "arrangement": "opposite",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.72,
+    "widths": [
+      0.8075273684210527,
+      0.9321752631578948,
+      1,
+      0.8097742105263157,
+      0.4280684210526316
+    ],
+    "arch": 0.15,
+    "forkStart": null,
+    "forkLift": 1.28,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.395,
+    "pairs": 6,
+    "pinnae": 0,
+    "terminal": true
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#756859",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.61,
+    "barkScale": 1.1471428571428572,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.26,
+    "lichen": 0.26,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 19,
+    "radius": 0.51,
+    "bend": 0.41,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.27,
+    "spread": 0.47,
+    "lift": 0.83,
+    "twist": 0.5447,
+    "branches": 18,
+    "forks": 9,
+    "density": 1.24,
+    "leafSize": 0.35,
+    "droop": 0.35,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:fine",
+    "organ:flower",
+    "arrangement:opposite"
+  ],
+  "firstBlocker": "bark:fine",
+  "clusters": [
+    "bark_type:fine",
+    "organ:flower",
+    "arrangement:opposite"
+  ],
+  "ready": false
+}

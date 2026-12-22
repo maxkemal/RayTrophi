@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ghost Gum",
+  "family": "lance/spotted",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.107,
+    "form": "lance",
+    "ribs": 19,
+    "teeth": 0,
+    "bend": 0.19,
+    "adultLength": 0.12,
+    "blade": "Ghost Gum",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.23
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      96.86,
+      115.68,
+      86.2,
+      102.6
+    ],
+    "minRgba": [
+      46,
+      57,
+      41,
+      0
+    ],
+    "maxRgba": [
+      164,
+      190,
+      146,
+      255
+    ],
+    "alphaCoverageGe050": 0.40235,
+    "samples": {
+      "topLeft": [
+        78,
+        96,
+        69,
+        0
+      ],
+      "center": [
+        90,
+        108,
+        83,
+        0
+      ],
+      "midRight": [
+        122,
+        144,
+        111,
+        0
+      ],
+      "bottomMid": [
+        120,
+        141,
+        107,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "01fc5627ee53ad34b18c0e3c37f96b715a03d7ad48932a647f9cc89b56334662",
+  "leafNormalSha256": "b1d52d364e245716cd372c3da1fb52e3b0fb86691062d898f5d9892a02a9e799",
+  "leafOrmSha256": "60616bf25777363f6da8074cfbc7f67c8b9722271c163037ab47e135208f9b57"
+}

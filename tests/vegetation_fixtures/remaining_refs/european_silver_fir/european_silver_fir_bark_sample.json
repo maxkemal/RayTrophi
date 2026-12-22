@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "European Silver Fir",
+  "family": "needle/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      102.78,
+      98.78,
+      86.92,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      3,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      252,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        113,
+        106,
+        92,
+        255
+      ],
+      "center": [
+        132,
+        129,
+        117,
+        255
+      ],
+      "midRight": [
+        110,
+        107,
+        96,
+        255
+      ],
+      "bottomMid": [
+        114,
+        113,
+        104,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.24,
+      128.03,
+      227.78,
+      255
+    ],
+    "minRgba": [
+      3,
+      4,
+      145,
+      255
+    ],
+    "maxRgba": [
+      252,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        203,
+        111,
+        229,
+        255
+      ],
+      "center": [
+        92,
+        90,
+        244,
+        255
+      ],
+      "midRight": [
+        138,
+        100,
+        251,
+        255
+      ],
+      "bottomMid": [
+        85,
+        101,
+        244,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      213.8,
+      221.79,
+      0,
+      105.37
+    ],
+    "minRgba": [
+      55,
+      151,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.30188,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        247,
+        225,
+        0,
+        125
+      ]
+    }
+  },
+  "barkAlbedoSha256": "9a7b0d8c9a810ec36c03c7b450d53cfd861996eb5c7b46fe295da0c49a105cee",
+  "barkNormalSha256": "d81feb7ddd5d63cf3ac8d322b50d667400317171fa3c88645eaa6a0e72af7a07",
+  "barkOrmSha256": "415a116b08e8c5919b02ba7a6c844abe0499079f7ababdaa74c7ea6e5a25d2e8"
+}

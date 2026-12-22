@@ -2,6 +2,7 @@
 #include "../Viewport/RayFusionScatterRevision.h"
 #include "../Viewport/ScatterProxyUV.h"
 #include "../Viewport/PlantCardMesh.h"
+#include "../Viewport/PlantVertexTint.h"
 #include "../Viewport/RayFusionShadowGroups.h"
 #if defined(RT_PLAYER) && (defined(_WIN32) || defined(__ANDROID__))
 #include "Viewport/PlayerSwapchainPresenter.h"
@@ -16,6 +17,7 @@
 #include "Viewport/ScatterLod.h"
 #include "Core/ResidencyManager.h"
 #include "FoliageWindSystem.h"
+#include "Vegetation/PlantWind.h"
 #include "Atmosphere/AtmosphereClimate.h"
 #include "Viewport/LowPowerGpuPolicy.h"
 #include "Viewport/RayFusionViewportPasses.h"
@@ -70,6 +72,7 @@
 #include <unordered_set>
 #include "Api/RtApiViewport.h"
 #include "Viewport/ShadowCasterDirty.h"
+#include "RasterUploadBatch.h"
 
 extern RenderSettings render_settings;
 extern bool g_vulkan_device_lost;
@@ -2002,7 +2005,7 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
               m_device &&
               m_device->getCapabilities().supportsDescriptorIndexing;
 
-          VkDescriptorSetLayoutBinding mpDslBindings[32]{};
+          VkDescriptorSetLayoutBinding mpDslBindings[33]{};
           mpDslBindings[0].binding = 0;
           mpDslBindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
           mpDslBindings[0].descriptorCount = 1;
@@ -2133,10 +2136,16 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
               mpDslBindings[binding].descriptorCount = 1;
               mpDslBindings[binding].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
           }
+          // 32: W4a-3 wet sand -- the water shore field (WaterVulkanRenderer),
+          // read by the FRAGMENT stage (water/water_shore_field.glsl).
+          mpDslBindings[32].binding = 32;
+          mpDslBindings[32].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+          mpDslBindings[32].descriptorCount = 1;
+          mpDslBindings[32].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
           // Check that the selected page layout fits
           // the device limits (0 = it does not).
           const uint32_t mpFit = rayFusionMaterialTextureCapacity(
-              mpDevProps.limits, mpDslBindings, 32,
+              mpDevProps.limits, mpDslBindings, 33,
               mpDslBindings[1].descriptorCount);
           const uint32_t mpTextureArrayLen =
               (mpFit >= mpDslBindings[1].descriptorCount)
@@ -2147,19 +2156,21 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
 
           VkDescriptorSetLayoutCreateInfo mpDslci{};
           mpDslci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-          mpDslci.bindingCount = 32;
+          mpDslci.bindingCount = 33;
           mpDslci.pBindings = mpDslBindings;
 
           // Binding 1 (pages) is always fully written: dummy page for unused
           // slots, so it needs no flag.
-          VkDescriptorBindingFlags mpBindingFlags[32] = {};
+          VkDescriptorBindingFlags mpBindingFlags[33] = {};
           mpBindingFlags[25] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
           mpBindingFlags[26] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
           mpBindingFlags[27] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
+          // 32: W4a-3 shore field, written once the water renderer has one.
+          mpBindingFlags[32] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
           VkDescriptorSetLayoutBindingFlagsCreateInfo mpBindingFlagsCI{};
           mpBindingFlagsCI.sType =
               VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
-          mpBindingFlagsCI.bindingCount = 32;
+          mpBindingFlagsCI.bindingCount = 33;
           mpBindingFlagsCI.pBindingFlags = mpBindingFlags;
           if (hasDescIdx) {
             mpDslci.pNext = &mpBindingFlagsCI;
@@ -2200,7 +2211,7 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
             mpPoolSizes[0].descriptorCount = 16;
             // +2 for the 2 env map slots at binding 2
             mpPoolSizes[1] =
-                Backend::MaterialTextureBinding::pagesPoolSize(*m_device, 14u);
+                Backend::MaterialTextureBinding::pagesPoolSize(*m_device, 15u);
             mpPoolSizes[2].type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
             mpPoolSizes[2].descriptorCount = 1;
             mpPoolSizes[3] = {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1};
@@ -3852,6 +3863,10 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
 
 bool VulkanViewportBackend::needsViewportRender() const {
     return VulkanBackendAdapter::needsViewportRender() ||
+           (m_viewportMode != ViewportMode::Rendered && m_rasterGpuCullActive &&
+            !m_foliageWindGroupIds.empty() &&
+            FoliageWindSystem::isRasterGpuWindEnabled() &&
+            FoliageWindSystem::currentWindTime() != m_rasterPrevWindTime) ||
            CloudSceneBuild::ready(m_device.get());
 }
 
@@ -4315,7 +4330,10 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   const bool waterWantsMoreFrames = Water::WaterVulkanRenderer::global().wantsFrame();
   const bool taaWantsMoreFrames =
       rasterTaaPending() || !vfxFrame.empty() || waterWantsMoreFrames;
+  // A new wind pose needs a draw, not a camera cut or a TAA history reset.
   if (!m_interactiveViewport.dirty && !taaWantsMoreFrames &&
+      (m_foliageWindGroupIds.empty() || !FoliageWindSystem::isRasterGpuWindEnabled() ||
+       FoliageWindSystem::currentWindTime() == m_rasterPrevWindTime) &&
       !rayFusionProbeUpdatesPending() && camHash == m_lastCameraHash &&
       m_interactiveViewport.width == width &&
       m_interactiveViewport.height == height && m_hasRasterPresentedFrame) {
@@ -5893,8 +5911,11 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     // sunset reddens the sea and the terrain together.
     auto resolveWaterSky = [&]() {
       Water::WaterSkyLighting sky;
+      uint32_t gpuLightIndex = 0; // position among visible lights, as setLights uploads them
       for (const auto& l : m_cachedLights) {
-        if (l && l->visible && l->type() == LightType::Directional && l->intensity > 0.0f) {
+        if (!l || !l->visible) continue;
+        const uint32_t lightIndex = gpuLightIndex++;
+        if (l->type() == LightType::Directional && l->intensity > 0.0f) {
           Vec3 d = -l->direction;
           const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
           if (len > 1e-4f) {
@@ -5903,9 +5924,20 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
             sky.sunRadiance = Vec3((std::max)(l->color.x, 0.0f) * i,
                                    (std::max)(l->color.y, 0.0f) * i,
                                    (std::max)(l->color.z, 0.0f) * i);
+            waterSunCascades(lightIndex, sky);
             break;
           }
         }
+      }
+      // Cloud shadow map of this frame, under the material shader's conditions.
+      if (cloudRasterWritten() && m_cloudRtRendering && m_cloudShadowBound &&
+          m_cloudBoundPreviewSet == m_interactiveViewport.materialPreviewDescSet &&
+          m_device->m_cloudShadowMap.view) {
+        sky.cloudShadowMap = m_device->m_cloudShadowMap.view;
+        sky.cloudShadowSampler = m_device->m_cloudShadowMap.sampler;
+        sky.cloudShadowCenter[0] = m_cloudRasterPrev.shadowCenter[0];
+        sky.cloudShadowCenter[1] = m_cloudRasterPrev.shadowCenter[1];
+        sky.cloudShadowExtent = kCloudShadowExtentM;
       }
       float worldColor[4], worldParams[4], worldSun[4], atmA[4], atmB[4];
       packPreviewWorldUniforms(worldColor, worldParams, worldSun, atmA, atmB);
@@ -5937,30 +5969,39 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
       return sky;
     };
 
-    bool waterSurfaceBeforeUpscale = false;
-    if (useRasterFsr &&
-        !Water::WaterWorld::global().bodies().empty() &&
+    // One draw for every path (W2b): with the frame's jittered matrix, before
+    // TAA / FSR, so water edges are anti-aliased and its motion is known.
+    m_waterTemporalWritten = false;
+    if (!Water::WaterWorld::global().bodies().empty() &&
         Water::WaterVulkanRenderer::global().isReady()) {
-      waterSurfaceBeforeUpscale = true;
       const Water::WaterSkyLighting waterSky = resolveWaterSky();
-      float waterViewProj[16];
+      float waterViewProj[16], motionViewProj[16], prevViewProj[16];
       for (int c = 0; c < 4; ++c) {
         for (int r = 0; r < 4; ++r) {
           waterViewProj[c * 4 + r] = viewProj.m[r][c];
+          motionViewProj[c * 4 + r] = viewProjUnjittered.m[r][c];
+          prevViewProj[c * 4 + r] = m_taaPrevViewProj.m[r][c];
         }
       }
-      Water::WaterVulkanRenderer::global().recordSurfaceDrawPass(
+      Water::WaterTemporalTargets temporal;
+      temporal.motionView = m_interactiveViewport.objectPreviousClipImage.view;
+      temporal.reactiveView = m_interactiveViewport.waterReactiveImage.view;
+      // The condition under which TAA and FSR trust the scene's motion vectors.
+      temporal.motionHoldsScene = m_rasterPreviousClipStored && hdrNeedObjectMotion &&
+          m_rasterUseGlobalInstBuffer &&
+          (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion());
+      temporal.viewProjUnjittered = motionViewProj;
+      temporal.prevViewProjUnjittered =
+          (m_taaHasPrevViewProj && m_taaPrevDValid) ? prevViewProj : nullptr;
+      m_waterTemporalWritten = Water::WaterVulkanRenderer::global().recordSurfaceDrawPass(
           cmd, m_interactiveViewport.hdrColorImage.image,
           m_interactiveViewport.hdrColorImage.view,
           m_interactiveViewport.depthImage.image,
           m_interactiveViewport.depthImage.view,
           (uint32_t)sceneWidth, (uint32_t)sceneHeight,
-          m_camera.origin, waterViewProj, waterSky, 0.01f, 1000000.0f);
+          m_camera.origin, waterViewProj, waterSky, temporal, 0.01f, 1000000.0f);
     }
-    // FSR renders water at render resolution BEFORE the upscale; the non-FSR
-    // path draws it after AerialFroxel (WaterSurface). Two stages, so each
-    // path reports its own cost instead of one mark jumping backwards.
-    markRasterStage(cmd, RasterStage::WaterSurfaceFsr, waterSurfaceBeforeUpscale);
+    markRasterStage(cmd, RasterStage::WaterSurface, m_waterTemporalWritten);
 
     // Build conservative Hi-Z max-depth pyramid for NEXT frame's GPU occlusion culling.
     const uint32_t megaMeshlets =
@@ -5989,6 +6030,15 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     } else if (m_rasterHiZ) {
       // Policy change only. The depth view is still alive and may be in flight.
       m_rasterHiZHasPrev = false;
+    }
+
+    // The Hi-Z pyramid above must not see the water (it would cull what is
+    // submerged); everything below must: TAA, FSR, fog, clouds and DoF.
+    if (m_waterTemporalWritten) {
+      Water::WaterVulkanRenderer::global().recordDepthMerge(
+          cmd, m_interactiveViewport.depthImage.view,
+          (uint32_t)sceneWidth, (uint32_t)sceneHeight, m_camera.origin, 0.01f,
+          useRasterFsr ? "fsr" : (m_taaEnabled ? "taa" : "none"));
     }
 
     // Update two-tier spatial residency manager with current camera pose.
@@ -6042,34 +6092,16 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     if (particlesCompacted) {
       makeParticleBillboardCompactionVisible(cmd);
     }
-    bool waterSurfaceAfterTaa = false;
     bool waterUnderwaterRan = false;
     if (!Water::WaterWorld::global().bodies().empty() &&
         Water::WaterVulkanRenderer::global().isReady()) {
-      if (!useRasterFsr) {
-        waterSurfaceAfterTaa = true;
-        const Water::WaterSkyLighting waterSky = resolveWaterSky();
-        float waterViewProj[16];
-        for (int c = 0; c < 4; ++c) {
-          for (int r = 0; r < 4; ++r) {
-            waterViewProj[c * 4 + r] = viewProjUnjittered.m[r][c];
-          }
-        }
-        Water::WaterVulkanRenderer::global().recordSurfaceDrawPass(
-            cmd, m_interactiveViewport.hdrColorImage.image,
-            m_interactiveViewport.hdrColorImage.view,
-            m_interactiveViewport.depthImage.image,
-            m_interactiveViewport.depthImage.view,
-            (uint32_t)sceneWidth, (uint32_t)sceneHeight,
-            m_camera.origin, waterViewProj, waterSky, 0.01f, 1000000.0f);
-      }
-      markRasterStage(cmd, RasterStage::WaterSurface, waterSurfaceAfterTaa);
+      // After the upscale the HDR and depth images hold the display extent.
       waterUnderwaterRan = Water::WaterVulkanRenderer::global().recordUnderwaterPass(
           cmd, m_interactiveViewport.hdrColorImage.image,
           m_interactiveViewport.hdrColorImage.view,
           m_interactiveViewport.depthImage.image,
           m_interactiveViewport.depthImage.view,
-          (uint32_t)sceneWidth, (uint32_t)sceneHeight,
+          (uint32_t)width, (uint32_t)height,
           m_camera.origin, 0.01f, 1000000.0f);
     }
     markRasterStage(cmd, RasterStage::WaterUnderwater, waterUnderwaterRan);
@@ -9178,7 +9210,7 @@ void VulkanViewportBackend::buildRasterGeometry(
       // Keep CPU material IDs in sync with the GPU buffer so feature-spec
       // coverage and transmission gating inspect the proxy's real materials
       // instead of conservatively enabling kAllMatBits / transmission replay.
-      PlantCard::restoreMaterialIds(matIds);
+      proxyMesh.packedPlantIds = PlantCard::restoreMaterialIds(matIds);
       proxyMesh.cpuMatIds = std::move(matIds);
       proxyMesh.materialUsage.invalidate();
     }
@@ -9193,12 +9225,14 @@ void VulkanViewportBackend::buildRasterGeometry(
   };
 
   struct RasterTriGroup {
+    PlantWind::Profile wind;
     std::string meshKey;
     std::string nodeName;
     std::vector<float> positions;
     std::vector<float> normals;
     std::vector<float> uvs;
     std::vector<uint32_t> matIds;
+    std::vector<uint32_t> plantTintIds;
     // * Non-empty only for WELDED (indexed) groups. A flat TriangleMesh
     // already owns welded vertices plus an index buffer; expanding it to one
     // vertex per triangle corner cost 6x the memory for identical pixels.
@@ -9362,6 +9396,7 @@ void VulkanViewportBackend::buildRasterGeometry(
         // TriangleMesh objects with the same nodeName don't collide and
         // overwrite each other in m_rasterMeshes.
         g.meshKey = "[Raster-Solo]-" + groupKey;
+        g.wind = PlantWind::lookup(mesh);
         g.nodeName = nodeName;
         g.transform = mesh->transform ? mesh->transform->getFinal()
                                       : Matrix4x4::identity();
@@ -9427,6 +9462,7 @@ void VulkanViewportBackend::buildRasterGeometry(
           grp.uvs.push_back(uv.y);
           grp.matIds.push_back(M ? static_cast<uint32_t>(M[v]) : 0u);
         }
+        PlantVertexTint::stage(mesh, *geom, baseVertex, grp.matIds, grp.plantTintIds);
         // baseVertex offset: one group can accumulate several meshes.
         for (const uint32_t vi : idx)
           grp.indices.push_back(baseVertex + vi);
@@ -9477,6 +9513,7 @@ void VulkanViewportBackend::buildRasterGeometry(
   }
 
 #include "../Viewport/ScatterLibraryRaster.inl"
+  VulkanRT::RasterUploadBatch rasterUploads(*m_device);
   for (auto &grp : groups) {
     if (grp.positions.empty())
       continue;
@@ -9558,27 +9595,26 @@ void VulkanViewportBackend::buildRasterGeometry(
       ici.category = VulkanRT::VramCategory::Geometry;
       rmb.indexBuffer = m_device->createBuffer(ici);
       if (rmb.indexBuffer.buffer) {
-        m_device->uploadBuffer(rmb.indexBuffer, grp.indices.data(), ici.size,
-                               0);
+        rasterUploads.upload(rmb.indexBuffer, grp.indices.data(), ici.size);
         rmb.indexCount = static_cast<uint32_t>(grp.indices.size());
       }
     }
 
     if (rmb.vertexBuffer.buffer) {
-      m_device->uploadBuffer(rmb.vertexBuffer, grp.positions.data(),
-                             grp.positions.size() * sizeof(float), 0);
+      rasterUploads.upload(rmb.vertexBuffer, grp.positions.data(),
+                           grp.positions.size() * sizeof(float));
     }
     if (rmb.normalBuffer.buffer) {
-      m_device->uploadBuffer(rmb.normalBuffer, grp.normals.data(),
-                             grp.normals.size() * sizeof(float), 0);
+      rasterUploads.upload(rmb.normalBuffer, grp.normals.data(),
+                           grp.normals.size() * sizeof(float));
     }
     if (rmb.uvBuffer.buffer && !grp.uvs.empty()) {
-      m_device->uploadBuffer(rmb.uvBuffer, grp.uvs.data(),
-                             grp.uvs.size() * sizeof(float), 0);
+      rasterUploads.upload(rmb.uvBuffer, grp.uvs.data(), grp.uvs.size() * sizeof(float));
     }
     if (rmb.matIdBuffer.buffer && !grp.matIds.empty()) {
-      m_device->uploadBuffer(rmb.matIdBuffer, grp.matIds.data(),
-                             grp.matIds.size() * sizeof(uint32_t), 0);
+      rmb.packedPlantIds = grp.plantTintIds.size() == grp.matIds.size();
+      const auto& gpuIds = rmb.packedPlantIds ? grp.plantTintIds : grp.matIds;
+      rasterUploads.upload(rmb.matIdBuffer, gpuIds.data(), gpuIds.size() * sizeof(uint32_t));
     }
 
     bool hasSkinning = !grp.boneIndices.empty();
@@ -9659,12 +9695,19 @@ void VulkanViewportBackend::buildRasterGeometry(
     if (static_cast<size_t>(&grp - groups.data()) >= worldGroupCount) continue;
 
     RasterInstance ri;
+    if (grp.wind && grp.wind->wind_settings.enabled) {
+      m_rasterMeshes.at(grp.meshKey).scatterGroupId = grp.wind->id;
+      ri.shadowWind = true;
+      bakeFoliageWindSource(*grp.wind, 0, {{grp.meshKey, Matrix4x4::identity(),
+                                           grp.indices.data(), grp.indices.size()}});
+    }
     ri.meshKey = grp.meshKey;
     ri.nodeName = grp.nodeName;
     ri.transform = grp.transform;
     ri.mask = grp.visible ? RayVisibility::maskForNode(ri.nodeName) : 0;
     m_rasterInstances.push_back(ri);
   }
+  rasterUploads.flush();
 
   const auto &instanceGroups = InstanceManager::getInstance().getGroups();
 

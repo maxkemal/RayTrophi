@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ghaf Tree",
+  "family": "compound/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.44,
+    "pairs": 3,
+    "pinnae": 11,
+    "terminal": false,
+    "divided": true
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      106.71,
+      123.98,
+      70.39,
+      72.61
+    ],
+    "minRgba": [
+      57,
+      72,
+      38,
+      0
+    ],
+    "maxRgba": [
+      195,
+      215,
+      129,
+      255
+    ],
+    "alphaCoverageGe050": 0.28474,
+    "samples": {
+      "topLeft": [
+        73,
+        90,
+        48,
+        0
+      ],
+      "center": [
+        94,
+        111,
+        62,
+        0
+      ],
+      "midRight": [
+        101,
+        118,
+        67,
+        0
+      ],
+      "bottomMid": [
+        147,
+        165,
+        98,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "a50f1e4bbe117f1dae973faac9e10c19a543a2984e63bd82ff806d3ed5e956fb",
+  "leafNormalSha256": "a0f66e8a3ad2e26e1bcb6271c9b569059146e8d6e39a3ffa81aa1f4d1e0992da",
+  "leafOrmSha256": "c64f41a866fbfbf8cf29e07f4b06588211d512b1cc5d453495e7a46810dc0ef8"
+}

@@ -1,0 +1,70 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Satranala Palm",
+  "botanicalName": "Satranala decussilvae",
+  "slug": "satranala_palm",
+  "family": "pleated/ringed",
+  "shape": "pleated",
+  "barkType": "ringed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.731,
+    "fingers": 55,
+    "split": 0.637
+  },
+  "bark": {
+    "barkType": "ringed",
+    "bark": "#908370",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.47,
+    "barkScale": 1.22,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0,
+    "lichen": 0.197,
+    "weathering": 0.42,
+    "roughness": 0.74
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7.71,
+    "radius": 0.145,
+    "bend": 0.219,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.533,
+    "spread": 0.535,
+    "lift": 0.647,
+    "twist": 0.214,
+    "branches": 16,
+    "forks": 5,
+    "density": 1.58,
+    "leafSize": 0.308,
+    "droop": 0.284,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:pleated",
+    "bark:ringed"
+  ],
+  "firstBlocker": "shape:pleated",
+  "clusters": [
+    "leaf_shape:pleated",
+    "bark_type:ringed"
+  ],
+  "ready": false
+}

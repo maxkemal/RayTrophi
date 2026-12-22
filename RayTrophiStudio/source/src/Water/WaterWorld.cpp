@@ -1,4 +1,5 @@
 #include "Water/WaterWorld.h"
+#include "Water/WaterRiverCurve.h"
 
 #include "Water/WaterSpectrum.h"
 
@@ -719,6 +720,12 @@ void WaterWorld::recomputeRiverBounds(WaterBody& body) {
         bmax.y = (std::max)(bmax.y, pt.position.y + 1.0f);
         bmax.z = (std::max)(bmax.z, pt.position.z + halfW);
     }
+    // The curve swings outside the box of its control points on a bend.
+    const RiverCurve curve = buildRiverCurve(body);
+    if (curve.valid()) {
+        bmin.x = (std::min)(bmin.x, curve.minX); bmin.z = (std::min)(bmin.z, curve.minZ);
+        bmax.x = (std::max)(bmax.x, curve.maxX); bmax.z = (std::max)(bmax.z, curve.maxZ);
+    }
     body.boundsMin = bmin;
     body.boundsMax = bmax;
 }
@@ -745,6 +752,12 @@ WaterError WaterWorld::validateBody(const WaterBody& body) {
     if (body.kind == WaterBodyKind::River && body.riverPoints.size() < 2) {
         return WaterError::fail("invalid_parameter", "river_points",
                                 "river requires at least 2 control points");
+    }
+    if (!(body.waterfallSpray >= 0.0f && body.waterfallSpray <= 2.0f)) {
+        return WaterError::fail("invalid_parameter", "waterfall_spray", "waterfall_spray must be in [0, 2]");
+    }
+    if (!(body.riverSoundGain >= 0.0f && body.riverSoundGain <= 4.0f)) {
+        return WaterError::fail("invalid_parameter", "river_sound_gain", "river_sound_gain must be in [0, 4]");
     }
     if (body.material.ior < 1.0f || body.material.ior > 2.5f) {
         return WaterError::fail("invalid_parameter", "material.ior", "ior must be in [1.0, 2.5]");
@@ -932,6 +945,8 @@ json WaterWorld::bodyToJson(const WaterBody& body) {
         {"river_points", std::move(pts)},
         {"river_closed", body.riverClosed},
         {"waterfall_threshold_slope", body.waterfallThresholdSlope},
+        {"waterfall_spray", body.waterfallSpray},
+        {"river_sound_gain", body.riverSoundGain},
         {"waves", wavesToJson(body.waves)},
         {"material", materialToJson(body.material)},
         {"foam", foamToJson(body.foam)},
@@ -981,6 +996,8 @@ WaterError WaterWorld::applyBodyPatch(WaterBody& body, const json& patch) {
         !readInt(patch, "input_priority", body.inputPriority) ||
         !readBool(patch, "river_closed", body.riverClosed) ||
         !readFloat(patch, "waterfall_threshold_slope", body.waterfallThresholdSlope) ||
+        !readFloat(patch, "waterfall_spray", body.waterfallSpray) ||
+        !readFloat(patch, "river_sound_gain", body.riverSoundGain) ||
         !readInt(patch, "legacy_source_id", body.legacySourceId)) {
         return WaterError::fail("invalid_parameter", "body", "invalid body field");
     }

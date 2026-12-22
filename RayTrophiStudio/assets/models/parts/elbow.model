@@ -1,0 +1,9 @@
+# title: Pipe Elbow
+# about: Bent tube turning ninety degrees
+# tags: bend, corner, dirsek, boru
+model elbow mm
+let d=60  #: Outer diameter | 1..5000
+let wall=5  #: Wall thickness | d*0.005..d*0.45
+let r=d*1.5  #: Bend radius at the middle | d*0.55..d*10
+let l=d*0.5  #: Straight length at each end | d*0.1..d*20
+body = pipe 0,0,0 0,l+r,0 l+r,l+r,0 d=d id=d-2*wall bend=r

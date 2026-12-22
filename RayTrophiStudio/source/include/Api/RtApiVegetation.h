@@ -14,10 +14,16 @@ struct PreviewCache;
 // Plant generator. The panel, IPC (vegetation.*) and Python (rt.vegetation) all call these.
 namespace rtapi {
 
+// Scene thread only. Snapshot a world-space guide into a local landscape recipe.
+Result vegetationPath(const nlohmann::json& request, nlohmann::json& out);
+
 // Thread-safe, no scene access: -----------------------------------------------------------------
 
+Result vegetationCatalogPreferences(const nlohmann::json& patch, nlohmann::json& out);
+
 // {"species":[names], "generator":...}
-Result vegetationSpecies(nlohmann::json& out);
+Result vegetationSpecies(nlohmann::json& out, const std::string& search = {},
+                         const std::string& category = "all", const std::string& sort = "catalog");
 
 // {"species":..., "parameters":[{name,type,min,max,integer,choices,available,default}]}
 // "available" lists the values that can be generated today; it is absent when all of them can.

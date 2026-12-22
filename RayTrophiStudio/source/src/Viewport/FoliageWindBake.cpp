@@ -130,8 +130,43 @@ struct Island {
     F3 centroid;
     double area = 0.0;
     bool leaf = false;
+    bool anchored = false;
     float diag() const { return len(sub(hi, lo)); }
 };
+
+// PttWood::traceRoot lays a flat underside along the full root, including
+// forks. A grass blade or a hanging twig only touches ground at one end.
+// Check this before using island size as a leaf proxy, also on reduced meshes.
+bool surfaceRoot(const Island& is, const std::vector<F3>& points, float height) {
+    if (height < 1.2f || is.verts.size() < 6 || is.hi.y > .22f * height ||
+        is.lo.y > .001f * height || is.lo.y < -.005f * height) {
+        return false;
+    }
+    const float span = std::max(is.hi.x - is.lo.x, is.hi.z - is.lo.z);
+    if (span < .003f * height) {
+        return false;
+    }
+    size_t contacts = 0;
+    float x0 = is.hi.x, x1 = is.lo.x, z0 = is.hi.z, z1 = is.lo.z;
+    for (uint32_t v : is.verts) {
+        const F3& point = points[v];
+        if (std::abs(point.y) <= .0002f * height) {
+            ++contacts;
+            x0 = std::min(x0, point.x);
+            x1 = std::max(x1, point.x);
+            z0 = std::min(z0, point.z);
+            z1 = std::max(z1, point.z);
+        }
+    }
+    return contacts >= 3 && contacts * 5 >= is.verts.size() &&
+           std::max(x1 - x0, z1 - z0) >= .7f * span;
+}
+
+void pinRoot(const Island& is, std::vector<uint32_t>& words) {
+    for (uint32_t v : is.verts) {
+        words[v] = packVertex(3u, kNoBranch, 0.f, 0.f, 0u);
+    }
+}
 
 // Islands of one mesh (in plant-space positions). islandOf[v] = island index.
 std::vector<Island> islands(const MeshIn& mesh, const std::vector<F3>& p, float cell,
@@ -308,6 +343,12 @@ Skeleton build(const std::vector<MeshIn>& meshes) {
         rep.islands += isl[m].size();
         for (size_t i = 0; i < isl[m].size(); ++i) {
             Island& is = isl[m][i];
+            if (assetOrigin && surfaceRoot(is, P[m], H)) {
+                is.anchored = true;
+                pinRoot(is, s.vertexWords[m]);
+                ++rep.woodIslands;
+                continue;
+            }
             is.leaf = is.diag() < 0.18f * H;
             if (is.leaf) {
                 leaves.push_back({static_cast<uint32_t>(m), static_cast<uint32_t>(i)});
@@ -328,7 +369,10 @@ Skeleton build(const std::vector<MeshIn>& meshes) {
         std::vector<uint8_t> outer(pm.size(), 0);
         bool any = false;
         for (size_t v = 0; v < pm.size(); ++v) {
-            if (isl[m][islandOf[m][v]].leaf) continue;
+            const auto& island = isl[m][islandOf[m][v]];
+            if (island.leaf || island.anchored) {
+                continue;
+            }
             if (radial(pm[v], s.base) > coreR && pm[v].y > outerMinY) { outer[v] = 1; any = true; }
         }
         if (!any) continue;
@@ -456,7 +500,7 @@ Skeleton build(const std::vector<MeshIn>& meshes) {
     for (const auto& words : s.vertexWords)
         for (uint32_t w : words) {
             const uint32_t level = w & 3u;
-            if (level == 0u) ++rep.trunkVertices;
+            if (level == 0u || level == 3u) ++rep.trunkVertices;
             else if (level == 1u) ++rep.branchVertices;
             else ++rep.leafVertices;
         }
@@ -495,7 +539,13 @@ std::vector<uint32_t> encodeNearest(const Skeleton& skel, const MeshIn& mesh) {
     const float outerMinY = skel.base.y + 0.08f * H;
     for (size_t i = 0; i < isl.size(); ++i) {
         const Island& is = isl[i];
-        if (skel.branches.empty()) break;
+        if (mesh.assetOrigin && surfaceRoot(is, p, H)) {
+            pinRoot(is, words);
+            continue;
+        }
+        if (skel.branches.empty()) {
+            continue;
+        }
         if (is.diag() < 0.18f * H) {
             const uint32_t bi = nearestBranch(skel.branches, is.centroid, nullptr);
             encodeLeafIsland(is, static_cast<uint32_t>(i) * 104729u, p, skel.branches, bi, words);

@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Forest Red Gum",
+  "botanicalName": "Eucalyptus tereticornis",
+  "slug": "forest_red_gum",
+  "family": "lance/mottled",
+  "shape": "lance",
+  "barkType": "mottled",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.99,
+    "widths": [
+      0.726,
+      0.96432,
+      0.96,
+      0.6807200000000001,
+      0.21672
+    ],
+    "arch": 0.067,
+    "forkStart": null,
+    "forkLift": 0.65,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.117,
+    "form": "lance",
+    "ribs": 20,
+    "teeth": 0,
+    "bend": 0.24,
+    "adultLength": 0.17,
+    "blade": "Forest Red Gum",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "bark": {
+    "barkType": "mottled",
+    "bark": "#b89c89",
+    "youngBark": "#d1bcaa",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 2.05,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.26,
+    "weathering": 0.3,
+    "roughness": 0.66
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 34,
+    "radius": 0.65,
+    "bend": 0.32,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.38,
+    "spread": 0.37,
+    "lift": 0.53,
+    "twist": 0.37720000000000004,
+    "branches": 16,
+    "forks": 8,
+    "density": 1.16,
+    "leafSize": 0.27,
+    "droop": 0.32,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:mottled"
+  ],
+  "firstBlocker": "bark:mottled",
+  "clusters": [
+    "bark_type:mottled"
+  ],
+  "ready": false
+}

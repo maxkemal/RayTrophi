@@ -1,0 +1,91 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tamarind",
+  "botanicalName": "Tamarindus indica",
+  "slug": "tamarind",
+  "family": "compound/furrowed",
+  "shape": "compound",
+  "barkType": "furrowed",
+  "eligibility": {
+    "spire": false,
+    "tiers": 0,
+    "pinnae": 0,
+    "foliagePinnae": false,
+    "foliageDivided": false,
+    "bifoliate": false,
+    "butterfly": false,
+    "equalPairs": false,
+    "largeUpperPair": false,
+    "lobedPinnae": false,
+    "finePinnules": false,
+    "alternatePinnules": false,
+    "habit": "natural",
+    "organ": "native",
+    "arrangement": "native",
+    "branchCards": "off",
+    "hasCrownForm": true,
+    "growCustom": false,
+    "asciiName": true
+  },
+  "deviations": [
+    "crownForm.forkStart is null -> falls back to grow.js:2305-2325 begin (0.17 default)",
+    "terminal=false (even-pinnate)"
+  ],
+  "crownForm": {
+    "stem": 0.78,
+    "widths": [
+      1.1238500000000002,
+      1.1175,
+      0.95,
+      0.6354,
+      0.2601
+    ],
+    "arch": 0.13,
+    "forkStart": null,
+    "forkStartFallbackPerGrowJs": 0.17,
+    "forkLift": 1.1,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0
+  },
+  "compoundLeaf": {
+    "pairs": 14,
+    "terminal": false,
+    "width": 0.253,
+    "slender": null,
+    "tooth": null,
+    "terminalWidth": null,
+    "margin": "native",
+    "resolution": 512
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#544f49",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.409047619047619,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.12,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 16,
+    "radius": 0.73,
+    "bend": 0.47,
+    "flare": 0.65,
+    "start": 0.21,
+    "spread": 0.61,
+    "lift": 0.64,
+    "twist": 0.5849,
+    "branches": 19,
+    "forks": 8,
+    "density": 1.39,
+    "leafSize": 0.24,
+    "droop": 0.21
+  }
+}

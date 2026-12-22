@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cherry Bloom",
+  "family": "bloom/satin",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.31,
+    "form": "pointed",
+    "ribs": 9,
+    "teeth": 25,
+    "bend": 0,
+    "bloom": 0.72
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      161.56,
+      144.48,
+      116.22,
+      120.97
+    ],
+    "minRgba": [
+      75,
+      101,
+      42,
+      0
+    ],
+    "maxRgba": [
+      255,
+      213,
+      237,
+      255
+    ],
+    "alphaCoverageGe050": 0.47439,
+    "samples": {
+      "topLeft": [
+        88,
+        119,
+        49,
+        0
+      ],
+      "center": [
+        208,
+        142,
+        163,
+        0
+      ],
+      "midRight": [
+        212,
+        145,
+        166,
+        0
+      ],
+      "bottomMid": [
+        251,
+        185,
+        206,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "017f642556678fe6139335c67c91e5589afaa50d789fd42fbf887741473bc0c0",
+  "leafNormalSha256": "da033ebabb238e2d2b0bf6b5f355ff121863edb83cea25b3de3ea67e66e28cd9",
+  "leafOrmSha256": "b4f6311471b84c7afabedb3bb338d386c1c40a2d5ebbfa26fa5469415b4dea0f"
+}

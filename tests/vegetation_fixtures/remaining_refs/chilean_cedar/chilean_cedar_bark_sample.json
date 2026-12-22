@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chilean Cedar",
+  "family": "scale/fibrous",
+  "seed": 1,
+  "barkType": "fibrous",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      109.68,
+      87.62,
+      71.3,
+      255
+    ],
+    "minRgba": [
+      34,
+      24,
+      17,
+      255
+    ],
+    "maxRgba": [
+      240,
+      221,
+      181,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        110,
+        88,
+        74,
+        255
+      ],
+      "center": [
+        132,
+        103,
+        84,
+        255
+      ],
+      "midRight": [
+        107,
+        81,
+        64,
+        255
+      ],
+      "bottomMid": [
+        108,
+        83,
+        67,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.08,
+      128.09,
+      224.42,
+      255
+    ],
+    "minRgba": [
+      3,
+      5,
+      146,
+      255
+    ],
+    "maxRgba": [
+      253,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        158,
+        161,
+        247,
+        255
+      ],
+      "center": [
+        84,
+        80,
+        237,
+        255
+      ],
+      "midRight": [
+        114,
+        125,
+        254,
+        255
+      ],
+      "bottomMid": [
+        27,
+        104,
+        201,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      218.28,
+      232.78,
+      0,
+      117.67
+    ],
+    "minRgba": [
+      51,
+      161,
+      0,
+      4
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      228
+    ],
+    "alphaCoverageGe050": 0.33428,
+    "samples": {
+      "topLeft": [
+        236,
+        240,
+        0,
+        114
+      ],
+      "center": [
+        254,
+        244,
+        0,
+        135
+      ],
+      "midRight": [
+        234,
+        230,
+        0,
+        117
+      ],
+      "bottomMid": [
+        236,
+        233,
+        0,
+        115
+      ]
+    }
+  },
+  "barkAlbedoSha256": "cc13831fab7f7b4354f08a2abf51ee6735a2b5e820ebf100812e2ffd76b9b575",
+  "barkNormalSha256": "57ca6c8a6aedcf9a18364e1887fa9b338fb1fd5e683fd99019c82373cab798d1",
+  "barkOrmSha256": "ca28634bc062c48d17f4fcf1f2cb6afc5a252ce1c4079dc229722358326a476c"
+}

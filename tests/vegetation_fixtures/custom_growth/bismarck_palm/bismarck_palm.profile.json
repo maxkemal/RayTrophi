@@ -1,0 +1,73 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Bismarck Palm",
+  "botanicalName": "Bismarckia nobilis",
+  "slug": "bismarck_palm",
+  "family": "pleated/ringed",
+  "shape": "pleated",
+  "barkType": "ringed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.76,
+    "fingers": 33,
+    "split": 0.36,
+    "blade": "Bismarck Palm"
+  },
+  "bark": {
+    "barkType": "ringed",
+    "bark": "#9d9183",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 0.77,
+    "grooveScale": 1.23,
+    "grooveDepth": 0.85,
+    "scars": 0,
+    "lichen": 0.06,
+    "weathering": 0.42,
+    "roughness": 0.74
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 9,
+    "radius": 0.394,
+    "bend": 0.09,
+    "lean": 0,
+    "flare": 0.48,
+    "start": 0.13,
+    "spread": 0.265,
+    "lift": 0.55,
+    "twist": 0.16,
+    "branches": 47,
+    "forks": 6,
+    "density": 1.8,
+    "leafSize": 0.346,
+    "droop": 0.16,
+    "irregularity": 0.22,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:pleated",
+    "bark:ringed",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:pleated",
+  "clusters": [
+    "leaf_shape:pleated",
+    "bark_type:ringed",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

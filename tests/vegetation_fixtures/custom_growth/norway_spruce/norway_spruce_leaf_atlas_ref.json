@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Norway Spruce",
+  "family": "needle/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.38,
+    "pairs": 16,
+    "rise": 0.27,
+    "tuft": 1,
+    "spruce": {
+      "min": 10,
+      "max": 25,
+      "length": 0.59,
+      "sweep": 0.54,
+      "depth": 1,
+      "aspect": 0.81,
+      "scale": 3.1052631578947367
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      27.74,
+      67.22,
+      38.84,
+      58.71
+    ],
+    "minRgba": [
+      12,
+      33,
+      20,
+      0
+    ],
+    "maxRgba": [
+      147,
+      156,
+      64,
+      255
+    ],
+    "alphaCoverageGe050": 0.23024,
+    "samples": {
+      "topLeft": [
+        22,
+        62,
+        38,
+        0
+      ],
+      "center": [
+        22,
+        62,
+        38,
+        0
+      ],
+      "midRight": [
+        22,
+        62,
+        38,
+        0
+      ],
+      "bottomMid": [
+        22,
+        62,
+        38,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "d3a286084d06c05d88965782f424a9576d09ebb406b2b94abf4491aacf3ea8d7",
+  "leafNormalSha256": "113f182f456c78629e7cb43861e60a706bf0ba0a28b0c0bafa90b1f3f7f58ff2",
+  "leafOrmSha256": "90d8a12513846314f46398493ef4b917c87529493f6cc35bf68869fa69731a90"
+}

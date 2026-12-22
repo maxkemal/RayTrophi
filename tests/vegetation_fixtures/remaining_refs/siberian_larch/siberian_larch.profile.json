@@ -1,0 +1,100 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Siberian Larch",
+  "botanicalName": "Larix sibirica",
+  "slug": "siberian_larch",
+  "family": "needle/furrowed",
+  "shape": "needle",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.99,
+    "widths": [
+      1.0549565217391303,
+      0.8425321739130434,
+      0.61,
+      0.31120695652173913,
+      0.03780173913043478
+    ],
+    "arch": -0.049,
+    "forkStart": null,
+    "forkLift": 0.42,
+    "spire": true,
+    "tiers": 11,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.374,
+    "pairs": 9,
+    "rise": 0.3,
+    "tuft": 5,
+    "branchlet": {
+      "layout": "larch",
+      "length": 0.58,
+      "size": 0.031,
+      "width": 0.00062,
+      "aspect": 0.93,
+      "forks": 8,
+      "scale": 2.761904761904762
+    }
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#735841",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.1114285714285714,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.26,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 23,
+    "radius": 0.48,
+    "bend": 0.074,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.18,
+    "spread": 0.22,
+    "lift": 0.26,
+    "twist": 0.31958000000000003,
+    "branches": 33,
+    "forks": 9,
+    "density": 1.6605,
+    "leafSize": 0.21,
+    "droop": 0.21,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "conifer:non_spruce_needle",
+    "crown:spire",
+    "crown:tiers=11"
+  ],
+  "firstBlocker": "conifer:non_spruce_needle",
+  "clusters": [
+    "conifer_non_spruce_needle",
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

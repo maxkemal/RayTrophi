@@ -1,0 +1,105 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Perrier’s Baobab",
+  "botanicalName": "Adansonia perrieri",
+  "slug": "perrier_s_baobab",
+  "family": "palmate/fine",
+  "shape": "palmate",
+  "barkType": "fine",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [
+    {
+      "index": 7,
+      "char": "’",
+      "codePoint": "U+2019"
+    }
+  ],
+  "crownForm": {
+    "stem": 0.849,
+    "widths": [
+      0.84,
+      0.956,
+      1,
+      0.698,
+      0.311
+    ],
+    "arch": -0.069,
+    "forkStart": null,
+    "forkLift": 1.126,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": [
+      1.43,
+      1.14,
+      0.99,
+      0.77,
+      0.29
+    ]
+  },
+  "foliageProfile": {
+    "width": 0.463,
+    "fingers": 5,
+    "fingerWidth": 0.74,
+    "petiolule": 0.13
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#aaa79e",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.63,
+    "barkScale": 0.766,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.26,
+    "lichen": 0.216,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 10.8,
+    "radius": 0.747,
+    "bend": 0.509,
+    "lean": 0,
+    "flare": 0.29,
+    "start": 0.109,
+    "spread": 0.442,
+    "lift": 0.791,
+    "twist": 0.756,
+    "branches": 11,
+    "forks": 6,
+    "density": 0.516,
+    "leafSize": 0.196,
+    "droop": 0.041,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:palmate",
+    "bark:fine",
+    "crown:bole=1.43,1.14,0.99,0.77,0.29",
+    "name:non_ascii(U+2019)"
+  ],
+  "firstBlocker": "shape:palmate",
+  "clusters": [
+    "leaf_shape:palmate",
+    "bark_type:fine",
+    "crown:bole",
+    "name:utf8_escape_non_ascii"
+  ],
+  "ready": false
+}

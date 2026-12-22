@@ -1,0 +1,88 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chinese Quince",
+  "botanicalName": "Pseudocydonia sinensis",
+  "slug": "chinese_quince",
+  "family": "oval/mottled",
+  "shape": "oval",
+  "barkType": "mottled",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.698,
+    "widths": [
+      0.863,
+      0.97,
+      0.897,
+      0.755,
+      0.25
+    ],
+    "arch": 0.116,
+    "forkStart": null,
+    "forkLift": 1.152,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.32,
+    "form": "ovate",
+    "ribs": 9,
+    "teeth": 20,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "mottled",
+    "bark": "#8c805e",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.688,
+    "barkScale": 1.375,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.18,
+    "weathering": 0.3,
+    "roughness": 0.66
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7.451,
+    "radius": 0.226,
+    "bend": 0.424,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.259,
+    "spread": 0.456,
+    "lift": 0.728,
+    "twist": 0.561,
+    "branches": 13,
+    "forks": 6,
+    "density": 1.181,
+    "leafSize": 0.224,
+    "droop": 0.21,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:mottled"
+  ],
+  "firstBlocker": "bark:mottled",
+  "clusters": [
+    "bark_type:mottled"
+  ],
+  "ready": false
+}

@@ -7,6 +7,7 @@
 #include "Vegetation/PttCurve.h"
 #include "Vegetation/PttGrowShared.h"
 #include "Vegetation/PttRandom.h"
+#include "AustralianCrown.h"
 
 #include <memory>
 
@@ -75,6 +76,7 @@ private:
              double radius, int segments, int sides, double arch);
     double socketRadius(const GrowthLimb& host, double t) const;
     void sprout(int index, double length, const BranchSpline& guide);
+    void regrow(int trunk, int index, double u, double angle, double cut);
     void smooth(std::vector<Vec3>& points, int segments) const;
     std::vector<Vec3> resampleTrunk(const std::vector<Vec3>& points, int segments) const;
 
@@ -99,6 +101,7 @@ int Grower::limb(LimbKind kind, int parent, double attach, std::string id, const
     const double phase = r() * kPi;
     const Vec3 lateral = Vec3(delta).cross(kUp).normalize();
     const double noise = p_.trunkNoise * (level == 0 ? 1.0 : level == 1 ? 0.35 : 0.0);
+    const auto* swayCrown = level < 3 && kind != LimbKind::Root ? Australian::profile(p_) : nullptr;
     std::vector<Vec3> points{origin};
     for (int i = 1; i <= segments; ++i) {
         const double t = static_cast<double>(i) / segments;
@@ -119,13 +122,28 @@ int Grower::limb(LimbKind kind, int parent, double attach, std::string id, const
             pt.addScaledVector(lateral, crook * 0.72 * (std::sin(13.0 * u + phase * 1.7) - std::sin(phase * 1.7)));
             pt.y += crook * 0.28 * std::sin(9.0 * u + phase * 0.6);
         }
+        if (swayCrown) {
+            const double sway = length * swayCrown->bend * (level ? p_.twist : p_.bend) *
+                                std::sin(kPi * t);
+            if (!level) {
+                pt.addScaledVector(radial(phase + 3.4 * t), sway * 0.057);
+            } else {
+                pt.addScaledVector(lateral, sway * (0.067 * std::sin(8 * t + phase) + 0.055));
+                pt.y += sway * 0.059 * std::cos(phase + 9 * t);
+            }
+        }
+        if (level <= 1 && p_.species.starts_with("Polylepis ")) {
+            const double bend = length * std::sin(kPi * t) * (level ? p_.twist : p_.bend);
+            pt.addScaledVector(radial(phase + 8 * t), bend * (level ? 0.102 : 0.084));
+            pt.y += bend * std::sin(phase + 10 * t) * 0.058;
+        }
         if (level == 3 && profile_.form == GrowthForm::Weeping) {
             pt.x += std::sin(t * 10.0 + phase) * length * 0.015;
         }
         points.push_back(pt);
     }
-    // A root only hands its direction to the surface-root mesher.
-    if (kind != LimbKind::Root) {
+    // Cordyline retains the original limb tube instead of generating a surface root.
+    if (kind != LimbKind::Root || p_.species == "Mountain Cabbage Tree") {
         if (level < 3 && p_.trunkSmooth > 0.0) smooth(points, segments);
         if (!level) {
             segments *= closeup ? 4 : 2;
@@ -191,13 +209,18 @@ std::vector<Vec3> Grower::resampleTrunk(const std::vector<Vec3>& points, int seg
 
 #include "PttStroke.h"
 #include "PttBranchEdits.h"
+#include "PlantRegrowth.inl"
 
 bool Grower::run(const std::atomic<bool>* cancel) {
     const auto cancelled = [cancel] { return cancel && cancel->load(std::memory_order_relaxed); };
     const Recipe& p = p_;
-    const bool oak = profile_.form == GrowthForm::Spreading;
-    const bool pine = profile_.form == GrowthForm::Conifer;
+    const bool oak = profile_.form == GrowthForm::Spreading && !profile_.blade;
+    const bool spire = profile_.spire();
+    const bool conifer = profile_.form == GrowthForm::Conifer;
     const bool willow = profile_.form == GrowthForm::Weeping;
+    const bool silverBirch = p.species == "Silver Birch";
+    const bool riverBirch = p.species == "River Birch";
+    const bool clusteredBirch = riverBirch || p.species == "Paper Birch";
     const int shoots = profile_.shootsPerFork;
     const double h = p.height, scale = h / 10.0;
     const HeightResponse response = heightResponse(p);
@@ -209,7 +232,13 @@ bool Grower::run(const std::atomic<bool>* cancel) {
     out_.spread = spread;
 
     const auto* crown = profile_.crown;
-    const Vec3 leader{h * p.lean, h * (crown ? crown->stem : profile_.leader), 0.0};
+    const double cut = (std::min)(p.cutHeight, h);
+    const auto* dense = Australian::profile(p);
+    const bool polylepis = p.species.starts_with("Polylepis ");
+    const double stemHeight = polylepis ? 0.61 : dense ? dense->height :
+        (crown ? crown->stem : profile_.leader);
+    const Vec3 leader = cut > 0 ? Vec3{0, cut, 0} :
+        Vec3{h * p.lean, h * stemHeight, h * p.leanZ};
     const int trunk = limb(LimbKind::Trunk, -1, 0.0, "t", {}, leader, p.radius, 36, 32, 0.0);
 
     constexpr int kRoots = 9;
@@ -218,88 +247,227 @@ bool Grower::run(const std::atomic<bool>* cancel) {
         const double d = ((a + 0.16 * turn) * kPi * 2.0) / kRoots;
         const double attach = 0.015 + 0.026 * (*rng_)();
         const double stretch = r();
+        const double anchor = 1 + 0.52 * p.exposure * (std::max)(0.0, -std::cos(d));
         const Vec3 delta = radial(d)
-                               .multiplyScalar(p.radius * 1.0 * (1.72 + p.flare + stretch * 0.48))
+                               .multiplyScalar(p.radius * anchor * (1.72 + p.flare + stretch * 0.48))
                                .addScaledVector(kUp, -p.radius * scale * 0.63);
         limb(LimbKind::Root, trunk, attach, "t/r" + std::to_string(a), at(trunk, attach), delta,
              p.radius * (0.24 + p.flare * 0.21), 8, 10, -0.06);
     }
 
-    const double offset = r() * kPi;
+    // Preserve upstream draw order. Polylepis uses two unsigned draws per low fork.
+    int leaders[3] = {trunk, trunk, trunk};
+    if ((clusteredBirch || polylepis) && cut == 0) {
+        for (int index = 1; index <= 2; ++index) {
+            const double angle = (index == 1 ? 0.27 : 3.26) + (riverBirch ? 0.56 : 0.34) * r();
+            Vec3 side = radial(angle);
+            double attach = riverBirch ? 0.04 : 0.017;
+            if (riverBirch) {
+                side.multiplyScalar(spread * h * 0.68);
+                side.y = h * (0.62 + 0.19 * r());
+            } else {
+                side.multiplyScalar(h * spread * (0.42 + 0.08 * r()));
+                side.y = h * (polylepis ? 0.55 + 0.12 * r() : 0.81 + 0.09 * r());
+            }
+            side.x += h * p.lean;
+            if (polylepis) {
+                side.multiplyScalar(0.78 + 0.4 * (*rng_)());
+                attach = 0.095 + 0.22 * (*rng_)();
+                leaders[index] = limb(LimbKind::Branch, trunk, attach,
+                    "t/leader" + std::to_string(index), at(trunk, attach), side,
+                    p.radius * 0.8, 22, 15, -0.048);
+                continue;
+            }
+            leaders[index] = limb(LimbKind::Branch, trunk, attach,
+                "t/leader" + std::to_string(index), at(trunk, attach), side,
+                p.radius * (riverBirch ? 0.69 : 0.79), riverBirch ? 21 : 24,
+                riverBirch ? 14 : 16, riverBirch ? 0.082 : -0.038);
+        }
+    }
+    Australian::Scaffold scaffold;
+    const auto draw = [&] { return r(); };
+    const auto sample = [&](int path, double t) { return at(path, t); };
+    if (dense) {
+        scaffold.grow(*dense, p, trunk, spread, draw, sample,
+            [&](int k, double t, const Vec3& base, const Vec3& delta, double radius) {
+                return limb(LimbKind::Branch, trunk, t, "t/arm" + std::to_string(k),
+                            base, delta, radius, 18, 16, (dense->basal ? -0.118 : -0.056) * dense->bend);
+            });
+    }
+    const double branchPhase = r() * kPi;
     const int branches = static_cast<int>(p.branches), forks = static_cast<int>(p.forks);
+    // shoot-layout.js uses a separate stream so pruning cannot rotate adjacent whorls.
+    struct Tier {
+        double t, angle;
+    };
+    std::vector<Tier> tiers;
+    if (profile_.spruce && crown && !crown->tiers) {
+        Random random(p.seed + 2639.0);
+        for (int start = 0; start < branches;) {
+            const int count = (std::min)(branches - start, 4 + static_cast<int>(3 * random()));
+            const double phase = 2 * kPi * random();
+            for (int j = 0; j < count; ++j) {
+                const double fraction = 0.38 + 0.19 * ((j + 0.5) / count) + 0.09 * random();
+                tiers.push_back({(start + count * fraction) / branches, phase + j * 2 * kPi / count});
+            }
+            start += count;
+        }
+    }
     for (int i = 0; i < branches; ++i) {
         if (cancelled()) return false;
+        const double rank = std::fmod(i * 0.754877666, 1.0);
+        if (p.growthAge) {
+            if (rank > 0.22 + p.development * 1.6) {
+                continue;
+            }
+            main_ = Random(p.seed + 104729.0 * (i + 1));
+        }
         const double ur = r();
         const double u = (i + 0.5 + ur * 0.32) / p.branches;
         const double ar = r();
-        const double a = i * 2.39996 + offset + ar * 0.44;
+        double a = tiers.empty() ? i * 2.39996 + branchPhase + ar * 0.44
+                                       : tiers[i].angle + branchPhase + ar * 0.22;
+        if (cut > 0) {
+            if (p.regrowthYears > 0) {
+                regrow(trunk, i, u, a, cut);
+            }
+            continue;
+        }
         double level = u;
-        if (crown && crown->tiers > 0) {
+        if (!tiers.empty()) {
+            level = u + (tiers[i].t - u) * 0.2;
+        } else if (crown && crown->tiers > 0) {
             const double tier = (std::floor(u * crown->tiers) + 0.45 + 0.17 * r()) /
                                 crown->tiers;
-            level = pine ? u + (tier - u) * 0.26 : tier;
+            level = conifer ? u + (tier - u) * 0.26 : tier;
         }
-        const double t = p.start + (0.986 - p.start) * level;
-        const Vec3 base = at(trunk, t);
+        Australian::Bough bough{};
+        if (dense) {
+            bough = scaffold.branch(*dense, p, i, a, draw, sample);
+            a = bough.direction;
+        }
+        const double t = dense ? bough.attach : p.start + (0.986 - p.start) * level;
+        const int stem = dense ? bough.parent : leaders[i % 3];
+        const Vec3 base = at(stem, t);
         double profile = std::pow(1.0 - u, 0.47) * (0.84 + 0.27 * std::sin(kPi * u));
-        if (!pine) {
-            profile = willow ? 1.0 - 0.58 * u
-                             : std::pow(1.0 - u, 0.43) * (0.99 + 0.195 * std::sin(kPi * u));
-            profile *= profile_.crownLower + (profile_.crownUpper - profile_.crownLower) * u;
+        // Unprofiled ovals such as Lombardy keep the generic reach from grow.js.
+        if (willow) {
+            profile = 1.0 - 0.58 * u;
+        } else if (oak) {
+            profile = std::pow(1.0 - u, 0.43) * (0.99 + 0.195 * std::sin(kPi * u));
         }
         if (crown) {
             profile = crown->reach(u);
+        } else if (silverBirch) {
+            profile = std::pow(1 - u, 0.47) * (0.68 + 0.45 * std::sin(kPi * u));
+        } else if (clusteredBirch) {
+            profile = std::pow(1 - u, 0.52) * (0.57 + 0.28 * std::sin(kPi * u));
         }
-        const double reachRandom = r();
-        const double reach = h * spread * profile * (0.87 + (0.11 + 0.28 * p.irregularity) * reachRandom);
+        if (riverBirch) {
+            profile *= 0.76;
+        }
+        profile *= profile_.crownLower + (profile_.crownUpper - profile_.crownLower) * u;
+        const double reach = dense ? bough.reach :
+            h * spread * profile * (0.87 + (0.11 + 0.28 * p.irregularity) * r());
         const double genericRise = r();
         double rise = (h - base.y) * (p.lift * (0.71 + 0.27 * u) + 0.15 * u + 0.115 * genericRise);
-        if (oak) {
+        if (spire) {
+            rise = h * (0.025 + (p.lift - 0.14) * 0.16 + 0.022 * genericRise);
+        } else if (oak) {
             const double riseRandom = r();
             rise = (h - base.y) * (p.lift * (0.26 + 0.92 * u) + 0.1 * riseRandom);
+        }
+        if (silverBirch) {
+            rise = (h - base.y) * (p.lift * (0.54 + 0.36 * u) + 0.145 * r());
+        } else if (clusteredBirch) {
+            rise = (h - base.y) * (p.lift * (0.39 + 0.35 * u) + 0.077 * r());
+        }
+        if (polylepis) {
+            rise = (h * (0.64 + 0.29 * u + 0.105 * r()) - base.y) * (0.47 + p.lift);
         }
         if (crown && crown->lowerDrop != 0.0) {
             rise -= reach * crown->lowerDrop * ((1.0 - u) * (1.0 - u));
         }
-        const double length = jsHypot(reach, rise * response.lateral);
+        if (dense) {
+            rise = bough.rise;
+        }
+        const double expansion = p.growthAge
+            ? 0.33 + 0.67 * std::clamp(p.development * 2.15 + 0.54 - rank, 0.0, 1.0)
+            : 1.0;
+        const double length = jsHypot(reach, rise * response.lateral) * expansion;
         const double minFork = lateralHeight * 0.046;
-        const Vec3 direction = radial(a).multiplyScalar(reach * 0.77).addScaledVector(kUp, rise * 0.83);
-        const double radius = p.radius * (0.48 - 0.405 * u) * (oak ? 1.04 : 1.0);
-        const double archRandom = willow ? 0.0 : r();
-        const double arch = crown ? crown->arch * (1.0 - 0.55 * u) + 0.027 * archRandom
+        Vec3 direction = radial(a).multiplyScalar(reach * 0.77).addScaledVector(kUp, rise * 0.83);
+        if (p.growthAge) {
+            const double light = std::cos(a - p.growthSunAngle * kPi / 180);
+            direction.multiplyScalar(expansion * (1 + (1 - p.growthSunlight / 100) * light * 0.32));
+            direction.x += reach * p.exposure * 0.2;
+        }
+        const double radius = p.radius * std::sqrt(expansion) *
+            (dense ? bough.radius : (0.48 - 0.405 * u) * (spire ? 0.44 : oak ? 1.04 : 1.0));
+        const double archRandom = willow || silverBirch ? 0.0 : r();
+        const double arch = dense ? dense->bend * (0.112 * archRandom + (dense->fill ? 0.073 : -0.026))
+            : crown ? crown->arch * (1.0 - 0.55 * u) + 0.027 * archRandom
             : willow ? 0.24
+            : silverBirch ? 0.13 + 0.16 * (1 - u) * p.droop
             : (oak ? 0.094 - 0.123 * u : 0.0) - 0.012 + 0.087 * archRandom;
         const std::string branchId = "t/b" + std::to_string(i);
-        const int main = limb(LimbKind::Branch, trunk, t, branchId, base, direction, radius, 12,
+        const int main = limb(LimbKind::Branch, stem, t, branchId, base, direction, radius, 12,
                               p.detail == "closeup" ? 24 : 16, arch);
 
-        const double fallbackStart = willow ? 0.5 : pine ? 0.17 : 0.35;
-        const double start = crown ? crown->forkStart.value_or(fallbackStart) : fallbackStart;
+        if (p.dieback && std::fmod(i * 0.414214 + 0.47, 1.0) < p.dieback * (1 - u)) {
+            continue;
+        }
+        const double fallbackStart = polylepis ? 0.61 : willow ? 0.5 : oak ? 0.35 : 0.17;
+        const double start = dense ? (dense->fill ? 0.19 : 0.43) :
+            (crown ? crown->forkStart.value_or(fallbackStart) : fallbackStart);
         for (int f = 0; f < forks; ++f) {
+            const double seed = p.seed + 104729.0 * (i + 1) + 4441.0 * (f + 1);
+            if (p.growthAge) {
+                if (std::fmod(f * 0.618034, 1.0) > 0.18 + p.development * 1.55) {
+                    continue;
+                }
+                main_ = Random(seed);
+            }
             const double vr = r();
             const double v = (f + 0.6 + vr * 0.31) / forks;
             const double forkAt = start + (1.0 - start) * v;
             const Vec3 anchor = at(main, forkAt);
             const double phiRandom = r();
             double turn = 0.32 + (1.0 - v) * 1.19 + phiRandom * 0.35;
-            if (pine) {
+            if (conifer) {
                 turn = f == forks - 1 ? phiRandom * 0.12
                                       : 0.48 + (1.0 - v) * 0.82 + phiRandom * 0.21;
             }
             const double phi = a + (f % 2 == 0 ? -1.0 : 1.0) * turn;
             const double extensionRandom = r();
-            const double extension =
-                (std::max)(minFork, length * (0.21 + 0.17 * (1.0 - v))) * (0.98 + 0.28 * extensionRandom);
-            Vec3 forkDirection = radial(phi).multiplyScalar(extension * (narrow ? 0.42 : 0.87));
+            const double reachBase = spire ? lateralHeight * (0.012 + 0.096 * (1.0 - u))
+                : dense ? (std::max)(lateralHeight * 0.057, length * (0.26 + 0.15 * (1 - v)))
+                : (std::max)(minFork, length * (0.21 + 0.17 * (1.0 - v)));
+            const double extension = reachBase * (0.98 + 0.28 * extensionRandom);
+            Vec3 forkDirection = radial(phi).multiplyScalar(extension * (spire ? 1.0 : narrow ? 0.42 : 0.87));
             const double genericLift = r();
-            forkDirection.y = extension * (0.47 + p.lift * 0.55 + genericLift * 0.52);
+            forkDirection.y = extension * (spire ? 0.1 + genericLift * 0.18
+                : 0.47 + p.lift * 0.55 + genericLift * 0.52);
             if (oak || willow) {
                 const double liftRandom = r();
                 forkDirection.y = willow ? extension * (0.33 + liftRandom * 0.54)
                     : extension * (0.15 + 0.68 * u + 0.54 * liftRandom * 0.95 + 0.17 * std::sin(v * kPi));
             }
+            if (silverBirch) {
+                forkDirection.y *= 0.89 - 0.81 * v * p.droop;
+            } else if (clusteredBirch) {
+                forkDirection.y *= 0.69;
+            }
             if (crown) {
                 forkDirection.y *= crown->forkLift;
+            }
+            forkDirection.y *= profile_.forkScale + (1.0 - profile_.forkScale) * u * v;
+            if (profile_.spruce) {
+                forkDirection.y += extension * (0.26 * v - 0.26 + 0.24 * std::sin(8 * f + a * 1.43));
+            }
+            if (dense) {
+                forkDirection.y = extension *
+                    (0.68 + 0.63 * p.lift + 0.65 * r() - bough.edge * (0.47 + 0.41 * v));
             }
             const double forkRadius = (std::min)(radius * (0.46 - 0.26 * v),
                                                  childOriginCap(taperRadius(radius, forkAt, 1, p.tipRadius)));
@@ -311,7 +479,6 @@ bool Grower::run(const std::atomic<bool>* cancel) {
             const Vec3 cluster = at(branch, 0.59);
             const double light = 0.68 + 0.39 * (*rng_)() + 0.27 * u;
             // A tall tree grows additional shoots. Each has its own streams, so the others do not move.
-            const double seed = p.seed + 104729.0 * (i + 1) + 4441.0 * (f + 1);
             int extra = 0;
             if (response.buds != 0.0) {
                 Random chance(static_cast<double>(static_cast<int32_t>(toUint32(seed) ^ 0x52ca2bu)));
@@ -323,7 +490,11 @@ bool Grower::run(const std::atomic<bool>* cancel) {
                 const bool added = m >= shoots;
                 const int slot = added ? static_cast<int>(std::fmod((m - shoots) * 5.0 + seed, shoots)) : m;
                 const double bud = seed + 199.0 * (m + 1);
-                if (added) {
+                if (p.growthAge && 1 - double(slot + 1) / shoots > 0.2 + p.development * 1.6) {
+                    continue;
+                }
+                const bool independent = added || p.growthAge > 0;
+                if (independent) {
                     own = std::make_unique<Random>(bud);
                     rng_ = own.get();
                 }
@@ -331,25 +502,26 @@ bool Grower::run(const std::atomic<bool>* cancel) {
                 const double along = (slot + (added ? 0.39 : 0.88) + alongRandom * 0.115) / shoots;
                 const bool tip = m == shoots - 1;
                 double q = along;
-                if (pine) {
+                if (conifer && !profile_.spruce) {
                     const double pair = std::floor(slot / 2.0) + (added ? 0.34 : 0.76);
                     q = tip ? 1.0 : 0.38 * along + (0.62 * pair) / std::ceil(shoots / 2.0);
                 }
                 const Vec3 origin = at(branch, q);
                 const double headingRandom = r();
                 double angle = 1.2 + headingRandom * 0.95;
-                if (pine) {
+                if (conifer) {
                     angle = tip ? headingRandom * 0.12 : 0.62 + 0.46 * (1.0 - q) + headingRandom * 0.25;
                 }
                 const double heading = phi + (m % 2 ? -1.0 : 1.0) * angle;
                 const double lengthRandom = r();
-                const double len = (0.029 * lateralHeight + 0.28 * extension) * (1.0 + 0.42 * lengthRandom);
+                const double len = (0.029 * lateralHeight + 0.28 * extension) *
+                    (1.0 + 0.42 * lengthRandom) * (spire ? 0.18 + 0.69 * (1.0 - u) : 1.0);
                 Vec3 step = radial(heading).multiplyScalar(len * (narrow ? 0.56 : 1.0));
                 const double stepRandom = r();
                 step.y = len * (0.48 + 0.8 * stepRandom - p.droop * 1.8);
-                if (pine) {
+                if (conifer) {
                     step.y *= 0.73;
-                    step.y += len * (0.21 * q);
+                    step.y += len * (0.21 * q - (profile_.spruce ? 0.19 : 0.0));
                 } else if (willow) {
                     const double drop = (*rng_)();
                     step.y = -(std::min)(origin.y * 0.91,
@@ -358,18 +530,27 @@ bool Grower::run(const std::atomic<bool>* cancel) {
                     step.z *= 0.48;
                 } else {
                     step.y += len * profile_.tip * (0.38 + 0.62 * v) * (1.0 - 0.63 * u);
-                    step.y += len * (u * 0.39 - 0.175);
+                    if (oak) {
+                        step.y += len * (u * 0.39 - 0.175);
+                    }
                 }
-                const double minimum = pine ? 0.009 * (std::min)(1.0, h / 13.0) : 0.0011 * scale;
+                if (silverBirch) {
+                    step.multiplyScalar(0.68);
+                    step.y = len * (0.39 * u + 0.47 * r() - p.droop * (0.46 + 2.48 * v * q));
+                } else if (clusteredBirch && !riverBirch) {
+                    step.y -= len * p.droop * 0.31 * v;
+                }
+                const double minimum = conifer ? 0.009 * (std::min)(1.0, h / 13.0) : 0.0011 * scale;
                 const double shootRadius = (std::min)((std::max)(minimum, radius * 0.061),
                                                       childOriginCap(taperRadius(forkRadius, q, 2, p.tipRadius)));
                 const std::string shootId =
                     forkId + (added ? "/x" + std::to_string(m - shoots) : "/s" + std::to_string(m));
-                const double shootArch = willow ? 0.024 : pine ? -0.055 : 0.16;
+                const double shootArch = willow ? 0.024 : silverBirch ? 0.21 : conifer ? -0.055 : 0.16;
                 const int shoot = limb(LimbKind::Shoot, branch, q, shootId, origin, step,
-                                       shootRadius, willow ? 8 : 3, 3, shootArch);
-                out_.shoots.push_back({shoot, cluster, light, added, added ? bud + 893.0 : 0.0});
-                if (added) {
+                                       shootRadius, willow || silverBirch ? 8 : 3, 3, shootArch);
+                out_.shoots.push_back({shoot, cluster, light, independent,
+                                       independent ? bud + 893.0 : 0.0});
+                if (independent) {
                     out_.streams.push_back({bud, own->draws()});
                     rng_ = &main_;
                 }
@@ -453,7 +634,7 @@ std::string unportedWoodFeature(const Recipe& p) {
     if (!profile) {
         return "species: not ported yet: " + p.species;
     }
-    if (profile->crown && profile->crown->spire) {
+    if (profile->spire() && !profile->blade && !profile->spruce) {
         return "species: spire branching is not ported yet";
     }
     if (p.habit != "natural") return "habit: not ported yet: " + p.habit;
@@ -471,7 +652,15 @@ std::string unportedWoodFeature(const Recipe& p) {
 
 bool growTree(const Recipe& recipe, GrowthTopology& out, const std::atomic<bool>* cancel) {
     out = {};
-    if (!Grower(recipe, out).run(cancel)) {
+    if (recipe.cutHeight > 0) {
+        Recipe cut = recipe;
+        cut.branches = std::clamp(cut.branches, 6.0, 20.0);
+        cut.bend *= 0.22;
+        cut.twist *= 0.28;
+        if (!Grower(cut, out).run(cancel)) {
+            return false;
+        }
+    } else if (!Grower(recipe, out).run(cancel)) {
         return false;
     }
     return recipe.branchEdits.empty() || applyBranchEdits(recipe, out);

@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Himalayan Maple",
+  "family": "maple/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.566,
+    "lobes": 5,
+    "depth": 0.43,
+    "tooth": 0.003,
+    "palm": "broad",
+    "petiole": 0.22
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      109.84,
+      135.99,
+      67.34,
+      74.96
+    ],
+    "minRgba": [
+      59,
+      82,
+      43,
+      0
+    ],
+    "maxRgba": [
+      238,
+      255,
+      128,
+      255
+    ],
+    "alphaCoverageGe050": 0.29395,
+    "samples": {
+      "topLeft": [
+        74,
+        100,
+        52,
+        0
+      ],
+      "center": [
+        98,
+        123,
+        61,
+        0
+      ],
+      "midRight": [
+        96,
+        121,
+        61,
+        0
+      ],
+      "bottomMid": [
+        156,
+        183,
+        88,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "ab2055a6d3f5dc4ee73e805bf6114386b269bf909616df0b795890f76efc9ab8",
+  "leafNormalSha256": "3ce4286b55d161dc90efc02d43e7dd5e6d27063a557f5585286fca6ad22ffaae",
+  "leafOrmSha256": "ed994c8764c15187f843ef14753b291796d8084cafac1e989d4bd5dd82865be4"
+}

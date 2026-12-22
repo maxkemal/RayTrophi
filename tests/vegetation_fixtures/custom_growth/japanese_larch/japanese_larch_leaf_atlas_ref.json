@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Larch",
+  "family": "needle/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.4,
+    "pairs": 6,
+    "rise": 0.21,
+    "tuft": 5,
+    "branchlet": {
+      "layout": "larch",
+      "length": 0.64,
+      "size": 0.034,
+      "width": 0.00075,
+      "aspect": 0.98,
+      "forks": 8,
+      "scale": 3.497267759562842
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      90.7,
+      124.08,
+      83.02,
+      77.74
+    ],
+    "minRgba": [
+      57,
+      53,
+      32,
+      0
+    ],
+    "maxRgba": [
+      181,
+      220,
+      118,
+      255
+    ],
+    "alphaCoverageGe050": 0.30486,
+    "samples": {
+      "topLeft": [
+        82,
+        118,
+        83,
+        0
+      ],
+      "center": [
+        82,
+        118,
+        83,
+        0
+      ],
+      "midRight": [
+        82,
+        118,
+        83,
+        0
+      ],
+      "bottomMid": [
+        82,
+        118,
+        83,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c69f25ae1ce4016fd8bd34b6600162818d8578c6a6c91b380492f6e7120a04f1",
+  "leafNormalSha256": "bf9d908265ccc4c9dc17ca872d6d20f5d6beeb9ce304e8e43a3b154cdef433c0",
+  "leafOrmSha256": "9def5894492937fc2a8350ac04dabd1bb008aeffbbf5a64c1ab4d4724e75c455"
+}

@@ -34,6 +34,10 @@ void registerPhysicsRuntimeBindings(py::module_& physics) {
                 "Add a velocity impulse to a rigid body (same path as the physics.impulse rule action): object, impulse=[x,y,z].");
     physics.def("set_velocity", [](const py::kwargs& kwargs) { return run("set_velocity", kwargs); },
                 "Set linear and/or angular velocity of a rigid body: object, linear, angular.");
+    physics.def("get_fluid_coupling", [](const py::kwargs& kwargs) { return run("get_fluid_coupling", kwargs); },
+                "Buoyancy and drag settings of a rigid body in fluid and Water V4, and what the last step measured: object.");
+    physics.def("set_fluid_coupling", [](const py::kwargs& kwargs) { return run("set_fluid_coupling", kwargs); },
+                "Make a rigid body float: object, enabled, fluid_density, buoyancy_scale, drag, quadratic_drag, angular_drag, max_coupling_speed.");
     physics.def("raycast", [](const py::kwargs& kwargs) { return run("raycast", kwargs); },
                 "Ray against physics colliders (use scene.raycast for visual meshes): origin, direction, max_distance.");
     physics.def("overlap_sphere", [](const py::kwargs& kwargs) { return run("overlap_sphere", kwargs); },

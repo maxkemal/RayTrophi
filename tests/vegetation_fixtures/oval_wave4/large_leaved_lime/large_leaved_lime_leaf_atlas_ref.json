@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Large-leaved Lime",
+  "family": "oval/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.437,
+    "form": "cordate",
+    "ribs": 9,
+    "teeth": 29,
+    "bend": 0,
+    "pointedHeart": true,
+    "petiole": 0.154
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      101.79,
+      134.1,
+      62.69,
+      115.35
+    ],
+    "minRgba": [
+      52,
+      81,
+      38,
+      0
+    ],
+    "maxRgba": [
+      217,
+      249,
+      117,
+      255
+    ],
+    "alphaCoverageGe050": 0.45234,
+    "samples": {
+      "topLeft": [
+        66,
+        100,
+        47,
+        0
+      ],
+      "center": [
+        91,
+        123,
+        57,
+        0
+      ],
+      "midRight": [
+        136,
+        171,
+        80,
+        0
+      ],
+      "bottomMid": [
+        152,
+        182,
+        85,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "88848caed9c760b50044d884c7d1c59776dd15ff60321ec58db3473b63f57374",
+  "leafNormalSha256": "30aa28b61f25cbdd2e58634b2fb888d370accec16b0116f38f2261be054ab9c0",
+  "leafOrmSha256": "6b99163295b6eda76aa170cd955e3ed1318f403d2db1c7368954a1869891bbdf"
+}

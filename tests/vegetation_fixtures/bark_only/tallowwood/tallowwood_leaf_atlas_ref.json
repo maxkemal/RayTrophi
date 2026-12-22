@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tallowwood",
+  "family": "lance/stringybark",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.128,
+    "form": "lance",
+    "ribs": 16,
+    "teeth": 0,
+    "bend": 0.22,
+    "adultLength": 0.12,
+    "blade": "Tallowwood",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      84.71,
+      111.66,
+      63.68,
+      104.07
+    ],
+    "minRgba": [
+      29,
+      44,
+      27,
+      0
+    ],
+    "maxRgba": [
+      193,
+      227,
+      122,
+      255
+    ],
+    "alphaCoverageGe050": 0.40813,
+    "samples": {
+      "topLeft": [
+        55,
+        82,
+        49,
+        0
+      ],
+      "center": [
+        76,
+        103,
+        59,
+        0
+      ],
+      "midRight": [
+        117,
+        147,
+        83,
+        0
+      ],
+      "bottomMid": [
+        126,
+        155,
+        85,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "484f59bd215b61a7f88a4d386c82f330b94207704fe9bb547cdd1c0731333a20",
+  "leafNormalSha256": "703a482160a2d8eb13840dde11efd369d8d40ed38fc06d6a8105bf7669fc4084",
+  "leafOrmSha256": "c9ecc1a56a9bdf39f5b14e0f826818702f640f6c9687074f836468f8b9966252"
+}

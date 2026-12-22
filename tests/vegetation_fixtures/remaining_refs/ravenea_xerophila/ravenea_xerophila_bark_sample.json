@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Ravenea xerophila",
+  "family": "frond/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      137.81,
+      130.87,
+      109.99,
+      255
+    ],
+    "minRgba": [
+      50,
+      44,
+      34,
+      255
+    ],
+    "maxRgba": [
+      225,
+      207,
+      172,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        147,
+        143,
+        123,
+        255
+      ],
+      "center": [
+        137,
+        129,
+        107,
+        255
+      ],
+      "midRight": [
+        118,
+        111,
+        92,
+        255
+      ],
+      "bottomMid": [
+        140,
+        134,
+        114,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128.01,
+      252.96,
+      255
+    ],
+    "minRgba": [
+      9,
+      10,
+      157,
+      255
+    ],
+    "maxRgba": [
+      244,
+      246,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        148,
+        147,
+        252,
+        255
+      ],
+      "center": [
+        117,
+        132,
+        254,
+        255
+      ],
+      "midRight": [
+        121,
+        120,
+        255,
+        255
+      ],
+      "bottomMid": [
+        133,
+        141,
+        254,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      247.31,
+      168.47,
+      0,
+      130.41
+    ],
+    "minRgba": [
+      94,
+      108,
+      0,
+      50
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      204
+    ],
+    "alphaCoverageGe050": 0.6643,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        133
+      ],
+      "center": [
+        254,
+        178,
+        0,
+        132
+      ],
+      "midRight": [
+        249,
+        165,
+        0,
+        126
+      ],
+      "bottomMid": [
+        250,
+        171,
+        0,
+        137
+      ]
+    }
+  },
+  "barkAlbedoSha256": "567340326d6169a9e91eb3a58c4a9354056605f53c9e4a50d1627679fedee4b6",
+  "barkNormalSha256": "facd86cb5b2f58bcb6f96e67e79d6d3479958c9c1df912ba2966d88526efc591",
+  "barkOrmSha256": "622184e59e1bce15b66838778026fc71412a2c7f28b359e23a9bc79bf4436111"
+}

@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Pyrenean Oak",
+  "family": "oak/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.366,
+    "lobes": 6,
+    "depth": 0.68,
+    "pointed": false,
+    "ribs": 6,
+    "lobed": true,
+    "secondary": 0.082,
+    "petiole": 0.105
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      110.23,
+      135.45,
+      68.28,
+      120.09
+    ],
+    "minRgba": [
+      59,
+      80,
+      43,
+      0
+    ],
+    "maxRgba": [
+      234,
+      255,
+      127,
+      255
+    ],
+    "alphaCoverageGe050": 0.47094,
+    "samples": {
+      "topLeft": [
+        74,
+        99,
+        53,
+        0
+      ],
+      "center": [
+        97,
+        122,
+        62,
+        0
+      ],
+      "midRight": [
+        141,
+        169,
+        84,
+        0
+      ],
+      "bottomMid": [
+        155,
+        182,
+        88,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "84c1e822e9c91876aac786fe0528dfa86e3471bdd6b6970034f436219900e001",
+  "leafNormalSha256": "11413f334290e54176f5db2f2eb4fe1c9609b1a3ac1cc72fca54b1b6faaa1756",
+  "leafOrmSha256": "609fa6854e97d54b2718612047e324ea23b4fdc2369665c51fc0b59379c4d6c2"
+}

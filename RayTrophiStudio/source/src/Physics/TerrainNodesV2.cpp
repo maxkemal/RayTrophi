@@ -4709,6 +4709,58 @@ namespace TerrainNodesV2 {
         if (edited) dirty = true;
     }
 
+    namespace {
+    // Water V4 bodies are named after the graph node that publishes them:
+    // <AutoRiver|AutoLake>_T<terrain>_N<node>_<feature>.
+
+    // Takes the published body out of the world so its geometry can be rebuilt.
+    // Its material, waves and foam are the user's and stay. A river's name ends
+    // in a river id that changes on every evaluation, hence the prefix match.
+    bool takePublishedWaterBody(const std::string& name, bool allowSuffix, Water::WaterBody& out) {
+        Water::WaterWorld& world = Water::WaterWorld::global();
+        for (const Water::WaterBody& body : world.bodies()) {
+            if (body.name != name && !(allowSuffix && body.name.rfind(name + "_", 0) == 0)) continue;
+            out = body;
+            (void)world.removeBody(out.id);
+            return true;
+        }
+        return false;
+    }
+
+    template <typename Drop>
+    void removeWaterBodiesIf(Drop&& drop) {
+        Water::WaterWorld& world = Water::WaterWorld::global();
+        std::vector<uint64_t> ids;
+        for (const Water::WaterBody& body : world.bodies()) {
+            if (drop(body)) ids.push_back(body.id);
+        }
+        for (uint64_t bodyId : ids) (void)world.removeBody(bodyId);
+    }
+
+    // Bodies of one publisher that its latest evaluation did not publish again.
+    void removeStaleWaterBodies(const std::string& ownershipPrefix, const std::vector<uint64_t>& published) {
+        removeWaterBodiesIf([&](const Water::WaterBody& body) {
+            return body.name.rfind(ownershipPrefix, 0) == 0 &&
+                std::find(published.begin(), published.end(), body.id) == published.end();
+        });
+    }
+
+    // Bodies whose publishing node is not in the graph any more. Projects saved
+    // while node ids still changed on load carry one such set per open.
+    template <typename Node>
+    void removeOrphanWaterBodies(const std::string& terrainPrefix, const std::vector<Node*>& publishers) {
+        removeWaterBodiesIf([&](const Water::WaterBody& body) {
+            if (body.name.rfind(terrainPrefix, 0) != 0) return false;
+            const char* digits = body.name.c_str() + terrainPrefix.size();
+            char* end = nullptr;
+            const unsigned long nodeId = std::strtoul(digits, &end, 10);
+            if (end == digits || *end != '_') return false;
+            return std::none_of(publishers.begin(), publishers.end(),
+                [nodeId](const Node* node) { return node->id == nodeId; });
+        });
+    }
+    } // namespace
+
     NodeSystem::PinValue LakeSurfaceOutputNode::compute(
         int outputIndex, NodeSystem::EvaluationContext& ctx) {
         (void)outputIndex;
@@ -4816,11 +4868,15 @@ namespace TerrainNodesV2 {
             if ((sourceLakeNodeId < 0 || body.sourceNodeId == sourceLakeNodeId) &&
                 body.type == WaterBodyType::Lake) body.waterSurfaceId = -1;
         }
-        if (!generateWaterMeshes || !pendingFields[0].isValid()) return changed;
+        std::vector<uint64_t> publishedBodies;
+        if (!generateWaterMeshes || !pendingFields[0].isValid() ||
+            pendingFields[0].width < 2 || pendingFields[0].height < 2) {
+            removeStaleWaterBodies(ownershipPrefix, publishedBodies);
+            return changed;
+        }
 
         const int w = pendingFields[0].width;
         const int h = pendingFields[0].height;
-        if (w < 2 || h < 2) return changed;
         const float cellSizeX = terrain->heightmap.scale_xz / static_cast<float>(w - 1);
         const float cellSizeZ = terrain->heightmap.scale_xz / static_cast<float>(h - 1);
         const float scaleY = (std::max)(terrain->heightmap.scale_y, 1e-6f);
@@ -5009,10 +5065,10 @@ namespace TerrainNodesV2 {
             surface->generated_extent = body.area;
             {
                 Water::WaterWorld& ww = Water::WaterWorld::global();
-                if (const Water::WaterBody* existing = ww.findBodyByName(surfaceName)) {
-                    (void)ww.removeBody(existing->id);
-                }
                 Water::WaterBody lakeV4;
+                if (!takePublishedWaterBody(surfaceName, false, lakeV4)) {
+                    Water::applyWaterPreset(Water::WaterPreset::Lake, lakeV4);
+                }
                 lakeV4.name = surfaceName;
                 lakeV4.kind = Water::WaterBodyKind::Lake;
                 lakeV4.elevation = body.surfaceElevation + surfaceOffsetMeters;
@@ -5020,9 +5076,8 @@ namespace TerrainNodesV2 {
                 lakeV4.boundsMin = Vec3(body.boundsMin.x, lakeV4.elevation - lakeV4.defaultDepth, body.boundsMin.z);
                 lakeV4.boundsMax = Vec3(body.boundsMax.x, lakeV4.elevation + 1.0f, body.boundsMax.z);
                 lakeV4.legacySourceId = surface->id;
-                Water::applyWaterPreset(Water::WaterPreset::Lake, lakeV4);
                 uint64_t newLakeId = 0;
-                (void)ww.createBody(lakeV4, newLakeId);
+                if (ww.createBody(lakeV4, newLakeId).ok) publishedBodies.push_back(newLakeId);
             }
             AuthoredWaterProfile authored;
             authored.surfaceId = surface->id;
@@ -5044,6 +5099,7 @@ namespace TerrainNodesV2 {
             ++generatedCount;
             changed = true;
         }
+        removeStaleWaterBodies(ownershipPrefix, publishedBodies);
         return changed;
     }
 
@@ -5970,9 +6026,13 @@ namespace TerrainNodesV2 {
         }
         generatedRiverIds.clear();
 
+        std::vector<uint64_t> publishedBodies;
         const int w = terrain->heightmap.width;
         const int h = terrain->heightmap.height;
-        if (w < 2 || h < 2) return changed;
+        if (w < 2 || h < 2) {
+            removeStaleWaterBodies(ownershipPrefix, publishedBodies);
+            return changed;
+        }
         const float size = terrain->heightmap.scale_xz;
         const float heightScale = terrain->heightmap.scale_y;
         const Matrix4x4 terrainTransform = terrain->transform
@@ -6107,15 +6167,15 @@ namespace TerrainNodesV2 {
             }
             {
                 Water::WaterWorld& ww = Water::WaterWorld::global();
-                if (const Water::WaterBody* existing = ww.findBodyByName(river->name)) {
-                    (void)ww.removeBody(existing->id);
-                }
                 Water::WaterBody riverV4;
+                if (!takePublishedWaterBody(riverName, true, riverV4)) {
+                    riverV4.inputPriority = 10;
+                    Water::applyWaterPreset(Water::WaterPreset::River, riverV4);
+                }
                 riverV4.name = river->name;
                 riverV4.kind = Water::WaterBodyKind::River;
-                riverV4.inputPriority = 10;
                 riverV4.legacySourceId = river->id;
-                Water::applyWaterPreset(Water::WaterPreset::River, riverV4);
+                riverV4.riverPoints.clear();
                 for (size_t pi = 0; pi < river->spline.points.size(); ++pi) {
                     const auto& pt = river->spline.points[pi];
                     Water::WaterRiverPoint wrp;
@@ -6133,10 +6193,11 @@ namespace TerrainNodesV2 {
                     riverV4.riverPoints.push_back(wrp);
                 }
                 uint64_t newRiverId = 0;
-                (void)ww.createBody(riverV4, newRiverId);
+                if (ww.createBody(riverV4, newRiverId).ok) publishedBodies.push_back(newRiverId);
             }
             changed = true;
         }
+        removeStaleWaterBodies(ownershipPrefix, publishedBodies);
         return changed;
     }
 
@@ -11447,6 +11508,11 @@ namespace TerrainNodesV2 {
                 sceneTopologyChanged |= riverNode->applyGeneratedRivers(scene, terrain);
             }
         }
+        if (!ctx.isCancelled()) {
+            const std::string terrainTag = "_T" + std::to_string(terrain->id) + "_N";
+            removeOrphanWaterBodies("AutoLake" + terrainTag, lakeSurfaceOutputNodes);
+            removeOrphanWaterBodies("AutoRiver" + terrainTag, riverOutputNodes);
+        }
         return sceneTopologyChanged;
     }
 
@@ -13971,6 +14037,17 @@ namespace TerrainNodesV2 {
         size_t droppedLegacyPorts = 0;
         std::unordered_map<uint32_t, uint32_t> oldToNewNodeId;
         
+        // Nodes keep their saved ids: generated water, its surfaces and their
+        // names refer to them across a save. Ids handed out while loading start
+        // above every saved one, so the two never meet.
+        std::unordered_set<uint32_t> keptNodeIds;
+        if (j.contains("nodes") && j["nodes"].is_array()) {
+            for (const auto& nodeJson : j["nodes"]) {
+                nextNodeId = (std::max)(nextNodeId, nodeJson.value("id", 0u) + 1u);
+            }
+        }
+        const uint32_t firstFreshNodeId = nextNodeId;
+
         // Load nodes
         if (j.contains("nodes") && j["nodes"].is_array()) {
             for (const auto& nodeJson : j["nodes"]) {
@@ -14157,6 +14234,11 @@ namespace TerrainNodesV2 {
                 }
                 
                 if (newNode) {
+                    if (oldNodeId != 0 && keptNodeIds.insert(oldNodeId).second) {
+                        newNode->id = oldNodeId;
+                        for (auto& pin : newNode->inputs) pin.nodeId = oldNodeId;
+                        for (auto& pin : newNode->outputs) pin.nodeId = oldNodeId;
+                    }
                     // Store ID mapping
                     oldToNewNodeId[oldNodeId] = newNode->id;
                     
@@ -14222,6 +14304,9 @@ namespace TerrainNodesV2 {
             }
         }
         
+        nextNodeId = firstFreshNodeId;
+        for (const auto& node : nodes) nextNodeId = (std::max)(nextNodeId, node->id + 1u);
+
         // Controller references are serialized as node IDs, so remap them just
         // like links before the newly allocated graph IDs are used.
         const auto remapNodeId = [&](uint32_t oldId) -> uint32_t {

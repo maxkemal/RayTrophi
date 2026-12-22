@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Yellow Gum",
+  "family": "lance/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.141,
+    "form": "lance",
+    "ribs": 13,
+    "teeth": 0,
+    "bend": 0.26,
+    "adultLength": 0.15,
+    "blade": "Yellow Gum",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      102.67,
+      126.93,
+      80.91,
+      104.52
+    ],
+    "minRgba": [
+      46,
+      60,
+      42,
+      0
+    ],
+    "maxRgba": [
+      204,
+      239,
+      130,
+      255
+    ],
+    "alphaCoverageGe050": 0.40987,
+    "samples": {
+      "topLeft": [
+        77,
+        99,
+        70,
+        0
+      ],
+      "center": [
+        95,
+        118,
+        77,
+        0
+      ],
+      "midRight": [
+        130,
+        159,
+        97,
+        0
+      ],
+      "bottomMid": [
+        138,
+        165,
+        96,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c928929d8ce1ec80f4b897b75985a6dd9b039a9f5103dfa1d92802468bee5878",
+  "leafNormalSha256": "fe7a90a23b00de41e1b66f8bfb25d6d01cac051f963e766c6e97586558c4a324",
+  "leafOrmSha256": "ca2a94fc306933a10524358596e3357a34693551dbc0f9daade1b4138bafa3f6"
+}

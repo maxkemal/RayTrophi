@@ -1,0 +1,97 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Lenga Beech",
+  "botanicalName": "Nothofagus pumilio",
+  "slug": "lenga_beech",
+  "family": "round/plate",
+  "shape": "round",
+  "barkType": "plate",
+  "margin": "scalloped",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": true,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.11,
+      "upper": 0.94,
+      "fork": 0.81,
+      "tip": 0.21
+    },
+    "blade": {
+      "petiole": 0.084
+    },
+    "defaults": {
+      "bark": "#88715e",
+      "grooveScale": 0.7,
+      "grooveDepth": 0.74,
+      "lichen": 0.26,
+      "scars": 0.26,
+      "margin": "scalloped",
+      "toothDepth": 0.088,
+      "leafFold": 0.14,
+      "veins": 0.79,
+      "leafCurl": 0.09
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.38,
+    "form": "round",
+    "ribs": 6,
+    "teeth": 12,
+    "bend": 0,
+    "petiole": 0.084,
+    "blade": "Lenga Beech"
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#88715e",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.27,
+    "barkScale": 1,
+    "grooveScale": 0.7,
+    "grooveDepth": 0.74,
+    "scars": 0.26,
+    "lichen": 0.26,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 12,
+    "radius": 0.4,
+    "bend": 0.55,
+    "lean": 0.19,
+    "flare": 0.65,
+    "start": 0.154,
+    "spread": 0.51,
+    "lift": 0.6,
+    "twist": 0.77,
+    "branches": 19,
+    "forks": 8,
+    "density": 1.37,
+    "leafSize": 0.161,
+    "droop": 0.24,
+    "irregularity": 0.86,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:round",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:round",
+  "clusters": [
+    "leaf_shape:round",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

@@ -57,6 +57,8 @@ layout(set = 0, binding = 3, rgba16f) uniform writeonly image2D outResolved;
 layout(set = 0, binding = 4, rgba16f) uniform writeonly image2D outMotion;
 // xyz: previous model point projected by CURRENT camera; w: 1 valid, -1 new, 0 sky/fallback.
 layout(set = 0, binding = 5) uniform sampler2D inPreviousClip;
+// Water V4 (W2b): 0 = no water. Valid only with TAA_WATER.
+layout(set = 0, binding = 6) uniform sampler2D inWaterReactive;
 
 layout(push_constant) uniform Push {
     // ★★★★ TEK matris: `prevViewProj * inverse(viewProjUnjittered)`. Iki ayri
@@ -88,6 +90,7 @@ layout(push_constant) uniform Push {
 const uint TAA_COLOR_HISTORY = 1u;
 const uint TAA_PREV_CAMERA = 2u;
 const uint TAA_OBJECT_MODELS = 4u;
+const uint TAA_WATER = 8u;
 
 vec3 rgbToYCoCg(vec3 c) {
     return vec3(0.25 * c.r + 0.5 * c.g + 0.25 * c.b,
@@ -327,6 +330,11 @@ void main() {
     }
     boundary = smoothstep(0.25, 1.25, boundary);
     still *= 1.0 - max(objectWeight, boundary);
+    // Water keeps moving under a still camera: waves, reflections and foam
+    // must not enter the long average that settles a static scene.
+    float water = (pc.historyFlags & TAA_WATER) != 0u ? texelFetch(inWaterReactive, p, 0).r : 0.0;
+    float isWater = smoothstep(0.0, 0.08, water);
+    still *= 1.0 - isWater;
     // ★★★ WAKE TEST. `still` above is CAMERA motion plus the velocity of the
     //   four 1-px neighbours. The pixel a swaying branch has just LEFT shows
     //   static sky/ridge (zero velocity), and once the branch moved more than
@@ -455,6 +463,9 @@ void main() {
 
     // Keep the original Karis weights even when restoring a bright tip.
     // Otherwise the brighter current sample could give history MORE weight.
+    // About eight frames of history on open water, two or three on foam.
+    blend = max(blend, isWater * mix(0.09, 0.50, clamp((water - 0.12) / 0.5, 0.0, 1.0)));
+
     const float wc = karisWeight(current);
     const float wh = karisWeight(hist);
     uint pairs = behind & (bitfieldReverse(behind) >> 23u) & 15u;

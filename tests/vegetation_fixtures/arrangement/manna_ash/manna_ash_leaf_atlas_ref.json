@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Manna Ash",
+  "family": "compound/smooth",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.384,
+    "pairs": 3,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.297,
+    "tooth": 0.085
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      165.66,
+      177.01,
+      130.04,
+      91.17
+    ],
+    "minRgba": [
+      58,
+      85,
+      38,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.35752,
+    "samples": {
+      "topLeft": [
+        73,
+        104,
+        46,
+        0
+      ],
+      "center": [
+        215,
+        207,
+        187,
+        0
+      ],
+      "midRight": [
+        220,
+        212,
+        192,
+        0
+      ],
+      "bottomMid": [
+        255,
+        246,
+        223,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "19681639b139502f05c6f58344d48a713eb3c9ab92981bd017900de611eaddc0",
+  "leafNormalSha256": "b5cc3828209eb8061c62c1a2f250f16460cc8ec0200f8378ce663b3a196434c1",
+  "leafOrmSha256": "c93bf769d1ec2cc53e8a51d929b5c4f1ef9df8ce3c7957b146668919a9ff0ee6"
+}

@@ -1,13 +1,26 @@
 #include "PlayerOperatorWidgets.h"
+#include "../Atmosphere/StudioAtmosphere.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdint>
 #include <initializer_list>
+#include <string_view>
 #include <utility>
 
 namespace PlayerConsole {
 namespace {
 struct Panel {
+    bool studio = false;
+    std::string error;
+    rtapi::Result dispatch(const std::string& operation, const json& config, json& out) {
+#ifndef RT_PLAYER
+        if (studio) {
+            return rtapi::studioAtmosphere(operation.substr(sizeof("atmosphere.") - 1),
+                                           config, out);
+        }
+#endif
+        return rtapi::playerOperator(operation, config, out);
+    }
     json values;
     json preview = json::object();
     json patch = json::object();
@@ -29,11 +42,18 @@ struct Panel {
 
     bool invoke(const char* operation) {
         json output;
-        const auto result = rtapi::playerOperator(operation, patch, output);
+        const auto result = dispatch(operation, patch, output);
         patch = json::object();
         if (!result.ok) {
-            ui.error = result.error;
+            if (studio) {
+                error = result.error;
+            } else {
+                ui.error = result.error;
+            }
             return false;
+        }
+        if (std::string_view(operation) != "atmosphere.status") {
+            error.clear();
         }
         values = std::move(output);
         next = ImGui::GetTime() + .20;
@@ -374,13 +394,21 @@ void surfaceField(Panel& p) {
         return;
     }
     const auto& center = info.at("center");
+    bool objects = info.value("object_snow_enabled", true);
+    if (ImGui::Checkbox(tr("player.atm.object_snow", "Snow on objects"), &objects)) {
+        json result;
+        const auto reply = p.dispatch("atmosphere.field_object_snow", {{"enabled", objects}},
+                                      result);
+        p.fieldFeedback = reply.ok ? "" : reply.error;
+        p.next = 0;
+    }
     ImGui::TextWrapped("XZ %.1f / %.1f m   %d Hz", center[0].get<float>(),
                        center[1].get<float>(), info.at("update_hz").get<int>());
     wrapped(tr("player.atm.field_help",
         "Session snapshot. Loading affects only overlapping ground cells."));
     const auto capture = [&](json& target) {
         json result;
-        const auto reply = rtapi::playerOperator("atmosphere.field_capture", json::object(), result);
+        const auto reply = p.dispatch("atmosphere.field_capture", json::object(), result);
         if (!reply.ok) {
             p.fieldFeedback = reply.error;
             return false;
@@ -390,7 +418,7 @@ void surfaceField(Panel& p) {
     };
     const auto restore = [&](const json& data) {
         json result;
-        const auto reply = rtapi::playerOperator("atmosphere.field_restore", data, result);
+        const auto reply = p.dispatch("atmosphere.field_restore", data, result);
         p.fieldFeedback = reply.ok ? tr("player.atm.field_done", "Surface restored.") : reply.error;
         return reply.ok;
     };
@@ -716,6 +744,18 @@ void persistence(Panel& p) {
     }
     columns([&] {
         label(tr("player.atm.start", "PROJECT STARTUP"), mint);
+        if (p.studio) {
+            wrapped(tr("player.atm.startup_hint", "Save normally after updating startup. This replaces the previous playback settings."));
+            if (action(tr("player.atm.startup", "Use current cycle and surface"), ImVec2(-1, 40), true)) {
+                p.patch = {{"enabled", true}};
+                p.invoke("atmosphere.startup");
+            }
+            if (playback && action(tr("player.atm.clear_playback", "Clear startup playback"), ImVec2(-1, 40))) {
+                p.patch = {{"enabled", false}};
+                p.invoke("atmosphere.startup");
+            }
+            return;
+        }
         wrapped(project.c_str());
         wrapped(tr("player.atm.projectnote", "Save the current sky and weather as the startup atmosphere."));
         if (action(tr("player.atm.saveproject", "Save to project"), ImVec2(-1, 40), true)) {
@@ -724,7 +764,8 @@ void persistence(Panel& p) {
         }
     }, [&] {
         label(tr("player.atm.library", "MY PROFILES"), mint);
-        wrapped(tr("player.atm.shared", "Available across projects on this device. Loading a profile can be undone."));
+        wrapped(p.studio ? tr("player.atm.session_profiles", "Profiles last for this Studio session. Loading can be undone.") :
+            tr("player.atm.shared", "Available across projects on this device. Loading a profile can be undone."));
         const auto& names = p.values.at("profiles");
         if (!names.empty()) {
             ImGui::SetNextItemWidth(-1.f);
@@ -785,7 +826,7 @@ void quality(Panel& p) {
         number(p, "rt_bounces", tr("player.atm.scatter", "Scattering bounces"), 1, 12, "%d", true);
         number(p, "wind_hz", tr("player.atm.hz", "Foliage updates (0 = every frame)"), 0, 120, "%d Hz", true);
     });
-    if (action(tr("player.atm.save", "Save device quality"), ImVec2(-1, 40), true)) {
+    if (!p.studio && action(tr("player.atm.save", "Save device quality"), ImVec2(-1, 40), true)) {
         ui.error.clear();
         if (p.invoke("atmosphere.save")) {
             p.messageUntil = ImGui::GetTime() + 3;
@@ -820,20 +861,23 @@ void visualMoodPresets(Panel& page, std::string& activePreset) {
          IM_COL32(66, 76, 92, 255), IM_COL32(124, 136, 150, 255), IM_COL32(188, 198, 212, 255), 4},
         {"rainy", "player.atm.preset_rainy", "Rainy",
          IM_COL32(42, 56, 78, 255), IM_COL32(84, 108, 132, 255), IM_COL32(126, 198, 255, 255), 5},
+        {"snow", "player.atm.preset_snow", "Snow",
+         IM_COL32(113, 144, 171, 255), IM_COL32(201, 223, 242, 255), IM_COL32(255, 255, 255, 255), 8},
         {"storm", "player.atm.preset_storm", "Storm",
          IM_COL32(28, 32, 54, 255), IM_COL32(64, 60, 96, 255), IM_COL32(216, 186, 255, 255), 6},
         {"clear_night", "player.atm.preset_night", "Clear Night",
          IM_COL32(12, 18, 38, 255), IM_COL32(30, 46, 82, 255), IM_COL32(218, 232, 255, 255), 7},
     };
     const float avail = ImGui::GetContentRegionAvail().x;
-    const int cols = avail >= S(540) ? 4 : (avail >= S(260) ? 2 : 1);
+    const float minCard = std::max(S(145), 9.5f * ImGui::GetFontSize());
+    const int cols = avail >= 4 * minCard ? 4 : (avail >= 2 * minCard ? 2 : 1);
     const float cardH = S(58);
     label(tr("player.atm.mood_presets", "ATMOSPHERE PRESETS"), mint);
     if (ImGui::BeginTable("##atm_mood_cards", cols, ImGuiTableFlags_SizingStretchSame)) {
         for (const auto& preset : kPresets) {
             ImGui::TableNextColumn();
             const ImVec2 pos = ImGui::GetCursorScreenPos();
-            const float w = std::max(S(96), ImGui::GetContentRegionAvail().x);
+            const float w = std::max(1.0f, ImGui::GetContentRegionAvail().x);
             const std::string btnId = std::string("##mood_") + preset.id;
             if (ImGui::InvisibleButton(btnId.c_str(), ImVec2(w, cardH), ImGuiButtonFlags_EnableNav)) {
                 page.patch = {{"name", preset.id}};
@@ -872,14 +916,25 @@ void visualMoodPresets(Panel& page, std::string& activePreset) {
                 if (preset.glyph == 5) {
                     draw->AddLine(add(gc, -S(4), S(6)), add(gc, -S(6), S(12)), IM_COL32(130, 210, 255, 240), S(1.6f));
                     draw->AddLine(add(gc, S(2), S(6)), add(gc, 0, S(12)), IM_COL32(130, 210, 255, 240), S(1.6f));
+                } else if (preset.glyph == 8) {
+                    for (int i = -1; i <= 1; ++i) {
+                        draw->AddCircleFilled(add(gc, i * S(6), S(i ? 8 : 12)), S(1.7f),
+                                              preset.accent);
+                    }
                 } else if (preset.glyph == 6) {
                     draw->AddLine(add(gc, S(1), S(4)), add(gc, -S(3), S(10)), IM_COL32(255, 232, 130, 255), S(2.0f));
                     draw->AddLine(add(gc, -S(3), S(10)), add(gc, S(2), S(15)), IM_COL32(255, 232, 130, 255), S(2.0f));
                 }
             }
             const char* title = tr(preset.key, preset.fallback);
-            draw->AddText(add(pos, S(14) + swatchW, (cardH - ImGui::GetFontSize()) * 0.5f),
-                          active ? mint : ink, title);
+            const float x = S(14) + swatchW;
+            const float wrapWidth = std::max(1.0f, w - x - S(4));
+            const float textH = ImGui::CalcTextSize(title, nullptr, false, wrapWidth).y;
+            draw->PushClipRect(pos, end, true);
+            draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(),
+                          add(pos, x, std::max(0.0f, (cardH - textH) * 0.5f)),
+                          active ? mint : ink, title, nullptr, wrapWidth);
+            draw->PopClipRect();
             draw->AddRect(pos, end, active ? mint : (hovered ? violet : border),
                           S(10), 0, active ? 1.8f : 1.0f);
         }
@@ -888,12 +943,9 @@ void visualMoodPresets(Panel& page, std::string& activePreset) {
     ImGui::Spacing();
 }
 
-void atmospherePanel() {
-    static Panel page;
-    static std::string activePreset;
-    static bool showAdvanced = false;
-    const auto project = ui.status.value("project", "");
-    if (project.empty() || AppRuntime::playerSceneLoad().presenting()) {
+static void drawAtmosphere(Panel& page, std::string& activePreset, bool& showAdvanced) {
+    const auto project = page.studio ? std::string("studio") : ui.status.value("project", "");
+    if (!page.studio && (project.empty() || AppRuntime::playerSceneLoad().presenting())) {
         wrapped(tr("player.atm.open", "Open a game to adjust its atmosphere."));
         return;
     }
@@ -908,13 +960,42 @@ void atmospherePanel() {
             page.profile[0] = 0;
             activePreset.clear();
         }
+        const auto previous = page.values.is_object() ? page.values.value("studio_revision", 0ull) : 0;
         if (!page.invoke("atmosphere.status")) {
+            if (page.studio) {
+                wrapped(page.error.c_str());
+            }
             return;
+        }
+        if (page.studio && previous != page.values.value("studio_revision", 0ull)) {
+            auto status = std::move(page.values);
+            page = Panel{};
+            page.studio = true;
+            page.values = std::move(status);
+            activePreset.clear();
         }
         page.project = project;
     }
-    heading(tr("player.atm.title", "Atmosphere"),
-            tr("player.atm.help", "Drag the sky dial or pick a mood card. Open Advanced for detailed controls."));
+    if (page.studio) {
+        if (!page.error.empty()) {
+            wrapped(page.error.c_str());
+        }
+        const bool running = page.values.value("preview", false);
+        const auto* button = running ? tr("player.atm.pause", "Pause weather") :
+                                      tr("player.atm.live", "Live weather");
+        if (action(button, ImVec2(-1, 36), running)) {
+            page.patch = {{"enabled", !running}};
+            page.invoke("atmosphere.preview");
+        }
+        ImGui::TextWrapped("%.1f s   %.1f C   %.1f mm/h   %.1f m/s",
+                           page.values.at("preview_seconds").get<double>(),
+                           page.reading("temperature_c"), page.reading("rain_mm_h"),
+                           page.reading("wind_mps"));
+        wrapped(tr("player.atm.live_hint", "Pause the timeline for live weather. Edits affect the scene. For accumulation, open Weather."));
+    } else {
+        heading(tr("player.atm.title", "Atmosphere"),
+                tr("player.atm.help", "Drag the sky dial or pick a mood card. Open Advanced for detailed controls."));
+    }
     if (!page.values["warning"].get_ref<const std::string&>().empty()) {
         wrapped(page.values["warning"].get_ref<const std::string&>().c_str());
     }
@@ -987,4 +1068,22 @@ void atmospherePanel() {
         page.invoke("atmosphere.apply");
     }
 }
+void atmospherePanel() {
+    static Panel page;
+    static std::string activePreset;
+    static bool showAdvanced = false;
+    drawAtmosphere(page, activePreset, showAdvanced);
+}
+
+#ifndef RT_PLAYER
+void studioAtmospherePanel() {
+    static Panel page;
+    static std::string activePreset;
+    static bool showAdvanced = false;
+    page.studio = true;
+    ImGui::PushID("studioAtmosphere");
+    drawAtmosphere(page, activePreset, showAdvanced);
+    ImGui::PopID();
+}
+#endif
 } // namespace PlayerConsole

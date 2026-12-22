@@ -1,0 +1,96 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Canary Island Pine",
+  "botanicalName": "Pinus canariensis",
+  "slug": "canary_island_pine",
+  "family": "pine/plate",
+  "shape": "pine",
+  "barkType": "plate",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.99,
+    "widths": [
+      1.0207407407407407,
+      0.8285037037037036,
+      0.61,
+      0.3166814814814815,
+      0.03917037037037037
+    ],
+    "arch": -0.049,
+    "forkStart": null,
+    "forkLift": 0.42,
+    "spire": true,
+    "tiers": 11,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.451,
+    "pairs": 6,
+    "rise": 0.44627000000000006,
+    "tuft": 3,
+    "pine": {
+      "needle": 0.253,
+      "length": 1.13,
+      "weep": 0,
+      "scale": 2.897435897435897,
+      "aspect": 0.94
+    }
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#795441",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.2661904761904763,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.12,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 27,
+    "radius": 0.61,
+    "bend": 0.074,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.26,
+    "spread": 0.31,
+    "lift": 0.26,
+    "twist": 0.31958000000000003,
+    "branches": 27,
+    "forks": 8,
+    "density": 1.35,
+    "leafSize": 0.39,
+    "droop": 0.21,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "crown:spire",
+    "crown:tiers=11"
+  ],
+  "firstBlocker": "crown:spire",
+  "clusters": [
+    "crown:spire",
+    "crown:tiers"
+  ],
+  "ready": false
+}

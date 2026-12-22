@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Peach Tree",
+  "family": "apple/satin",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.159,
+    "form": "lance",
+    "ribs": 14,
+    "teeth": 22,
+    "bend": 0
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      118.49,
+      99.19,
+      54.19,
+      136.7
+    ],
+    "minRgba": [
+      58,
+      40,
+      27,
+      0
+    ],
+    "maxRgba": [
+      255,
+      168,
+      115,
+      255
+    ],
+    "alphaCoverageGe050": 0.53608,
+    "samples": {
+      "topLeft": [
+        69,
+        96,
+        41,
+        0
+      ],
+      "center": [
+        86,
+        50,
+        34,
+        0
+      ],
+      "midRight": [
+        86,
+        49,
+        34,
+        0
+      ],
+      "bottomMid": [
+        103,
+        59,
+        41,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "6a585e0e697eef454bc508cfee94bafbe70f46c301fe9542c0c7591b5f96396f",
+  "leafNormalSha256": "296d80dcd16301d8ed1b997d32d9cbaa7a1785efc026b3a5d33eb4534eebba3b",
+  "leafOrmSha256": "6a379c39ce1300a9e0ad3941787fb942f44415e8b0350159347b34fe503f18c7"
+}

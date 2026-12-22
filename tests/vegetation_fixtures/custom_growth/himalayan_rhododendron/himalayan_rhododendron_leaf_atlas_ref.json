@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Himalayan Rhododendron",
+  "family": "rhododendron/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.18,
+    "form": "obovate",
+    "ribs": 14,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.073,
+    "blade": "Himalayan Rhododendron"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      123.07,
+      52.25,
+      46.28,
+      113.54
+    ],
+    "minRgba": [
+      22,
+      23,
+      27,
+      0
+    ],
+    "maxRgba": [
+      255,
+      101,
+      73,
+      255
+    ],
+    "alphaCoverageGe050": 0.44527,
+    "samples": {
+      "topLeft": [
+        27,
+        67,
+        32,
+        0
+      ],
+      "center": [
+        199,
+        28,
+        53,
+        0
+      ],
+      "midRight": [
+        203,
+        28,
+        54,
+        0
+      ],
+      "bottomMid": [
+        240,
+        32,
+        63,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "48946a3d75d6a7324f55865dc44e0d456d4d913e149a2e863fd63c03ea468a7e",
+  "leafNormalSha256": "d2bfd701803ad97d2bfe6d193417f1f16fa3447e3678b087d7032d4e7f12681e",
+  "leafOrmSha256": "c7af14f359e9be96105b981f28550878d7b18ccd7c33f490882226fc509c512f"
+}

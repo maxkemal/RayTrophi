@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Black Willow",
+  "family": "lance/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.087,
+    "form": "lance",
+    "ribs": 17,
+    "teeth": 31,
+    "bend": 0.251
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      106.56,
+      130.23,
+      61.28,
+      121.02
+    ],
+    "minRgba": [
+      54,
+      73,
+      34,
+      0
+    ],
+    "maxRgba": [
+      214,
+      245,
+      115,
+      255
+    ],
+    "alphaCoverageGe050": 0.47458,
+    "samples": {
+      "topLeft": [
+        70,
+        92,
+        43,
+        0
+      ],
+      "center": [
+        94,
+        116,
+        55,
+        0
+      ],
+      "midRight": [
+        107,
+        131,
+        62,
+        0
+      ],
+      "bottomMid": [
+        153,
+        179,
+        84,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "fd9119d6f8f6e383a64cb43001e20e3d05ead3c48e2eb2b9def8a96eec90bd15",
+  "leafNormalSha256": "eed0f75a28d6a7a9a1fa771a83a45caf1b449568117227704e715301ae805512",
+  "leafOrmSha256": "ffe1f4c8f0a37f66b29b729aa5f4ed48836b45f97be7784aca4bd8ba94becbe6"
+}

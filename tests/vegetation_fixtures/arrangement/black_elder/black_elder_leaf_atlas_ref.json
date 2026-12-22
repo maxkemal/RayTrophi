@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Black Elder",
+  "family": "bloom/furrowed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.38,
+    "pairs": 2,
+    "pinnae": 0,
+    "terminal": true,
+    "compound": true,
+    "firstPair": 0.179,
+    "lastPair": 0.56,
+    "rise": 0.204,
+    "slender": 0.218,
+    "petiolule": 0.051,
+    "terminalWidth": 0.207,
+    "tooth": 0.135,
+    "axillary": "bloom"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      145.36,
+      161.86,
+      120.27,
+      80.14
+    ],
+    "minRgba": [
+      45,
+      74,
+      29,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.31427,
+    "samples": {
+      "topLeft": [
+        54,
+        88,
+        35,
+        0
+      ],
+      "center": [
+        213,
+        209,
+        186,
+        0
+      ],
+      "midRight": [
+        217,
+        213,
+        189,
+        0
+      ],
+      "bottomMid": [
+        255,
+        252,
+        229,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "bdd30f093ec41718f52a511e6528987fbcf35f18d1b32c99eae1bbfb61bbfe6d",
+  "leafNormalSha256": "245d59a77b9a5c09e619a65cd69b54ba6dd83cb48c429b6ecde081fff9948609",
+  "leafOrmSha256": "ea3f2c1c347563803d5f6caf4e3984a4fc16ded2e00fe50351c130d29315b36c"
+}

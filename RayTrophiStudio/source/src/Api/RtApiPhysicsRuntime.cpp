@@ -396,11 +396,87 @@ bool overlapSphere(const json &cfg, json &out, std::string &error) {
     return true;
 }
 
+// Buoyancy and drag of one body in simulated fluid and Water V4 (ocean, lake,
+// river current). Off by default, so without this a scripted body always sinks.
+bool fluidCoupling(const json &cfg, bool write, json &out, std::string &error) {
+    if (write) {
+        if (!onlyKeys(cfg, {"object", "enabled", "fluid_density", "buoyancy_scale", "drag", "quadratic_drag",
+                            "angular_drag", "max_coupling_speed"}, error))
+            return false;
+    } else if (!onlyKeys(cfg, {"object"}, error)) {
+        return false;
+    }
+    std::string object;
+    if (!stringField(cfg, "object", object, error, true)) return false;
+    if (!g_ctx) {
+        error = "rtapi is not bound to a UIContext";
+        return false;
+    }
+    SceneData &scene = g_ctx->scene;
+    const auto it = std::find_if(scene.rigid_bodies.begin(), scene.rigid_bodies.end(),
+                                 [&](const RigidBodyObject &b) { return b.source_name == object; });
+    if (it == scene.rigid_bodies.end()) {
+        error = "rigid_body_not_found: " + object;
+        return false;
+    }
+    RigidBodyObject &rb = *it;
+    if (write) {
+        bool enabled = rb.fluid_coupling_enabled;
+        if (cfg.contains("enabled")) {
+            if (!cfg["enabled"].is_boolean()) {
+                error = "enabled must be a boolean";
+                return false;
+            }
+            enabled = cfg["enabled"].get<bool>();
+        }
+        struct Field {
+            const char *key;
+            float value, low, high; // the panel's ranges
+        } fields[] = {{"fluid_density", rb.getFluidDensity(), 0.1f, 20000.0f},
+                      {"buoyancy_scale", rb.getBuoyancyScale(), 0.0f, 10.0f},
+                      {"drag", rb.getFluidDrag(), 0.0f, 100.0f},
+                      {"quadratic_drag", rb.getFluidQuadraticDrag(), 0.0f, 100.0f},
+                      {"angular_drag", rb.getFluidAngularDrag(), 0.0f, 100.0f},
+                      {"max_coupling_speed", rb.getFluidMaxCouplingSpeed(), 0.0f, 50.0f}};
+        for (Field &f : fields) {
+            if (!numberField(cfg, f.key, f.value, error)) return false;
+            if (f.value < f.low || f.value > f.high) {
+                error = std::string(f.key) + " is out of range";
+                return false;
+            }
+        }
+        rb.fluid_coupling_enabled = enabled;
+        rb.setFluidDensity(fields[0].value);
+        rb.setBuoyancyScale(fields[1].value);
+        rb.setFluidDrag(fields[2].value);
+        rb.setFluidQuadraticDrag(fields[3].value);
+        rb.setFluidAngularDrag(fields[4].value);
+        rb.setFluidMaxCouplingSpeed(fields[5].value);
+        // Same consequence as an edit in the physics panel.
+        if (scene.rigid_body_system) {
+            scene.rigid_body_system->resetRuntime(true);
+            scene.rigid_body_system->setBodies(&scene.rigid_bodies);
+        }
+        scene.invalidateRigidBodySimulationCache();
+    }
+    out = json{{"object", object}, {"enabled", rb.fluid_coupling_enabled},
+               {"fluid_density", rb.getFluidDensity()}, {"buoyancy_scale", rb.getBuoyancyScale()},
+               {"drag", rb.getFluidDrag()}, {"quadratic_drag", rb.getFluidQuadraticDrag()},
+               {"angular_drag", rb.getFluidAngularDrag()},
+               {"max_coupling_speed", rb.getFluidMaxCouplingSpeed()}};
+    // Of the last step the body was coupled in; coupled=false = never stepped.
+    out["last_step"] = {{"coupled", rb.dbg_coupled}, {"submerged_points", rb.dbg_submerged_pts},
+                        {"sample_points", rb.dbg_sample_count}, {"body_density", rb.dbg_body_density},
+                        {"buoyancy_accel_y", rb.dbg_buoy_accel_y}, {"drag_accel_y", rb.dbg_drag_accel_y},
+                        {"velocity_y", rb.dbg_vel_y}};
+    return true;
+}
+
 } // namespace
 
 Result physicsRuntimeCommand(const std::string &operation, const json &config, json &output) {
     if (renderJobActive() && operation != "list_constraints" && operation != "raycast" &&
-        operation != "overlap_sphere")
+        operation != "overlap_sphere" && operation != "get_fluid_coupling")
         return Result::fail("scene is locked by the final render job");
     std::string error;
     bool ok = false;
@@ -413,6 +489,8 @@ Result physicsRuntimeCommand(const std::string &operation, const json &config, j
         else if (operation == "set_velocity") ok = setVelocity(config, output, error);
         else if (operation == "raycast") ok = raycast(config, output, error);
         else if (operation == "overlap_sphere") ok = overlapSphere(config, output, error);
+        else if (operation == "get_fluid_coupling") ok = fluidCoupling(config, false, output, error);
+        else if (operation == "set_fluid_coupling") ok = fluidCoupling(config, true, output, error);
         else return Result::fail("unknown physics runtime operation: " + operation);
     } catch (const std::exception &exception) {
         return Result::fail(std::string("invalid_physics_request: ") + exception.what());

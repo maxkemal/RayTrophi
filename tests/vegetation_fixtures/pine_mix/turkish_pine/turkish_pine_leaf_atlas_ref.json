@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Turkish Pine",
+  "family": "pine/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.362,
+    "pairs": 7,
+    "rise": 0.46674000000000004,
+    "tuft": 2,
+    "pine": {
+      "needle": 0.125,
+      "length": 0.7338600000000001,
+      "weep": 0.35999999999999993,
+      "scale": 2.718,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      72,
+      116.69,
+      58.8,
+      65.27
+    ],
+    "minRgba": [
+      35,
+      53,
+      29,
+      0
+    ],
+    "maxRgba": [
+      142,
+      197,
+      110,
+      255
+    ],
+    "alphaCoverageGe050": 0.25594,
+    "samples": {
+      "topLeft": [
+        69,
+        115,
+        57,
+        0
+      ],
+      "center": [
+        69,
+        115,
+        57,
+        0
+      ],
+      "midRight": [
+        69,
+        115,
+        57,
+        0
+      ],
+      "bottomMid": [
+        69,
+        115,
+        57,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "c3bc97689b627e67ef2d257642835de1888d06eb8181e17f2390107865452302",
+  "leafNormalSha256": "d9c6d9dfba0c9b99616de221b8274fc2b5088ae115022312c2b1451b992fcaf0",
+  "leafOrmSha256": "26ca44270832fb66017c3020945313bd9f67179881d124383b3582ef5b092ff9"
+}

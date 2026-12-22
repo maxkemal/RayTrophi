@@ -21,6 +21,8 @@
  * =========================================================================
  */
 #include "Backend/VulkanBackend.h"
+#include "BlasGeometryUpload.h"
+#include "Water/WaterDynamicWaves.h"
 #include "Water/WaterVulkanRenderer.h"
 #include "../Viewport/RayFusionScatterRevision.h"
 #include "../Viewport/RayFusionShadowQueue.h"
@@ -3116,6 +3118,7 @@ uint32_t VulkanDevice::createBLAS(const BLASCreateInfo& info) {
     // Base device address of the (combined) geometry: a buffer we allocate+upload in host
     // mode, or the caller's pre-written GPU buffer in device-resident mode.
     BufferHandle geometryBuffer;     // owned only in host mode
+    BlasGeometryUpload geometryUpload;
     VkDeviceAddress geomBase = 0;
 
     if (info.useDeviceGeometry) {
@@ -3138,16 +3141,11 @@ uint32_t VulkanDevice::createBLAS(const BLASCreateInfo& info) {
         }
         geomBase = geometryBuffer.deviceAddress;
 
-        // Upload geometry via staging path (keeps persistent buffer device-local).
-        uint64_t off = 0;
-        uploadBuffer(geometryBuffer, info.vertexData, vertSize, off); off += vertSize;
-        if (normSize && info.normalData) { uploadBuffer(geometryBuffer, info.normalData, normSize, off); off += normSize; }
-        if (uvSize && info.uvData)       { uploadBuffer(geometryBuffer, info.uvData, uvSize, off); off += uvSize; }
-        if (idxSize && info.indexData)   { uploadBuffer(geometryBuffer, info.indexData, idxSize, off); off += idxSize; }
-        if (matSize && info.materialIndexData) { uploadBuffer(geometryBuffer, info.materialIndexData, matSize, off); off += matSize; }
-        if (ptSize) { uploadBuffer(geometryBuffer, info.pointinessData, ptSize, off); off += ptSize; }
-        if (atSize) { uploadBuffer(geometryBuffer, info.attribData, atSize, off); off += atSize; }
-        if (waterSize) { uploadBuffer(geometryBuffer, info.waterData, waterSize, off); }
+        geometryUpload.prepare(*this, geometryBuffer,
+            m_inBatchedBLASBuild && m_batchBLASCmd && !info.hasSkinning, totalGeomSize,
+            {{info.vertexData, vertSize}, {info.normalData, normSize}, {info.uvData, uvSize},
+             {info.indexData, idxSize}, {info.materialIndexData, matSize},
+             {info.pointinessData, ptSize}, {info.attribData, atSize}, {info.waterData, waterSize}});
     }
     
     // Build skinning separate buffers if required
@@ -3281,8 +3279,8 @@ uint32_t VulkanDevice::createBLAS(const BLASCreateInfo& info) {
         // though the exact same scene is stable when Vulkan RT is active from the
         // first frame. Fragment the batch into bounded submissions; each fragment
         // is completed before the shared scratch buffer and final TLAS are used.
-        constexpr uint32_t kMaxBLASBuildsPerSubmission = 4u;
-        if (m_batchBLASInCurrentCmd >= kMaxBLASBuildsPerSubmission) {
+        if (m_batchBLASInCurrentCmd >=
+            geometryUpload.submissionLimit(primitiveCount, kCompactionQueryCapacity)) {
             endSingleTimeCommands(m_batchBLASCmd);
             finishPendingBlasCompactions();
             m_batchBLASCmd = beginSingleTimeCommands();
@@ -3321,13 +3319,15 @@ uint32_t VulkanDevice::createBLAS(const BLASCreateInfo& info) {
             VkMemoryBarrier barrier{};
             barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
             barrier.srcAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
-            barrier.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
+            barrier.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR |
+                                    VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
             vkCmdPipelineBarrier(m_batchBLASCmd,
                 VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
                 VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
                 0, 1, &barrier, 0, nullptr, 0, nullptr);
         }
         buildInfo.scratchData.deviceAddress = m_batchScratchBuffer.deviceAddress;
+        geometryUpload.record(m_batchBLASCmd, geometryBuffer.buffer);
         fpCmdBuildAccelerationStructuresKHR(m_batchBLASCmd, 1, &buildInfo, &pRangeInfo);
         if (wantCompaction) recordBlasCompactionQuery(m_batchBLASCmd, blasHandle.accel);
         m_batchBLASCount++;
@@ -13671,7 +13671,7 @@ void VulkanBackendAdapter::uploadMaterials(const std::vector<MaterialData>& mate
     // reassignment that happened between buildRasterGeometry and uploadMaterials is
     // reflected immediately (fixes startup material mismatch: wrong object → material).
     for (auto& [key, rmb] : m_rasterMeshes) {
-        if (!rmb.cpuMatIds.empty() && rmb.matIdBuffer.buffer) {
+        if (!rmb.packedPlantIds && !rmb.cpuMatIds.empty() && rmb.matIdBuffer.buffer) {
             m_device->uploadBuffer(rmb.matIdBuffer,
                                    rmb.cpuMatIds.data(),
                                    rmb.cpuMatIds.size() * sizeof(uint32_t), 0);
@@ -17184,6 +17184,10 @@ void VulkanBackendAdapter::setCloudState(const atmosphere::CloudState& clouds, f
          fogRevision != m_cloudFogRevisionSeen);
     m_cloudFogRevisionSeen = fogRevision;
     m_cachedClouds = clouds;
+    // W4b: rain reaching the ground rings the water surface (snow does not).
+    Water::setSurfaceRainRate((clouds.layers[0].enabled && !clouds.precipitation.snow)
+                                  ? clouds.precipitation.rate_mm_h * clouds.precipitation.ground_fraction
+                                  : 0.0f);
     m_cloudTime = time_seconds;
     m_cloudDrift = drift_m;
     m_cloudWind = wind_mps;
@@ -17267,6 +17271,8 @@ void VulkanBackendAdapter::recordCloudRasterPass(VkCommandBuffer cmd, uint32_t w
     f.info[3] = static_cast<uint32_t>(std::clamp(m_cachedClouds.quality.realtime_steps, 16, 512));
     m_device->recordCloudRaster(cmd, f);
     std::memcpy(m_cloudRasterPrev.camPos, f.camPos, sizeof(float) * 16);
+    // The water samples the same shadow map later this frame (resolveWaterSky).
+    std::memcpy(m_cloudRasterPrev.shadowCenter, f.shadowCenter, sizeof(f.shadowCenter));
     m_cloudRasterHistoryValid = true;
     m_cloudRasterWritten = true;
 }
@@ -17734,7 +17740,7 @@ bool VulkanBackendAdapter::ensureInteractiveViewportResourcesImpl(const std::str
                 if (mpVertModule && mpFragModule) {
                     VkPhysicalDeviceProperties mpDevProps{};
                     vkGetPhysicalDeviceProperties(m_device->getPhysicalDevice(), &mpDevProps);
-                    VkDescriptorSetLayoutBinding mpDslBindings[32]{};
+                    VkDescriptorSetLayoutBinding mpDslBindings[33]{};
                     mpDslBindings[0].binding = 0;
                     mpDslBindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
                     mpDslBindings[0].descriptorCount = 1;
@@ -17852,8 +17858,14 @@ bool VulkanBackendAdapter::ensureInteractiveViewportResourcesImpl(const std::str
                         mpDslBindings[binding].descriptorCount = 1;
                         mpDslBindings[binding].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
                     }
+                    // 32: W4a-3 wet sand -- the water shore field (WaterVulkanRenderer),
+                    // read by the FRAGMENT stage (water/water_shore_field.glsl).
+                    mpDslBindings[32].binding = 32;
+                    mpDslBindings[32].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+                    mpDslBindings[32].descriptorCount = 1;
+                    mpDslBindings[32].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
                     const uint32_t mpFit = rayFusionMaterialTextureCapacity(
-                        mpDevProps.limits, mpDslBindings, 32,
+                        mpDevProps.limits, mpDslBindings, 33,
                         mpDslBindings[1].descriptorCount);
                     const uint32_t mpTextureArrayLen =
                         (mpFit >= mpDslBindings[1].descriptorCount)
@@ -17874,17 +17886,19 @@ bool VulkanBackendAdapter::ensureInteractiveViewportResourcesImpl(const std::str
 
                     VkDescriptorSetLayoutCreateInfo mpDslci{};
                     mpDslci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-                    mpDslci.bindingCount = 32;
+                    mpDslci.bindingCount = 33;
                     mpDslci.pBindings = mpDslBindings;
                     // Binding 1 (pages) is always fully written; only 25-27 keep the
                     // optional partially-bound flag (this path requires indexing anyway).
-                    VkDescriptorBindingFlags mpBindingFlags[32] = {};
+                    VkDescriptorBindingFlags mpBindingFlags[33] = {};
                     mpBindingFlags[25] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
                     mpBindingFlags[26] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
                     mpBindingFlags[27] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
+                    // 32: W4a-3 shore field, written once the water renderer has one.
+                    mpBindingFlags[32] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
                     VkDescriptorSetLayoutBindingFlagsCreateInfo mpBindingFlagsCI{};
                     mpBindingFlagsCI.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
-                    mpBindingFlagsCI.bindingCount = 32;
+                    mpBindingFlagsCI.bindingCount = 33;
                     mpBindingFlagsCI.pBindingFlags = mpBindingFlags;
                     mpDslci.pNext = &mpBindingFlagsCI;
                     if (mpPushOk && mpTextureArrayLen > 0) {
@@ -17900,7 +17914,7 @@ bool VulkanBackendAdapter::ensureInteractiveViewportResourcesImpl(const std::str
                     // + 7 (shadow records) + 16 (material graph program)
                     // + 20 (volume table) + 21/22 (RayFusion probe alani + izgara)
                     mpPoolSizes[0].descriptorCount = 16;   // + slot->ref table (29) + foliage wind (30, 31)
-                    mpPoolSizes[1] = Backend::MaterialTextureBinding::pagesPoolSize(*m_device, 14u);
+                    mpPoolSizes[1] = Backend::MaterialTextureBinding::pagesPoolSize(*m_device, 15u);
                     mpPoolSizes[2].type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
                     mpPoolSizes[2].descriptorCount = 1;
                     mpPoolSizes[3] = {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1};

@@ -1,0 +1,14 @@
+# title: Candlestick
+# about: Turned holder with a candle
+# tags: samdan, mum, candle
+model candlestick m
+let h=0.3  #: Height of the holder | 0.01..10
+let base=h*0.42  #: Foot diameter | h*0.2..h*1
+let candle=h*0.6  #: Candle height | h*0.1..h*2
+let c=h*0.08  #: Candle diameter | h*0.03..h*0.12
+holder = revolve 0,0 base/2,0 base/2,h*0.03 ~base*0.32,h*0.06 h*0.035,h*0.13 ~h*0.07,h*0.19 h*0.028,h*0.25 h*0.022,h*0.5 h*0.028,h*0.66 ~h*0.062,h*0.72 h*0.03,h*0.78 h*0.03,h*0.84 ~h*0.09,h*0.87 h*0.13,h*0.9 h*0.13,h*0.915 h*0.075,h*0.915 h*0.075,h 0,h
+candle = cyl d=c h=candle+h*0.05 round=c*0.2 at=0,h-h*0.05+(candle+h*0.05)/2,0
+wick = cyl d=c*0.1 h=c*0.6 at=0,h+candle+c*0.2,0
+mat candle color=.92,.88,.76 rough=.5
+mat wick color=.05,.05,.05 rough=1
+mat * color=.72,.55,.28 rough=.3 metal=1

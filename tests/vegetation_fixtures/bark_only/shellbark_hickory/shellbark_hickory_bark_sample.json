@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Shellbark Hickory",
+  "family": "compound/shaggy",
+  "seed": 1,
+  "barkType": "shaggy",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      125.33,
+      112.2,
+      98.07,
+      255
+    ],
+    "minRgba": [
+      5,
+      4,
+      3,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        152,
+        140,
+        127,
+        255
+      ],
+      "center": [
+        93,
+        77,
+        62,
+        255
+      ],
+      "midRight": [
+        160,
+        131,
+        105,
+        255
+      ],
+      "bottomMid": [
+        119,
+        112,
+        105,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      129.48,
+      127.98,
+      217.53,
+      255
+    ],
+    "minRgba": [
+      2,
+      3,
+      141,
+      255
+    ],
+    "maxRgba": [
+      254,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        237,
+        129,
+        194,
+        255
+      ],
+      "center": [
+        191,
+        197,
+        214,
+        255
+      ],
+      "midRight": [
+        231,
+        102,
+        198,
+        255
+      ],
+      "bottomMid": [
+        68,
+        99,
+        236,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      214.93,
+      224.84,
+      0,
+      123.49
+    ],
+    "minRgba": [
+      50,
+      146,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.46151,
+    "samples": {
+      "topLeft": [
+        246,
+        222,
+        0,
+        163
+      ],
+      "center": [
+        192,
+        241,
+        0,
+        88
+      ],
+      "midRight": [
+        251,
+        203,
+        0,
+        201
+      ],
+      "bottomMid": [
+        236,
+        234,
+        0,
+        98
+      ]
+    }
+  },
+  "barkAlbedoSha256": "3ff46cbb90d784d7c3886d370b3e4750e825f8e84b61cbadc3d46fb83dac6342",
+  "barkNormalSha256": "5086b886f7f5cb1f29ac713fa655b91259cd57df05a4baa8d3dcd4debb8e0aff",
+  "barkOrmSha256": "2b631939ee5e94a4f40d2b6c21bb976381673b0ae48d15b57b77ab5ed30f7e28"
+}

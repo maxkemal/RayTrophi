@@ -1,0 +1,115 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Old Man Banksia",
+  "botanicalName": "Banksia serrata",
+  "slug": "old_man_banksia",
+  "family": "oval/cork",
+  "shape": "oval",
+  "barkType": "cork",
+  "margin": "serrate",
+  "organ": "native",
+  "arrangement": "whorled",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.16,
+      "upper": 1.16,
+      "fork": 0.7,
+      "tip": 0.035
+    },
+    "blade": {
+      "petiole": 0.072
+    },
+    "defaults": {
+      "bark": "#56483b",
+      "grooveScale": 1.22,
+      "grooveDepth": 1.43,
+      "lichen": 0.13,
+      "scars": 0.26,
+      "arrangement": "whorled",
+      "whorlSize": 4,
+      "toothDepth": 0.163,
+      "leafFold": 0.16,
+      "veins": 0.98,
+      "spots": 0.126,
+      "underside": "#cbc9a3",
+      "undersideMix": 0.62
+    }
+  },
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.71,
+    "widths": [
+      0.92,
+      1,
+      0.79,
+      0.86,
+      0.28
+    ],
+    "arch": 0.14,
+    "forkStart": null,
+    "forkLift": 1.03,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.139,
+    "form": "obovate",
+    "ribs": 15,
+    "teeth": 13,
+    "bend": 0,
+    "petiole": 0.072,
+    "blade": "Old Man Banksia"
+  },
+  "bark": {
+    "barkType": "cork",
+    "bark": "#56483b",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.87,
+    "barkScale": 0.61,
+    "grooveScale": 1.22,
+    "grooveDepth": 1.43,
+    "scars": 0.26,
+    "lichen": 0.13,
+    "weathering": 0.58,
+    "roughness": 0.97
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 7.8,
+    "radius": 0.389,
+    "bend": 0.84,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.17,
+    "spread": 0.529,
+    "lift": 0.51,
+    "twist": 0.93,
+    "branches": 18,
+    "forks": 8,
+    "density": 1.66,
+    "leafSize": 0.359,
+    "droop": 0.32,
+    "irregularity": 0.89,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:cork"
+  ],
+  "firstBlocker": "bark:cork",
+  "clusters": [
+    "bark_type:cork"
+  ],
+  "ready": false
+}

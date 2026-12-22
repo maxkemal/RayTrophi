@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Winter’s Bark",
+  "botanicalName": "Drimys winteri",
+  "slug": "winter_s_bark",
+  "family": "oval/smooth",
+  "shape": "oval",
+  "barkType": "smooth",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [
+    {
+      "index": 6,
+      "char": "’",
+      "codePoint": "U+2019"
+    }
+  ],
+  "crownForm": {
+    "stem": 0.863,
+    "widths": [
+      0.67,
+      0.98,
+      0.89,
+      0.661,
+      0.214
+    ],
+    "arch": 0.095,
+    "forkStart": null,
+    "forkLift": 1.07,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.209,
+    "form": "obovate",
+    "ribs": 11,
+    "teeth": 0,
+    "bend": 0
+  },
+  "bark": {
+    "barkType": "smooth",
+    "bark": "#998f78",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.64,
+    "barkScale": 0.96,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.24,
+    "lichen": 0.41,
+    "weathering": 0.21,
+    "roughness": 0.65
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 11.6,
+    "radius": 0.312,
+    "bend": 0.256,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.179,
+    "spread": 0.36,
+    "lift": 0.791,
+    "twist": 0.394,
+    "branches": 21,
+    "forks": 7,
+    "density": 1.39,
+    "leafSize": 0.314,
+    "droop": 0.196,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "name:non_ascii(U+2019)"
+  ],
+  "firstBlocker": "name:non_ascii(U+2019)",
+  "clusters": [
+    "name:utf8_escape_non_ascii"
+  ],
+  "ready": false
+}

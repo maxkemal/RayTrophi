@@ -1,0 +1,87 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Black Locust",
+  "botanicalName": "Robinia pseudoacacia",
+  "slug": "black_locust",
+  "family": "compound/furrowed",
+  "shape": "compound",
+  "barkType": "furrowed",
+  "margin": "native",
+  "organ": "flower",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.85,
+    "widths": [
+      0.8930294117647058,
+      0.992970588235294,
+      0.79,
+      0.690735294117647,
+      0.331
+    ],
+    "arch": 0.07,
+    "forkStart": null,
+    "forkLift": 0.75,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.284,
+    "pairs": 8,
+    "pinnae": 0,
+    "terminal": true
+  },
+  "bark": {
+    "barkType": "furrowed",
+    "bark": "#5a4938",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.0876190476190477,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.43,
+    "lichen": 0.12,
+    "weathering": 0.5,
+    "roughness": 0.88
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 17,
+    "radius": 0.46,
+    "bend": 0.59,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.31,
+    "spread": 0.44,
+    "lift": 0.46,
+    "twist": 0.6653,
+    "branches": 17,
+    "forks": 7,
+    "density": 0.97,
+    "leafSize": 0.31,
+    "droop": 0.42,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "organ:flower"
+  ],
+  "firstBlocker": "organ:flower",
+  "clusters": [
+    "organ:flower"
+  ],
+  "ready": false
+}

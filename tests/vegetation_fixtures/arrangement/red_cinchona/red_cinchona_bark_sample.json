@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Red Cinchona",
+  "family": "bloom/fine",
+  "seed": 1,
+  "barkType": "fine",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      118.55,
+      76.91,
+      57.22,
+      255
+    ],
+    "minRgba": [
+      33,
+      19,
+      13,
+      255
+    ],
+    "maxRgba": [
+      226,
+      202,
+      166,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        121,
+        79,
+        60,
+        255
+      ],
+      "center": [
+        124,
+        78,
+        57,
+        255
+      ],
+      "midRight": [
+        105,
+        65,
+        47,
+        255
+      ],
+      "bottomMid": [
+        131,
+        84,
+        63,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      250.23,
+      255
+    ],
+    "minRgba": [
+      7,
+      10,
+      158,
+      255
+    ],
+    "maxRgba": [
+      247,
+      249,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        139,
+        131,
+        255,
+        255
+      ],
+      "center": [
+        117,
+        101,
+        252,
+        255
+      ],
+      "midRight": [
+        132,
+        121,
+        255,
+        255
+      ],
+      "bottomMid": [
+        112,
+        110,
+        253,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      242.02,
+      181.99,
+      0,
+      123.46
+    ],
+    "minRgba": [
+      83,
+      117,
+      0,
+      26
+    ],
+    "maxRgba": [
+      255,
+      248,
+      0,
+      199
+    ],
+    "alphaCoverageGe050": 0.36323,
+    "samples": {
+      "topLeft": [
+        244,
+        192,
+        0,
+        122
+      ],
+      "center": [
+        254,
+        190,
+        0,
+        133
+      ],
+      "midRight": [
+        251,
+        177,
+        0,
+        113
+      ],
+      "bottomMid": [
+        250,
+        183,
+        0,
+        131
+      ]
+    }
+  },
+  "barkAlbedoSha256": "79e1c21559391a20bc697d2381cd9118881d0dfe562645640863fe4ae80cc329",
+  "barkNormalSha256": "ce902f2ee4690af1171d5e4fc44e6246f5f6ffa90c74840209891926a20a03f6",
+  "barkOrmSha256": "52a0f397b14a2969c24846e97a041f5578f29d664df23eaa61ec2ba40827f446"
+}

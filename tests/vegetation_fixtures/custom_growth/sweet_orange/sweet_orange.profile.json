@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sweet Orange",
+  "botanicalName": "Citrus × sinensis",
+  "slug": "sweet_orange",
+  "family": "citrus/fine",
+  "shape": "citrus",
+  "barkType": "fine",
+  "margin": "wavy",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": "fine",
+  "inGrowJs": true,
+  "inBarkPatternsJs": true,
+  "inMapsJs": false,
+  "inFoliageJs": true,
+  "inBroadleavesTable": true,
+  "broadleavesEntry": {
+    "crown": {
+      "lower": 1.21,
+      "upper": 1.05,
+      "fork": 0.76,
+      "tip": -0.08
+    },
+    "blade": {
+      "petiole": 0.136
+    },
+    "defaults": {
+      "bark": "#796954",
+      "grooveScale": 0.73,
+      "grooveDepth": 0.69,
+      "lichen": 0.093,
+      "scars": 0.24,
+      "leafFold": 0.15,
+      "leafRoughness": 0.29,
+      "margin": "wavy",
+      "toothDepth": 0.019,
+      "spots": 0.093
+    }
+  },
+  "nonAscii": [],
+  "crownForm": null,
+  "foliageProfile": {
+    "width": 0.29,
+    "form": "ellipse",
+    "ribs": 9,
+    "teeth": 6,
+    "bend": 0,
+    "petiole": 0.136,
+    "blade": "Sweet Orange"
+  },
+  "bark": {
+    "barkType": "fine",
+    "bark": "#796954",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 0.68,
+    "barkScale": 1,
+    "grooveScale": 0.73,
+    "grooveDepth": 0.69,
+    "scars": 0.24,
+    "lichen": 0.093,
+    "weathering": 0.25,
+    "roughness": 0.68
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 5,
+    "radius": 0.17,
+    "bend": 0.36,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.22,
+    "spread": 0.47,
+    "lift": 0.57,
+    "twist": 0.54,
+    "branches": 21,
+    "forks": 7,
+    "density": 1.36,
+    "leafSize": 0.246,
+    "droop": 0.21,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "shape:citrus",
+    "bark:fine",
+    "grow:species_custom"
+  ],
+  "firstBlocker": "shape:citrus",
+  "clusters": [
+    "leaf_shape:citrus",
+    "bark_type:fine",
+    "grow:species_custom"
+  ],
+  "ready": false
+}

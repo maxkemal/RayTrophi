@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cherrybark Oak",
+  "family": "oak/shaggy",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.379,
+    "lobes": 5,
+    "depth": 0.53,
+    "pointed": true,
+    "ribs": 5
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      95.66,
+      126.84,
+      58.99,
+      123.13
+    ],
+    "minRgba": [
+      42,
+      70,
+      32,
+      0
+    ],
+    "maxRgba": [
+      215,
+      249,
+      117,
+      255
+    ],
+    "alphaCoverageGe050": 0.48288,
+    "samples": {
+      "topLeft": [
+        55,
+        88,
+        41,
+        0
+      ],
+      "center": [
+        82,
+        113,
+        52,
+        0
+      ],
+      "midRight": [
+        127,
+        160,
+        75,
+        0
+      ],
+      "bottomMid": [
+        147,
+        177,
+        83,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "2d70607bc0b9e07ed8221c806c956d8b5c9ad584a3cf43a5330db5ae13647b79",
+  "leafNormalSha256": "9370e69ee8133185a520fbb7d2219f1dae08ea0db11324e4171af1d9e3c109c2",
+  "leafOrmSha256": "a0a01d5f7e850b92ebc29a8b8192e0253ee02f6a9ed1d5b0352460a0767ad187"
+}

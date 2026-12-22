@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Queen Palm",
+  "family": "frond/ringed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.038,
+    "form": "strap",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.133
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      83.27,
+      114.42,
+      51.02,
+      148.89
+    ],
+    "minRgba": [
+      36,
+      62,
+      26,
+      0
+    ],
+    "maxRgba": [
+      190,
+      225,
+      104,
+      255
+    ],
+    "alphaCoverageGe050": 0.58388,
+    "samples": {
+      "topLeft": [
+        49,
+        80,
+        34,
+        0
+      ],
+      "center": [
+        77,
+        108,
+        48,
+        0
+      ],
+      "midRight": [
+        99,
+        132,
+        59,
+        0
+      ],
+      "bottomMid": [
+        131,
+        163,
+        75,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "eb4d7058d09f3eb41300ed1a4b7f671c4af6368768a172dd74449c2ddcd52d86",
+  "leafNormalSha256": "9fb6457b2a2e131f342cdd725d16ac2b93609a80189ee3dab596c4c39cbb3a01",
+  "leafOrmSha256": "b97ae270651875e3e8349477c4b96b0446513eb93af75fa6b37e5d01c266f27e"
+}

@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Mountain Pine",
+  "family": "pine/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.365,
+    "pairs": 11,
+    "rise": 0.4660500000000001,
+    "tuft": 2,
+    "pine": {
+      "needle": 0.054,
+      "length": 0.13892,
+      "weep": 0,
+      "scale": 0.6039999999999999,
+      "aspect": 0.74
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      57.15,
+      87.28,
+      41.94,
+      65.95
+    ],
+    "minRgba": [
+      26,
+      42,
+      19,
+      0
+    ],
+    "maxRgba": [
+      136,
+      175,
+      98,
+      255
+    ],
+    "alphaCoverageGe050": 0.25861,
+    "samples": {
+      "topLeft": [
+        52,
+        82,
+        38,
+        0
+      ],
+      "center": [
+        52,
+        82,
+        38,
+        0
+      ],
+      "midRight": [
+        52,
+        82,
+        38,
+        0
+      ],
+      "bottomMid": [
+        52,
+        82,
+        38,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "33a2eee2c028dbd8d313ff6c7461f446c509f46cf1b37001a91cbc1a459d4d60",
+  "leafNormalSha256": "fac8de5527178626067cb1d006ffc4fd7b1e88b917e4a96a89e403024cd0870e",
+  "leafOrmSha256": "9f427ca85bf212a5ffd9c854eac2b6576d9485e9b93709876e543dbcdf9b70ed"
+}

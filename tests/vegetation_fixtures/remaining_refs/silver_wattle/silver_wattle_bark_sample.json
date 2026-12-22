@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Silver Wattle",
+  "family": "compound/smooth",
+  "seed": 1,
+  "barkType": "smooth",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      107.19,
+      107.67,
+      96.69,
+      255
+    ],
+    "minRgba": [
+      38,
+      35,
+      29,
+      255
+    ],
+    "maxRgba": [
+      175,
+      177,
+      152,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        114,
+        118,
+        108,
+        255
+      ],
+      "center": [
+        107,
+        107,
+        95,
+        255
+      ],
+      "midRight": [
+        91,
+        90,
+        80,
+        255
+      ],
+      "bottomMid": [
+        108,
+        109,
+        99,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.01,
+      128.01,
+      253.5,
+      255
+    ],
+    "minRgba": [
+      10,
+      10,
+      159,
+      255
+    ],
+    "maxRgba": [
+      243,
+      245,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        145,
+        146,
+        253,
+        255
+      ],
+      "center": [
+        120,
+        132,
+        255,
+        255
+      ],
+      "midRight": [
+        125,
+        119,
+        255,
+        255
+      ],
+      "bottomMid": [
+        134,
+        129,
+        255,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      247.84,
+      168.73,
+      0,
+      129.98
+    ],
+    "minRgba": [
+      96,
+      114,
+      0,
+      47
+    ],
+    "maxRgba": [
+      255,
+      224,
+      0,
+      205
+    ],
+    "alphaCoverageGe050": 0.65818,
+    "samples": {
+      "topLeft": [
+        252,
+        176,
+        0,
+        133
+      ],
+      "center": [
+        254,
+        178,
+        0,
+        135
+      ],
+      "midRight": [
+        249,
+        165,
+        0,
+        123
+      ],
+      "bottomMid": [
+        250,
+        171,
+        0,
+        130
+      ]
+    }
+  },
+  "barkAlbedoSha256": "f7ac84ea59ed5c46a5b75cdb6d769e53327fbd17cd291b5c640c04d708616fb5",
+  "barkNormalSha256": "36ca12a5dc0d24ef8216613af0d410cc33e3b5f4841a474a1f3be780516dd18d",
+  "barkOrmSha256": "280c8501217692cd0038f13dabb03b27fa0b765be7213f08642cff8380d4b5eb"
+}

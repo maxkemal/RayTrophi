@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Heart-leaved Paper Birch",
+  "family": "oval/paper",
+  "seed": 1,
+  "resolution": 512,
+  "foliageProfile": {
+    "width": 0.348,
+    "form": "cordate",
+    "ribs": 8,
+    "teeth": 23,
+    "bend": 0,
+    "pointedHeart": true,
+    "petiole": 0.085
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      107.51,
+      134.72,
+      64.17,
+      124.33
+    ],
+    "minRgba": [
+      58,
+      81,
+      39,
+      0
+    ],
+    "maxRgba": [
+      218,
+      249,
+      117,
+      255
+    ],
+    "alphaCoverageGe050": 0.48756,
+    "samples": {
+      "topLeft": [
+        73,
+        100,
+        48,
+        0
+      ],
+      "center": [
+        97,
+        123,
+        59,
+        0
+      ],
+      "midRight": [
+        141,
+        171,
+        81,
+        0
+      ],
+      "bottomMid": [
+        155,
+        182,
+        86,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "26d1a521a49ff07aa8b52a3dd540959e0ef62a9be49b33d45f7dcb655d447cda",
+  "leafNormalSha256": "468db3aaeca95da1c375f7884914b41848d5422cac5f4672800f326224b8f880",
+  "leafOrmSha256": "ccdebe6de5be8c66c15256ccae132af15a875625015f1b767506f7ffeebd46c1"
+}

@@ -1,0 +1,92 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Polylepis incana",
+  "botanicalName": "Polylepis incana",
+  "slug": "polylepis_incana",
+  "family": "compound/scroll",
+  "shape": "compound",
+  "barkType": "scroll",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.722,
+    "widths": [
+      0.815,
+      0.943,
+      1,
+      0.684,
+      0.266
+    ],
+    "arch": 0.083,
+    "forkStart": null,
+    "forkLift": 0.905,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.47,
+    "pairs": 1,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.191,
+    "terminalWidth": 0.18,
+    "rise": 0.281,
+    "petiolule": 0.12,
+    "tooth": 0.073
+  },
+  "bark": {
+    "barkType": "scroll",
+    "bark": "#a36845",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.439,
+    "barkScale": 0.979,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.23,
+    "lichen": 0.267,
+    "weathering": 0.41,
+    "roughness": 0.76
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 6.91,
+    "radius": 0.227,
+    "bend": 0.791,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.341,
+    "spread": 0.499,
+    "lift": 0.641,
+    "twist": 0.758,
+    "branches": 16,
+    "forks": 7,
+    "density": 1.324,
+    "leafSize": 0.152,
+    "droop": 0.344,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:scroll"
+  ],
+  "firstBlocker": "bark:scroll",
+  "clusters": [
+    "bark_type:scroll"
+  ],
+  "ready": false
+}

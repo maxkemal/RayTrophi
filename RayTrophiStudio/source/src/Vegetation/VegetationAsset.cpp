@@ -123,7 +123,7 @@ Bytes preview(const BuildResult& build, const std::array<float, 3>& lo,
               const std::array<float, 3>& hi, float yaw = 0.55f, float scale = 1.0f,
               bool jpeg = true, const std::atomic<bool>* cancel = nullptr,
               float pitch = 0.0f, bool perspective = false, Image* tile = nullptr,
-              bool unlit = false) {
+              bool unlit = false, std::vector<PreviewCache::Surface>* surface = nullptr) {
     // Retain the native raster for the editor. Published JPEGs keep their
     // original supersampling and dimensions.
     constexpr int kWide = PreviewCache::rasterSize;
@@ -139,6 +139,9 @@ Bytes preview(const BuildResult& build, const std::array<float, 3>& lo,
     const std::array<float, 3> sun{0.42f, 0.74f, 0.52f};
     std::vector<float> depth(static_cast<size_t>(kWide) * kWide, -std::numeric_limits<float>::max());
     std::vector<float> colour(depth.size() * 3u);
+    if (surface) {
+        surface->assign(depth.size(), PreviewCache::Surface{});
+    }
     // Impostors resolve only covered samples. Skip the full sky pass for each direction.
     if (!tile) {
         for (int y = 0; y < kWide; ++y) {
@@ -218,6 +221,18 @@ Bytes preview(const BuildResult& build, const std::array<float, 3>& lo,
                     for (size_t k = 0; k < 3u; ++k) lit += mix(part.normal, 3u, k) * sun[k];
                     lit = 0.45f + 1.25f * (part.slot == Slot::Leaf ? 0.35f + 0.65f * std::abs(lit) : std::max(0.0f, lit));
                     depth[pixel] = z;
+                    if (surface) {
+                        auto& hit = (*surface)[pixel];
+                        hit = {};
+                        if (part.uv.size() >= count * 2 && map.size > 1) {
+                            const auto coord = [&](size_t axis) {
+                                const float uv = mix(part.uv, 2u, axis);
+                                return material->repeat ? uv - std::floor(uv)
+                                                        : std::clamp(uv, 0.f, 1.f);
+                            };
+                            hit = {coord(0), coord(1), part.slot};
+                        }
+                    }
                     for (size_t k = 0; k < 3u; ++k) {
                         const auto tint = part.color.empty() ? 1.f : mix(part.color, 3u, k);
                         colour[pixel * 3u + k] = linear(texels[k]) * tint * (unlit ? 1.f : lit);
@@ -362,10 +377,12 @@ float PreviewCache::span() const {
 }
 
 std::string PreviewCache::prepare(const Recipe& recipe, const std::atomic<bool>* cancel) {
+    reused = false;
     if (cancel && cancel->load()) {
         return "Cancelled";
     }
     if (!plant.parts.empty() && plant.recipeJson == toJson(recipe)) {
+        reused = true;
         return {};
     }
     auto next = build(recipe, cancel);
@@ -550,9 +567,23 @@ std::vector<uint8_t> PreviewCache::atlasPng() const {
     return encoded;
 }
 
+const PreviewCache::Surface* PreviewCache::hit(float x, float y) const {
+    if (surface.size() != rasterSize * rasterSize ||
+        !(x >= 0 && x <= 1 && y >= 0 && y <= 1)) {
+        return nullptr;
+    }
+    const auto index = [](float t) {
+        return std::min(int(t * rasterSize), rasterSize - 1);
+    };
+    const auto& sample = surface[index(y) * rasterSize + index(x)];
+    return sample.u >= 0 && sample.v >= 0 ? &sample : nullptr;
+}
+
 std::vector<uint8_t> PreviewCache::render(float degrees, float zoom, bool jpeg,
                                           const std::atomic<bool>* cancel, float pitch,
-                                          bool perspective, bool impostor, bool atlas, int mip) {
+                                          bool perspective, bool impostor, bool atlas, int mip,
+                                          bool captureSurface) {
+    surface.clear();
     if (plant.parts.empty() || (cancel && cancel->load()) || mip < 0 || mip > maxMip ||
         (!impostor && mip != 0)) {
         return {};
@@ -561,7 +592,8 @@ std::vector<uint8_t> PreviewCache::render(float degrees, float zoom, bool jpeg,
     if (!impostor) {
         const float fit = span() / cameraSpan(pitch, perspective);
         return preview(plant, boundsMin, boundsMax, degrees * radians, zoom * fit, jpeg, cancel,
-                       pitch * radians, perspective);
+                       pitch * radians, perspective, nullptr, false,
+                       captureSurface ? &surface : nullptr);
     }
     viewIndex = directionIndex(degrees);
     if (viewMip != mip) {

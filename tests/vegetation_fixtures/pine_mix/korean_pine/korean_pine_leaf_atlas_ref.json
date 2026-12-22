@@ -1,0 +1,99 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Korean Pine",
+  "family": "pine/plate",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.377,
+    "pairs": 8,
+    "rise": 0.46329000000000004,
+    "tuft": 5,
+    "pine": {
+      "needle": 0.094,
+      "length": 0.9814999999999999,
+      "weep": 0,
+      "scale": 3.7749999999999995,
+      "aspect": 0.94
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      69.31,
+      109.27,
+      77.77,
+      65.89
+    ],
+    "minRgba": [
+      33,
+      53,
+      32,
+      0
+    ],
+    "maxRgba": [
+      144,
+      198,
+      125,
+      255
+    ],
+    "alphaCoverageGe050": 0.25841,
+    "samples": {
+      "topLeft": [
+        65,
+        106,
+        77,
+        0
+      ],
+      "center": [
+        65,
+        106,
+        77,
+        0
+      ],
+      "midRight": [
+        65,
+        106,
+        77,
+        0
+      ],
+      "bottomMid": [
+        65,
+        106,
+        77,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "f953e994342fa9525de5c43d92c042f1f9610855adbda1d5c433afbc087943db",
+  "leafNormalSha256": "df3f975f23f6f05da14326310bd09c8f55af9add6010d329704db89152083e5d",
+  "leafOrmSha256": "db4de86dbab3a22e2c7041c09160afd6ce2d6132b30906b649bc59e3a37165e5"
+}

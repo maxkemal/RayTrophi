@@ -1,0 +1,98 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Broad-leaved Ironbark",
+  "family": "lance/ironbark",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.183,
+    "form": "lance",
+    "ribs": 17,
+    "teeth": 0,
+    "bend": 0.15,
+    "adultLength": 0.13,
+    "blade": "Broad-leaved Ironbark",
+    "petiole": 0.105,
+    "gumBlade": true,
+    "gumWax": 0.045
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      99.1,
+      119.83,
+      74.29,
+      114.49
+    ],
+    "minRgba": [
+      43,
+      54,
+      36,
+      0
+    ],
+    "maxRgba": [
+      192,
+      225,
+      122,
+      255
+    ],
+    "alphaCoverageGe050": 0.44897,
+    "samples": {
+      "topLeft": [
+        73,
+        91,
+        62,
+        0
+      ],
+      "center": [
+        90,
+        109,
+        69,
+        0
+      ],
+      "midRight": [
+        131,
+        157,
+        93,
+        0
+      ],
+      "bottomMid": [
+        133,
+        158,
+        91,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "653f7140ef0d979b1cfe4e9c7b5c8f25570399fc7cb8d4d2452e4475b8048500",
+  "leafNormalSha256": "49e92f7e1467a1288defedf4ec7b1eae1146042d545f4a81bf7b58e15a76a1c4",
+  "leafOrmSha256": "2a5cdf43ce7c1937971be6d4324e47944d4968fdddbf0760c627aaaedd651933"
+}

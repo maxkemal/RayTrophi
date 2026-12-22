@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Shea Tree",
+  "family": "oval/block",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.269,
+    "form": "obovate",
+    "ribs": 13,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.267
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      110.41,
+      133.07,
+      60.17,
+      116.95
+    ],
+    "minRgba": [
+      62,
+      81,
+      35,
+      0
+    ],
+    "maxRgba": [
+      216,
+      247,
+      115,
+      255
+    ],
+    "alphaCoverageGe050": 0.45863,
+    "samples": {
+      "topLeft": [
+        77,
+        99,
+        44,
+        0
+      ],
+      "center": [
+        102,
+        124,
+        56,
+        0
+      ],
+      "midRight": [
+        128,
+        153,
+        70,
+        0
+      ],
+      "bottomMid": [
+        160,
+        185,
+        86,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "23fe67f3a20c94c3e9ca6ea8849146a1f98ff59db4c589d3d47db0be63061dff",
+  "leafNormalSha256": "8d70135747c8f735893a3cc8795accd2fca0dd6102e9e14cc688f46db9f8bb82",
+  "leafOrmSha256": "30976b09bb78cbdd0dac009fdacaff16d3ad1ee0f7c644f2b33d0fdedb618b42"
+}

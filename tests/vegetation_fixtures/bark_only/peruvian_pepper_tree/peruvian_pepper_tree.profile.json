@@ -1,0 +1,90 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Peruvian Pepper Tree",
+  "botanicalName": "Schinus molle",
+  "slug": "peruvian_pepper_tree",
+  "family": "compound/shaggy",
+  "shape": "compound",
+  "barkType": "shaggy",
+  "margin": "native",
+  "organ": "native",
+  "arrangement": "native",
+  "habit": "natural",
+  "branchCards": "off",
+  "nativeBarkEntry": null,
+  "inGrowJs": false,
+  "inBarkPatternsJs": false,
+  "inMapsJs": false,
+  "inFoliageJs": false,
+  "inBroadleavesTable": false,
+  "broadleavesEntry": null,
+  "nonAscii": [],
+  "crownForm": {
+    "stem": 0.771,
+    "widths": [
+      0.936,
+      1,
+      0.919,
+      0.782,
+      0.491
+    ],
+    "arch": 0.132,
+    "forkStart": null,
+    "forkLift": 0.621,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0,
+    "buttress": null,
+    "bole": null
+  },
+  "foliageProfile": {
+    "width": 0.194,
+    "pairs": 11,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.302,
+    "curve": 0.254,
+    "terminalWidth": 0.122
+  },
+  "bark": {
+    "barkType": "shaggy",
+    "bark": "#796048",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.411,
+    "barkScale": 1.14,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.36,
+    "lichen": 0.173,
+    "weathering": 0.65,
+    "roughness": 0.91
+  },
+  "recipeDefaults": {
+    "seed": 1,
+    "height": 8.36,
+    "radius": 0.309,
+    "bend": 0.43,
+    "lean": 0,
+    "flare": 0.65,
+    "start": 0.235,
+    "spread": 0.624,
+    "lift": 0.372,
+    "twist": 0.73,
+    "branches": 23,
+    "forks": 7,
+    "density": 1.267,
+    "leafSize": 0.302,
+    "droop": 0.785,
+    "irregularity": 0.5,
+    "needleLength": null
+  },
+  "blockers": [
+    "bark:shaggy"
+  ],
+  "firstBlocker": "bark:shaggy",
+  "clusters": [
+    "bark_type:shaggy"
+  ],
+  "ready": false
+}

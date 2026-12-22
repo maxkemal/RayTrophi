@@ -1,13 +1,12 @@
 // Water V4 FFT wave pass (W1 split from WaterVulkanRenderer.cpp): h0 upload of
 // changed wave sets, spectrum animation, IFFT, combine/foam per set and
-// cascade, the wave probe copy, and the shore SWE / foam advection step.
+// cascade, the wave probe copy, and the W4b dynamic waves step.
 
 #include "Water/WaterVulkanRenderer.h"
 
 #include "Water/WaterCascadeManager.h"
 #include "Water/WaterGpuAbi.h"
 #include "Water/WaterInteractionQueue.h"
-#include "Water/WaterShoreline.h"
 #include "Water/WaterWorld.h"
 #include "WaterVulkanInternal.h"
 
@@ -32,6 +31,7 @@ void WaterVulkanRenderer::recordWaveComputePass(VkCommandBuffer cmd, const Vec3&
     s.retire.collect(s.device, s.frameCounter);
     if (!m_rayTracingOnly) {
         s.probe.poll(s.frameCounter);
+        pollDynamicProbe(s);
     }
     if (world.bodies().empty()) {
         return;
@@ -68,15 +68,15 @@ void WaterVulkanRenderer::recordWaveComputePass(VkCommandBuffer cmd, const Vec3&
     const bool timeChanged = layoutChanged || !(waterTime == s.lastWaveTime);
     const bool discontinuity = layoutChanged || stepSeconds < 0.0 || stepSeconds > 0.25;
     const float foamStep = discontinuity ? -1.0f : static_cast<float>(stepSeconds);
-    const float clampedDt = discontinuity ? 0.0f : std::clamp(static_cast<float>(stepSeconds), 0.0f, 0.1f);
-    const bool wakesPending =
-        WaterInteractionQueue::global().pendingWakeCount() > 0u || s.sweImpulseDirty;
     s.lastWaveTime = waterTime;
     s.lastWaveLayout = world.layoutVersion();
     uint32_t stages = 0;
     for (uint32_t n = s.fftRes; n > 1u; n >>= 1u) {
         ++stages;
     }
+
+    s.frameWaveStep = (timeChanged && !discontinuity) ? static_cast<float>(stepSeconds) : 0.0f;
+    s.surfaceDrawn = false;
 
     // Advance internal ring slot once per frame to match RasterViewportFrameRing.
     s.frameSlot = (s.frameSlot + 1u) % kWaterFrameSlots;
@@ -97,6 +97,41 @@ void WaterVulkanRenderer::recordWaveComputePass(VkCommandBuffer cmd, const Vec3&
     preWaveBar.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
     vkCmdPipelineBarrier(cmd, waveReaders, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                          0, 1, &preWaveBar, 0, nullptr, 0, nullptr);
+
+    // W2b: keep the waves the previous frame drew, so the surface knows where
+    // each piece of it was. After a jump there is no such frame: the copy is
+    // taken after the FFT instead, i.e. "the waves did not move".
+    auto copyToPrevWaves = [&](VkPipelineStageFlags from, VkAccessFlags fromAccess) {
+        VkMemoryBarrier b{};
+        b.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+        b.srcAccessMask = fromAccess;
+        b.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+        vkCmdPipelineBarrier(cmd, from | waveReaders, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             0, 1, &b, 0, nullptr, 0, nullptr);
+        VkImageCopy region{};
+        region.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, s.animatedWaves.layers};
+        region.dstSubresource = region.srcSubresource;
+        region.extent = {s.fftRes, s.fftRes, 1};
+        vkCmdCopyImage(cmd, s.animatedWaves.image, VK_IMAGE_LAYOUT_GENERAL,
+                       s.prevWaves.image, VK_IMAGE_LAYOUT_GENERAL, 1, &region);
+        b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        b.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, waveReaders,
+                             0, 1, &b, 0, nullptr, 0, nullptr);
+        // The FFT overwrites what was just read.
+        b.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+        b.dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                             0, 1, &b, 0, nullptr, 0, nullptr);
+    };
+    const bool keepsPrevWaves = !m_rayTracingOnly && s.prevWaves.image != VK_NULL_HANDLE;
+    if (keepsPrevWaves) {
+        ensureGeneral(cmd, s.prevWaves, true);
+        if (timeChanged ? !discontinuity : s.prevWavesStale) {
+            copyToPrevWaves(VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_WRITE_BIT);
+            s.prevWavesStale = timeChanged;
+        }
+    }
 
     VkMemoryBarrier memBar{};
     memBar.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
@@ -228,6 +263,11 @@ void WaterVulkanRenderer::recordWaveComputePass(VkCommandBuffer cmd, const Vec3&
       }
     }
 
+    if (keepsPrevWaves && timeChanged && discontinuity) {
+        copyToPrevWaves(VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_WRITE_BIT);
+        s.prevWavesStale = false;
+    }
+
     // The RT instance stops here: the wave probe and the shore SWE belong to
     // the viewport (one probe mailbox, one SWE domain).
     if (m_rayTracingOnly) {
@@ -246,136 +286,11 @@ void WaterVulkanRenderer::recordWaveComputePass(VkCommandBuffer cmd, const Vec3&
                                   waterTime, probeTime, world.layoutVersion(), timeChanged);
     }
 
-    // The shore SWE / foam field is still one domain driven by the first body.
+    // W4b dynamic waves: one world-locked field around the camera, fixed
+    // steps from the water clock; open water outside the shore field takes
+    // the first body's depth, its foam decay the wake foam's.
     const WaterBody& primary = world.bodies().front();
-    const float wrappedTime = static_cast<float>(waterWaveLoopTime(waterTime, primary.waves.timeScale));
-
-    // 4. Live 2D active-pixel SWE & foam advection driven by ShoreField + wake impulses.
-    //    Stepped with WATER time: a held clock holds the ripples too.
-    // ★ Gated off (W4a): nothing draws sweFlow / localFoam yet, so this ran a
-    //   128^2 SWE + foam advection every realtime frame for no pixel. Shore
-    //   foam now comes from the baked shore field; W4b (moving-object wakes)
-    //   is the consumer that turns this back on, reading the same field.
-    constexpr bool kSweHasConsumer = false;
-    if (kSweHasConsumer && s.sweReady && (timeChanged || wakesPending)) {
-        ensureGeneral(cmd, s.sweState[0], true);
-        ensureGeneral(cmd, s.sweState[1], true);
-        ensureGeneral(cmd, s.sweDepth, true);
-        ensureGeneral(cmd, s.sweFlow, true);
-        ensureGeneral(cmd, s.sweImpulse, true);
-        ensureGeneral(cmd, s.localFoam[0], true);
-        ensureGeneral(cmd, s.localFoam[1], true);
-
-        const uint32_t sweRes = State::kSweRes;
-        const size_t sweCount = static_cast<size_t>(sweRes) * sweRes;
-        auto uploadHalfImage = [&](OwnedImage& dst, VkBuffer staging) {
-            barrierImage(cmd, dst.image, dst.layout, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                         VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT,
-                         VK_ACCESS_TRANSFER_WRITE_BIT,
-                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
-            VkBufferImageCopy reg{};
-            reg.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-            reg.imageExtent = {sweRes, sweRes, 1};
-            vkCmdCopyBufferToImage(cmd, staging, dst.image,
-                                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &reg);
-            barrierImage(cmd, dst.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                         VK_IMAGE_LAYOUT_GENERAL,
-                         VK_ACCESS_TRANSFER_WRITE_BIT,
-                         VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT,
-                         VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-            dst.layout = VK_IMAGE_LAYOUT_GENERAL;
-        };
-
-        WaterInteractionQueue& iq = WaterInteractionQueue::global();
-        ShoreFieldData shore;
-        uint64_t nextShoreVer = s.uploadedShoreVersion;
-        if (s.sweDepthStagingMapped &&
-            iq.copyShoreFieldIfNewer(s.uploadedShoreVersion, shore, nextShoreVer)) {
-            uint16_t* dstHalf = static_cast<uint16_t*>(s.sweDepthStagingMapped);
-            const float halfSpan = State::kSweSpanMeters * 0.5f;
-            const float cell = State::kSweSpanMeters / static_cast<float>(sweRes);
-            for (uint32_t z = 0; z < sweRes; ++z) {
-                const float wz = cameraPos.z - halfSpan + (static_cast<float>(z) + 0.5f) * cell;
-                for (uint32_t x = 0; x < sweRes; ++x) {
-                    const float wx = cameraPos.x - halfSpan + (static_cast<float>(x) + 0.5f) * cell;
-                    dstHalf[static_cast<size_t>(z) * sweRes + x] =
-                        floatToHalf((std::max)(shore.sampleWorld(wx, wz).depth, 0.0f));
-                }
-            }
-            uploadHalfImage(s.sweDepth, s.sweDepthStaging);
-            s.uploadedShoreVersion = nextShoreVer;
-        } else if (s.uploadedShoreVersion == 0 && s.sweDepthStagingMapped) {
-            // Seed uniform open-water depth so wakes propagate even before terrain bake.
-            uint16_t* dstHalf = static_cast<uint16_t*>(s.sweDepthStagingMapped);
-            const uint16_t seedDepth = floatToHalf((std::max)(primary.defaultDepth, 2.0f));
-            std::fill(dstHalf, dstHalf + sweCount, seedDepth);
-            uploadHalfImage(s.sweDepth, s.sweDepthStaging);
-            s.uploadedShoreVersion = 1;
-        }
-
-        std::vector<WaterWakeImpulse> wakes;
-        if (s.sweImpulseStagingMapped && iq.drainWakeImpulses(wakes) > 0u) {
-            std::vector<float> grid(sweCount, 0.0f);
-            WaterInteractionQueue::rasterizeWakeImpulses(
-                wakes.data(), wakes.size(), cameraPos.x, cameraPos.z,
-                State::kSweSpanMeters, sweRes, grid.data());
-            uint16_t* dstHalf = static_cast<uint16_t*>(s.sweImpulseStagingMapped);
-            for (size_t i = 0; i < sweCount; ++i) {
-                dstHalf[i] = floatToHalf(grid[i]);
-            }
-            uploadHalfImage(s.sweImpulse, s.sweImpulseStaging);
-            s.sweImpulseDirty = true;
-        } else if (s.sweImpulseDirty && s.sweImpulseStagingMapped) {
-            std::memset(s.sweImpulseStagingMapped, 0, sweCount * sizeof(uint16_t));
-            uploadHalfImage(s.sweImpulse, s.sweImpulseStaging);
-            s.sweImpulseDirty = false;
-        }
-
-        const uint32_t sweGroups = (sweRes + 15u) / 16u;
-        GpuWaterSwePush swePush{};
-        swePush.resolution = sweRes;
-        swePush.cellSizeMeters = State::kSweSpanMeters / static_cast<float>(sweRes);
-        swePush.deltaTime = (std::min)(clampedDt, 0.033f);
-        swePush.gravity = 9.81f;
-        swePush.damping = 0.992f;
-        swePush.waveSpeedClamp = 6.0f;
-        swePush.minActiveDepth = 0.01f;
-
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, s.swePipeline);
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, s.swePipeLayout,
-                                0, 1, &s.sweDescSets[s.swePing], 0, nullptr);
-        vkCmdPushConstants(cmd, s.swePipeLayout, VK_SHADER_STAGE_COMPUTE_BIT,
-                           0, sizeof(swePush), &swePush);
-        vkCmdDispatch(cmd, sweGroups, sweGroups, 1);
-
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                             0, 1, &memBar, 0, nullptr, 0, nullptr);
-
-        GpuWaterFoamPush foamPush{};
-        foamPush.resolution = sweRes;
-        foamPush.cellSizeMeters = swePush.cellSizeMeters;
-        foamPush.deltaTime = clampedDt;
-        foamPush.decayRate = primary.foam.decayRate;
-        foamPush.shoreFoamDistance = primary.foam.shoreDistance;
-        foamPush.shoreFoamIntensity = primary.foam.shoreIntensity;
-        foamPush.swashPhase = wrappedTime * 2.1f;
-        foamPush.rapidSpeedThreshold = 2.2f;
-
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, s.foamAdvPipeline);
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, s.foamAdvPipeLayout,
-                                0, 1, &s.foamAdvDescSets[s.foamPing], 0, nullptr);
-        vkCmdPushConstants(cmd, s.foamAdvPipeLayout, VK_SHADER_STAGE_COMPUTE_BIT,
-                           0, sizeof(foamPush), &foamPush);
-        vkCmdDispatch(cmd, sweGroups, sweGroups, 1);
-
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
-                                 VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-                             0, 1, &memBar, 0, nullptr, 0, nullptr);
-        s.swePing ^= 1u;
-        s.foamPing ^= 1u;
-    }
+    recordDynamicWaves(s, cmd, cameraPos.x, cameraPos.z, primary.defaultDepth, primary.foam.decayRate);
 }
 
 } // namespace Water

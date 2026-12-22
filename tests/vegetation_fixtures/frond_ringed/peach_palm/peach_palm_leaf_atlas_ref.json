@@ -1,0 +1,93 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Peach Palm",
+  "family": "frond/ringed",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.037,
+    "form": "strap",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0.133
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      78.76,
+      110.18,
+      49.52,
+      148.89
+    ],
+    "minRgba": [
+      32,
+      62,
+      26,
+      0
+    ],
+    "maxRgba": [
+      184,
+      210,
+      101,
+      255
+    ],
+    "alphaCoverageGe050": 0.58388,
+    "samples": {
+      "topLeft": [
+        45,
+        79,
+        33,
+        0
+      ],
+      "center": [
+        73,
+        104,
+        47,
+        0
+      ],
+      "midRight": [
+        95,
+        126,
+        58,
+        0
+      ],
+      "bottomMid": [
+        126,
+        153,
+        72,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "429a0989e33a217dc912cfff2c3fce6121eb1ee16a00926095f0271cfa1b6054",
+  "leafNormalSha256": "9fb6457b2a2e131f342cdd725d16ac2b93609a80189ee3dab596c4c39cbb3a01",
+  "leafOrmSha256": "b97ae270651875e3e8349477c4b96b0446513eb93af75fa6b37e5d01c266f27e"
+}

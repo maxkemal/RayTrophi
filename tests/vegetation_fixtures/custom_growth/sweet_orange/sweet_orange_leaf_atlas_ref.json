@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Sweet Orange",
+  "family": "citrus/fine",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "wavy",
+  "foliageProfile": {
+    "width": 0.29,
+    "form": "ellipse",
+    "ribs": 9,
+    "teeth": 6,
+    "bend": 0,
+    "petiole": 0.136,
+    "blade": "Sweet Orange"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      91.95,
+      84.98,
+      23.9,
+      128.03
+    ],
+    "minRgba": [
+      16,
+      42,
+      5,
+      0
+    ],
+    "maxRgba": [
+      255,
+      188,
+      54,
+      255
+    ],
+    "alphaCoverageGe050": 0.50209,
+    "samples": {
+      "topLeft": [
+        19,
+        65,
+        34,
+        0
+      ],
+      "center": [
+        89,
+        53,
+        6,
+        0
+      ],
+      "midRight": [
+        89,
+        53,
+        6,
+        0
+      ],
+      "bottomMid": [
+        107,
+        63,
+        7,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "79647ae7990c565eceb3bd12e617e1e9334c0291e49ab4edd741705da4731069",
+  "leafNormalSha256": "a6f14f7b7737c3edb882f605edb6bf9d87d499d954eb2fe29010615da891c2cc",
+  "leafOrmSha256": "897c12d8e984321e374d450fbaa45a1275bcaeb0f1ae890491f27f081c717b66"
+}

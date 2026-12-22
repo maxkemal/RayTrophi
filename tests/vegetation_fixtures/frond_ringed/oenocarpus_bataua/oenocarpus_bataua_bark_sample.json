@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Oenocarpus bataua",
+  "family": "frond/ringed",
+  "seed": 1,
+  "barkType": "ringed",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      109.06,
+      108.69,
+      103.17,
+      255
+    ],
+    "minRgba": [
+      19,
+      18,
+      17,
+      255
+    ],
+    "maxRgba": [
+      255,
+      255,
+      251,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        138,
+        145,
+        146,
+        255
+      ],
+      "center": [
+        122,
+        121,
+        116,
+        255
+      ],
+      "midRight": [
+        98,
+        97,
+        92,
+        255
+      ],
+      "bottomMid": [
+        110,
+        112,
+        109,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      124.57,
+      249.21,
+      255
+    ],
+    "minRgba": [
+      30,
+      27,
+      168,
+      255
+    ],
+    "maxRgba": [
+      228,
+      244,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        134,
+        231,
+        202,
+        255
+      ],
+      "center": [
+        129,
+        97,
+        251,
+        255
+      ],
+      "midRight": [
+        124,
+        120,
+        255,
+        255
+      ],
+      "bottomMid": [
+        131,
+        228,
+        207,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      236.39,
+      188.33,
+      0,
+      124.04
+    ],
+    "minRgba": [
+      81,
+      114,
+      0,
+      31
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      216
+    ],
+    "alphaCoverageGe050": 0.54007,
+    "samples": {
+      "topLeft": [
+        252,
+        195,
+        0,
+        151
+      ],
+      "center": [
+        254,
+        198,
+        0,
+        137
+      ],
+      "midRight": [
+        251,
+        186,
+        0,
+        125
+      ],
+      "bottomMid": [
+        250,
+        189,
+        0,
+        140
+      ]
+    }
+  },
+  "barkAlbedoSha256": "462ed6b066894be7a0d3bfb846715a0ee71786748c9bee6e341182ef70e09b40",
+  "barkNormalSha256": "c5e7f5edb6f2b3537d9c32ac38089e5b77ff7eaf9c7451f9810e3193aca2acd6",
+  "barkOrmSha256": "9ef8539f8f8ec0ff2ff1f36efb48f534dfa8641545f37b85ae665e9a439bb418"
+}

@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Common Juniper",
+  "family": "needle/fibrous",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.334,
+    "pairs": 19,
+    "rise": 0.135,
+    "tuft": 3,
+    "branchlet": {
+      "layout": "trimerous",
+      "length": 0.243,
+      "size": 0.014,
+      "width": 0.00113,
+      "aspect": 1.12,
+      "forks": 8,
+      "scale": 1.1355140186915889
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      66.88,
+      98.04,
+      71.21,
+      84.97
+    ],
+    "minRgba": [
+      31,
+      50,
+      32,
+      0
+    ],
+    "maxRgba": [
+      155,
+      192,
+      152,
+      255
+    ],
+    "alphaCoverageGe050": 0.33322,
+    "samples": {
+      "topLeft": [
+        55,
+        87,
+        61,
+        0
+      ],
+      "center": [
+        55,
+        87,
+        61,
+        0
+      ],
+      "midRight": [
+        55,
+        87,
+        61,
+        0
+      ],
+      "bottomMid": [
+        55,
+        87,
+        61,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "87096a6e8c0248ff77d366f9d21c01177ea5e199419e47edbb5fc356ef813941",
+  "leafNormalSha256": "a615d0b94a6432c6ab340ff689b3a3cef1996a8a6b83ac32baec9fdb196e717e",
+  "leafOrmSha256": "4a26688f9f7f1124dfa834095de73e3babee19da8da3f8639ff88c046edb74a6"
+}

@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Cornelian Cherry",
+  "family": "bloom/scaly",
+  "seed": 1,
+  "barkType": "scaly",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      114.11,
+      90.04,
+      66.28,
+      255
+    ],
+    "minRgba": [
+      17,
+      11,
+      7,
+      255
+    ],
+    "maxRgba": [
+      255,
+      223,
+      181,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        70,
+        49,
+        32,
+        255
+      ],
+      "center": [
+        124,
+        95,
+        69,
+        255
+      ],
+      "midRight": [
+        104,
+        78,
+        56,
+        255
+      ],
+      "bottomMid": [
+        139,
+        109,
+        82,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.69,
+      128.62,
+      227.6,
+      255
+    ],
+    "minRgba": [
+      4,
+      4,
+      147,
+      255
+    ],
+    "maxRgba": [
+      252,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        113,
+        182,
+        242,
+        255
+      ],
+      "center": [
+        99,
+        96,
+        247,
+        255
+      ],
+      "midRight": [
+        121,
+        114,
+        254,
+        255
+      ],
+      "bottomMid": [
+        117,
+        110,
+        253,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      219.6,
+      214.38,
+      0,
+      135.35
+    ],
+    "minRgba": [
+      53,
+      142,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      252
+    ],
+    "alphaCoverageGe050": 0.7008,
+    "samples": {
+      "topLeft": [
+        156,
+        232,
+        0,
+        53
+      ],
+      "center": [
+        254,
+        224,
+        0,
+        155
+      ],
+      "midRight": [
+        247,
+        211,
+        0,
+        140
+      ],
+      "bottomMid": [
+        250,
+        217,
+        0,
+        155
+      ]
+    }
+  },
+  "barkAlbedoSha256": "c4f7208025ef5def371c30f8ea9e69fb0622038c1560df805a596d3de4b5b85d",
+  "barkNormalSha256": "95a69a8f04356277006c335812680ab8f103cc183db1f1294cf0d58d9b0c07e8",
+  "barkOrmSha256": "9ee55bd64e48d929ea1cc0d637913b3bb07d0d8de96ffd2430851d51ebafbd38"
+}

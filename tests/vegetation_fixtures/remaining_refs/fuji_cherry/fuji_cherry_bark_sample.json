@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Fuji Cherry",
+  "family": "bloom/lenticel",
+  "seed": 1,
+  "barkType": "lenticel",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      118.54,
+      111.25,
+      108.82,
+      255
+    ],
+    "minRgba": [
+      39,
+      35,
+      33,
+      255
+    ],
+    "maxRgba": [
+      201,
+      183,
+      175,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        131,
+        127,
+        129,
+        255
+      ],
+      "center": [
+        122,
+        114,
+        111,
+        255
+      ],
+      "midRight": [
+        106,
+        98,
+        94,
+        255
+      ],
+      "bottomMid": [
+        117,
+        111,
+        109,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128,
+      128,
+      253.74,
+      255
+    ],
+    "minRgba": [
+      18,
+      25,
+      183,
+      255
+    ],
+    "maxRgba": [
+      235,
+      235,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        140,
+        140,
+        254,
+        255
+      ],
+      "center": [
+        121,
+        129,
+        255,
+        255
+      ],
+      "midRight": [
+        125,
+        125,
+        255,
+        255
+      ],
+      "bottomMid": [
+        134,
+        149,
+        253,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      245.83,
+      163.41,
+      0,
+      130.95
+    ],
+    "minRgba": [
+      126,
+      109,
+      0,
+      48
+    ],
+    "maxRgba": [
+      255,
+      219,
+      0,
+      202
+    ],
+    "alphaCoverageGe050": 0.76395,
+    "samples": {
+      "topLeft": [
+        252,
+        171,
+        0,
+        135
+      ],
+      "center": [
+        254,
+        173,
+        0,
+        134
+      ],
+      "midRight": [
+        250,
+        160,
+        0,
+        127
+      ],
+      "bottomMid": [
+        246,
+        165,
+        0,
+        137
+      ]
+    }
+  },
+  "barkAlbedoSha256": "ecd0aaa38abc938cf0cbd5519b3e82f3e40482732b3db83842e1d4a1e6b1c21b",
+  "barkNormalSha256": "1ac71601480ea35a40be72a6f52f8bd55522ce96c4abb460522233cc62d78ab7",
+  "barkOrmSha256": "81fd6ea4cd6e590b90608903d5e555ae036a9c04f05c3edbe95148931e7eb569"
+}

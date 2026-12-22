@@ -1,0 +1,101 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Tamarack",
+  "family": "needle/scaly",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.36,
+    "pairs": 6,
+    "rise": 0.23,
+    "tuft": 5,
+    "branchlet": {
+      "layout": "larch",
+      "length": 0.47,
+      "size": 0.024,
+      "width": 0.00063,
+      "aspect": 0.87,
+      "forks": 6,
+      "scale": 2.8834355828220857
+    }
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      211.89,
+      138.07,
+      20.76,
+      67.23
+    ],
+    "minRgba": [
+      82,
+      53,
+      11,
+      0
+    ],
+    "maxRgba": [
+      255,
+      237,
+      58,
+      255
+    ],
+    "alphaCoverageGe050": 0.26366,
+    "samples": {
+      "topLeft": [
+        213,
+        135,
+        17,
+        0
+      ],
+      "center": [
+        213,
+        135,
+        17,
+        0
+      ],
+      "midRight": [
+        213,
+        135,
+        17,
+        0
+      ],
+      "bottomMid": [
+        213,
+        135,
+        17,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "3eb77e18df164caec6f84a37fcfaea5e3ed388e31e2605e3adc59ced6c9b429c",
+  "leafNormalSha256": "509fddefc64ebcc9fb11a5221aefdaee31a1906f0c8feb81e2bff8d277d3c615",
+  "leafOrmSha256": "fb4b31875fc199fdc02af844a6dec9a925824957a029ea255d85d77d617cb8a8"
+}

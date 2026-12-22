@@ -1,0 +1,94 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Amburana cearensis",
+  "family": "compound/mottled",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.301,
+    "pairs": 4,
+    "pinnae": 0,
+    "terminal": true,
+    "slender": 0.309,
+    "stagger": 0.096
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      95.63,
+      115.46,
+      51.94,
+      77.24
+    ],
+    "minRgba": [
+      46,
+      65,
+      30,
+      0
+    ],
+    "maxRgba": [
+      199,
+      218,
+      98,
+      255
+    ],
+    "alphaCoverageGe050": 0.30289,
+    "samples": {
+      "topLeft": [
+        61,
+        82,
+        37,
+        0
+      ],
+      "center": [
+        84,
+        104,
+        47,
+        0
+      ],
+      "midRight": [
+        82,
+        102,
+        46,
+        0
+      ],
+      "bottomMid": [
+        141,
+        158,
+        71,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "bdd0b950b18fbe25b7b8dd4db7a910947db77f44b8d144521c4348b9519d1562",
+  "leafNormalSha256": "1b97cce3986c35063c72d547650907ab5a63e30ecfe70868ba6a661d5f9a6cf1",
+  "leafOrmSha256": "09ab4225de91ee7c06ff601f25aa3583116382a3808776d7b3b34232fac8b19e"
+}

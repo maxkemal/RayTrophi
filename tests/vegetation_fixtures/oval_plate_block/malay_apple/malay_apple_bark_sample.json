@@ -1,0 +1,158 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Malay Apple",
+  "family": "oval/plate",
+  "seed": 1,
+  "barkType": "plate",
+  "nativeBarkEntry": null,
+  "barkAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      101.24,
+      91.74,
+      78.26,
+      255
+    ],
+    "minRgba": [
+      4,
+      3,
+      2,
+      255
+    ],
+    "maxRgba": [
+      255,
+      238,
+      220,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        109,
+        94,
+        80,
+        255
+      ],
+      "center": [
+        128,
+        114,
+        102,
+        255
+      ],
+      "midRight": [
+        106,
+        94,
+        83,
+        255
+      ],
+      "bottomMid": [
+        145,
+        142,
+        124,
+        255
+      ]
+    }
+  },
+  "barkNormalStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      128.35,
+      128.07,
+      222.54,
+      255
+    ],
+    "minRgba": [
+      3,
+      3,
+      142,
+      255
+    ],
+    "maxRgba": [
+      253,
+      252,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 1,
+    "samples": {
+      "topLeft": [
+        210,
+        109,
+        223,
+        255
+      ],
+      "center": [
+        87,
+        85,
+        240,
+        255
+      ],
+      "midRight": [
+        139,
+        95,
+        250,
+        255
+      ],
+      "bottomMid": [
+        183,
+        157,
+        239,
+        255
+      ]
+    }
+  },
+  "barkOrmStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      210.92,
+      219.71,
+      0,
+      107.16
+    ],
+    "minRgba": [
+      50,
+      142,
+      0,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "alphaCoverageGe050": 0.32031,
+    "samples": {
+      "topLeft": [
+        233,
+        218,
+        0,
+        107
+      ],
+      "center": [
+        254,
+        234,
+        0,
+        136
+      ],
+      "midRight": [
+        251,
+        221,
+        0,
+        130
+      ],
+      "bottomMid": [
+        247,
+        219,
+        0,
+        138
+      ]
+    }
+  },
+  "barkAlbedoSha256": "8b1d6aafe91a489ff43c3095ed3f7398ac5a939f91ac6d20b5a1a28f00da4b0a",
+  "barkNormalSha256": "615e5a55104223d14b2d39aed7514c9f1cc3e8f27e69161e6f977432bc4ceb95",
+  "barkOrmSha256": "6f441b0008d7b6dceb99f3c33db230d5dc6dee82ee51e45741f09c961e2fac08"
+}

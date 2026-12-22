@@ -1,0 +1,95 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Loop-root Mangrove",
+  "family": "oval/box",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "native",
+  "foliageProfile": {
+    "width": 0.32,
+    "form": "mucronate",
+    "ribs": 9,
+    "teeth": 0,
+    "bend": 0,
+    "petiole": 0.108,
+    "blade": "Loop-root Mangrove"
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      64.66,
+      99.4,
+      42.79,
+      136.54
+    ],
+    "minRgba": [
+      18,
+      48,
+      27,
+      0
+    ],
+    "maxRgba": [
+      167,
+      206,
+      74,
+      255
+    ],
+    "alphaCoverageGe050": 0.53544,
+    "samples": {
+      "topLeft": [
+        27,
+        61,
+        32,
+        0
+      ],
+      "center": [
+        55,
+        88,
+        39,
+        0
+      ],
+      "midRight": [
+        82,
+        119,
+        49,
+        0
+      ],
+      "bottomMid": [
+        117,
+        151,
+        56,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "163c35dcad205b5e4214ea1c9313f81ded171274e8d0dcfededc2fc6f614328f",
+  "leafNormalSha256": "9ed9fda2eb190d131dd5c230bab053a19a7328e6cb7671b0a870ed90ff2fae62",
+  "leafOrmSha256": "03e438304dd18ccb81b67c5698d240119e935eb91aeecba3afac457625f59e84"
+}

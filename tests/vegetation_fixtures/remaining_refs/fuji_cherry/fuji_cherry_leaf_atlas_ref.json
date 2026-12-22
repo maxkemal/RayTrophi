@@ -1,0 +1,103 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Fuji Cherry",
+  "family": "bloom/lenticel",
+  "seed": 1,
+  "resolution": 512,
+  "margin": "double",
+  "foliageProfile": {
+    "width": 0.3037824,
+    "form": "obovate",
+    "ribs": 8,
+    "teeth": 10,
+    "bend": 0.023,
+    "petiole": 0.135,
+    "acuminate": 0.19,
+    "bloom": 0.91,
+    "bloomScale": 0.613,
+    "flush": [
+      0.69,
+      0.49,
+      0.24
+    ],
+    "youth": 0.26
+  },
+  "summaryMaps": {
+    "bark.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "bark.orm": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.albedo": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.normal": {
+      "width": 512,
+      "height": 512
+    },
+    "leaf.orm": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "leafAlbedoStats": {
+    "width": 512,
+    "height": 512,
+    "meanRgba": [
+      160.63,
+      170.22,
+      138.7,
+      111.39
+    ],
+    "minRgba": [
+      71,
+      90,
+      41,
+      0
+    ],
+    "maxRgba": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "alphaCoverageGe050": 0.43682,
+    "samples": {
+      "topLeft": [
+        84,
+        106,
+        48,
+        0
+      ],
+      "center": [
+        213,
+        208,
+        209,
+        0
+      ],
+      "midRight": [
+        219,
+        214,
+        215,
+        0
+      ],
+      "bottomMid": [
+        255,
+        251,
+        253,
+        0
+      ]
+    }
+  },
+  "leafAlbedoSha256": "5bc34c1059d84b6504b771089e9b6ff0f94e22e5517a18ae7f460ee71235423b",
+  "leafNormalSha256": "7ccdb58bff804448fa33c40cbffef467d628c1064a14e2ca25dba8be902eb809",
+  "leafOrmSha256": "e638788296e5d8087e33c84776a11285ae3e261cbae2328a1335b934c0c078d2"
+}
