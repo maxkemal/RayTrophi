@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Goat Willow",
+  "parameters": {
+    "branches": 19,
+    "start": 0.02,
+    "tipRadius": 0.15471,
+    "height": 6.33609,
+    "spread": 0.34735,
+    "leafSize": 0.09897,
+    "bend": 2
+  }
+}

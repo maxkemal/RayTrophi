@@ -10,9 +10,18 @@
 layout(location = 0) in vec3 inWorldPos;
 layout(location = 1) in float inAlong;
 layout(location = 2) in vec3 inFlowDir;
+
+float waterSampleTurbidity(vec3 p, float bedDepth, float speed) {
+    if (pc.lakeBoundsMin.w <= 0.0) return 0.0;
+    vec2 flow = inFlowDir.xz * (speed / max(length(inFlowDir.xz), 0.001));
+    float bed = exp(-0.85 * max(bedDepth, 0.0));
+    return pc.lakeBoundsMin.w * waterSedimentField(
+        p, bed, bed * smoothstep(0.3, 2.0, speed), flow, pc.cameraPosTime.w);
+}
 layout(location = 3) in float inCrossUV;
 layout(location = 4) in vec4 inHydrology; // x = depth, y = speed, z = foamPotential, w = waterfallFactor
 layout(location = 5) in vec4 inSection;   // x = width (m), y = along / river length, z = seconds since the lip, w = metres fallen
+layout(location = 6) in vec2 inWaveDispVel; // x = clamped height offset (m), y = vertical wave velocity (m/s)
 
 // W6a flow field baked from the bed and the rocks (WaterRiverFlow.h), x =
 // downstream, y = across. Layer 0: velocity along, across (m/s), depth (m),
@@ -140,7 +149,31 @@ void main() {
     slope *= inversesqrt(max(1.0 - 2.0 * ph.blend * (1.0 - ph.blend), 0.25));
     // Still pools are nearly glass, fast and broken water stands up.
     float agitation = clamp((hasFlow ? turbulence : 0.35) * 0.8 + smoothstep(0.4, 3.0, speed) * 0.35, 0.0, 1.0);
-    slope *= mix(0.025, 0.17, agitation);
+    // Froude number separates broken shallows from quiet, deep reaches.
+    float bedDepth = max(depth, 0.0);
+    float froude = speed * inversesqrt(9.81 * max(bedDepth, 0.025));
+    float moving = smoothstep(0.12, 0.70, speed);
+    float shoal = moving * smoothstep(0.28, 1.05, froude) *
+                  (1.0 - smoothstep(0.20, 1.10, bedDepth)) * (1.0 - waterfall);
+    // Filter the two advected phases independently before the phase wrap.
+    vec2 k = vec2(19.0, 4.5);
+    vec2 span = vec2(abs(dot(dx0,k)) + abs(dot(dy0,k)),
+                     abs(dot(dx1,k)) + abs(dot(dy1,k)));
+    vec2 resolved = 1.0 - smoothstep(vec2(1.2), vec2(3.14), span);
+    // Bent by the ripple texture: a bare sine draws straight rungs across the bed.
+    vec2 rippleDir = slope / max(length(slope), 1e-4);
+    float bent = 9.0 * dot(slope, vec2(1.0, 0.7));
+    vec2 crest = sin(vec2(dot(uv0,k), dot(uv1,k)) + bent);
+    float riffle = mix(crest.x * resolved.x, crest.y * resolved.y, ph.blend);
+    float line = mix(smoothstep(0.78, 0.99, crest.x) * resolved.x,
+                     smoothstep(0.78, 0.99, crest.y) * resolved.y, ph.blend);
+    line *= smoothstep(0.15, 0.75, rippleDir.y); // short broken crests, not full-width lines
+    float bank = min(inCrossUV, 1.0 - inCrossUV) * width;
+    float wetEdge = (1.0 - smoothstep(0.0, max(pc.foamShoreParams.y, 0.001), bank)) *
+                    (1.0 - smoothstep(0.04, 0.34, bedDepth)) * (1.0 - waterfall) *
+                    clamp(pc.foamShoreParams.z, 0.0, 1.0) * step(0.001, pc.foamShoreParams.y);
+    slope *= mix(0.025, 0.17, agitation) * mix(0.22, 1.0, moving);
+    slope += vec2(0.065, 0.016) * (riffle * shoal);
     slope += pileSlope;
 
     // River space -> world XZ. These slopes used to be read as world X and Z,
@@ -191,7 +224,8 @@ void main() {
     vec2 ahead = -viewDir.xz / max(length(viewDir.xz), 1e-3);
     float aspect = pc.screenInvSizeDepth.x / max(pc.screenInvSizeDepth.y, 1e-8);
     vec2 bend = vec2(dot(worldSlope, camRight.xz) * aspect, -dot(worldSlope, ahead) * max(viewDir.y, 0.15)); // v grows downwards
-    bend *= 0.32 * clamp(depth, 0.05, 2.5) / max(viewDist, 0.5);
+    float opticalDepth = min(bedDepth, 2.5);
+    bend *= (0.32 * opticalDepth + 0.24 * shoal * sqrt(opticalDepth)) / max(viewDist, 0.5);
     // Behind a falling sheet everything breaks up.
     bend = mix(bend, sheet.slope * 0.030, waterfall);
     vec2 refractUV = clamp(screenUV + clamp(bend, vec2(-0.05), vec2(0.05)), vec2(0.001), vec2(0.999));
@@ -210,9 +244,17 @@ void main() {
     float cosView = clamp(dot(normal, viewDir), 0.0, 1.0);
     float path = depth / sqrt(1.0 - (1.0 - cosView * cosView) * 0.5627); // 1 / 1.333^2
     path = min(path, mix(behind * viewDist / max(waterLin, 1e-3), path, waterfall));
-    vec3 trans = waterBeerLambert(pc.absorptionDensity.rgb, pc.absorptionDensity.w, path);
-    vec3 scatter = pc.scatteringAniso.rgb * upLight;
+    float turbidity = riverSampleTurbidity(inWorldPos, bedDepth, speed);
+    float crestHeight = max(inWaveDispVel.x, 0.0) + max(riffle, 0.0) * shoal * 0.08;
+    vec3 absorption = pc.absorptionDensity.rgb;
+    vec3 scatterRgb = pc.scatteringAniso.rgb;
+    waterSedimentOptics(turbidity, absorption, scatterRgb);
+    vec3 trans = waterBeerLambert(absorption, pc.absorptionDensity.w, path);
+    vec3 scatter = riverVolumeInscatter(upLight, sunRad, viewDir, sunDir, normal,
+                                        path, crestHeight, scatterRgb);
     // Single attenuation: bed * T + inscatter * (1 - T) (was bed * T^2, B8).
+    // Wet stones on the submerged side of the bank only.
+    bedColor *= 1.0 - 0.30 * wetEdge;
     vec3 refracted = bedColor * trans + scatter * (vec3(1.0) - trans);
 
     // Fresnel + sky gradient + crisp sun highlight.
@@ -249,7 +291,8 @@ void main() {
     vec2 wake = waterDetailFoam(inWorldPos.xz, worldDx, worldDy, clamp(dynFoam, 0.0, 1.0));
     foam = wake.x > foam.x ? wake : foam;
     // Falling water whitens as it tears: milky at the lip, white at the base.
-    float foamMask = mix(foam.x, sheet.white, waterfall);
+    float streak = shoal * line * clamp(pc.foamShoreParams.x * 2.0, 0.0, 1.0);
+    float foamMask = mix(max(foam.x, streak), sheet.white, waterfall);
 
     // Under the foam the water is full of bubbles: milky, no bed to be seen.
     // Without this step white patches floated on clear glass.
@@ -257,6 +300,7 @@ void main() {
     // Glass only over the lip itself: within a metre the sheet has taken so much
     // air that the edge of the bed behind it is gone (it drew a hard line).
     air = mix(air, clamp(mix(0.45, 0.97, smoothstep(0.0, 0.8, inSection.w)) + 0.3 * sheet.white, 0.0, 1.0), waterfall);
+    air = max(air, shoal * (0.08 + 0.16 * line));
     refracted = mix(refracted, waterAerated(upLight, air), air);
     vec3 color = mix(refracted, skyColor, fresnel) + spec * sunFresnel * sunRad;
 
@@ -280,6 +324,8 @@ void main() {
     vec3 flow3 = normalize(inFlowDir) * mix(velocity.x, max(inHydrology.y, 0.1), waterfall) +
                  vec3(-T.y, 0.0, T.x) * (velocity.y * (1.0 - waterfall));
     float carried = max(foamMask, waterfall * 0.8);
-    waterWriteTemporal(inWorldPos, inWorldPos - flow3 * (pc.temporal.y * carried), edgeAlpha,
+    vec3 prevWorldPos = inWorldPos - flow3 * (pc.temporal.y * carried)
+                      - vec3(0.0, inWaveDispVel.y * pc.temporal.y * (1.0 - waterfall), 0.0);
+    waterWriteTemporal(inWorldPos, prevWorldPos, edgeAlpha,
                        WATER_REACTIVE_BASE + 0.18 * foamMask + 0.25 * waterfall);
 }

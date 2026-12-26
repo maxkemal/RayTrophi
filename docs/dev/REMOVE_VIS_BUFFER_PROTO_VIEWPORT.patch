@@ -1,0 +1,67 @@
+diff --git a/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp b/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp
+--- a/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp
++++ b/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp
+@@ -1197,9 +1197,6 @@
+   }
+   if (!keepPipeline && m_meshletMegaBuffer) {
+     m_meshletMegaBuffer->destroy();
+-  }
+-  if (!keepPipeline && m_meshletVisBuffer) {
+-    m_meshletVisBuffer->destroy();
+   }
+   m_rasterHiZHasPrev = false;
+   m_rasterHiZActive = false;
+@@ -5631,12 +5628,6 @@
+         }
+       }
+       if (megaBufferLive) {
+-        const bool visHandlesMainShade =
+-            !depthOnlyPass && m_meshletVisBuffer && m_meshletVisBuffer->isEnabled() &&
+-            hdrPassActive;
+-        if (visHandlesMainShade) {
+-          m_meshletMegaBuffer->noteLiveFrameStats(megaBufferSkippedLegacy, true);
+-        } else {
+         static const RasterMeshBuffer kStaticOpaqueMegaMesh{};
+         VkPipeline megaPipe =
+             depthOnlyPass
+@@ -5685,7 +5676,6 @@
+             m_meshletMegaBuffer->noteLiveFrameStats(megaBufferSkippedLegacy,
+                                                     true);
+           }
+-        }
+         }
+       } else if (!depthOnlyPass && m_meshletMegaBuffer) {
+         m_meshletMegaBuffer->noteLiveFrameStats(0u, false);
+@@ -5933,32 +5923,6 @@
+   //   plan duz beyaza yapisir.
+   if (hdrPassActive) {
+     vkCmdEndRenderPass(cmd);
+-
+-    // Faz 4B: 64-bit Visibility Buffer + zero-overdraw screen-space resolve pass.
+-    const bool runVisBuffer =
+-        useMaterialPreview && m_meshletVisBuffer && m_meshletVisBuffer->isEnabled() &&
+-        m_meshletMegaBuffer && m_meshletMegaBuffer->isLiveDrawEnabled() &&
+-        m_meshletMegaBuffer->stats().resident_meshlets > 0u &&
+-        m_interactiveViewport.hdrColorImage.image &&
+-        m_interactiveViewport.hdrColorImage.view &&
+-        m_interactiveViewport.depthImage.view;
+-    if (runVisBuffer &&
+-        m_meshletVisBuffer->ensure(
+-            *m_device, shaderDir, static_cast<uint32_t>(sceneWidth),
+-            static_cast<uint32_t>(sceneHeight),
+-            static_cast<uint32_t>(VK_FORMAT_D32_SFLOAT),
+-            m_interactiveViewport.depthImage.view)) {
+-      float visVp[16];
+-      matrixToGL(viewProj, visVp);
+-      const float visCam[3] = {m_camera.origin.x, m_camera.origin.y, m_camera.origin.z};
+-      m_meshletVisBuffer->recordPass(cmd, *m_meshletMegaBuffer,
+-                                     m_interactiveViewport.hdrColorImage.image,
+-                                     m_interactiveViewport.hdrColorImage.view,
+-                                     visVp, visCam);
+-      ++rasterDrawCalls;
+-    } else if (m_meshletVisBuffer) {
+-      m_meshletVisBuffer->noteInactive();
+-    }
+ 
+     // ★★★★★ Yansima TAM BURADA: ana gecis kapandi (G-buffer yazildi) ve
+     //   transmission replay henuz kosmadi. Ikisinin arasi zorunlu:

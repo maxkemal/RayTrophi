@@ -451,7 +451,8 @@ bool processNpcHearing(SceneData& scene,
                        const NpcAtmosphereState& atmos,
                        double current_time_s,
                        std::vector<Event>& emitted) {
-    if (!npc.hearing_enabled || npc.hearing_range <= 0.1f || npc.role == "idle") {
+    if (!npc.hearing_enabled || npc.hearing_range <= 0.1f || npc.role == "idle" ||
+        npc.role == "friend") {
         return false;
     }
 

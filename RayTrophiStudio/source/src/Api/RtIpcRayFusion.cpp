@@ -197,11 +197,18 @@ bool dispatchRayFusionIpc(const std::string& method, const nlohmann::json& param
                 {"probe_invalidations", c.probe_invalidations.load()},
                 {"probe_reconfigures", c.probe_reconfigures.load()},
                 {"probe_soft_refreshes", c.probe_soft_refreshes.load()},
+                {"probe_light_changes", c.probe_light_changes.load()},
+                {"probe_light_marked", c.probe_light_marked.load()},
                 {"trace_deferred", c.trace_deferred.load()},
                 {"cause_sky", c.cause_sky.load()},
                 {"cause_geometry", c.cause_geometry.load()},
                 {"cause_instances", c.cause_instances.load()},
                 {"cause_bounce", c.cause_bounce.load()},
+                {"cause_bounce_hits", c.cause_bounce_hits.load()},
+                {"cause_bounce_materials", c.cause_bounce_materials.load()},
+                {"cause_bounce_lights", c.cause_bounce_lights.load()},
+                {"cause_bounce_emissives", c.cause_bounce_emissives.load()},
+                {"cause_bounce_sun", c.cause_bounce_sun.load()},
                 {"cause_producer_switch", c.cause_producer_switch.load()},
                 {"last_traced", c.last_traced.load()}};
         });
@@ -313,6 +320,7 @@ bool dispatchRayFusionIpc(const std::string& method, const nlohmann::json& param
                 {"producer", p.producer},
                 {"bounce_requested", p.bounce.requested}, {"bounce_ready", p.bounce.ready},
                 {"bounce_active", p.bounce.active}, {"bounce_reason", p.bounce.reason},
+                {"shadow_fill", rtapi::rayFusionProbeShadowFill()},
                 {"bounce_signature", p.bounce.signature},
                 {"bounce_instances", p.bounce.instances}, {"bounce_materials", p.bounce.materials},
                 {"bounce_lights", p.bounce.lights},
@@ -392,6 +400,18 @@ bool dispatchRayFusionIpc(const std::string& method, const nlohmann::json& param
             const auto p = rtapi::rayFusionProbeFieldStatus();
             return json{{"applied", applied}, {"requested", p.bounce.requested},
                 {"active", p.bounce.active}, {"reason", p.bounce.reason}};
+        });
+        return true;
+    }
+    if (method == "rayfusion.set_probe_shadow_fill") {
+        if (params.size() != 1 || !params.contains("fill") || !params["fill"].is_number())
+            throw std::invalid_argument("rayfusion.set_probe_shadow_fill requires only number 'fill' (0..1)");
+        const float fill = params["fill"].get<float>();
+        if (!(fill >= 0.0f && fill <= 1.0f))
+            throw std::invalid_argument("'fill' must be between 0 and 1");
+        result = enqueue([fill](UIContext&) {
+            const bool applied = rtapi::setRayFusionProbeShadowFill(fill);
+            return json{{"applied", applied}, {"shadow_fill", rtapi::rayFusionProbeShadowFill()}};
         });
         return true;
     }

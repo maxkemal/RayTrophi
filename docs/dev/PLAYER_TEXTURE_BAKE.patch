@@ -1,0 +1,1303 @@
+diff --git a/RayTrophiStudio/source/include/TextureCompressionCache.h b/RayTrophiStudio/source/include/TextureCompressionCache.h
+index 347853bb..8d8d835d 100644
+--- a/RayTrophiStudio/source/include/TextureCompressionCache.h
++++ b/RayTrophiStudio/source/include/TextureCompressionCache.h
+@@ -25,6 +25,12 @@ bool clearProjectTextureCache(std::string* outReason = nullptr);
+ bool tryBuildProjectTextureCache(
+     const std::string& project, const Texture& tex, TextureType type, bool srgb,
+     TextureCompressedCacheCandidate& outCandidate, std::string* outReason);
++
++// Read-only check: returns true if a valid cached DDS object exists for this
++// texture+type+srgb without compressing or acquiring writer locks.
++bool hasManagedTextureCache(
++    const Texture& tex, TextureType type, bool srgb,
++    std::string* outTag = nullptr);
+ #endif
+ 
+ std::optional<TextureCompressedCacheCandidate> findCompressedTextureCacheCandidate(
+diff --git a/RayTrophiStudio/source/src/Utils/TextureCompressionCache.cpp b/RayTrophiStudio/source/src/Utils/TextureCompressionCache.cpp
+index 1e57e522..90ed18da 100644
+--- a/RayTrophiStudio/source/src/Utils/TextureCompressionCache.cpp
++++ b/RayTrophiStudio/source/src/Utils/TextureCompressionCache.cpp
+@@ -529,6 +529,25 @@ std::string queryManagedCacheTag(const Texture& tex, TextureType type) {
+     return {};
+ }
+ 
++bool hasManagedTextureCache(const Texture& tex, TextureType type, bool srgb, std::string* outTag) {
++    try {
++        if (const auto candidate = lookup(tex, type, srgb, false)) {
++            if (outTag) {
++                switch (candidate->target) {
++                    case TextureCompressionTarget::BC7: *outTag = "BC7"; break;
++                    case TextureCompressionTarget::BC5: *outTag = "BC5"; break;
++                    case TextureCompressionTarget::BC4: *outTag = "BC4"; break;
++                    default: outTag->clear(); break;
++                }
++            }
++            return true;
++        }
++    } catch (const std::exception&) {
++        return false;
++    }
++    return false;
++}
++
+ size_t invalidateManagedTextureCacheForTexture(const Texture& tex) {
+     if (tex.name.empty()) return 0;
+ 
+diff --git a/RayTrophiStudio/source/include/TextureBakeService.h b/RayTrophiStudio/source/include/TextureBakeService.h
+index ad72c800..0b84fadf 100644
+--- a/RayTrophiStudio/source/include/TextureBakeService.h
++++ b/RayTrophiStudio/source/include/TextureBakeService.h
+@@ -1,9 +1,36 @@
+ #pragma once
+ 
++#include "Texture.h"
++
++#include <cstdint>
++#include <functional>
++#include <memory>
+ #include <string>
++#include <vector>
+ 
+ namespace TextureBakeService {
+ 
++struct Failure {
++    std::string name;
++    std::string reason;
++};
++
++struct SlotInput {
++    std::shared_ptr<Texture> texture;
++    TextureType type = TextureType::Unknown;
++    bool srgb = false;
++};
++
++struct BakeReport {
++    int total = 0;
++    int reused = 0;
++    int migrated = 0;
++    int built = 0;
++    int failed = 0;
++    int failuresTruncated = 0;
++    std::vector<Failure> failures;
++};
++
+ struct Status {
+     bool running = false;
+     int done = 0;
+@@ -12,12 +39,40 @@ struct Status {
+     int migrated = 0;
+     int built = 0;
+     int failed = 0;
++    int failuresTruncated = 0;
++    int ready = 0;
++    int unbaked = 0;
++    bool scanDone = false;
++    bool autoBake = false;
+     bool projectChanged = false;
++    std::vector<Failure> failures;
+ };
+ 
++using ProgressCallback = std::function<void(
++    int done, int total, const std::string& name, const std::string& outcome)>;
++
+ bool start(std::string* outError = nullptr);
+ bool locked();
+ void tick();
+ Status status();
+ 
++// Off by default. When enabled, opening a project triggers start() after the
++// background inventory scan finds unbaked eligible textures.
++void setAutoBake(bool enabled);
++bool autoBake();
++
++// Schedules a read-only background scan of the current project's eligible
++// material texture slots to refresh ready/unbaked counts.
++void refreshInventory();
++
++// Monotonic counter bumped whenever a bake pass (interactive or export) finishes.
++uint64_t completionGeneration();
++
++// Thread-safe synchronous bake for Player export snapshots. Uses the same
++// tryBuildProjectTextureCache path, 2-worker limit, and publishes live progress
++// into status() while running.
++BakeReport bakeMissingForProject(const std::string& project,
++                                 const std::vector<SlotInput>& slots,
++                                 const ProgressCallback& onProgress = {});
++
+ } // namespace TextureBakeService
+diff --git a/RayTrophiStudio/source/src/Utils/TextureBakeService.cpp b/RayTrophiStudio/source/src/Utils/TextureBakeService.cpp
+index fdf128b4..9fcf55d4 100644
+--- a/RayTrophiStudio/source/src/Utils/TextureBakeService.cpp
++++ b/RayTrophiStudio/source/src/Utils/TextureBakeService.cpp
+@@ -9,57 +9,166 @@
+ 
+ #include <algorithm>
+ #include <array>
++#include <atomic>
+ #include <chrono>
+ #include <future>
+ #include <memory>
++#include <mutex>
+ #include <set>
++#include <thread>
+ #include <tuple>
+ #include <vector>
+ 
+ namespace TextureBakeService {
+ namespace {
+ 
++constexpr size_t kMaxRecordedFailures = 512;
++
+ struct BakeSlot {
+     std::shared_ptr<Texture> texture;
+     TextureType type;
+     bool srgb;
+ };
+ 
++struct ScanSlot {
++    std::weak_ptr<Texture> texture;
++    TextureType type;
++    bool srgb;
++};
++
+ // Studio main thread owns the queue and counters. Only immutable snapshots cross
+-// to workers. Limit peak staging to two textures, including during project switches.
++// to workers. Limit peak staging to two textures for BOTH baking and scanning.
+ struct Queue {
+     Status progress;
+     std::string project;
++    std::string scannedProject;
++    bool scanPending = false;
++    bool scanActive = false;
++    bool autoBakeEnabled = false;
++    int scanReady = 0;
++    int scanUnbaked = 0;
++    std::vector<ScanSlot> scanSlots;
++    size_t scanNext = 0;
++    std::array<std::future<bool>, 2> scanWorkers;
+     std::vector<BakeSlot> slots;
+     size_t next = 0;
+-    std::array<std::future<std::string>, 2> workers;
++    std::array<std::future<std::pair<std::string, std::string>>, 2> workers;
+ };
+ 
+ Queue queue;
++std::atomic<uint64_t> g_completionGeneration{0};
++
++std::mutex g_exportMutex;
++bool g_exportActive = false;
++Status g_exportProgress;
+ 
+-std::future<std::string> submit(const BakeSlot& slot) {
+-    const auto& src = *slot.texture;
+-    auto copy = std::make_shared<Texture>(src.name, src.width, src.height, slot.type);
++std::shared_ptr<Texture> snapshotTexture(const Texture& src, TextureType type) {
++    auto copy = std::make_shared<Texture>(src.name, src.width, src.height, type);
+     copy->pixels = src.pixels;
+     copy->has_alpha = src.has_alpha;
+     copy->is_gray_scale = src.is_gray_scale;
+     copy->is_srgb = src.is_srgb;
+     copy->is_hdr = src.is_hdr;
+     copy->save_dirty = src.isSaveDirty();
++    return copy;
++}
++
++std::vector<BakeSlot> collectEligibleSlots() {
++    std::vector<BakeSlot> slots;
++    // Deduplicate by C17/C18 source_content_id when available, otherwise by Texture*.
++    std::set<std::tuple<bool, uint64_t, TextureType, bool>> seen;
++    for (const auto& material : MaterialManager::getInstance().getAllMaterials()) {
++        if (!material) {
++            continue;
++        }
++        auto add = [&](const MaterialProperty& property, TextureType type, bool srgb) {
++            const auto& tex = property.texture;
++            if (!tex || tex->is_hdr || tex->name.empty() || tex->pixels.empty()) {
++                return;
++            }
++            const bool hasContent = tex->source_content_id != 0;
++            const uint64_t id = hasContent
++                ? tex->source_content_id
++                : static_cast<uint64_t>(reinterpret_cast<uintptr_t>(tex.get()));
++            if (seen.emplace(hasContent, id, type, srgb).second) {
++                slots.push_back({tex, type, srgb});
++            }
++        };
++        add(material->albedoProperty, TextureType::Albedo,
++            material->albedoProperty.texture && material->albedoProperty.texture->is_srgb);
++        add(material->normalProperty, TextureType::Normal, false);
++        add(material->roughnessProperty, TextureType::Roughness, false);
++        add(material->metallicProperty, TextureType::Metallic, false);
++        add(material->specularProperty, TextureType::Specular, false);
++        add(material->transmissionProperty, TextureType::Transmission, false);
++        add(material->opacityProperty, TextureType::Opacity, false);
++        add(material->emissionProperty, TextureType::Emission,
++            material->emissionProperty.texture && material->emissionProperty.texture->is_srgb);
++    }
++    return slots;
++}
++
++std::future<std::pair<std::string, std::string>> submit(const BakeSlot& slot) {
++    auto copy = snapshotTexture(*slot.texture, slot.type);
+     return std::async(std::launch::async, [copy, project = queue.project,
+                                            type = slot.type, srgb = slot.srgb]() {
+         TextureCompressedCacheCandidate candidate;
+         std::string reason;
+         if (!tryBuildProjectTextureCache(project, *copy, type, srgb, candidate, &reason)) {
+-            return copy->name + " - " + reason;
++            return std::make_pair(copy->name, reason.empty() ? std::string("bake_failed") : reason);
+         }
+-        return reason;
++        return std::make_pair(copy->name, reason);
+     });
+ }
+ 
+-void fail(const std::string& message) {
++void recordFailure(std::vector<Failure>& list, int& truncated,
++                   const std::string& name, const std::string& reason) {
++    if (list.size() < kMaxRecordedFailures) {
++        list.push_back({name, reason});
++    } else {
++        ++truncated;
++    }
++}
++
++void fail(const std::string& name, const std::string& reason) {
+     ++queue.progress.failed;
+-    SCENE_LOG_WARN("[Texture Bake] " + message);
++    recordFailure(queue.progress.failures, queue.progress.failuresTruncated, name, reason);
++    SCENE_LOG_WARN("[Texture Bake] " + name + " - " + reason);
++}
++
++void launchInventoryScan(const std::string& project) {
++    queue.scanSlots.clear();
++    queue.scanNext = 0;
++    queue.scanReady = 0;
++    queue.scanUnbaked = 0;
++    if (project.empty()) {
++        queue.scannedProject.clear();
++        queue.scanPending = false;
++        queue.scanActive = false;
++        queue.progress.ready = 0;
++        queue.progress.unbaked = 0;
++        queue.progress.scanDone = false;
++        return;
++    }
++    auto slots = collectEligibleSlots();
++    if (slots.empty()) {
++        queue.scannedProject = project;
++        queue.scanPending = false;
++        queue.scanActive = false;
++        queue.progress.ready = 0;
++        queue.progress.unbaked = 0;
++        queue.progress.scanDone = true;
++        return;
++    }
++    queue.scanSlots.reserve(slots.size());
++    for (const auto& slot : slots) {
++        // Store only weak_ptr metadata on the main thread (zero pixel copy upfront).
++        queue.scanSlots.push_back({slot.texture, slot.type, slot.srgb});
++    }
++    queue.scannedProject = project;
++    queue.scanPending = false;
++    queue.scanActive = true;
++    queue.progress.scanDone = false;
+ }
+ 
+ } // namespace
+@@ -68,6 +177,23 @@ bool locked() {
+     return Game::modulesSetupPending() || Game::playtestActive();
+ }
+ 
++void setAutoBake(bool enabled) {
++    queue.autoBakeEnabled = enabled;
++    queue.progress.autoBake = enabled;
++}
++
++bool autoBake() {
++    return queue.autoBakeEnabled;
++}
++
++void refreshInventory() {
++    queue.scanPending = true;
++}
++
++uint64_t completionGeneration() {
++    return g_completionGeneration.load(std::memory_order_acquire);
++}
++
+ bool start(std::string* outError) {
+     auto reject = [&](const char* message) {
+         if (outError) {
+@@ -78,6 +204,12 @@ bool start(std::string* outError) {
+     if (locked()) {
+         return reject("playtest_locked - Stop Playtest and finish scene setup first.");
+     }
++    {
++        std::lock_guard<std::mutex> lock(g_exportMutex);
++        if (g_exportActive) {
++            return reject("bake_busy - A Player export texture bake is already running.");
++        }
++    }
+     if (queue.progress.running) {
+         return reject("bake_busy - A texture bake is already running.");
+     }
+@@ -86,52 +218,110 @@ bool start(std::string* outError) {
+         return reject("project_unsaved - Save the project before baking textures.");
+     }
+ 
+-    auto& slots = queue.slots;
+-    slots.clear();
+-    std::set<std::tuple<const Texture*, TextureType, bool>> seen;
+-    for (const auto& material : MaterialManager::getInstance().getAllMaterials()) {
+-        if (!material) {
+-            continue;
+-        }
+-        auto add = [&](const MaterialProperty& property, TextureType type, bool srgb) {
+-            const auto& tex = property.texture;
+-            if (!tex || tex->is_hdr || tex->name.empty() || tex->pixels.empty()) {
+-                return;
+-            }
+-            if (seen.emplace(tex.get(), type, srgb).second) {
+-                slots.push_back({tex, type, srgb});
+-            }
+-        };
+-        add(material->albedoProperty, TextureType::Albedo,
+-            material->albedoProperty.texture && material->albedoProperty.texture->is_srgb);
+-        add(material->normalProperty, TextureType::Normal, false);
+-        add(material->roughnessProperty, TextureType::Roughness, false);
+-        add(material->metallicProperty, TextureType::Metallic, false);
+-        add(material->specularProperty, TextureType::Specular, false);
+-        add(material->transmissionProperty, TextureType::Transmission, false);
+-        add(material->opacityProperty, TextureType::Opacity, false);
+-        add(material->emissionProperty, TextureType::Emission,
+-            material->emissionProperty.texture && material->emissionProperty.texture->is_srgb);
+-    }
++    auto slots = collectEligibleSlots();
+     if (slots.empty()) {
+         return reject("empty_queue - No eligible texture pixels available.");
+     }
+     std::sort(slots.begin(), slots.end(), [](const BakeSlot& a, const BakeSlot& b) {
+         return a.texture->pixels.size() < b.texture->pixels.size();
+     });
++    const bool keepAuto = queue.autoBakeEnabled;
++    queue.slots = std::move(slots);
+     queue.next = 0;
+     queue.progress = {};
+-    queue.progress.total = static_cast<int>(slots.size());
++    queue.progress.autoBake = keepAuto;
++    queue.progress.total = static_cast<int>(queue.slots.size());
+     queue.progress.running = true;
++    queue.progress.scanDone = false;
+     return true;
+ }
+ 
+ void tick() {
+     auto& progress = queue.progress;
++    progress.autoBake = queue.autoBakeEnabled;
++
++    const std::string currentProject = ProjectManager::getInstance().getCurrentFilePath();
++    if (currentProject != queue.scannedProject && !queue.scanActive) {
++        if (!currentProject.empty()) {
++            queue.scanPending = true;
++        } else {
++            queue.scannedProject.clear();
++            progress.ready = 0;
++            progress.unbaked = 0;
++            progress.scanDone = false;
++        }
++    }
++
++    if (queue.scanActive) {
++        if (currentProject != queue.scannedProject) {
++            queue.scanSlots.clear();
++            queue.scanActive = false;
++            queue.scanPending = !currentProject.empty();
++        } else {
++            bool anyInFlight = false;
++            for (auto& sw : queue.scanWorkers) {
++                if (sw.valid()) {
++                    if (sw.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
++                        try {
++                            if (sw.get()) {
++                                ++queue.scanReady;
++                            } else {
++                                ++queue.scanUnbaked;
++                            }
++                        } catch (const std::exception&) {
++                            ++queue.scanUnbaked;
++                        }
++                    } else {
++                        anyInFlight = true;
++                    }
++                }
++                // Submit at most one snapshot per tick per free worker (peak = 2 copies).
++                if (!sw.valid() && queue.scanNext < queue.scanSlots.size() && !progress.running) {
++                    const auto slot = queue.scanSlots[queue.scanNext++];
++                    if (const auto tex = slot.texture.lock()) {
++                        auto copy = snapshotTexture(*tex, slot.type);
++                        sw = std::async(std::launch::async,
++                            [copy, type = slot.type, srgb = slot.srgb]() -> bool {
++#ifdef _WIN32
++                                return hasManagedTextureCache(*copy, type, srgb, nullptr);
++#else
++                                (void)copy; (void)type; (void)srgb;
++                                return false;
++#endif
++                            });
++                        anyInFlight = true;
++                    }
++                }
++            }
++            if (!anyInFlight && queue.scanNext >= queue.scanSlots.size()) {
++                queue.scanActive = false;
++                queue.scanSlots.clear();
++                progress.ready = queue.scanReady;
++                progress.unbaked = queue.scanUnbaked;
++                progress.scanDone = true;
++                if (progress.unbaked > 0) {
++                    SCENE_LOG_INFO("[Texture Bake] Scene inventory: " +
++                                   std::to_string(progress.ready) + " baked, " +
++                                   std::to_string(progress.unbaked) + " unbaked.");
++                    if (queue.autoBakeEnabled && !progress.running && !locked()) {
++                        std::string err;
++                        if (!start(&err)) {
++                            SCENE_LOG_WARN("[Texture Bake] Auto-bake skipped: " + err);
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    if (queue.scanPending && !queue.scanActive && !progress.running) {
++        launchInventoryScan(currentProject);
++    }
++
+     if (!progress.running) {
+         return;
+     }
+-    if (queue.project != ProjectManager::getInstance().getCurrentFilePath()) {
++    if (queue.project != currentProject) {
+         progress.projectChanged = true;
+         queue.slots.clear();
+     }
+@@ -141,7 +331,7 @@ void tick() {
+                 continue;
+             }
+             try {
+-                const auto result = worker.get();
++                const auto [name, result] = worker.get();
+                 if (result == "reused") {
+                     ++progress.reused;
+                 } else if (result == "migrated") {
+@@ -149,10 +339,10 @@ void tick() {
+                 } else if (result == "built") {
+                     ++progress.built;
+                 } else {
+-                    fail(result);
++                    fail(name, result);
+                 }
+             } catch (const std::exception& e) {
+-                fail(e.what());
++                fail("<worker>", e.what());
+             }
+             ++progress.done;
+         }
+@@ -160,7 +350,7 @@ void tick() {
+             try {
+                 worker = submit(queue.slots[queue.next++]);
+             } catch (const std::exception& e) {
+-                fail(e.what());
++                fail("<submit>", e.what());
+                 ++progress.done;
+             }
+         }
+@@ -169,11 +359,140 @@ void tick() {
+         (progress.projectChanged && progress.done == static_cast<int>(queue.next))) {
+         progress.running = false;
+         queue.slots.clear();
++        if (!progress.projectChanged) {
++            progress.ready = progress.reused + progress.migrated + progress.built;
++            progress.unbaked = progress.failed;
++            progress.scanDone = true;
++            g_completionGeneration.fetch_add(1, std::memory_order_release);
++        }
+     }
+ }
+ 
+ Status status() {
+-    return queue.progress;
++    {
++        std::lock_guard<std::mutex> lock(g_exportMutex);
++        if (g_exportActive) {
++            Status merged = g_exportProgress;
++            merged.autoBake = queue.autoBakeEnabled;
++            return merged;
++        }
++    }
++    Status snapshot = queue.progress;
++    snapshot.autoBake = queue.autoBakeEnabled;
++    return snapshot;
++}
++
++BakeReport bakeMissingForProject(const std::string& project,
++                                 const std::vector<SlotInput>& slots,
++                                 const ProgressCallback& onProgress) {
++    BakeReport report;
++    report.total = static_cast<int>(slots.size());
++    if (slots.empty()) {
++        return report;
++    }
++
++    struct ExportGuard {
++        explicit ExportGuard(int total) {
++            std::lock_guard<std::mutex> lock(g_exportMutex);
++            g_exportActive = true;
++            g_exportProgress = {};
++            g_exportProgress.running = true;
++            g_exportProgress.total = total;
++        }
++        ~ExportGuard() {
++            std::lock_guard<std::mutex> lock(g_exportMutex);
++            g_exportActive = false;
++            g_exportProgress.running = false;
++        }
++    } guard(report.total);
++
++    std::vector<SlotInput> sorted = slots;
++    std::sort(sorted.begin(), sorted.end(), [](const SlotInput& a, const SlotInput& b) {
++        const size_t sa = a.texture ? a.texture->pixels.size() : 0;
++        const size_t sb = b.texture ? b.texture->pixels.size() : 0;
++        return sa < sb;
++    });
++
++    using WorkerResult = std::pair<std::string, std::string>;
++    std::array<std::future<WorkerResult>, 2> workers;
++    size_t next = 0;
++    int done = 0;
++
++    auto launchOne = [&](const SlotInput& slot) {
++        auto copy = snapshotTexture(*slot.texture, slot.type);
++        return std::async(std::launch::async, [copy, project, type = slot.type, srgb = slot.srgb]() {
++            TextureCompressedCacheCandidate candidate;
++            std::string reason;
++            if (!tryBuildProjectTextureCache(project, *copy, type, srgb, candidate, &reason)) {
++                return std::make_pair(copy->name,
++                                      reason.empty() ? std::string("bake_failed") : reason);
++            }
++            return std::make_pair(copy->name, reason);
++        });
++    };
++
++    auto publish = [&](const std::string& name, const std::string& outcome) {
++        if (outcome == "reused") {
++            ++report.reused;
++        } else if (outcome == "migrated") {
++            ++report.migrated;
++        } else if (outcome == "built") {
++            ++report.built;
++        } else {
++            ++report.failed;
++            recordFailure(report.failures, report.failuresTruncated, name, outcome);
++        }
++        ++done;
++        {
++            std::lock_guard<std::mutex> lock(g_exportMutex);
++            g_exportProgress.done = done;
++            g_exportProgress.reused = report.reused;
++            g_exportProgress.migrated = report.migrated;
++            g_exportProgress.built = report.built;
++            g_exportProgress.failed = report.failed;
++            g_exportProgress.failuresTruncated = report.failuresTruncated;
++            g_exportProgress.failures = report.failures;
++        }
++        if (onProgress) {
++            onProgress(done, report.total, name, outcome);
++        }
++    };
++
++    while (done < report.total) {
++        bool progressed = false;
++        for (auto& worker : workers) {
++            if (worker.valid() &&
++                worker.wait_for(std::chrono::milliseconds(10)) == std::future_status::ready) {
++                try {
++                    const auto [name, outcome] = worker.get();
++                    publish(name, outcome);
++                } catch (const std::exception& e) {
++                    publish("<worker>", e.what());
++                }
++                progressed = true;
++            }
++            if (!worker.valid() && next < sorted.size()) {
++                const auto& slot = sorted[next++];
++                if (!slot.texture || slot.texture->is_hdr || slot.texture->pixels.empty()) {
++                    publish(slot.texture ? slot.texture->name : "<null>",
++                            "unsupported_or_empty_pixels");
++                } else {
++                    try {
++                        worker = launchOne(slot);
++                    } catch (const std::exception& e) {
++                        publish(slot.texture->name, e.what());
++                    }
++                }
++                progressed = true;
++            }
++        }
++        if (!progressed) {
++            std::this_thread::yield();
++        }
++    }
++
++    g_completionGeneration.fetch_add(1, std::memory_order_release);
++    return report;
+ }
+ 
+ } // namespace TextureBakeService
+diff --git a/RayTrophiStudio/source/include/Api/RtApiProject.h b/RayTrophiStudio/source/include/Api/RtApiProject.h
+index 79ce83b2..b41e8d23 100644
+--- a/RayTrophiStudio/source/include/Api/RtApiProject.h
++++ b/RayTrophiStudio/source/include/Api/RtApiProject.h
+@@ -10,6 +10,7 @@
+ #include <cstdint>
+ #include <optional>
+ #include <string>
++#include <vector>
+ 
+ namespace rtapi {
+ 
+@@ -32,6 +33,11 @@ std::optional<Result> pollPlayerProjectSave();
+ 
+ // Incremental BC texture bake. The service reuses validated entries and reports
+ // progress without exposing its worker-thread implementation to IPC callers.
++struct TextureBakeFailure {
++    std::string name;
++    std::string reason;
++};
++
+ struct TextureBakeStatus {
+     bool running = false;
+     int done = 0;
+@@ -40,8 +46,14 @@ struct TextureBakeStatus {
+     int migrated = 0;
+     int built = 0;
+     int failed = 0;
++    int failures_truncated = 0;
++    int ready = 0;
++    int unbaked = 0;
++    bool scan_done = false;
++    bool auto_bake = false;
+     bool project_changed = false;
+     bool locked = false;
++    std::vector<TextureBakeFailure> failures;
+ 
+     template<class Dictionary>
+     Dictionary asDictionary() const {
+@@ -53,12 +65,18 @@ struct TextureBakeStatus {
+         output["migrated"] = migrated;
+         output["built"] = built;
+         output["failed"] = failed;
++        output["failures_truncated"] = failures_truncated;
++        output["ready"] = ready;
++        output["unbaked"] = unbaked;
++        output["scan_done"] = scan_done;
++        output["auto_bake"] = auto_bake;
+         output["project_changed"] = project_changed;
+         output["locked"] = locked;
+         return output;
+     }
+ };
+ Result textureBakeStart();
++Result textureBakeSetAuto(bool enabled);
+ Result textureBakeStatus(TextureBakeStatus& out);
+ 
+ // Autosave. Ayar, geri yukleme yolu ve Hub dugmesi vardi; dosyayi YAZAN
+diff --git a/RayTrophiStudio/source/src/Api/RtApiTextureBake.cpp b/RayTrophiStudio/source/src/Api/RtApiTextureBake.cpp
+index 6e287761..89e50e48 100644
+--- a/RayTrophiStudio/source/src/Api/RtApiTextureBake.cpp
++++ b/RayTrophiStudio/source/src/Api/RtApiTextureBake.cpp
+@@ -12,6 +12,11 @@ Result textureBakeStart() {
+     return Result::success();
+ }
+ 
++Result textureBakeSetAuto(bool enabled) {
++    TextureBakeService::setAutoBake(enabled);
++    return Result::success();
++}
++
+ Result textureBakeStatus(TextureBakeStatus& out) {
+     const TextureBakeService::Status status = TextureBakeService::status();
+     out.locked = TextureBakeService::locked();
+@@ -22,7 +27,17 @@ Result textureBakeStatus(TextureBakeStatus& out) {
+     out.migrated = status.migrated;
+     out.built = status.built;
+     out.failed = status.failed;
++    out.failures_truncated = status.failuresTruncated;
++    out.ready = status.ready;
++    out.unbaked = status.unbaked;
++    out.scan_done = status.scanDone;
++    out.auto_bake = status.autoBake;
+     out.project_changed = status.projectChanged;
++    out.failures.clear();
++    out.failures.reserve(status.failures.size());
++    for (const auto& f : status.failures) {
++        out.failures.push_back({f.name, f.reason});
++    }
+     return Result::success();
+ }
+ 
+diff --git a/RayTrophiStudio/source/src/Api/RtApiPlayerProject.cpp b/RayTrophiStudio/source/src/Api/RtApiPlayerProject.cpp
+index 1ab56fdc..c9c23b12 100644
+--- a/RayTrophiStudio/source/src/Api/RtApiPlayerProject.cpp
++++ b/RayTrophiStudio/source/src/Api/RtApiPlayerProject.cpp
+@@ -1,4 +1,5 @@
+ #include "Api/RtApiProject.h"
++#include "Backend/WetPaintTexturePolicy.h"
+ #include "Core/FastEmbeddedTextureCache.h"
+ #include "Core/MappedReadOnlyFile.h"
+ #include "../Game/VfxDependencies.h"
+@@ -116,15 +117,31 @@ Roles collectRoles(const Json& root, Json& shared) {
+     return roles;
+ }
+ 
++struct RetainedTexture {
++    std::string name;
++    std::string reason;
++};
++
+ struct Stats {
+     size_t packed = 0;
+     size_t retained = 0;
+     size_t duplicates = 0;
++    size_t bakedNow = 0;
++    size_t bakeFailed = 0;
+     uint64_t bytes = 0;
++    std::vector<RetainedTexture> retainedItems;
+ };
+ 
++bool isSupportedImageFormat(const Json& entry) {
++    if (!entry.contains("format") || !entry["format"].is_string()) {
++        return false;
++    }
++    const std::string& fmt = entry["format"].get_ref<const std::string&>();
++    return fmt == ".png" || fmt == ".jpg" || fmt == ".jpeg";
++}
++
+ Stats rewriteBin(const fs::path& source, const fs::path& destination,
+-                 const Json& root, Json& shared) {
++                 const Json& root, Json& shared, const std::string& sourceProjectUtf8) {
+     Mapping bin;
+     if (!bin.open(source) || !shared.contains("textures") || !shared["textures"].is_array()) {
+         throw std::runtime_error("Missing project BIN or texture manifest.");
+@@ -166,24 +183,94 @@ Stats rewriteBin(const fs::path& source, const fs::path& destination,
+     }
+ 
+     const auto roles = collectRoles(root, shared);
++
++    // Header-only count of eligible embedded entries (zero pixel decode/RAM spike).
++    size_t eligibleCount = 0;
++    for (const auto& entry : entries) {
++        const auto name = entry["original_name"].get<std::string>();
++        const auto usage = roles.find(name);
++        if (usage != roles.end() && !usage->second.count(TextureType::Unknown) &&
++            isSupportedImageFormat(entry)) {
++            ++eligibleCount;
++        }
++    }
++
++    // Single-pass streaming: decode, bake if missing, pack, write, and release one
++    // texture at a time (peak decoded memory = 1 texture, not the entire scene BIN).
+     std::ofstream output(destination, std::ios::binary);
+     output.exceptions(std::ios::badbit | std::ios::failbit);
+     output.write(bin.data(), static_cast<std::streamsize>(prefix));
+     Stats stats;
+     stats.bytes = prefix;
++    size_t eligibleSeen = 0;
+     std::map<std::string, uint64_t> offsets;
++    std::map<std::string, std::string> bakeFailureByName;
+     for (auto& entry : entries) {
+         const auto name = entry["original_name"].get<std::string>();
+         const char* data = bin.data() + entry["offset"].get<uint64_t>();
+         size_t length = entry["size"].get<size_t>();
+         const auto usage = roles.find(name);
+         std::vector<uint8_t> packed;
+-        if (usage != roles.end() && !usage->second.count(TextureType::Unknown) &&
+-            entry.contains("format") && (entry["format"] == ".png" ||
+-            entry["format"] == ".jpg" || entry["format"] == ".jpeg")) {
++        std::string retainedReason;
++        if (usage == roles.end()) {
++            retainedReason = "unreferenced";
++        } else if (usage->second.count(TextureType::Unknown)) {
++            retainedReason = "linear_or_shared_consumer";
++        } else if (!isSupportedImageFormat(entry)) {
++            const std::string fmt = (entry.contains("format") && entry["format"].is_string())
++                ? entry["format"].get<std::string>()
++                : std::string("unknown");
++            retainedReason = "unsupported_source_format:" + fmt;
++        } else {
++            ++eligibleSeen;
+             auto tex = RayTrophi::Core::decodeTextureFromMemoryFast(
+                 data, length, *usage->second.begin(), name);
+-            if (tex) {
++            if (!tex) {
++                retainedReason = "decode_failed";
++            } else if (tex->is_hdr) {
++                retainedReason = "hdr_texture";
++            } else if (!Backend::allowCompactPaintTexture(tex.get())) {
++                retainedReason = "paint_texture_policy";
++            } else {
++                std::vector<TextureBakeService::SlotInput> missingForTex;
++                for (const auto role : usage->second) {
++                    const bool srgb = role == TextureType::Albedo;
++#ifdef _WIN32
++                    if (!hasManagedTextureCache(*tex, role, srgb, nullptr)) {
++                        missingForTex.push_back({tex, role, srgb});
++                    }
++#else
++                    missingForTex.push_back({tex, role, srgb});
++#endif
++                }
++                if (!missingForTex.empty()) {
++                    const auto report = TextureBakeService::bakeMissingForProject(
++                        sourceProjectUtf8,
++                        missingForTex,
++                        [&](int, int, const std::string& slotName, const std::string& outcome) {
++                            if (outcome != "reused" && outcome != "migrated" &&
++                                outcome != "built") {
++                                SCENE_LOG_WARN("[PlayerPackage] Bake failed (" +
++                                               std::to_string(eligibleSeen) + "/" +
++                                               std::to_string(eligibleCount) + "): " +
++                                               slotName + " - " + outcome);
++                            }
++                        });
++                    stats.bakedNow += static_cast<size_t>(report.built + report.migrated);
++                    stats.bakeFailed += static_cast<size_t>(report.failed);
++                    for (const auto& f : report.failures) {
++                        bakeFailureByName[f.name] = f.reason;
++                    }
++                    if (report.failuresTruncated > 0) {
++                        SCENE_LOG_WARN("[PlayerPackage] Additional bake failures truncated: " +
++                                       std::to_string(report.failuresTruncated));
++                    }
++                    if (eligibleSeen == eligibleCount || eligibleSeen % 10 == 0) {
++                        SCENE_LOG_INFO("[PlayerPackage] Processed textures: " +
++                                       std::to_string(eligibleSeen) + "/" +
++                                       std::to_string(eligibleCount));
++                    }
++                }
+                 packed = PlayerTextureBin::pack(*tex, usage->second);
+                 if (!packed.empty()) {
+                     entry["width"] = tex->width;
+@@ -191,11 +278,17 @@ Stats rewriteBin(const fs::path& source, const fs::path& destination,
+                     entry["format"] = ".rtdds";
+                     data = reinterpret_cast<const char*>(packed.data());
+                     length = packed.size();
++                } else {
++                    const auto failIt = bakeFailureByName.find(name);
++                    retainedReason = failIt != bakeFailureByName.end()
++                        ? ("bake_failed: " + failIt->second)
++                        : std::string("pack_verification_failed");
+                 }
+             }
+         }
+         if (packed.empty()) {
+             ++stats.retained;
++            stats.retainedItems.push_back({name, retainedReason});
+         } else {
+             ++stats.packed;
+         }
+@@ -213,7 +306,12 @@ Stats rewriteBin(const fs::path& source, const fs::path& destination,
+     }
+     output.close();
+     if (!stats.packed) {
+-        throw std::runtime_error("No matching DDS found. Run Bake Texture Cache first.");
++        std::string details = "No matching DDS found after baking missing textures.";
++        if (!stats.retainedItems.empty()) {
++            details += " First reason: " + stats.retainedItems.front().name +
++                       " - " + stats.retainedItems.front().reason;
++        }
++        throw std::runtime_error(details);
+     }
+     return stats;
+ }
+@@ -488,7 +586,7 @@ Result exportSnapshot(const std::string& current, const std::string& filepath, b
+         ExportFiles files(target, overwrite);
+         const auto filename = target.filename();
+         const auto binPath = files.add(sidecar(filename, ".bin"));
+-        const auto stats = rewriteBin(sidecar(source, ".bin"), binPath, root, shared);
++        const auto stats = rewriteBin(sidecar(source, ".bin"), binPath, root, shared, current);
+         {
+             Mapping mapped;
+             if (!mapped.open(binPath) ||
+@@ -504,7 +602,18 @@ Result exportSnapshot(const std::string& current, const std::string& filepath, b
+             return Result::fail("The saved project changed during export. Please retry.");
+         }
+         files.publish();
++        for (size_t i = 0; i < stats.retainedItems.size() && i < 64; ++i) {
++            const auto& item = stats.retainedItems[i];
++            SCENE_LOG_WARN("[PlayerPackage] Retained raw: " + item.name + " - " + item.reason);
++        }
++        if (stats.retainedItems.size() > 64) {
++            SCENE_LOG_WARN("[PlayerPackage] ... and " +
++                           std::to_string(stats.retainedItems.size() - 64) +
++                           " more retained raw texture(s).");
++        }
+         SCENE_LOG_INFO("[PlayerPackage] DDS records=" + std::to_string(stats.packed) +
++                       " baked_now=" + std::to_string(stats.bakedNow) +
++                       " bake_failed=" + std::to_string(stats.bakeFailed) +
+                        " source=" + std::to_string(stats.retained) +
+                        " deduplicated=" + std::to_string(stats.duplicates) +
+                        " BIN bytes=" + std::to_string(stats.bytes));
+diff --git a/RayTrophiStudio/source/src/Api/RtIpc.cpp b/RayTrophiStudio/source/src/Api/RtIpc.cpp
+index ba09ec40..9c58f4af 100644
+--- a/RayTrophiStudio/source/src/Api/RtIpc.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpc.cpp
+@@ -7904,11 +7904,22 @@ json dispatchMethod(const std::string& method, const json& params) {
+     if (method == "project.texture_bake") {
+         return enqueueResult([](UIContext&) { return rtapi::textureBakeStart(); });
+     }
++    if (method == "project.set_texture_bake_auto") {
++        const bool enabled = requireBool(params, "enabled");
++        return enqueueResult([enabled](UIContext&) {
++            return rtapi::textureBakeSetAuto(enabled);
++        });
++    }
+     if (method == "project.texture_bake_status") {
+         return enqueueQuery([](UIContext&) {
+             rtapi::TextureBakeStatus status;
+             const rtapi::Result result = rtapi::textureBakeStatus(status);
+             auto output = status.asDictionary<json>();
++            json failures = json::array();
++            for (const auto& f : status.failures) {
++                failures.push_back({{"name", f.name}, {"reason", f.reason}});
++            }
++            output["failures"] = std::move(failures);
+             if (!result.ok) {
+                 output["__error"] = result.error;
+             }
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcSecurity.cpp b/RayTrophiStudio/source/src/Api/RtIpcSecurity.cpp
+index 4f56d8aa..c29602dc 100644
+--- a/RayTrophiStudio/source/src/Api/RtIpcSecurity.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcSecurity.cpp
+@@ -329,6 +329,7 @@ uint32_t requiredCapabilities(const std::string& method) {
+     if (method == "vegetation.save_preset") return SceneWrite | FilesWrite;
+     if (method.rfind("vegetation.", 0) == 0) return Read;
+     if (method == "project.texture_bake_status") return Read;
++    if (method == "project.set_texture_bake_auto") return SceneWrite;
+     if (method == "project.texture_bake") return SceneWrite | FilesRead | FilesWrite;
+     if (method == "project.save_player") return FilesRead | FilesWrite;
+     if (method == "project.save" ||
+diff --git a/RayTrophiStudio/source/src/Api/RtPython.cpp b/RayTrophiStudio/source/src/Api/RtPython.cpp
+index 01237ecf..77066e5e 100644
+--- a/RayTrophiStudio/source/src/Api/RtPython.cpp
++++ b/RayTrophiStudio/source/src/Api/RtPython.cpp
+@@ -6410,10 +6410,22 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
+     project.def("texture_bake", []() {
+         requireResult(rtapi::textureBakeStart());
+     });
++    project.def("set_texture_bake_auto", [](bool enabled) {
++        requireResult(rtapi::textureBakeSetAuto(enabled));
++    }, py::arg("enabled"));
+     project.def("texture_bake_status", []() -> py::dict {
+         rtapi::TextureBakeStatus st;
+         requireResult(rtapi::textureBakeStatus(st));
+-        return st.asDictionary<py::dict>();
++        py::dict out = st.asDictionary<py::dict>();
++        py::list failures;
++        for (const auto& f : st.failures) {
++            py::dict item;
++            item["name"] = f.name;
++            item["reason"] = f.reason;
++            failures.append(item);
++        }
++        out["failures"] = failures;
++        return out;
+     });
+     project.def("autosave_now", [](const std::string& reason) -> py::dict {
+         rtapi::AutosaveStatus st;
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+index b9b9abcf..9a1dddc6 100644
+--- a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+@@ -9556,6 +9556,22 @@ static const MethodDescriptor desc_project_texture_bake = {
+ };
+ static const MethodRegistration reg_project_texture_bake(desc_project_texture_bake);
+ 
++static const MethodParam params_project_set_texture_bake_auto[] = {
++    {"enabled", "bool", true, "", nullptr, nullptr, "bool", false},
++};
++static const MethodDescriptor desc_project_set_texture_bake_auto = {
++    "project.set_texture_bake_auto", "project",
++    nullptr,
++    nullptr,
++    "write", "SceneWrite", false, "any",
++    "project|texture|bake|auto",
++    nullptr,
++    nullptr, nullptr, nullptr, nullptr,
++    params_project_set_texture_bake_auto, 1,
++    false
++};
++static const MethodRegistration reg_project_set_texture_bake_auto(desc_project_set_texture_bake_auto);
++
+ static const MethodDescriptor desc_project_texture_bake_status = {
+     "project.texture_bake_status", "project",
+     nullptr,
+diff --git a/RayTrophiStudio/source/src/UI/PlayerProjectSaveMenu.h b/RayTrophiStudio/source/src/UI/PlayerProjectSaveMenu.h
+index 9620cde1..c34e3ee3 100644
+--- a/RayTrophiStudio/source/src/UI/PlayerProjectSaveMenu.h
++++ b/RayTrophiStudio/source/src/UI/PlayerProjectSaveMenu.h
+@@ -1,10 +1,12 @@
+ #pragma once
+ 
+ #include "Api/RtApiProject.h"
++#include "TextureBakeService.h"
+ #include "scene_ui.h"
+ #include "globals.h"
+ #include "imgui.h"
+ #include <SDL.h>
++#include <cstdio>
+ 
+ namespace PlayerProjectSaveMenu {
+ 
+@@ -27,7 +29,17 @@ inline void poll(SceneUI& ui) {
+ 
+ inline void draw(SceneUI& ui) {
+     if (rtapi::playerProjectSaveRunning()) {
+-        ImGui::TextDisabled("Saving Windows Player copy...");
++        const auto st = TextureBakeService::status();
++        if (st.running && st.total > 0) {
++            char buf[96];
++            std::snprintf(buf, sizeof(buf), "Saving Player copy... Baking %d / %d",
++                          st.done, st.total);
++            ImGui::TextDisabled("%s", buf);
++            ImGui::ProgressBar(static_cast<float>(st.done) / static_cast<float>(st.total),
++                               ImVec2(-1.f, 0.f));
++        } else {
++            ImGui::TextDisabled("Saving Windows Player copy...");
++        }
+         return;
+     }
+     if (ImGui::MenuItem("Save for Player...", nullptr, false, ui.bg_save_state != 1)) {
+@@ -44,7 +56,7 @@ inline void draw(SceneUI& ui) {
+     }
+     if (ImGui::IsItemHovered()) {
+         ImGui::SetTooltip("Create or update a Windows Player RTP from the saved project.\n"
+-                          "Uses baked DDS textures and keeps required source images.");
++                          "Bakes missing DDS textures automatically and reports any raw sources.");
+     }
+ }
+ 
+diff --git a/RayTrophiStudio/source/src/UI/scene_ui_menu.hpp b/RayTrophiStudio/source/src/UI/scene_ui_menu.hpp
+index d2e75586..87fcc1d3 100644
+--- a/RayTrophiStudio/source/src/UI/scene_ui_menu.hpp
++++ b/RayTrophiStudio/source/src/UI/scene_ui_menu.hpp
+@@ -362,6 +362,16 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
+                         if (!hasSavedProjectPath) {
+                             ImGui::TextDisabled("Save the project first to enable baking.");
+                         }
++                        if (bakeStatus.scanDone) {
++                            char invBuf[96];
++                            snprintf(invBuf, sizeof(invBuf), "Cache: %d baked, %d unbaked",
++                                     bakeStatus.ready, bakeStatus.unbaked);
++                            ImGui::TextDisabled("%s", invBuf);
++                        }
++                        bool autoBake = bakeStatus.autoBake;
++                        if (ImGui::Checkbox("Auto-bake on scene open", &autoBake)) {
++                            TextureBakeService::setAutoBake(autoBake);
++                        }
+                         ImGui::TextDisabled("Existing valid DDS files are reused.");
+                     }
+                 }
+@@ -1323,7 +1333,8 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
+             snprintf(buf, sizeof(buf),
+                 "Texture bake %s. %d reused, %d migrated, %d built, %d failed.%s",
+                 projectChanged ? "stopped after project switch" : "finished",
+-                reused, migrated, built, failed, reload ? " Reload to apply." : "");
++                reused, migrated, built, failed,
++                reload ? " Reload to apply." : (failed ? " See log / texture_bake_status." : ""));
+             addViewportMessage(buf, 8.f, failed ? ImVec4(1.f, 0.7f, 0.2f, 1.f)
+                                                 : ImVec4(0.3f, 1.f, 0.4f, 1.f));
+         }
+diff --git a/RayTrophiStudio/source/src/Viewport/TextureMipStreamer.cpp b/RayTrophiStudio/source/src/Viewport/TextureMipStreamer.cpp
+index d273fa0f..f405c4e0 100644
+--- a/RayTrophiStudio/source/src/Viewport/TextureMipStreamer.cpp
++++ b/RayTrophiStudio/source/src/Viewport/TextureMipStreamer.cpp
+@@ -3,6 +3,9 @@
+ #include "MaterialManager.h"
+ #include "PrincipledBSDF.h"
+ #include "Texture.h"
++#include "TextureBakeService.h"
++#include "TextureBcMip.h"
++#include "TextureCompressionCache.h"
+ #include "TriangleMesh.h"
+ #include "scene_data.h"
+ 
+@@ -24,7 +27,16 @@ uint32_t nextPow2(uint32_t v) {
+     return p;
+ }
+ 
+-uint64_t estimateTextureVramBytes(uint32_t w, uint32_t h, uint32_t maxDimCap) {
++uint32_t dxgiForCacheTag(const std::string& tag, bool isSrgb) {
++    if (tag == "BC4") return 80u;
++    if (tag == "BC5") return 83u;
++    if (tag == "BC7") return isSrgb ? 99u : 98u;
++    return 0u;
++}
++
++uint64_t estimateTextureVramBytes(uint32_t w, uint32_t h, uint32_t maxDimCap,
++                                  uint32_t cachedDxgi = 0u, uint32_t rawChannels = 4u,
++                                  bool isHdr = false) {
+     if (w == 0u || h == 0u) return 0u;
+     const uint32_t maxDim = (std::max)(w, h);
+     uint32_t rw = w;
+@@ -34,8 +46,15 @@ uint64_t estimateTextureVramBytes(uint32_t w, uint32_t h, uint32_t maxDimCap) {
+         rw = (std::max)(1u, static_cast<uint32_t>(std::lround(static_cast<float>(w) * scale)));
+         rh = (std::max)(1u, static_cast<uint32_t>(std::lround(static_cast<float>(h) * scale)));
+     }
+-    // RGBA8 + ~33% mip chain footprint (4 bytes * 4/3 ~= 5.33 B/px).
+-    return (static_cast<uint64_t>(rw) * static_cast<uint64_t>(rh) * 4ull * 4ull) / 3ull;
++    if (cachedDxgi != 0u) {
++        const auto chain = TextureBcMip::layout(rw, rh, cachedDxgi);
++        if (chain.count > 0u) {
++            return chain.bytes;
++        }
++    }
++    // Uncompressed + ~33% mip chain footprint (bytesPerPixel * 4/3).
++    const uint64_t bpp = isHdr ? 8ull : static_cast<uint64_t>((std::max)(1u, rawChannels));
++    return (static_cast<uint64_t>(rw) * static_cast<uint64_t>(rh) * bpp * 4ull) / 3ull;
+ }
+ 
+ } // namespace
+@@ -49,6 +68,9 @@ struct TextureMipStreamer::Impl {
+         uint32_t    fullMaxDim = 0u;
+         uint32_t    residentDim = 0u;
+         uint32_t    targetDim = 0u;
++        uint32_t    cachedDxgi = 0u;
++        uint32_t    rawChannels = 4u;
++        bool        isHdr = false;
+         uint64_t    fullBytes = 0u;
+         uint64_t    baseBytes = 0u;
+         uint64_t    residentBytes = 0u;
+@@ -64,6 +86,7 @@ struct TextureMipStreamer::Impl {
+     uint64_t promotions = 0u;
+     uint64_t demotions = 0u;
+     uint32_t pendingPromotions = 0u;
++    uint64_t lastBakeGen = 0u;
+ };
+ 
+ TextureMipStreamer::TextureMipStreamer() : impl_(std::make_unique<Impl>()) {}
+@@ -157,9 +180,13 @@ std::vector<TextureMipAction> TextureMipStreamer::evaluate(const SceneData& scen
+     }
+ 
+     // 2. Inventory all loaded textures from MaterialManager.
++    const uint64_t bakeGen = TextureBakeService::completionGeneration();
++    const bool refreshCache = (bakeGen != impl_->lastBakeGen);
++    impl_->lastBakeGen = bakeGen;
++
+     auto& mm = MaterialManager::getInstance();
+     const auto& materials = mm.getAllMaterials();
+-    auto trackTex = [&](const std::shared_ptr<Texture>& tex, float screenPx) {
++    auto trackTex = [&](const std::shared_ptr<Texture>& tex, TextureType type, float screenPx) {
+         if (!tex || !tex->is_loaded() || tex->width <= 0 || tex->height <= 0) return;
+         const uint64_t key = reinterpret_cast<uintptr_t>(tex.get());
+         auto& e = impl_->entries[key];
+@@ -169,21 +196,45 @@ std::vector<TextureMipAction> TextureMipStreamer::evaluate(const SceneData& scen
+         const bool isGenerated = tex->name.rfind("generated/", 0) == 0;
+         const bool pinned = isGenerated || fullMax <= baseDim;
+ 
++        const bool resolveFormat = (e.key == 0u) || refreshCache;
++        if (resolveFormat) {
++            uint32_t dxgi = 0u;
++            if (!tex->is_hdr && type != TextureType::Unknown && !tex->name.empty()) {
++                const std::string tag = queryManagedCacheTag(*tex, type);
++                dxgi = dxgiForCacheTag(tag, tex->is_srgb);
++            }
++            const uint32_t rawChannels =
++                (type == TextureType::Normal && !tex->is_hdr) ? 2u :
++                (tex->is_gray_scale && !tex->has_alpha && !tex->is_hdr &&
++                 type != TextureType::Albedo && type != TextureType::Emission) ? 1u : 4u;
++            e.cachedDxgi = dxgi;
++            e.rawChannels = rawChannels;
++            e.isHdr = tex->is_hdr;
++        }
++
+         if (e.key == 0u) {
+             e.key = key;
+             e.name = tex->name;
+             e.fullWidth = w;
+             e.fullHeight = h;
+             e.fullMaxDim = fullMax;
+-            e.fullBytes = estimateTextureVramBytes(w, h, fullMax);
+-            e.baseBytes = estimateTextureVramBytes(w, h, baseDim);
++            e.fullBytes = estimateTextureVramBytes(
++                w, h, fullMax, e.cachedDxgi, e.rawChannels, e.isHdr);
++            e.baseBytes = estimateTextureVramBytes(
++                w, h, baseDim, e.cachedDxgi, e.rawChannels, e.isHdr);
+             // When streaming is disabled, all textures are tracked at full loaded res.
+             e.residentDim = (impl_->cfg.enabled && !pinned) ? baseDim : fullMax;
+-            e.residentBytes = estimateTextureVramBytes(w, h, e.residentDim);
++            e.residentBytes = estimateTextureVramBytes(
++                w, h, e.residentDim, e.cachedDxgi, e.rawChannels, e.isHdr);
+             e.pinned = pinned;
+             e.lastUsedFrame = frameIndex;
+         } else {
+-            e.baseBytes = estimateTextureVramBytes(w, h, baseDim);
++            e.fullBytes = estimateTextureVramBytes(
++                w, h, fullMax, e.cachedDxgi, e.rawChannels, e.isHdr);
++            e.baseBytes = estimateTextureVramBytes(
++                w, h, baseDim, e.cachedDxgi, e.rawChannels, e.isHdr);
++            e.residentBytes = estimateTextureVramBytes(
++                w, h, e.residentDim, e.cachedDxgi, e.rawChannels, e.isHdr);
+             e.pinned = pinned;
+         }
+         e.seenThisPass = true;
+@@ -200,14 +251,14 @@ std::vector<TextureMipAction> TextureMipStreamer::evaluate(const SceneData& scen
+         if (!pbr) continue;
+         const auto sit = matScreenPx.find(static_cast<uint16_t>(matId));
+         const float screenPx = (sit != matScreenPx.end()) ? sit->second : 0.0f;
+-        trackTex(pbr->albedoProperty.texture, screenPx);
+-        trackTex(pbr->roughnessProperty.texture, screenPx);
+-        trackTex(pbr->metallicProperty.texture, screenPx);
+-        trackTex(pbr->normalProperty.texture, screenPx);
+-        trackTex(pbr->heightProperty.texture, screenPx);
+-        trackTex(pbr->opacityProperty.texture, screenPx);
+-        trackTex(pbr->emissionProperty.texture, screenPx);
+-        trackTex(pbr->paintBaseTexture, screenPx);
++        trackTex(pbr->albedoProperty.texture, TextureType::Albedo, screenPx);
++        trackTex(pbr->roughnessProperty.texture, TextureType::Roughness, screenPx);
++        trackTex(pbr->metallicProperty.texture, TextureType::Metallic, screenPx);
++        trackTex(pbr->normalProperty.texture, TextureType::Normal, screenPx);
++        trackTex(pbr->heightProperty.texture, TextureType::Unknown, screenPx);
++        trackTex(pbr->opacityProperty.texture, TextureType::Opacity, screenPx);
++        trackTex(pbr->emissionProperty.texture, TextureType::Emission, screenPx);
++        trackTex(pbr->paintBaseTexture, TextureType::Albedo, screenPx);
+     }
+ 
+     // Remove stale textures no longer referenced by MaterialManager.
+@@ -295,7 +346,9 @@ std::vector<TextureMipAction> TextureMipStreamer::evaluate(const SceneData& scen
+         static_cast<uint64_t>(impl_->cfg.max_upload_mb_per_frame) * 1024ull * 1024ull;
+     uint64_t uploadedThisFrame = 0u;
+     for (auto* e : promoteQueue) {
+-        const uint64_t newBytes = estimateTextureVramBytes(e->fullWidth, e->fullHeight, e->targetDim);
++        const uint64_t newBytes = estimateTextureVramBytes(
++            e->fullWidth, e->fullHeight, e->targetDim,
++            e->cachedDxgi, e->rawChannels, e->isHdr);
+         const uint64_t delta = newBytes > e->residentBytes ? (newBytes - e->residentBytes) : 0u;
+         if (totalResidentBytes + delta > budgetBytes) {
+             ++impl_->pendingPromotions;
+diff --git a/scripts/audit_ipc_capabilities.py b/scripts/audit_ipc_capabilities.py
+index d958eac4..3fb3f0a7 100644
+--- a/scripts/audit_ipc_capabilities.py
++++ b/scripts/audit_ipc_capabilities.py
+@@ -151,6 +151,8 @@ def required(method, namespaces):
+         return "Read"
+     if method == "project.texture_bake_status":
+         return "Read"
++    if method == "project.set_texture_bake_auto":
++        return "SceneWrite"
+     if method == "project.texture_bake":
+         return "SceneWrite|FilesRead|FilesWrite"
+     if method == "project.save_player":

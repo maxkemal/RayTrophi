@@ -37,7 +37,15 @@ struct OwnedImage {
     VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
 };
 
+// World box of a stretch of river (or of one fall), and its index range.
+struct RiverGpuChunk {
+    float min[3], max[3];
+    uint32_t firstIndex = 0, indexCount = 0;
+};
+
 struct RiverGpuMesh {
+    std::vector<RiverGpuChunk> chunks;      // ribbon, downstream order
+    std::vector<RiverGpuChunk> fallBoxes;   // boxes only: any one visible draws them all
     uint64_t bodyId = 0;
     VkBuffer vb = VK_NULL_HANDLE;
     VkDeviceMemory vbMem = VK_NULL_HANDLE;
@@ -74,6 +82,13 @@ struct State {
     // Water time / layout the wave buffer currently holds. NaN = nothing yet.
     double lastWaveTime = std::numeric_limits<double>::quiet_NaN();
     uint64_t lastWaveLayout = 0;
+    // Waves nobody sees are updated a few times a second (recordWaveComputePass).
+    double lastFrameTime = std::numeric_limits<double>::quiet_NaN(); // water time of the last frame
+    uint64_t wavesSeenFrame = 0;   // frameCounter when ocean/lake pixels were last known on screen
+    bool openWaterInView = false;  // last frame, frustum only: terrain may still hide it
+    bool wavesHeld = false;        // this frame kept the previous waves
+    VkQueryPool seenQueries = VK_NULL_HANDLE; // occlusion, one per frame slot
+    bool seenQueryIssued[kWaterFrameSlots] = {};
     // Wave sets (W1): which bodies share which sea, their CPU stats and the
     // h0 the FFT animates. uploadedSetHash says what the GPU buffer holds.
     std::shared_ptr<const WaterWaveSetTable> waveSets;
@@ -197,6 +212,8 @@ struct State {
     VkDescriptorSetLayout uwLayout = VK_NULL_HANDLE;
     VkPipelineLayout uwPipeLayout = VK_NULL_HANDLE;
     VkPipeline uwPipeline = VK_NULL_HANDLE;
+    uint64_t uwBodies[kWaterFrameSlots][kMaxDrawnWaterBodies] = {};
+    uint32_t uwCount[kWaterFrameSlots] = {};
     VkDescriptorSet uwDescSets[kWaterFrameSlots] = {};
 
     // W4b dynamic waves (water_dynamic_step.spv, WaterVulkanDynamic.cpp):

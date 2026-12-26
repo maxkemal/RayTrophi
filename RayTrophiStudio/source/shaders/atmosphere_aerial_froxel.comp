@@ -104,6 +104,13 @@ void main() {
     float phaseR   = phaseRayleigh(mu);
     float phaseM   = min(phaseMie(mu), 2.0);   // same clamp as the sky-view LUT
     float phaseFog = phaseHenyeyGreenstein(fx.fogB.w, mu);
+    // Moonlight, 0 by day.
+    float moonE = lutLit && params.weather.w > 0.5 ? params.moon.w : 0.0;
+    vec3  moonDir = moonE > 0.0 ? params.moon.xyz : vec3(0.0, 1.0, 0.0);
+    float muMoon = dot(dir, moonDir);
+    float moonPhaseR = phaseRayleigh(muMoon);
+    float moonPhaseM = phaseMieMoon(muMoon);
+    float moonPhaseFog = phaseHenyeyGreenstein(fx.fogB.w, muMoon);
     vec3  fogAlbedo = clamp(fx.fogB.rgb, vec3(0.0), vec3(1.0));
     vec3  ambient   = lutLit ? 0.5 * skyHemisphereMean() : vec3(1.0);
 
@@ -119,16 +126,22 @@ void main() {
             vec3 p = cam + dir * t;
 
             vec3 Tsun = vec3(1.0);
+            vec3 Tmoon = vec3(0.0); // times moonE
             vec3 inAir = vec3(0.0), extAir = vec3(0.0);
             if (lutLit) {
                 vec3  P   = vec3(p.x, Rg + altOff + p.y, p.z);
                 float alt = max(length(P) - Rg, 0.0);
                 Tsun = textureLod(transmittanceLUT,
                                   transmittanceLutUV(dot(normalize(P), sunDir), alt), 0.0).rgb;
+                if (moonE > 0.0) {
+                    Tmoon = moonE * textureLod(transmittanceLUT,
+                        transmittanceLutUV(dot(normalize(P), moonDir), alt), 0.0).rgb;
+                }
                 if (airOn) {
                     vec3 sR = atmoRayleighScattering(alt);
                     vec3 sM = atmoMieScattering(alt);
                     inAir  = (sR * phaseR + sM * phaseM) * Tsun * atmoI;
+                    if (moonE > 0.0) inAir += (sR * moonPhaseR + sM * moonPhaseM) * Tmoon * atmoI;
                     extAir = sR + sM;
                 }
             }
@@ -139,6 +152,7 @@ void main() {
                 vec3 scat = sigma * fogAlbedo;
                 inFog  = lutLit ? scat * (phaseFog * Tsun * atmoI + ambient)
                                 : scat * ambient;
+                if (moonE > 0.0) inFog += scat * moonPhaseFog * Tmoon * atmoI;
                 extFog = vec3(sigma);
             }
 

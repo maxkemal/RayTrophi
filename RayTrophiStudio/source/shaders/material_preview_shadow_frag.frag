@@ -2,6 +2,10 @@
 
 layout(location = 0) flat in uint vMaterialID;
 layout(location = 1) in vec2 vTexCoord;
+#ifdef RT_VISIBILITY_ID
+layout(location = 2) flat in uint vVisInstance;
+layout(location = 0) out uvec2 outVisId;
+#endif
 
 #define GpuMaterial Material
 #include "material_struct.glsl"
@@ -42,6 +46,9 @@ void main() {
     vec2 uv = materialSlotUV(vTexCoord, mat);
     vec2 uvDx = dFdx(uv);
     vec2 uvDy = dFdy(uv);
+#ifdef RT_VISIBILITY_ID
+    outVisId = uvec2((pc.materialMeta.z << 20u) | vVisInstance, uint(gl_PrimitiveID));
+#endif
     if (impostor) return;
     // Only the camera prepass excludes transmission. Atlas behavior is retained.
     if ((pc.materialMeta.y & (1u << 30u)) != 0u &&

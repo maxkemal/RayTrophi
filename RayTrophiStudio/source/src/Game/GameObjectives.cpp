@@ -255,7 +255,10 @@ void checkAllCompleted(State &s) {
 
 // Activates every objective whose dependencies are met (repeats: activation never completes
 // anything, but a batch of items may unlock in one pass), then evaluates the goal.
-void settle(State &s) {
+// `edited`: the caller already changed a phase or progress that must be published. The
+// per-tick call passes false, so an idle frame does not republish the whole blackboard.
+void settle(State &s, bool edited = true) {
+    bool changed = edited;
     for (std::size_t guard = 0; guard <= s.model.items.size(); ++guard) {
         bool any = false;
         for (auto &item : s.model.items) {
@@ -264,14 +267,18 @@ void settle(State &s) {
                 postObjectiveEvent("objective.activated", item.id,
                                    static_cast<float>(item.progress));
                 any = true;
+                changed = true;
             }
         }
         if (!any) {
             break;
         }
     }
+    const bool was_completed = s.completed_posted;
     checkAllCompleted(s);
-    s.dirty = true;
+    if (changed || s.completed_posted != was_completed) {
+        s.dirty = true;
+    }
 }
 
 void resetRuntime(State &s) {
@@ -697,7 +704,7 @@ void tickObjectives(SceneData &scene, float dt) {
     if (s.model.items.empty() && s.model.checkpoints.empty()) {
         return;
     }
-    settle(s);
+    settle(s, false);
     tickCheckpointTriggers(scene, s);
     // The blackboard can be cleared behind our back (scene scope clear); republish then.
     if (s.dirty || !blackboard().has("scene", "objective.required_count")) {

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "item.wild_berry",
+  "name": "Wild Berry",
+  "category": "consumable",
+  "max_stack": 20,
+  "weight_kg": 0.05,
+  "world_source": "WildBerry",
+  "tags": ["food", "forage"]
+}

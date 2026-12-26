@@ -23,6 +23,11 @@
 #include "InstanceManager.h"
 #include "WaterSystem.h"
 #include "Light.h"
+#include "LiveWorld/SceneSpawns.h"
+#include "LiveWorld/WorldState.h"
+#include "../LiveWorld/AnimalBodiesHost.h"
+#include "../LiveWorld/Calendar.h"
+#include "../LiveWorld/PlantSeasonsHost.h"
 #include "Transform.h"
 #include "Material.h"
 #include "MeshModifiers.h"
@@ -1220,6 +1225,15 @@ bool SceneSerializer::Deserialize(SceneData& scene, RenderSettings& settings, Re
     active_model_path = model_path;
 
     // Clear current scene
+    LiveWorld::sceneSpawns().sceneCleared();
+    LiveWorld::resetWorldState();
+    LiveWorld::clearAnimalBodies();
+    LiveWorld::clearPlantSeasons();
+    {
+        std::string calendar_error;
+        if (!LiveWorld::loadCalendar(nlohmann::json::object(), calendar_error))
+            SCENE_LOG_ERROR("[Living World] Calendar was not reset: " + calendar_error);
+    }
     scene.clear();
     renderer.resetCPUAccumulation();
     if (backend) backend->resetAccumulation();

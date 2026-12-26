@@ -35,11 +35,6 @@ extern bool g_vulkan_rebuild_pending;
 
 namespace Backend {
 
-// VulkanBackend.cpp: re-points RT bindings 4 (geometry records) and 5
-// (instance records) after a TLAS rebuild done outside updateGeometry.
-void refreshVulkanRtLookupBindings(VulkanRT::VulkanDevice* device,
-                                   const std::vector<VulkanRT::TLASInstance>& instances);
-
 struct VulkanBackendAdapter::WaterRtState {
     struct Grid {
         VulkanRT::BufferHandle positions; // vec3 per vertex (scalar): BLAS vertex buffer
@@ -208,25 +203,7 @@ bool VulkanBackendAdapter::WaterRtState::buildGrid(
     // it for the FFT normal/foam lookups). Borrowed, like the positions.
     dev.m_blasList[blas].uvBuffer = g.restXZ;
 
-    // Hair owns the contiguous BLAS tail (see appendProceduralSphereCloud):
-    // move this BLAS in front of it and keep the hair indices aligned.
-    if (!a.m_hairVkInstances.empty()) {
-        uint32_t firstHairBlas = UINT32_MAX;
-        for (const auto& hair : a.m_hairVkInstances) {
-            firstHairBlas = std::min(firstHairBlas, hair.blasIndex);
-        }
-        if (firstHairBlas < blas && blas < dev.m_blasList.size()) {
-            auto begin = dev.m_blasList.begin();
-            std::rotate(begin + firstHairBlas, begin + blas, begin + blas + 1u);
-            for (auto& hair : a.m_hairVkInstances) {
-                if (hair.blasIndex >= firstHairBlas && hair.blasIndex < blas) {
-                    ++hair.blasIndex;
-                }
-            }
-            blas = firstHairBlas;
-            a.m_meshBlasCount = firstHairBlas + 1u;
-        }
-    }
+    blas = a.placeBlasBeforeHair(blas);
     g.blasIndex = blas;
 
     VulkanRT::TLASInstance instance;
@@ -388,18 +365,7 @@ void VulkanBackendAdapter::syncWaterRtFrame(const std::string& shaderDir) {
         // inactive by trimming the active count only.
         st.activeGrids = live;
         st.tlasTopologyKey = live == st.plan.bodies.size() ? wantedKey : 0ull;
-        if (m_hairVkInstances.empty()) {
-            // buildGrid moved the count itself when a hair tail exists.
-            m_meshBlasCount = static_cast<uint32_t>(m_device->m_blasList.size());
-        }
-        std::vector<VulkanRT::TLASInstance> merged = m_vkInstances;
-        merged.insert(merged.end(), m_hairVkInstances.begin(), m_hairVkInstances.end());
-        VulkanRT::TLASCreateInfo tlasInfo;
-        tlasInfo.instances = std::move(merged);
-        tlasInfo.allowUpdate = true;
-        m_device->createTLAS(tlasInfo);
-        refreshVulkanRtLookupBindings(m_device.get(), m_vkInstances);
-        resetAccumulation();
+        rebuildTlasOutOfBand();
         ++st.tlasRebuilds;
         st.forceDisplace = true;
     } else if (gridsValid) {
@@ -431,10 +397,11 @@ bool VulkanBackendAdapter::waterRtPrepassDue() const {
     return m_waterRt && m_waterRt->prepassDue;
 }
 
-void VulkanBackendAdapter::recordWaterRtPrepass(VkCommandBuffer cmd) {
+bool VulkanBackendAdapter::recordWaterRtPrepass(VkCommandBuffer cmd) {
     if (!m_waterRt || !m_waterRt->prepassDue || cmd == VK_NULL_HANDLE || !m_device) {
-        return;
+        return false;
     }
+    bool tlasRecorded = false;
     WaterRtState& st = *m_waterRt;
     Water::WaterVulkanRenderer& renderer = Water::WaterVulkanRenderer::forRayTracing();
     const Water::WaterWorld& world = Water::WaterWorld::global();
@@ -492,7 +459,8 @@ void VulkanBackendAdapter::recordWaterRtPrepass(VkCommandBuffer cmd) {
                 m_device->m_blasList[g.blasIndex].refitCount = 32u;
                 built = m_device->recordTriangleBLASRefit(cmd, g.blasIndex) && built;
             }
-            if (!built || !m_device->recordTLASRebuildInPlace(cmd)) {
+            tlasRecorded = m_device->recordTLASRebuildInPlace(cmd);
+            if (!built || !tlasRecorded) {
                 st.issue = "water BLAS/TLAS rebuild could not be recorded";
             } else {
                 st.builtOrigin[0] = st.origin[0];
@@ -507,6 +475,7 @@ void VulkanBackendAdapter::recordWaterRtPrepass(VkCommandBuffer cmd) {
     st.lastPrepassTime = st.builtTime;
     st.prepassDue = false;
     st.publish(*m_device);
+    return tlasRecorded;
 }
 
 } // namespace Backend

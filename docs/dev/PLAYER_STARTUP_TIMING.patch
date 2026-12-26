@@ -1,0 +1,170 @@
+diff --git a/RayTrophiStudio/source/src/Core/PlayerStartupTiming.h b/RayTrophiStudio/source/src/Core/PlayerStartupTiming.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Core/PlayerStartupTiming.h
+@@ -0,0 +1,62 @@
++#pragma once
++
++#include "Core/PlayerSceneLoad.h"
++#include "globals.h"
++
++#include <chrono>
++#include <string>
++
++namespace AppRuntime {
++
++// Main thread only. Stop after the first successful scene presentation.
++// Scene checkpoints nest inside open_project and the wait for the first frame.
++class PlayerStartupTiming {
++    using Clock = std::chrono::steady_clock;
++    Clock::time_point start_ = Clock::now();
++    Clock::time_point last_ = start_;
++    bool active_ = true;
++    bool firstRender_ = true;
++
++public:
++    bool active() const {
++        return active_;
++    }
++
++    void mark(const char* phase) {
++        if (!active_) {
++            return;
++        }
++        const auto now = Clock::now();
++        using Ms = std::chrono::duration<double, std::milli>;
++        SCENE_LOG_INFO(std::string("[PlayerTiming] ") + phase +
++                       " step_ms=" + std::to_string(Ms(now - last_).count()) +
++                       " total_ms=" + std::to_string(Ms(now - start_).count()));
++        last_ = now;
++    }
++
++    void beginRender() {
++        if (active_ && firstRender_) {
++            mark("wait_for_render");
++        }
++    }
++
++    void endRender() {
++        if (active_ && firstRender_) {
++            firstRender_ = false;
++            mark("first_render_call");
++        }
++    }
++
++    void finish(const char* phase) {
++        mark(phase);
++        active_ = false;
++        const auto report = playerSceneLoad().status();
++        for (const auto& stage : report.at("stages")) {
++            SCENE_LOG_INFO(std::string("[PlayerTiming] nested ") + stage.dump());
++        }
++        SCENE_LOG_INFO(std::string("[PlayerTiming] scene_ms=") +
++                       report.at("elapsed_ms").dump());
++    }
++};
++
++} // namespace AppRuntime
+--- a/RayTrophiStudio/source/src/Core/PlayerMain.cpp
++++ b/RayTrophiStudio/source/src/Core/PlayerMain.cpp
+@@ -44,6 +44,7 @@
+ #include "Game/InputMap.h"
+ #include "PlayerOperatorTouch.h"
+ #include "PlayerStartupFailureTouch.h"
++#include "PlayerStartupTiming.h"
+ #include "UI/PlayerKidLauncher.h"
+ #include "UI/PlayerOperatorUI.h"
+ #include "UI/PlayerOperatorLoadingUI.h"
+@@ -1015,6 +1016,7 @@
+ } // namespace
+ 
+ int main(int argc, char *argv[]) {
++  AppRuntime::PlayerStartupTiming timing;
+   // Resolve a launch project before changing the working directory to the exe.
+   //   RayTrophiPlayer.exe [project.rtp | --project <path>] [--fullscreen]
+   //       [--width <px> --height <px>] [--render-scale <0.25..1>]
+@@ -1064,6 +1066,7 @@
+     return 1;
+   }
+   g_sceneLog.initLogLocation();
++  timing.mark("args_and_log");
+   const auto startupDirectory = std::filesystem::current_path();
+   SCENE_LOG_INFO("[Player Startup] Working directory: " +
+                  AppRuntime::projectPathToUtf8(startupDirectory) +
+@@ -1098,6 +1101,7 @@
+   }
+   const bool open_library = launch_project.empty() && !packaged_scenes.empty();
+ 
++  timing.mark("package_and_scene_list");
+   if (!AppRuntime::initPlatform(startup_log)) {
+ #ifdef __ANDROID__
+     logAndroidStartupError("SDL_Init", SDL_GetError());
+@@ -1111,6 +1115,7 @@
+   window_config.height = launch_height >= 240 ? launch_height : image_height;
+   window_config.startup_log = startup_log;
+   AppRuntime::createMainWindow(window_config);
++  timing.mark("platform_and_window");
+ #if defined(RT_PLAYER) && (defined(_WIN32) || defined(__ANDROID__))
+   if (!window) {
+ #ifdef __ANDROID__
+@@ -1155,6 +1160,7 @@
+   imgui_config.startup_log = startup_log;
+   AppRuntime::initImGui(imgui_config);
+   AppRuntime::loadPlayerOperatorFonts();
++  timing.mark("ui_and_fonts");
+ 
+   // The viewer renders flat meshes through Vulkan. Embree and CPU authoring
+   // queries are not part of this Player slice.
+@@ -1174,9 +1180,11 @@
+   // the window as not responding while the scene is read.
+   SDL_ShowWindow(window);
+   SDL_PumpEvents();
++  timing.mark("viewer_and_window_visible");
+ #if defined(RT_PLAYER) && (defined(_WIN32) || defined(__ANDROID__))
+   // The launcher produces UI frames before any project is opened.
+   const auto startup = viewer->initializeBackend();
++  timing.mark("vulkan_backend");
+   if (!startup.ok) {
+ #ifdef __ANDROID__
+     logAndroidStartupError("Player Vulkan backend", startup.error.c_str());
+@@ -1197,7 +1205,9 @@
+   if (!launch_project.empty()) {
+     SCENE_LOG_INFO("[Player] Window shown, opening project");
+     const auto loaded = rtapi::openProject(launch_project);
++    timing.mark("open_project");
+     if (!loaded.ok) {
++        timing.finish("open_failed");
+       SCENE_LOG_WARN("[Player] " + loaded.error);
+     }
+   }
+@@ -1378,6 +1388,10 @@
+   bool drop_saw_loading = false;
+   std::uint64_t hud_revision = Game::hudCanvas().revision();
+   bool hud_was_modal = false;
++  timing.mark("ipc_display_and_loop_setup");
++  if (launch_project.empty()) {
++      timing.finish("launcher_only");
++  }
+   while (running) {
+     frame_cycle.beginIteration();
+     if (debug_camera || display.resolution_menu ||
+@@ -1830,7 +1844,9 @@
+          display.continuous || AppRuntime::playerSceneLoad().busy())) {
+       const auto render_start = Clock::now();
+       if (!AppRuntime::playerSceneLoad().busy()) Streaming::Pages::refreshSceneIndex();
++      timing.beginRender();
+       image_updated = viewer->render(original_surface, raytrace_texture);
++      timing.endRender();
+       breakdown.render_ms = millisecondsBetween(render_start, Clock::now());
+       breakdown.rendered = true;
+       const auto &telemetry = viewer->lastTelemetry();
+@@ -1918,6 +1934,9 @@
+         const auto present_end = Clock::now();
+         display.recordPresent(present_end,
+                               millisecondsBetween(present_start, present_end));
++        if (timing.active() && viewer->hasFrame() && !AppRuntime::playerSceneLoad().busy()) {
++            timing.finish("first_scene_present");
++        }
+       }
+       breakdown.present_ms = millisecondsBetween(present_start, Clock::now());
+     }

@@ -66,7 +66,7 @@ constexpr int kCloudFogLayer = atmosphere::kMaxCloudLayers + 1;
 // c, d) are quantized so the device regenerates a slot only when they change
 // (VulkanDevice::updateCloudRtParams keys on them).
 struct CloudVolumeSlotGPU {
-    float a[4];   // box min x, box bottom ALTITUDE, box min z, active (0/1)
+    float a[4];   // box min x, bottom altitude, min z, kind (0 off, 1 storm, 2 cumulus)
     float b[4];   // box size x, height, size z, atlas slot index
     float c[4];   // cell id, tower (1/64), radius m (25 m), life (1/128)
     float d[4];   // wall-cloud allowance m, tropopause fraction of the height,
@@ -117,7 +117,7 @@ struct CloudParamsGPU {
                        // near-drop range m (0 = near drops off; ATMOSPHERE_NEAR_PRECIP.md)
     float fog[4];      // local fog map corner x, z, 1/size (m), active (0/1);
                        // the map is sheet 3 of the cell map
-    float volume[4];   // storm cell volumes: active (0/1), voxels per axis,
+    float volume[4];   // 0 off, 1 storms, 2 + cumulus record index; voxels per axis,
                        // skin m, requested atlas slots
     CloudVolumeSlotGPU volumeSlots[atmosphere::kMaxCloudVolumeSlots];
     CloudLightningGPU lightning[kCloudLightningEvents];
@@ -321,6 +321,43 @@ inline void packCloudVolumes(const atmosphere::CloudState& c, float time_seconds
     p.volume[3] = static_cast<float>(budget);
 }
 
+// Share one normalized shape library across all ordinary cumulus layers.
+// Storms own their entire budget. A free tail slot stays at the same physical
+// address as the number of live storms changes, so it need not be repainted.
+inline void packCumulusVolume(CloudParamsGPU& p) {
+    bool needed = false;
+    for (int i = 0; i < atmosphere::kMaxCloudLayers; ++i) {
+        const auto& layer = p.layers[i];
+        if (layer.b[3] > 0.5f && layer.b[0] > 0.0f && layer.a[2] > 0.0f &&
+            layer.d[2] == 0.0f && layer.d[3] == 0.0f &&
+            layer.a[3] > 0.38f && layer.a[3] < 0.80f) {
+            needed = true;
+            break;
+        }
+    }
+    if (!needed) {
+        return;
+    }
+    const int budget = (std::clamp)(static_cast<int>(p.volume[3]), 1,
+                                    atmosphere::kMaxCloudVolumeSlots);
+    int k = 0;
+    while (k < budget && p.volumeSlots[k].a[3] > 0.5f) {
+        ++k;
+    }
+    if (k == budget) {
+        return;
+    }
+    auto& slot = p.volumeSlots[k];
+    slot.a[3] = 2.0f;
+    slot.b[0] = slot.b[1] = slot.b[2] = 1.0f;
+    slot.b[3] = static_cast<float>(budget - 1);
+    // The device's shape hash excludes placement (a), so also tag c.
+    slot.c[3] = -1.0f;
+    p.volume[0] = 2.0f + static_cast<float>(k);
+    p.volume[1] = static_cast<float>(atmosphere::kCloudVolumeVoxels);
+    p.volume[3] = static_cast<float>(budget);
+}
+
 // Local fog (ATMOSPHERE_LOCAL_WINDS_FOG.md §4): layer slot 4, the band of
 // the published fog map, shaped and lit by the cloud march like any layer.
 //   a  band bottom (altitude), band height, 1, 0
@@ -511,6 +548,9 @@ inline CloudParamsGPU makeCloudParamsGPU(const atmosphere::CloudState& c, float 
         packStormColumn(c, p);
         packCloudVolumes(c, time_seconds, wind_mps, p);
     }
+#if !defined(__ANDROID__)
+    packCumulusVolume(p);
+#endif
     packLocalFog(p, altitude_offset_m);
     return p;
 }
@@ -544,6 +584,10 @@ inline CloudParamsGPU makeSharedCloudParamsGPU(const atmosphere::CloudState& clo
             p.layers[i].b[3] = 0.0f;
         }
         p.volume[0] = 0.0f;
+        p.volume[3] = 0.0f;
+        for (auto& slot : p.volumeSlots) {
+            slot = {};
+        }
         p.cirrus[0] = 0.0f;
         p.precip[0] = p.precip[1] = 0.0f;
         p.precip3[3] = 0.0f;

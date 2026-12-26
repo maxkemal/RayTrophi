@@ -34,7 +34,7 @@ bool VulkanBackendAdapter::updateFlatMeshUVs(const TriangleMesh* mesh) {
         const uint32_t id = m_vkInstances[i].blasIndex;
         const auto source = m_soloBlasIndexedMesh.find(id);
         if (id >= m_device->m_blasList.size() ||
-            source == m_soloBlasIndexedMesh.end() || source->second.mesh != mesh) {
+            source == m_soloBlasIndexedMesh.end() || source->second.mesh != mesh || rtBlasServesOthers(id)) {
             return false;
         }
         const auto& blas = m_device->m_blasList[id];
@@ -61,7 +61,8 @@ bool VulkanBackendAdapter::updateFlatMeshUVs(const TriangleMesh* mesh) {
         if (destination.vertexCount != expected || !destination.uvBuffer.buffer ||
             destination.uvBuffer.size < expected * 2 * sizeof(float) ||
             (is_indexed && destination.indexCount != geometry.indices.size()) ||
-            destination.isScatterProxy || destination.isScatterGroup) {
+            destination.isScatterProxy || destination.isScatterGroup ||
+            rasterMeshHasOtherNodes(destination, mesh->nodeName)) {
             return false;
         }
         if (!is_indexed) {

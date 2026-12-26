@@ -28,6 +28,8 @@ struct RfBounceMaterial {
     //   emissive NEE, ayni isigi iki kez saymak olurdu.
     vec4  emissive;      // x: emission NEE listesinde (0/1)
 };
+// position.w: 0 point, 1 directional, 3 spot (same codes as the raster lights).
+// Spot: direction.xyz = travel direction, direction.w = cos(outer), radiance.w = cos(inner).
 struct RfBounceLight { vec4 position; vec4 radiance; vec4 direction; };
 layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer RfPositions { float p[]; };
 layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer RfMaterialIds { uint id[]; };
@@ -91,7 +93,184 @@ layout(set=0, binding=8, std430) buffer RfBounceCounters {
 #include "pbr_texture_policy.glsl"
 
 const uint RF_MAT_OPACITY_IN_ALPHA = (1u << 8);
+const uint RF_MAT_FLAG_TERRAIN = (1u << 16);
 bool rfValidTexture(uint ref) { return materialTextureValid(ref); }
+
+#ifdef RF_HAS_TERRAIN_LAYERS
+// Mirrors VkTerrainLayerData (112 bytes, 16-byte aligned).
+struct RfTerrainLayerData {
+    uint  layer_mat_id[8];
+    float layer_uv_scale[8];
+    float overlay_strength[4];
+    uint  splat_map_tex;
+    uint  layer_count;
+    uint  macro_color_tex;
+    float macro_color_strength;
+    uint  semantic_map_tex;
+    float semantic_wet_darkening;
+    float semantic_wet_roughness;
+    uint  overlay_mask;
+};
+layout(set = 0, binding = 9, std430) readonly buffer RfTerrainLayerBuffer {
+    RfTerrainLayerData rfTerrainLayers[];
+};
+#endif
+
+#ifdef RF_HAS_MULTI_BOUNCE
+struct RfPrevProbeTexel {
+    vec4 irradiance;
+    vec4 distance;
+};
+layout(set = 0, binding = 10, std430) readonly buffer RfPrevProbeField {
+    RfPrevProbeTexel rfPrevTexels[];
+};
+layout(set = 0, binding = 11, std430) readonly buffer RfPrevProbeGrid {
+    ivec4 rfPrevCounts;  // xyz counts, w total slots
+    ivec4 rfPrevMinimum; // xyz min cell, w active
+    vec4  rfPrevSpacing; // x spacing, y horizon, z edgeFadeCells, w terrainLayerCount
+};
+
+vec2 rfBounceOctEncode(vec3 n) {
+    vec3 v = n / max(abs(n.x) + abs(n.y) + abs(n.z), 1e-6);
+    if (v.z < 0.0) {
+        vec2 s = vec2(v.x >= 0.0 ? 1.0 : -1.0, v.y >= 0.0 ? 1.0 : -1.0);
+        v.xy = (1.0 - abs(v.yx)) * s;
+    }
+    return clamp(v.xy, vec2(-1.0), vec2(1.0));
+}
+
+uint rfBounceSlotFor(ivec3 cell) {
+    ivec3 n = rfPrevCounts.xyz;
+    ivec3 c = ((cell % n) + n) % n;
+    return uint((c.z * n.y + c.y) * n.x + c.x);
+}
+
+float rfBounceMomentVis(vec2 m, float d, float bias) {
+    float biasedMean = m.x + bias;
+    if (d <= biasedMean) return 1.0;
+    float v = max(m.y - m.x * m.x, 0.0);
+    float delta = d - biasedMean;
+    float w = v / max(v + delta * delta, 1e-6);
+    return w * w;
+}
+
+vec4 rfBounceProbeRead(uint slot, vec3 dir, out vec2 moments) {
+    const uint side = 8u;
+    vec2 p = (rfBounceOctEncode(dir) * 0.5 + 0.5) * float(side) - vec2(0.5);
+    ivec2 i0 = clamp(ivec2(floor(p)), ivec2(0), ivec2(int(side) - 1));
+    ivec2 i1 = min(i0 + ivec2(1), ivec2(int(side) - 1));
+    vec2 f = clamp(p - vec2(i0), vec2(0.0), vec2(1.0));
+    uint base = slot * 64u;
+    RfPrevProbeTexel t00 = rfPrevTexels[base + uint(i0.y) * side + uint(i0.x)];
+    RfPrevProbeTexel t10 = rfPrevTexels[base + uint(i0.y) * side + uint(i1.x)];
+    RfPrevProbeTexel t01 = rfPrevTexels[base + uint(i1.y) * side + uint(i0.x)];
+    RfPrevProbeTexel t11 = rfPrevTexels[base + uint(i1.y) * side + uint(i1.x)];
+    vec4 irr = mix(mix(t00.irradiance, t10.irradiance, f.x),
+                   mix(t01.irradiance, t11.irradiance, f.x), f.y);
+    moments = mix(mix(t00.distance.xy, t10.distance.xy, f.x),
+                  mix(t01.distance.xy, t11.distance.xy, f.x), f.y);
+    return irr;
+}
+
+bool rfSamplePrevProbeBounce(vec3 worldPos, vec3 normal, out vec3 outIrr) {
+    outIrr = vec3(0.0);
+    if (rfPrevMinimum.w == 0 || rfPrevCounts.w <= 0) return false;
+    const float spacing = rfPrevSpacing.x;
+    if (!(spacing > 0.0) || any(lessThanEqual(rfPrevCounts.xyz, ivec3(0)))) return false;
+    const vec3 biasedPos = worldPos + normal * (0.14 * spacing);
+    const ivec3 lo = rfPrevMinimum.xyz;
+    const ivec3 hi = lo + rfPrevCounts.xyz;
+    const ivec3 cell = ivec3(floor(biasedPos / spacing));
+    if (any(lessThan(cell, lo)) || any(greaterThanEqual(cell, hi))) return false;
+
+    const vec3 gridPos = biasedPos / spacing - vec3(0.5);
+    const ivec3 base = ivec3(floor(gridPos));
+    const vec3 blend = fract(gridPos);
+    bvec3 cmp = greaterThanEqual(blend.xyz, blend.yzx);
+    ivec3 s1 = ivec3(cmp.x && !cmp.z, cmp.y && !cmp.x, cmp.z && !cmp.y);
+    if (s1 == ivec3(0)) s1 = ivec3(1, 0, 0);
+    ivec3 s3 = ivec3(!cmp.x && cmp.z, !cmp.y && cmp.x, !cmp.z && cmp.y);
+    if (s3 == ivec3(0)) s3 = ivec3(0, 0, 1);
+    ivec3 s2 = ivec3(1) - s1 - s3;
+    float b1 = dot(blend, vec3(s1));
+    float b2 = dot(blend, vec3(s2));
+    float b3 = dot(blend, vec3(s3));
+
+    float baseWeightSum = 0.0;
+    float visWeightSum = 0.0;
+    float maxFrontVis = 0.0;
+    vec3 frontFallbackIrr = vec3(0.0);
+    float frontFallbackWeight = 0.0;
+    bool hasTraced = rfPrevSpacing.y > 0.0;
+    const float momentBias = 0.05 * spacing;
+    ivec3 neighbour = base;
+    for (int k = 0; k < 4; ++k) {
+        float w = (k == 0) ? (1.0 - b1) : (k == 1) ? (b1 - b2) : (k == 2) ? (b2 - b3) : b3;
+        if (k == 1) neighbour += s1;
+        else if (k == 2) neighbour += s2;
+        else if (k == 3) neighbour += s3;
+        if (w <= 1e-5) continue;
+        if (any(lessThan(neighbour, lo)) || any(greaterThanEqual(neighbour, hi))) continue;
+        uint slot = rfBounceSlotFor(neighbour);
+        if (slot >= min(uint(rfPrevCounts.w), 4096u)) continue;
+        if (rfPrevTexels[slot * 64u].irradiance.a < 0.5) continue;
+
+        vec3 probePos = (vec3(neighbour) + vec3(0.5)) * spacing;
+        vec3 toSurf = biasedPos - probePos;
+        float dist = length(toSurf);
+        vec3 dir = dist > 1e-6 ? toSurf / dist : normal;
+        vec3 rawToSurf = worldPos - probePos;
+        float rawLen = length(rawToSurf);
+        vec3 rawDir = rawLen > 1e-6 ? rawToSurf / rawLen : normal;
+        float frontDot = rawLen > 1e-6 ? dot(normal, -rawDir) : 1.0;
+        float facing = clamp(0.5 * frontDot + 0.5, 0.0, 1.0);
+        w *= (frontDot < 0.0) ? max(facing * facing * facing, 0.001)
+                              : max(facing * facing, 0.01);
+
+        float vis = 1.0;
+        if (hasTraced) {
+            vec2 conn;
+            rfBounceProbeRead(slot, dir, conn);
+            vis = rfBounceMomentVis(conn, dist, momentBias);
+        }
+        baseWeightSum += w;
+        if (frontDot > 0.05) {
+            maxFrontVis = max(maxFrontVis, vis);
+            vec2 unusedMom;
+            vec4 irr = rfBounceProbeRead(slot, normal, unusedMom);
+            if (irr.a >= 0.5) {
+                frontFallbackIrr += irr.rgb * w;
+                frontFallbackWeight += w;
+                if (vis > 1e-4) {
+                    float wv = w * vis;
+                    outIrr += irr.rgb * wv;
+                    visWeightSum += wv;
+                }
+            }
+            continue;
+        }
+        if (vis <= 1e-4) continue;
+        vec2 unusedMom;
+        vec4 irr = rfBounceProbeRead(slot, normal, unusedMom);
+        if (irr.a >= 0.5) {
+            float wv = w * vis;
+            outIrr += irr.rgb * wv;
+            visWeightSum += wv;
+        }
+    }
+    if (baseWeightSum <= 0.0) return false;
+    if (visWeightSum > 1e-5) {
+        float trust = clamp(maxFrontVis / 0.05, 0.0, 1.0);
+        outIrr /= mix(max(visWeightSum, 0.04 * baseWeightSum), visWeightSum, trust);
+        return true;
+    }
+    if (frontFallbackWeight > 1e-5) {
+        outIrr = (frontFallbackIrr / frontFallbackWeight) * 0.78;
+        return true;
+    }
+    return false;
+}
+#endif
 
 uint rfHash(uint x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; return x ^ (x >> 16); }
 
@@ -166,13 +345,15 @@ vec2 rfApplyUVTransform(RfBounceMaterial m, vec2 originalUV) {
 // referans tipini out parametresi yapmak sürücüden sürücüye degisen bir
 // alandir ve burada kazanci yoktur -- adresten referans kurmak tek satir.
 bool rfResolveHit(uint instance, uint triangle, vec2 bary,
-                  out RfBounceMaterial mat, out vec2 uv, out bool uvValid,
+                  out RfBounceMaterial mat, out vec2 uv, out vec2 rawUv, out bool uvValid,
                   out uvec2 positionsAddr, out uvec3 corner) {
-    mat = rfMaterials[0];
     uv = vec2(0.0);
+    rawUv = vec2(0.0);
     uvValid = false;
     positionsAddr = uvec2(0);
     corner = uvec3(0u);
+    if (rfMaterials.length() == 0) return false;
+    mat = rfMaterials[0];
     if (instance >= rfHits.length()) return false;
     RfHitInstance hit = rfHits[instance];
     if (triangle >= hit.triangleCount ||
@@ -197,18 +378,27 @@ bool rfResolveHit(uint instance, uint triangle, vec2 bary,
         vec2 c = rfReadUV(coords, corner.z);
         vec2 interpolated = a * (1.0 - bary.x - bary.y) + b * bary.x + c * bary.y;
         interpolated.y = 1.0 - interpolated.y; // same flat UV convention as RT shadow/prepass
+        rawUv = interpolated;
         uv = rfApplyUVTransform(mat, interpolated);
         uvValid = true;
     }
     return true;
 }
 
+bool rfResolveHit(uint instance, uint triangle, vec2 bary,
+                  out RfBounceMaterial mat, out vec2 uv, out bool uvValid,
+                  out uvec2 positionsAddr, out uvec3 corner) {
+    vec2 unusedRawUv;
+    return rfResolveHit(instance, triangle, bary, mat, uv, unusedRawUv, uvValid,
+                        positionsAddr, corner);
+}
+
 // Coverage and bounce eligibility are separate: unsupported BSDFs still
 // respect authored/preview cutout holes; covered unsupported hits stay dark.
 bool rfCandidateOccludes(uint instance, uint triangle, vec2 bary) {
     RfBounceMaterial mat;
-    vec2 uv; bool uvValid; uvec2 positionsAddr; uvec3 corner;
-    if (!rfResolveHit(instance, triangle, bary, mat, uv, uvValid, positionsAddr, corner)) return true;
+    vec2 uv; vec2 rawUv; bool uvValid; uvec2 positionsAddr; uvec3 corner;
+    if (!rfResolveHit(instance, triangle, bary, mat, uv, rawUv, uvValid, positionsAddr, corner)) return true;
     uint opacityTex = mat.textures.z;
     // Coverage is independent of whether we can shade the hit's BSDF.
     if (mat.diffuse.w < 0.5 && (mat.textures2.y & MATERIAL_FLAGS_PREVIEW_CUTOUT) == 0u) return true;
@@ -224,9 +414,18 @@ bool rfCandidateOccludes(uint instance, uint triangle, vec2 bary) {
 
 bool rfThinHit(uint instance, uint triangle, vec2 bary) {
     RfBounceMaterial mat;
-    vec2 uv; bool uvValid; uvec2 positionsAddr; uvec3 corner;
-    return rfResolveHit(instance, triangle, bary, mat, uv, uvValid, positionsAddr, corner)
-        && mat.diffuse.w >= 0.5 && mat.textures2.w != 0u;
+    vec2 uv; vec2 rawUv; bool uvValid; uvec2 positionsAddr; uvec3 corner;
+    return rfResolveHit(instance, triangle, bary, mat, uv, rawUv, uvValid, positionsAddr, corner)
+        && mat.diffuse.w >= 0.5
+        && (mat.textures2.y & RF_MAT_FLAG_TERRAIN) == 0u
+        && mat.textures2.w != 0u;
+}
+
+bool rfIsTerrainHit(uint instance, uint triangle, vec2 bary) {
+    RfBounceMaterial mat;
+    vec2 uv; vec2 rawUv; bool uvValid; uvec2 positionsAddr; uvec3 corner;
+    return rfResolveHit(instance, triangle, bary, mat, uv, rawUv, uvValid, positionsAddr, corner)
+        && (mat.textures2.y & RF_MAT_FLAG_TERRAIN) != 0u;
 }
 
 // Serbest yol testi. gl_RayFlagsOpaqueEXT KALDIRILDI: alpha maskeli yaprak ve
@@ -237,7 +436,12 @@ bool rfClear(vec3 p, vec3 d, float distance) {
     rayQueryEXT shadow;
     rayQueryInitializeEXT(shadow, rfScene, gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsNoOpaqueEXT, 0x05u /* shadow mask */,
         p, 0.001, d, distance);
+    uint candIter = 0u;
     while (rayQueryProceedEXT(shadow)) {
+        if (++candIter > 24u) {
+            rayQueryConfirmIntersectionEXT(shadow);
+            break;
+        }
         if (rayQueryGetIntersectionTypeEXT(shadow, false) ==
             gl_RayQueryCandidateIntersectionTriangleEXT) {
             if (rfCandidateOccludes(
@@ -352,38 +556,192 @@ vec3 rfEmissiveNee(vec3 p, vec3 n, inout uint seed) {
 #endif
 }
 
+// Decodes light count from pc.params2.z across all three includers:
+// MaterialPreviewReflection passes float(lightCount) (>= 1.0 -> bits >= 0x3f800000u),
+// while ProbeTrace and ScreenGi bit-pack (lights & 0xFFFF) | (hairMaterials << 16).
+uint rfDecodeLightCount(float encoded) {
+    uint bits = floatBitsToUint(encoded);
+    if (bits >= 0x3f800000u) return uint(encoded);
+    return bits & 0xFFFFu;
+}
+
+// Evaluates directional lights (sun) deterministically on every hit so sun
+// bounce never aliases against local lights, and importance-samples (RIS) one
+// local light proportional to unshadowed irradiance * cos / d^2 so multi-room
+// scenes pick nearby lamps instead of wasting 97% of rays on distant rooms.
+// Cone of a local light; toLight points from the surface to the light.
+// Same curve as evalSceneLight() in material_preview_frag.frag.
+float rfLightCone(RfBounceLight light, vec3 toLight) {
+    if (light.position.w < 2.5) return 1.0;
+    float c = dot(-toLight, light.direction.xyz);
+    if (c < light.direction.w) return 0.0;
+    float t = clamp((c - light.direction.w) /
+                    (light.radiance.w - light.direction.w + 1e-6), 0.0, 1.0);
+    return t * t;
+}
+
+vec3 rfSampleDirectLights(vec3 p, vec3 n, float maxDist, float selfBias,
+                          uint lightCount, inout uint seed) {
+    if (lightCount == 0u) return vec3(0.0);
+    uint count = min(lightCount, uint(rfLights.length()));
+    vec3 direct = vec3(0.0);
+    float totalWeight = 0.0;
+    float chosenWeight = 0.0;
+    uint chosenLocal = 0u;
+    for (uint i = 0u; i < count; ++i) {
+        RfBounceLight light = rfLights[i];
+        if (light.position.w > 0.5 && light.position.w < 1.5) {
+            vec3 delta = light.direction.xyz;
+            float d2 = dot(delta, delta);
+            if (d2 > 1e-8) {
+                vec3 l = delta * inversesqrt(d2);
+                float cosine = max(dot(n, l), 0.0);
+                if (cosine > 0.0 && rfClear(p, l, maxDist)) {
+                    direct += light.radiance.rgb * (cosine / RF_PI);
+                }
+            }
+        } else {
+            vec3 delta = light.position.xyz - p;
+            float d2 = dot(delta, delta);
+            if (d2 > 1e-8) {
+                vec3 l = delta * inversesqrt(d2);
+                float cosine = max(dot(n, l), 0.0) * rfLightCone(light, l);
+                if (cosine > 0.0) {
+                    float luma = dot(light.radiance.rgb, vec3(0.2126, 0.7152, 0.0722));
+                    float w = luma * cosine / max(d2, 0.25);
+                    if (w > 1e-7) {
+                        totalWeight += w;
+                        if (rfRandom(seed) * totalWeight < w) {
+                            chosenLocal = i;
+                            chosenWeight = w;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (totalWeight > 0.0 && chosenWeight > 0.0) {
+        RfBounceLight light = rfLights[chosenLocal];
+        vec3 delta = light.position.xyz - p;
+        float d2 = dot(delta, delta);
+        if (d2 > 1e-8) {
+            vec3 l = delta * inversesqrt(d2);
+            float dist = max(sqrt(d2) - selfBias, 0.0);
+            float cosine = max(dot(n, l), 0.0) * rfLightCone(light, l);
+            if (cosine > 0.0 && rfClear(p, l, dist)) {
+                float invPdf = totalWeight / chosenWeight;
+                direct += light.radiance.rgb * (cosine * (1.0 / d2) * invPdf / RF_PI);
+            }
+        }
+    }
+    return direct;
+}
+
+#ifdef RF_HAS_TERRAIN_LAYERS
+bool rfSampleTerrainAlbedo(uint layerIdx, vec2 terrainUv, out vec3 outAlbedo) {
+    outAlbedo = vec3(0.0);
+    uint layerCountBuf = uint(max(rfPrevSpacing.w, 0.0));
+    if (layerIdx >= layerCountBuf || layerIdx >= uint(rfTerrainLayers.length())) return false;
+    RfTerrainLayerData tl = rfTerrainLayers[layerIdx];
+    if (!rfValidTexture(tl.splat_map_tex) || tl.layer_count == 0u) return false;
+
+    vec4 splatW = sampleMaterialTextureLod(tl.splat_map_tex, terrainUv, 1.0);
+    uint activeCount = min(tl.layer_count, 4u);
+    float weights[4];
+    weights[0] = activeCount > 0u ? splatW.r : 0.0;
+    weights[1] = activeCount > 1u ? splatW.g : 0.0;
+    weights[2] = activeCount > 2u ? splatW.b : 0.0;
+    weights[3] = activeCount > 3u ? splatW.a : 0.0;
+    float totalW = weights[0] + weights[1] + weights[2] + weights[3];
+    if (totalW < 0.001) return false;
+    float invW = 1.0 / totalW;
+
+    bool tinted = rfValidTexture(tl.macro_color_tex) && tl.macro_color_strength > 0.0;
+    vec3 blendAlbedo = vec3(0.0);
+    vec3 meanAlbedo = vec3(0.0);
+    uint matCount = uint(rfMaterials.length());
+    if (matCount == 0u) return false;
+    for (uint k = 0u; k < activeCount; ++k) {
+        float w = weights[k] * invW;
+        if (w < 0.01) continue;
+        uint mid = min(tl.layer_mat_id[k], matCount - 1u);
+        RfBounceMaterial lm = rfMaterials[mid];
+        vec3 lAlbedo = max(lm.diffuse.rgb, vec3(0.0));
+        vec3 lMean = lAlbedo;
+        if (rfValidTexture(lm.textures.x)) {
+            vec2 layerUv = rfApplyUVTransform(lm, terrainUv * max(tl.layer_uv_scale[k], 1e-4));
+            lAlbedo = max(sampleMaterialTextureLod(lm.textures.x, layerUv, 3.5).rgb, vec3(0.0));
+            if (tinted) {
+                lMean = max(sampleMaterialTextureLod(lm.textures.x, vec2(0.5), 10.0).rgb, vec3(0.0));
+            }
+        }
+        blendAlbedo += w * lAlbedo;
+        meanAlbedo += w * lMean;
+    }
+
+    if (tinted) {
+        vec4 mColor = sampleMaterialTextureLod(tl.macro_color_tex, terrainUv, 1.0);
+        const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+        float detail = clamp(dot(blendAlbedo, luma) / max(dot(meanAlbedo, luma), 0.004), 0.35, 2.2);
+        blendAlbedo = mix(blendAlbedo, max(mColor.rgb, vec3(0.0)) * detail,
+                          clamp(tl.macro_color_strength * mColor.a, 0.0, 1.0));
+    }
+    outAlbedo = clamp(blendAlbedo, vec3(0.0), vec3(1.0));
+    return true;
+}
+#endif
+
 // Committed hit DEGERLERI gecilir; opak ray query bir cikis parametresi olarak
 // asla gecilmez.
 vec3 rfBounceRadiance(uint instance, uint triangle, mat4x3 objectToWorld, vec2 bary,
                       vec3 hitPosition, vec3 rayDirection, uint seed) {
     RfBounceMaterial m;
-    vec2 uv; bool uvValid; uvec2 positionsAddr; uvec3 corner;
-    if (!rfResolveHit(instance, triangle, bary, m, uv, uvValid, positionsAddr, corner)) {
+    vec2 uv; vec2 rawUv; bool uvValid; uvec2 positionsAddr; uvec3 corner;
+    if (!rfResolveHit(instance, triangle, bary, m, uv, rawUv, uvValid, positionsAddr, corner)) {
         RF_BOUNCE_COUNT(rfRejectUnresolved); return vec3(0);
     }
     if (m.diffuse.w < 0.5) { RF_BOUNCE_COUNT(rfRejectUnsupported); return vec3(0); }
 
-    // Only committed, coverage-tested hits reach shading.
+    const bool isTerrain = (m.textures2.y & RF_MAT_FLAG_TERRAIN) != 0u;
     vec3 albedo = m.diffuse.rgb;
-    if (rfValidTexture(m.textures.x) && uvValid)
-        albedo *= max(sampleMaterialTextureLod(uint(m.textures.x), uv, 0.0).rgb, vec3(0));
     vec3 emission = m.emission.rgb;
-    if (rfValidTexture(m.textures.y) && uvValid)
-        emission *= max(sampleMaterialTextureLod(uint(m.textures.y), uv, 0.0).rgb, vec3(0));
-
-    // * Enerji payi artik BURADA hesaplaniyor, CPU'da degil: metallic bir
-    //   dokudan gelebiliyor ve texel basina degisiyor. CPU'da katlanan sabit,
-    //   metallic haritasi olan bir malzemede sessizce yanlis olurdu.
     float metallic = m.uvTiling.w;
-    if (rfValidTexture(m.textures.w) && uvValid)
-        metallic = samplePackedMetallic(
-            sampleMaterialTextureLod(uint(m.textures.w), uv, 0.0), m.textures2.y);
     float specular = m.scalars.x;
-    if (rfValidTexture(m.textures2.x) && uvValid)
-        specular *= clamp(sampleMaterialTextureLod(uint(m.textures2.x), uv, 0.0).r, 0.0, 1.0);
+    if (isTerrain) {
+#ifdef RF_HAS_TERRAIN_LAYERS
+        if (!uvValid || !rfSampleTerrainAlbedo(m.textures2.w, rawUv, albedo)) {
+            RF_BOUNCE_COUNT(rfRejectUnsupported); return vec3(0);
+        }
+        emission = vec3(0.0);
+        metallic = 0.0;
+        specular = 0.5;
+#else
+        RF_BOUNCE_COUNT(rfRejectUnsupported); return vec3(0);
+#endif
+    } else {
+        // Only committed, coverage-tested hits reach shading.
+        // Vulkan RT & material_preview_frag contract: a bound Base Color
+        // texture is authoritative (replaces scalar base color, not multiplies).
+        if (rfValidTexture(m.textures.x) && uvValid)
+            albedo = max(sampleMaterialTextureLod(uint(m.textures.x), uv, 0.0).rgb, vec3(0));
+        if (rfValidTexture(m.textures.y) && uvValid)
+            emission *= max(sampleMaterialTextureLod(uint(m.textures.y), uv, 0.0).rgb, vec3(0));
+
+        // * Enerji payi artik BURADA hesaplaniyor, CPU'da degil: metallic bir
+        //   dokudan gelebiliyor ve texel basina degisiyor. CPU'da katlanan sabit,
+        //   metallic haritasi olan bir malzemede sessizce yanlis olurdu.
+        if (rfValidTexture(m.textures.w) && uvValid)
+            metallic = samplePackedMetallic(
+                sampleMaterialTextureLod(uint(m.textures.w), uv, 0.0), m.textures2.y);
+        if (rfValidTexture(m.textures2.x) && uvValid)
+            specular *= clamp(sampleMaterialTextureLod(uint(m.textures2.x), uv, 0.0).r, 0.0, 1.0);
+    }
     float f0 = clamp(0.08 * specular, 0.0, 1.0);
     vec3 diffuse = albedo * ((1.0 - clamp(metallic, 0.0, 1.0)) * (1.0 - (f0 + (1.0 - f0) / 21.0)));
-    diffuse *= 1.0 - 0.04 * m.scalars.w;
+    if (!isTerrain) diffuse *= 1.0 - 0.04 * m.scalars.w;
+    // Metal has no diffuse lobe, so a steel facade used to bounce exactly zero.
+    // Stand in for its rough reflection with a diffuse lobe of 45% of F0.
+    diffuse += 0.45 * mix(vec3(f0), albedo, clamp(metallic, 0.0, 1.0));
 
     RfPositions vertices = RfPositions(positionsAddr);
     vec3 a = objectToWorld * vec4(rfReadPosition(vertices, corner.x), 1);
@@ -395,58 +753,44 @@ vec3 rfBounceRadiance(uint instance, uint triangle, mat4x3 objectToWorld, vec2 b
     if (dot(n, rayDirection) > 0.0) n = -n;
     // Sample one of the two diffuse hemispheres. Probability equals lobe
     // weight, so throughput stays bounded without adding a second sky ray.
-    float thinTransmission = clamp(m.scalars.z, 0.0, 1.0);
+    float thinTransmission = isTerrain ? 0.0 : clamp(m.scalars.z, 0.0, 1.0);
     if (thinTransmission > 0.0 && rfRandom(seed) < thinTransmission) n = -n;
     vec3 p = hitPosition + n * 0.005;
     RF_BOUNCE_COUNT(rfShadedCount);
-    // One cosine-weighted sample: Lambert / PDF cancels to diffuse reflectance.
-    // Secondary hits do NOT read probes or recurse: exactly one diffuse bounce.
-    float u = rfRandom(seed), phi = 2.0 * RF_PI * rfRandom(seed);
+
+    // Instant 1st-bounce sky + multi-bounce 2+ on blocked secondary rays:
+    // Use directional mip 3.5 (not mip 8 1x1 sphere average) and 0.92 multi-bounce
+    // damping. Keep 1 bounded secondary ray per primary hit (128 primary rays/probe
+    // already provides 2x angular coverage while keeping async dispatch < 0.8 ms).
     vec3 tangent = normalize(cross(abs(n.y) < 0.99 ? vec3(0,1,0) : vec3(1,0,0), n));
-    vec3 d = normalize(tangent * (sqrt(u)*cos(phi)) + cross(n,tangent) * (sqrt(u)*sin(phi)) + n*sqrt(1.0-u));
-    // ★★★ Ikinci sicrama HER ZAMAN tek cosine ornegi, yani koni TAM yarim
-    //   kure: `rfEnvHemisphereLod(1u)`. Eskiden mip 0 okunuyordu ve tek ornekle
-    //   yuksek frekansli bir gokyuzunu ornekleyen bu satir, GI gurultusunun
-    //   ikinci kaynagiydi.
-    vec3 incoming = rfClear(p, d, pc.params.z)
-        ? max(textureLod(rfEnvRadiance, rfDirectionToUv(d),
-                         rfEnvHemisphereLod(1u)).rgb, vec3(0)) * RF_ENV_SCALE : vec3(0);
-    // ★★★★★ IKINCI sicramada da emissive NEE. Burada cift sayim YOK: bu
-    //   noktadan cikan yarim kure isini (`incoming`, yukarida) yalnizca
-    //   GOKYUZUNU topluyor -- `rfClear` engellenmisse sifir doner, ucuncu bir
-    //   yuzeyin emission'ini hic okumaz.
-    incoming += rfEmissiveNee(p, n, seed);
-    uint lightCount = uint(pc.params2.z);
-    if (lightCount > 0u) {
-        uint selected = min(uint(rfRandom(seed) * float(lightCount)), lightCount-1u);
-        RfBounceLight light = rfLights[selected];
-        vec3 delta = light.position.w > 0.5 ? light.direction.xyz : light.position.xyz-p;
-        float d2 = dot(delta,delta);
-        if (d2 > 1e-8) {
-            vec3 l = delta * inversesqrt(d2);
-            float distance = light.position.w > 0.5 ? pc.params.z : max(sqrt(d2)-0.005, 0.0);
-            float cosine = max(dot(n,l), 0.0);
-            if (cosine > 0 && rfClear(p, l, distance)) {
-                float falloff = light.position.w > 0.5 ? 1.0 : 1.0/d2;
-                incoming += light.radiance.rgb * (cosine * falloff * float(lightCount) / RF_PI);
-            }
+    vec3 bitangent = cross(n, tangent);
+    vec3 incoming = vec3(0.0);
+    float u = rfRandom(seed), phi = 2.0 * RF_PI * rfRandom(seed);
+    float rDisk = sqrt(clamp(u, 0.0, 1.0));
+    vec3 d = normalize(tangent * (rDisk * cos(phi)) +
+                       bitangent * (rDisk * sin(phi)) +
+                       n * sqrt(max(1.0 - u, 0.0)));
+    if (rfClear(p, d, pc.params.z)) {
+        incoming = max(textureLod(rfEnvRadiance, rfDirectionToUv(d), 3.5).rgb,
+                       vec3(0.0)) * RF_ENV_SCALE;
+    } else {
+#ifdef RF_HAS_MULTI_BOUNCE
+        vec3 prevIrr = vec3(0.0);
+        if (rfSamplePrevProbeBounce(p + n * 0.05, n, prevIrr)) {
+            incoming = prevIrr * 0.92;
         }
+#endif
     }
-    // ★★★★★ TEK SAYIM KAPISI. Bu malzemenin emission'i emissive ucgen
-    //   listesinde temsil ediliyorsa NEE onu ZATEN bir kez ekledi; burada
-    //   tekrar eklemek ayni isigi iki kez saymaktir ve belirtisi "lambalar iki
-    //   kat parlak" degil "GI biraz fazla sicak" olur -- kimse buna cift sayim
-    //   demez.
-    // ★★ `RF_EMISSIVE_COUNT == 0u` olan tuketicide (listeyi hic baglamayan yol)
-    //   bastirma KAPALI kalir. Iki kapiyi ayirmak, o yolda emission'in hem
-    //   NEE'den hem buradan dusmesi olurdu.
+    incoming += rfEmissiveNee(p, n, seed);
+    uint lightCount = rfDecodeLightCount(pc.params2.z);
+    incoming += rfSampleDirectLights(p, n, pc.params.z, 0.005, lightCount, seed);
     bool representedInNee = RF_EMISSIVE_COUNT > 0u && m.emissive.x >= 0.5;
     return (representedInNee ? vec3(0.0) : emission) + diffuse * incoming;
 }
 
 vec3 rfHairBounceRadiance(uint instance, vec3 hitPosition, vec3 rayDirection, uint seed) {
     uint packedBits = floatBitsToUint(pc.params2.z);
-    uint hairCount = packedBits >> 16u;
+    uint hairCount = packedBits >= 0x3f800000u ? 0u : (packedBits >> 16u);
     if (hairCount == 0u) return vec3(0.0);
     uint meshInstanceCount = uint(rfHits.length());
     uint hairIdx = 0;
@@ -467,22 +811,8 @@ vec3 rfHairBounceRadiance(uint instance, vec3 hitPosition, vec3 rayDirection, ui
                          rfEnvHemisphereLod(1u)).rgb, vec3(0)) * RF_ENV_SCALE : vec3(0);
     incoming += rfEmissiveNee(p, n, seed);
     
-    uint lightCount = packedBits & 0xFFFFu;
-    if (lightCount > 0u) {
-        uint selected = min(uint(rfRandom(seed) * float(lightCount)), lightCount-1u);
-        RfBounceLight light = rfLights[selected];
-        vec3 delta = light.position.w > 0.5 ? light.direction.xyz : light.position.xyz-p;
-        float d2 = dot(delta,delta);
-        if (d2 > 1e-8) {
-            vec3 l = delta * inversesqrt(d2);
-            float distance = light.position.w > 0.5 ? pc.params.z : max(sqrt(d2)-0.001, 0.0);
-            float cosine = max(dot(n,l), 0.0);
-            if (cosine > 0 && rfClear(p, l, distance)) {
-                float falloff = light.position.w > 0.5 ? 1.0 : 1.0/d2;
-                incoming += light.radiance.rgb * (cosine * falloff * float(lightCount) / RF_PI);
-            }
-        }
-    }
+    uint lightCount = rfDecodeLightCount(pc.params2.z);
+    incoming += rfSampleDirectLights(p, n, pc.params.z, 0.001, lightCount, seed);
     return hairColor * incoming * 0.318309886;
 }
 
@@ -512,6 +842,7 @@ vec3 rfSphereBounceRadiance(uint primId, vec3 hitPos, vec3 rayDir,
     vec3 diffuse = albedo * ((1.0 - clamp(metallic, 0.0, 1.0)) *
                              (1.0 - (f0 + (1.0 - f0) / 21.0)));
     diffuse *= 1.0 - 0.04 * mat.scalars.w;
+    diffuse += 0.45 * mix(vec3(f0), albedo, clamp(metallic, 0.0, 1.0)); // see rfBounceRadiance
 
     vec3 N = normalize(hitPos - s.centerRadius.xyz);
     if (dot(N, rayDir) > 0.0) N = -N;
@@ -532,21 +863,8 @@ vec3 rfSphereBounceRadiance(uint primId, vec3 hitPos, vec3 rayDir,
         : vec3(0.0);
     incoming += rfEmissiveNee(p, N, seed);
 
-    if (lightCount > 0u) {
-        uint selected = min(uint(rfRandom(seed) * float(lightCount)), lightCount - 1u);
-        RfBounceLight light = rfLights[selected];
-        vec3 delta = light.position.w > 0.5 ? light.direction.xyz : light.position.xyz - p;
-        float d2 = dot(delta, delta);
-        if (d2 > 1e-8) {
-            vec3 l = delta * inversesqrt(d2);
-            float dist = light.position.w > 0.5 ? maxDist : max(sqrt(d2) - 0.005, 0.0);
-            float cosine = max(dot(N, l), 0.0);
-            if (cosine > 0.0 && rfClear(p, l, dist)) {
-                float falloff = light.position.w > 0.5 ? 1.0 : 1.0 / d2;
-                incoming += light.radiance.rgb * (cosine * falloff * float(lightCount) / RF_PI);
-            }
-        }
-    }
+    uint resolvedLights = lightCount > 0u ? lightCount : rfDecodeLightCount(pc.params2.z);
+    incoming += rfSampleDirectLights(p, N, maxDist, 0.005, resolvedLights, seed);
 
     bool representedInNee = RF_EMISSIVE_COUNT > 0u && mat.emissive.x >= 0.5;
     return (representedInNee ? vec3(0.0) : emission) + diffuse * incoming;

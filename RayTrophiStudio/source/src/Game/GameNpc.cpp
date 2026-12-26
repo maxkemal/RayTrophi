@@ -1,4 +1,5 @@
 #include "Game/GameNpc.h"
+#include "NpcAnimationGate.h"
 #include "Core/PlayerCharacterController.h"
 #include "GameNpcDecision.h"
 #include "NpcCrowd.h"
@@ -23,6 +24,7 @@
 #include "Matrix4x4.h"
 #include "RigidBodySystem.h"
 #include "../Physics/Jolt/JoltWorld.h"
+#include "../LiveWorld/AnimalBodiesHost.h"
 #include "Transform.h"
 #include "TriangleMesh.h"
 #include "globals.h"
@@ -89,6 +91,8 @@ const std::vector<std::string>& poseFallback(const std::string& pose) {
         {"flee", {"flee", "patrol"}},
         {"move_to", {"move_to", "patrol"}},
         {"patrol", {"patrol"}},
+        {"talk", {"talk"}},
+        {"point", {"point", "talk"}},
         {"dead_prone", {"dead_prone", "prone"}},
         {"dead_crouch", {"dead_crouch", "crouch"}},
         {"dead_moving", {"dead_moving", "dead"}},
@@ -184,6 +188,9 @@ void tickNpcAnimations(std::map<std::string, EntityRecord, std::less<>>& entitie
             wanted = action ? "prone_fire" : "prone";
         } else if (low && npc.animations.contains("crouch")) {
             wanted = action ? "crouch_fire" : "crouch";
+        } else if (now < npc.talk_until_s && !moving && npc.state != "chase" &&
+                   npc.state != "flee") {
+            wanted = npc.talk_pose;
         } else if (now < rt.motion.standUntil) {
             wanted = npc.animations.contains("aim") ? "aim" : "idle";
         } else if (moving && rt.injury.limping && npc.animations.contains("flee")) {
@@ -229,7 +236,7 @@ void tickNpcAnimations(std::map<std::string, EntityRecord, std::less<>>& entitie
             (shutdown ? authored : NpcMotion::blend(rt.pose, pose, authored));
 
         const bool loop = !shutdown && !NpcMotion::transition(pose) &&
-            entry.value("loop", pose != "fire" && pose != "hit" && pose != "melee");
+            entry.value("loop", pose != "point" && pose != "fire" && pose != "hit" && pose != "melee");
         // While a crossfade runs the controller still reports the OUTGOING clip; the
         // clip we asked for last owns the layer. Re-issuing play() here would reset the
         // blend every tick and the character would never leave the old clip.
@@ -305,7 +312,7 @@ nlohmann::json vec3ToJson(const Vec3& v) {
 
 bool validNpcRole(const std::string& role) {
     return role == "idle" || role == "patrol" || role == "guard" ||
-           role == "chase" || role == "flee";
+           role == "chase" || role == "flee" || role == "friend";
 }
 
 bool validNpcState(const std::string& state) {
@@ -693,7 +700,8 @@ const std::vector<std::string>& npcAnimationPoses() {
         "idle", "patrol", "chase", "flee", "move_to", "aim", "fire",
         "hit", "melee", "strafe", "backpedal", "crouch", "dead", "dead_prone",
         "dead_crouch", "dead_moving",
-        "prone", "prone_fire", "crouch_fire", "aim_walk", "prone_enter", "prone_exit"
+        "prone", "prone_fire", "crouch_fire", "aim_walk", "prone_enter", "prone_exit",
+        "talk", "point"
     };
     return poses;
 }
@@ -925,7 +933,7 @@ bool parseNpcAgentJson(const std::string& entity_id,
             npc.waypoints.push_back(v);
         }
     }
-    npc.state = (npc.role == "patrol" && !npc.waypoints.empty()) ? "patrol" : "idle";
+    npc.state = (npc.walksRoute()) ? "patrol" : "idle";
     out = std::move(npc);
     return true;
 }
@@ -1001,6 +1009,8 @@ void tickNpcAgents(SceneData& scene,
     }
     const float fdt = static_cast<float>(dt);
 
+    beginNpcAnimationFrame();
+    navigation().beginAgentTick();
     // Auto-bake NavGrid once on first NPC tick (e.g. when a saved .rtp opens in RayTrophiPlayer).
     if (!navigation().isBaked() && !entities.empty() && !scene.world.objects.empty() &&
         scene.world.objects.size() != last_auto_bake_count && current_time_s >= retry_bake_at) {
@@ -1064,7 +1074,7 @@ void tickNpcAgents(SceneData& scene,
                 suspended.push_back(body.handle);
             }
         }
-        physics->syncSuspendedAgents(suspended);
+        LiveWorld::setNpcSuspendedBodies(std::move(suspended));
     }
     for (const auto& kv : entities) {
         const auto& rec = kv.second;
@@ -1236,6 +1246,7 @@ void tickNpcAgents(SceneData& scene,
 
         const NpcTierDecision tier_dec = evaluateNpcSimTier(
             rec.entity_id, npc, pos, player_feet, false, dt, current_time_s);
+        scheduleNpcPose(scene, npc, pos, tier_dec);
         if (!tier_dec.should_tick) {
             continue;
         }
@@ -1356,12 +1367,13 @@ void tickNpcAgents(SceneData& scene,
                 ev.time_s = current_time_s;
                 emitted.push_back(std::move(ev));
             }
-            if (!npc.has_target_sight && npc.alert_share_radius > 0.1f && has_target_pos) {
+            const bool friendly = npc.role == "friend";
+            if (!friendly && !npc.has_target_sight && npc.alert_share_radius > 0.1f && has_target_pos) {
                 propagateNpcAlert(rec.entity_id, target_pos, npc.alert_share_radius, current_time_s);
             }
             npc.has_target_sight = true;
             npc.last_seen_time_s = current_time_s;
-            if (npc.alert_duration_s > 0.0f) {
+            if (!friendly && npc.alert_duration_s > 0.0f) {
                 npc.alert_until_s = current_time_s + static_cast<double>(npc.alert_duration_s);
                 if (has_target_pos) {
                     npc.alert_pos = target_pos;
@@ -1385,7 +1397,7 @@ void tickNpcAgents(SceneData& scene,
                 emitted.push_back(std::move(ev));
             }
             if (!npc.has_move_goal) {
-                npc.state = (npc.role == "patrol" && !npc.waypoints.empty()) ? "patrol" : "idle";
+                npc.state = (npc.walksRoute()) ? "patrol" : "idle";
             }
         }
 
@@ -1527,6 +1539,30 @@ void tickNpcAgents(SceneData& scene,
             }
         }
 
+        // A friend that notices its target, and any calm agent that is talking, stands and
+        // turns to it. A pending move goal starts once the talk is over.
+        const bool talking = current_time_s < npc.talk_until_s &&
+            npc.state != "chase" && npc.state != "flee";
+        if (!retreat && (talking || (npc.role == "friend" && sees_target && !npc.has_move_goal))) {
+            if (has_target_pos) {
+                const float dx = target_pos.x - pos.x;
+                const float dz = target_pos.z - pos.z;
+                if (std::hypot(dx, dz) > 0.2f) {
+                    const float limit = turnRate * (kPi / 180.0f) * eff_dt;
+                    const float turn =
+                        std::clamp(wrapAngle(std::atan2(dx, dz) - yaw), -limit, limit);
+                    if (std::abs(turn) > 1e-3f) {
+                        applyNpcPose(scene, rec.entity_id, meshes, local_foot, pos, yaw + turn);
+                        any_npc_moved = true;
+                        g_gpu_refit_pending = true;
+                    }
+                }
+            }
+            recordNpcStationary(rec.entity_id, pos, current_time_s);
+            recordNpcMoved(rec.entity_id, false, {});
+            continue;
+        }
+
         // 2. Determine active goal position.
         bool want_move = false;
         Vec3 goal = pos;
@@ -1550,7 +1586,7 @@ void tickNpcAgents(SceneData& scene,
                 goal = pos + Vec3(6.0f, 0.0f, 0.0f);
             }
             want_move = true;
-        } else if (npc.role == "patrol" && !npc.waypoints.empty() &&
+        } else if (npc.walksRoute() &&
                    !defending && !team.fixedPost(rec.entity_id)) {
             npc.state = "patrol";
             if (npc.waypoint_index < 0 ||
@@ -1702,7 +1738,7 @@ void tickNpcAgents(SceneData& scene,
             npc.path_index = 0;
             if (npc.has_move_goal) {
                 npc.has_move_goal = false;
-                npc.state = (npc.role == "patrol" && !npc.waypoints.empty()) ? "patrol" : "idle";
+                npc.state = (npc.walksRoute()) ? "patrol" : "idle";
                 if (!npc.on_reach_event.empty() && !isNpcInternalGoal(rec.entity_id)) {
                     Event ev;
                     ev.type = npc.on_reach_event;
@@ -1759,17 +1795,16 @@ void tickNpcAgents(SceneData& scene,
                 effective_move_speed, eff_dt, current_time_s);
             motion.speed = prog.smoothed_speed_mps;
 
+            std::vector<Vec3> fine_path;
+            std::string fine_err;
             if (prog.request_fine_nav && tier_dec.tier == NpcSimTier::Full &&
-                navigation().cellSize() > 0.35f) {
-                std::vector<Vec3> fine_path;
-                std::string fine_err;
-                if (navigation().findLocalFinePath(scene, pos, goal, fine_path, fine_err) &&
-                    !fine_path.empty()) {
-                    npc.current_path = std::move(fine_path);
-                    npc.path_index = (npc.current_path.size() > 1) ? 1 : 0;
-                    npc.next_repath_time_s = current_time_s + 1.2;
-                }
-            } else if (prog.request_repath) {
+                navigation().cellSize() > 0.35f &&
+                navigation().findLocalFinePath(scene, pos, goal, fine_path, fine_err) &&
+                !fine_path.empty()) {
+                npc.current_path = std::move(fine_path);
+                npc.path_index = (npc.current_path.size() > 1) ? 1 : 0;
+                npc.next_repath_time_s = current_time_s + 1.2;
+            } else if (prog.request_repath) {  // also when the fine tile was deferred
                 npc.current_path.clear();
                 npc.path_index = 0;
                 npc.next_repath_time_s = current_time_s + 0.35;
@@ -1784,7 +1819,7 @@ void tickNpcAgents(SceneData& scene,
                 npc.path_index = 0;
             } else if (!retreat && prog.abandon_goal && npc.has_move_goal) {
                 npc.has_move_goal = false;
-                npc.state = (npc.role == "patrol" && !npc.waypoints.empty()) ? "patrol" : "idle";
+                npc.state = (npc.walksRoute()) ? "patrol" : "idle";
                 npc.current_path.clear();
                 npc.path_index = 0;
             }
@@ -1842,6 +1877,7 @@ void resetNpcRuntimeState() {
     retry_bake_at = 0;
     resetNpcDecisions();
     resetNpcBelief();
+    clearNpcAnimationGate();
     npcAnimRuntime().clear();
     g_phys_configured.clear();
     g_death_clamped.clear();
@@ -1953,6 +1989,23 @@ bool setNpcGoal(const std::string& entity_id, const Vec3& goal, std::string& err
     return true;
 }
 
+bool setNpcTalk(const std::string& entity_id, float seconds, const std::string& pose,
+                std::string& error) {
+    if (!std::isfinite(seconds) || seconds < 0.f || seconds > 600.f ||
+        (pose != "talk" && pose != "point")) {
+        error = "invalid_npc_talk";
+        return false;
+    }
+    auto* rec = components().findMutable(entity_id);
+    if (!rec || !rec->npc_agent.enabled) {
+        error = "npc_agent_not_found: " + entity_id;
+        return false;
+    }
+    rec->npc_agent.talk_pose = pose;
+    rec->npc_agent.talk_until_s = seconds > 0.f ? runtimeClockSeconds() + seconds : -1e9;
+    return true;
+}
+
 bool clearNpcGoal(const std::string& entity_id, std::string& error) {
     auto* rec = components().findMutable(entity_id);
     if (!rec || !rec->npc_agent.enabled) {
@@ -1963,7 +2016,7 @@ bool clearNpcGoal(const std::string& entity_id, std::string& error) {
     rec->npc_agent.has_move_goal = false;
     rec->npc_agent.current_path.clear();
     rec->npc_agent.path_index = 0;
-    rec->npc_agent.state = (rec->npc_agent.role == "patrol" && !rec->npc_agent.waypoints.empty())
+    rec->npc_agent.state = rec->npc_agent.walksRoute()
                                ? "patrol"
                                : "idle";
     return true;

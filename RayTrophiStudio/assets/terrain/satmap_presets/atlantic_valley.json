@@ -1,0 +1,727 @@
+{
+ "id": "atlantic_valley",
+ "label": "Atlantic Valley",
+ "category": "Temperate",
+ "version": 1,
+ "description": "Green valley under snowy ridges: silt fans, worn gullies, damp hollows, mossy shade.",
+ "basePreset": "Boreal",
+ "layers": [
+  {
+   "id": "deep_soil",
+   "label": "Deep Soil Meadow",
+   "primary": "soil",
+   "opacity": 0.92,
+   "maskPower": 0.9,
+   "detailScale": 260,
+   "detailStrength": 0.12,
+   "conditions": [
+    {
+     "field": "soil",
+     "min": 0.1,
+     "max": 0.34
+    },
+    {
+     "field": "slope",
+     "min": 0.25,
+     "max": 0.6,
+     "invert": true
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.105,
+     0.093,
+     0.043
+    ],
+    [
+     0.15,
+     0.087,
+     0.093,
+     0.037
+    ],
+    [
+     0.35,
+     0.062,
+     0.093,
+     0.025
+    ],
+    [
+     0.6,
+     0.043,
+     0.081,
+     0.019
+    ],
+    [
+     1,
+     0.031,
+     0.062,
+     0.015
+    ]
+   ]
+  },
+  {
+   "id": "dry_shoulders",
+   "label": "Dry Shoulders",
+   "primary": "convexity",
+   "opacity": 0.7,
+   "maskPower": 0.9,
+   "detailScale": 300,
+   "detailStrength": 0.12,
+   "conditions": [
+    {
+     "field": "convexity",
+     "min": 0.015,
+     "max": 0.14
+    },
+    {
+     "field": "exposure",
+     "min": 0.55,
+     "max": 0.92
+    },
+    {
+     "field": "slope",
+     "min": 0.1,
+     "max": 0.55,
+     "invert": true
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.105,
+     0.099,
+     0.043
+    ],
+    [
+     0.3,
+     0.149,
+     0.124,
+     0.056
+    ],
+    [
+     1,
+     0.186,
+     0.149,
+     0.081
+    ]
+   ]
+  },
+  {
+   "id": "silt_fans",
+   "label": "Silt Fans",
+   "primary": "deposition",
+   "opacity": 0.75,
+   "maskPower": 0.9,
+   "detailScale": 240,
+   "detailStrength": 0.12,
+   "conditions": [
+    {
+     "field": "deposition",
+     "min": 0.004,
+     "max": 0.035
+    },
+    {
+     "field": "slope",
+     "min": 0.2,
+     "max": 0.5,
+     "invert": true
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.112,
+     0.093,
+     0.056
+    ],
+    [
+     0.05,
+     0.149,
+     0.124,
+     0.081
+    ],
+    [
+     0.3,
+     0.192,
+     0.161,
+     0.112
+    ],
+    [
+     1,
+     0.223,
+     0.192,
+     0.143
+    ]
+   ]
+  },
+  {
+   "id": "worn_gullies",
+   "label": "Worn Gullies",
+   "primary": "erosion",
+   "opacity": 0.8,
+   "maskPower": 0.9,
+   "detailScale": 340,
+   "detailStrength": 0.12,
+   "conditions": [
+    {
+     "field": "erosion",
+     "min": 0.04,
+     "max": 0.45
+    },
+    {
+     "field": "slope",
+     "min": 0.12,
+     "max": 0.4
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.124,
+     0.105,
+     0.074
+    ],
+    [
+     0.3,
+     0.136,
+     0.112,
+     0.081
+    ],
+    [
+     0.6,
+     0.105,
+     0.093,
+     0.081
+    ],
+    [
+     1,
+     0.074,
+     0.068,
+     0.062
+    ]
+   ]
+  },
+  {
+   "id": "clay_soil",
+   "label": "Red Clay",
+   "primary": "mask.earth",
+   "opacity": 1.0,
+   "maskPower": 0.8,
+   "detailScale": 140,
+   "detailStrength": 0.2,
+   "conditions": [
+    {
+     "field": "mask.earth",
+     "min": 0.2,
+     "max": 0.7
+    },
+    {
+     "field": "mask.tone",
+     "min": 0.52,
+     "max": 0.66
+    },
+    {
+     "field": "slope",
+     "min": 0.35,
+     "max": 0.55,
+     "invert": true
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.17,
+     0.092,
+     0.05,
+     0.9
+    ],
+    [
+     1,
+     0.122,
+     0.066,
+     0.036,
+     0.9
+    ]
+   ]
+  },
+  {
+   "id": "peat_soil",
+   "label": "Dark Peat",
+   "primary": "mask.earth",
+   "opacity": 1.0,
+   "maskPower": 0.8,
+   "detailScale": 140,
+   "detailStrength": 0.2,
+   "conditions": [
+    {
+     "field": "mask.earth",
+     "min": 0.2,
+     "max": 0.7
+    },
+    {
+     "field": "mask.tone",
+     "min": 0.36,
+     "max": 0.5,
+     "invert": true
+    },
+    {
+     "field": "slope",
+     "min": 0.35,
+     "max": 0.55,
+     "invert": true
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.052,
+     0.04,
+     0.027,
+     0.9
+    ],
+    [
+     1,
+     0.037,
+     0.029,
+     0.019,
+     0.9
+    ]
+   ]
+  },
+  {
+   "id": "dry_grass",
+   "label": "Dry Grass",
+   "primary": "mask.meadow",
+   "opacity": 0.75,
+   "maskPower": 0.8,
+   "detailScale": 60,
+   "detailStrength": 0.25,
+   "conditions": [
+    {
+     "field": "mask.meadow",
+     "min": 0.35,
+     "max": 0.8
+    },
+    {
+     "field": "mask.stone",
+     "min": 0.5,
+     "max": 0.66
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.125,
+     0.108,
+     0.04,
+     0.8
+    ],
+    [
+     1,
+     0.09,
+     0.078,
+     0.029,
+     0.8
+    ]
+   ]
+  },
+  {
+   "id": "damp_hollows",
+   "label": "Damp Hollows",
+   "primary": "valley",
+   "opacity": 0.65,
+   "maskPower": 0.9,
+   "detailScale": 220,
+   "detailStrength": 0.12,
+   "conditions": [
+    {
+     "field": "valley",
+     "min": 0.06,
+     "max": 0.32
+    },
+    {
+     "field": "slope",
+     "min": 0.3,
+     "max": 0.65,
+     "invert": true
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.05,
+     0.062,
+     0.019
+    ],
+    [
+     0.3,
+     0.031,
+     0.053,
+     0.014
+    ],
+    [
+     1,
+     0.019,
+     0.034,
+     0.011
+    ]
+   ]
+  },
+  {
+   "id": "moss_shade",
+   "label": "Moss Shade",
+   "primary": "moss",
+   "opacity": 0.6,
+   "maskPower": 0.9,
+   "detailScale": 280,
+   "detailStrength": 0.12,
+   "conditions": [
+    {
+     "field": "moss",
+     "min": 0.12,
+     "max": 0.4
+    },
+    {
+     "field": "exposure",
+     "min": 0.45,
+     "max": 0.8,
+     "invert": true
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.043,
+     0.062,
+     0.012
+    ],
+    [
+     0.2,
+     0.034,
+     0.059,
+     0.009
+    ],
+    [
+     1,
+     0.019,
+     0.043,
+     0.007
+    ]
+   ]
+  },
+  {
+   "id": "sediment_paths",
+   "label": "Sediment Paths",
+   "primary": "flow",
+   "opacity": 0.7,
+   "maskPower": 0.9,
+   "detailScale": 260,
+   "detailStrength": 0.12,
+   "conditions": [
+    {
+     "field": "flow",
+     "min": 0.004,
+     "max": 0.07
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.093,
+     0.087,
+     0.062
+    ],
+    [
+     0.1,
+     0.124,
+     0.112,
+     0.087
+    ],
+    [
+     0.4,
+     0.099,
+     0.093,
+     0.081
+    ],
+    [
+     1,
+     0.056,
+     0.056,
+     0.053
+    ]
+   ]
+  },
+  {
+   "id": "bare_rock",
+   "label": "Bare Rock keeps its scan",
+   "primary": "slope",
+   "opacity": 1.0,
+   "maskPower": 0.8,
+   "detailScale": 300,
+   "detailStrength": 0.1,
+   "conditions": [
+    {
+     "field": "slope",
+     "min": 0.36,
+     "max": 0.56
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.12,
+     0.115,
+     0.105,
+     0.12
+    ],
+    [
+     1,
+     0.09,
+     0.085,
+     0.08,
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "rust_stone",
+   "label": "Rusty Stone",
+   "primary": "slope",
+   "opacity": 1.0,
+   "maskPower": 0.8,
+   "detailScale": 140,
+   "detailStrength": 0.2,
+   "conditions": [
+    {
+     "field": "slope",
+     "min": 0.34,
+     "max": 0.52
+    },
+    {
+     "field": "mask.stone",
+     "min": 0.55,
+     "max": 0.68
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.165,
+     0.108,
+     0.068,
+     0.8
+    ],
+    [
+     1,
+     0.119,
+     0.078,
+     0.049,
+     0.8
+    ]
+   ]
+  },
+  {
+   "id": "dark_stone",
+   "label": "Dark Basalt",
+   "primary": "slope",
+   "opacity": 1.0,
+   "maskPower": 0.8,
+   "detailScale": 140,
+   "detailStrength": 0.2,
+   "conditions": [
+    {
+     "field": "slope",
+     "min": 0.34,
+     "max": 0.52
+    },
+    {
+     "field": "mask.stone",
+     "min": 0.33,
+     "max": 0.46,
+     "invert": true
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.075,
+     0.078,
+     0.082,
+     0.85
+    ],
+    [
+     1,
+     0.054,
+     0.056,
+     0.059,
+     0.85
+    ]
+   ]
+  },
+  {
+   "id": "pale_stone",
+   "label": "Pale Limestone",
+   "primary": "slope",
+   "opacity": 0.8,
+   "maskPower": 0.8,
+   "detailScale": 140,
+   "detailStrength": 0.2,
+   "conditions": [
+    {
+     "field": "slope",
+     "min": 0.34,
+     "max": 0.52
+    },
+    {
+     "field": "mask.tone",
+     "min": 0.62,
+     "max": 0.74
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.26,
+     0.24,
+     0.205,
+     0.65
+    ],
+    [
+     1,
+     0.187,
+     0.173,
+     0.148,
+     0.65
+    ]
+   ]
+  },
+  {
+   "id": "rock_ribs",
+   "label": "Rock Ribs",
+   "primary": "convexity",
+   "opacity": 0.75,
+   "maskPower": 0.9,
+   "detailScale": 420,
+   "detailStrength": 0.12,
+   "conditions": [
+    {
+     "field": "slope",
+     "min": 0.42,
+     "max": 0.72
+    },
+    {
+     "field": "convexity",
+     "min": -0.02,
+     "max": 0.08
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.11,
+     0.105,
+     0.096,
+     0.35
+    ],
+    [
+     0.3,
+     0.154,
+     0.143,
+     0.129,
+     0.35
+    ],
+    [
+     1,
+     0.198,
+     0.187,
+     0.171,
+     0.35
+    ]
+   ]
+  },
+  {
+   "id": "rock_cracks",
+   "label": "Rock Cracks",
+   "primary": "cavity",
+   "opacity": 0.75,
+   "maskPower": 0.9,
+   "detailScale": 420,
+   "detailStrength": 0.12,
+   "conditions": [
+    {
+     "field": "slope",
+     "min": 0.38,
+     "max": 0.68
+    },
+    {
+     "field": "cavity",
+     "min": 0.3,
+     "max": 0.8
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.088,
+     0.083,
+     0.077,
+     0.85
+    ],
+    [
+     0.4,
+     0.055,
+     0.052,
+     0.05,
+     0.85
+    ],
+    [
+     1,
+     0.03,
+     0.028,
+     0.028,
+     0.85
+    ]
+   ]
+  },
+  {
+   "id": "footpath",
+   "label": "Footpath",
+   "primary": "mask.trail",
+   "opacity": 1.0,
+   "maskPower": 0.8,
+   "detailScale": 60,
+   "detailStrength": 0.25,
+   "conditions": [
+    {
+     "field": "mask.trail",
+     "min": 0.15,
+     "max": 0.6
+    }
+   ],
+   "stops": [
+    [
+     0,
+     0.105,
+     0.078,
+     0.05,
+     0.8
+    ],
+    [
+     0.5,
+     0.15,
+     0.113,
+     0.075,
+     0.9
+    ],
+    [
+     1,
+     0.2,
+     0.155,
+     0.105,
+     0.95
+    ]
+   ]
+  }
+ ]
+}

@@ -8,6 +8,8 @@ namespace Backend {
 class IBackend;
 }
 
+class World;
+
 namespace AppRuntime {
 
 // The one simulation clock both executables drive (docs/dev/PLAYER_GAME_PAINT_ROOM.md
@@ -28,6 +30,8 @@ struct SimulationClockInput {
     // vertex-pulled from the simulation buffers and the wet-paint atlas is
     // sampled. It orders itself with a barrier at the start of its frame.)
     Backend::IBackend* render_backend = nullptr;
+    // The scene's sky. The world calendar writes its sun while drive_sun is on.
+    World* world = nullptr;
     // One async compute submission per tick instead of a host fence after the
     // simulation step plus a second submission for wet paint. Player only: on
     // its single graphics+compute queue that fence also waited for the render

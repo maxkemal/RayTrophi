@@ -40,7 +40,7 @@ layout(location = 5) out vec3 outPrevWorldPos;
 // The wave textures as the previous frame drew them, same layers.
 layout(set = 0, binding = 10) uniform sampler2DArray uPrevWaves;
 
-// Vertex spacing of clipmap ring 0: WaterCascadeManager::buildClipmapMesh(9, 32, 6.0)
+// Vertex spacing of clipmap ring 0: WaterCascadeManager::buildClipmapMesh(15, 32, 6.0)
 // in WaterVulkanRenderer.cpp -> 2 * 6 m / 32. Ring r has spacing * 2^r.
 const float WATER_CLIPMAP_RING0_SPACING = 0.375;
 

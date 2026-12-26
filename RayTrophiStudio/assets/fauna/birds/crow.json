@@ -1,0 +1,21 @@
+{
+  "id": "bird.crow",
+  "name": "Carrion Crow",
+  "enabled": true,
+  "solitary": false,
+  "gliders": false,
+  "cruise_mps": 13.0,
+  "flap_hz": 4.2,
+  "flight_alt_m": 18.0,
+  "flee_dist_m": 18.0,
+  "look": {
+    "body_color": [0.05, 0.05, 0.06],
+    "wing_color": [0.04, 0.04, 0.05],
+    "belly_color": [0.08, 0.08, 0.10],
+    "body_length_m": 0.45,
+    "wingspan_m": 0.96,
+    "wing_width_m": 0.20,
+    "tail_length_m": 0.18,
+    "beak_length_m": 0.055
+  }
+}

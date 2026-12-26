@@ -28,7 +28,7 @@ def expect_error(call, method: str, **params) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--save", metavar="NAME")
-    parser.add_argument("--bundled", action="store_true", help="Require all nine sample presets")
+    parser.add_argument("--bundled", action="store_true", help="Require the original and scan-calibrated samples")
     args = parser.parse_args()
     if not __debug__:
         raise RuntimeError("Run without -O so the draft checks are enabled.")
@@ -51,6 +51,8 @@ def main() -> int:
         if args.bundled:
             examples = {f"{tree}_{stage}" for tree in ("Oak", "ScotsPine", "Willow")
                         for stage in ("Young", "Mature", "OpenGrown")}
+            examples.update({"Scan_English_Oak_Forest", "Scan_Norway_Maple",
+                             "Scan_Black_Alder", "Scan_Goat_Willow", "Scan_Aleppo_Pine"})
             assert examples <= set(names), (examples.difference(names), rejected)
         stale = expect_error(call, "vegetation.save_preset", revision=original_revision - 1,
                              preset="__stale__")

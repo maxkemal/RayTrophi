@@ -2,6 +2,7 @@
 #define RAYTROPHI_WATER_V4_RT_SHADE_GLSL
 
 #include "water_common.glsl"
+#include "water_turbidity.glsl"
 
 // Shared physical water shading math consumed by:
 //   - PC Vulkan Path Tracer (closesthit.rchit)

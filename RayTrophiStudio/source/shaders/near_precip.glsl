@@ -275,9 +275,21 @@ void nearPrecipLayer(NearPrecipForm f, uint salt, vec3 o, vec3 d, float tEnd, fl
             --budget;
             uint hs = nearHash(cell, bandSalt);
             if (nearRand(hs) < occ) {
+                bool near = true;
                 float a1 = mix(Ls + 0.02, 0.98, nearRand(hs));
                 float a2 = mix(0.3, 0.7, nearRand(hs));
                 float a3 = mix(0.3, 0.7, nearRand(hs));
+                // Most flakes miss the ray. Reject them on the distance to the
+                // flake without its flutter, before the trigonometry: the bound
+                // adds the largest flutter and the largest drawn radius.
+                if (snow) {
+                    vec3 rest = vec3(cell) - Qo + vec3(a1 - 0.5 * Ls, a2, a3);
+                    vec3 c0 = e1 * (rest.x * hv) + e2 * (rest.y * h) + e3 * (rest.z * h);
+                    float reach = max(rhoMax, r) + 1.4143 * min(0.12, 0.095 * h);
+                    vec3 off = c0 - d * dot(c0, d);
+                    near = dot(off, off) < reach * reach;
+                }
+                if (near) {
                 // Flutter (snow): ~5 cm, kept inside the cross margin, at
                 // both ends of the exposure.
                 float ph = nearRand(hs) * 6.2831853;
@@ -330,6 +342,7 @@ void nearPrecipLayer(NearPrecipForm f, uint salt, vec3 o, vec3 d, float tEnd, fl
 #endif
                     acc += T * alpha * particleLight * sparkle;
                     T *= 1.0 - alpha * absorb;
+                }
                 }
             }
             if (tNext.x < tNext.y && tNext.x < tNext.z) {

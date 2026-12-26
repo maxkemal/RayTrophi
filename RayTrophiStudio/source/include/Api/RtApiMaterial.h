@@ -7,12 +7,17 @@
 */
 #include "Api/RtApiResult.h"
 #include "Vec3.h"
+#include "json.hpp"
 
 #include <cstdint>
 #include <string>
 #include <vector>
 
 namespace rtapi {
+
+Result materialMemory(nlohmann::json& out);
+Result purgeUnusedMaterials(bool dryRun, nlohmann::json& out,
+                            const nlohmann::json* expected = nullptr);
 
 // ---------------------------------------------------------------------------
 // Material parameters (undoable). An object may use more than one material;

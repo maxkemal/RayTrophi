@@ -362,7 +362,14 @@ Result modelCommit(const json& request, ModelDraft& draft, json& out) {
         const std::string base = draft.model->name;
         std::string name = base;
         size_t taken = 0;
-        for (int i = 2; findModelMesh(name, taken) || objectExists(name); ++i) name = base + "_" + std::to_string(i);
+        // A deleted object keeps its mesh for undo. Its name is free: the branch for deleted
+        // meshes below takes it back, and undo returns the old one, as model.build does.
+        const auto inUse = [&](const std::string& n) {
+            const auto mesh = findModelMesh(n, taken);
+            return objectExists(n) || (mesh && (taken > 1 || !mesh->geometry || !g_ctx->scene.isEditorPendingDeleteObjectName(n)));
+        };
+        for (int i = 2; inUse(name); ++i) name = base + "_" + std::to_string(i);
+        if (name != base) out["renamed_from"] = base;
         ModelGen::Error error;
         if (!ModelGen::renameModel(draft.source, name, draft.source, error)) return textError(error, out);
         draft.model->name = name;

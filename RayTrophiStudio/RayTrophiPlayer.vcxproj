@@ -1855,10 +1855,12 @@
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RootMotionUnroll.cpp" />
+    <ClCompile Include="source\src\Api\EcosystemWhy.cpp" />
     <ClCompile Include="source\src\Api\PythonUnavailableHost.cpp" />
     <ClCompile Include="source\src\Api\RtAgentLifecycleManager.cpp" />
     <ClCompile Include="source\src\Api\RtApi.cpp" />
     <ClCompile Include="source\src\Api\RtApiAnim.cpp" />
+    <ClCompile Include="source\src\Api\RtApiAnimals.cpp" />
     <ClCompile Include="source\src\Api\RtApiAtmosphere.cpp" />
     <ClCompile Include="source\src\Api\RtApiAuthoringGraph.cpp" />
     <ClCompile Include="source\src\Api\RtApiAuthoringSimulation.cpp" />
@@ -1881,7 +1883,10 @@
     <ClCompile Include="source\src\Api\RtApiDomainCreation.cpp" />
     <ClCompile Include="source\src\Api\RtApiDomainVisual.cpp" />
     <ClCompile Include="source\src\Api\RtApiDomainWalls.cpp" />
+    <ClCompile Include="source\src\Api\RtApiEcosystem.cpp" />
+    <ClCompile Include="source\src\Api\RtApiEcosystemHost.cpp" />
     <ClCompile Include="source\src\Api\RtApiExternalBody.cpp" />
+    <ClCompile Include="source\src\Api\RtApiFauna.cpp" />
     <ClCompile Include="source\src\Api\RtApiFluid.cpp" />
     <ClCompile Include="source\src\Api\RtApiFluidParticles.cpp" />
     <ClCompile Include="source\src\Api\RtApiFluidSurface.cpp" />
@@ -1904,6 +1909,7 @@
     <ClCompile Include="source\src\Api\RtApiGrainReference.cpp" />
     <ClCompile Include="source\src\Api\RtApiHair.cpp" />
     <ClCompile Include="source\src\Api\RtApiHud.cpp" />
+    <ClCompile Include="source\src\Api\RtApiInventory.cpp" />
     <ClCompile Include="source\src\Api\RtApiKinematicCollider.cpp" />
     <ClCompile Include="source\src\Api\RtApiLights.cpp" />
     <ClCompile Include="source\src\Api\RtApiMassTransfer.cpp" />
@@ -2066,9 +2072,13 @@
     <ClCompile Include="source\src\Api\RtApiUpscale.cpp" />
     <ClCompile Include="source\src\Api\RtApiVdbVolume.cpp" />
     <ClCompile Include="source\src\Api\RtApiViewport.cpp" />
+    <ClCompile Include="source\src\Api\RtApiVolumetricLight.cpp" />
     <ClCompile Include="source\src\Api\RtApiWater.cpp" />
     <ClCompile Include="source\src\Api\RtApiWaterRiverEdit.cpp" />
     <ClCompile Include="source\src\Api\RtApiWeatherEffects.cpp" />
+    <ClCompile Include="source\src\Api\RtApiWorldEntities.cpp" />
+    <ClCompile Include="source\src\Api\RtApiWorldNight.cpp" />
+    <ClCompile Include="source\src\Api\RtApiWorldTime.cpp" />
     <ClCompile Include="source\src\Api\RtAudioBindings.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
@@ -2078,6 +2088,7 @@
     <ClCompile Include="source\src\Api\RtFluidLabelBindings.cpp" />
     <ClCompile Include="source\src\Api\RtIpc.cpp" />
     <ClCompile Include="source\src\Api\RtIpcAgentDiscovery.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcAnimals.cpp" />
     <ClCompile Include="source\src\Api\RtIpcAudit.cpp" />
     <ClCompile Include="source\src\Api\RtIpcBodyPose.cpp" />
     <ClCompile Include="source\src\Api\RtIpcBoneAttachment.cpp" />
@@ -2089,9 +2100,12 @@
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcDomainVisual.cpp" />
     <ClCompile Include="source\src\Api\RtIpcDomainWalls.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcEcosystem.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcFauna.cpp" />
     <ClCompile Include="source\src\Api\RtIpcFracture.cpp" />
     <ClCompile Include="source\src\Api\RtIpcGame.cpp" />
     <ClCompile Include="source\src\Api\RtIpcGrainGenerator.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcInventory.cpp" />
     <ClCompile Include="source\src\Api\RtIpcKinematicCollider.cpp" />
     <ClCompile Include="source\src\Api\RtIpcLensWeather.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -2167,8 +2181,12 @@
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcViewportCutout.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcVolumetricLight.cpp" />
     <ClCompile Include="source\src\Api\RtIpcWater.cpp" />
     <ClCompile Include="source\src\Api\RtIpcWorkflowRecipes.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcWorldEntities.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcWorldNight.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcWorldTime.cpp" />
     <ClCompile Include="source\src\Api\RtRayGpuTiming.cpp" />
     <ClCompile Include="source\src\Api\RtUvBindings.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -2195,6 +2213,8 @@
     </ClCompile>
     <ClCompile Include="source\src\Atmosphere\LightningStrike.cpp" />
     <ClCompile Include="source\src\Atmosphere\LightningStrikeResolver.cpp" />
+    <ClCompile Include="source\src\Atmosphere\NightSky.cpp" />
+    <ClCompile Include="source\src\Atmosphere\VolumetricLightSettings.cpp" />
     <ClCompile Include="source\src\Atmosphere\WeatherSurfaceField.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
@@ -2246,7 +2266,14 @@
     <ClCompile Include="source\src\Backend\SceneTextureManager.cpp" />
     <ClCompile Include="source\src\Backend\TransientVfxRaster.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend.cpp" />
+    <ClCompile Include="source\src\Backend\VulkanBackend_FaunaRt.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend_FoliageWind.cpp" />
+    <ClCompile Include="source\src\Backend\VulkanBackend_LiveWorld.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Backend\VulkanBackend_NightSky.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend_Pose.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
@@ -2268,6 +2295,7 @@
     <ClCompile Include="source\src\Backend\VulkanDenoiserHost.cpp" />
     <ClCompile Include="source\src\Backend\VulkanDeviceClouds.cpp" />
     <ClCompile Include="source\src\Backend\VulkanDevicePipelines.cpp" />
+    <ClCompile Include="source\src\Backend\VulkanFaunaOverlay.cpp" />
     <ClCompile Include="source\src\Backend\VulkanFsrLoader.cpp" />
     <ClCompile Include="source\src\Backend\VulkanFsrUpscaler.cpp" />
     <ClCompile Include="source\src\Backend\VulkanGpuBreadcrumbs.cpp" />
@@ -2322,6 +2350,7 @@
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Core\MappedReadOnlyFile.cpp" />
+    <ClCompile Include="source\src\Core\NightSkySync.cpp" />
     <ClCompile Include="source\src\Core\PlayerAtmosphere.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -2366,6 +2395,35 @@
     <ClCompile Include="source\src\Core\VulkanSceneSync.cpp" />
     <ClCompile Include="source\src\Device\SimulationComputeVulkan.cpp" />
     <ClCompile Include="source\src\Device\SimulationPipelineCache.cpp" />
+    <ClCompile Include="source\src\Fauna\AnimalHost.cpp" />
+    <ClCompile Include="source\src\Fauna\Animals\AnimalSpecies.cpp" />
+    <ClCompile Include="source\src\Fauna\Animals\AnimalWorldImpl.cpp" />
+    <ClCompile Include="source\src\Fauna\Animals\PredatorHunt.cpp" />
+    <ClCompile Include="source\src\Fauna\AnimalSceneFeed.cpp" />
+    <ClCompile Include="source\src\Fauna\Birds\BirdWorldImpl.cpp" />
+    <ClCompile Include="source\src\Fauna\BirdSceneFeed.cpp" />
+    <ClCompile Include="source\src\Fauna\FaunaHost.cpp" />
+    <ClCompile Include="source\src\Fauna\FaunaSceneFeed.cpp" />
+    <ClCompile Include="source\src\Fauna\FaunaSoundHost.cpp" />
+    <ClCompile Include="source\src\Fauna\Fish\FishWorldImpl.cpp" />
+    <ClCompile Include="source\src\Fauna\FishSceneFeed.cpp" />
+    <ClCompile Include="source\src\Fauna\Insects\InsectSpecies.cpp" />
+    <ClCompile Include="source\src\Fauna\Insects\InsectWorldImpl.cpp" />
+    <ClCompile Include="source\src\Fauna\LightAttractors.cpp" />
+    <ClCompile Include="source\src\Fauna\Models\CreatureLod.cpp" />
+    <ClCompile Include="source\src\Fauna\Models\CreatureModel.cpp" />
+    <ClCompile Include="source\src\Fauna\Models\CreaturePose.cpp" />
+    <ClCompile Include="source\src\Fauna\Models\CreatureTexture.cpp" />
+    <ClCompile Include="source\src\Fauna\Population\Population.cpp" />
+    <ClCompile Include="source\src\Fauna\Render\CreatureBakeCache.cpp" />
+    <ClCompile Include="source\src\Fauna\Render\CreatureInstances.cpp" />
+    <ClCompile Include="source\src\Fauna\Render\CreatureModelBake.cpp" />
+    <ClCompile Include="source\src\Fauna\Render\CreatureModelGpu.cpp" />
+    <ClCompile Include="source\src\Fauna\Render\CreatureModelReport.cpp" />
+    <ClCompile Include="source\src\Fauna\Render\FaunaShadow.cpp" />
+    <ClCompile Include="source\src\Fauna\Render\InsectRender.cpp" />
+    <ClCompile Include="source\src\Fauna\Sound\FaunaSound.cpp" />
+    <ClCompile Include="source\src\Fauna\Tracks\TrackBuffer.cpp" />
     <ClCompile Include="source\src\Game\DynamicTextureFrames.cpp" />
     <ClCompile Include="source\src\Game\DynamicTextures.cpp" />
     <ClCompile Include="source\src\Game\GameBlackboard.cpp" />
@@ -2404,6 +2462,10 @@
     <ClCompile Include="source\src\Game\HudMenuDefaults.cpp" />
     <ClCompile Include="source\src\Game\InputMap.cpp" />
     <ClCompile Include="source\src\Game\InputRecorder.cpp" />
+    <ClCompile Include="source\src\Game\Inventory.cpp" />
+    <ClCompile Include="source\src\Game\InventoryDrops.cpp" />
+    <ClCompile Include="source\src\Game\InventoryHost.cpp" />
+    <ClCompile Include="source\src\Game\NpcAnimationGate.cpp" />
     <ClCompile Include="source\src\Game\NpcBelief.cpp" />
     <ClCompile Include="source\src\Game\PlaytestSnapshot.cpp" />
     <ClCompile Include="source\src\Game\SurfaceQuery.cpp" />
@@ -2454,6 +2516,19 @@
     <ClCompile Include="source\src\Input\ExternalBodyRig.cpp" />
     <ClCompile Include="source\src\Input\ExternalBodyRigMath.cpp" />
     <ClCompile Include="source\src\Input\PerceptionState.cpp" />
+    <ClCompile Include="source\src\LiveWorld\AnimalBodies.cpp" />
+    <ClCompile Include="source\src\LiveWorld\AnimalBodiesHost.cpp" />
+    <ClCompile Include="source\src\LiveWorld\Calendar.cpp" />
+    <ClCompile Include="source\src\LiveWorld\EngineEnvironment.cpp" />
+    <ClCompile Include="source\src\LiveWorld\LedgerIO.cpp" />
+    <ClCompile Include="source\src\LiveWorld\PlantSeasonsHost.cpp" />
+    <ClCompile Include="source\src\LiveWorld\Regrowth.cpp" />
+    <ClCompile Include="source\src\LiveWorld\SceneSpawnHost.cpp" />
+    <ClCompile Include="source\src\LiveWorld\SceneSpawns.cpp" />
+    <ClCompile Include="source\src\LiveWorld\SpawnBodies.cpp" />
+    <ClCompile Include="source\src\LiveWorld\WorldEventModule.cpp" />
+    <ClCompile Include="source\src\LiveWorld\WorldEvents.cpp" />
+    <ClCompile Include="source\src\LiveWorld\WorldStateHost.cpp" />
     <ClCompile Include="source\src\Math\Matrix4x4.cpp" />
     <ClCompile Include="source\src\Math\Vec2.cpp" />
     <ClCompile Include="source\src\Math\Vec3.cpp" />
@@ -2753,6 +2828,7 @@
     <ClCompile Include="source\src\Physics\TerrainCurveSceneSnapshot.cpp" />
     <ClCompile Include="source\src\Physics\TerrainErosionLem.cpp" />
     <ClCompile Include="source\src\Physics\TerrainFFT.cpp" />
+    <ClCompile Include="source\src\Physics\TerrainFrozenNodes.cpp" />
     <ClCompile Include="source\src\Physics\TerrainManager.cpp" />
     <ClCompile Include="source\src\Physics\TerrainNodePortPresentation.cpp" />
     <ClCompile Include="source\src\Physics\TerrainNodesV2.cpp" />
@@ -3106,6 +3182,7 @@
     <ClCompile Include="source\src\Scene\Dielectric.cpp" />
     <ClCompile Include="source\src\Scene\DirectionalLight.cpp" />
     <ClCompile Include="source\src\Scene\FoliageAssetLibrary.cpp" />
+    <ClCompile Include="source\src\Scene\GeneratedAudio.cpp" />
     <ClCompile Include="source\src\Scene\GpuFoliageScatter.cpp" />
     <ClCompile Include="source\src\Scene\GrainGenerator.cpp" />
     <ClCompile Include="source\src\Scene\HittableList.cpp" />
@@ -3326,6 +3403,10 @@
       <ExceptionHandling>Sync</ExceptionHandling>
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="source\src\Vegetation\BiomeRules.cpp" />
+    <ClCompile Include="source\src\Vegetation\PastureMap.cpp" />
+    <ClCompile Include="source\src\Vegetation\PlantSeasons.cpp" />
+    <ClCompile Include="source\src\Vegetation\ScatterAttractors.cpp" />
     <ClCompile Include="source\src\Viewport\BodyCapsuleShadows.cpp" />
     <ClCompile Include="source\src\Viewport\DirectRtBillboards.cpp" />
     <ClCompile Include="source\src\Viewport\FoliageWindBake.cpp" />
@@ -3346,7 +3427,6 @@
     <ClCompile Include="source\src\Viewport\MeshletBuilder.cpp" />
     <ClCompile Include="source\src\Viewport\MeshletCache.cpp" />
     <ClCompile Include="source\src\Viewport\MeshletMegaBuffer.cpp" />
-    <ClCompile Include="source\src\Viewport\MeshletVisibilityBuffer.cpp" />
     <ClCompile Include="source\src\Viewport\ObjectPick.cpp" />
     <ClCompile Include="source\src\Viewport\PlayerSwapchainPresenter.cpp" />
     <ClCompile Include="source\src\Viewport\RasterFsr.cpp" />
@@ -3355,6 +3435,7 @@
     <ClCompile Include="source\src\Viewport\RasterHiZPyramid.cpp" />
     <ClCompile Include="source\src\Viewport\RasterInstanceUpload.cpp" />
     <ClCompile Include="source\src\Viewport\RasterObjectMotion.cpp" />
+    <ClCompile Include="source\src\Viewport\RasterSpawns.cpp" />
     <ClCompile Include="source\src\Viewport\RasterStageInstrumentation.cpp" />
     <ClCompile Include="source\src\Viewport\RasterStageTimings.cpp" />
     <ClCompile Include="source\src\Viewport\RasterTaa.cpp" />
@@ -3378,6 +3459,8 @@
     <ClCompile Include="source\src\Viewport\ViewportPipelineCache.cpp" />
     <ClCompile Include="source\src\Viewport\ViewportPresentationStats.cpp" />
     <ClCompile Include="source\src\Viewport\ViewportSceneSync.cpp" />
+    <ClCompile Include="source\src\Viewport\VisibilityRaster.cpp" />
+    <ClCompile Include="source\src\Viewport\VolumetricLight.cpp" />
     <ClCompile Include="source\src\Water\WaterCascadeManager.cpp" />
     <ClCompile Include="source\src\Water\WaterDetailTexture.cpp" />
     <ClCompile Include="source\src\Water\WaterDynamicWaves.cpp" />

@@ -6,12 +6,11 @@
 // leaves away from the sun at once during an orbit.
 struct CardLighting {
     vec3 fromCenter;
-    vec3 up;
-    float crown;
+    vec3 right;
 };
 
 CardLighting plantCardLighting(uint id, vec2 uv, vec2 dx, vec2 dy, vec3 px, vec3 py) {
-    CardLighting card = CardLighting(vec3(0.0), vec3(0.0, 1.0, 0.0), 0.0);
+    CardLighting card = CardLighting(vec3(0.0), vec3(1.0, 0.0, 0.0));
     if (!isPlantCard(id)) return card;
     float det = dx.x * dy.y - dx.y * dy.x;
     if (abs(det) < 1e-16) return card;
@@ -20,11 +19,18 @@ CardLighting plantCardLighting(uint id, vec2 uv, vec2 dx, vec2 dy, vec3 px, vec3
     vec2 atlas = vec2(384.0, 192.0);
     vec2 local = (fract(uv * vec2(4.0, 2.0)) - 0.5) * 96.0;
     card.fromCenter = right * (local.x / atlas.x) + down * (local.y / atlas.y);
-    if (dot(down, down) > 1e-10) card.up = -normalize(down);
-    // Use the same height envelope on adjacent views. The unlit atlas
-    // has no canopy occlusion or baked sunlight to separate its layers.
-    card.crown = 1.0 - smoothstep(-28.0, 22.0, local.y);
+    // The capture is horizontal even when the display plane pitches toward the eye.
+    right.y = 0.0;
+    if (dot(right, right) > 1e-10) card.right = normalize(right);
     return card;
+}
+
+vec3 plantCaptureNormal(CardLighting card, vec3 n) {
+    // projectPoint stores (right, DOWN, horizontal forward), not tangent-space +Y.
+    vec3 up = vec3(0.0, 1.0, 0.0);
+    vec3 forward = cross(card.right, up);
+    vec3 world = n.x * card.right - n.y * up + n.z * forward;
+    return dot(world, world) > 1e-4 ? normalize(world) : forward;
 }
 
 // The light and camera see different quads through the same pivot. Sample
@@ -34,13 +40,10 @@ vec3 plantShadowPoint(CardLighting card, vec3 p, vec3 light) {
     return p + light * max(0.0, -dot(card.fromCenter, light));
 }
 
-float plantDiffuse(CardLighting card, vec3 light, float cosine) {
-    // Average over differently oriented leaves, with more sky exposure at
-    // the crown. Keep some azimuthal contrast on the wood.
-    float sky = max(dot(card.up, light), 0.0);
-    // Isotropic foliage averages max(N.L, 0) to 1/4. A weak signed
-    // term models the illuminated side without a kink at grazing angles.
-    float wrap = 0.25 + 0.16 * sky + 0.035 * clamp(cosine, -1.0, 1.0);
-    return wrap * mix(0.68, 1.12, card.crown);
+float plantDiffuse(float cosine) {
+    // One atlas combines bark and two-sided leaves. Share the incident
+    // energy between front and back as in the thin-leaf diffuse path.
+    const float back = 0.25;
+    return max(cosine, 0.0) - back * cosine;
 }
 #endif

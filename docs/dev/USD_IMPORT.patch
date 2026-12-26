@@ -1,0 +1,1250 @@
+diff --git a/docs/dev/USD_IMPORT.md b/docs/dev/USD_IMPORT.md
+new file mode 100644
+--- /dev/null
++++ b/docs/dev/USD_IMPORT.md
+@@ -0,0 +1,59 @@
++# Studio USD import
++
++## Reader choice and cost
++
++OpenUSD 26.08 composes external references and nested PointInstancers in the native
++reader. All four counts match the separate Blender 5.3 pxr traversal on all 40 files.
++See [measurements](USD_MEASUREMENTS.md). TinyUSDZ (Apache 2.0) was considered for
++its smaller footprint. Its composition parity on these packs was not established.
++No size or speed numbers are assumed for it.
++
++The x64 Release probe (reader plus test harness) took 10.65 seconds to compile and
++link and was 110,592 bytes. Actual Studio executable delta and build time are pending.
++18 OpenUSD DLLs total 19,126,784 bytes plus 6,735,663 bytes of plugin resources.
++The SDK uses the Python 3.11, zlib and TBB runtimes already shipped with Studio.
++The reader never invokes Python, Blender or a converter. The Player links no USD code.
++Ship the SDK license and third-party notices, including the Tomorrow Open Source
++Technology License 1.0 (modified trademark clause). See
++[OpenUSD](https://github.com/PixarAnimationStudios/OpenUSD/blob/release/LICENSE.txt)
++and [TinyUSDZ](https://github.com/lighttransport/tinyusdz).
++
++## Setup
++
++Run scripts/dev/Install-OpenUsdSdk.ps1 once before building Studio x64 Release.
++The installer checks the pinned conda-forge archive and requires bsdtar with zstd.
++For an offline install pass -Archive with the downloaded .conda file.
++RayUsdRoot may override the installed Library directory. Studio's targets verify
++the SDK and deploy the DLLs, license and usd/ resources next to Studio. Keep these
++together. Use matching debug runtimes for a debug port. Rebuild both Studio and
++Player after the InstanceTransform layout change. The SDK is for Studio only.
++
++## Workflow
++
++File > Import Model accepts .usd, .usda, .usdc and .usdz. Use trusted local stages
++since composition can load referenced files. The same entry is exposed by
++IPC scene.import_model (FilesRead + SceneWrite) and Python rt.scene.import_model(path).
++A successful request queues one background read. On a later frame use
++scene.usd_status (Read) or rt.scene.usd_status(). Do not block the main thread by
++polling from a Python loop. States are idle, reading, done and error. On success
++inspect prototypes, instances, triangles and expanded. On failure inspect error.
++Remote workspaces with enforced path roots reject USD imports because checking the
++root layer alone cannot authorize every composed asset. Recipe studio_usd_import.
++
++The main thread registers one hidden local TriangleMesh per mesh path and a group
++of placements referencing that mesh. Save an RTP copy to carry these into Player.
++Groups with affine corrections store extended inline rows (the original ten fields
++and an optional row-major 3x3 matrix). Other groups retain the original binary codec.
++Old readers discard the correction. Compare before and after save, including tilted
++non-uniform branches, CPU picking and Vulkan visibility with no extra origin copy.
++
++The preflight limits are 10 million unique triangles, 10 billion conceptual triangles,
++1 million placements and 4,096 meshes. Prototype geometry is never multiplied by
++placement count. The default pose uses the stage unit and Y/Z up axis, polygon fans
++(convex faces), indexed st, authored normals or flat fallback, face subsets and
++constant UsdPreviewSurface diffuse, opacity, metallic and roughness. Texture networks,
++animation and skeleton wind are outside this first pass. For concave polygons
++triangulate before export. The standalone scripts/test/usd_native_probe.cpp checks
++decoded lengths, total counts and scripts/test/axis.usda. Pass a second argument
++of 100 on a large tree to exercise the preflight failure. Studio UI, project roundtrip
++and render tests require the user build.
+diff --git a/docs/dev/USD_MEASUREMENTS.md b/docs/dev/USD_MEASUREMENTS.md
+new file mode 100644
+--- /dev/null
++++ b/docs/dev/USD_MEASUREMENTS.md
+@@ -0,0 +1,46 @@
++# Native OpenUSD 26.08 vs Blender 5.3 pxr
++
++Cold process per file. Time includes stage composition, budget check, geometry decoding and transforms, excluding Studio. Memory is peak process working set. Mesh paths and placements include the trunk. Last column checks all four counts against Blender.
++
++|Variant|ms|peak MiB|Meshes|Placements|Triangles|If expanded|Match|
++|---|---:|---:|---:|---:|---:|---:|---|
++|Shrub_Beach_Rose_01_A|715|195.1|7|307|1094887|36912989|yes|
++|Shrub_Beach_Rose_01_B|740|173.0|7|181|958777|21864592|yes|
++|Shrub_Beach_Rose_01_C|992|266.5|10|166|1603640|26012086|yes|
++|Shrub_Beach_Rose_01_D|548|155.2|7|129|854404|15100570|yes|
++|Shrub_Greasewood_01_A|191|100.6|12|3942|225075|25191506|yes|
++|Shrub_Greasewood_01_B|139|72.3|12|1535|178771|9709791|yes|
++|Shrub_Greasewood_01_C|115|51.8|12|902|135007|5620714|yes|
++|Shrub_Greasewood_01_D|74|44.5|8|236|84860|1709525|yes|
++|Tree_Aleppo_Pine_01_A|251|93.8|12|73224|243678|355141118|yes|
++|Tree_Aleppo_Pine_01_B|134|54.9|11|50033|90576|242627850|yes|
++|Tree_Aleppo_Pine_01_C|100|46.8|12|36129|61068|174945908|yes|
++|Tree_Aleppo_Pine_01_D|104|48.0|12|27477|71056|133127720|yes|
++|Tree_Baltic_Pine_01_A|3032|565.7|11|551|4125883|238507388|yes|
++|Tree_Baltic_Pine_01_B|2439|516.1|6|374|3537696|173054826|yes|
++|Tree_Baltic_Pine_01_C|977|269.2|4|508|1405188|220890657|yes|
++|Tree_Baltic_Pine_01_D|2510|512.6|6|584|3492770|259540428|yes|
++|Tree_Black_Alder_01_A|637|173.3|4|2964|905771|756301411|yes|
++|Tree_Black_Alder_01_B|600|159.7|4|671|848704|169910057|yes|
++|Tree_Black_Alder_01_C|557|154.6|4|325|802759|81970134|yes|
++|Tree_Black_Alder_01_D|671|171.8|4|1821|903503|464259991|yes|
++|Tree_English_Oak_Forest_01_A|860|260.4|9|346|1188823|14220792|yes|
++|Tree_English_Oak_Forest_01_B|633|215.2|11|682|860505|21604470|yes|
++|Tree_English_Oak_Forest_01_C|780|252.0|10|506|1140127|16607056|yes|
++|Tree_English_Oak_Forest_01_D|912|259.8|12|189|1143983|3680767|yes|
++|Tree_Giant_Bamboo_01_A|64|39.4|6|199|58741|1221141|yes|
++|Tree_Giant_Bamboo_01_B|98|40.1|6|215|59821|1316329|yes|
++|Tree_Giant_Bamboo_01_C|114|42.3|6|142|75835|1431595|yes|
++|Tree_Giant_Bamboo_01_D|116|43.0|6|185|77363|1827392|yes|
++|Tree_Goat_Willow_01_A|1414|247.8|34|2374|1427029|22633212|yes|
++|Tree_Goat_Willow_01_B|1068|172.1|34|1330|948373|12459313|yes|
++|Tree_Goat_Willow_01_C|802|174.3|18|935|699919|6589701|yes|
++|Tree_Goat_Willow_01_D|734|171.2|18|568|705673|3974077|yes|
++|Tree_Norway_Maple_01_A|225|66.6|8|157|232894|5899916|yes|
++|Tree_Norway_Maple_01_B|243|66.4|9|199|228751|6573661|yes|
++|Tree_Norway_Maple_01_C|63|40.2|5|469|39117|269826|yes|
++|Tree_Norway_Maple_01_D|42|29.3|4|63|6939|55345|yes|
++|Tree_Yoshino_Cherry_01_A|1862|286.6|8|1182|2012005|233846683|yes|
++|Tree_Yoshino_Cherry_01_B|1983|279.5|8|788|1962083|108173503|yes|
++|Tree_Yoshino_Cherry_01_C|257|68.3|4|619|229442|39762672|yes|
++|Tree_Yoshino_Cherry_01_D|243|67.8|4|147|222930|8084647|yes|
+diff --git a/RayTrophiStudio/OpenUsdStudio.targets b/RayTrophiStudio/OpenUsdStudio.targets
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/OpenUsdStudio.targets
+@@ -0,0 +1,37 @@
++<?xml version="1.0" encoding="utf-8"?>
++<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
++  <!-- Only RayTrophiStudio imports this file. Keep USD out of the engine PCH and Player. -->
++  <PropertyGroup>
++    <RayUsdRoot Condition="'$(RayUsdRoot)'==''">$(LOCALAPPDATA)\RayTrophi\SDK\openusd-26.08\Library</RayUsdRoot>
++  </PropertyGroup>
++  <ItemGroup>
++    <ClCompile Include="source\src\Import\StudioUsd.cpp" />
++    <ClCompile Include="source\src\Import\OpenUsdReader.cpp">
++      <PrecompiledHeader>NotUsing</PrecompiledHeader>
++      <ForcedIncludeFiles></ForcedIncludeFiles>
++      <AdditionalIncludeDirectories>$(RayUsdRoot)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
++      <PreprocessorDefinitions>NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
++      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
++    </ClCompile>
++    <ClInclude Include="source\src\Import\OpenUsdReader.h" />
++    <ClInclude Include="source\include\Import\StudioUsd.h" />
++    <UsdLibrary Include="$(RayUsdRoot)\bin\usd_ar.dll;$(RayUsdRoot)\bin\usd_arch.dll;$(RayUsdRoot)\bin\usd_gf.dll;$(RayUsdRoot)\bin\usd_js.dll;$(RayUsdRoot)\bin\usd_kind.dll;$(RayUsdRoot)\bin\usd_pcp.dll;$(RayUsdRoot)\bin\usd_plug.dll;$(RayUsdRoot)\bin\usd_python.dll;$(RayUsdRoot)\bin\usd_sdf.dll;$(RayUsdRoot)\bin\usd_sdr.dll;$(RayUsdRoot)\bin\usd_tf.dll;$(RayUsdRoot)\bin\usd_trace.dll;$(RayUsdRoot)\bin\usd_ts.dll;$(RayUsdRoot)\bin\usd_usd.dll;$(RayUsdRoot)\bin\usd_usdGeom.dll;$(RayUsdRoot)\bin\usd_usdShade.dll;$(RayUsdRoot)\bin\usd_vt.dll;$(RayUsdRoot)\bin\usd_work.dll" />
++    <UsdResource Include="$(RayUsdRoot)\bin\usd\**\*" />
++  </ItemGroup>
++  <ItemDefinitionGroup>
++    <Link>
++      <AdditionalLibraryDirectories>$(RayUsdRoot)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
++      <AdditionalDependencies>usd_usdGeom.lib;usd_usdShade.lib;usd_usd.lib;usd_sdf.lib;usd_tf.lib;usd_vt.lib;usd_gf.lib;usd_ar.lib;usd_pcp.lib;usd_work.lib;usd_arch.lib;usd_boost.lib;usd_python.lib;usd_trace.lib;usd_plug.lib;usd_kind.lib;usd_js.lib;usd_ts.lib;usd_pegtl.lib;%(AdditionalDependencies)</AdditionalDependencies>
++    </Link>
++  </ItemDefinitionGroup>
++  <Target Name="CheckStudioUsd" BeforeTargets="PrepareForBuild">
++    <Error Condition="!Exists('$(RayUsdRoot)\include\pxr\usd\usd\stage.h') Or !Exists('$(RayUsdRoot)\bin\usd\plugInfo.json')"
++           Text="OpenUSD SDK missing. Run scripts\dev\Install-OpenUsdSdk.ps1 or set RayUsdRoot to the SDK Library directory." />
++    <Error Condition="!Exists('%(UsdLibrary.Identity)')" Text="Missing OpenUSD runtime %(UsdLibrary.Identity)" />
++  </Target>
++  <Target Name="DeployStudioUsd" AfterTargets="Build">
++    <Copy SourceFiles="$(RayUsdRoot)\..\info\licenses\LICENSE.txt" DestinationFolder="$(OutDir)usd" SkipUnchangedFiles="true" />
++    <Copy SourceFiles="@(UsdLibrary)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
++    <Copy SourceFiles="@(UsdResource)" DestinationFiles="@(UsdResource->'$(OutDir)usd\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
++  </Target>
++</Project>
+diff --git a/RayTrophiStudio/RayTrophiStudio.vcxproj b/RayTrophiStudio/RayTrophiStudio.vcxproj
+--- a/RayTrophiStudio/RayTrophiStudio.vcxproj
++++ b/RayTrophiStudio/RayTrophiStudio.vcxproj
+@@ -4192,6 +4192,7 @@
+     <CudaCompile Include="source\src\Device\gas_fft_solver.cu" />
+     <CudaCompile Include="source\src\Stylize\StylizeKernel.cu" />
+   </ItemGroup>
++  <Import Project="OpenUsdStudio.targets" />
+   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+   <ImportGroup Label="ExtensionTargets">
+     <Import Project="$(VCTargetsPath)\BuildCustomizations\CUDA 12.6.targets" />
+diff --git a/RayTrophiStudio/source/include/Import/StudioUsd.h b/RayTrophiStudio/source/include/Import/StudioUsd.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/include/Import/StudioUsd.h
+@@ -0,0 +1,13 @@
++#pragma once
++#include <string>
++struct UIContext;
++struct SceneData;
++class SceneUI;
++
++namespace StudioUsd {
++bool accepts(const std::string& path);
++bool begin(SceneUI& ui, const std::string& path, std::string& error);
++void poll(SceneUI& ui, UIContext& ctx);
++void append(SceneData& scene, const std::string& path, const std::string& prefix);
++std::string status();
++}
+diff --git a/RayTrophiStudio/source/include/InstanceGroup.h b/RayTrophiStudio/source/include/InstanceGroup.h
+--- a/RayTrophiStudio/source/include/InstanceGroup.h
++++ b/RayTrophiStudio/source/include/InstanceGroup.h
+@@ -53,6 +53,9 @@
+     
+     // Multi-Source Support
+     int source_index = 0;
++    // Optional object-space linear correction for authored affine transforms.
++    // Identity for procedural scatter. Position and interactive TRS remain editable.
++    std::shared_ptr<const Matrix4x4> local_correction;
+ };
+ 
+ // ═══════════════════════════════════════════════════════════════════════════════
+diff --git a/RayTrophiStudio/source/src/Api/RtApi.cpp b/RayTrophiStudio/source/src/Api/RtApi.cpp
+--- a/RayTrophiStudio/source/src/Api/RtApi.cpp
++++ b/RayTrophiStudio/source/src/Api/RtApi.cpp
+@@ -1,3 +1,6 @@
++#ifndef RT_PLAYER
++#include "Import/StudioUsd.h"
++#endif
+ #include "PostProcess/PostService.h"
+ #include "Core/RuntimeProjectHost.h"
+ /*
+@@ -1093,6 +1096,12 @@
+ Result importModel(const std::string& filepath) {
+     if (!g_ctx) return notBound();
+     if (renderJobActive()) return Result::fail("scene is locked by the final render job");
++#ifndef RT_PLAYER
++    if (StudioUsd::accepts(filepath)) {
++        std::string error;
++        return StudioUsd::begin(ui, filepath, error) ? Result::success() : Result::fail(error);
++    }
++#endif
+     const bool ok = ProjectManager::getInstance().importModel(
+         filepath, g_ctx->scene, g_ctx->renderer, g_ctx->backend_ptr);
+     if (!ok) return Result::fail("import failed: " + filepath);
+diff --git a/RayTrophiStudio/source/src/Api/RtIpc.cpp b/RayTrophiStudio/source/src/Api/RtIpc.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpc.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpc.cpp
+@@ -1,3 +1,6 @@
++#ifndef RT_PLAYER
++#include "Import/StudioUsd.h"
++#endif
+ #include "RtPlayerIpcPolicy.h"
+ #include "TerrainLodApi.h"
+ #include "Core/RuntimeProjectHost.h"
+@@ -2231,6 +2234,11 @@
+             return name.empty() ? rtapi::clearSolo() : rtapi::setSoloObject(name);
+         });
+     }
++#ifndef RT_PLAYER
++    if (method == "scene.usd_status") {
++        return enqueueQuery([](UIContext&) { return json::parse(StudioUsd::status()); });
++    }
++#endif
+     if (method == "scene.import_model") {
+         std::string path = requireString(params, "path");
+         return enqueueResult([path](UIContext&) {
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+@@ -12779,7 +12779,7 @@
+ };
+ static const MethodDescriptor desc_scene_import_model = {
+     "scene.import_model", "scene",
+-    "Import a model file (glTF/FBX/OBJ) into the scene",
++    "Import glTF, FBX, OBJ or USD. Studio queues USD asynchronously. Poll scene.usd_status.",
+     nullptr,
+     "write", "FilesRead|SceneWrite", false, "any",
+     "scene|import|model|load|asset|mesh",
+@@ -13062,6 +13062,19 @@
+     true
+ };
+ static const MethodRegistration reg_scene_solo(desc_scene_solo);
++
++static const MethodDescriptor desc_scene_usd_status = {
++    "scene.usd_status", "scene",
++    "Read the most recent Studio USD import state, counts or error",
++    nullptr,
++    "read", "Read", false, "any",
++    "scene|usd|status|import",
++    "scene.import_model",
++    nullptr, nullptr, nullptr, nullptr,
++    nullptr, 0,
++    true
++};
++static const MethodRegistration reg_scene_usd_status(desc_scene_usd_status);
+ 
+ static const MethodParam params_script_run_file[] = {
+     {"path", "string", true, "", nullptr, nullptr, "string", false},
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcSecurity.cpp b/RayTrophiStudio/source/src/Api/RtIpcSecurity.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcSecurity.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcSecurity.cpp
+@@ -479,6 +479,7 @@
+     // this line the "scene." namespace below would classify it as SceneWrite and
+     // a read-capability agent could not use the one method that tells it where a
+     // surface actually is.
++    if (method == "scene.usd_status") return Read;
+     if (method == "scene.raycast") return Read;
+     if (method == "blueprint.patch" || method == "blueprint.export" ||
+         method == "blueprint.from_yaml" ||
+@@ -839,6 +840,17 @@
+     const auto root = std::filesystem::weakly_canonical(std::filesystem::path(root_text), ec);
+     if (ec) { error = "configured IPC path root is invalid"; return false; }
+     std::filesystem::path requested(path);
++    if (method == "scene.import_model") {
++        auto extension = requested.extension().string();
++        for (char& c : extension) {
++            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++        }
++        if (extension == ".usd" || extension == ".usda" ||
++            extension == ".usdc" || extension == ".usdz") {
++            error = "USD references require an unrestricted local Studio session";
++            return false;
++        }
++    }
+     if (method == "project.save_player" && !requested.is_absolute()) {
+         error = "remote Player export requires an absolute path under the export root";
+         return false;
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp b/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp
+@@ -18,6 +18,21 @@
+ 
+ WorkflowRecipeRegistry::WorkflowRecipeRegistry() {
+     m_recipes = {
++        {
++            "studio_usd_import",
++            "Import a USD stage",
++            "Read USD meshes and preserve nested point instancers in Studio.",
++            {"usd", "usdc", "usda", "usdz", "prototype"},
++            {
++                {"scene.import_model", "submit an absolute USD path", "Studio idle",
++                 "request accepted", "describe scene.import_model"},
++                {"scene.usd_status", "poll on later frames", "import queued",
++                 "done with counts or error", "inspect composition errors and budgets"},
++                {"scatter.list_groups", "check prototype groups", "state done",
++                 "one group per mesh", "check the original stage"}
++            },
++            {"scene.import_model", "scene.usd_status", "scatter.list_groups"}
++        },
+         {
+             "combustion_setup",
+             "Combustible Surface Setup",
+diff --git a/RayTrophiStudio/source/src/Api/RtPython.cpp b/RayTrophiStudio/source/src/Api/RtPython.cpp
+--- a/RayTrophiStudio/source/src/Api/RtPython.cpp
++++ b/RayTrophiStudio/source/src/Api/RtPython.cpp
+@@ -1,3 +1,6 @@
++#ifndef RT_PLAYER
++#include "Import/StudioUsd.h"
++#endif
+ #include "Fluid/MixedGpuStageDiagnostics.h"
+ #include "TerrainLodApi.h"
+ #include "Api/RtApiVdbVolume.h"
+@@ -525,6 +528,11 @@
+     scene.def("clear_solo", []() {
+         requireResult(rtapi::clearSolo());
+     });
++#ifndef RT_PLAYER
++    scene.def("usd_status", []() {
++        return py::module_::import("json").attr("loads")(StudioUsd::status());
++    });
++#endif
+     scene.def("import_model", [](const std::string& path) { requireResult(rtapi::importModel(path)); });
+     scene.def("import_vdb", [](const std::string& path, int orientation) {
+         rtapi::VdbImportInfo info;
+diff --git a/RayTrophiStudio/source/src/Backend/VulkanBackend.cpp b/RayTrophiStudio/source/src/Backend/VulkanBackend.cpp
+--- a/RayTrophiStudio/source/src/Backend/VulkanBackend.cpp
++++ b/RayTrophiStudio/source/src/Backend/VulkanBackend.cpp
+@@ -12184,7 +12184,8 @@
+                     if (registryIt != m_meshRegistry.end()) {
+                         entry.blas = registryIt->second;
+                     } else if (!source.asset_relative_path.empty() ||
+-                               source.asset_id.rfind("plant:", 0) == 0) {
++                               source.asset_id.rfind("plant:", 0) == 0 ||
++                               source.asset_id.rfind("usd:", 0) == 0) {
+                         entry.blas = uploadTriangleMeshIndexed(mesh.get(), meshKey, true);
+                         if (entry.blas == UINT32_MAX) {
+                             SCENE_LOG_ERROR("[ScatterLibrary] BLAS failed: " + source.asset_relative_path);
+diff --git a/RayTrophiStudio/source/src/Core/Main.cpp b/RayTrophiStudio/source/src/Core/Main.cpp
+--- a/RayTrophiStudio/source/src/Core/Main.cpp
++++ b/RayTrophiStudio/source/src/Core/Main.cpp
+@@ -1,3 +1,6 @@
++#ifndef RT_PLAYER
++#include "Import/StudioUsd.h"
++#endif
+ #include "Core/StudioLaunchOptions.h"
+ #include "Core/AppWindow.h"
+ #include "Core/AppFrame.h"
+@@ -3961,6 +3964,7 @@
+         // EARLY SCENE LOADING GUARD
+         // Prevent any scene/backend mutation while loader thread is active.
+         // =========================================================================
++        StudioUsd::poll(ui, ui_ctx);
+         if (ui.scene_loading.load()) {
+             frame_cycle.beginUiFrame();
+ 
+diff --git a/RayTrophiStudio/source/src/Core/ProjectManager.cpp b/RayTrophiStudio/source/src/Core/ProjectManager.cpp
+--- a/RayTrophiStudio/source/src/Core/ProjectManager.cpp
++++ b/RayTrophiStudio/source/src/Core/ProjectManager.cpp
+@@ -1,3 +1,6 @@
++#ifndef RT_PLAYER
++#include "Import/StudioUsd.h"
++#endif
+ #include "ProjectManager.h"
+ #include "Core/AnimationBinaryCodec.h"
+ #include "Core/FastEmbeddedTextureCache.h"
+@@ -4077,9 +4080,14 @@
+   // AssimpLoader usually just takes time, ideally we'd pass progress callback
+   // into it too
+   try {
+-    renderer.create_scene(
+-        scene, backend, filepath, progress_callback, true,
+-        import_prefix); // append = true, import_prefix = unique id
++#ifndef RT_PLAYER
++    if (StudioUsd::accepts(filepath)) {
++        StudioUsd::append(scene, filepath, import_prefix);
++    } else
++#endif
++    {
++        renderer.create_scene(scene, backend, filepath, progress_callback, true, import_prefix);
++    }
+   } catch (const std::exception &e) {
+     SCENE_LOG_ERROR("Failed to load model '" + filepath +
+                     "': " + std::string(e.what()));
+@@ -4127,7 +4135,7 @@
+         inst.transform = th->base;
+       }
+       inst.material_id = mat_id;
+-      inst.visible = true;
++      inst.visible = scene.world.objects[i]->visible;
+       model.objects.push_back(inst);
+     }
+   }
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdReader.cpp b/RayTrophiStudio/source/src/Import/OpenUsdReader.cpp
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/OpenUsdReader.cpp
+@@ -0,0 +1,272 @@
++// Studio-only translation unit. No application headers, PCH or Python interpreter.
++#include "OpenUsdReader.h"
++#include <pxr/usd/usd/primRange.h>
++#include <pxr/usd/usd/stage.h>
++#include <pxr/usd/usdGeom/mesh.h>
++#include <pxr/usd/usdGeom/metrics.h>
++#include <pxr/usd/usdGeom/pointInstancer.h>
++#include <pxr/usd/usdGeom/primvarsAPI.h>
++#include <pxr/usd/usdGeom/subset.h>
++#include <pxr/usd/usdShade/materialBindingAPI.h>
++#include <pxr/usd/usdShade/shader.h>
++#include <algorithm>
++#include <cmath>
++#include <limits>
++#include <map>
++#include <set>
++#include <stdexcept>
++
++namespace StudioUsd {
++namespace {
++using namespace pxr;
++
++void check(bool valid, const std::string& message) {
++    if (!valid) {
++        throw std::runtime_error(message);
++    }
++}
++
++Surface surface(const UsdPrim& p) {
++    Surface s;
++    auto material = UsdShadeMaterialBindingAPI(p).ComputeBoundMaterial();
++    s.name = (material ? material.GetPrim() : p).GetName().GetString();
++    if (!material) {
++        return s;
++    }
++    auto shader = material.ComputeSurfaceSource();
++    TfToken type;
++    if (!shader || !shader.GetIdAttr().Get(&type) || type != TfToken("UsdPreviewSurface")) {
++        return s;
++    }
++    auto input = [&](const char* name, auto& value) {
++        auto slot = shader.GetInput(TfToken(name));
++        return slot && slot.Get(&value);
++    };
++    GfVec3f color;
++    if (input("diffuseColor", color)) {
++        s.color = {color[0], color[1], color[2]};
++    }
++    input("roughness", s.roughness);
++    input("metallic", s.metallic);
++    input("opacity", s.opacity);
++    return s;
++}
++
++size_t channel(const TfToken& mode, size_t face, size_t corner, size_t vertex) {
++    if (mode == UsdGeomTokens->constant) {
++        return 0;
++    }
++    if (mode == UsdGeomTokens->uniform) {
++        return face;
++    }
++    return mode == UsdGeomTokens->faceVarying ? corner : vertex;
++}
++
++void decode(const UsdPrim& p, Prototype& out) {
++    const UsdGeomMesh mesh(p);
++    VtVec3fArray points, normals;
++    VtVec2fArray uv;
++    VtIntArray counts, indices;
++    check(mesh.GetPointsAttr().Get(&points) && mesh.GetFaceVertexIndicesAttr().Get(&indices)
++          && mesh.GetFaceVertexCountsAttr().Get(&counts), "Incomplete USD mesh");
++    auto st = UsdGeomPrimvarsAPI(p).GetPrimvar(TfToken("st"));
++    if (st && st.HasValue()) {
++        check(st.ComputeFlattened(&uv), "Invalid st primvar");
++    }
++    auto stMode = st ? st.GetInterpolation() : TfToken();
++    auto normalMode = mesh.GetNormalsInterpolation();
++    mesh.GetNormalsAttr().Get(&normals);
++    TfToken orientation;
++    mesh.GetOrientationAttr().Get(&orientation);
++    out.path = p.GetPath().GetString();
++    out.materials.push_back(surface(p));
++    std::vector<uint16_t> slots(counts.size());
++    for (const auto& sub : UsdGeomSubset::GetAllGeomSubsets(mesh)) {
++        TfToken kind;
++        sub.GetElementTypeAttr().Get(&kind);
++        if (kind != UsdGeomTokens->face) {
++            continue;
++        }
++        VtIntArray ids;
++        check(sub.GetIndicesAttr().Get(&ids) && out.materials.size() < 65535,
++              "Invalid USD material subset");
++        for (int i : ids) {
++            slots.at(i) = static_cast<uint16_t>(out.materials.size());
++        }
++        out.materials.push_back(surface(sub.GetPrim()));
++    }
++    size_t at = 0;
++    for (size_t face = 0; face < counts.size(); ++face) {
++        const size_t end = at + counts[face];
++        check(end <= indices.size(), "USD corner range outside mesh");
++        for (size_t i = at + 1; i + 1 < end; ++i) {
++            size_t tri[] = {at, i, i + 1};
++            if (orientation == UsdGeomTokens->leftHanded) {
++                std::swap(tri[1], tri[2]);
++            }
++            GfVec3f xyz[3];
++            for (int k = 0; k < 3; ++k) {
++                const size_t v = indices[tri[k]];
++                check(v < points.size(), "Invalid USD point index");
++                xyz[k] = points[v];
++            }
++            auto flat = GfCross(xyz[1] - xyz[0], xyz[2] - xyz[0]).GetNormalized();
++            for (int k = 0; k < 3; ++k) {
++                const auto v = indices[tri[k]];
++                const size_t ni = channel(normalMode, face, tri[k], v);
++                const size_t ti = channel(stMode, face, tri[k], v);
++                check((normals.empty() || ni < normals.size()) && (uv.empty() || ti < uv.size()),
++                      "Invalid USD interpolation domain");
++                const auto n = normals.empty() ? flat : normals[ni];
++                const auto t = uv.empty() ? GfVec2f(0) : uv[ti];
++                const auto a = xyz[k];
++                check(std::isfinite(a[0]+a[1]+a[2]+n[0]+n[1]+n[2]+t[0]+t[1]),
++                      "Non-finite USD geometry");
++                out.positions.push_back({a[0], a[1], a[2]});
++                out.normals.push_back({n[0], n[1], n[2]});
++                out.st.push_back({t[0], 1.f - t[1]});
++            }
++            out.faces.push_back(slots[face]);
++        }
++        at = end;
++    }
++    check(at == indices.size(), "USD topology size mismatch");
++}
++
++struct Node {
++    bool active = false, ready = false, reset = false;
++    uint64_t placements = 0, expanded = 0;
++    int mesh = -1;
++    GfMatrix4d local{1};
++    std::map<SdfPath, std::vector<GfMatrix4d>> children;
++};
++
++struct Reader {
++    UsdStageRefPtr stage;
++    Model model;
++    std::map<SdfPath, Node> nodes;
++    std::set<SdfPath> targets;
++    GfMatrix4d basis{1};
++
++    static void accumulate(uint64_t& total, uint64_t n, size_t factor) {
++        check(!factor || n <= (UINT64_MAX - total) / factor, "USD count exceeds uint64");
++        total += n * factor;
++    }
++
++    Node& count(const SdfPath& path, unsigned depth) {
++        auto& node = nodes[path];
++        if (node.ready) {
++            return node;
++        }
++        const auto p = stage->GetPrimAtPath(path);
++        check(p && !node.active && depth < 256, "Invalid or cyclic USD reference");
++        node.active = true;
++        if (auto xf = UsdGeomXformable(p)) {
++            check(xf.GetLocalTransformation(&node.local, &node.reset), "Invalid USD Xform");
++        }
++        if (auto mesh = UsdGeomMesh(p)) {
++            VtIntArray counts;
++            check(mesh.GetFaceVertexCountsAttr().Get(&counts), "Missing USD topology");
++            for (int n : counts) {
++                check(n >= 3, "Invalid USD polygon size");
++                node.expanded += n - 2;
++            }
++            if (node.expanded) {
++                node.placements = 1;
++                node.mesh = static_cast<int>(model.meshes.size());
++                model.meshes.emplace_back();
++                model.triangles += node.expanded;
++            }
++        }
++        if (auto pi = UsdGeomPointInstancer(p)) {
++            SdfPathVector paths;
++            VtIntArray ids;
++            VtMatrix4dArray matrices;
++            const auto time = UsdTimeCode::Default();
++            check(pi.GetPrototypesRel().GetTargets(&paths) && pi.GetProtoIndicesAttr().Get(&ids),
++                  "Incomplete USD instancer");
++            const auto mask = pi.ComputeMaskAtTime(time);
++            check(ids.size() <= 1000000 && (mask.empty() || mask.size() == ids.size()),
++                  "Invalid or over-budget USD point count: " + std::to_string(ids.size()));
++            check(pi.ComputeInstanceTransformsAtTime(&matrices, time, time,
++                  UsdGeomPointInstancer::ExcludeProtoXform, UsdGeomPointInstancer::IgnoreMask)
++                  && matrices.size() == ids.size(), "Invalid USD instance transforms");
++            for (size_t i = 0; i < ids.size(); ++i) {
++                if (mask.empty() || mask[i]) {
++                    node.children[paths.at(ids[i])].push_back(matrices[i]);
++                }
++            }
++        } else {
++            for (const auto& child : p.GetFilteredChildren(UsdTraverseInstanceProxies())) {
++                if (!targets.count(child.GetPath())) {
++                    node.children[child.GetPath()].emplace_back(1);
++                }
++            }
++        }
++        for (const auto& [key, transforms] : node.children) {
++            const auto& child = count(key, depth + 1);
++            accumulate(node.expanded, child.expanded, transforms.size());
++            accumulate(node.placements, child.placements, transforms.size());
++        }
++        node.active = false;
++        node.ready = true;
++        return node;
++    }
++
++    void place(const Node& node, const GfMatrix4d& parent) {
++        const auto world = node.local * (node.reset ? basis : parent);
++        if (node.mesh >= 0) {
++            auto& m = model.meshes[node.mesh].placements.emplace_back();
++            for (int j = 0; j < 16; ++j) {
++                m[j] = static_cast<float>(world[j % 4][j / 4]);
++                check(std::isfinite(m[j]), "Non-finite USD placement");
++            }
++        }
++        for (const auto& [key, transforms] : node.children) {
++            const auto& child = nodes.at(key);
++            if (child.placements) {
++                for (const auto& matrix : transforms) {
++                    place(child, matrix * world);
++                }
++            }
++        }
++    }
++};
++} // namespace
++
++Model read(const std::string& file, uint64_t limit) {
++    Reader r;
++    r.stage = UsdStage::Open(file);
++    check(r.stage && r.stage->GetCompositionErrors().empty(), "USD composition failed: " + file);
++    for (auto p : UsdPrimRange::Stage(r.stage, UsdTraverseInstanceProxies())) {
++        if (auto pi = UsdGeomPointInstancer(p)) {
++            SdfPathVector paths;
++            pi.GetPrototypesRel().GetTargets(&paths);
++            r.targets.insert(paths.begin(), paths.end());
++        }
++    }
++    const auto& root = r.count(SdfPath::AbsoluteRootPath(), 0);
++    auto& out = r.model;
++    out.instances = root.placements;
++    out.expanded = root.expanded;
++    check(out.instances && out.instances <= 1000000 && out.triangles <= 10000000 &&
++          out.expanded <= limit && out.meshes.size() <= 4096,
++          "USD budget: expanded triangles " + std::to_string(out.expanded) +
++          " (limit " + std::to_string(limit) + "), unique " + std::to_string(out.triangles) +
++          " (limit 10000000), instances " + std::to_string(out.instances) + " (limit 1000000)");
++    const double meters = UsdGeomGetStageMetersPerUnit(r.stage);
++    r.basis.SetScale(meters);
++    if (UsdGeomGetStageUpAxis(r.stage) == UsdGeomTokens->z) {
++        r.basis[1][1] = r.basis[2][2] = 0;
++        r.basis[1][2] = -meters;
++        r.basis[2][1] = meters;
++    }
++    for (const auto& [path, node] : r.nodes) {
++        if (node.mesh >= 0) {
++            decode(r.stage->GetPrimAtPath(path), out.meshes[node.mesh]);
++        }
++    }
++    r.place(root, r.basis);
++    return std::move(out);
++}
++} // namespace StudioUsd
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdReader.h b/RayTrophiStudio/source/src/Import/OpenUsdReader.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/OpenUsdReader.h
+@@ -0,0 +1,31 @@
++#pragma once
++#include <array>
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace StudioUsd {
++struct Surface {
++    std::string name;
++    std::array<float, 3> color{0.5f, 0.5f, 0.5f};
++    float roughness = 0.5f;
++    float metallic = 0;
++    float opacity = 1;
++};
++
++struct Prototype {
++    std::string path;
++    std::vector<std::array<float, 3>> positions, normals;
++    std::vector<std::array<float, 2>> st;
++    std::vector<uint16_t> faces;
++    std::vector<Surface> materials;
++    std::vector<std::array<float, 16>> placements;
++};
++
++struct Model {
++    std::vector<Prototype> meshes;
++    uint64_t triangles = 0, expanded = 0, instances = 0;
++};
++
++Model read(const std::string& file, uint64_t limit = 10000000000ull);
++}
+diff --git a/RayTrophiStudio/source/src/Import/StudioUsd.cpp b/RayTrophiStudio/source/src/Import/StudioUsd.cpp
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/StudioUsd.cpp
+@@ -0,0 +1,223 @@
++#include "Import/StudioUsd.h"
++#include "OpenUsdReader.h"
++#include "scene_ui.h"
++#include "scene_data.h"
++#include "globals.h"
++#include "ProjectManager.h"
++#include "InstanceManager.h"
++#include "MaterialManager.h"
++#include "PrincipledBSDF.h"
++#include "TriangleMesh.h"
++#include "Transform.h"
++#include "json.hpp"
++#include <algorithm>
++#include <chrono>
++#include <filesystem>
++#include <future>
++#include <stdexcept>
++
++namespace StudioUsd {
++namespace {
++using Json = nlohmann::json;
++// Only the future's value crosses threads. Scene mutation and material registration
++// happen in the loader finalization pass on the main thread.
++std::future<Model> pending;
++std::string current;
++Json state = {{"state", "idle"}};
++Model* committing = nullptr;
++
++Vec3 vec(const std::array<float, 3>& a) {
++    return Vec3(a[0], a[1], a[2]);
++}
++
++std::shared_ptr<TriangleMesh> makeMesh(const Prototype& src, const std::string& name) {
++    auto mesh = std::make_shared<TriangleMesh>();
++    mesh->nodeName = name;
++    mesh->transform = std::make_shared<Transform>();
++    mesh->visible = false;
++    auto& geo = *mesh->geometry;
++    geo.resize_vertices(src.positions.size());
++    for (auto key : {"P", "P_orig", "N", "N_orig", "Cd"}) {
++        geo.add_attribute<Vec3>(key);
++    }
++    geo.add_attribute<Vec2>("uv");
++    geo.add_attribute<uint16_t>("materialID");
++    auto p = geo.get_attribute_data_mut<Vec3>("P");
++    auto po = geo.get_attribute_data_mut<Vec3>("P_orig");
++    auto n = geo.get_attribute_data_mut<Vec3>("N");
++    auto no = geo.get_attribute_data_mut<Vec3>("N_orig");
++    auto uv = geo.get_attribute_data_mut<Vec2>("uv");
++    auto colors = geo.get_attribute_data_mut<Vec3>("Cd");
++    geo.indices.reserve(src.positions.size());
++    for (size_t i = 0; i < src.positions.size(); ++i) {
++        p[i] = po[i] = vec(src.positions[i]);
++        n[i] = no[i] = vec(src.normals[i]);
++        uv[i] = Vec2(src.st[i][0], src.st[i][1]);
++        colors[i] = Vec3(1.f);
++        geo.indices.push_back(static_cast<uint32_t>(i));
++    }
++    return mesh;
++}
++
++void bindMaterials(TriangleMesh& mesh, const Prototype& src) {
++    auto& manager = MaterialManager::getInstance();
++    std::vector<uint16_t> ids;
++    for (const auto& s : src.materials) {
++        auto mat = std::make_shared<PrincipledBSDF>();
++        mat->albedoProperty.color = vec(s.color);
++        mat->roughnessProperty.color = Vec3(1.f);
++        mat->roughnessProperty.intensity = s.roughness;
++        mat->metallicProperty.intensity = s.metallic;
++        mat->opacityProperty.alpha = s.opacity;
++        const auto id = manager.addUniqueMaterial(mesh.nodeName + "_" + s.name, mat);
++        if (id == MaterialManager::INVALID_MATERIAL_ID) {
++            throw std::runtime_error("USD material capacity exhausted");
++        }
++        ids.push_back(id);
++    }
++    auto dst = mesh.geometry->get_attribute_data_mut<uint16_t>("materialID");
++    for (size_t i = 0; i < src.faces.size(); ++i) {
++        std::fill_n(dst + 3*i, 3, ids.at(src.faces[i]));
++    }
++}
++
++InstanceTransform placement(const std::array<float, 16>& values, const Vec3& pivot) {
++    Matrix4x4 matrix;
++    for (int i = 0; i < 16; ++i) {
++        matrix.m[i/4][i%4] = values[i];
++    }
++    // Scatter subtracts the local bottom centre before applying each placement.
++    matrix = matrix * Matrix4x4::translation(pivot);
++    auto result = InstanceTransform::fromMatrix(matrix);
++    const auto roundTrip = result.toMatrix();
++    for (int i = 0; i < 3; ++i) {
++        for (int j = 0; j < 3; ++j) {
++            if (std::abs(roundTrip.m[i][j] - matrix.m[i][j]) > 0.000001f) {
++                // USD can carry shear, reflections or local scale before rotation.
++                // Keep the exact linear map, without baking it into shared vertices.
++                result.rotation = Vec3(0.f);
++                result.scale = Vec3(1.f);
++                matrix.m[0][3] = matrix.m[1][3] = matrix.m[2][3] = 0.f;
++                result.local_correction = std::make_shared<Matrix4x4>(matrix);
++                return result;
++            }
++        }
++    }
++    return result;
++}
++} // namespace
++
++bool accepts(const std::string& file) {
++    auto suffix = std::filesystem::path(file).extension().string();
++    for (char& c : suffix) {
++        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    }
++    return suffix == ".usd" || suffix == ".usdc" || suffix == ".usda" || suffix == ".usdz";
++}
++
++std::string status() {
++    return state.dump();
++}
++
++bool begin(SceneUI& ui, const std::string& file, std::string& error) {
++    if (pending.valid() || ui.scene_loading || ui.scene_loading_done) {
++        error = "Wait for the current import to finish.";
++        return false;
++    }
++    try {
++        if (!accepts(file) || !std::filesystem::is_regular_file(file)) {
++            throw std::runtime_error("Select an existing USD file");
++        }
++        current = file;
++        pending = std::async(std::launch::async, [file] { return read(file); });
++        state = {{"state", "reading"}, {"path", file}};
++        rendering_stopped_cpu = true;
++        rendering_stopped_gpu = true;
++        ui.scene_loading_progress = 10;
++        ui.setSceneLoadingStage("Reading USD prototypes...");
++        ui.scene_loading = true;
++        return true;
++    } catch (const std::exception& e) {
++        error = e.what();
++        state = {{"state", "error"}, {"error", error}};
++        return false;
++    }
++}
++
++void append(SceneData& scene, const std::string& file, const std::string& prefix) {
++    if (!committing || current != file) {
++        throw std::runtime_error("Use the asynchronous USD import entry point");
++    }
++    std::vector<InstanceGroup> groups;
++    std::vector<std::shared_ptr<TriangleMesh>> meshes;
++    for (const auto& src : committing->meshes) {
++        const auto name = prefix + "_USD_" + std::to_string(meshes.size()) + "_" +
++                          src.path.substr(src.path.find_last_of('/') + 1);
++        auto mesh = makeMesh(src, name);
++        auto& group = groups.emplace_back();
++        group.name = name + "_instances";
++        group.source_node_name = name;
++        auto& source = group.sources.emplace_back(
++            name, std::vector<std::shared_ptr<TriangleMesh>>{mesh});
++        source.asset_id = "usd:" + name;
++        std::vector<InstanceTransform> instances;
++        instances.reserve(src.placements.size());
++        for (const auto& m : src.placements) {
++            instances.push_back(placement(m, source.mesh_center));
++        }
++        group.addInstances(instances);
++        meshes.push_back(mesh);
++    }
++    auto& objects = scene.world.objects;
++    const size_t checkpoint = objects.size();
++    auto& manager = InstanceManager::getInstance();
++    std::vector<int> added;
++    added.reserve(groups.size());
++    try {
++        for (size_t i = 0; i < groups.size(); ++i) {
++            bindMaterials(*meshes[i], committing->meshes[i]);
++            objects.push_back(meshes[i]);
++            auto& group = groups[i];
++            const int id = manager.createGroup(group.name, group.source_node_name, {});
++            added.push_back(id);
++            group.id = id;
++            *manager.getGroup(id) = std::move(group);
++        }
++    } catch (...) {
++        objects.resize(checkpoint);
++        for (int id : added) {
++            manager.deleteGroup(id);
++        }
++        throw;
++    }
++}
++
++void poll(SceneUI& ui, UIContext& ctx) {
++    if (!pending.valid() || rendering_in_progress ||
++        pending.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
++        return;
++    }
++    try {
++        auto model = pending.get();
++        committing = &model;
++        if (!ProjectManager::getInstance().importModel(current, ctx.scene, ctx.renderer,
++                                                       ctx.backend_ptr, nullptr, false)) {
++            throw std::runtime_error("USD scene import failed. See the import log.");
++        }
++        state = {{"state", "done"}, {"path", current}, {"prototypes", model.meshes.size()},
++                 {"triangles", model.triangles}, {"instances", model.instances},
++                 {"expanded", model.expanded}};
++        g_needs_geometry_rebuild = true;
++        g_needs_optix_sync = ctx.backend_ptr != nullptr;
++        g_geometry_dirty = true;
++        g_materials_dirty = true;
++        g_scene_geometry_generation.fetch_add(1, std::memory_order_release);
++    } catch (const std::exception& e) {
++        state = {{"state", "error"}, {"path", current}, {"error", e.what()}};
++        SCENE_LOG_ERROR(std::string("USD import: ") + e.what());
++    }
++    committing = nullptr;
++    ui.scene_loading = false;
++    ui.scene_loading_done = true;
++}
++} // namespace StudioUsd
+diff --git a/RayTrophiStudio/source/src/Scene/InstanceGroup.cpp b/RayTrophiStudio/source/src/Scene/InstanceGroup.cpp
+--- a/RayTrophiStudio/source/src/Scene/InstanceGroup.cpp
++++ b/RayTrophiStudio/source/src/Scene/InstanceGroup.cpp
+@@ -133,8 +133,7 @@
+     result.m[3][1] = 0.0f;
+     result.m[3][2] = 0.0f;
+     result.m[3][3] = 1.0f;
+-    
+-    return result;
++    return local_correction ? result * *local_correction : result;
+ }
+ 
+ // ═══════════════════════════════════════════════════════════════════════════════
+diff --git a/RayTrophiStudio/source/src/Scene/InstanceManager.cpp b/RayTrophiStudio/source/src/Scene/InstanceManager.cpp
+--- a/RayTrophiStudio/source/src/Scene/InstanceManager.cpp
++++ b/RayTrophiStudio/source/src/Scene/InstanceManager.cpp
+@@ -863,8 +863,14 @@
+         }
+         j_group["sources"] = j_sources;
+         
+-        // Instances
+-        if (binaryOut) {
++        // The fixed binary records encode TRS only. Use extended inline records
++        // for affine groups while preserving the binary codec for ordinary scatter.
++        const bool affine = std::any_of(group.instances.begin(), group.instances.end(),
++            [](const auto& t) { return bool(t.local_correction); });
++        if (binaryOut && affine) {
++            ++blob_idx;
++        }
++        if (binaryOut && !affine) {
+             j_group["instances_storage"] = "binary";
+             const std::streampos startPos = binaryOut->tellp();
+             j_group["instances_binary_offset"] = static_cast<long long>(startPos);
+@@ -897,6 +903,11 @@
+                     inst.scale.x, inst.scale.y, inst.scale.z,
+                     inst.source_index
+                 });
++                if (inst.local_correction) {
++                    for (int k = 0; k < 9; ++k) {
++                        j_insts.back().push_back(inst.local_correction->m[k/3][k%3]);
++                    }
++                }
+             }
+             j_group["instances"] = j_insts;
+         }
+@@ -1183,6 +1194,13 @@
+                     inst.rotation = Vec3(j_i[3], j_i[4], j_i[5]); // Euler
+                     inst.scale = Vec3(j_i[6], j_i[7], j_i[8]);
+                     inst.source_index = j_i[9];
++                    if (j_i.size() == 19) {
++                        auto m = std::make_shared<Matrix4x4>(Matrix4x4::identity());
++                        for (int k = 0; k < 9; ++k) {
++                            m->m[k/3][k%3] = j_i[10+k].get<float>();
++                        }
++                        inst.local_correction = m;
++                    }
+                     group.instances.push_back(inst);
+                 }
+             }
+@@ -1452,6 +1470,14 @@
+                 inst.scale.y    = (float)sj_double(*it); ++it;
+                 inst.scale.z    = (float)sj_double(*it); ++it;
+                 inst.source_index = (int)sj_int(*it);
++                if (vals.size() == 19) {
++                    auto m = std::make_shared<Matrix4x4>(Matrix4x4::identity());
++                    for (int k = 0; k < 9; ++k) {
++                        ++it;
++                        m->m[k/3][k%3] = static_cast<float>(sj_double(*it));
++                    }
++                    inst.local_correction = m;
++                }
+                 group.instances.push_back(inst);
+             }
+             group.initial_instances = group.instances;
+diff --git a/RayTrophiStudio/source/src/UI/scene_ui_menu.hpp b/RayTrophiStudio/source/src/UI/scene_ui_menu.hpp
+--- a/RayTrophiStudio/source/src/UI/scene_ui_menu.hpp
++++ b/RayTrophiStudio/source/src/UI/scene_ui_menu.hpp
+@@ -1,3 +1,6 @@
++#ifndef RT_PLAYER
++#include "Import/StudioUsd.h"
++#endif
+ #include "UI/GrainGeneratorUI.h"
+ #include "UI/GameToolsUI.h"
+ #include "UI/PlayTransportBar.h"
+@@ -591,11 +594,16 @@
+             // ================================================================
+             if (ImGui::MenuItem("Import Model...", "Ctrl+I")) {
+ #ifdef _WIN32
+-                std::string file = openFileDialogW(L"3D Files\0*.gltf;*.glb;*.fbx;*.obj\0All Files\0*.*\0");
+-                if (!file.empty()) {
++                std::string file = openFileDialogW(L"3D Files\0*.gltf;*.glb;*.fbx;*.obj;*.usd;*.usda;*.usdc;*.usdz\0USD\0*.usd;*.usda;*.usdc;*.usdz\0All Files\0*.*\0");
++                if (StudioUsd::accepts(file)) {
++                    std::string error;
++                    if (!StudioUsd::begin(*this, file, error)) {
++                        SCENE_LOG_ERROR(error);
++                    }
++                } else if (!file.empty()) {
+                     rendering_stopped_cpu = true;
+                     rendering_stopped_gpu = true;
+-                    
++
+                     scene_loading = true;
+                     scene_loading_done = false;
+                     pending_project_ui_restore = false;
+diff --git a/RayTrophiStudio/source/src/Viewport/ScatterLibraryRaster.inl b/RayTrophiStudio/source/src/Viewport/ScatterLibraryRaster.inl
+--- a/RayTrophiStudio/source/src/Viewport/ScatterLibraryRaster.inl
++++ b/RayTrophiStudio/source/src/Viewport/ScatterLibraryRaster.inl
+@@ -6,7 +6,10 @@
+     if (group.instances.empty() || group.transient || group.raster_sphere_active ||
+         (group.point_sphere_mode && !group.rendered_rt_excluded)) continue;
+     for (const auto& source : group.sources) {
+-        if (source.asset_relative_path.empty() && source.asset_id.rfind("plant:", 0) != 0) continue;
++        if (source.asset_relative_path.empty() && source.asset_id.rfind("plant:", 0) != 0 &&
++            source.asset_id.rfind("usd:", 0) != 0) {
++            continue;
++        }
+         for (const auto& mesh : TreeCard::rasterParts(source, group)) {
+             if (!mesh || !stagedLibraryMeshes.insert(mesh.get()).second) continue;
+             const auto key = mesh->nodeName + "#mesh=" +
+diff --git a/scripts/audit_ipc_capabilities.py b/scripts/audit_ipc_capabilities.py
+--- a/scripts/audit_ipc_capabilities.py
++++ b/scripts/audit_ipc_capabilities.py
+@@ -210,7 +210,7 @@
+         return "Read"
+     # Measures what is under a ray, mutates nothing. Without this the "scene."
+     # namespace below would call it SceneWrite.
+-    if method in ("scene.raycast", "blueprint.patch", "blueprint.export", "blueprint.from_yaml",
++    if method in ("scene.usd_status", "scene.raycast", "blueprint.patch", "blueprint.export", "blueprint.from_yaml",
+                   "prefab.list"):
+         return "Read"
+     # Secim teshisi: kamera isinini kurar, iki secim yolunu ayri ayri sorar ve
+diff --git a/scripts/dev/Install-OpenUsdSdk.ps1 b/scripts/dev/Install-OpenUsdSdk.ps1
+new file mode 100644
+--- /dev/null
++++ b/scripts/dev/Install-OpenUsdSdk.ps1
+@@ -0,0 +1,26 @@
++# Provision the development SDK only. The Studio reader is native C++.
++param(
++    [string]$Destination = "$env:LOCALAPPDATA\RayTrophi\SDK\openusd-26.08",
++    [string]$Archive
++)
++$ErrorActionPreference = 'Stop'
++$package = 'openusd-26.08-py311h3326abd_3'
++$sha = '8b24b37522e57b3cd03e34877d0ba0fc77dafb35de3001fb1ca887ffc76b71c0'
++$work = Join-Path $env:TEMP ("RayUsd-" + [Guid]::NewGuid().ToString('N'))
++New-Item -ItemType Directory -Path $work | Out-Null
++if (!$Archive) {
++    $Archive = Join-Path $work "$package.conda"
++    Invoke-WebRequest "https://conda.anaconda.org/conda-forge/win-64/$package.conda" -OutFile $Archive
++}
++if ((Get-FileHash -Algorithm SHA256 -LiteralPath $Archive).Hash -ne $sha) {
++    throw 'OpenUSD SDK checksum mismatch'
++}
++New-Item -ItemType Directory -Path $Destination -Force | Out-Null
++tar.exe -xf $Archive -C $work
++if ($LASTEXITCODE) { throw 'Cannot unpack the SDK archive' }
++foreach ($part in 'pkg','info') {
++    $entry = if ($part -eq 'pkg') { 'Library' } else { 'info/licenses' }
++    tar.exe -xf (Join-Path $work "$part-$package.tar.zst") -C $Destination $entry
++    if ($LASTEXITCODE) { throw 'Use bsdtar with zstd support to extract the SDK' }
++}
++Write-Output "Studio OpenUSD SDK installed in $Destination"
+diff --git a/scripts/ipc_descriptor_overlay.json b/scripts/ipc_descriptor_overlay.json
+--- a/scripts/ipc_descriptor_overlay.json
++++ b/scripts/ipc_descriptor_overlay.json
+@@ -2372,8 +2372,13 @@
+       }
+     }
+   },
++  "scene.usd_status": {
++    "summary": "Read the most recent Studio USD import state, counts or error",
++    "related": "scene.import_model",
++    "tags": "usd|import"
++  },
+   "scene.import_model": {
+-    "summary": "Import a model file (glTF/FBX/OBJ) into the scene",
++    "summary": "Import glTF, FBX, OBJ or USD. Studio queues USD asynchronously. Poll scene.usd_status.",
+     "tags": "load|asset|mesh"
+   },
+   "particle.get_collision": {
+diff --git a/scripts/test/axis.usda b/scripts/test/axis.usda
+new file mode 100644
+--- /dev/null
++++ b/scripts/test/axis.usda
+@@ -0,0 +1,32 @@
++#usda 1.0
++(
++    metersPerUnit = 0.01
++    upAxis = "Z"
++)
++
++def Mesh "Quad" (
++    prepend apiSchemas = ["MaterialBindingAPI"]
++)
++{
++    int[] faceVertexCounts = [4]
++    int[] faceVertexIndices = [0, 1, 2, 3]
++    rel material:binding = </Mat>
++    point3f[] points = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]
++    texCoord2f[] primvars:st = [(0, 0), (1, 0), (1, 1), (0, 1)] (
++        interpolation = "faceVarying"
++    )
++    double3 xformOp:translate = (0, 0, 200)
++    uniform token[] xformOpOrder = ["xformOp:translate"]
++}
++
++def Material "Mat"
++{
++    token outputs:surface.connect = </Mat/Preview.outputs:surface>
++
++    def Shader "Preview"
++    {
++        uniform token info:id = "UsdPreviewSurface"
++        float inputs:roughness = 0.95
++        token outputs:surface
++    }
++}
+diff --git a/scripts/test/usd_native_probe.cpp b/scripts/test/usd_native_probe.cpp
+new file mode 100644
+--- /dev/null
++++ b/scripts/test/usd_native_probe.cpp
+@@ -0,0 +1,67 @@
++// Standalone reader test. No Studio, Player or renderer dependencies.
++#include "../../RayTrophiStudio/source/src/Import/OpenUsdReader.h"
++#include <chrono>
++#include <iostream>
++#include <cmath>
++#include <stdexcept>
++#include <windows.h>
++#include <psapi.h>
++
++int main(int argc, char** argv) {
++    try {
++        if (argc < 2) {
++            return 2;
++        }
++        auto start = std::chrono::steady_clock::now();
++        auto m = StudioUsd::read(argv[1], argc > 2 ? std::stoull(argv[2]) : 10000000000ull);
++        size_t affine = 0;
++        if (std::string(argv[1]).find("axis.usd") != std::string::npos) {
++            const auto& mesh = m.meshes.at(0);
++            const auto& t = mesh.placements.at(0);
++            if (std::abs(t[7] - 2.f) > .0001f || std::abs(t[6] - .01f) > .00001f ||
++                std::abs(mesh.materials.at(0).roughness - .95f) > .00001f ||
++                mesh.st.at(0)[1] != 1.f || mesh.st.at(2)[1] != 0.f ||
++                mesh.normals.at(0)[2] != 1.f) {
++                throw std::runtime_error("axis/unit, UV, normal or PreviewSurface mismatch");
++            }
++        }
++        uint64_t count = 0, unique = 0, expanded = 0;
++        for (const auto& p : m.meshes) {
++            if (p.faces.size()*3 != p.positions.size() || p.normals.size() != p.positions.size()
++                || p.st.size() != p.positions.size()) {
++                throw std::runtime_error("attribute count");
++            }
++            for (const auto& m : p.placements) {
++                for (int i = 0; i < 3; ++i) {
++                    const int j = (i + 1) % 3;
++                    float dot = 0, a = 0, b = 0;
++                    for (int k = 0; k < 3; ++k) {
++                        dot += m[i*4+k]*m[j*4+k];
++                        a += m[i*4+k]*m[i*4+k];
++                        b += m[j*4+k]*m[j*4+k];
++                    }
++                    if (std::abs(dot) > .001f*std::sqrt(a*b)) {
++                        ++affine;
++                        break;
++                    }
++                }
++            }
++            count += p.placements.size();
++            unique += p.faces.size();
++            expanded += p.placements.size()*p.faces.size();
++        }
++        if (count != m.instances || unique != m.triangles || expanded != m.expanded) {
++            throw std::runtime_error("preflight mismatch");
++        }
++        auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
++            std::chrono::steady_clock::now() - start).count();
++        PROCESS_MEMORY_COUNTERS counters{};
++        GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters));
++        std::cout << m.meshes.size() << " " << count << " " << unique << " " << expanded
++                  << " " << ms << " " << counters.PeakWorkingSetSize << " " << affine << "\n";
++        return 0;
++    } catch (const std::exception& e) {
++        std::cerr << e.what() << "\n";
++        return 1;
++    }
++}

@@ -44,6 +44,9 @@
 #include "Api/RtApiMaterial.h"
 #include "Api/RtApiRender.h"
 #include "Api/RtApiScene.h"
+#include "RenderMaterialEdit.h"
+#include "PerfProfile.h"
+#include "MaterialPurge.inl"
 
 namespace rtapi {
 namespace {
@@ -127,7 +130,7 @@ std::vector<MaterialInfo> listMaterials() {
     out.reserve(materials.size());
     for (size_t i = 0; i < materials.size(); ++i) {
         const Material* material = materials[i].get();
-        if (!material) continue;
+        if (!material || material->materialName.starts_with("__retired_material_")) continue;
         MaterialInfo info;
         info.id = static_cast<uint16_t>(i);
         info.name = manager.getMaterialName(static_cast<uint16_t>(i));
@@ -272,6 +275,28 @@ Result assignMaterial(const std::string& object_name, const std::string& materia
     return Result::success();
 }
 
+static Result editTextureSlot(uint16_t id, PrincipledBSDF& material, MaterialProperty& slot,
+                              std::shared_ptr<Texture> image) {
+    if (slot.texture == image) {
+        return Result::success();
+    }
+    RTPERF_FRAME_SCOPE("material.texture_edit");
+    auto previous = std::exchange(slot.texture, std::move(image));
+    syncGpuMaterial(material);
+    RenderMaterialEdit edit;
+    {
+        RTPERF_FRAME_SCOPE("material.texture_edit.backends");
+        resyncMaterial(id);
+    }
+    if (edit.rejected && MaterialAudit::isLive(*g_ctx, id)) {
+        slot.texture = std::move(previous);
+        syncGpuMaterial(material);
+        resyncMaterial(id);
+        return Result::fail("Backend rejected the material slot. Retry after scene upload.");
+    }
+    return Result::success();
+}
+
 Result setMaterialTexture(const std::string& material_name, const std::string& slot,
                           const std::string& filepath) {
     if (!g_ctx) return notBound();
@@ -292,10 +317,7 @@ Result setMaterialTexture(const std::string& material_name, const std::string& s
         return Result::fail("failed to load texture: " + filepath);
     texture->upload_to_gpu();
 
-    target.property->texture = std::move(texture);
-    syncGpuMaterial(*pbsdf);
-    resyncMaterial(id);
-    return Result::success();
+    return editTextureSlot(id, *pbsdf, *target.property, std::move(texture));
 }
 
 Result clearMaterialTexture(const std::string& material_name, const std::string& slot) {
@@ -312,10 +334,7 @@ Result clearMaterialTexture(const std::string& material_name, const std::string&
     if (!resolveTextureSlot(*pbsdf, slot, target))
         return Result::fail("unknown texture slot: " + slot + " (" + kTextureSlotList + ")");
 
-    target.property->texture.reset();
-    syncGpuMaterial(*pbsdf);
-    resyncMaterial(id);
-    return Result::success();
+    return editTextureSlot(id, *pbsdf, *target.property, nullptr);
 }
 
 std::vector<MaterialTextureBinding> materialTextureSlots(const std::string& material_name) {

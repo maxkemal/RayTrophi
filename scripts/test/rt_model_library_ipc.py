@@ -74,7 +74,10 @@ def main():
     check("ML5 exact size in one call, base on the position", all(near(a, b) for a, b in zip(info["world_size"], [2, 0.5, 1])) and near(info["world_min"][1], 1),
           "%s from %s" % (info["world_size"], info["world_min"]))
     second = add("box", name="ml_b_" + RUN)
-    check("ML6 a taken name gets a number", second["object"] == "ml_b_" + RUN + "_2", second["object"])
+    check("ML6 a taken name gets a number and says so", second["object"] == "ml_b_" + RUN + "_2" and second.get("renamed_from") == "ml_b_" + RUN, second["object"])
+    call("scene.delete", name=second["object"])
+    again = add("box", name="ml_b_" + RUN + "_2")
+    check("ML6b the name of a deleted object is free", again["object"] == second["object"] and "renamed_from" not in again, again["object"])
 
     call("model.set", name=box["object"], set={"h": 0.8})
     height = call("scene.object_info", name=box["object"])["world_size"][1]

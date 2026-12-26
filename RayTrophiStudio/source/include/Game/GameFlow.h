@@ -84,6 +84,7 @@ struct SceneLoadRequest {
     nlohmann::json spawn;   // null, or [x,y,z] world position for the player
     nlohmann::json progress; // null, or validated persistent values to restore on success
     bool replace_progress = false;
+    nlohmann::json world; // the living world of a save slot; null = keep the project's
 };
 
 // Validates and records a request. Relative paths resolve against the folder

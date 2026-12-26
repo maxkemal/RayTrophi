@@ -1540,6 +1540,18 @@ Result gameNpcCommand(const std::string &operation, const nlohmann::json &config
         output = Game::npcStatusJson(entity);
         return Result::success();
     }
+    if (operation == "talk") {
+        const auto seconds = config.value("seconds", nlohmann::json(4.0));
+        const auto pose = config.value("pose", nlohmann::json("talk"));
+        if (!seconds.is_number() || !pose.is_string()) {
+            return Result::fail("talk requires numeric seconds and string pose");
+        }
+        if (!Game::setNpcTalk(entity, seconds.get<float>(), pose.get<std::string>(), error)) {
+            return Result::fail(error);
+        }
+        output = Game::npcStatusJson(entity);
+        return Result::success();
+    }
     if (operation == "clear_goal") {
         if (!Game::clearNpcGoal(entity, error)) {
             return Result::fail(error);

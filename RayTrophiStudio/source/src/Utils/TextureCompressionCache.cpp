@@ -384,7 +384,7 @@ namespace {
             return std::nullopt;
         }
         const auto file = Store::object(id);
-        if (Store::valid(file, id, tex, format)) {
+        if (Store::validSeen(file, id, tex, format)) {
             return TextureCompressedCacheCandidate{file, target, srgb};
         }
         if (tex.isSaveDirty() || fs::exists(file) || fs::exists(Store::receipt(file))) {

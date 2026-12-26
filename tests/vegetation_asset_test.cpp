@@ -59,7 +59,8 @@ int main(int argc, char** argv) {
         "Mopane", "Sweet Thorn", "Indian Rosewood", "Wild Plum",
     };
     expected.insert(expected.end(), compoundNames.begin(), compoundNames.end());
-    expected.insert(expected.end(), {"Sitka Spruce", "White Spruce"});
+    expected.insert(expected.end(), {"Sitka Spruce", "White Spruce", "Blue Spruce", "Norway Spruce",
+                                     "White Poplar", "European Aspen"});
     const std::vector<std::string> wave3 = {
         "Honey Locust", "Magonia pubescens", "Crabwood",
         "Tamarind", "Schinopsis brasiliensis", "Mockernut Hickory",

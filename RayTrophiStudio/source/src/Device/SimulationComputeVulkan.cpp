@@ -1961,6 +1961,7 @@ private:
         // Phase 1 GPU foliage parity kernel. Surface producers (terrain/mesh)
         // share these include/exclude semantics and deterministic candidate
         // RNG.
+        {"tree_card_bake", "tree_card_bake.spv", 4, 8},
         {"foliage_scatter_parity", "foliage_scatter_parity.spv", 2, 48},
         {"foliage_scatter_terrain_accept", "foliage_scatter_terrain_accept.spv",
          7, 16},

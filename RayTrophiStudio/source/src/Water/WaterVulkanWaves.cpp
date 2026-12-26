@@ -65,17 +65,42 @@ void WaterVulkanRenderer::recordWaveComputePass(VkCommandBuffer cmd, const Vec3&
     const double waterTime = world.timeSeconds();
     const bool layoutChanged = s.lastWaveLayout != world.layoutVersion();
     const double stepSeconds = std::isfinite(s.lastWaveTime) ? waterTime - s.lastWaveTime : -1.0;
-    const bool timeChanged = layoutChanged || !(waterTime == s.lastWaveTime);
+    const double frameStep = std::isfinite(s.lastFrameTime) ? waterTime - s.lastFrameTime : -1.0;
+    s.lastFrameTime = waterTime;
+
+    // Seen = an ocean/lake sample survived in this slot's previous frame, which
+    // has retired. No answer counts as seen.
+    if (!m_rayTracingOnly) {
+        const uint32_t next = (s.frameSlot + 1u) % kWaterFrameSlots;
+        if (s.seenQueryIssued[next]) {
+            uint32_t samples = 0;
+            const VkResult got = vkGetQueryPoolResults(s.device, s.seenQueries, next, 1, sizeof(samples),
+                                                       &samples, sizeof(samples), 0);
+            if (got != VK_SUCCESS || samples > 0) s.wavesSeenFrame = s.frameCounter;
+            s.seenQueryIssued[next] = false;
+        }
+    }
+    // Waves nobody has seen for some frames are held for up to 0.2 s. The hold
+    // ends before the 0.25 s jump limit below, so the foam history survives.
+    // A stopped clock is never held: a still frame shows its exact time.
+    s.wavesHeld = !m_rayTracingOnly && !layoutChanged && frameStep > 0.0 &&
+                  stepSeconds >= 0.0 && stepSeconds < (std::min)(0.2, 0.25 - 1.5 * frameStep) &&
+                  s.frameCounter > s.wavesSeenFrame + 8u &&
+                  !WaterWaveProbeMailbox::global().pending();
+
+    const bool timeChanged = !s.wavesHeld && (layoutChanged || !(waterTime == s.lastWaveTime));
     const bool discontinuity = layoutChanged || stepSeconds < 0.0 || stepSeconds > 0.25;
     const float foamStep = discontinuity ? -1.0f : static_cast<float>(stepSeconds);
-    s.lastWaveTime = waterTime;
+    if (!s.wavesHeld) s.lastWaveTime = waterTime;
     s.lastWaveLayout = world.layoutVersion();
     uint32_t stages = 0;
     for (uint32_t n = s.fftRes; n > 1u; n >>= 1u) {
         ++stages;
     }
 
-    s.frameWaveStep = (timeChanged && !discontinuity) ? static_cast<float>(stepSeconds) : 0.0f;
+    // Rivers move every frame, held waves or not.
+    s.frameWaveStep = (!layoutChanged && frameStep > 0.0 && frameStep <= 0.25)
+        ? static_cast<float>(frameStep) : 0.0f;
     s.surfaceDrawn = false;
 
     // Advance internal ring slot once per frame to match RasterViewportFrameRing.

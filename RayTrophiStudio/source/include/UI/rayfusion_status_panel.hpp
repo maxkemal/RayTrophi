@@ -259,6 +259,11 @@ inline void DrawRayFusionDevelopmentStatus() {
             if (ImGui::Checkbox("Enabled##RayFusion", &bounce))
                 rtapi::setRayFusionProbeBounce(bounce);
             if (!hwRt) ImGui::EndDisabled();
+            float fill = rtapi::rayFusionProbeShadowFill();
+            if (ImGui::SliderFloat("Shadow fill##RayFusion", &fill, 0.0f, 1.0f, "%.2f"))
+                rtapi::setRayFusionProbeShadowFill(fill);
+            RtDiag::Help("Share of the open sky that dark traced probes get back. 0 = pure "
+                         "traced result, which is darker than having probes off.");
             RtDiag::Help("Bounce off: visibility-only probes (1b-alpha). Bounce on: one diffuse "
                          "surface bounce for supported materials. Trace probe rays must also be "
                          "enabled. Unsupported materials remain opaque occluders.");

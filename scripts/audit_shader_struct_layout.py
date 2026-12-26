@@ -95,6 +95,8 @@ def parse_fields(body, where="<unknown>"):
             # C++ zero-initialized arrays (e.g. float bounds[8]{}) still
             # occupy their entire declared extent.
             decl = re.sub(r"\s*(?:=\s*)?\{\s*\}\s*$", "", decl.strip())
+            if re.match(r"^\w+\s*\[\s*\]$", decl):
+                continue  # a runtime array follows the struct, it is not part of it
             arr = re.match(r"^(\w+)\s*\[\s*(\d+)\s*\]$", decl)
             count = int(arr.group(2)) if arr else 1
             name = arr.group(1) if arr else decl

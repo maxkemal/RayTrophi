@@ -335,6 +335,9 @@ PlantMesh makeVariantMesh(const PreviewCache& cache, const json& prepared,
     json data = {{"schema", 1}, {"source_id", newId()}, {"revision", 1},
                  {"generator", cache.plant.generatorVersion}, {"species", prepared.at("species")},
                  {"parameters", std::move(parameters)}, {"materials", std::move(keys)}};
+    if (!cache.plant.treeLod.empty()) {
+        data["tree_lod"] = cache.plant.treeLod;
+    }
     attachCard(cache, data);
     attach(mesh, data);
     return mesh;
@@ -535,6 +538,9 @@ Result vegetationCommitScene(const Vegetation::PreviewCache& cache, json& out) {
                  {"generator", cache.plant.generatorVersion}, {"species", out["species"]},
                  {"parameters", out["recipe"]}, {"materials", out["materials"]}};
     data["parameters"].erase("species");
+    if (!cache.plant.treeLod.empty()) {
+        data["tree_lod"] = cache.plant.treeLod;
+    }
     attachCard(cache, data);
     if (edit) {
         g_history->executeAndRecord(*g_ctx, std::make_unique<EditPlant>(target, mesh, data));

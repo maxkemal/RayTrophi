@@ -1690,6 +1690,45 @@ static const MethodDescriptor desc_debris_stats = {
 };
 static const MethodRegistration reg_debris_stats(desc_debris_stats);
 
+static const MethodDescriptor desc_ecosystem_apply = {
+    "ecosystem.apply", "ecosystem",
+    "Set the group's next procedural fill count to the proposal as one undoable change; placed plants stay.",
+    "Fields: group_id (int), at [x,y,z], species \"grass\"|\"oak\"|\"pine\".",
+    "write", "SceneWrite", false, "any",
+    "ecosystem|apply",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_ecosystem_apply(desc_ecosystem_apply);
+
+static const MethodDescriptor desc_ecosystem_preview = {
+    "ecosystem.preview", "ecosystem",
+    "Propose the next fill count of a scatter group from climate, moisture, slope and elevation at a point.",
+    "Fields: group_id (int), at [x,y,z], species \"grass\"|\"oak\"|\"pine\".",
+    "read", "Read", false, "any",
+    "ecosystem|preview",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_ecosystem_preview(desc_ecosystem_preview);
+
+static const MethodDescriptor desc_ecosystem_why = {
+    "ecosystem.why", "ecosystem",
+    "Explain which factor limits a vegetation profile at a point, and why insects and animals are or are not there. The reply adds at, insects and animals rows (id, total or null when unknown, reason).",
+    "Fields: group_id (int), at [x,y,z], species \"grass\"|\"oak\"|\"pine\".",
+    "read", "Read", false, "any",
+    "ecosystem|why",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_ecosystem_why(desc_ecosystem_why);
+
 static const MethodDescriptor desc_editor_get_state = {
     "editor.get_state", "editor",
     "Report which editors are open, the node editor's domain and the simulation graph scope being shown",
@@ -1751,6 +1790,253 @@ static const MethodDescriptor desc_editor_set_sim_graph_scope = {
     true
 };
 static const MethodRegistration reg_editor_set_sim_graph_scope(desc_editor_set_sim_graph_scope);
+
+static const MethodDescriptor desc_fauna_animals_around = {
+    "fauna.animals.around", "fauna",
+    "List animals in a radius, nearest first, with species, act, form, position and needs. Varied animals include sex, scale and coat_tint.",
+    "Fields: at [x,y,z], radius in metres (>0), limit (1..32, default 32).",
+    "read", "Read", false, "any",
+    "fauna|animals|around",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_animals_around(desc_fauna_animals_around);
+
+static const MethodDescriptor desc_fauna_animals_get = {
+    "fauna.animals.get", "fauna",
+    "Read the ground animal settings of this scene.",
+    nullptr,
+    "read", "Read", false, "any",
+    "fauna|animals|get",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_animals_get(desc_fauna_animals_get);
+
+static const MethodDescriptor desc_fauna_animals_set = {
+    "fauna.animals.set", "fauna",
+    "Change ground animal settings; all fields are accepted or none.",
+    "Fields: enabled (default false), seed (>=0), density (0..4), light_m (1..2000), full_m (0..light_m), max_light (0..5000), max_full (0..500), population, tracks (0 off, 1 snow, 2 mud, 3 sand), sounds, adaptive_budget.",
+    "write", "SceneWrite", false, "any",
+    "fauna|animals|set",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_animals_set(desc_fauna_animals_set);
+
+static const MethodDescriptor desc_fauna_animals_status = {
+    "fauna.animals.status", "fauna",
+    "Read animal counts, cumulative steps and record_steps, last_steps and last_record_steps, budget_stage, population, advance cost in microseconds and the day fraction animals live in.",
+    nullptr,
+    "read", "Read", false, "any",
+    "fauna|animals|status",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_animals_status(desc_fauna_animals_status);
+
+static const MethodDescriptor desc_fauna_around = {
+    "fauna.around", "fauna",
+    "Find up to 32 nearest insects by at [x,y,z], radius and optional limit.",
+    nullptr,
+    "read", "Read", false, "any",
+    "fauna|around",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_around(desc_fauna_around);
+
+static const MethodDescriptor desc_fauna_birds_around = {
+    "fauna.birds.around", "fauna",
+    "Read birds nearest to at [x,y,z] within radius, limit 1..32. Each row has species, state, at, wing_phase, speed_mps and action (0 default, 1 alert, 2 escape, 3 rest, 4 touchdown).",
+    nullptr,
+    "read", "Read", false, "any",
+    "fauna|birds|around",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_birds_around(desc_fauna_birds_around);
+
+static const MethodDescriptor desc_fauna_birds_get = {
+    "fauna.birds.get", "fauna",
+    "Read flock settings.",
+    nullptr,
+    "read", "Read", false, "any",
+    "fauna|birds|get",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_birds_get(desc_fauna_birds_get);
+
+static const MethodDescriptor desc_fauna_birds_set = {
+    "fauna.birds.set", "fauna",
+    "Patch enabled, seed, density, active_radius_m and max_birds (0..2000).",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "fauna|birds|set",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_birds_set(desc_fauna_birds_set);
+
+static const MethodDescriptor desc_fauna_birds_status = {
+    "fauna.birds.status", "fauna",
+    "Count perched, grounded, flying and gliding birds, the known tree tops (perches) and the last simulation steps.",
+    nullptr,
+    "read", "Read", false, "any",
+    "fauna|birds|status",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_birds_status(desc_fauna_birds_status);
+
+static const MethodDescriptor desc_fauna_disturb = {
+    "fauna.disturb", "fauna",
+    "Startle the fauna inside a radius.",
+    "Fields: at [x,y,z], radius in metres (>0).",
+    "write", "SceneWrite", false, "any",
+    "fauna|disturb",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_disturb(desc_fauna_disturb);
+
+static const MethodDescriptor desc_fauna_fish_around = {
+    "fauna.fish.around", "fauna",
+    "Read fish nearest to at [x,y,z] within radius, limit 1..32.",
+    nullptr,
+    "read", "Read", false, "any",
+    "fauna|fish|around",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_fish_around(desc_fauna_fish_around);
+
+static const MethodDescriptor desc_fauna_fish_get = {
+    "fauna.fish.get", "fauna",
+    "Read fish settings.",
+    nullptr,
+    "read", "Read", false, "any",
+    "fauna|fish|get",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_fish_get(desc_fauna_fish_get);
+
+static const MethodDescriptor desc_fauna_fish_set = {
+    "fauna.fish.set", "fauna",
+    "Patch enabled, seed, density (0..50) and max_fish (0..2000).",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "fauna|fish|set",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_fish_set(desc_fauna_fish_set);
+
+static const MethodDescriptor desc_fauna_fish_status = {
+    "fauna.fish.status", "fauna",
+    "Count fish and report the last simulation steps.",
+    nullptr,
+    "read", "Read", false, "any",
+    "fauna|fish|status",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_fish_status(desc_fauna_fish_status);
+
+static const MethodDescriptor desc_fauna_get = {
+    "fauna.get", "fauna",
+    "Read the fauna settings of this scene.",
+    nullptr,
+    "read", "Read", false, "any",
+    "fauna|get",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_get(desc_fauna_get);
+
+static const MethodDescriptor desc_fauna_sample = {
+    "fauna.sample", "fauna",
+    "Explain why each species is or is not present at a point.",
+    "Field: at [x,y,z].",
+    "read", "Read", false, "any",
+    "fauna|sample",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_sample(desc_fauna_sample);
+
+static const MethodDescriptor desc_fauna_set = {
+    "fauna.set", "fauna",
+    "Change fauna settings; all fields are accepted or none.",
+    "Fields: enabled, seed (>=0), density (0..4), ring_m (1..200), max_individuals (0..5000), fur_nearest (0..512, default 4, raster only), species {id: bool}.",
+    "write", "SceneWrite", false, "any",
+    "fauna|set",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_set(desc_fauna_set);
+
+static const MethodDescriptor desc_fauna_species = {
+    "fauna.species", "fauna",
+    "List the fauna species of the catalog.",
+    nullptr,
+    "read", "Read", false, "any",
+    "fauna|species",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_species(desc_fauna_species);
+
+static const MethodDescriptor desc_fauna_status = {
+    "fauna.status", "fauna",
+    "Read fauna counters, time and rendering costs (drawing, rt_scene, rt_drawing). Each models row (animals, birds, fish, insects) has kind, id, model (none/baking/ready/error), error, triangles, lod_triangles, pose_bytes and texture_bytes (included in memory_bytes) and memory_bytes. cache (none/bypass/hit/written), gpu_bytes, gpu_resident, gpu_idle_seconds, gpu_retiring and rt_referenced show lifetime. Optional female has the same fields. An unavailable model uses the procedural body.",
+    nullptr,
+    "read", "Read", false, "any",
+    "fauna|status",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_status(desc_fauna_status);
 
 static const MethodParam params_flow_source_create[] = {
     {"name", "string", false, "Emitter name", nullptr, nullptr, nullptr, false},
@@ -3556,7 +3842,7 @@ static const MethodParam params_game_npc[] = {
 static const MethodDescriptor desc_game_npc = {
     "game.npc", "game",
     "Inspect or command runtime NPC agents (patrol, chase, flee, move_to)",
-    "Operations: status (optional entity filter), set_goal (entity, goal), clear_goal (entity), set_state (entity, state), set_waypoints (entity, waypoints, loop_patrol). Authoring npc_agent definitions uses game.components authored.patch.",
+    "Operations: status (optional entity filter), set_goal (entity, goal), clear_goal (entity), set_state (entity, state), set_waypoints (entity, waypoints, loop_patrol), talk (entity, seconds, pose talk|point: stands, faces its target, then resumes its goal). Role friend walks its waypoints, stops and turns to the target it notices, and never chases; rule actions npc.talk {target, seconds, pose} and npc.move_to {target, position}. Authoring npc_agent definitions uses game.components authored.patch.",
     "write", "SceneWrite", false, "any",
     "game|npc",
     "game.navigation|game.components|game.rules_v2",
@@ -4801,6 +5087,123 @@ static const MethodDescriptor desc_input_set_body_poses = {
 };
 static const MethodRegistration reg_input_set_body_poses(desc_input_set_body_poses);
 
+static const MethodDescriptor desc_inventory_add = {
+    "inventory.add", "inventory",
+    "Add item and count to container if all units fit.",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "inventory|add",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_inventory_add(desc_inventory_add);
+
+static const MethodDescriptor desc_inventory_configure = {
+    "inventory.configure", "inventory",
+    "Set capacity_slots (1..4096) and max_weight in kg, zero for unlimited weight.",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "inventory|configure",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_inventory_configure(desc_inventory_configure);
+
+static const MethodDescriptor desc_inventory_drop = {
+    "inventory.drop", "inventory",
+    "Drop item at [x,y,z] using its world_source scene mesh.",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "inventory|drop",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_inventory_drop(desc_inventory_drop);
+
+static const MethodDescriptor desc_inventory_get = {
+    "inventory.get", "inventory",
+    "Read container stacks, capacity_slots and max_weight. Default container is player.",
+    nullptr,
+    "read", "Read", false, "any",
+    "inventory|get",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_inventory_get(desc_inventory_get);
+
+static const MethodDescriptor desc_inventory_load_definitions = {
+    "inventory.load_definitions", "inventory",
+    "Validate and replace items array with id, max_stack, weight_kg and world_source.",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "inventory|load|definitions",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_inventory_load_definitions(desc_inventory_load_definitions);
+
+static const MethodDescriptor desc_inventory_pickup = {
+    "inventory.pickup", "inventory",
+    "Take item from one matching spawn handle or plant_key.",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "inventory|pickup",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_inventory_pickup(desc_inventory_pickup);
+
+static const MethodDescriptor desc_inventory_remove = {
+    "inventory.remove", "inventory",
+    "Remove item and count from container if all units exist.",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "inventory|remove",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_inventory_remove(desc_inventory_remove);
+
+static const MethodDescriptor desc_inventory_status = {
+    "inventory.status", "inventory",
+    "Read container stacks and capacity.",
+    nullptr,
+    "read", "Read", false, "any",
+    "inventory|status",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_inventory_status(desc_inventory_status);
+
+static const MethodDescriptor desc_inventory_transfer = {
+    "inventory.transfer", "inventory",
+    "Atomically transfer item and count between from and to containers.",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "inventory|transfer",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_inventory_transfer(desc_inventory_transfer);
+
 static const MethodDescriptor desc_ipc_admin_audit_clear = {
     "ipc.admin.audit.clear", "ipc",
     "Clear the IPC audit log",
@@ -5339,6 +5742,19 @@ static const MethodDescriptor desc_material_list = {
 };
 static const MethodRegistration reg_material_list(desc_material_list);
 
+static const MethodDescriptor desc_material_memory = {
+    "material.memory", "material",
+    "List material textures, slot references and resident Vulkan bytes",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "material|memory|texture",
+    "material.purge_unused",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_material_memory(desc_material_memory);
+
 static const MethodParam params_material_of_object[] = {
     {"object_name", "string", true, "", nullptr, nullptr, "string", false},
 };
@@ -5355,8 +5771,24 @@ static const MethodDescriptor desc_material_of_object = {
 };
 static const MethodRegistration reg_material_of_object(desc_material_of_object);
 
+static const MethodParam params_material_purge_unused[] = {
+    {"dry_run", "bool", false, "", "true", nullptr, "bool", false},
+};
+static const MethodDescriptor desc_material_purge_unused = {
+    "material.purge_unused", "material",
+    "Preview unused material IDs, names and bytes or retire them in place",
+    "Defaults to a dry run. Passing dry_run=false permanently removes unused materials and queues one texture pool refresh. Active IDs are stable.",
+    "write", "SceneWrite", false, "any",
+    "material|purge|unused|texture|cleanup",
+    "material.memory",
+    nullptr, nullptr, nullptr, nullptr,
+    params_material_purge_unused, 1,
+    true
+};
+static const MethodRegistration reg_material_purge_unused(desc_material_purge_unused);
+
 static const MethodParam params_material_set[] = {
-    {"param", "string", true, "Which Principled BSDF property to set. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
+    {"param", "string", true, "Which Principled BSDF property to set. translucent [0,1] is the share of diffuse light a thin leaf passes to its far side. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|translucent|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
     {"object_name", "string", true, "", nullptr, nullptr, "string", false},
     {"value", "float", false, "", nullptr, nullptr, nullptr, false},
 };
@@ -5374,7 +5806,7 @@ static const MethodDescriptor desc_material_set = {
 static const MethodRegistration reg_material_set(desc_material_set);
 
 static const MethodParam params_material_set_param[] = {
-    {"param", "string", true, "Which Principled BSDF property to set. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
+    {"param", "string", true, "Which Principled BSDF property to set. translucent [0,1] is the share of diffuse light a thin leaf passes to its far side. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|translucent|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
     {"material_name", "string", true, "", nullptr, nullptr, "string", false},
     {"value", "float", false, "", nullptr, nullptr, nullptr, false},
 };
@@ -5945,7 +6377,7 @@ static const MethodParam params_model_add[] = {
 static const MethodDescriptor desc_model_add = {
     "model.add", "model",
     "Place a library model as a new object, with exact sizes.",
-    "The result is one closed mesh, ready for mesh.boolean. The base stands on position. Settings left out follow the ones you give; adjusted lists those that had to move into range. A setting outside its range fails and names the range. A taken name gets a number: use the returned object. The size in the reply is in the model's unit.",
+    "The result is one closed mesh, ready for mesh.boolean. The base stands on position. Settings left out follow the ones you give; adjusted lists those that had to move into range. A setting outside its range fails and names the range. A name in use gets a number, and renamed_from then holds the name you asked for: use the returned object. The name of a deleted object is free; undo brings the old one back. The size in the reply is in the model's unit.",
     "write", "SceneWrite|FilesWrite", false, "any",
     "model|add|library|mesh|create|cad",
     "model.library|model.set|mesh.boolean",
@@ -9140,7 +9572,7 @@ static const MethodRegistration reg_project_texture_bake_status(desc_project_tex
 static const MethodDescriptor desc_rayfusion_bake_counters = {
     "rayfusion.bake_counters", "rayfusion",
     "Process-wide counters for the sky/IBL bake and RayFusion probe-field invalidations; a rate that tracks the frame counter is a per-frame rebake.",
-    "Read two samples a few seconds apart and divide by elapsed frames (viewport.frame_telemetry): a counter that climbs once per frame is the bug, one that stays flat clears it. 'sky_captures' = world_sky_capture dispatches; 'ibl_regenerations' = irradiance+prefilter chain; 'probe_source_changes' = times the probe producer's source image really changed. 'probe_invalidations' counts whole-field drops (every probe re-measured, which reads as a flickering shadow while the field refills); the 'cause_*' counters say which input differed at each drop: sky (baked image), geometry (BLAS set), instances (placement of any instance - a moving body changes this every frame), bounce, producer_switch. A single cause tracking probe_invalidations one-to-one is the culprit. 'probe_soft_refreshes' counts instance-placement-only changes handled by refresh (packets kept, re-measured in place); 'probe_invalidations' now counts only HARD drops (sky, geometry set, bounce, producer) and should stay flat in a running Player. MEASURED 2026-11-19 in the Player before this fix: probe_invalidations 0.506/frame, every one cause_instances, valid 16/4000 - the field was blanked faster than its 16-probe budget refilled it. 'trace_deferred' counts traced batches that were refused (env radiance not ready, TLAS rebuilding) and released for retry; before 2026-11-19 those batches were filled with unoccluded sky and marked valid, leaving a permanently wrong patch of slots - a value that keeps climbing means the trace never becomes ready. 'last_traced' 1 means the traced producer was the one in use at the last service call. Available in the Player.",
+    "'probe_light_changes' counts lamps that settled at a new strength, 'probe_light_marked' the probes moved to the front of the queue for them; both stay flat while lamps are steady. Read two samples a few seconds apart and divide by elapsed frames (viewport.frame_telemetry): a counter that climbs once per frame is the bug, one that stays flat clears it. 'sky_captures' = world_sky_capture dispatches; 'ibl_regenerations' = irradiance+prefilter chain; 'probe_source_changes' = times the probe producer's source image really changed. 'probe_invalidations' counts ONLY HARD whole-field drops (sky, geometry set, producer switch, bounce on/off toggle); 'probe_soft_refreshes' counts soft refreshes (instance placement, bounce table/light/material/emissive/sun changes) that keep valid probes live while sweeping slots in place. The 'cause_*' counters say which input differed at each revision change (sky, geometry, instances, bounce, producer_switch), and 'cause_bounce_hits', 'cause_bounce_materials', 'cause_bounce_lights', 'cause_bounce_emissives', 'cause_bounce_sun' split cause_bounce by table component. 'trace_deferred' counts traced batches that were refused (env radiance not ready, TLAS rebuilding) and released for retry. 'last_traced' 1 means the traced producer was the one in use at the last service call. Available in the Player.",
     "read", "Read", false, "any",
     "rayfusion|bake|counters|probe|sky|ibl|flicker|status",
     "rayfusion.probe_field|rayfusion.scene_as|viewport.frame_telemetry",
@@ -9234,7 +9666,7 @@ static const MethodParam params_rayfusion_set_probe_bounce[] = {
 static const MethodDescriptor desc_rayfusion_set_probe_bounce = {
     "rayfusion.set_probe_bounce", "rayfusion",
     "Enable the bounded single diffuse bounce producer for RayFusion probes.",
-    "Requires traced producer and ready hit/material tables. enabled must be a boolean; unknown keys are rejected. applied acknowledges the request, active reports the last published field. Read rayfusion.probe_field bounce_requested/ready/active/reason and unsupported material/light counts. Supports untextured opaque diffuse/emission, environment, point/directional lights only; unsupported hits remain opaque occluders. No volume, alpha, glass, area/spot or analytic sky-sun bounce. At most 192 rays per updated probe including secondary and shadow rays, within the existing quality ray ceiling. Developer switch is session-local. Disable for the 1b-alpha visibility comparison.",
+    "Requires traced producer and ready hit/material tables. enabled must be a boolean; unknown keys are rejected. applied acknowledges the request, active reports the last published field. Read rayfusion.probe_field bounce_requested/ready/active/reason and unsupported material/light counts. Supports untextured opaque diffuse/emission, environment, point/directional/spot lights only; unsupported hits remain opaque occluders. No volume, alpha, glass, area or analytic sky-sun bounce. At most 192 rays per updated probe including secondary and shadow rays, within the existing quality ray ceiling. Developer switch is session-local. Disable for the 1b-alpha visibility comparison.",
     "render", "Render", false, "any",
     "rayfusion|set|probe|bounce",
     "rayfusion.probe_field|rayfusion.set_probe_producer",
@@ -9311,6 +9743,22 @@ static const MethodDescriptor desc_rayfusion_set_probe_producer = {
     true
 };
 static const MethodRegistration reg_rayfusion_set_probe_producer(desc_rayfusion_set_probe_producer);
+
+static const MethodParam params_rayfusion_set_probe_shadow_fill[] = {
+    {"fill", "float", false, "", nullptr, nullptr, "number", false},
+};
+static const MethodDescriptor desc_rayfusion_set_probe_shadow_fill = {
+    "rayfusion.set_probe_shadow_fill", "rayfusion",
+    "Set how much open-sky light dark traced probes get back (0..1, default 0.7).",
+    "An art control saved with the project. 0 is the pure traced field, which is darker in shadows than probes off, because without probes every surface receives the unoccluded sky. Fades out as a probe reaches the sky level, so lit areas do not change. No effect on the sky-bake producer. Player: player.operator render.configure probe_shadow_fill.",
+    "render", "Render", false, "any",
+    "rayfusion|set|probe|shadow|fill",
+    "rayfusion.probe_field|rayfusion.set_probe_bounce",
+    nullptr, nullptr, nullptr, nullptr,
+    params_rayfusion_set_probe_shadow_fill, 1,
+    true
+};
+static const MethodRegistration reg_rayfusion_set_probe_shadow_fill(desc_rayfusion_set_probe_shadow_fill);
 
 static const MethodParam params_rayfusion_set_raster_controls[] = {
     {"bands", "bool", true, "", nullptr, nullptr, "bool", false},
@@ -11803,17 +12251,20 @@ static const MethodRegistration reg_rig_weight_stats(desc_rig_weight_stats);
 static const MethodParam params_scatter_add_library_source[] = {
     {"group", "string", true, "", nullptr, nullptr, "string", false},
     {"relative_path", "string", true, "", nullptr, nullptr, "string", false},
+    {"height_m", "float", false, "Mean height in metres; 0 = authored size; omit to guess from the group name", "-1.0", nullptr, "number", false},
+    {"height_variation", "float", false, "Random size spread, 0..0.95 (default 0.15)", "0.15", nullptr, "number", false},
+    {"ground_tilt", "float", false, "0 = stands upright (trees, default), 1 = lies on the slope (logs, rocks)", "0.0", nullptr, "number", false},
 };
 static const MethodDescriptor desc_scatter_add_library_source = {
     "scatter.add_library_source", "scatter",
-    nullptr,
-    nullptr,
+    "Add a plant or rock from the asset library to a scatter group, optionally at a given height.",
+    "height_m 0 keeps the size the asset was authored at. Omitted, the height is GUESSED from the group name and density mask name: forest/tree 8 m, grass/meadow 0.35 m, rock/stone 1.5 m, otherwise 1 m. Read scale_min/scale_max back with scatter.list_groups.",
     "write", "SceneWrite", false, "any",
-    "scatter|add|library|source",
-    nullptr,
-    nullptr, nullptr, nullptr, nullptr,
-    params_scatter_add_library_source, 2,
-    false
+    "scatter|add|library|source|vegetation|scale|height",
+    "scatter.list_assets|scatter.fill",
+    nullptr, nullptr, "scatter.list_groups", nullptr,
+    params_scatter_add_library_source, 5,
+    true
 };
 static const MethodRegistration reg_scatter_add_library_source(desc_scatter_add_library_source);
 
@@ -11911,7 +12362,7 @@ static const MethodParam params_scatter_get_lod[] = {
 static const MethodDescriptor desc_scatter_get_lod = {
     "scatter.get_lod", "scatter",
     "Return a scatter group's LOD chain settings (authored and effective thresholds, keep fractions)",
-    "Thresholds are projected bounding-sphere DIAMETERS in pixels of the viewport height: below lod1_px an instance draws the component-thinned LOD1, below lod2_px LOD2, below proxy_px the cross-ribbon card. effective_* is what the GPU applies (mode auto = defaults, proxy card only for wind foliage; off = source mesh everywhere). Independent of viewport.set_quality, which only drives the triangle-target budget. Which sources actually got LOD meshes (and why not) is in the log lines tagged [ScatterLod]; the visible result is viewport.frame_telemetry lod_triangles/lod_instances.",
+    "Thresholds are projected bounding-sphere DIAMETERS in pixels of the viewport height: below lod1_px an instance draws the component-thinned LOD1, below lod2_px LOD2, below proxy_px the cross-ribbon card. effective_* is what the GPU applies (mode auto = defaults, proxy card only for wind foliage; off = source mesh everywhere). Independent of viewport.set_quality, which only drives the triangle-target budget. built_meshes lists the last raster build per mesh with source (generator/components) and lod0/lod1/lod2 triangle counts (0 means unavailable); why a level is missing is in the log lines tagged [ScatterLod]. The visible result is viewport.frame_telemetry lod_triangles/lod_instances.",
     "read", "Read", false, "any",
     "scatter|get|lod|foliage|performance",
     "scatter.set_lod|viewport.frame_telemetry|viewport.frame_timings",
@@ -12257,6 +12708,23 @@ static const MethodDescriptor desc_scene_export_gltf = {
 };
 static const MethodRegistration reg_scene_export_gltf(desc_scene_export_gltf);
 
+static const MethodParam params_scene_export_usd[] = {
+    {"path", "string", true, "", nullptr, nullptr, "string", false},
+    {"overwrite", "bool", false, "", "false", nullptr, "bool", false},
+};
+static const MethodDescriptor desc_scene_export_usd = {
+    "scene.export_usd", "scene",
+    "Export meshes, scatter, motion, hair, clouds, cameras and lights to USD, USDA, USDC or USDZ",
+    "Absolute output path. Overwrite defaults to false. USDZ embeds PNG and VDB assets. Other formats use a sibling directory. Check cameras, lights and camera_light_samples for shot data.",
+    "write", "FilesWrite", false, "any",
+    "scene|export|usd|usda|usdc|usdz|instancing|skeleton|animation",
+    "scene.import_model|scene.usd_status",
+    nullptr, nullptr, nullptr, nullptr,
+    params_scene_export_usd, 2,
+    true
+};
+static const MethodRegistration reg_scene_export_usd(desc_scene_export_usd);
+
 static const MethodParam params_scene_generate_grains[] = {
     {"type", "string", false, "rock|voronoi|snow|crystal", "voronoi", "rock|voronoi|snow|crystal", nullptr, false},
     {"name", "string", false, "Authoring control", "Grain", nullptr, "string", false},
@@ -12374,7 +12842,7 @@ static const MethodParam params_scene_import_model[] = {
 };
 static const MethodDescriptor desc_scene_import_model = {
     "scene.import_model", "scene",
-    "Import a model file (glTF/FBX/OBJ) into the scene",
+    "Import glTF, FBX, OBJ or USD. Studio queues USD asynchronously. Poll scene.usd_status.",
     nullptr,
     "write", "FilesRead|SceneWrite", false, "any",
     "scene|import|model|load|asset|mesh",
@@ -12657,6 +13125,19 @@ static const MethodDescriptor desc_scene_solo = {
     true
 };
 static const MethodRegistration reg_scene_solo(desc_scene_solo);
+
+static const MethodDescriptor desc_scene_usd_status = {
+    "scene.usd_status", "scene",
+    "Inspect USD import state, geometry, materials, rigs, hair, clouds, cameras, lights and errors",
+    nullptr,
+    "read", "Read", false, "any",
+    "scene|usd|status|import",
+    "scene.import_model",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_scene_usd_status(desc_scene_usd_status);
 
 static const MethodParam params_script_run_file[] = {
     {"path", "string", true, "", nullptr, nullptr, "string", false},
@@ -14166,7 +14647,7 @@ static const MethodParam params_terrain_evaluate[] = {
 static const MethodDescriptor desc_terrain_evaluate = {
     "terrain.evaluate", "terrain",
     "Evaluate the terrain node graph and bake the result into the heightfield",
-    nullptr,
+    "Returns at once; poll terrain.evaluation_status. path says what had to be redone: material (splat/SatMap only, geometry and BVH untouched), foliage (scatter only) or full. Unchanged nodes come from the cache in every case.",
     "write", "SceneWrite", false, "any",
     "terrain|evaluate|landscape|bake|apply",
     "terrain.evaluation_status|terrain.cancel_evaluation",
@@ -14260,6 +14741,19 @@ static const MethodDescriptor desc_terrain_get = {
 };
 static const MethodRegistration reg_terrain_get(desc_terrain_get);
 
+static const MethodDescriptor desc_terrain_get_lod = {
+    "terrain.get_lod", "terrain",
+    "Read terrain raster LOD and cumulative main, depth and shadow tile counters.",
+    "Counts tiled submissions since set_lod, excluding fallback draws and cached shadows. Levels use strides 1,2,4,8.",
+    "read", "Read", false, "any",
+    "terrain|get|lod",
+    "terrain.set_lod",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_terrain_get_lod(desc_terrain_get_lod);
+
 static const MethodParam params_terrain_import_heightmap[] = {
     {"filepath", "string", true, "", nullptr, nullptr, "string", false},
     {"height_scale", "float", false, "", "100.0", nullptr, "number", false},
@@ -14324,6 +14818,22 @@ static const MethodDescriptor desc_terrain_list_fields = {
     true
 };
 static const MethodRegistration reg_terrain_list_fields(desc_terrain_list_fields);
+
+static const MethodParam params_terrain_list_frozen_nodes[] = {
+    {"name", "string", true, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_terrain_list_frozen_nodes = {
+    "terrain.list_frozen_nodes", "terrain",
+    "List the erosion nodes of a terrain and whether their results are frozen",
+    "state: live runs on every evaluation, pending is captured by the next one, frozen serves the stored maps, suspended means the field resolution changed and the node runs live again. settings_changed says the node or one above it was edited after the capture; the terrain still shows the stored result. Contents of image files read by input nodes are not compared.",
+    "read", "Read", false, "any",
+    "terrain|list|frozen|nodes|landscape|erosion|freeze|bake|repeatable",
+    "terrain.set_node_frozen|terrain.evaluate",
+    nullptr, nullptr, nullptr, nullptr,
+    params_terrain_list_frozen_nodes, 1,
+    true
+};
+static const MethodRegistration reg_terrain_list_frozen_nodes(desc_terrain_list_frozen_nodes);
 
 static const MethodParam params_terrain_list_layers[] = {
     {"name", "string", true, "", nullptr, nullptr, "string", false},
@@ -14673,6 +15183,7 @@ static const MethodRegistration reg_terrain_sculpt(desc_terrain_sculpt);
 static const MethodParam params_terrain_set_layer[] = {
     {"slot", "int", true, "0-3 splat-weighted, 4-7 semantic overlay (4=Flow 5=Wetness 6=Ice 7=Hardness)", nullptr, nullptr, "number", false},
     {"name", "string", true, "", nullptr, nullptr, "string", false},
+    {"terrain_blend", "int", false, "Terrain-wide bits 0-7, default 0. Add 1 height (material height slot), 2 distant macro and 4 steep triplanar. Read back via list_layers.", nullptr, nullptr, "number", false},
     {"material", "string", false, "Material name to bind; \"\" clears the slot; omit to leave unchanged", nullptr, nullptr, nullptr, false},
     {"uv_scale", "float", false, "Tiling scale; omit to leave unchanged", nullptr, nullptr, nullptr, false},
     {"overlay_strength", "float", false, "Overlay dial [0,1] for slots 4-7; omit to leave unchanged", nullptr, nullptr, nullptr, false},
@@ -14686,10 +15197,26 @@ static const MethodDescriptor desc_terrain_set_layer = {
     "terrain|set|layer|landscape|material|splat|semantic|river",
     "terrain.list_layers",
     nullptr, nullptr, "terrain.list_layers", nullptr,
-    params_terrain_set_layer, 6,
+    params_terrain_set_layer, 7,
     true
 };
 static const MethodRegistration reg_terrain_set_layer(desc_terrain_set_layer);
+
+static const MethodParam params_terrain_set_lod[] = {
+    {"settings", "object", true, "enabled boolean or pixels 0.1 to 1.0, default true and 0.75. No effect on collision or RT.", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_terrain_set_lod = {
+    "terrain.set_lod", "terrain",
+    "Configure runtime terrain raster LOD and reset counters.",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "terrain|set|lod",
+    "terrain.get_lod",
+    nullptr, nullptr, nullptr, nullptr,
+    params_terrain_set_lod, 1,
+    true
+};
+static const MethodRegistration reg_terrain_set_lod(desc_terrain_set_lod);
 
 static const MethodParam params_terrain_set_mesh_resolution[] = {
     {"name", "string", true, "Terrain name", nullptr, nullptr, "string", false},
@@ -14707,6 +15234,24 @@ static const MethodDescriptor desc_terrain_set_mesh_resolution = {
     true
 };
 static const MethodRegistration reg_terrain_set_mesh_resolution(desc_terrain_set_mesh_resolution);
+
+static const MethodParam params_terrain_set_node_frozen[] = {
+    {"name", "string", true, "", nullptr, nullptr, "string", false},
+    {"node_id", "int", true, "", nullptr, nullptr, "number", false},
+    {"frozen", "bool", false, "", "true", nullptr, "bool", false},
+};
+static const MethodDescriptor desc_terrain_set_node_frozen = {
+    "terrain.set_node_frozen", "terrain",
+    "Keep an erosion node's result with the project so every open gives the same ground",
+    "GPU droplet erosion is not repeatable: without this the ground moves up to a metre between project opens. A frozen node never runs and never pulls the nodes above it, which also shortens the open. Hydraulic, thermal, fluvial and wind erosion only. Freeze every erosion node in the chain, then terrain.evaluate, then project.save; the maps are written next to the project file. Freezing a frozen node captures a new run.",
+    "write", "SceneWrite", false, "any",
+    "terrain|set|node|frozen|landscape|erosion|freeze|bake|repeatable",
+    "terrain.list_frozen_nodes|terrain.evaluate|project.save",
+    nullptr, nullptr, nullptr, nullptr,
+    params_terrain_set_node_frozen, 3,
+    true
+};
+static const MethodRegistration reg_terrain_set_node_frozen(desc_terrain_set_node_frozen);
 
 static const MethodParam params_terrain_set_paint_resolution[] = {
     {"name", "string", true, "", nullptr, nullptr, "string", false},
@@ -15063,8 +15608,8 @@ static const MethodParam params_vegetation_scatter[] = {
     {"group", "string", true, "group name or ID as text", nullptr, nullptr, nullptr, false},
     {"slot", "int", false, "zero-based source index for get, refresh, detach or variants", nullptr, nullptr, nullptr, false},
     {"expected", "object", false, "state returned by distribution, required for bind and refill", nullptr, nullptr, nullptr, false},
-    {"rules", "object", false, "bind only, patch of state.rules. Empty mask clears a field.", nullptr, nullptr, nullptr, false},
-    {"action", "string", false, "get (default), refresh, detach, variants, distribution, bind, refill, wind_play, wind_stop or wind_status (group * for raster clock). Use scatter.set_wind with group plant:<source_id> for a scene plant.", nullptr, nullptr, nullptr, false},
+    {"rules", "object", false, "population settings or bind patch of state.rules. Empty mask clears a field.", nullptr, nullptr, nullptr, false},
+    {"action", "string", false, "populate_plan, populate_apply, get (default), refresh, detach, variants, distribution, bind, refill, wind_play, wind_stop or wind_status (group * for raster clock). Use scatter.set_wind with group plant:<source_id> for a scene plant.", nullptr, nullptr, nullptr, false},
     {"source_id", "string", false, "required for mutations", nullptr, nullptr, nullptr, false},
     {"revision", "int", false, "plant revision required for variants", nullptr, nullptr, nullptr, false},
     {"count", "int", false, "2-4 including the original, default 3", nullptr, nullptr, nullptr, false},
@@ -15074,8 +15619,8 @@ static const MethodParam params_vegetation_scatter[] = {
 };
 static const MethodDescriptor desc_vegetation_scatter = {
     "vegetation.scatter", "vegetation",
-    "Inspect, refresh, detach or vary an editable plant in a scatter or foliage group.",
-    "Use distribution with group and source_id to inspect state and terrain fields. Bind links a source and updates group rules without changing placements. Refill replaces every placement in a linked terrain group. Both support scene undo. Get returns a recipe usable with vegetation.scene_apply even after deleting the scene object. Detach creates an independent editable source without moving placements.",
+    "Plan or populate terrain vegetation, inspect or edit a scatter source.",
+    "populate_plan accepts group=terrain name and rules.profiles (array of author settings, default assets/vegetation/biome_profiles.json), grid 2..1024, limit 0..250000, seed 0..999999, variants 2..4, treeline, sea_y, temperature (C), moisture (0..1), lapse, exclude (field names), water_field, temperature_field and moisture_field. Pass the same rules and expected=plan to populate_apply. Existing groups are skipped. Both require SceneWrite. Use distribution with group and source_id to inspect state and terrain fields. Bind links a source and updates group rules without changing placements. Refill replaces every placement in a linked terrain group. Both support scene undo. Get returns a recipe usable with vegetation.scene_apply even after deleting the scene object. Detach creates an independent editable source without moving placements.",
     "write", "SceneWrite", false, "any",
     "vegetation|scatter|foliage",
     nullptr,
@@ -15482,6 +16027,19 @@ static const MethodDescriptor desc_viewport_raster_depth_prepass = {
 };
 static const MethodRegistration reg_viewport_raster_depth_prepass(desc_viewport_raster_depth_prepass);
 
+static const MethodDescriptor desc_viewport_raster_path = {
+    "viewport.raster_path", "viewport",
+    "Report the raster shading path: requested, active on the last frame, meshes through ids, reason",
+    nullptr,
+    "render", "Render", false, "mode, active, meshes, cutout_meshes, forward_meshes, draws, build_ms, reason, skip_hidden",
+    "viewport|raster|path|performance|visibility",
+    "viewport.set_raster_path|viewport.frame_timings",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_viewport_raster_path(desc_viewport_raster_path);
+
 static const MethodParam params_viewport_reload_shaders[] = {
     {"names", "any", false, "", nullptr, nullptr, nullptr, false},
 };
@@ -15782,6 +16340,23 @@ static const MethodDescriptor desc_viewport_set_raster_gpu_instancing = {
 };
 static const MethodRegistration reg_viewport_set_raster_gpu_instancing(desc_viewport_set_raster_gpu_instancing);
 
+static const MethodParam params_viewport_set_raster_path[] = {
+    {"mode", "string", true, "forward or visibility", nullptr, "forward|visibility", "string", false},
+    {"skip_hidden", "bool", false, "true (default) = scatter instances that owned no pixel for 48 frames are drawn only every 4-8 frames; false = draw every candidate (A/B)", nullptr, nullptr, "bool", false},
+};
+static const MethodDescriptor desc_viewport_set_raster_path = {
+    "viewport.set_raster_path", "viewport",
+    "Choose how covered meshes are shaded in the raster viewport: forward or visibility",
+    "forward = every triangle is drawn twice (depth prepass + main pass). visibility = covered meshes are drawn once into {draw, instance, triangle} ids and one fullscreen pass shades each pixel from them; glass, blended and material-graph meshes, snow, spheres and water stay forward. The default is visibility; it needs the material viewport, its depth prepass, buffer device address and a non-tiled GPU, and falls back to forward by itself. forward is for A/B measurement. The first switch builds the shading pipeline and stalls for up to a few seconds. Process-wide, not saved with the project. Read viewport.raster_path for what the last frame really used.",
+    "render", "Render", false, "any",
+    "viewport|set|raster|path|performance|visibility|prepass",
+    "viewport.raster_path|viewport.frame_timings|viewport.set_raster_depth_prepass",
+    nullptr, nullptr, "viewport.raster_path", nullptr,
+    params_viewport_set_raster_path, 2,
+    true
+};
+static const MethodRegistration reg_viewport_set_raster_path(desc_viewport_set_raster_path);
+
 static const MethodParam params_viewport_set_rt_shadow[] = {
     {"enabled", "bool", true, "", nullptr, nullptr, "bool", false},
 };
@@ -15900,22 +16475,6 @@ static const MethodDescriptor desc_viewport_set_taa = {
 };
 static const MethodRegistration reg_viewport_set_taa(desc_viewport_set_taa);
 
-static const MethodParam params_viewport_set_vis_buffer[] = {
-    {"mode", "string", false, "", "shaded", nullptr, "string", false},
-};
-static const MethodDescriptor desc_viewport_set_vis_buffer = {
-    "viewport.set_vis_buffer", "viewport",
-    nullptr,
-    nullptr,
-    "render", "Render", false, "any",
-    "viewport|set|vis|buffer",
-    nullptr,
-    nullptr, nullptr, nullptr, nullptr,
-    params_viewport_set_vis_buffer, 1,
-    false
-};
-static const MethodRegistration reg_viewport_set_vis_buffer(desc_viewport_set_vis_buffer);
-
 static const MethodDescriptor desc_viewport_shading = {
     "viewport.shading", "viewport",
     "Report which viewport shading mode is on screen and whether the interactive raster viewport exists",
@@ -16006,19 +16565,6 @@ static const MethodDescriptor desc_viewport_texture_streaming_status = {
     false
 };
 static const MethodRegistration reg_viewport_texture_streaming_status(desc_viewport_texture_streaming_status);
-
-static const MethodDescriptor desc_viewport_vis_buffer_stats = {
-    "viewport.vis_buffer_stats", "viewport",
-    nullptr,
-    nullptr,
-    "render", "Render", false, "any",
-    "viewport|vis|buffer|stats",
-    nullptr,
-    nullptr, nullptr, nullptr, nullptr,
-    nullptr, 0,
-    false
-};
-static const MethodRegistration reg_viewport_vis_buffer_stats(desc_viewport_vis_buffer_stats);
 
 static const MethodParam params_water_add_wake[] = {
     {"code", "string", false, "", nullptr, nullptr, nullptr, false},
@@ -16348,7 +16894,7 @@ static const MethodRegistration reg_water_shore_status(desc_water_shore_status);
 static const MethodDescriptor desc_water_status = {
     "water.status", "water",
     "Report the Water V4 world: bodies, clock, cascades, wave sets, renderer limits and the raster water's sky lighting, shadows and temporal inputs",
-    "raster_sky (W2a) is what the RayFusion/raster water was last lit by: source ibl = the prefiltered environment RayFusion surfaces read (HDRI or the baked Physical Sky), color = solid world colour, fallback = that IBL was not ready, so the sea ignores the sky's colour; none = no frame drawn with water yet. sun_radiance is the directional light's colour x intensity with no floor: at dusk it should turn red with the terrain, after sunset the sea goes dark. raster_sky.sun_shadow (W2b): atlas = the water reads the scene's shadow cascades of that sun; no_cascades = the light casts no shadow or got no atlas tiles; no_atlas = shadows are off; none = no directional light. cloud_shadow = the cloud shadow map is bound. raster_frame is the last frame with water: temporal (fsr, taa or none) reads its motion_vectors and depth; motion_vectors is false on the first frame after a reset; depth_merged is false with the camera in or under the water, on purpose.",
+    "raster_sky (W2a) is what the RayFusion/raster water was last lit by: source ibl = the prefiltered environment RayFusion surfaces read (HDRI or the baked Physical Sky), color = solid world colour, fallback = that IBL was not ready, so the sea ignores the sky's colour; none = no frame drawn with water yet. sun_radiance is the directional light's colour x intensity with no floor: at dusk it should turn red with the terrain, after sunset the sea goes dark. raster_sky.sun_shadow (W2b): atlas = the water reads the scene's shadow cascades of that sun; no_cascades = the light casts no shadow or got no atlas tiles; no_atlas = shadows are off; none = no directional light. cloud_shadow = the cloud shadow map is bound. raster_frame is the last frame with water: temporal (fsr, taa or none) reads its motion_vectors and depth; motion_vectors is false on the first frame after a reset; depth_merged is false with the camera in or under the water, on purpose; river_triangles_drawn of river_triangles is what frustum culling left of the river ribbons. out_of_view = no water inside the view, the whole surface pass was skipped (drawn is then false on purpose). open_water_in_view = an ocean or lake is inside the view frustum, terrain may still hide it. waves_held = no ocean/lake pixel reached the screen for some frames, so the waves were not updated this frame (they are, every 0.2 s of water time).",
     "read", "Read", false, "any",
     "water|status|ocean|sky|atmosphere|shadow|motion|taa|fsr",
     "water.rt_status|water.list|world.set_climate",
@@ -16499,6 +17045,19 @@ static const MethodDescriptor desc_world_atmosphere_stats = {
 };
 static const MethodRegistration reg_world_atmosphere_stats(desc_world_atmosphere_stats);
 
+static const MethodDescriptor desc_world_changes = {
+    "world.changes", "world",
+    "The world clock and every recorded change, with whether it still holds.",
+    nullptr,
+    "read", "Read", false, "any",
+    "world|changes|ledger|clock|inspect|living world",
+    "world.record_change",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_world_changes(desc_world_changes);
+
 static const MethodDescriptor desc_world_cloud_stats = {
     "world.cloud_stats", "world",
     "Per-backend cloud resource counters (textures built, noise/weather generations, sample dispatches) and the live lightning events with their lit-base flash lights",
@@ -16511,6 +17070,19 @@ static const MethodDescriptor desc_world_cloud_stats = {
     true
 };
 static const MethodRegistration reg_world_cloud_stats(desc_world_cloud_stats);
+
+static const MethodDescriptor desc_world_despawn = {
+    "world.despawn", "world",
+    "Remove objects made by world.spawn.",
+    "Give handles or all, not both. An old handle counts as skipped and is no error.",
+    "write", "SceneWrite", false, "any",
+    "world|despawn|remove|runtime|living world",
+    "world.spawn|world.spawned",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_world_despawn(desc_world_despawn);
 
 static const MethodDescriptor desc_world_ensure_sun_light = {
     "world.ensure_sun_light", "world",
@@ -16616,6 +17188,32 @@ static const MethodDescriptor desc_world_get_weather = {
 };
 static const MethodRegistration reg_world_get_weather(desc_world_get_weather);
 
+static const MethodDescriptor desc_world_light_volume_get = {
+    "world.light_volume.get", "world",
+    "Read the realtime light volume (light shafts, sun-shadowed fog and dust): settings, whether the last viewport frame drew it and why not.",
+    "drawn=false with a reason is the first thing to check: disabled, no_physical_sky, no_fog_or_dust, no_aerial_froxel, no_pipeline. sun_shadow must be 'atlas' and cascades > 0 for shafts; no_cascades means the light casts none or the ray shadow pass took it over. Cost is inside the aerial_froxel stage of viewport.frame_timings. Raster viewport and Player only.",
+    "read", "Read", false, "object",
+    "world|light|volume|get|environment|atmosphere|fog|dust|godrays|shafts",
+    "world.light_volume.set|world.get_aerial|viewport.frame_timings",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_world_light_volume_get(desc_world_light_volume_get);
+
+static const MethodDescriptor desc_world_light_volume_set = {
+    "world.light_volume.set", "world",
+    "Change the realtime light volume; all fields are accepted or none. Saved in the project.",
+    "The height fog of world.set_aerial is lit by the same volume; dust is an extra layer with its own phase function, there to show shafts: it fades out where the sun shadow cascades end (shadow_distance_m), so far views stay clear; use fog for distance. Prefer little dust and a high dust_gain (0.001 and 3) to dense dust. Out-of-range values are rejected.",
+    "write", "SceneWrite", false, "any",
+    "world|light|volume|set|environment|atmosphere|fog|dust|godrays|shafts",
+    "world.light_volume.get|world.set_aerial",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_world_light_volume_set(desc_world_light_volume_set);
+
 static const MethodDescriptor desc_world_local_weather_stats = {
     "world.local_weather_stats", "world",
     "Published local weather: fog map placement, revision, drivers and coverage, terrain field, fog texels on each GPU",
@@ -16628,6 +17226,58 @@ static const MethodDescriptor desc_world_local_weather_stats = {
     true
 };
 static const MethodRegistration reg_world_local_weather_stats(desc_world_local_weather_stats);
+
+static const MethodDescriptor desc_world_night_get = {
+    "world.night.get", "world",
+    "Read the night sky: settings, moon direction and phase, night factor, and which body lights the scene (active_light sun|moon|none, light_strength as a fraction of the sun).",
+    "scene_light is the index of the directional light that is handed over to the moon, -1 when none follows the sky sun (world.ensure_sun_light). moon_age_days is the age now.",
+    "read", "Read", false, "any",
+    "world|night|get",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_world_night_get(desc_world_night_get);
+
+static const MethodDescriptor desc_world_night_set = {
+    "world.night.set", "world",
+    "Change the moon and stars of the physical sky; all fields are accepted or none. Saved in the project.",
+    "Works in the Nishita sky mode only. The moon follows the actual sun: opposite when full, beside it when new.",
+    "write", "SceneWrite", false, "any",
+    "world|night|set",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_world_night_set(desc_world_night_set);
+
+static const MethodDescriptor desc_world_plants = {
+    "world.plants", "world",
+    "The scattered plants around a place, nearest first, with the key world.record_change takes.",
+    "Distance is measured on the ground. shown is false for a plant the ledger removed. total counts every match, items at most limit.",
+    "read", "Read", false, "any",
+    "world|plants|plant|tree|scatter|key|find|living world",
+    "world.record_change|world.changes|scatter.list_groups",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_world_plants(desc_world_plants);
+
+static const MethodDescriptor desc_world_record_change = {
+    "world.record_change", "world",
+    "Remember that a generated plant or animal was removed or depleted at the current world time.",
+    "Saved with the project and the game progress. A removed plant returns at the same place when the time is over.",
+    "write", "SceneWrite", false, "any",
+    "world|record|change|ledger|fell|pick|harvest|living world",
+    "world.changes",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_world_record_change(desc_world_record_change);
 
 static const MethodParam params_world_sample_climate[] = {
     {"position", "vec3", true, "Scene position [x, y, z] in metres.", nullptr, nullptr, "vec3", false},
@@ -16902,6 +17552,58 @@ static const MethodDescriptor desc_world_set_thermal = {
     true
 };
 static const MethodRegistration reg_world_set_thermal(desc_world_set_thermal);
+
+static const MethodDescriptor desc_world_spawn = {
+    "world.spawn", "world",
+    "Make copies of scene objects while the world runs, all or none, without rebuilding the scene.",
+    "Each item: source, at, and optionally rotation_deg, scale, collision, rigid_body, key. Copies are never saved and go away when playback stops.",
+    "write", "SceneWrite", false, "any",
+    "world|spawn|create|runtime|living world|copy",
+    "world.despawn|world.spawned",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_world_spawn(desc_world_spawn);
+
+static const MethodDescriptor desc_world_spawned = {
+    "world.spawned", "world",
+    "The living objects made by world.spawn.",
+    "at is the place of birth; a moving body may be elsewhere.",
+    "read", "Read", false, "any",
+    "world|spawned|spawn|inspect|living world",
+    "world.spawn|world.despawn",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_world_spawned(desc_world_spawned);
+
+static const MethodDescriptor desc_world_time_get = {
+    "world.time.get", "world",
+    "Read the world calendar: hour, day of year, latitude, drive_sun, rate, sunrise and sunset.",
+    nullptr,
+    "read", "Read", false, "any",
+    "world|time|get",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_world_time_get(desc_world_time_get);
+
+static const MethodDescriptor desc_world_time_set = {
+    "world.time.set", "world",
+    "Change the world calendar; all fields are accepted or none.",
+    "Fields: hour [0,24) (needs drive_sun), day_of_year 1..365, latitude -90..90, rate >=0, drive_sun bool. Local mean solar time, no time zone.",
+    "write", "SceneWrite", false, "any",
+    "world|time|set",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_world_time_set(desc_world_time_set);
 
 static const MethodParam params_world_trigger_lightning[] = {
     {"intensity", "float", false, "", "1.0", nullptr, "number", false},

@@ -31,6 +31,10 @@ invariant gl_Position;
 
 layout(location = 0) flat out uint vMaterialID;
 layout(location = 1) out vec2 vTexCoord;
+#ifdef RT_VISIBILITY_ID
+// Same position path, so the ids sit on exactly the depth other passes compare with.
+layout(location = 2) flat out uint vVisInstance;
+#endif
 
 layout(push_constant) uniform MaterialPreviewPushConstants {
     mat4 viewProj;
@@ -70,7 +74,11 @@ void main() {
     // the payload is rebuilt from the global slot, which is what the cull
     // packs too (src * 4 + level). Grass (no plant) is left unswayed.
     uint existingPayload;
-    if (pc.materialMeta.z != 0u && !unpackHierWind(packedWind, existingPayload)) {
+    // 5 is the stable rest pose of a distant direct forest batch. Zero
+    // clears both legacy and hierarchical wind, even on a tile redraw.
+    if (pc.materialMeta.z == 5u) {
+        packedWind = 0.0;
+    } else if (pc.materialMeta.z != 0u && !unpackHierWind(packedWind, existingPayload)) {
         packedWind = packHierWind(uint(gl_InstanceIndex) * 4u + (pc.materialMeta.z - 1u));
     }
 #endif
@@ -102,4 +110,7 @@ void main() {
     vMaterialID = inMaterialID | blendBits;
     if (hasPlantTint(inMaterialID)) vMaterialID &= 0xffffu;
     vTexCoord = card ? cardUV : vec2(inTexCoord.x, 1.0 - inTexCoord.y);
+#ifdef RT_VISIBILITY_ID
+    vVisInstance = uint(gl_InstanceIndex) - pc.materialMeta.w;
+#endif
 }

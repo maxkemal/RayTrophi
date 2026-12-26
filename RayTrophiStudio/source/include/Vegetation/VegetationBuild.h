@@ -69,6 +69,7 @@ struct BuildResult {
     std::vector<Part> parts;
     std::vector<Material> materials;
     std::vector<LimbInfo> limbs;
+    std::vector<uint32_t> treeLod; // portable grid and shoot ranges, revision 1
     uint32_t leaves = 0;
     std::string recipeJson;
     std::string generatorVersion;

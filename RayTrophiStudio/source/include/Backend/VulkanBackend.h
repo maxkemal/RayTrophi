@@ -49,6 +49,8 @@
 #include "Backend/AcousticGpuPass.h"
 #include "Backend/AcousticSurfacePass.h"
 #include "Backend/IViewportBackend.h"
+#include "LiveWorld/SpawnChanges.h"
+#include "Vegetation/ScatterVisibility.h"
 #include "Backend/SceneTextureManager.h"
 // ProbeTexel is part of the probe producer signature below; the header is
 // std-only, so including it costs nothing beyond the ABI it defines.
@@ -77,6 +79,7 @@ class Texture;
 #include <array>
 #include <chrono>
 
+namespace TerrainRaster { struct Grid; }
 namespace Backend::MaterialTextureStorage { class Storage; }
 
 namespace VulkanRT {
@@ -386,6 +389,7 @@ struct TLASInstance {
     uint32_t msfCharTex = 0;
     // char_color RGB in low 24; high byte = 6-bit molten emission + erosion flags.
     uint32_t msfCharPacked = 0;
+    bool freeRow = false; // no object: mask 0, waits for the next spawned one
 };
 
 struct VkInstanceData {
@@ -1492,6 +1496,14 @@ public:
     float    m_tmBounceScale = 0.0f;
     float    m_tmOverlay = 0.0f;
     float    m_tmCam[3] = { 0.0f, 0.0f, 0.0f };
+    void recordFaunaOverlay(VkCommandBuffer cmd, uint32_t w, uint32_t h, uint32_t slot);
+    void releaseFaunaOverlay();
+    void setFaunaSun(const std::vector<VkGpuLight>& lights);
+    struct FaunaResources;
+    std::shared_ptr<FaunaResources> m_fauna;
+    VkGpuLight m_faunaSun{};
+    std::vector<uint32_t> m_faunaSunShader;
+    std::vector<uint32_t> m_faunaShader;
     VkPipeline m_tonemapPipeline = VK_NULL_HANDLE;
     VkPipelineLayout m_tonemapPipelineLayout = VK_NULL_HANDLE;
     VkDescriptorSetLayout m_tonemapDescLayout = VK_NULL_HANDLE;
@@ -1942,6 +1954,8 @@ namespace RayFusion {
 class SphereImpostorRenderer;
 class SphereSceneAS;
 }
+
+class DirectionalLight;
 
 namespace Backend {
 
@@ -2422,9 +2436,7 @@ public:
     bool patchRasterMeshTriangles(const std::string& nodeName,
                                   const std::vector<size_t>& dirtyIndices,
                                   const std::vector<std::pair<int, std::shared_ptr<Triangle>>>& meshEntries);
-    bool cloneRasterObjectByNodeName(const std::string& sourceNodeName,
-                                     const std::string& newNodeName,
-                                     const Matrix4x4& transform) override;
+    bool cloneRasterObjects(const std::vector<RasterObjectClone>& clones) override;
     bool cloneRtObjectByNodeName(const std::string& sourceNodeName,
                                  const std::string& newNodeName,
                                  const std::shared_ptr<Hittable>& representativeSource,
@@ -2432,6 +2444,15 @@ public:
     void buildRasterGeometry(const std::vector<std::shared_ptr<Hittable>>& objects);
     bool refreshRasterScatterInstances();
     bool refreshRtScatterInstances();
+    // Plants the world's ledger hides or gives back (InstanceManager::
+    // updateScatterVisibility): only masks change. False: the copy is older than
+    // the scatter, lay its rows out again with the refresh above.
+    bool applyRasterScatterVisibility();
+    bool applyRtScatterVisibility();
+    // Objects born or removed while the world runs, in the ray traced copy
+    // (package W3). False: build the copy in full.
+    bool applyRtSpawns(const LiveWorld::SpawnChanges::Batch& batch,
+                       const std::vector<std::shared_ptr<Hittable>>& objects);
     void setRasterScatterPaintActive(bool active);
     void syncRasterInstanceTransforms(const std::vector<std::shared_ptr<Hittable>>& objects);
     void syncRasterSkinnedVertices(const std::vector<std::shared_ptr<Hittable>>& objects,
@@ -2444,6 +2465,19 @@ public:
         m_rasterBuiltGeometryGeneration = toGeneration;
         m_rasterBuiltGenSource = "in_place_mesh_edit";
         return true;
+    }
+    // The same for objects that were born or removed (VulkanViewportBackend::
+    // applyRasterSpawns). Everything else on screen is as before, so temporal
+    // history and shadow tiles stay valid: see rasterHistoryGeneration().
+    bool adoptRasterSpawnGeneration(uint64_t fromGeneration, uint64_t toGeneration) {
+        if (!adoptRasterGeometryGeneration(fromGeneration, toGeneration)) return false;
+        m_rasterSpawnGenerations += toGeneration - fromGeneration;
+        m_rasterBuiltGenSource = "scene_spawns";
+        return true;
+    }
+    // Moves with every change of the raster copy except births and removals.
+    uint64_t rasterHistoryGeneration() const {
+        return m_rasterBuiltGeometryGeneration - m_rasterSpawnGenerations;
     }
     // Raster-only invalidation: the next buildRasterGeometry runs even though
     // the scene generation did not move. Meshes are torn down by that build.
@@ -3246,7 +3280,10 @@ protected:
     // Packs every 2D material texture into shared 2D-array pages (single storage
     // for RT bindless views and the viewport's page arrays). Waits for the device.
     // Called at the end of a scene texture batch. See VulkanTextureCompaction.cpp.
-    void compactMaterialTexturesLocked();
+    void compactMaterialTexturesLocked(bool reclaim = false);
+    void publishTerrainMapsLocked(const std::vector<VulkanRT::VkTerrainLayerData>& layers,
+                                  bool added);
+    int64_t m_terrainDescriptorFallback = 0;
     int64_t uploadCompressedTexture2D(const void* data, uint64_t dataSize, uint32_t width, uint32_t height, VkFormat format);
 
     std::unique_ptr<VulkanRT::VulkanDevice> m_device;
@@ -3628,8 +3665,29 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
     void syncWaterRtFrame(const std::string& shaderDir);
     bool waterRtPrepassDue() const;
     // Records FFT -> grid displacement -> BLAS builds -> in-place TLAS build.
-    void recordWaterRtPrepass(VkCommandBuffer cmd);
+    // True: it also recorded the TLAS rebuild.
+    bool recordWaterRtPrepass(VkCommandBuffer cmd);
     void releaseWaterRtResources();
+
+    // ── Creatures of the living world (VulkanBackend_FaunaRt.cpp) ─────────────
+    // One triangle BLAS whose vertices a compute pass rewrites inside the trace
+    // command buffer. Same call sites as the water surface above.
+    struct FaunaRtState;
+    std::shared_ptr<FaunaRtState> m_faunaRt;
+    void appendFaunaRtSurface(std::vector<VulkanRT::TLASInstance>& instances,
+                              std::vector<std::shared_ptr<Hittable>>& instanceSources);
+    // The accumulated picture no longer shows where the creatures are.
+    bool faunaRtMoved() const;
+    void syncFaunaRtFrame(const std::string& shaderDir);
+    bool faunaRtPrepassDue() const;
+    // True: the BLAS was rebuilt and the TLAS has to follow.
+    bool recordFaunaRtPrepass(VkCommandBuffer cmd);
+    void retryFaunaRt(); // what was recorded did not reach the TLAS
+    void releaseFaunaRtResources();
+    // For a BLAS appended after the hair: moves it in front, returns its index.
+    uint32_t placeBlasBeforeHair(uint32_t blas);
+    // New TLAS from m_vkInstances plus hair. The caller has idled the device.
+    void rebuildTlasOutOfBand();
 
     // TLAS storage for updates
     std::vector<VulkanRT::TLASInstance> m_vkInstances;
@@ -3677,6 +3735,7 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
         bool shadowSkinBoundsValid = false;
         uint64_t shadowGeometryRevision = 0;
         std::shared_ptr<const ShadowGroupPlan> shadowGroups;
+        std::shared_ptr<const TerrainRaster::Grid> terrainGrid;
         bool shadowSkinWorldBounds(const Matrix4x4& transform, AABB& out) const;
         VulkanRT::BufferHandle normalBuffer;   // float3 normals  (GPU_ONLY)
         VulkanRT::BufferHandle uvBuffer;       // float2 UVs (GPU_ONLY) — for MaterialPreview
@@ -3768,7 +3827,18 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
         //   materyale ulasmasi mumkun degil -- ve materyalsiz proxy, uzaktaki
         //   yarim sahnenin dokusuz matcap mukavvaya donmesi demekti.
         std::vector<float> cpuUVs;
+        bool spawnShared = false; // spawned or duplicated objects show this mesh too: never edit it for one node
+        bool spawnOwned = false;  // made for one spawned object, freed after it left
     };
+    // Is the mesh drawn for an object other than `nodeName`? Only spawned and duplicated objects share one.
+    bool rasterMeshHasOtherNodes(const RasterMeshBuffer& mesh, const std::string& nodeName) const {
+        if (!mesh.spawnShared) return false;
+        for (const uint32_t index : mesh.instanceIndices) {
+            if (index < m_rasterInstances.size() && !m_rasterInstances[index].freeRow &&
+                m_rasterInstances[index].nodeName != nodeName) return true;
+        }
+        return false;
+    }
     struct SelectionOutlineDrawItem {
         const RasterMeshBuffer* mesh = nullptr;
         VkDeviceSize instanceByteOffset = 0;
@@ -3784,6 +3854,7 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
         AABB localBBox;            // local-space bounding box (from source mesh)
         AABB worldBBox;            // world-space AABB (localBBox transformed)
         uint8_t mask = 0xFF;       // visibility
+        uint8_t shownMask = 0xFF;  // scatter rows: the mask of a plant that is there
         int scatterGroupId = -1;   // direct InstanceManager lookup for large scatter groups
         bool rayFusionExcluded = false;
         // Slot of a simulation splat pool. Its mask follows the slot's scale
@@ -3800,6 +3871,7 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
         uint8_t fluidProxyChildIndex = 0;
         Matrix4x4 scatterSourceTransform = Matrix4x4::identity();
         int8_t scatterLodHint = -1; // -1=reclassify, 0=full, 1=proxy during paint
+        bool freeRow = false; // no object: mask 0, no name, waits for the next spawned copy
     };
     std::unordered_map<std::string, RasterMeshBuffer> m_rasterMeshes;
     std::vector<RasterInstance> m_rasterInstances;
@@ -3982,6 +4054,7 @@ public:
     bool m_rasterUseGlobalInstBuffer = false;  // false = CPU fallback
     void refreshRasterInstanceLayout();
     uint64_t m_rasterBuiltGeometryGeneration = 0;
+    uint64_t m_rasterSpawnGenerations = 0; // part of the above that was births and removals
     // ★★★★ Bumped when the skinned raster vertex buffers are rewritten in
     //   place WITH A DIFFERENT POSE. The RayFusion AS gate hashes buffer
     //   HANDLES and counts, and GPU skinning changes neither -- so without a
@@ -4045,10 +4118,6 @@ private:
     MegaBufferStats meshletMegaBufferStats() const override {
         return m_meshletMegaBuffer ? m_meshletMegaBuffer->stats() : MegaBufferStats{};
     }
-    bool setMeshletVisBufferMode(const std::string& mode) override;
-    VisBufferStats meshletVisBufferStats() const override {
-        return m_meshletVisBuffer ? m_meshletVisBuffer->stats() : VisBufferStats{};
-    }
     FoliageWindStats foliageWindStats() const override;
     void setFoliageWindProbe(uint32_t first, uint32_t count) override;
     bool readFoliageWindProbe(std::vector<FoliageWindProbe>& out) const override;
@@ -4095,6 +4164,18 @@ private:
         bool localSpace = false; // true => refit reads bind/local P_orig, false => live P
     };
     std::unordered_map<uint32_t, SoloIndexedMeshInfo> m_soloBlasIndexedMesh;
+    // Spawned objects (VulkanBackend_LiveWorld.cpp). Shared: traced for several objects, so it
+    // must not be refit for one of them. Spawned: made for one. Free: its object left.
+    std::unordered_set<uint32_t> m_rtSharedBlas;
+    std::unordered_set<uint32_t> m_rtSpawnedBlas;
+    std::vector<uint32_t> m_rtFreeBlas;
+    bool rtBlasServesOthers(uint32_t blasIndex);
+    uint32_t uploadSpawnedBlas(TriangleMesh* mesh, const std::string& key);
+    bool syncRtScatterMirror();
+    // How far each copy has followed InstanceManager::scatterEdits().
+    Vegetation::ScatterCursor m_rasterScatterCursor, m_rtScatterCursor;
+    void rebuildInstanceSyncCache();
+    void publishRtInstances(bool newMeshes);
     // Re-reads a solo indexed BLAS's mesh SoA and MODE_UPDATE-refits it (no 3N gather).
     bool refitIndexedSoloBLAS(uint32_t blasIndex, bool refreshTlas = true);
     bool refitFlatMeshBLAS(const std::string &nodeName, bool refreshTlas);
@@ -4280,8 +4361,38 @@ private:
     uint64_t m_volumeLightCacheEpoch = 0;
     uint64_t m_volumeLightCacheAddressUploaded = 0;   // address in the last world upload
     bool m_worldUploadedOnce = false;
-    // Cached lights when device not yet ready
+    // The lights every pass draws with: the authored ones, with the sun light
+    // replaced by its dusk/moon value at night (VulkanBackend_NightSky.cpp).
     std::vector<std::shared_ptr<Light>> m_cachedLights;
+    std::vector<std::shared_ptr<Light>> m_authoredLights;
+    struct CelestialOverride {
+        int index = -1; // -1: the authored lights pass through
+        Vec3 travel{0, 0, 0}, color{0, 0, 0};
+        float intensity = 0.0f;
+        bool operator==(const CelestialOverride& o) const {
+            return index == o.index && travel.x == o.travel.x && travel.y == o.travel.y &&
+                   travel.z == o.travel.z && color.x == o.color.x && color.y == o.color.y &&
+                   color.z == o.color.z && intensity == o.intensity;
+        }
+    };
+    CelestialOverride m_celestial;
+    std::shared_ptr<DirectionalLight> m_celestialLight;
+    atmosphere::NightInputs m_nightInputs;
+    atmosphere::NightState m_night; // of m_cachedWorld
+    void updateNight();
+    int celestialLightIndex() const;
+    CelestialOverride resolveCelestial() const;
+    std::vector<std::shared_ptr<Light>> effectiveLights();
+    const std::vector<std::shared_ptr<Light>>& cachedLights() const noexcept {
+        return m_cachedLights;
+    }
+    bool isNightMoonless() const noexcept {
+        return m_night.enabled &&
+               (m_night.active == atmosphere::CelestialLight::None ||
+                !(m_night.light_strength > 0.0f));
+    }
+    void refreshCelestialLight();
+    Vec3 mediaSun(float& irradiance) const;
     // Cached world data when device not yet ready
     WorldData m_cachedWorld;
     int64_t m_envTexID = 0;
@@ -4387,7 +4498,6 @@ private:
     uint32_t m_rasterHiZPrevH = 0;
     std::unique_ptr<MeshletMegaBuffer> m_meshletMegaBuffer;
     mutable std::recursive_mutex m_meshletPageMutex;
-    std::unique_ptr<MeshletVisibilityBuffer> m_meshletVisBuffer;
     float m_rasterPrevWindTime = 0.0f;
     uint32_t m_rasterCullDrawSlotCount = 0;
     // ★ Cikti kapasitesi KAYNAKTAN BUYUK olabilir: LOD ayrimi olan her mesh

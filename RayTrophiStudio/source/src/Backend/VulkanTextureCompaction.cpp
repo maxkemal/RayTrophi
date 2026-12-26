@@ -4,6 +4,7 @@
 // Design: docs/dev/MATERIAL_TEXTURE_ARRAYS.md, "C MODELI — KESIN TASARIM".
 
 #include "Backend/VulkanBackend.h"
+#include "Backend/TerrainMapRelease.h"
 #include "Backend/VulkanMaterialTextureBinding.h"
 #include "Backend/VulkanMaterialTextureStorage.h"
 
@@ -12,8 +13,62 @@
 
 namespace Backend {
 
-void VulkanBackendAdapter::compactMaterialTexturesLocked() {
-    if (!m_device || !m_device->isInitialized() || m_uploadedImages.empty()) return;
+// Called under m_mutex after publishing the complete terrain SSBO. The old
+// views stay alive until every active texture binding has been rewritten.
+void VulkanBackendAdapter::publishTerrainMapsLocked(
+    const std::vector<VulkanRT::VkTerrainLayerData>& layers, bool added) {
+    std::vector<int64_t> stale;
+    for (const auto& [key, id] : m_uploadedImageIDs) {
+        const auto reverse = m_textureIdToCacheKey.find(id);
+        if (TerrainMapRelease::obsolete(key, id, layers) &&
+            reverse != m_textureIdToCacheKey.end() && reverse->second == key &&
+            m_uploadedImages.contains(id)) {
+            stale.push_back(id);
+        }
+    }
+    if (stale.empty() || m_inBatchedTextureUpload) {
+        if (added && !m_inBatchedTextureUpload) {
+            compactMaterialTexturesLocked();
+        }
+        return;
+    }
+
+    // A freed RT array slot must never name a dead VkImageView. Keep one
+    // ordinary standalone texel for all unused terrain slots until purge.
+    if (m_device->hasHardwareRT() && !m_terrainDescriptorFallback) {
+        const uint8_t pixel[4] = {0, 0, 0, 255};
+        m_terrainDescriptorFallback = uploadTexture2D(pixel, 1, 1, 4, false, false);
+        if (m_terrainDescriptorFallback <= 0) {
+            m_terrainDescriptorFallback = 0;
+            compactMaterialTexturesLocked();
+            return;
+        }
+    }
+    m_device->waitIdle();
+    std::vector<decltype(m_uploadedImages)::node_type> retired;
+    retired.reserve(stale.size());
+    for (const auto id : stale) {
+        retired.push_back(m_uploadedImages.extract(id));
+    }
+    // A normal append would leave the old array layers allocated forever.
+    compactMaterialTexturesLocked(true);
+    if (m_device->hasHardwareRT()) {
+        const auto& fallback = m_uploadedImages.at(m_terrainDescriptorFallback);
+        for (const auto id : stale) {
+            m_device->updateRTTextureDescriptor(static_cast<uint32_t>(id), fallback);
+        }
+    }
+    m_device->waitIdle();
+    for (auto& node : retired) {
+        const auto id = node.key();
+        // The scene manager's destroy callback looks up the live handle by id.
+        m_uploadedImages.insert(std::move(node));
+        destroyTexture(id);
+    }
+}
+
+void VulkanBackendAdapter::compactMaterialTexturesLocked(bool reclaim) {
+    if (!m_device || !m_device->isInitialized() || (m_uploadedImages.empty() && !reclaim)) return;
     if (!m_textureStorage) {
         m_textureStorage = std::make_unique<Backend::MaterialTextureStorage::Storage>(*m_device);
     }
@@ -56,10 +111,11 @@ void VulkanBackendAdapter::compactMaterialTexturesLocked() {
                                   [this](int64_t id) {
                                       // World and preview environment maps are bound to
                                       // standalone env slots outside the material table.
-                                      return id == m_envTexID ||
+                                      return id == m_terrainDescriptorFallback ||
+                                             id == m_envTexID ||
                                              id == m_interactiveViewport.envMapStudioID ||
                                              id == m_interactiveViewport.envMapOutdoorID;
-                                  });
+                                  }, reclaim);
 
     SCENE_LOG_INFO("[TexturePages] compaction result=" + std::to_string(report.result) +
                    " packed=" + std::to_string(report.texturesPacked) +

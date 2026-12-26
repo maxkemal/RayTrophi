@@ -1,0 +1,1294 @@
+diff --git a/docs/dev/USD_EXPORT.md b/docs/dev/USD_EXPORT.md
+--- a/docs/dev/USD_EXPORT.md
++++ b/docs/dev/USD_EXPORT.md
+@@ -55,9 +55,8 @@
+ The material path emits UsdPreviewSurface, face subsets, first UV set, vertex
+ normals, base color, roughness, metallic, opacity and normal maps. Packed ORM
+ uses G and B. A non-Principled material uses a named neutral fallback. Image
+-encoding uses the existing RGBA8 PNG encoder. C9 reads scalar PreviewSurface
+-values and geometry. Its reader does not restore texture networks, so the image
+-checks use Blender and USD asset resolution.
++encoding uses the existing RGBA8 PNG encoder. The C14 reader follows UsdUVTexture inputs,
++including packaged images. See [USD import](USD_IMPORT.md) for limitations.
+ 
+ ## Animation and skeletons
+ 
+@@ -80,9 +79,8 @@
+ An eight-million matrix sample budget limits memory usage per export.
+ 
+ No runtime graph, procedural IK, morph targets, simulation bake or per-instance
+-motion is exported. The static scatter path remains unchanged. C9 imports
+-geometry and scalar materials only for animated assets. It cannot reconstruct
+-skeletons, animation channels or texture networks.
++motion is exported. The static scatter path remains unchanged. The C14 reader imports
++skeletal clips and rigid transform tracks, including the clip variants above.
+ 
+ ## Verification
+ 
+diff --git a/docs/dev/USD_IMPORT.md b/docs/dev/USD_IMPORT.md
+--- a/docs/dev/USD_IMPORT.md
++++ b/docs/dev/USD_IMPORT.md
+@@ -40,7 +40,7 @@
+ Remote workspaces with enforced path roots reject USD imports because checking the
+ root layer alone cannot authorize every composed asset. Recipe studio_usd_import.
+ 
+-The main thread registers one hidden local TriangleMesh per mesh path and a group
++For static prototypes the main thread registers one hidden local TriangleMesh per mesh path and a group
+ of placements referencing that mesh. Save an RTP copy to carry these into Player.
+ Groups with affine corrections store extended inline rows (the original ten fields
+ and an optional row-major 3x3 matrix). Other groups retain the original binary codec.
+@@ -51,9 +51,56 @@
+ 1 million placements and 4,096 meshes. Prototype geometry is never multiplied by
+ placement count. The default pose uses the stage unit and Y/Z up axis, polygon fans
+ (convex faces), indexed st, authored normals or flat fallback, face subsets and
+-constant UsdPreviewSurface diffuse, opacity, metallic and roughness. Texture networks,
+-animation and skeleton wind are outside this first pass. For concave polygons
++constant UsdPreviewSurface diffuse, opacity, metallic and roughness. See the animation and
++texture support below. For concave polygons
+ triangulate before export. The standalone scripts/test/usd_native_probe.cpp checks
+ decoded lengths, total counts and scripts/test/axis.usda. Pass a second argument
+ of 100 on a large tree to exercise the preflight failure. Studio UI, project roundtrip
+ and render tests require the user build.
++
++## C14 import coverage
++
++Use the same Studio menu, Python or IPC entry points above. The C13 Studio
++target deploys usd_usdSkel. The size measurements above predate that dependency.
++Status adds textures (unique compressed assets), texture_warnings (unresolved or
++unsupported input connections), skeletons, skinned_meshes, animated_objects
++(rigid meshes) and clips (skeletal plus rigid takes). Counts apply to this import.
++A stage containing only a skeleton is valid.
++
++* PreviewSurface inputs can resolve UsdUVTexture assets from external layers
++  and USDZ packages. Studio uses the first st channel, RGB and scalar swizzles,
++  color space and scale/bias for base color, emissive, opacity, normal, roughness
++  and metallic. A missing asset falls back to the scalar and increments warnings.
++  Decode failure aborts registration. The reader allows up to 4096 images,
++  128 MiB per encoded image and 512 MiB total. Decoded maps are limited to
++  16384 pixels per dimension, 64 Mi pixels each and 256 Mi pixels combined.
++* UsdSkel joints are parent-first. Each skeleton gets an independent Studio
++  model prefix and palette range. Geometry bind matrices transform points and
++  inverse-transpose normals before face expansion. Indexed or constant skin
++  weights follow the mesh joint order and are reduced to the strongest four
++  normalized influences. Skins bypass static scatter. The first selected
++  skeleton take is the default. Rigid tracks include ancestor world transforms.
++  Clip variants are read through the stage session layer without saving changes.
++  The import limit is eight million sampled matrices. Time codes are converted
++  at the stage rate. A final frame hold protects the loop endpoint.
++* Scope is linear blend skinning with usable bind and rest matrices, a single
++  placement per animated mesh and TRS animation. PointInstancer motion, blend
++  shapes, hair curves, volumes, cameras, lights, procedural shader graphs,
++  UDIM, UV transform networks and HDR precision are outside this path.
++  Static geometry uses the stage start for sampled points and UVs. Topology
++  changes are not animated. Unsupported skin bindings can fail the import.
++
++### Checks
++
++Run the C13 native test and Blender motion script from USD_EXPORT.md. Then pass
++--motion and the absolute path of blender-motion.usdc to the native test. It
++reconstructs a deformed vertex from imported channels and requires X=5 then
++X=6.5. The four-format tests verify image bytes and channels, two skeletal
++takes, three rigid tracks/takes, and the expanded skin weights. The USDA test
++also swaps the local joint order and rejects a bad index.
++
++In Studio, import motion.usdz into a project copy with an existing rig. Check
++one new skeleton, one skin, two moving objects, five takes, one texture and zero
++texture warnings. Compare frames 0, 12 and 24, switch clips, inspect material
++alpha, save and reopen RTP. Repeat through scene.import_model and poll
++scene.usd_status on later frames. Confirm existing rig bindings are unchanged.
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+@@ -13082,7 +13082,7 @@
+ 
+ static const MethodDescriptor desc_scene_usd_status = {
+     "scene.usd_status", "scene",
+-    "Read the most recent Studio USD import state, counts or error",
++    "Inspect USD import state, error, geometry, texture warnings, rigs and clip counts",
+     nullptr,
+     "read", "Read", false, "any",
+     "scene|usd|status|import",
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp b/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp
+@@ -33,7 +33,7 @@
+         {
+             "studio_usd_import",
+             "Import a USD stage",
+-            "Read USD meshes and preserve nested point instancers in Studio.",
++            "Import USD meshes, scatter, PreviewSurface maps, skeletons and motion in Studio.",
+             {"usd", "usdc", "usda", "usdz", "prototype"},
+             {
+                 {"scene.import_model", "submit an absolute USD path", "Studio idle",
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdReader.cpp b/RayTrophiStudio/source/src/Import/OpenUsdReader.cpp
+--- a/RayTrophiStudio/source/src/Import/OpenUsdReader.cpp
++++ b/RayTrophiStudio/source/src/Import/OpenUsdReader.cpp
+@@ -9,6 +9,20 @@
+ #include <pxr/usd/usdGeom/subset.h>
+ #include <pxr/usd/usdShade/materialBindingAPI.h>
+ #include <pxr/usd/usdShade/shader.h>
++#include <pxr/usd/usd/variantSets.h>
++#include <pxr/usd/usd/editContext.h>
++#include <pxr/usd/usdGeom/xformCache.h>
++#include <pxr/usd/usdSkel/cache.h>
++#include <pxr/usd/usdSkel/root.h>
++#include <pxr/usd/usdSkel/bindingAPI.h>
++#include <pxr/usd/usdSkel/skeletonQuery.h>
++#include <pxr/usd/usdSkel/skinningQuery.h>
++#include <pxr/usd/usdSkel/animQuery.h>
++#include <pxr/usd/ar/asset.h>
++#include <pxr/usd/ar/resolver.h>
++#include <pxr/usd/ar/resolvedPath.h>
++#include <pxr/usd/sdf/assetPath.h>
++#include <pxr/base/gf/vec4f.h>
+ #include <algorithm>
+ #include <cmath>
+ #include <limits>
+@@ -26,7 +40,10 @@
+     }
+ }
+ 
+-Surface surface(const UsdPrim& p) {
++#include "OpenUsdReadMotion.inl"
++#include "OpenUsdTextures.inl"
++
++Surface surface(const UsdPrim& p, Model& model) {
+     Surface s;
+     auto material = UsdShadeMaterialBindingAPI(p).ComputeBoundMaterial();
+     s.name = (material ? material.GetPrim() : p).GetName().GetString();
+@@ -49,6 +66,7 @@
+     input("roughness", s.roughness);
+     input("metallic", s.metallic);
+     input("opacity", s.opacity);
++    readTextures(shader, s, model);
+     return s;
+ }
+ 
+@@ -62,24 +80,27 @@
+     return mode == UsdGeomTokens->faceVarying ? corner : vertex;
+ }
+ 
+-void decode(const UsdPrim& p, Prototype& out) {
++void decode(const UsdPrim& p, Prototype& out, Model& model, MotionReader& motion) {
+     const UsdGeomMesh mesh(p);
+     VtVec3fArray points, normals;
+     VtVec2fArray uv;
+     VtIntArray counts, indices;
+-    check(mesh.GetPointsAttr().Get(&points) && mesh.GetFaceVertexIndicesAttr().Get(&indices)
+-          && mesh.GetFaceVertexCountsAttr().Get(&counts), "Incomplete USD mesh");
++    const auto start = UsdTimeCode(p.GetStage()->GetStartTimeCode());
++    check(mesh.GetPointsAttr().Get(&points, start) &&
++          mesh.GetFaceVertexIndicesAttr().Get(&indices, start) &&
++          mesh.GetFaceVertexCountsAttr().Get(&counts, start), "Incomplete USD mesh");
++    out.path = p.GetPath().GetString();
+     auto st = UsdGeomPrimvarsAPI(p).GetPrimvar(TfToken("st"));
+     if (st && st.HasValue()) {
+-        check(st.ComputeFlattened(&uv), "Invalid st primvar");
++        check(st.ComputeFlattened(&uv, start), "Invalid st primvar");
+     }
+     auto stMode = st ? st.GetInterpolation() : TfToken();
+     auto normalMode = mesh.GetNormalsInterpolation();
+-    mesh.GetNormalsAttr().Get(&normals);
++    mesh.GetNormalsAttr().Get(&normals, start);
++    auto skin = motion.skin(p, out, points, normals);
+     TfToken orientation;
+     mesh.GetOrientationAttr().Get(&orientation);
+-    out.path = p.GetPath().GetString();
+-    out.materials.push_back(surface(p));
++    out.materials.push_back(surface(p, model));
+     std::vector<uint16_t> slots(counts.size());
+     for (const auto& sub : UsdGeomSubset::GetAllGeomSubsets(mesh)) {
+         TfToken kind;
+@@ -88,12 +109,12 @@
+             continue;
+         }
+         VtIntArray ids;
+-        check(sub.GetIndicesAttr().Get(&ids) && out.materials.size() < 65535,
++        check(sub.GetIndicesAttr().Get(&ids, start) && out.materials.size() < 65535,
+               "Invalid USD material subset");
+         for (int i : ids) {
+             slots.at(i) = static_cast<uint16_t>(out.materials.size());
+         }
+-        out.materials.push_back(surface(sub.GetPrim()));
++        out.materials.push_back(surface(sub.GetPrim(), model));
+     }
+     size_t at = 0;
+     for (size_t face = 0; face < counts.size(); ++face) {
+@@ -122,6 +143,9 @@
+                 const auto a = xyz[k];
+                 check(std::isfinite(a[0]+a[1]+a[2]+n[0]+n[1]+n[2]+t[0]+t[1]),
+                       "Non-finite USD geometry");
++                if (!skin.empty()) {
++                    out.weights.push_back(skin.at(v));
++                }
+                 out.positions.push_back({a[0], a[1], a[2]});
+                 out.normals.push_back({n[0], n[1], n[2]});
+                 out.st.push_back({t[0], 1.f - t[1]});
+@@ -166,7 +190,7 @@
+         }
+         if (auto mesh = UsdGeomMesh(p)) {
+             VtIntArray counts;
+-            check(mesh.GetFaceVertexCountsAttr().Get(&counts), "Missing USD topology");
++            check(mesh.GetFaceVertexCountsAttr().Get(&counts, UsdTimeCode(stage->GetStartTimeCode())), "Missing USD topology");
+             for (int n : counts) {
+                 check(n >= 3, "Invalid USD polygon size");
+                 node.expanded += n - 2;
+@@ -246,7 +270,11 @@
+     Reader r;
+     r.stage = UsdStage::Open(file);
+     check(r.stage && r.stage->GetCompositionErrors().empty(), "USD composition failed: " + file);
++    std::vector<SdfPath> skeletonPaths;
+     for (auto p : UsdPrimRange::Stage(r.stage, UsdTraverseInstanceProxies())) {
++        if (p.IsA<UsdSkelSkeleton>()) {
++            skeletonPaths.push_back(p.GetPath());
++        }
+         if (auto pi = UsdGeomPointInstancer(p)) {
+             SdfPathVector paths;
+             pi.GetPrototypesRel().GetTargets(&paths);
+@@ -257,24 +285,40 @@
+     auto& out = r.model;
+     out.instances = root.placements;
+     out.expanded = root.expanded;
+-    check(out.instances && out.instances <= 1000000 && out.triangles <= 10000000 &&
++    check((out.instances || !skeletonPaths.empty()) && out.instances <= 1000000 && out.triangles <= 10000000 &&
+           out.expanded <= limit && out.meshes.size() <= 4096,
+           "USD budget: expanded triangles " + std::to_string(out.expanded) +
+           " (limit " + std::to_string(limit) + "), unique " + std::to_string(out.triangles) +
+           " (limit 10000000), instances " + std::to_string(out.instances) + " (limit 1000000)");
+     const double meters = UsdGeomGetStageMetersPerUnit(r.stage);
++    check(std::isfinite(meters) && meters > 0, "Invalid USD stage units");
+     r.basis.SetScale(meters);
+     if (UsdGeomGetStageUpAxis(r.stage) == UsdGeomTokens->z) {
+         r.basis[1][1] = r.basis[2][2] = 0;
+         r.basis[1][2] = -meters;
+         r.basis[2][1] = meters;
+     }
++    r.place(root, r.basis);
++    out.timeCodesPerSecond = r.stage->GetTimeCodesPerSecond();
++    check(out.timeCodesPerSecond > 0 && std::isfinite(out.timeCodesPerSecond),
++          "Invalid USD time code rate");
++    MotionReader motion{r.stage, out, r.basis};
++    for (const auto& path : skeletonPaths) {
++        motion.skeleton(path);
++    }
++    motion.populate();
+     for (const auto& [path, node] : r.nodes) {
+         if (node.mesh >= 0) {
+-            decode(r.stage->GetPrimAtPath(path), out.meshes[node.mesh]);
+-        }
+-    }
+-    r.place(root, r.basis);
++            decode(r.stage->GetPrimAtPath(path), out.meshes[node.mesh], out, motion);
++        }
++    }
++    // Variant selection can invalidate skinning queries. Finish skins first.
++    for (auto& mesh : out.meshes) {
++        if (mesh.skeleton < 0 && mesh.placements.size() == 1 &&
++            !motion.prototype(SdfPath(mesh.path), r.targets)) {
++            motion.rigid(SdfPath(mesh.path), mesh);
++        }
++    }
+     return std::move(out);
+ }
+ } // namespace StudioUsd
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdReader.h b/RayTrophiStudio/source/src/Import/OpenUsdReader.h
+--- a/RayTrophiStudio/source/src/Import/OpenUsdReader.h
++++ b/RayTrophiStudio/source/src/Import/OpenUsdReader.h
+@@ -1,11 +1,27 @@
+ #pragma once
+ #include <array>
++#include <map>
++#include <utility>
+ #include <cstdint>
+ #include <string>
+ #include <vector>
+ 
+ namespace StudioUsd {
++struct TextureInput {
++    int image = -1;
++    int channel = -1; // RGB, or 0..3 for a single output of UsdUVTexture
++    bool srgb = false;
++    std::array<float, 4> scale{1, 1, 1, 1}, bias{};
++};
++
++struct ImageData {
++    std::vector<unsigned char> bytes;
++};
++
+ struct Surface {
++    TextureInput albedo, rough, metal, alpha, normal, emissive;
++    std::array<float, 3> emission{};
++    float cutoff = 0;
+     std::string name;
+     std::array<float, 3> color{0.5f, 0.5f, 0.5f};
+     float roughness = 0.5f;
+@@ -13,7 +29,29 @@
+     float opacity = 1;
+ };
+ 
++using Matrix = std::array<float, 16>;
++struct Take {
++    std::string name;
++    std::map<double, std::vector<Matrix>> samples;
++};
++
++struct Joint {
++    std::string name;
++    int parent = -1;
++    Matrix rest{}, inverseBind{};
++};
++
++struct Skeleton {
++    std::string path;
++    Matrix placement{};
++    std::vector<Joint> joints;
++    std::vector<Take> takes;
++};
++
+ struct Prototype {
++    int skeleton = -1;
++    std::vector<std::vector<std::pair<int, float>>> weights;
++    std::vector<Take> takes;
+     std::string path;
+     std::vector<std::array<float, 3>> positions, normals;
+     std::vector<std::array<float, 2>> st;
+@@ -23,6 +61,12 @@
+ };
+ 
+ struct Model {
++    std::vector<ImageData> images;
++    std::map<std::string, int> imageIndex;
++    uint64_t imageBytes = 0, textureWarnings = 0;
++    std::vector<Skeleton> skeletons;
++    double timeCodesPerSecond = 24;
++    size_t clips = 0, skinnedMeshes = 0, movingMeshes = 0;
+     std::vector<Prototype> meshes;
+     uint64_t triangles = 0, expanded = 0, instances = 0;
+ };
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdReadMotion.inl b/RayTrophiStudio/source/src/Import/OpenUsdReadMotion.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/OpenUsdReadMotion.inl
+@@ -0,0 +1,251 @@
++// Private to OpenUsdReader.cpp. USD uses row vectors. Studio uses column vectors.
++Matrix studioMatrix(const GfMatrix4d& value) {
++    Matrix result;
++    for (int i = 0; i < 16; ++i) {
++        result[i] = float(value[i % 4][i / 4]);
++        check(std::isfinite(result[i]), "Non-finite USD animation matrix");
++    }
++    return result;
++}
++
++GfMatrix4d inverseChecked(const GfMatrix4d& value) {
++    double det = 0;
++    auto inv = value.GetInverse(&det);
++    check(std::isfinite(det) && det != 0, "Singular USD bind transform");
++    return inv;
++}
++
++struct MotionReader {
++    UsdStageRefPtr stage;
++    Model& model;
++    GfMatrix4d basis;
++    UsdSkelCache cache;
++    std::map<SdfPath, int> rigIds;
++    size_t remaining = 8000000;
++
++    static bool prototype(SdfPath p, const std::set<SdfPath>& targets) {
++        while (p.IsPrimPath()) {
++            if (targets.count(p)) {
++                return true;
++            }
++            p = p.GetParentPath();
++        }
++        return false;
++    }
++
++    void populate() {
++        for (auto p : UsdPrimRange::Stage(stage, UsdTraverseInstanceProxies())) {
++            if (auto root = UsdSkelRoot(p)) {
++                check(cache.Populate(root, UsdTraverseInstanceProxies()), "Bad USD SkelRoot");
++            }
++        }
++    }
++
++    static std::set<double> times(UsdPrim prim) {
++        std::set<double> result;
++        for (auto p = prim; p && !p.IsPseudoRoot(); p = p.GetParent()) {
++            if (auto xf = UsdGeomXformable(p)) {
++                std::vector<double> keys;
++                xf.GetTimeSamples(&keys);
++                result.insert(keys.begin(), keys.end());
++                if (xf.GetResetXformStack()) {
++                    break;
++                }
++            }
++        }
++        return result;
++    }
++
++    void budget(const std::set<double>& keys, size_t count) {
++        check(count && keys.size() <= remaining / count, "USD animation budget exceeded");
++        remaining -= keys.size() * count;
++        for (double t : keys) {
++            check(std::isfinite(t) && std::abs(t) < 1.e9, "Invalid USD time sample");
++        }
++    }
++
++    template<class Fn>
++    void variants(const SdfPath& path, Fn readTake) {
++        auto p = stage->GetPrimAtPath(path);
++        auto set = p.GetVariantSets().GetVariantSet("clip");
++        const auto active = set.GetVariantSelection();
++        readTake(active);
++        if (active.empty() || p.IsInstanceProxy()) {
++            return;
++        }
++        auto names = set.GetVariantNames();
++        check(names.size() <= 256, "Too many USD clip variants");
++        UsdEditContext edit(stage, stage->GetSessionLayer());
++        for (const auto& name : names) {
++            if (name != active) {
++                check(set.SetVariantSelection(name), "Cannot select USD clip");
++                readTake(name);
++            }
++        }
++        check(set.ClearVariantSelection(), "Cannot restore USD clip");
++    }
++
++    void rigid(const SdfPath& path, Prototype& mesh) {
++        variants(path, [&](const std::string& key) {
++            auto p = stage->GetPrimAtPath(path);
++            auto keys = times(p);
++            if (keys.empty()) {
++                return;
++            }
++            if (stage->HasAuthoredTimeCodeRange()) {
++                keys.insert(stage->GetStartTimeCode());
++                keys.insert(stage->GetEndTimeCode());
++            }
++            budget(keys, 1);
++            auto& take = mesh.takes.emplace_back();
++            take.name = key.empty() ? "Transform" : key;
++            UsdGeomXformCache xf;
++            for (double time : keys) {
++                xf.SetTime(UsdTimeCode(time));
++                take.samples[time] = {studioMatrix(xf.GetLocalToWorldTransform(p) * basis)};
++            }
++            ++model.clips;
++        });
++        if (!mesh.takes.empty()) {
++            mesh.placements[0] = mesh.takes.front().samples.begin()->second.front();
++            ++model.movingMeshes;
++        }
++    }
++
++    void skeleton(const SdfPath& path) {
++        auto skel = UsdSkelSkeleton::Get(stage, path);
++        UsdSkelCache initial;
++        auto query = initial.GetSkelQuery(skel);
++        check(bool(query), "Invalid USD skeleton: " + path.GetString());
++        auto order = query.GetJointOrder();
++        auto parents = query.GetTopology().GetParentIndices();
++        VtTokenArray names;
++        skel.GetJointNamesAttr().Get(&names);
++        VtMatrix4dArray rest, bind;
++        check(!order.empty() && order.size() <= 65535 && parents.size() == order.size() &&
++              query.ComputeJointLocalTransforms(&rest, UsdTimeCode::Default(), true) &&
++              query.GetJointWorldBindTransforms(&bind) && rest.size() == order.size() &&
++              bind.size() == order.size(), "Missing USD rest or bind transforms");
++        rigIds.emplace(path, int(model.skeletons.size()));
++        auto& rig = model.skeletons.emplace_back();
++        rig.path = path.GetString();
++        UsdGeomXformCache xf(UsdTimeCode(stage->GetStartTimeCode()));
++        auto world = xf.GetLocalToWorldTransform(skel.GetPrim()) * basis;
++        rig.placement = studioMatrix(world);
++        const auto inv = inverseChecked(world);
++        for (size_t i = 0; i < order.size(); ++i) {
++            auto name = names.size() == order.size() ? names[i].GetString()
++                                                      : order[i].GetString().substr(order[i].GetString().find_last_of('/') + 1);
++            check(parents[i] >= -1 && parents[i] < int(i),
++                  "USD joint hierarchy must be parent-first");
++            rig.joints.push_back({name, parents[i], studioMatrix(rest[i]),
++                                  studioMatrix(inverseChecked(bind[i]))});
++        }
++        variants(path, [&](const std::string& key) {
++            auto current = UsdSkelSkeleton::Get(stage, path);
++            UsdSkelCache local;
++            auto q = local.GetSkelQuery(current);
++            check(q && q.GetJointOrder() == order, "Clip changes USD joint layout");
++            auto keys = times(current.GetPrim());
++            const auto& anim = q.GetAnimQuery();
++            std::string name = key.empty() ? "Motion" : key;
++            if (anim) {
++                std::vector<double> samples;
++                anim.GetJointTransformTimeSamples(&samples);
++                keys.insert(samples.begin(), samples.end());
++                auto source = anim.GetPrim();
++                name = source.GetDisplayName();
++                if (name.empty()) {
++                    name = source.GetName().GetString();
++                }
++                if (keys.empty()) {
++                    keys.insert(stage->GetStartTimeCode());
++                }
++            }
++            if (keys.empty()) {
++                return;
++            }
++            if (stage->HasAuthoredTimeCodeRange() && key.empty()) {
++                keys.insert(stage->GetStartTimeCode());
++                keys.insert(stage->GetEndTimeCode());
++            }
++            budget(keys, order.size());
++            auto& take = rig.takes.emplace_back();
++            take.name = name;
++            UsdGeomXformCache transforms;
++            for (double t : keys) {
++                VtMatrix4dArray pose;
++                check(q.ComputeJointLocalTransforms(&pose, UsdTimeCode(t)) &&
++                      pose.size() == order.size(), "Invalid USD pose: " + name);
++                transforms.SetTime(UsdTimeCode(t));
++                auto delta = transforms.GetLocalToWorldTransform(current.GetPrim()) * basis * inv;
++                auto& frame = take.samples[t];
++                frame.reserve(pose.size());
++                for (size_t i = 0; i < pose.size(); ++i) {
++                    frame.push_back(studioMatrix(parents[i] < 0 ? pose[i] * delta : pose[i]));
++                }
++            }
++            ++model.clips;
++        });
++    }
++
++    using Influences = std::vector<std::vector<std::pair<int, float>>>;
++    Influences skin(const UsdPrim& p, Prototype& mesh, VtVec3fArray& points,
++                    VtVec3fArray& normals) {
++        auto s = cache.GetSkinningQuery(p);
++        if (!s || !s.HasJointInfluences()) {
++            check(!p.HasAttribute(TfToken("primvars:skel:jointWeights")) ||
++                  !p.GetAttribute(TfToken("primvars:skel:jointWeights")).HasAuthoredValue(),
++                  "USD skin missing a valid SkelRoot: " + mesh.path);
++            return {};
++        }
++        auto skel = UsdSkelBindingAPI(p).GetInheritedSkeleton();
++        check(skel && rigIds.count(skel.GetPath()) && mesh.placements.size() == 1,
++              "Unresolved or instanced USD skin: " + p.GetPath().GetString());
++        mesh.skeleton = rigIds.at(skel.GetPath());
++        const auto& rig = model.skeletons.at(mesh.skeleton);
++        mesh.placements[0] = rig.placement;
++        auto order = cache.GetSkelQuery(skel).GetJointOrder();
++        VtTokenArray palette;
++        if (!s.GetJointOrder(&palette) || palette.empty()) {
++            palette = order;
++        }
++        std::map<TfToken, int> ids;
++        for (size_t i = 0; i < order.size(); ++i) {
++            ids.emplace(order[i], int(i));
++        }
++        std::vector<int> remap;
++        for (auto& token : palette) {
++            check(ids.count(token) != 0, "Unknown USD joint: " + token.GetString());
++            remap.push_back(ids.at(token));
++        }
++        VtIntArray joints;
++        VtFloatArray weights;
++        const int n = s.GetNumInfluencesPerComponent();
++        check(n > 0 && n <= 256 && points.size() <= 32000000 / size_t(n) &&
++              s.ComputeVaryingJointInfluences(points.size(), &joints, &weights) &&
++              joints.size() == points.size() * n && weights.size() == joints.size(),
++              "Invalid USD skin dimensions");
++        Influences result(points.size());
++        auto geom = s.GetGeomBindTransform();
++        auto normal = inverseChecked(geom).GetTranspose();
++        for (auto& v : normals) {
++            v = GfVec3f(normal.TransformDir(GfVec3d(v)).GetNormalized());
++        }
++        for (size_t i = 0; i < points.size(); ++i) {
++            points[i] = GfVec3f(geom.Transform(GfVec3d(points[i])));
++            for (int j = 0; j < n; ++j) {
++                auto k = i * n + j;
++                check(std::isfinite(weights[k]) && weights[k] >= 0,
++                      "Invalid USD skin weight");
++                if (weights[k] > 0) {
++                    check(joints[k] >= 0 && size_t(joints[k]) < remap.size(),
++                          "Invalid USD joint index");
++                    result[i].emplace_back(remap[joints[k]], weights[k]);
++                }
++            }
++        }
++        ++model.skinnedMeshes;
++        return result;
++    }
++};
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdTextures.inl b/RayTrophiStudio/source/src/Import/OpenUsdTextures.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/OpenUsdTextures.inl
+@@ -0,0 +1,101 @@
++// Resolve against the authoring layer, including files inside a USDZ package.
++// The OpenUSD worker carries encoded bytes across the thread boundary, not handles.
++int imageIndex(const SdfAssetPath& file, Model& model) {
++    const std::string& path = file.GetResolvedPath();
++    if (path.empty()) {
++        return -1;
++    }
++    auto known = model.imageIndex.find(path);
++    if (known != model.imageIndex.end()) {
++        return known->second;
++    }
++    check(model.images.size() < 4096, "USD texture count exceeds 4096");
++    auto asset = ArGetResolver().OpenAsset(ArResolvedPath(path));
++    if (!asset) {
++        return -1;
++    }
++    const size_t size = asset->GetSize();
++    check(size && size <= (128ull << 20) && model.imageBytes + size <= (512ull << 20),
++          "USD texture budget exceeded (128 MiB per image, 512 MiB per import)");
++    ImageData data;
++    data.bytes.resize(size);
++    check(asset->Read(data.bytes.data(), size, 0) == size, "Incomplete USD image: " + path);
++    int index = int(model.images.size());
++    model.images.push_back(std::move(data));
++    model.imageIndex.emplace(path, index);
++    model.imageBytes += size;
++    return index;
++}
++
++template<class T>
++bool textureValue(const UsdShadeShader& shader, const char* name, T& dst) {
++    auto input = shader.GetInput(TfToken(name));
++    if (!input) {
++        return false;
++    }
++    for (const auto& attr : input.GetValueProducingAttributes()) {
++        if (attr.Get(&dst)) {
++            return true;
++        }
++    }
++    return input.Get(&dst);
++}
++
++void readTextures(const UsdShadeShader& shader, Surface& dst, Model& model) {
++    textureValue(shader, "opacityThreshold", dst.cutoff);
++    GfVec3f emission;
++    if (textureValue(shader, "emissiveColor", emission)) {
++        dst.emission = {emission[0], emission[1], emission[2]};
++    }
++    auto connect = [&](const char* name, TextureInput& slot, bool color) {
++        auto input = shader.GetInput(TfToken(name));
++        if (!input) {
++            return;
++        }
++        auto attrs = input.GetValueProducingAttributes(true);
++        if (attrs.empty()) {
++            return;
++        }
++        const auto& attr = attrs.front();
++        UsdShadeShader source(attr.GetPrim());
++        TfToken id;
++        SdfAssetPath file;
++        if (!source || !source.GetIdAttr().Get(&id) || id != TfToken("UsdUVTexture") ||
++            !textureValue(source, "file", file)) {
++            ++model.textureWarnings;
++            return;
++        }
++        auto output = attr.GetBaseName().GetString();
++        if (output != "rgb") {
++            auto pos = std::string("rgba").find(output);
++            if (output.size() != 1 || pos == std::string::npos) {
++                ++model.textureWarnings;
++                return;
++            }
++            slot.channel = int(pos);
++        }
++        TfToken space;
++        textureValue(source, "sourceColorSpace", space);
++        slot.srgb = space == TfToken("sRGB") ||
++                    (color && (space.IsEmpty() || space == TfToken("auto")));
++        GfVec4f scale(1), bias(0);
++        textureValue(source, "scale", scale);
++        textureValue(source, "bias", bias);
++        for (int i = 0; i < 4; ++i) {
++            check(std::isfinite(scale[i]) && std::isfinite(bias[i]),
++                  "Non-finite USD texture adjustment");
++            slot.scale[i] = scale[i];
++            slot.bias[i] = bias[i];
++        }
++        slot.image = imageIndex(file, model);
++        if (slot.image < 0) {
++            ++model.textureWarnings;
++        }
++    };
++    connect("diffuseColor", dst.albedo, true);
++    connect("roughness", dst.rough, false);
++    connect("metallic", dst.metal, false);
++    connect("opacity", dst.alpha, false);
++    connect("normal", dst.normal, false);
++    connect("emissiveColor", dst.emissive, true);
++}
+diff --git a/RayTrophiStudio/source/src/Import/StudioUsd.cpp b/RayTrophiStudio/source/src/Import/StudioUsd.cpp
+--- a/RayTrophiStudio/source/src/Import/StudioUsd.cpp
++++ b/RayTrophiStudio/source/src/Import/StudioUsd.cpp
+@@ -10,6 +10,13 @@
+ #include "PrincipledBSDF.h"
+ #include "TriangleMesh.h"
+ #include "Transform.h"
++#include "Renderer.h"
++#include "Animation/SkinWeightContract.h"
++#include "Texture.h"
++#include <tuple>
++#include <map>
++#include <cmath>
++#include <memory>
+ #include "json.hpp"
+ #include <algorithm>
+ #include <chrono>
+@@ -68,7 +75,10 @@
+     return mesh;
+ }
+ 
+-void bindMaterials(TriangleMesh& mesh, const Prototype& src) {
++#include "StudioUsdTextures.inl"
++#include "StudioUsdReadMotion.inl"
++
++void bindMaterials(TriangleMesh& mesh, const Prototype& src, TextureCache& cache) {
+     auto& manager = MaterialManager::getInstance();
+     std::vector<uint16_t> ids;
+     for (const auto& s : src.materials) {
+@@ -78,6 +88,7 @@
+         mat->roughnessProperty.intensity = s.roughness;
+         mat->metallicProperty.intensity = s.metallic;
+         mat->opacityProperty.alpha = s.opacity;
++        applyTextures(*mat, s, *committing, cache);
+         const auto id = manager.addUniqueMaterial(mesh.nodeName + "_" + s.name, mat);
+         if (id == MaterialManager::INVALID_MATERIAL_ID) {
+             throw std::runtime_error("USD material capacity exhausted");
+@@ -158,6 +169,17 @@
+     if (!committing || current != file) {
+         throw std::runtime_error("Use the asynchronous USD import entry point");
+     }
++    size_t materialCount = MaterialManager::getInstance().getMaterialCount();
++    for (const auto& part : committing->meshes) {
++        materialCount += part.materials.size();
++        if (materialCount > MaterialManager::MAX_MATERIALS) {
++            throw std::runtime_error("Insufficient material slots for USD import");
++        }
++    }
++    TextureCache cache;
++    cache.prepare(*committing);
++    MotionImport motion{*committing, prefix};
++    motion.prepare(scene);
+     std::vector<InstanceGroup> groups;
+     std::vector<std::shared_ptr<TriangleMesh>> meshes;
+     for (const auto& src : committing->meshes) {
+@@ -165,6 +187,11 @@
+                           src.path.substr(src.path.find_last_of('/') + 1);
+         auto mesh = makeMesh(src, name);
+         auto& group = groups.emplace_back();
++        if (src.skeleton >= 0 || !src.takes.empty()) {
++            motion.attach(src, mesh, meshes.size());
++            meshes.push_back(mesh);
++            continue;
++        }
+         group.name = name + "_instances";
+         group.source_node_name = name;
+         auto& source = group.sources.emplace_back(
+@@ -185,14 +212,18 @@
+     added.reserve(groups.size());
+     try {
+         for (size_t i = 0; i < groups.size(); ++i) {
+-            bindMaterials(*meshes[i], committing->meshes[i]);
++            bindMaterials(*meshes[i], committing->meshes[i], cache);
+             objects.push_back(meshes[i]);
++            if (meshes[i]->visible) {
++                continue;
++            }
+             auto& group = groups[i];
+             const int id = manager.createGroup(group.name, group.source_node_name, {});
+             added.push_back(id);
+             group.id = id;
+             *manager.getGroup(id) = std::move(group);
+         }
++        motion.publish(scene);
+     } catch (...) {
+         objects.resize(checkpoint);
+         for (int id : added) {
+@@ -211,13 +242,24 @@
+     if (rendering_in_progress) return;
+     try {
+         auto model = pending.get();
++        const size_t before = ctx.scene.importedModelContexts.size();
+         committing = &model;
+         if (!ProjectManager::getInstance().importModel(current, ctx.scene, ctx.renderer,
+                                                        ctx.backend_ptr, nullptr, false)) {
+             throw std::runtime_error("USD scene import failed. See the import log.");
+         }
++        if (ctx.scene.importedModelContexts.size() > before) {
++            ctx.renderer.initializeAnimationSystem(ctx.scene);
++            for (size_t i = before; i < ctx.scene.importedModelContexts.size(); ++i) {
++                auto& actor = ctx.scene.importedModelContexts[i];
++                actor.animGraphFollowTimeline = actor.hasAnimation;
++            }
++        }
+         setState({{"state", "done"}, {"path", current}, {"prototypes", model.meshes.size()},
+                  {"triangles", model.triangles}, {"instances", model.instances},
++                 {"textures", model.images.size()}, {"texture_warnings", model.textureWarnings},
++                 {"skeletons", model.skeletons.size()}, {"skinned_meshes", model.skinnedMeshes},
++                 {"clips", model.clips}, {"animated_objects", model.movingMeshes},
+                  {"expanded", model.expanded}});
+         g_needs_geometry_rebuild = true;
+         g_needs_optix_sync = ctx.backend_ptr != nullptr;
+diff --git a/RayTrophiStudio/source/src/Import/StudioUsdReadMotion.inl b/RayTrophiStudio/source/src/Import/StudioUsdReadMotion.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/StudioUsdReadMotion.inl
+@@ -0,0 +1,155 @@
++// Staged Studio conversion. Do not publish partial skeletons or remap existing palettes.
++Matrix4x4 engineMatrix(const Matrix& m) {
++    Matrix4x4 result;
++    for (size_t i = 0; i < 16; ++i) {
++        result.m[i / 4][i % 4] = m[i];
++    }
++    return result;
++}
++
++struct MotionImport {
++    using Context = SceneData::ImportedModelContext;
++    const Model& model;
++    std::string prefix;
++    std::vector<Context> contexts;
++    std::vector<std::shared_ptr<AnimationData>> clips;
++    std::vector<int> offsets;
++    BoneData bones;
++
++    void animation(Context& ctx, const Take& take, const std::vector<std::string>& names) {
++        if (take.samples.empty()) {
++            throw std::runtime_error("Empty USD take");
++        }
++        auto clip = std::make_shared<AnimationData>();
++        clip->name = ctx.importName + "_" + std::to_string(clips.size()) + "_" + take.name;
++        clip->modelName = ctx.importName;
++        clip->ticksPerSecond = model.timeCodesPerSecond;
++        const double origin = take.samples.begin()->first;
++        // Looping evaluators wrap at duration. Hold the final sample for one frame.
++        double step = model.timeCodesPerSecond / std::max(1, render_settings.animation_fps);
++        clip->duration = take.samples.rbegin()->first - origin + step;
++        const auto frames = clip->duration * std::max(1, render_settings.animation_fps) /
++                            clip->ticksPerSecond;
++        if (!std::isfinite(frames) || frames > INT_MAX - 1) {
++            throw std::runtime_error("USD animation exceeds timeline range");
++        }
++        clip->endFrame = std::max(0, int(std::ceil(frames)) - 1);
++        for (const auto& [time, sample] : take.samples) {
++            for (size_t i = 0; i < names.size(); ++i) {
++                Vec3 position, scale;
++                Quaternion rotation;
++                RayTrophi::decomposeTRS(engineMatrix(sample.at(i)), position, rotation, scale);
++                const auto& name = names[i];
++                clip->positionKeys[name].emplace_back(time - origin, position);
++                clip->rotationKeys[name].emplace_back(time - origin, rotation);
++                clip->scalingKeys[name].emplace_back(time - origin, scale);
++            }
++        }
++        clips.push_back(clip);
++        ctx.hasAnimation = true;
++    }
++
++    void prepare(const SceneData& scene) {
++        if (model.skeletons.empty()) {
++            return;
++        }
++        bones = scene.boneData;
++        size_t next = bones.getBoneIndexCapacity();
++        for (const auto& rig : model.skeletons) {
++            if (next + rig.joints.size() > 65535) {
++                throw std::runtime_error("USD joint palette exceeds Studio capacity");
++            }
++            auto& ctx = contexts.emplace_back();
++            ctx.importName = prefix + "_Rig" + std::to_string(offsets.size());
++            offsets.push_back(int(next));
++            ctx.globalInverseTransform = Matrix4x4::identity();
++            ctx.rigSceneTransform = engineMatrix(rig.placement);
++            bones.perModelInverses[ctx.importName] = ctx.globalInverseTransform;
++            const auto root = ctx.importName + "_Root";
++            ctx.nodeHierarchy.addNode("Root", root, Matrix4x4::identity(), -1);
++            bones.boneDefaultTransforms[root] = Matrix4x4::identity();
++            std::vector<std::string> names;
++            for (const auto& joint : rig.joints) {
++                auto name = ctx.importName + "_J" + std::to_string(names.size()) + "_" +
++                            joint.name;
++                auto local = engineMatrix(joint.rest);
++                ctx.nodeHierarchy.addNode(joint.name, name, local, joint.parent + 1);
++                bones.boneParents[name] = joint.parent < 0 ? root : names.at(joint.parent);
++                bones.boneDefaultTransforms[name] = local;
++                bones.boneOffsetMatrices[name] = engineMatrix(joint.inverseBind);
++                bones.boneNameToIndex[name] = static_cast<unsigned>(next++);
++                names.push_back(name);
++            }
++            for (const auto& take : rig.takes) {
++                animation(ctx, take, names);
++            }
++        }
++        bones.rebuildReverseLookup();
++    }
++
++    void attach(const Prototype& src, const std::shared_ptr<TriangleMesh>& mesh, size_t index) {
++        mesh->visible = true;
++        mesh->transform->setBase(engineMatrix(src.placements.at(0)));
++        if (src.skeleton >= 0) {
++            auto& ctx = contexts.at(src.skeleton);
++            mesh->nodeName = ctx.importName + "_Part" + std::to_string(index) + "_" +
++                             src.path.substr(src.path.find_last_of('/') + 1);
++            ctx.members.push_back(mesh);
++            auto& weights = mesh->geometry->skin_weights;
++            weights = src.weights;
++            for (auto& influences : weights) {
++                RigAuthoring::canonicalizeInfluences(influences);
++                for (auto& influence : influences) {
++                    influence.first += offsets.at(src.skeleton);
++                    bones.weightedBoneNames.insert(bones.boneIndexToName.at(influence.first));
++                }
++            }
++        } else {
++            auto& ctx = contexts.emplace_back();
++            ctx.importName = prefix + "_Object" + std::to_string(index);
++            ctx.globalInverseTransform = Matrix4x4::identity();
++            mesh->nodeName = ctx.importName + "_" + src.path.substr(src.path.find_last_of('/') + 1);
++            ctx.members.push_back(mesh);
++            ctx.nodeHierarchy.addNode(mesh->nodeName, mesh->nodeName, mesh->transform->base, -1);
++            // The rigid node evaluator resolves the last clip per name.
++            for (auto it = src.takes.rbegin(); it != src.takes.rend(); ++it) {
++                animation(ctx, *it, {mesh->nodeName});
++            }
++        }
++    }
++
++    void publish(SceneData& scene) {
++        if (contexts.empty()) {
++            return;
++        }
++        auto& models = scene.importedModelContexts;
++        auto& animations = scene.animationDataList;
++        models.reserve(models.size() + contexts.size());
++        animations.reserve(animations.size() + clips.size());
++        for (size_t i = 0; i < offsets.size(); ++i) {
++            auto& ctx = contexts[i];
++            ctx.rebuildSkeletonRepresentation(bones);
++            ctx.animationOnlyImport = ctx.members.empty();
++        }
++        auto before = models.size();
++        try {
++            for (auto& ctx : contexts) {
++                models.push_back(std::move(ctx));
++                const auto& current = models.back();
++                if (current.hasAnimation && current.weightedBoneCount) {
++                    scene.rigView.pose_views[current.importName] = "animated";
++                }
++            }
++            animations.insert(animations.end(), clips.begin(), clips.end());
++        } catch (...) {
++            while (models.size() > before) {
++                scene.rigView.pose_views.erase(models.back().importName);
++                models.pop_back();
++            }
++            throw;
++        }
++        if (!offsets.empty()) {
++            scene.boneData = std::move(bones);
++        }
++    }
++};
+diff --git a/RayTrophiStudio/source/src/Import/StudioUsdTextures.inl b/RayTrophiStudio/source/src/Import/StudioUsdTextures.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/StudioUsdTextures.inl
+@@ -0,0 +1,114 @@
++// Decoded maps belong to this import. Different swizzles of the same ORM
++// image are cached separately because Studio samples fixed scalar channels.
++struct TextureCache {
++    using Key = std::tuple<int, TextureType, int, bool, std::array<float, 4>, std::array<float, 4>>;
++    std::map<Key, std::shared_ptr<Texture>> maps;
++    uint64_t texels = 0;
++
++    static uint8_t encode(float value, bool srgb) {
++        value = std::clamp(value, 0.f, 1.f);
++        if (srgb) {
++            value = value <= .0031308f ? 12.92f * value
++                                       : 1.055f * std::pow(value, 1.f / 2.4f) - .055f;
++        }
++        return uint8_t(value * 255.f + .5f);
++    }
++
++    std::shared_ptr<Texture> get(const Model& model, const TextureInput& input, TextureType type) {
++        if (input.image < 0) {
++            return {};
++        }
++        Key key{input.image, type, input.channel, input.srgb, input.scale, input.bias};
++        if (auto it = maps.find(key); it != maps.end()) {
++            return it->second;
++        }
++        const auto& bytes = model.images.at(input.image).bytes;
++        int w = 0, h = 0, channels = 0;
++        int size = int(bytes.size());
++        if (!stbi_info_from_memory(bytes.data(), size, &w, &h, &channels) ||
++            w <= 0 || h <= 0 || w > 16384 || h > 16384 ||
++            uint64_t(w) * h > (64ull << 20) ||
++            texels + uint64_t(w) * h > (256ull << 20)) {
++            throw std::runtime_error("Unsupported USD image or texture budget exceeded: " +
++                                     std::to_string(input.image));
++        }
++        int width = 0, height = 0;
++        std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
++            stbi_load_from_memory(bytes.data(), size, &width, &height, &channels, 4),
++            &stbi_image_free);
++        if (!pixels || width != w || height != h) {
++            throw std::runtime_error("Corrupt USD image: " + std::to_string(input.image));
++        }
++        texels += uint64_t(w) * h;
++        auto tex = std::make_shared<Texture>("USD", w, h, type);
++        tex->name = "USD_" + std::to_string(tex->m_uid) + ".png";
++        tex->has_alpha = type == TextureType::Opacity;
++        tex->is_aces = false;
++        tex->is_srgb = type == TextureType::Albedo;
++        const auto* linear = SRGBToLinearFloatLUT::instance().table;
++        const bool normal = type == TextureType::Normal;
++        const bool signedNormal = normal && (input.bias[0] < 0 || input.bias[1] < 0);
++        const bool scalar = type == TextureType::Roughness || type == TextureType::Metallic ||
++                            type == TextureType::Opacity;
++        tex->is_gray_scale = scalar;
++        for (size_t i = 0; i < tex->pixels.size(); ++i) {
++            const auto* rgba = pixels.get() + 4 * i;
++            auto component = [&](int c) {
++                c = input.channel < 0 ? c : input.channel;
++                float v = input.srgb && c != 3 ? linear[rgba[c]] : rgba[c] / 255.f;
++                v = v * input.scale[c] + input.bias[c];
++                if (signedNormal) {
++                    v = .5f * v + .5f;
++                }
++                return encode(v, tex->is_srgb);
++            };
++            const auto r = component(0);
++            if (scalar) {
++                tex->pixels[i] = CompactVec4(r, r, r, tex->has_alpha ? r : 255);
++            } else {
++                tex->pixels[i] = CompactVec4(r, component(1), component(2), 255);
++            }
++        }
++        maps.emplace(key, tex);
++        return tex;
++    }
++
++    void prepare(const Model& model) {
++        // Reject corrupt images before registering a single material.
++        for (const auto& mesh : model.meshes) {
++            for (const auto& src : mesh.materials) {
++                get(model, src.albedo, TextureType::Albedo);
++                get(model, src.rough, TextureType::Roughness);
++                get(model, src.metal, TextureType::Metallic);
++                get(model, src.alpha, TextureType::Opacity);
++                get(model, src.normal, TextureType::Normal);
++                get(model, src.emissive, TextureType::Emission);
++            }
++        }
++    }
++};
++
++void applyTextures(PrincipledBSDF& mat, const Surface& src, const Model& model,
++                   TextureCache& cache) {
++    // Texture scale and bias are already baked. Do not apply scalar fallback
++    // values a second time on CPU, GPU or subsequent USD export.
++    if (auto map = cache.get(model, src.albedo, TextureType::Albedo)) {
++        mat.albedoProperty = MaterialProperty(Vec3(1.f), 1.f, map);
++    }
++    if (auto map = cache.get(model, src.rough, TextureType::Roughness)) {
++        mat.roughnessProperty = MaterialProperty(Vec3(1.f), 1.f, map);
++    }
++    if (auto map = cache.get(model, src.metal, TextureType::Metallic)) {
++        mat.metallicProperty = MaterialProperty(Vec3(1.f), 1.f, map);
++    }
++    if (auto map = cache.get(model, src.alpha, TextureType::Opacity)) {
++        mat.opacityProperty = MaterialProperty(Vec3(1.f), 1.f, map, 1.f);
++    }
++    mat.coverage.alphaCutout = src.cutoff > 0.f;
++    mat.normalProperty.texture = cache.get(model, src.normal, TextureType::Normal);
++    if (auto map = cache.get(model, src.emissive, TextureType::Emission)) {
++        mat.emissionProperty = MaterialProperty(Vec3(1.f), 1.f, map);
++    } else if (src.emission != std::array<float, 3>{}) {
++        mat.emissionProperty = MaterialProperty(vec(src.emission), 1.f);
++    }
++}
+diff --git a/scripts/ipc_descriptor_overlay.json b/scripts/ipc_descriptor_overlay.json
+--- a/scripts/ipc_descriptor_overlay.json
++++ b/scripts/ipc_descriptor_overlay.json
+@@ -2373,7 +2373,7 @@
+     }
+   },
+   "scene.usd_status": {
+-    "summary": "Read the most recent Studio USD import state, counts or error",
++    "summary": "Inspect USD import state, error, geometry, texture warnings, rigs and clip counts",
+     "related": "scene.import_model",
+     "tags": "usd|import"
+   },
+diff --git a/scripts/test/check_usd_motion.py b/scripts/test/check_usd_motion.py
+--- a/scripts/test/check_usd_motion.py
++++ b/scripts/test/check_usd_motion.py
+@@ -54,3 +54,16 @@
+ start, end = vertex(0), vertex(24)
+ print("BLENDER_SKIN", start, end)
+ assert abs(start.x - 5) < 1e-4 and abs(end.x - 6.5) < 1e-4
++
++# Also exercise an independent writer: Blender exports a Z-up SkelRoot.
++bpy.context.scene.frame_start = 0
++bpy.context.scene.frame_end = 24
++bpy.context.scene.frame_set(0)
++bpy.ops.object.select_all(action="DESELECT")
++body.select_set(True)
++armature.select_set(True)
++assert "FINISHED" in bpy.ops.wm.usd_export(
++    filepath=str(directory / "blender-motion.usdc"),
++    selected_objects_only=True, export_animation=True,
++    export_armatures=True, export_materials=False,
++)
+diff --git a/scripts/test/usd_export_roundtrip.cpp b/scripts/test/usd_export_roundtrip.cpp
+--- a/scripts/test/usd_export_roundtrip.cpp
++++ b/scripts/test/usd_export_roundtrip.cpp
+@@ -5,10 +5,63 @@
+ #include <cmath>
+ #include <filesystem>
+ #include <iostream>
++#include <fstream>
+ #include <stdexcept>
+ 
+ using namespace StudioUsd;
++static Mat multiply(const Mat& a, const Mat& b) {
++    Mat value{};
++    for (int i = 0; i < 4; ++i) {
++        for (int j = 0; j < 4; ++j) {
++            for (int k = 0; k < 4; ++k) {
++                value[i * 4 + j] += a[i * 4 + k] * b[k * 4 + j];
++            }
++        }
++    }
++    return value;
++}
++
++static float firstPointX(const Model& model, bool end) {
++    const auto& rig = model.skeletons.at(0);
++    const auto& samples = rig.takes.at(0).samples;
++    auto pose = end ? samples.rbegin()->second : samples.begin()->second;
++    for (size_t i = 0; i < pose.size(); ++i) {
++        int parent = rig.joints.at(i).parent;
++        if (parent >= 0) {
++            pose[i] = multiply(pose.at(parent), pose[i]);
++        }
++    }
++    for (const auto& mesh : model.meshes) {
++        if (mesh.skeleton != 0) {
++            continue;
++        }
++        auto point = mesh.positions.at(0);
++        float x = 0;
++        for (auto [id, weight] : mesh.weights.at(0)) {
++            auto m = multiply(rig.placement, multiply(pose.at(id), rig.joints.at(id).inverseBind));
++            x += weight * (m[0]*point[0] + m[1]*point[1] + m[2]*point[2] + m[3]);
++        }
++        return x;
++    }
++    throw std::runtime_error("No skinned mesh");
++}
++
+ int main(int argc, char** argv) {
++    if (argc == 3 && std::string(argv[1]) == "--motion") {
++        Model back;
++        try {
++            back = read(argv[2]);
++        } catch (const std::exception& e) {
++            std::cerr << e.what() << std::endl;
++            return 2;
++        }
++        std::cout << "Blender motion: " << back.skeletons.size() << " rigs, "
++                  << back.clips << " clips, " << back.skinnedMeshes << " skins" << std::endl;
++        float start = firstPointX(back, false);
++        float end = firstPointX(back, true);
++        std::cout << "First vertex X: " << start << " -> " << end << std::endl;
++        return std::abs(start - 5) < .001f && std::abs(end - 6.5f) < .001f ? 0 : 1;
++    }
+     if (argc == 3 && std::string(argv[1]) == "--return") {
+         auto back = read(argv[2]);
+         std::cout << "Blender return: " << back.instances << " placements, "
+@@ -48,9 +101,14 @@
+         auto stats = writeStage(file, scene, false);
+         assert(stats.meshes == 2 && stats.instances == 3 && stats.triangles == 4);
+         auto back = read(file);
++        assert(back.images.size() == 1 && back.images[0].bytes == scene.png.front());
++        assert(back.textureWarnings == 0);
+         assert(back.meshes.size() == 2 && back.expanded == 8 && back.instances == 4);
+         for (auto& proto : back.meshes) {
+             assert(proto.faces.size() == 2 && proto.faces[0] != proto.faces[1]);
++            const auto& leafSurface = proto.materials.at(proto.faces[0]);
++            assert(leafSurface.albedo.image == 0 && leafSurface.alpha.channel == 3);
++            assert(leafSurface.cutoff == .4f);
+             assert(proto.st[0][1] == 0 && proto.st[2][1] == 1 && proto.normals[0][2] == 1);
+             assert(std::abs(proto.materials.at(proto.faces[0]).roughness-.95f) < .0001f);
+             for (auto& placement : proto.placements) {
+@@ -110,6 +168,59 @@
+         auto report = writeStage(out, animated, false);
+         assert(report.skeletons == 1 && report.clips == 2 && report.skinnedMeshes == 1);
+         assert(report.animatedObjects == 2);
++        auto loaded = read(out);
++        assert(loaded.skeletons.size() == 1 && loaded.skinnedMeshes == 1);
++        assert(std::abs(firstPointX(loaded, false) - 5) < .0001f);
++        assert(std::abs(firstPointX(loaded, true) - 6.5f) < .0001f);
++        assert(loaded.clips == 5 && loaded.movingMeshes == 2);
++        const auto& skeleton = loaded.skeletons.front();
++        assert(skeleton.joints.size() == 2 && skeleton.joints[1].parent == 0);
++        assert(skeleton.joints[1].inverseBind[7] == -1 && skeleton.placement[3] == 5);
++        assert(skeleton.takes.size() == 2 && skeleton.takes[0].name == "Right");
++        assert(skeleton.takes[0].samples.at(24)[1][3] == 2);
++        assert(skeleton.takes[1].samples.at(24)[1][3] == -2);
++        for (const auto& part : loaded.meshes) {
++            if (part.skeleton >= 0) {
++                assert(part.weights.size() == 6 && part.weights[5].size() == 2);
++                assert(part.weights[5][1].first == 1 && part.weights[5][1].second == .75f);
++            }
++        }
++        if (std::string(ext) == ".usda") {
++            ExportScene standalone;
++            standalone.rigs = animated.rigs;
++            auto skeletonFile = (dir / "skeleton.usda").string();
++            writeStage(skeletonFile, standalone, false);
++            auto actor = read(skeletonFile);
++            assert(actor.meshes.empty() && actor.skeletons.size() == 1 && actor.clips == 2);
++            std::ifstream stream(out);
++            std::string text((std::istreambuf_iterator<char>(stream)), {});
++            auto missing = text;
++            for (auto pos = missing.find("/T0.png"); pos != std::string::npos;
++                 pos = missing.find("/T0.png", pos + 1)) {
++                missing.replace(pos, 7, "/missing.png");
++            }
++            auto missingPath = (dir / "missing.usda").string();
++            std::ofstream(missingPath) << missing;
++            auto fallback = read(missingPath);
++            assert(fallback.images.empty() && fallback.textureWarnings > 0);
++            assert(fallback.skeletons.size() == 1 && fallback.clips == 5);
++            auto marker = text.find("int[] primvars:skel:jointIndices");
++            assert(marker != std::string::npos);
++            auto reordered = text;
++            reordered.insert(marker,
++                R"(uniform token[] skel:joints = ["J0_Root/J1_Tip", "J0_Root"])" "\n");
++            auto path = (dir / "palette.usda").string();
++            std::ofstream(path) << reordered;
++            assert(std::abs(firstPointX(read(path), true) - 5.5f) < .0001f);
++            text.replace(text.find("[0, 1", marker), 2, "[88");
++            auto broken = (dir / "bad-joint.usda").string();
++            std::ofstream(broken) << text;
++            try {
++                read(broken);
++                return 7;
++            } catch (const std::runtime_error&) {
++            }
++        }
+         animated.meshes.front().joints[0] = 99;
+         try {
+             writeStage(out, animated, true);

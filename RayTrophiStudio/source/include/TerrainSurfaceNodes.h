@@ -59,6 +59,7 @@ namespace TerrainNodesV2 {
         float soilAmplitudeMeters = 0.24f;
         float rillDepthMeters = 0.34f;
         float directionStretch = 5.0f;
+        float raggedness = 0.0f;  // 0 soft swells, 1 sharp broken rock
         float flowInfluence = 0.85f;
         float slopeStartDegrees = 16.0f;
         float slopeFullDegrees = 62.0f;

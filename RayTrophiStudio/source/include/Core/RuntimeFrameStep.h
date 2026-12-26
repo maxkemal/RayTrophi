@@ -42,7 +42,8 @@ struct FrameStepResult {
     bool actor_changed = false;
     bool interaction_hint = false;
     bool animation_updated = false;
-    bool foliage_updated = false;
+    bool foliage_updated = false;            // wind moved: redraw
+    bool foliage_transforms_changed = false; // CPU wind rewrote instance matrices
     SimulationClockResult clock{};
 };
 

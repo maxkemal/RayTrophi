@@ -156,7 +156,7 @@ inline constexpr TreeProfile turkish_pine{
 inline constexpr SpruceShootProfile sitka_spruce_shoot{
     15, 25, 0.74, 0.52, 0.81, 0.81, 4.065934065934066, 0.25, 13, 1};
 inline constexpr CrownForm sitka_spruce_crown{
-    1, {0.89, 0.96, 0.66, 0.35, 0.052},
+    1, {0.89, 0.94, 0.60, 0.27, 0.022},
     -0.21, std::nullopt, 1.14, true, 0, 0};
 inline constexpr TreeProfile sitka_spruce{
     "Sitka Spruce", GrowthForm::Conifer, "needle", "scaly",
@@ -166,12 +166,32 @@ inline constexpr TreeProfile sitka_spruce{
 inline constexpr SpruceShootProfile white_spruce_shoot{
     15, 20, 0.59, 0.58, 1, 0.81, 2.5652173913043477, 0.24108000000000002, 16, 1};
 inline constexpr CrownForm white_spruce_crown{
-    1, {0.9646363636363636, 1.035909090909091, 0.71, 0.3952772727272727, 0.05569090909090909},
+    1, {0.9646363636363636, 1.00, 0.64, 0.28, 0.024},
     -0.03, std::nullopt, 0.33, true, 15, 0};
 inline constexpr TreeProfile white_spruce{
     "White Spruce", GrowthForm::Conifer, "needle", "scaly",
     4, 1.0, 0.76, 1.0, 1.0, 0.0, 0.361,
     {}, &white_spruce_crown, false, nullptr, 1.0, &white_spruce_shoot};
+
+inline constexpr SpruceShootProfile blue_spruce_shoot{
+    16, 30, 0.54, 0.39, 1, 0.81, 1.8620689655172415, 0.22, 15, 1};
+inline constexpr CrownForm blue_spruce_crown{
+    1, {0.95, 0.96, 0.62, 0.26, 0.020},
+    -0.08, std::nullopt, 0.32, true, 12, 0};
+inline constexpr TreeProfile blue_spruce{
+    "Blue Spruce", GrowthForm::Conifer, "needle", "scaly",
+    4, 1.0, 0.76, 1.0, 1.0, 0.0, 0.39,
+    {}, &blue_spruce_crown, false, nullptr, 1.0, &blue_spruce_shoot};
+
+inline constexpr SpruceShootProfile norway_spruce_shoot{
+    10, 25, 0.59, 0.54, 1, 0.81, 3.1052631578947367, 0.27, 16, 1};
+inline constexpr CrownForm norway_spruce_crown{
+    1, {0.96, 0.96, 0.62, 0.26, 0.020},
+    -0.18, std::nullopt, 0.27, true, 10, 0.11};
+inline constexpr TreeProfile norway_spruce{
+    "Norway Spruce", GrowthForm::Conifer, "needle", "scaly",
+    4, 1.0, 0.76, 1.0, 1.0, 0.0, 0.38,
+    {}, &norway_spruce_crown, false, nullptr, 1.0, &norway_spruce_shoot};
 
 inline constexpr SpruceShootProfile west_himalayan_spruce_shoot{
     33, 55, 0.84, 0.73, 1, 0.96, 3.157894736842105, 0.31, 19, 1};

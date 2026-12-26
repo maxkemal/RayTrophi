@@ -25,6 +25,7 @@
 #include "SnowComputeGPU.h"
 #include "globals.h"
 #include "PerfProfile.h"
+#include "Platform/Platform.h"
 #include "stb_image.h"
 #include "stb_image_write.h"
 #include <cmath>
@@ -535,8 +536,9 @@ namespace TerrainNodesV2 {
             return;
         }
         
-        // PNG/JPG/BMP via stb_image
-        if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "bmp" || ext == "tga") {
+        // 8-bit PNG/JPG/BMP via stb_image. A 16-bit PNG takes the linear path below.
+        const bool deepPng = ext == "png" && stbi_is_16_bit(path.c_str());
+        if (!deepPng && (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "bmp" || ext == "tga")) {
             int w, h, channels;
             unsigned char* img = stbi_load(path.c_str(), &w, &h, &channels, 1); // Force grayscale
             
@@ -600,8 +602,7 @@ namespace TerrainNodesV2 {
             return;
         }
         
-        // Try 16-bit PNG loading
-        if (ext == "png") {
+        if (deepPng) {
             int w, h, channels;
             unsigned short* img16 = stbi_load_16(path.c_str(), &w, &h, &channels, 1);
             
@@ -4258,6 +4259,10 @@ namespace TerrainNodesV2 {
             }
         }
         if (static_cast<int>(topoOrder.size()) < count) {
+            // Not cosmetic: every cut cell ends a river in the middle of the land.
+            SCENE_LOG_WARN("[Watershed] " + std::to_string(count - static_cast<int>(topoOrder.size())) +
+                           " cells sat on drainage loops and were cut; rivers will break there. "
+                           "Lower Flat Epsilon (ground gentler than it is routed as flat).");
             std::vector<uint8_t> ordered(static_cast<size_t>(count), 0u);
             for (int index : topoOrder) ordered[static_cast<size_t>(index)] = 1u;
             for (int index = 0; index < count; ++index) {
@@ -9586,13 +9591,21 @@ namespace TerrainNodesV2 {
                 const float worldX = (u - 0.5f) * metric.worldScale;
                 const float worldZ = (v - 0.5f) * metric.worldScale;
                 const float projected = worldX * std::cos(azimuth) + worldZ * std::sin(azimuth);
-                const float coordinate = ((*height.data)[index] * metric.heightScale + projected * dip) / thickness;
+                const float wave = wavinessMeters > 0.0f
+                    ? (landformFbm(worldX / 260.0f, worldZ / 260.0f, 913, 4, 0.5f) - 0.5f) * 2.0f * wavinessMeters
+                    : 0.0f;
+                const float coordinate = ((*height.data)[index] * metric.heightScale + projected * dip + wave) / thickness;
                 const float phase = coordinate - std::floor(coordinate);
                 float generatedHardness = 0.5f + 0.5f * std::cos(phase * 6.283185307f);
                 generatedHardness = std::pow(clampValue(generatedHardness, 0.0f, 1.0f), edgeSharpness);
                 const float hardness = hardnessInput.isValid()
                     ? clampValue((*hardnessInput.data)[index], 0.0f, 1.0f) : generatedHardness;
-                const float amount = mask.isValid() ? clampValue((*mask.data)[index], 0.0f, 1.0f) : 1.0f;
+                float amount = mask.isValid() ? clampValue((*mask.data)[index], 0.0f, 1.0f) : 1.0f;
+                if (patchiness > 0.0f) {
+                    const float outcrop = landformSmoothstep(0.42f, 0.62f,
+                        landformFbm(worldX / 190.0f, worldZ / 190.0f, 2207, 3, 0.5f));
+                    amount *= 1.0f - patchiness * (1.0f - outcrop);
+                }
                 const float relief = (hardness - 0.5f) * 2.0f * reliefStrength * amount;
                 const float boundaryDistance = (std::min)(phase, 1.0f - phase) * 2.0f;
                 const float fracture = (1.0f - landformSmoothstep(0.0f, 0.24f, boundaryDistance)) *
@@ -9622,6 +9635,8 @@ namespace TerrainNodesV2 {
         if (ImGui::SliderFloat("Edge Sharpness", &edgeSharpness, 0.25f, 8.0f)) dirty = true;
         if (ImGui::SliderFloat("Boundary Fracture", &boundaryFracture, 0.0f, 1.0f)) dirty = true;
         if (ImGui::SliderFloat("Permeability Boost", &permeabilityBoost, 0.0f, 1.0f)) dirty = true;
+        if (ImGui::DragFloat("Waviness", &wavinessMeters, 0.5f, 0.0f, 500.0f, "%.1f m")) dirty = true;
+        if (ImGui::SliderFloat("Patchiness", &patchiness, 0.0f, 1.0f)) dirty = true;
     }
 
     NodeSystem::PinValue SurfaceComposerNode::compute(int outputIndex, NodeSystem::EvaluationContext& ctx) {
@@ -11564,7 +11579,8 @@ namespace TerrainNodesV2 {
             for (const auto& output : graphNode->outputs) {
                 for (const auto& link : links) {
                     if (link.startPinId != output.id) continue;
-                    if (const NodeSystem::NodeBase* consumer = getPinOwner(link.endPinId)) {
+                    if (const NodeSystem::NodeBase* consumer = getPinOwner(link.endPinId);
+                        consumer && !consumer->holdsStoredOutput()) {
                         pending.push(consumer);
                     }
                 }
@@ -11763,6 +11779,31 @@ namespace TerrainNodesV2 {
         }
     }
 
+    // Keep as much of the evaluated graph as the machine can spare. A fixed 512 MB held 128
+    // images of a 1K terrain but only 8 of a 4K one, so nearly every edit there ran the whole
+    // graph again. Up to a sixteenth of the memory, and only while a third of it stays free:
+    // scenes grow after the evaluation, and a paging machine is slower than a recompute.
+    static void trimEvaluationCache(NodeSystem::EvaluationContext& cache, uint32_t protectedNodeId) {
+        constexpr uint64_t kFloorBytes = 512ull * 1024ull * 1024ull;
+        const uint64_t held = cache.approximateImageCacheBytes();
+        const uint64_t total = Platform::systemTotalMemoryBytes();
+        const uint64_t reserve = total / 3ull;
+        const uint64_t reachable = held + Platform::systemAvailableMemoryBytes();
+        const uint64_t spare = reachable > reserve ? reachable - reserve : 0ull;
+        const uint64_t budget = (std::max)(kFloorBytes, (std::min)(total / 16ull, spare));
+        if (held <= budget) return;
+        cache.enforceImageCacheBudget(static_cast<size_t>(budget), protectedNodeId);
+        SCENE_LOG_INFO("[Terrain Graph] Node cache trimmed from " + std::to_string(held >> 20) +
+                       " MB to " + std::to_string(cache.approximateImageCacheBytes() >> 20) +
+                       " MB (budget " + std::to_string(budget >> 20) + " MB)");
+    }
+
+    void TerrainNodeGraphV2::releaseCacheUnderPressure() {
+        if (isEvaluatingAsync() || !cachedEvalContext_) return;
+        if (Platform::systemAvailableMemoryBytes() >= Platform::systemTotalMemoryBytes() / 3ull) return;
+        trimEvaluationCache(*cachedEvalContext_, previewActive_ ? displayedPreviewNodeId_ : 0u);
+    }
+
     void TerrainNodeGraphV2::evaluateTerrain(TerrainObject* terrain, SceneData& scene) {
         evaluateTerrainAtResolution(terrain, scene, 0, 0);
     }
@@ -11782,6 +11823,7 @@ namespace TerrainNodesV2 {
         if (targetWidth >= 2 && targetHeight >= 2) {
             tctx.width = targetWidth;
             tctx.height = targetHeight;
+            Frozen::fieldResolutionChanged(*this, targetWidth, targetHeight);
         }
         captureTerrainSceneSun(tctx, scene);
         auto evaluation = std::make_shared<NodeSystem::EvaluationContext>(this);
@@ -11812,6 +11854,7 @@ namespace TerrainNodesV2 {
             captureTerrainSceneSun(*cachedTerrainCtx_, scene);
             evaluation->setDomainContext(cachedTerrainCtx_.get());
             cachedEvalContext_ = std::move(evaluation);
+            trimEvaluationCache(*cachedEvalContext_, 0u);
         } else {
             cachedEvalContext_.reset();
             cachedTerrainCtx_.reset();
@@ -12012,9 +12055,7 @@ namespace TerrainNodesV2 {
         cachedEvalContext_ = std::move(activeEvalContext);
         cachedTerrainCtx_ = std::move(activeTerrainCtx_);
         if (cachedEvalContext_) {
-            constexpr size_t kPreviewCacheBudgetBytes = 512ull * 1024ull * 1024ull;
-            cachedEvalContext_->enforceImageCacheBudget(
-                kPreviewCacheBudgetBytes, wasPreview ? previewNode : 0u);
+            trimEvaluationCache(*cachedEvalContext_, wasPreview ? previewNode : 0u);
         }
         return heightUpdated;
     }

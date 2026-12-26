@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "item.flint_stone",
+  "name": "Flint Stone",
+  "category": "material",
+  "max_stack": 30,
+  "weight_kg": 0.25,
+  "world_source": "FlintStone",
+  "tags": ["stone", "tool", "craft"]
+}

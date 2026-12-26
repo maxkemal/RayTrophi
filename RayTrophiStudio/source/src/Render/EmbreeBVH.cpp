@@ -1,5 +1,6 @@
 #include <embree4/rtcore.h>
 #include "EmbreeBVH.h"
+#include "EmbreeTerrainGrid.h"
 #include "HittableInstance.h"
 #include "PerfProfile.h"
 #include "VDBVolume.h" // Add VDB support
@@ -14,6 +15,10 @@
 
 // Static member initialization
 RTCDevice EmbreeBVH::device = nullptr;
+
+// Raised when a brush writes terrain heights in place: the mesh is current, but the block boxes
+// of its Embree grid still bound the old surface. The next refit remeasures them.
+bool g_terrain_heights_edited = false;
 
 namespace {
 constexpr int kMaxCpuVolumeMarchSteps = 4096;
@@ -46,7 +51,8 @@ bool resolve_embree_surface_hit(const EmbreeBVH& bvh,
                                 const TriangleData*& out_tri,
                                 Material*& out_mat,
                                 Vec2& out_uv,
-                                bool& out_hit_instance) {
+                                bool& out_hit_instance,
+                                TriangleData& terrain_tri) {
     out_tri = nullptr;
     out_mat = nullptr;
     out_uv = Vec2(0.0f, 0.0f);
@@ -56,7 +62,14 @@ bool resolve_embree_surface_hit(const EmbreeBVH& bvh,
                         top_inst_id < bvh.instance_objects.size() &&
                         bvh.instance_objects[top_inst_id] != nullptr);
 
-    if (!out_hit_instance) {
+    if (const EmbreeTerrainGrid* grid = out_hit_instance ? nullptr : bvh.terrainGrid(rayhit.hit.geomID)) {
+        terrain_tri = {};
+        terrain_tri.materialID = grid->materialOf(rayhit.hit.primID);
+        terrain_tri.terrain_id = grid->mesh->terrain_id;
+        terrain_tri.mesh_ptr = grid->mesh.get();
+        terrain_tri.face_index = rayhit.hit.primID;
+        out_tri = &terrain_tri;
+    } else if (!out_hit_instance) {
         if (rayhit.hit.geomID != bvh.triangle_geom_id ||
             rayhit.hit.primID >= bvh.triangle_data.size()) {
             return false;
@@ -89,6 +102,13 @@ bool resolve_embree_surface_hit(const EmbreeBVH& bvh,
     out_mat = out_tri->getMaterial();
     return true;
 }
+}
+
+const EmbreeTerrainGrid* EmbreeBVH::terrainGrid(unsigned geom_id) const {
+    for (const auto& grid : terrain_grids) {
+        if (grid->geomId == geom_id) return grid.get();
+    }
+    return nullptr;
 }
 
 EmbreeBVH::EmbreeBVH() {
@@ -179,7 +199,9 @@ void EmbreeBVH::build(const std::vector<std::shared_ptr<Hittable>>& objects) {
             cached_triangles.push_back(tri);
         }
         else if (auto mesh = std::dynamic_pointer_cast<TriangleMesh>(obj)) {
-            if (mesh->geometry && !mesh->geometry->indices.empty()) cached_direct_meshes.push_back(mesh);
+            if (!mesh->geometry || mesh->geometry->indices.empty()) continue;
+            if (auto grid = EmbreeTerrainGrid::create(mesh)) terrain_grids.push_back(std::move(grid));
+            else cached_direct_meshes.push_back(mesh);
         }
         else if (auto inst = std::dynamic_pointer_cast<HittableInstance>(obj)) {
             local_instances.push_back(inst);
@@ -187,6 +209,13 @@ void EmbreeBVH::build(const std::vector<std::shared_ptr<Hittable>>& objects) {
         else if (auto vdb = std::dynamic_pointer_cast<VDBVolume>(obj)) {
             vdb_objects.push_back(vdb.get());
         }
+    }
+
+    for (const auto& grid : terrain_grids) {
+        grid->attach(device, scene);
+        SCENE_LOG_INFO("[EmbreeBVH::build] terrain grid " + std::to_string(grid->width) + "x" +
+                       std::to_string(grid->height) + " as " +
+                       std::to_string(size_t(grid->blocksX) * grid->blocksZ) + " blocks");
     }
 
     // 2. Build Triangle Geometry (if any)
@@ -517,6 +546,12 @@ void EmbreeBVH::build(const std::vector<std::shared_ptr<Hittable>>& objects) {
         rtcReleaseGeometry(vdb_geom);
     }
 
+    // DYNAMIC keeps the 32-byte build record of every triangle after the commit, and the default
+    // nodes store vertices by value. On a 33M triangle terrain that is over 2 GB of system memory.
+    constexpr size_t kCompactTriangles = 4'000'000;
+    rtcSetSceneFlags(scene, triangle_data.size() > kCompactTriangles
+        ? RTC_SCENE_FLAG_COMPACT | RTC_SCENE_FLAG_ROBUST
+        : RTC_SCENE_FLAG_DYNAMIC | RTC_SCENE_FLAG_ROBUST);
     rtcCommitScene(scene);
 
     if (build_audit_bounds_valid && triangle_geom_id != RTC_INVALID_GEOMETRY_ID) {
@@ -721,6 +756,7 @@ void EmbreeBVH::clearGeometry() {
     triangle_data.clear();
     cached_triangles.clear(); // [NEW] Önbelleği de temizle
     cached_direct_meshes.clear();
+    terrain_grids.clear();
     active_mesh_groups.clear();
     
     // CRITICAL FIX: Clear instance mappings to prevent stale pointers after rebuild
@@ -869,6 +905,13 @@ void EmbreeBVH::updateGeometryFromTrianglesFromSource(const std::vector<std::sha
         }
     }
 
+    for (const auto& grid : terrain_grids) {
+        if (!grid->syncTransform() && !g_terrain_heights_edited) continue;
+        rtcCommitGeometry(rtcGetGeometry(scene, grid->geomId));
+        geometry_committed = true;
+    }
+    g_terrain_heights_edited = false;
+
     // 2. Update Instance Transforms (Rigid Body)
     if (!instance_objects.empty()) {
         for (size_t geomID = 0; geomID < instance_objects.size(); ++geomID) {
@@ -945,7 +988,8 @@ bool EmbreeBVH::occluded(const Ray& ray, float t_min, float t_max) const {
         Material* mat = nullptr;
         Vec2 uv(0, 0);
         bool hit_instance = false;
-        const bool resolved_surface = resolve_embree_surface_hit(*this, rayhit, tri, mat, uv, hit_instance);
+        TriangleData terrain_tri;
+        const bool resolved_surface = resolve_embree_surface_hit(*this, rayhit, tri, mat, uv, hit_instance, terrain_tri);
 
         // 1. Triangle Alpha Test
         if (resolved_surface && !hit_instance) {
@@ -1023,6 +1067,7 @@ bool EmbreeBVH::hit(const Ray& ray, float t_min, float t_max, HitRecord& rec, bo
     Material* mat = nullptr;
     Vec2 uv(0,0);
     const TriangleData* resolved_tri = nullptr;
+    TriangleData terrain_tri;
     bool resolved_hit_instance = false;
     int skip_guard = 0;
     while (true) {
@@ -1051,7 +1096,7 @@ bool EmbreeBVH::hit(const Ray& ray, float t_min, float t_max, HitRecord& rec, bo
         mat = nullptr;
         resolved_tri = nullptr;
         resolved_hit_instance = false;
-        resolve_embree_surface_hit(*this, rayhit, resolved_tri, mat, uv, resolved_hit_instance);
+        resolve_embree_surface_hit(*this, rayhit, resolved_tri, mat, uv, resolved_hit_instance, terrain_tri);
 
         if (mat && mat->isTransparent()) {
             float opacity = mat->get_opacity(uv);
@@ -1085,7 +1130,7 @@ bool EmbreeBVH::hit(const Ray& ray, float t_min, float t_max, HitRecord& rec, bo
                 return true;
             }
         }
-        else if (!hit_instance && rayhit.hit.geomID == triangle_geom_id) {
+        else if (!hit_instance && (rayhit.hit.geomID == triangle_geom_id || resolved_tri == &terrain_tri)) {
             // Hit Local Triangle
             int prim_id = rayhit.hit.primID;
             const TriangleData& tri = resolved_tri ? *resolved_tri : triangle_data[prim_id];
@@ -1264,6 +1309,10 @@ int EmbreeBVH::remapMeshMaterialID(const TriangleMesh* mesh, uint16_t oldID, uin
         if (!repaintAll && td.materialID != oldID) continue;
         td.materialID = newID;
         ++n;
+    }
+    // A terrain grid reads material ids from the mesh at hit time; nothing is baked here.
+    for (const auto& grid : terrain_grids) {
+        if (grid->mesh.get() == mesh) n += static_cast<int>(mesh->num_triangles());
     }
     return n;
 }

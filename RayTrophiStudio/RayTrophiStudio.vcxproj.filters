@@ -37,6 +37,82 @@
     <ClCompile Include="source\src\Game\GameIdentity.cpp" />
     <ClCompile Include="source\src\Api\RtApiGameFlow.cpp" />
     <ClCompile Include="source\src\Game\PlaytestSnapshot.cpp" />
+    <ClCompile Include="source\src\LiveWorld\SceneSpawnHost.cpp" />
+    <ClCompile Include="source\src\LiveWorld\SceneSpawns.cpp" />
+    <ClCompile Include="source\src\Vegetation\ScatterAttractors.cpp" />
+    <ClCompile Include="source\src\LiveWorld\LedgerIO.cpp" />
+    <ClCompile Include="source\src\Fauna\FaunaHost.cpp" />
+    <ClCompile Include="source\src\Fauna\LightAttractors.cpp" />
+    <ClCompile Include="source\src\Fauna\FaunaSceneFeed.cpp" />
+    <ClCompile Include="source\src\Fauna\Render\InsectRender.cpp" />
+    <ClCompile Include="source\src\Fauna\Render\CreatureInstances.cpp" />
+    <ClCompile Include="source\src\Fauna\Models\CreatureModel.cpp" />
+    <ClCompile Include="source\src\Fauna\Models\CreatureLod.cpp" />
+    <ClCompile Include="source\src\Fauna\Models\CreaturePose.cpp" />
+    <ClCompile Include="source\src\Api\RtApiFauna.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcFauna.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonFauna.cpp" />
+    <ClCompile Include="source\src\Fauna\AnimalHost.cpp" />
+    <ClCompile Include="source\src\Fauna\AnimalSceneFeed.cpp" />
+    <ClCompile Include="source\src\Fauna\Animals\AnimalSpecies.cpp" />
+    <ClCompile Include="source\src\Fauna\Animals\AnimalWorldImpl.cpp" />
+    <ClCompile Include="source\src\Fauna\Render\FaunaShadow.cpp" />
+    <ClCompile Include="source\src\Fauna\FishSceneFeed.cpp" />
+    <ClCompile Include="source\src\Game\InventoryDrops.cpp" />
+    <ClCompile Include="source\src\Fauna\Fish\FishWorldImpl.cpp" />
+    <ClCompile Include="source\src\Game\Inventory.cpp" />
+    <ClCompile Include="source\src\Game\InventoryHost.cpp" />
+    <ClCompile Include="source\src\Api\RtApiInventory.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcInventory.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonInventory.cpp" />
+    <ClCompile Include="source\src\UI\InventoryUI.cpp" />
+    <ClCompile Include="source\src\Game\NpcAnimationGate.cpp" />
+    <ClCompile Include="source\src\Backend\VulkanFaunaOverlay.cpp" />
+    <ClCompile Include="source\src\Scene\GeneratedAudio.cpp" />
+    <ClCompile Include="source\src\Fauna\FaunaSoundHost.cpp" />
+    <ClCompile Include="source\src\Fauna\Tracks\TrackBuffer.cpp" />
+    <ClCompile Include="source\src\Fauna\BirdSceneFeed.cpp" />
+    <ClCompile Include="source\src\Fauna\Birds\BirdWorldImpl.cpp" />
+    <ClCompile Include="source\src\Fauna\Animals\PredatorHunt.cpp" />
+    <ClCompile Include="source\src\Api\RtApiAnimals.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcAnimals.cpp" />
+    <ClCompile Include="source\src\Vegetation\BiomeRules.cpp" />
+    <ClCompile Include="source\src\Vegetation\PastureMap.cpp" />
+    <ClCompile Include="source\src\Api\RtApiEcosystem.cpp" />
+    <ClCompile Include="source\src\Api\RtApiEcosystemHost.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcEcosystem.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonEcosystem.cpp" />
+    <ClCompile Include="source\src\UI\WorldEcosystemUI.cpp" />
+    <ClCompile Include="source\src\UI\AnimalsUI.cpp" />
+    <ClCompile Include="source\src\UI\WorldTimeUI.cpp" />
+    <ClCompile Include="source\src\LiveWorld\EngineEnvironment.cpp" />
+    <ClCompile Include="source\src\UI\FaunaUI.cpp" />
+    <ClCompile Include="source\src\UI\WorldMemoryUI.cpp" />
+    <ClCompile Include="source\src\LiveWorld\SpawnBodies.cpp" />
+    <ClCompile Include="source\src\LiveWorld\WorldStateHost.cpp" />
+    <ClCompile Include="source\src\LiveWorld\Calendar.cpp" />
+    <ClCompile Include="source\src\LiveWorld\Regrowth.cpp" />
+    <ClCompile Include="source\src\LiveWorld\WorldEventModule.cpp" />
+    <ClCompile Include="source\src\LiveWorld\WorldEvents.cpp" />
+    <ClCompile Include="source\src\LiveWorld\AnimalBodies.cpp" />
+    <ClCompile Include="source\src\LiveWorld\AnimalBodiesHost.cpp" />
+    <ClCompile Include="source\src\LiveWorld\PlantSeasonsHost.cpp" />
+    <ClCompile Include="source\src\Api\EcosystemWhy.cpp" />
+    <ClCompile Include="source\src\Vegetation\PlantSeasons.cpp" />
+    <ClCompile Include="source\src\Api\RtApiWorldTime.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcWorldTime.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonWorldTime.cpp" />
+    <ClCompile Include="source\src\Api\RtApiWorldNight.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcWorldNight.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonWorldNight.cpp" />
+    <ClCompile Include="source\src\UI\WorldNightUI.cpp" />
+    <ClCompile Include="source\src\Core\NightSkySync.cpp" />
+    <ClCompile Include="source\src\Atmosphere\NightSky.cpp" />
+    <ClCompile Include="source\src\Backend\VulkanBackend_NightSky.cpp" />
+    <ClCompile Include="source\src\Fauna\Population\Population.cpp" />
+    <ClCompile Include="source\src\Fauna\Sound\FaunaSound.cpp" />
+    <ClCompile Include="source\src\Fauna\Insects\InsectSpecies.cpp" />
+    <ClCompile Include="source\src\Fauna\Insects\InsectWorldImpl.cpp" />
     <ClCompile Include="source\src\Api\RtApiBodyPose.cpp" />
     <ClCompile Include="source\src\Api\RtIpcBodyPose.cpp" />
     <ClCompile Include="source\src\Api\RtPythonBodyPose.cpp" />
@@ -1098,6 +1174,9 @@
     <ClInclude Include="source\include\TerrainRoadFieldsOutput.h">
       <Filter>Kaynak Dosyalar\header_file</Filter>
     </ClInclude>
+    <ClInclude Include="source\include\TerrainFrozenNodes.h">
+      <Filter>Kaynak Dosyalar\header_file</Filter>
+    </ClInclude>
     <ClInclude Include="source\include\TerrainNodePortPanel.h">
       <Filter>Kaynak Dosyalar\header_file</Filter>
     </ClInclude>
@@ -2073,6 +2152,9 @@
       <Filter>Kaynak Dosyalar\Physics</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Physics\TerrainRoadFieldsOutput.cpp">
+      <Filter>Kaynak Dosyalar\Physics</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Physics\TerrainFrozenNodes.cpp">
       <Filter>Kaynak Dosyalar\Physics</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Physics\TerrainRoadMesh.cpp">
@@ -3200,6 +3282,9 @@
     <ClCompile Include="source\src\Backend\VulkanBackend_WaterV4.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Backend\VulkanBackend_FaunaRt.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanSkinningBatch.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
@@ -3239,6 +3324,15 @@
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiWaterRiverEdit.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiWorldEntities.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcWorldEntities.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtPythonWorldEntities.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanViewportBackend.cpp">
@@ -3452,9 +3546,6 @@
       <Filter>Kaynak Dosyalar\UI</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\MeshletMegaBuffer.cpp">
-      <Filter>Kaynak Dosyalar\UI</Filter>
-    </ClCompile>
-    <ClCompile Include="source\src\Viewport\MeshletVisibilityBuffer.cpp">
       <Filter>Kaynak Dosyalar\UI</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Scene\SpatialChunkIndex.cpp">
@@ -3985,6 +4076,9 @@
     <ClCompile Include="source\src\Viewport\RasterFsr.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Viewport\RasterSpawns.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Viewport\RasterTaa.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
@@ -4031,6 +4125,9 @@
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\MaterialPreviewCoverage.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\VisibilityRaster.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Template\StartupPreferences.cpp">
@@ -5080,6 +5177,7 @@
     <ClCompile Include="source\src\UV\UvService.cpp"><Filter>Kaynak Dosyalar\Source_file</Filter></ClCompile>
     <ClCompile Include="source\src\UV\UvAttributeUpdate.cpp"><Filter>Kaynak Dosyalar\Source_file</Filter></ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBackend_UvUpdate.cpp"><Filter>Kaynak Dosyalar\Source_file</Filter></ClCompile>
+    <ClCompile Include="source\src\Backend\VulkanBackend_LiveWorld.cpp"><Filter>Kaynak Dosyalar\Source_file</Filter></ClCompile>
     <ClCompile Include="source\src\Render\OptixWrapper_UvUpdate.cpp"><Filter>Kaynak Dosyalar\Source_file</Filter></ClCompile>
     <ClInclude Include="source\include\UV\UvAttributeUpdate.h"><Filter>Kaynak Dosyalar\header_file</Filter></ClInclude>
     <ClCompile Include="source\src\UV\UvXatlasBackend.cpp"><Filter>Kaynak Dosyalar\Source_file</Filter></ClCompile>

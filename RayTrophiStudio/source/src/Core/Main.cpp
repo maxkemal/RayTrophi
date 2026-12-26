@@ -1,3 +1,6 @@
+#ifndef RT_PLAYER
+#include "Import/StudioUsd.h"
+#endif
 #include "Core/StudioLaunchOptions.h"
 #include "Core/AppWindow.h"
 #include "Core/AppFrame.h"
@@ -42,6 +45,8 @@
 #include "Backend/OptixBackend.h"
 #include "Backend/VulkanBackend.h"
 #include "Backend/MeshTopologyEdits.h"
+#include "LiveWorld/SceneSpawns.h"
+#include "LiveWorld/WorldState.h"
 #include "Backend/IViewportBackend.h"
 #include "Backend/VulkanViewportBackend.h"
 #include "Core/RenderStateManager.h"
@@ -3959,6 +3964,7 @@ int main(int argc, char* argv[]) try {
         // EARLY SCENE LOADING GUARD
         // Prevent any scene/backend mutation while loader thread is active.
         // =========================================================================
+        StudioUsd::poll(ui, ui_ctx);
         if (ui.scene_loading.load()) {
             frame_cycle.beginUiFrame();
 
@@ -5194,6 +5200,13 @@ int main(int argc, char* argv[]) try {
                         (backendIsOptix || backendIsVulkan) &&
                         activeViewportBackend == g_backend.get()) {
                         (void)syncActiveRenderBackendScene();
+                    }
+                    // The sync above never runs while a raster view is on screen, so a request to
+                    // empty the texture pools stayed open and every material upload served it again.
+                    else if (g_texture_pool_dirty && vulkanRasterActive && !g_optix_rebuilding &&
+                             !g_optix_rebuild_in_progress.load(std::memory_order_acquire)) {
+                        ray_renderer.updateBackendMaterials(scene);
+                        g_materials_dirty = false;
                     }
 
                     // Material State Field bridge. Deliberately OUTSIDE every dirty
@@ -7140,6 +7153,8 @@ int main(int argc, char* argv[]) try {
             (!g_solid_viewport_active && g_vulkan_geometry_append_pending) ||
             (!g_solid_viewport_active && g_optix_rebuild_pending) ||
             (g_solid_viewport_active && Backend::MeshTopologyEdits::rasterChain.active) ||
+            !LiveWorld::sceneSpawns().changes().empty() || LiveWorld::rayStructureStale() ||
+            LiveWorld::plantsStale(g_solid_viewport_active ? LiveWorld::SceneCopy::Raster : LiveWorld::SceneCopy::RayTraced) ||
             g_bvh_rebuild_pending;
         // A live simulation or a Studio play test changes the frame on its own:
         // without this a still mouse made the loop "dormant" - nothing presented,
@@ -7459,6 +7474,15 @@ int main(int argc, char* argv[]) try {
 
         // CPU rendering traces this structure, so it never waits.
         const bool bvhMayWait = interactive_viewport_active || active_vulkan_render_backend || active_optix_backend;
+        // Objects may be born every frame. Their rebuild waits for the running one and for its
+        // turn; asking at once would throw away each unfinished structure and never end with one.
+        static std::chrono::steady_clock::time_point nextSpawnBvh{};
+        if (LiveWorld::rayStructureStale() && !g_bvh_future.valid() &&
+            (!bvhMayWait || std::chrono::steady_clock::now() >= nextSpawnBvh)) {
+            LiveWorld::clearRayStructureStale();
+            g_bvh_rebuild_pending = true;
+            nextSpawnBvh = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+        }
         if (g_bvh_rebuild_pending &&
             !(bvhMayWait && std::chrono::steady_clock::now() < Backend::MeshTopologyEdits::bvhHold)) {
             ++g_cpu_bvh_requested_generation;
@@ -7646,6 +7670,35 @@ int main(int argc, char* argv[]) try {
             g_optix_rebuild_pending = false; // Redirected
         }
 
+        // Plants the world's ledger hid or gave back: only their masks change. A copy that is not
+        // on screen catches up when it is.
+        if (interactive_viewport_active && active_vulkan_raster_backend && !skip_backend_for_anim &&
+            LiveWorld::plantsStale(LiveWorld::SceneCopy::Raster)) {
+            LiveWorld::clearPlantsStale(LiveWorld::SceneCopy::Raster);
+            auto* vkBackend = dynamic_cast<Backend::VulkanBackendAdapter*>(rasterViewportBackend);
+            if (vkBackend && !g_viewport_raster_rebuild_pending && !g_viewport_raster_scatter_update_pending) {
+                g_viewport_raster_scatter_update_pending = !vkBackend->applyRasterScatterVisibility();
+                vkBackend->resetAccumulation();
+            }
+            start_render = true;
+            g_camera_dirty = true;
+        }
+        if (!interactive_viewport_active && !skip_backend_for_anim &&
+            LiveWorld::plantsStale(LiveWorld::SceneCopy::RayTraced)) {
+            LiveWorld::clearPlantsStale(LiveWorld::SceneCopy::RayTraced);
+            if (!active_vulkan_render_backend) {
+                // CPU and OptiX trace one scene object per plant.
+                InstanceManager::getInstance().rebuildSceneObjects(scene);
+                g_bvh_rebuild_pending = true;
+                g_optix_rebuild_pending |= active_optix_backend;
+            } else if (!g_vulkan_rebuild_pending && !g_vulkan_scatter_refresh_pending) {
+                auto* vkBackend = dynamic_cast<Backend::VulkanBackendAdapter*>(g_backend.get());
+                g_vulkan_scatter_refresh_pending = !vkBackend->applyRtScatterVisibility();
+            }
+            start_render = true;
+            g_camera_dirty = true;
+        }
+
         if (g_viewport_raster_scatter_update_pending && active_vulkan_raster_backend &&
             interactive_viewport_active && g_hasVulkan && !skip_backend_for_anim) {
             if (auto* vkBackend = dynamic_cast<Backend::VulkanBackendAdapter*>(rasterViewportBackend)) {
@@ -7658,6 +7711,51 @@ int main(int argc, char* argv[]) try {
                     start_render = true;
                     g_camera_dirty = true;
                 }
+            }
+        }
+
+        // Objects born or removed while the world runs. A viewport that cannot take them now
+        // builds the scene when it is shown again. The raster request waits here: raised at once
+        // it would build the hidden viewport for every birth in the ray traced view.
+        static bool raster_missed_spawns = false;
+        if (raster_missed_spawns && interactive_viewport_active) {
+            raster_missed_spawns = false;
+            g_viewport_raster_rebuild_pending = true;
+        }
+        if (!LiveWorld::sceneSpawns().changes().empty() && !skip_backend_for_anim) {
+            std::vector<std::string> gone;
+            static size_t materials = 0;
+            const bool traced = !interactive_viewport_active && active_vulkan_render_backend && g_hasVulkan;
+            auto* vkBackend = traced ? dynamic_cast<Backend::VulkanBackendAdapter*>(g_backend.get())
+                : active_vulkan_raster_backend && g_hasVulkan
+                ? dynamic_cast<Backend::VulkanBackendAdapter*>(rasterViewportBackend) : nullptr;
+            const bool applied = traced
+                ? AppRuntime::applyRtSpawnChanges(g_vulkan_rebuild_pending || g_geometry_dirty ? nullptr : vkBackend,
+                                                  scene, &g_render_backend_synced_geometry_generation, &gone)
+                : AppRuntime::applySpawnChanges(vkBackend, &gone);
+            if (applied) {
+                syncNewMaterials(scene, ray_renderer, materials);
+                vkBackend->resetAccumulation();
+            }
+            // The copy that did not take the change is built in full, now or when it is shown.
+            raster_missed_spawns |= traced && applied;
+            g_viewport_raster_rebuild_pending |= !applied;
+            if (!traced || !applied) {
+                g_geometry_dirty = true;
+                g_vulkan_rebuild_pending = true;
+            }
+            // The panel compares object counts; one born and one gone keep the count.
+            scene.requestUiMeshCacheRebuild();
+            start_render = true;
+            g_camera_dirty = true;
+            // Never leave the gizmo on an object that is no longer there.
+            const auto left = [&](const SelectableItem& item) {
+                const std::string& node = item.mesh_object ? item.mesh_object->nodeName : item.name;
+                return std::find(gone.begin(), gone.end(), node) != gone.end();
+            };
+            if (!gone.empty() && (left(ui_ctx.selection.selected) ||
+                std::any_of(ui_ctx.selection.multi_selection.begin(), ui_ctx.selection.multi_selection.end(), left))) {
+                ui_ctx.selection.clearSelection();
             }
         }
 

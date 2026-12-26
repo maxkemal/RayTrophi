@@ -2402,4 +2402,7 @@ bool writeScene(const std::string& filepath,
     }
 }
 
+bool encodeSceneTexturePng(const Texture& tex, bool srgb, std::vector<uint8_t>& out) {
+    return encodeTexturePng(tex, srgb, out);
+}
 } // namespace rtgltf

@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "animal.roe_deer",
+  "name": "Roe Deer",
+  "enabled": true,
+  "variation": {
+    "scale_jitter": 0.07,
+    "tint_value_jitter": 0.1,
+    "tint_hue_shift": 0.04,
+    "female_ratio": 0.5
+  },
+  "model": {
+    "path": "../models/roe_deer.glb",
+    "forward": "+z",
+    "scale": 1.0,
+    "lod_distances_m": [12, 35]
+  },
+  "shoulder_m": 0.72,
+  "length_m": 1.15,
+  "mass_kg": 26.0,
+  "density_per_km2": 8.0,
+  "herd_min": 1,
+  "herd_max": 4,
+  "max_slope_deg": 40,
+  "walk_mps": 1.2,
+  "trot_mps": 4.0,
+  "flee_mps": 13.0,
+  "max_turn_rad_per_s": 2.8,
+  "stride_length_m": 0.95,
+  "flee_distance_m": 30.0,
+  "daily_intake_kg": 1.8,
+  "food": "browse",
+  "diurnal": false,
+  "look": {
+    "coat": [0.46, 0.27, 0.14],
+    "belly": [0.68, 0.56, 0.42],
+    "legs": [0.30, 0.18, 0.10],
+    "chest_m": 0.38,
+    "neck_m": 0.35,
+    "head_m": 0.26,
+    "ear_m": 0.15,
+    "tail_m": 0.04,
+    "antler_m": 0.22,
+    "bounds": false
+  }
+}

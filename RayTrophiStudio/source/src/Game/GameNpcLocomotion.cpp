@@ -654,7 +654,7 @@ bool fastForwardSleepingNpc(const SceneData& scene,
         in_out_yaw = std::atan2(dx, dz);
         if (step >= dist - 0.45f) {
             npc.has_move_goal = false;
-            npc.state = (npc.role == "patrol" && !npc.waypoints.empty()) ? "patrol" : "idle";
+            npc.state = (npc.walksRoute()) ? "patrol" : "idle";
         }
         npc.current_path.clear();
         npc.path_index = 0;

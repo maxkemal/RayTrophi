@@ -109,7 +109,6 @@ struct MeshletMegaBuffer::Impl {
     VulkanRT::BufferHandle indexBuf;     // global uint32 indices
     VulkanRT::BufferHandle meshletBuf;   // MeshletGpuDesc[] (CPU_TO_GPU)
     VulkanRT::BufferHandle cmdBuf;       // VkDrawIndexedIndirectCommand[] (GPU_ONLY)
-    VulkanRT::BufferHandle visCmdBuf;    // VkDrawIndexedIndirectCommand[] (firstInstance=meshletId)
     VulkanRT::BufferHandle counterBuf;   // uint32[8] (STORAGE | INDIRECT | TRANSFER_SRC | TRANSFER_DST)
     VulkanRT::BufferHandle readbackBuf;  // uint32[8] (CPU_TO_GPU)
     VulkanRT::BufferHandle globalsBuf;   // MeshletCullGlobalsGPU (CPU_TO_GPU)
@@ -208,7 +207,6 @@ struct MeshletMegaBuffer::Impl {
         drop(indexBuf, none);
         drop(meshletBuf, meshletMapped);
         drop(cmdBuf, none);
-        drop(visCmdBuf, none);
         drop(counterBuf, none);
         drop(readbackBuf, readbackMapped);
         drop(globalsBuf, globalsMapped);
@@ -282,7 +280,6 @@ bool MeshletMegaBuffer::ensure(VulkanRT::VulkanDevice& device,
     impl_->indexBuf   = makeBuf(uint64_t(impl_->maxIndices)  * 4ull,  U::INDEX  | U::STORAGE | U::TRANSFER_DST, M::GPU_ONLY);
     impl_->meshletBuf = makeBuf(uint64_t(impl_->maxMeshlets) * sizeof(MeshletGpuDesc), U::STORAGE, M::CPU_TO_GPU);
     impl_->cmdBuf     = makeBuf(uint64_t(impl_->maxMeshlets) * kDrawCmdStride, U::STORAGE | U::INDIRECT, M::GPU_ONLY);
-    impl_->visCmdBuf  = makeBuf(uint64_t(impl_->maxMeshlets) * kDrawCmdStride, U::STORAGE | U::INDIRECT, M::GPU_ONLY);
     impl_->counterBuf = makeBuf(uint64_t(kCounterCount) * 4ull,
                                 U::STORAGE | U::INDIRECT | U::TRANSFER_SRC | U::TRANSFER_DST, M::GPU_ONLY);
     impl_->readbackBuf = makeBuf(uint64_t(kCounterCount) * 4ull, U::TRANSFER_DST, M::CPU_TO_GPU);
@@ -291,7 +288,7 @@ bool MeshletMegaBuffer::ensure(VulkanRT::VulkanDevice& device,
 
     if (!impl_->normalBuf.buffer || !impl_->uvBuf.buffer || !impl_->matIdBuf.buffer ||
         !impl_->vertexBuf.buffer || !impl_->indexBuf.buffer || !impl_->meshletBuf.buffer ||
-        !impl_->cmdBuf.buffer || !impl_->visCmdBuf.buffer || !impl_->counterBuf.buffer ||
+        !impl_->cmdBuf.buffer || !impl_->counterBuf.buffer ||
         !impl_->readbackBuf.buffer || !impl_->globalsBuf.buffer || !impl_->instanceMatrixBuf.buffer) {
         impl_->destroyBuffers();
         return false;
@@ -325,7 +322,7 @@ bool MeshletMegaBuffer::ensure(VulkanRT::VulkanDevice& device,
     }
     impl_->dummyReady = false;
 
-    VkDescriptorSetLayoutBinding b[6]{};
+    VkDescriptorSetLayoutBinding b[5]{};
     for (uint32_t i = 0; i < 4; ++i) {
         b[i].binding = i;
         b[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
@@ -336,13 +333,9 @@ bool MeshletMegaBuffer::ensure(VulkanRT::VulkanDevice& device,
     b[4].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     b[4].descriptorCount = 1;
     b[4].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
-    b[5].binding = 5;
-    b[5].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-    b[5].descriptorCount = 1;
-    b[5].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
 
     VkDescriptorSetLayoutCreateInfo dli{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-    dli.bindingCount = 6;
+    dli.bindingCount = 5;
     dli.pBindings = b;
     if (vkCreateDescriptorSetLayout(vk, &dli, nullptr, &impl_->descLayout) != VK_SUCCESS) {
         destroy();
@@ -350,7 +343,7 @@ bool MeshletMegaBuffer::ensure(VulkanRT::VulkanDevice& device,
     }
 
     VkDescriptorPoolSize ps[2] = {
-        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 5},
+        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 4},
         {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1},
     };
     VkDescriptorPoolCreateInfo dpi{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
@@ -675,14 +668,13 @@ void MeshletMegaBuffer::recordCull(void* commandBuffer,
     VkImageView hv = hiZImageView ? static_cast<VkImageView>(hiZImageView) : impl_->dummyHiZ.view;
     VkSampler hs = hiZSampler ? static_cast<VkSampler>(hiZSampler) : impl_->dummySampler;
     if (impl_->boundHiZView != hv || impl_->boundHiZSamp != hs) {
-        const VkBuffer bufs[5] = {
+        const VkBuffer bufs[4] = {
             impl_->meshletBuf.buffer, impl_->cmdBuf.buffer,
-            impl_->counterBuf.buffer, impl_->globalsBuf.buffer,
-            impl_->visCmdBuf.buffer
+            impl_->counterBuf.buffer, impl_->globalsBuf.buffer
         };
-        VkDescriptorBufferInfo bi[5]{};
+        VkDescriptorBufferInfo bi[4]{};
         VkDescriptorImageInfo hi{hs, hv, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-        VkWriteDescriptorSet w[6]{};
+        VkWriteDescriptorSet w[5]{};
         for (uint32_t i = 0; i < 4; ++i) {
             bi[i] = {bufs[i], 0, VK_WHOLE_SIZE};
             w[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -698,14 +690,7 @@ void MeshletMegaBuffer::recordCull(void* commandBuffer,
         w[4].descriptorCount = 1;
         w[4].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         w[4].pImageInfo = &hi;
-        bi[4] = {bufs[4], 0, VK_WHOLE_SIZE};
-        w[5].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        w[5].dstSet = impl_->descSet;
-        w[5].dstBinding = 5;
-        w[5].descriptorCount = 1;
-        w[5].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-        w[5].pBufferInfo = &bi[4];
-        vkUpdateDescriptorSets(vk, 6, w, 0, nullptr);
+        vkUpdateDescriptorSets(vk, 5, w, 0, nullptr);
         impl_->boundHiZView = hv;
         impl_->boundHiZSamp = hs;
     }
@@ -776,38 +761,6 @@ void MeshletMegaBuffer::recordDraw(void* commandBuffer) {
     } else {
         vkCmdDrawIndexedIndirect(cmd, impl_->cmdBuf.buffer, 0, impl_->usedMeshlets, kDrawCmdStride);
     }
-}
-
-void MeshletMegaBuffer::recordVisDraw(void* commandBuffer) {
-    if (!impl_->device || impl_->usedMeshlets == 0u || !commandBuffer) return;
-    VkCommandBuffer cmd = static_cast<VkCommandBuffer>(commandBuffer);
-    const VkBuffer vb = impl_->vertexBuf.buffer;
-    const VkDeviceSize offset = 0;
-    vkCmdBindVertexBuffers(cmd, 0, 1, &vb, &offset);
-    vkCmdBindIndexBuffer(cmd, impl_->indexBuf.buffer, 0, VK_INDEX_TYPE_UINT32);
-    if (impl_->mdiCountSupported && impl_->pfnDrawIndexedIndirectCount) {
-        impl_->pfnDrawIndexedIndirectCount(
-            cmd, impl_->visCmdBuf.buffer, 0, impl_->counterBuf.buffer, 0,
-            impl_->usedMeshlets, kDrawCmdStride);
-    } else {
-        vkCmdDrawIndexedIndirect(cmd, impl_->visCmdBuf.buffer, 0, impl_->usedMeshlets, kDrawCmdStride);
-    }
-}
-
-MeshletMegaBuffer::RawBuffers MeshletMegaBuffer::rawBuffers() const {
-    RawBuffers out{};
-    out.vertexBuf         = impl_->vertexBuf.buffer;
-    out.normalBuf         = impl_->normalBuf.buffer;
-    out.uvBuf             = impl_->uvBuf.buffer;
-    out.matIdBuf          = impl_->matIdBuf.buffer;
-    out.indexBuf          = impl_->indexBuf.buffer;
-    out.meshletBuf        = impl_->meshletBuf.buffer;
-    out.instanceMatrixBuf = impl_->instanceMatrixBuf.buffer;
-    out.visCmdBuf         = impl_->visCmdBuf.buffer;
-    out.counterBuf        = impl_->counterBuf.buffer;
-    out.usedMeshlets      = impl_->usedMeshlets;
-    out.mdiCountSupported = impl_->mdiCountSupported;
-    return out;
 }
 
 MegaBufferStats MeshletMegaBuffer::stats() const {

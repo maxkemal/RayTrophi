@@ -76,7 +76,7 @@ struct WaterRtSurfaceMesh {
 };
 
 // Built once: the raster clipmap plus a flat skirt from its outer ring to
-// kWaterRtSkirtHalfExtentMeters (the raster surface ends at 1536 m; a path
+// kWaterRtSkirtHalfExtentMeters (the raster surface ends at 98 km; a path
 // tracer looking at the horizon would see sky under the sea).
 const WaterRtSurfaceMesh& waterRtSurfaceMesh();
 

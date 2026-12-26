@@ -1,4 +1,11 @@
 #version 450
+#ifdef RT_VISIBILITY_RESOLVE
+// Fullscreen shading of the visibility ids (visibility_fetch.glsl). Everything the
+// vertex stage interpolated is rebuilt; MP_* names stand for its built-ins.
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_buffer_reference_uvec2 : require
+#endif
 precision highp float;
 precision highp int;
 #if defined(PREVIEW_COVERED_SHADING) && !defined(RT_SPHERE_IMPOSTOR)
@@ -92,8 +99,23 @@ vec3 vObjectOrigin;
 vec3 vWorldToObject0;
 vec3 vWorldToObject1;
 vec3 vWorldToObject2;
-vec4 vPreviousClip;
-vec4 vCurrentClip;
+vec3 vPreviousOffset;
+#elif defined(RT_VISIBILITY_RESOLVE)
+uint vMaterialID;
+float vObjectRandom;
+vec3 vWorldNormal, vWorldPos, vObjectPos, vObjectOrigin;
+vec3 vWorldToObject0, vWorldToObject1, vWorldToObject2;
+vec3 vPreviousOffset, vPlantTint;
+vec2 vTexCoord;
+#define MP_FRAG_COORD visFragCoord
+#define MP_FRONT_FACING visFrontFacing
+#define MP_WORLD_DX visWorldDx
+#define MP_WORLD_DY visWorldDy
+#define MP_DEPTH_WIDTH visDepthWidth
+vec4 visFragCoord;
+bool visFrontFacing;
+vec3 visWorldDx, visWorldDy;
+float visDepthWidth;
 #else
 layout(location = 0) in vec3 vWorldNormal;
 layout(location = 1) flat in uint vMaterialID;
@@ -105,9 +127,16 @@ layout(location = 6) flat in vec3 vWorldToObject0;
 layout(location = 7) flat in vec3 vWorldToObject1;
 layout(location = 8) flat in vec3 vWorldToObject2;
 layout(location = 9) flat in float vObjectRandom;
-layout(location = 10) in vec4 vPreviousClip;
-layout(location = 11) in vec4 vCurrentClip;
+layout(location = 10) in vec3 vPreviousOffset;
 layout(location = 12) in vec3 vPlantTint;
+#endif
+
+#ifndef RT_VISIBILITY_RESOLVE
+#define MP_FRAG_COORD gl_FragCoord
+#define MP_FRONT_FACING gl_FrontFacing
+#define MP_WORLD_DX dFdx(vWorldPos)
+#define MP_WORLD_DY dFdy(vWorldPos)
+#define MP_DEPTH_WIDTH fwidth(gl_FragCoord.z)
 #endif
 
 layout(location = 0) out mediump vec4 outColor;
@@ -910,8 +939,8 @@ vec3 sampleEnvSpecular(vec3 reflectDir, uint lightingPreset) {
 // Returns a new perturbed normal using the normal map sample.
 mediump vec3 applyNormalMapGrad(mediump vec3 N, vec3 worldPos, vec2 duv1, vec2 duv2,
                                 mediump vec3 nmSample, float strength, uint matFlags) {
-    vec3 dp1  = dFdx(worldPos);
-    vec3 dp2  = dFdy(worldPos);
+    vec3 dp1  = MP_WORLD_DX;
+    vec3 dp2  = MP_WORLD_DY;
 
     float det = duv1.x * duv2.y - duv2.x * duv1.y;
     if (abs(det) < 1e-20) return N;
@@ -984,17 +1013,23 @@ float gtaoDepth(int index, bool packedDepth) {
     return uintBitsToFloat(rtShadowPixels[index].y);
 }
 
-// Two view-space slices, two radial taps per horizon.
-float previewGtao(vec3 N, vec3 V) {
+// Two view-space slices, two radial taps per horizon. A leaf is shaded by its
+// own crown, metres deep, not by the contact next to it: `reach` widens the
+// search to the crown, adds taps and carries it out to the middle distance.
+float previewGtao(vec3 N, vec3 V, float reach) {
+    bool crown = reach > 2.0;
+    float farZ = reach > 0.45 ? 160.0 : 36.0;  // crowns and ground read from afar
+    int taps = crown ? 3 : 2;
+    float falloff = reach * reach / (0.45 * 0.45);
     bool packedDepth = rtShadowMeta.x == 0x414f4431u;
     if ((!packedDepth && rtShadowMeta.x != 0x52545349u) || (vMaterialID & 0x80000000u) != 0u)
         return 1.0;
-    ivec2 size = ivec2(rtShadowMeta.yz), p = ivec2(gl_FragCoord.xy);
+    ivec2 size = ivec2(rtShadowMeta.yz), p = ivec2(MP_FRAG_COORD.xy);
     if (any(greaterThanEqual(p, size))) return 1.0;
     int center = p.y * size.x + p.x;
     float d = gtaoDepth(center, packedDepth);
-    float z = 1.0 / gl_FragCoord.w;
-    if (abs(d - gl_FragCoord.z) > 2e-7 || d >= 1.0 || z > 36.0 || z < 0.15)
+    float z = 1.0 / MP_FRAG_COORD.w;
+    if (abs(d - MP_FRAG_COORD.z) > 2e-7 || d >= 1.0 || z > farZ || z < 0.15)
         return 1.0;
     mat4 rows = transpose(pc.viewProj);
     vec3 forward = rows[3].xyz;
@@ -1009,13 +1044,14 @@ float previewGtao(vec3 N, vec3 V) {
         vec3 tangent = normalize(stepRay - V * dot(stepRay, V));
         float nt = dot(N, tangent);
         float tilt = atan(nt, nv);
-        float radius = clamp(0.45 / (length(stepRay) * z), 3.0, 36.0);
+        float radius = clamp(reach / (length(stepRay) * z), 3.0, crown ? 140.0 : 36.0);
         for (int side = -1; side <= 1; side += 2) {
             float s = float(side);
             float end = 1.57079633 + s * tilt;
             float horizon = end;
-            for (int tap = 0; tap < 2; ++tap) {
-                int offset = side * int(round(radius * (tap == 0 ? 0.22 : 0.78)));
+            for (int tap = 0; tap < taps; ++tap) {
+                float share = crown ? (tap == 0 ? 0.09 : tap == 1 ? 0.36 : 0.9) : (tap == 0 ? 0.22 : 0.78);
+                int offset = side * int(round(radius * share));
                 int q = p[axis] + offset;
                 if (q < 0 || q >= size[axis]) continue;
                 float depth = gtaoDepth(center + offset * (axis == 0 ? 1 : size.x), packedDepth);
@@ -1027,17 +1063,32 @@ float previewGtao(vec3 N, vec3 V) {
                 vec3 delta = ray * (sampleZ - z) + stepRay * (float(offset) * sampleZ);
                 float dist2 = dot(delta, delta);
                 float angle = acos(clamp(dot(delta, V) * inversesqrt(max(dist2, 1e-10)), -1.0, 1.0));
-                horizon = min(horizon, mix(angle + 0.06, end, smoothstep(0.025, 0.25, dist2)));
+                horizon = min(horizon, mix(angle + 0.06, end, smoothstep(0.025 * falloff, 0.25 * falloff, dist2)));
             }
             // Integral of cos(theta - tilt) * sin(theta) over the occluded arc.
             sum += 0.25 * (nv + length(vec2(nv, nt)) * cos(2.0 * horizon - s * tilt)
                          + 2.0 * (end - horizon) * s * nt);
         }
     }
-    return 1.0 - 0.78 * clamp(0.5 * sum, 0.0, 0.60) * (1.0 - smoothstep(24.0, 36.0, z));
+    // Three taps find 18% less of a crown's occlusion than the four they replaced.
+    if (crown) sum *= 1.18;
+    return 1.0 - (crown ? 0.95 * clamp(0.5 * sum, 0.0, 0.88) : 0.78 * clamp(0.5 * sum, 0.0, 0.60)) *
+                 (1.0 - smoothstep(farZ * 0.667, farZ, z));
 }
 
+#include "terrain_layer_sampling.glsl"
+#ifdef RT_VISIBILITY_RESOLVE
+#define RT_FOLIAGE_WIND_VERTEX 1
+#include "foliage_wind.glsl"
+#include "plant_card.glsl"
+#include "plant_vertex_tint.glsl"
+#include "visibility_fetch.glsl"
+#endif
+
 void main() {
+#ifdef RT_VISIBILITY_RESOLVE
+    if (!visReconstruct()) discard;
+#endif
 #ifdef RT_SPHERE_IMPOSTOR
     vec3 rayDirection = normalize(vSphereFar - vSphereNear);
     vec3 rayOffset = vSphereNear - vSphereCenterRadius.xyz;
@@ -1066,11 +1117,8 @@ void main() {
     vWorldToObject2 = vec3(0.0, 0.0, invR);
     vTexCoord = vec2(atan(sphereN.z, sphereN.x) / 6.2831853 + 0.5,
                      acos(clamp(sphereN.y, -1.0, 1.0)) / 3.14159265);
-    vCurrentClip = rayFusionFrame.curViewProj * vec4(hitPos, 1.0);
     vec3 prevHitPos = vSpherePrevCenterRadius.xyz + sphereN * vSpherePrevCenterRadius.w;
-    vPreviousClip = (pc.cameraPos.w > 0.5 && rayFusionFrame.motionMeta.x > 0.5)
-        ? (rayFusionFrame.prevViewProj * vec4(prevHitPos, 1.0))
-        : vec4(0.0);
+    vPreviousOffset = prevHitPos - hitPos;
 #endif
     mediump vec3 N = normalize(vWorldNormal);
     uint qualityMode = previewQualityMode();
@@ -1113,13 +1161,25 @@ void main() {
         else uv = pd_tileBreak(uv, vWorldPos, mat.tile_break_strength);
     }
 
+    vec2 terrainDy = vec2(MP_WORLD_DX.y, MP_WORLD_DY.y);
+#ifdef RT_VISIBILITY_RESOLVE
+    // Covered meshes never tile-break, so the UV transform is the whole chain.
+    vec2 uvDx = paintCanvas ? visUvDx : applyUVTransform(vTexCoord + visUvDx, mat) - paintBaseUV;
+    vec2 uvDy = paintCanvas ? visUvDy : applyUVTransform(vTexCoord + visUvDy, mat) - paintBaseUV;
+#else
     vec2 uvDx = dFdx(uv);
     vec2 uvDy = dFdy(uv);
+#endif
+#ifdef RT_VISIBILITY_RESOLVE
+    vec2 paintBaseDx = RT_SPEC_PAINT_CANVAS ? applyUVTransform(vTexCoord + visUvDx, mat) - paintBaseUV : uvDx;
+    vec2 paintBaseDy = RT_SPEC_PAINT_CANVAS ? applyUVTransform(vTexCoord + visUvDy, mat) - paintBaseUV : uvDy;
+#else
     vec2 paintBaseDx = RT_SPEC_PAINT_CANVAS ? dFdx(paintBaseUV) : uvDx;
     vec2 paintBaseDy = RT_SPEC_PAINT_CANVAS ? dFdy(paintBaseUV) : uvDy;
+#endif
     // Take derivatives before any per-fragment discard or profile branch.
-    vec3 finishDx = dFdx(vWorldPos);
-    vec3 finishDy = dFdy(vWorldPos);
+    vec3 finishDx = MP_WORLD_DX;
+    vec3 finishDy = MP_WORLD_DY;
     float finishFootprint = sqrt(max(dot(finishDx, finishDx), dot(finishDy, finishDy)));
 
     // Reject provably opaque replay fragments before terrain, textures and
@@ -1144,6 +1204,9 @@ void main() {
     float cardWeight;
     mediump float opacity = previewCardOpacity(vMaterialID, mat, uv, uvDx, uvDy,
                                               isImpostor, cardWeight);
+#ifdef RT_VISIBILITY_RESOLVE
+    opacity = 1.0;  // the id pass already did the cutout; a second test only opens holes
+#endif
     if (graphOffset == MATPROG_NONE) {
         if (opacity == 0.0) discard;
         // Once opacity is sampled, opaque texels of a mixed card can also
@@ -1180,12 +1243,35 @@ void main() {
             for (int k = 0; k < 4; k++) weights[k] /= totalW;
 
             vec3  blendAlbedo    = vec3(0.0);
+            vec3  meanAlbedo     = vec3(0.0);
+            bool  tinted = validTexture(tl.macro_color_tex) && tl.macro_color_strength > 0.0;
             float blendRoughness = 0.0;
             float blendMetallic  = 0.0;
             vec3  blendNormal_ts = vec3(0.0);
             bool  anyNormalTex   = false;
 
             uint activeCount = min(tl.layer_count, 4u);
+            TerrainProjection tp = terrainProject(tl.overlay_mask, uv, vWorldPos, normalize(vWorldNormal),
+                vec3(uvDx.x, terrainDy.x, uvDx.y), vec3(uvDy.x, terrainDy.y, uvDy.y),
+                length(pc.cameraPos.xyz - vWorldPos));
+            bool relief = (tl.overlay_mask & 16u) != 0u;
+            float surfaceHeight = 0.5;
+            if (relief) {
+                float sum = 0.0;
+                float moment = 0.0;
+                for (uint j = 0u; j < activeCount; ++j) {
+                    if (weights[j] <= 0.0) continue;
+                    Material layer = materials[min(tl.layer_mat_id[j], materialCount - 1u)];
+                    float h = terrainRelief(layer, tp, tl.layer_uv_scale[j]);
+                    weights[j] = terrainScore(weights[j], h);
+                    sum += weights[j];
+                    moment += weights[j] * h;
+                }
+                if (sum > 0.0) {
+                    surfaceHeight = moment / sum;
+                    for (uint j = 0u; j < activeCount; ++j) weights[j] /= sum;
+                }
+            }
             for (uint k = 0u; k < activeCount; k++) {
                 if (weights[k] < 0.001) continue;
                 GpuMaterial lm = materials[min(tl.layer_mat_id[k], materialCount - 1u)];
@@ -1204,22 +1290,28 @@ void main() {
 
                 vec3 lAlbedo = max(vec3(lm.albedo_r, lm.albedo_g, lm.albedo_b), vec3(0.0));
                 if (validTexture(lm.albedo_tex))
-                    lAlbedo = sampleMaterialTextureGrad(lm.albedo_tex, layerUV, layerDx, layerDy).rgb;
+                    lAlbedo = terrainRead(lm.albedo_tex, lm, tp, tl.layer_uv_scale[k], layerUV, layerDx, layerDy).rgb;
                 blendAlbedo += weights[k] * lAlbedo;
+                meanAlbedo += weights[k] * (tinted && validTexture(lm.albedo_tex) ? terrainTone(lm.albedo_tex) : lAlbedo);
 
                 float lRough = clamp(lm.roughness, 0.0, 1.0);
                 if (validTexture(lm.roughness_tex))
-                    lRough = sampleMaterialTextureGrad(lm.roughness_tex, layerUV, layerDx, layerDy).g;
+                    {
+                    // A grey map is uploaded single-channel: .g would read 0, a mirror.
+                    lRough = samplePackedRoughness(
+                        terrainRead(lm.roughness_tex, lm, tp, tl.layer_uv_scale[k], layerUV, layerDx, layerDy), 0.0, lm.flags);
+                }
                 blendRoughness += weights[k] * lRough;
 
                 float lMetal = clamp(lm.metallic, 0.0, 1.0);
                 if (validTexture(lm.metallic_tex))
-                    lMetal = sampleMaterialTextureGrad(lm.metallic_tex, layerUV, layerDx, layerDy).b;
+                    lMetal = samplePackedMetallic(
+                        terrainRead(lm.metallic_tex, lm, tp, tl.layer_uv_scale[k], layerUV, layerDx, layerDy), lm.flags);
                 blendMetallic += weights[k] * lMetal;
 
                 if (validTexture(lm.normal_tex)) {
                     vec3 ns = decodeNormalMapSample(
-                        sampleMaterialTextureGrad(lm.normal_tex, layerUV, layerDx, layerDy).rgb,
+                        terrainRead(lm.normal_tex, lm, tp, tl.layer_uv_scale[k], layerUV, layerDx, layerDy).rgb,
                         lm.flags);
                     ns.xy *= max(lm.normal_strength, 0.0);
                     blendNormal_ts += weights[k] * ns;
@@ -1230,9 +1322,10 @@ void main() {
             }
 
             // Macro Color Map (SatMap) blending
-            if (validTexture(tl.macro_color_tex) && tl.macro_color_strength > 0.0) {
+            if (tinted) {
                 vec4 mColor = sampleMaterialTextureGrad(tl.macro_color_tex, uv, uvDx, uvDy);
-                blendAlbedo = mix(blendAlbedo, mColor.rgb, clamp(tl.macro_color_strength, 0.0, 1.0));
+                blendAlbedo = terrainTint(blendAlbedo, meanAlbedo, mColor.rgb,
+                    clamp(tl.macro_color_strength * mColor.a, 0.0, 1.0)); // as in closesthit.rchit
             }
 
             if (validTexture(tl.semantic_map_tex)) {
@@ -1247,11 +1340,57 @@ void main() {
                 // Hardness is a substrate property, so it is gated by rock
                 // EXPOSURE (splat G) rather than merely buried by snow.
                 float hard = clamp(semantic.a, 0.0, 1.0) * clamp(weights[1], 0.0, 1.0);
+                // Bound overlay materials, bottom to top: hardness, flow, wetness, ice.
+                // Same order, burial and exposure gates as closesthit.rchit.
+                if ((tl.overlay_mask & 15u) != 0u) {
+                    const uint overlayOrder[4] = uint[4](3u, 0u, 1u, 2u);
+                    for (int i = 0; i < 4; ++i) {
+                        uint s = overlayOrder[i];
+                        if ((tl.overlay_mask & (1u << s)) == 0u) continue;
+                        float coverage = clamp(semantic[s] * tl.overlay_strength[s], 0.0, 1.0);
+                        if ((tl.overlay_mask & (1u << (8u + s))) == 0u) {
+                            if (s == 3u) coverage *= clamp(weights[1], 0.0, 1.0);
+                            else if (s != 2u) coverage *= exposed;
+                        }
+                        if (coverage < 0.001) continue;
+                        GpuMaterial om = materials[min(tl.layer_mat_id[4u + s], materialCount - 1u)];
+                        vec2 oScale = tl.layer_uv_scale[4u + s] *
+                            vec2((om.uv_scale_x != 0.0) ? om.uv_scale_x : 1.0,
+                                 (om.uv_scale_y != 0.0) ? om.uv_scale_y : 1.0);
+                        vec2 oUV = uv * oScale + vec2(om.uv_offset_x, om.uv_offset_y);
+                        vec2 oDx = uvDx * oScale, oDy = uvDy * oScale;
+                        if (relief) {
+                            float h = terrainRelief(om, tp, tl.layer_uv_scale[4u + s]);
+                            float top = terrainScore(coverage, h);
+                            float under = terrainScore(1.0 - coverage, surfaceHeight);
+                            coverage = top / max(top + under, 1e-8);
+                            surfaceHeight = mix(surfaceHeight, h, coverage);
+                        }
+                        vec3 oAlbedo = max(vec3(om.albedo_r, om.albedo_g, om.albedo_b), vec3(0.0));
+                        if (validTexture(om.albedo_tex))
+                            oAlbedo = terrainRead(om.albedo_tex, om, tp, tl.layer_uv_scale[4u + s], oUV, oDx, oDy).rgb;
+                        float oRough = clamp(om.roughness, 0.0, 1.0);
+                        if (validTexture(om.roughness_tex))
+                            oRough = samplePackedRoughness(
+                                terrainRead(om.roughness_tex, om, tp, tl.layer_uv_scale[4u + s], oUV, oDx, oDy), 0.0, om.flags);
+                        float oMetal = clamp(om.metallic, 0.0, 1.0);
+                        if (validTexture(om.metallic_tex))
+                            oMetal = samplePackedMetallic(
+                                terrainRead(om.metallic_tex, om, tp, tl.layer_uv_scale[4u + s], oUV, oDx, oDy), om.flags);
+                        vec3 oNormal = vec3(0.0, 0.0, 1.0);
+                        if (validTexture(om.normal_tex)) {
+                            oNormal = decodeNormalMapSample(
+                                terrainRead(om.normal_tex, om, tp, tl.layer_uv_scale[4u + s], oUV, oDx, oDy).rgb, om.flags);
+                            oNormal.xy *= max(om.normal_strength, 0.0);
+                            anyNormalTex = true;
+                        }
+                        blendAlbedo = mix(blendAlbedo, oAlbedo, coverage);
+                        blendRoughness = mix(blendRoughness, oRough, coverage);
+                        blendMetallic = mix(blendMetallic, oMetal, coverage);
+                        blendNormal_ts = mix(blendNormal_ts, oNormal, coverage);
+                    }
+                }
                 // A bound overlay replaces the built-in tweak for its channel.
-                // The viewport preview does not composite overlay MATERIALS
-                // yet, so a bound channel simply keeps the plain splat blend
-                // here rather than showing the built-in effect on top of a
-                // material the ray-traced view is already drawing.
                 if ((tl.overlay_mask & 3u) == 0u) {
                     blendAlbedo *= 1.0 - wet * clamp(tl.semantic_wet_darkening, 0.0, 0.8);
                     blendRoughness = mix(blendRoughness, 0.16,
@@ -1275,7 +1414,7 @@ void main() {
                 // Already in tangent space, fully decoded — re-encode to [0,1] and
                 // pass flags=0 so applyNormalMap takes the plain decode path
                 // (we already handled BC5 reconstruction inside the per-layer loop).
-                N = applyNormalMap(N, vWorldPos, uv, nts * 0.5 + 0.5, 1.0, 0u);
+                N = applyNormalMapGrad(N, vWorldPos, uvDx, uvDy, nts * 0.5 + 0.5, 1.0, 0u);
             }
 
             // Override albedo/roughness/metallic — skip per-material texture sections below
@@ -1328,10 +1467,13 @@ void main() {
     if (!(RT_SPEC_TERRAIN && terrainOverridden)) {
         uint normalTex = mat.normal_tex;
         if (validTexture(normalTex) && !mpProfileOff(MP_PROF_NORMAL_MAP)) {
-            mediump vec3 nmSample = sampleMaterialTextureGrad(normalTex, uv, uvDx, uvDy).rgb;
+            mediump vec3 nmSample = previewCardAlbedo(vMaterialID, normalTex, uv,
+                                                        uvDx, uvDy, cardWeight).rgb;
             float nStr = mat.normal_strength;
             float strength = (nStr > 0.0) ? nStr : 1.0;
-            N = applyNormalMapGrad(N, vWorldPos, uvDx, uvDy, nmSample, strength, matFlags);
+            N = plantCard
+                ? plantCaptureNormal(cardLight, decodeNormalMapSample(nmSample, matFlags))
+                : applyNormalMapGrad(N, vWorldPos, uvDx, uvDy, nmSample, strength, matFlags);
         }
     }
 
@@ -1451,10 +1593,10 @@ void main() {
         // Positive IEEE float bits preserve ordering for atomicMax. This image
         // is private to transmission and never replaces selection depth.
 #ifndef RT_SPHERE_IMPOSTOR
-        if (!gl_FrontFacing) {
+        if (!MP_FRONT_FACING) {
             float backDistance = max(-(rayFusionFrame.view * vec4(vWorldPos, 1.0)).z, 0.0);
             imageAtomicMax(previewTransmissionBackDepth,
-                           ivec2(gl_FragCoord.xy), floatBitsToUint(backDistance));
+                           ivec2(MP_FRAG_COORD.xy), floatBitsToUint(backDistance));
         }
 #endif
         discard;
@@ -1500,7 +1642,7 @@ void main() {
     // W4a-3: sand the swash ran over stays dark and dries; one formula with
     // the RT path (water_rt_bridge.glsl waterV4ApplyShoreWetness).
     // Footprint in uniform control flow (derivatives).
-    float wetFootprint = max(length(dFdx(vWorldPos)), length(dFdy(vWorldPos)));
+    float wetFootprint = max(length(MP_WORLD_DX), length(MP_WORLD_DY));
     if (!transmissiveFragment && rayFusionFrame.shoreMeta.x > 0.5) {
         WaterShoreSample shore = waterSampleShore(previewShoreField,
                                                   rayFusionFrame.shoreRegion, vWorldPos.xz);
@@ -1515,22 +1657,39 @@ void main() {
     // Measure screen-space normal curvature BEFORE double-sided normal flips so
     // a sign flip across a grazing petal boundary never spikes dFdx/dFdy into a
     // dark specular-AA crease line.
+#ifdef RT_VISIBILITY_RESOLVE
+    // Neighbours on other triangles say nothing about this surface: there only
+    // the interpolated normal's own slope counts.
+    mediump float normalFootprint = max(length(dFdxFine(N)), length(dFdyFine(N)));
+    if (dFdxFine(visQuadKey) != 0.0 || dFdyFine(visQuadKey) != 0.0) {
+        normalFootprint = max(length(visNormalDx), length(visNormalDy));
+    }
+#else
     mediump float normalFootprint = max(length(dFdx(N)), length(dFdy(N)));
+#endif
 
     // Double-sided opaque parity with RT (VK_CULL_MODE_NONE renders backfaces):
     // flip shading normal on non-transmissive backfaces so thin single-sided
     // geometry (petals, foliage, cloth) never clamps NdotV to 0 (dark grazing mirror).
     if (!transmissiveFragment) {
 #ifndef RT_SPHERE_IMPOSTOR
-        if (!gl_FrontFacing) {
+        if (!MP_FRONT_FACING) {
             N = -N;
         }
 #endif
         // Curved thin petals/foliage whose interpolated vertex normal still faces
         // away from the camera would otherwise clamp NdotV to 0 and render as a
         // dark grey grazing mirror instead of diffuse albedo.
-        if (dot(N, V) < 0.0) {
-            N = -N;
+        // Terrain is one-sided: there only the normal MAP tips N past the
+        // horizon. Mirroring it pointed the ground into the earth (black rims on
+        // every crest seen at a grazing angle), so bend it back instead.
+        float facing = dot(N, V);
+        if (facing < 0.02) {
+            if (RT_SPEC_TERRAIN && terrainOverridden) {
+                N = normalize(N + V * (0.02 - facing));
+            } else if (facing < 0.0) {
+                N = -N;
+            }
         }
     }
 
@@ -1653,8 +1812,13 @@ void main() {
     // wall. Curvature from screen derivatives of the geometric normal.
     vec3  sssMfp       = sssRadius * sssScale;
     float sssCurvature = RT_SPEC_EXT_LOBES
+#ifdef RT_VISIBILITY_RESOLVE
+        ? (length(abs(visNormalDx) + abs(visNormalDy)) /
+           max(length(abs(visWorldDx) + abs(visWorldDy)), 1e-6))
+#else
         ? (length(fwidth(normalize(vWorldNormal))) /
            max(length(fwidth(vWorldPos)), 1e-6))
+#endif
         : 0.0;
     mediump vec3 sssWrap      = RT_SPEC_EXT_LOBES
         ? clamp(sssMfp * sssCurvature, vec3(0.0), vec3(1.0))
@@ -1713,6 +1877,18 @@ void main() {
         !hasClearcoat && sssAmount == 0.0 && sheenWeight <= 0.001;
     float leafNoV = max(dot(N, V), 0.0);
     if (thinLeaf) {
+#ifndef RT_SPHERE_IMPOSTOR
+        // Underside: paler, cooler and more matte. closesthit.rchit uses the same values.
+        // The base colour factor is not a tint here: textured materials ignore it in front.
+        if (!MP_FRONT_FACING) {
+            float luma = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
+            albedo = clamp(mix(albedo, vec3(luma * 1.16) * vec3(0.95, 1.03, 0.90), 0.22),
+                           vec3(0.0), vec3(1.0));
+            diffuseColor = albedo;
+            roughness = clamp(roughness + 0.16, 0.04, 1.0);
+            directSpecularRoughness = max(directSpecularRoughness, roughness);
+        }
+#endif
         // Unresolved slope variance at grazing angles, in GGX alpha space.
         float grazing = 1.0 - clamp(leafNoV, 0.0, 1.0);
         float a = directSpecularRoughness * directSpecularRoughness;
@@ -1737,7 +1913,7 @@ void main() {
             if (!mpProfileOff(MP_PROF_SHADOWS)) {
                 vec3 receiver = plantCard ? plantShadowPoint(cardLight, vWorldPos, L) : vWorldPos;
                 // Bias the receiver toward the illuminated side of a thin sheet.
-                mediump vec3 shadowN = translucency > 0.0 && dot(N, L) < 0.0 ? -N : N;
+                mediump vec3 shadowN = (plantCard || translucency > 0.0) && dot(N, L) < 0.0 ? -N : N;
                 mediump float visibility = evaluatePreviewShadow(uint(i), receiver, shadowN, L, lightPos);
                 if (visibility == 0.0) continue;
                 radiance *= visibility;
@@ -1799,7 +1975,7 @@ void main() {
         mediump float baseLayerWeight = 1.0 - coatFresnel;
         mediump vec3 lightDiffuse = diffuseBrdf * radiance * baseLayerWeight *
                       (diffuseSurface * (powder ? powderDiffuse(rawNdotL) :
-                       vec3(plantCard ? plantDiffuse(cardLight, L, rawNdotL) : NdotL)) + diffuseSubsurface *
+                       vec3(plantCard ? plantDiffuse(rawNdotL) : NdotL)) + diffuseSubsurface *
                        (sssNdotL + sssBackTransmit * max(-rawNdotL, 0.0))) *
                       (1.0 - translucency);
         // Thin-surface transmission is a bounded back-lighting lobe. It does
@@ -1887,6 +2063,9 @@ void main() {
     mediump vec3 ambient = vec3(0.0);
     mediump vec3 envSpecular = vec3(0.0);
     mediump vec3 rfEnvSpecularWeight = vec3(0.0);
+    mediump vec3 rfProbeBounceSpec = vec3(0.0);
+    mediump float rfSpecSkyVis = 1.0;
+    float rfTracedProbeCoverage = 0.0;
     if (lightingPreset == 3u && !mpProfileOff(MP_PROF_AMBIENT)) {
         mediump vec3 R = reflect(-V, N);
         if (!RT_SPEC_FALLBACK_SKY || (sceneFlags & 32u) != 0u) {
@@ -1896,25 +2075,43 @@ void main() {
             bool screenGiValid = RT_SPEC_RAYFUSION_GI
                 ? sampleScreenGi(N, irradiance, screenGiConfidence)
                 : false;
-            vec3 probeIrradiance;
-            if (!screenGiValid || screenGiConfidence < 1.0) {
-                mediump float skyVisibility = 1.0;
-                if (RT_SPEC_RAYFUSION_GI && !sampleScreenGiSkyVisibility(N, skyVisibility))
-                    skyVisibility = rfSpecularSkyVisibility(vWorldPos, N, N);
-
-                vec3 skyNormal = plantCard ? cardLight.up : N;
-                mediump vec3 fallbackIrradiance = texture(worldIrradiance, worldDirToUV(skyNormal)).rgb * intensity;
-                if (plantCard) fallbackIrradiance *= mix(0.32, 0.68, cardLight.crown);
-                bool probeLit = RT_SPEC_RAYFUSION_GI && rfSampleProbeField(vWorldPos, N, probeIrradiance);
-                if (probeLit)
-                    fallbackIrradiance = probeIrradiance * intensity;
-                // Ground and card bases share a low, sky-lit diffuse return.
-                // Use height above the instance pivot in metres, so scaling a
-                // grass clump does not scale the contact zone. GTAO follows
-                // this term and still attenuates the whole diffuse response.
+            bool needFallbackDiffuse = !screenGiValid || screenGiConfidence < 1.0;
+            mediump float skyVisibility = 1.0;
+            if (needFallbackDiffuse && RT_SPEC_RAYFUSION_GI) {
+                sampleScreenGiSkyVisibility(N, skyVisibility);
+            }
+            bool needSpecSkyVis = RT_SPEC_RAYFUSION_GI && !plantCard;
+            vec3 probeIrradiance = vec3(0.0);
+            float probeCoverage = 0.0;
+            bool probeLit = false;
+            if (RT_SPEC_RAYFUSION_GI && rfGridMinimum.w != 0 && rfGridCounts.w > 0 &&
+                (needFallbackDiffuse || needSpecSkyVis)) {
+                // Traced probe irradiance already integrates ray-traced sky
+                // visibility and bounced radiance; do not request diffuseSkyVis
+                // from probes or multiply probeLit by skyVisibility a second time.
+                RfProbeCombined probeSample = rfSampleProbeCombined(
+                    vWorldPos, N, V, R,
+                    needFallbackDiffuse, false, needSpecSkyVis,
+                    reflectionRoughness);
+                probeIrradiance = probeSample.irradiance;
+                probeCoverage = probeSample.coverage;
+                probeLit = probeSample.probeLit;
+                if (probeLit && rfGridSpacing.y > 0.0)
+                    probeIrradiance = rfApplyShadowFill(
+                        probeIrradiance, textureLod(worldIrradiance, worldDirToUV(N), 0.0).rgb);
+                if (probeLit && rfGridSpacing.y > 0.0) {
+                    rfTracedProbeCoverage = probeCoverage;
+                    rfProbeBounceSpec = probeIrradiance * intensity * probeCoverage;
+                }
+                if (needSpecSkyVis) rfSpecSkyVis = probeSample.specularSkyVis;
+            }
+            if (needFallbackDiffuse) {
+                mediump vec3 skyIrradiance = texture(worldIrradiance, worldDirToUV(N)).rgb * intensity;
+                // Ground and card bases share a low, sky-lit diffuse return when
+                // falling back to unoccluded world irradiance outside the probe grid.
                 bool terrain = RT_SPEC_TERRAIN && (matFlags & FLAG_TERRAIN) != 0u;
                 bool card = (matFlags & MATERIAL_FLAGS_PREVIEW_CUTOUT) != 0u;
-                if (!probeLit && !isImpostor && (terrain || card) &&
+                if ((!probeLit || probeCoverage < 1.0) && !isImpostor && (terrain || card) &&
                     metallic < 0.1 && transmission < 0.001 && roughness > 0.25) {
                     vec3 sky = textureLod(worldIrradiance, vec2(0.5, 0.04), 0.0).rgb * intensity;
                     vec3 ground = textureLod(worldIrradiance, vec2(0.5, 0.96), 0.0).rgb * intensity;
@@ -1923,12 +2120,15 @@ void main() {
                     vec3 groundFill = 0.16 * mix(ground, sky, 0.5);
                     float lift = terrain ? 0.0 : smoothstep(0.025, 0.38, vWorldPos.y - vObjectOrigin.y);
                     vec3 fill = mix(groundFill, 0.55 * wrap, lift);
-                    float env = dot(fallbackIrradiance * diffuseColor, vec3(0.2126, 0.7152, 0.0722));
+                    float env = dot(skyIrradiance * diffuseColor, vec3(0.2126, 0.7152, 0.0722));
                     float direct = dot(diffuseLit, vec3(0.2126, 0.7152, 0.0722));
                     float shade = env / max(env + direct, 1e-5);
-                    fallbackIrradiance += shade * min(fill, mix(0.16, 1.1, lift) * fallbackIrradiance);
+                    skyIrradiance += shade * min(fill, mix(0.16, 1.1, lift) * skyIrradiance);
                 }
-                fallbackIrradiance *= skyVisibility;
+                skyIrradiance *= skyVisibility;
+                mediump vec3 fallbackIrradiance = probeLit
+                    ? mix(skyIrradiance, probeIrradiance * intensity, probeCoverage)
+                    : skyIrradiance;
                 irradiance = screenGiValid ? mix(fallbackIrradiance, irradiance, screenGiConfidence) : fallbackIrradiance;
             }
             mediump vec3 prefiltered = textureLod(worldPrefiltered, worldDirToUV(R),
@@ -1962,16 +2162,18 @@ void main() {
                                matClearcoat * coatEnvTint;
             }
         } else {
+            if (RT_SPEC_RAYFUSION_GI && !plantCard && rfGridMinimum.w != 0 && rfGridCounts.w > 0) {
+                rfSpecSkyVis = rfSampleProbeCombined(
+                    vWorldPos, N, V, R, false, false, true, reflectionRoughness).specularSkyVis;
+            }
             // Fully metallic/transmitting surfaces have no diffuse term. Avoid
             // the 5/9-tap sky integral when its contribution is exactly zero;
             // partial materials retain the complete existing filter.
             vec3 envDiffuse = vec3(0.0);
             if (any(notEqual(diffuseColor, vec3(0.0)))) {
-                vec3 skyNormal = plantCard ? cardLight.up : N;
                 envDiffuse = worldMode == 2u
-                    ? samplePhysicalSkyFiltered(skyNormal, 1.0)
-                    : sampleCanonicalWorld(skyNormal);
-                if (plantCard) envDiffuse *= mix(0.32, 0.68, cardLight.crown);
+                    ? samplePhysicalSkyFiltered(N, 1.0)
+                    : sampleCanonicalWorld(N);
             }
             // Physical Sky gets a bounded deterministic approximation of RT's
             // rough GGX environment integral instead of a blue-biased bent ray.
@@ -2052,10 +2254,26 @@ void main() {
     // Keep the diffuse sub-layer energy split consistent outside direct
     // lights too. Environment back-lighting is deliberately a bounded lookup,
     // not screen refraction or a claim of thick-transmission parity.
+    float ambientOpen = 1.0;
+    bool leaf = (matFlags & MATERIAL_FLAGS_PREVIEW_CUTOUT) != 0u;
 #if !defined(RT_SPHERE_IMPOSTOR) && !defined(RT_DISABLE_PREVIEW_GTAO)
-    if (lightingPreset == 3u && opacity >= 0.999 && transmission < 0.001 && !mpProfileOff(MP_PROF_AMBIENT))
-        ambient *= previewGtao(N, V);
+    if (lightingPreset == 3u && opacity >= 0.999 && transmission < 0.001 && !mpProfileOff(MP_PROF_AMBIENT)) {
+        // Traced probes already compute 3D macro sky occlusion; keep GTAO to
+        // fine contact shading inside the traced probe volume instead of
+        // double-occluding forest canopies and shaded ground with 3m/1.2m radii.
+        float baseGtaoRadius = leaf ? 3.0 : (matFlags & FLAG_TERRAIN) != 0u ? 1.2 : 0.45;
+        float gtaoRadius = mix(baseGtaoRadius, 0.35, rfTracedProbeCoverage);
+        float rawAo = previewGtao(N, V, gtaoRadius);
+        ambientOpen = mix(rawAo, mix(1.0, rawAo, 0.35), rfTracedProbeCoverage);
+    }
 #endif
+    ambient *= ambientOpen;
+    // The sky's glint is hidden with the sky. Elsewhere a rough lobe loses nearly as
+    // much as the diffuse term and a mirror almost nothing (Lagarde, de Rousiers 2014).
+    float glintOpen = leaf ? ambientOpen
+        : clamp(pow(NdotV_main + ambientOpen, exp2(-16.0 * roughness * roughness - 1.0)) - 1.0 + ambientOpen, 0.0, 1.0);
+    envSpecular *= glintOpen;
+    rfEnvSpecularWeight *= glintOpen;
     if (translucency > 0.0 && any(notEqual(diffuseColor, vec3(0.0))) &&
         (lightingPreset != 3u || !mpProfileOff(MP_PROF_AMBIENT))) {
         // The scene irradiance map is already diffuse-filtered. One bounded
@@ -2069,7 +2287,7 @@ void main() {
                                                 : samplePreviewEnvironment(-N, lightingPreset)) / PI;
         }
         ambient = mix(ambient, backDiffuse * diffuseColor * (vec3(1.0) - averageFresnel) *
-                      ambientBaseWeight, translucency);
+                      ambientBaseWeight * ambientOpen, translucency);
     }
 
     // ── Glass / resin / thin-film surface ────────────────────────────────
@@ -2121,7 +2339,7 @@ void main() {
     vec3 extinction = previewBeerExtinction(resinTint);
     float frontViewDistance = max(-(rayFusionFrame.view * vec4(vWorldPos, 1.0)).z, 0.0);
     uint backBits = RT_SPEC_GLASS && drawPhase != PREVIEW_PHASE_COMBINED
-        ? imageLoad(previewTransmissionBackDepth, ivec2(gl_FragCoord.xy)).r
+        ? imageLoad(previewTransmissionBackDepth, ivec2(MP_FRAG_COORD.xy)).r
         : 0u;
     float backViewDistance = uintBitsToFloat(backBits);
     float geometricThickness = max(backViewDistance - frontViewDistance, 0.0);
@@ -2192,7 +2410,7 @@ void main() {
                 vec2 channelUv;
                 if (!previewProjectRefraction(vWorldPos, normalize(d), screenTravel,
                                               channelUv) ||
-                    texture(previewOpaqueDepth, channelUv).r + 1e-5 < gl_FragCoord.z) {
+                    texture(previewOpaqueDepth, channelUv).r + 1e-5 < MP_FRAG_COORD.z) {
                     sceneRefractionValid = false;
                     break;
                 }
@@ -2206,7 +2424,7 @@ void main() {
             vec2 sceneUv;
             sceneRefractionValid = previewProjectRefraction(
                 vWorldPos, refractedDir, screenTravel, sceneUv) &&
-                texture(previewOpaqueDepth, sceneUv).r + 1e-5 >= gl_FragCoord.z;
+                texture(previewOpaqueDepth, sceneUv).r + 1e-5 >= MP_FRAG_COORD.z;
             if (sceneRefractionValid)
                 sceneThrough = sampleOpaqueSceneRough(sceneUv, roughness);
         }
@@ -2217,10 +2435,10 @@ void main() {
         // homogeneous Physical Sky lookup. True sky/off-screen pixels still
         // use the refracted environment direction below.
         if (!sceneRefractionValid) {
-            vec2 localUv = gl_FragCoord.xy / max(postC.xy, vec2(1.0));
+            vec2 localUv = MP_FRAG_COORD.xy / max(postC.xy, vec2(1.0));
             float localOpaqueDepth = texture(previewOpaqueDepth, localUv).r;
             if (localOpaqueDepth < 0.999999 &&
-                localOpaqueDepth + 1e-5 >= gl_FragCoord.z) {
+                localOpaqueDepth + 1e-5 >= MP_FRAG_COORD.z) {
                 sceneThrough = sampleOpaqueSceneRough(localUv, roughness);
                 sceneRefractionValid = true;
             }
@@ -2280,8 +2498,16 @@ void main() {
         envSpecular = vec3(0.0);
     }
 
-    if (RT_SPEC_RAYFUSION_GI && !sceneReflectionValid && lightingPreset == 3u)
-        envSpecular *= rfSpecularSkyVisibility(vWorldPos, N, reflect(-V, N));
+    if (RT_SPEC_RAYFUSION_GI && !sceneReflectionValid && lightingPreset == 3u) {
+        // Occluded sky reflections hit nearby geometry (station walls, ground,
+        // foliage) rather than #000000 void; substitute local probe bounce so
+        // metals (rifles, wall panels, fixtures) stay grounded outdoors while
+        // dark unlit rooms stay naturally dark.
+        vec3 localSpecFallback = rfProbeBounceSpec * rfEnvSpecularWeight *
+                                 mix(0.60, 1.0, reflectionRoughness);
+        envSpecular = envSpecular * rfSpecSkyVis +
+                      localSpecFallback * (1.0 - rfSpecSkyVis);
+    }
 
     if (!RT_SPEC_OPT_TEX && !RT_SPEC_GRAPH) {
         mediump float emStr = max(materials[materialIndex].emission_strength, 0.0);
@@ -2384,9 +2610,12 @@ void main() {
         outRfNormal = vec2(0.0);
         outRfSpecular = vec4(0.0);
     }
-    if (vPreviousClip.w > 1e-9 && vCurrentClip.w > 1e-9) {
-        vec2 deltaUv = (vPreviousClip.xy / vPreviousClip.w -
-                        vCurrentClip.xy / vCurrentClip.w) * 0.5;
+    bool history = pc.cameraPos.w > 0.5 && rayFusionFrame.motionMeta.x > 0.5;
+    vec4 currentClip = rayFusionFrame.curViewProj * vec4(vWorldPos, 1.0);
+    vec4 previousClip = rayFusionFrame.prevViewProj * vec4(vWorldPos + vPreviousOffset, 1.0);
+    if (history && previousClip.w > 1e-9 && currentClip.w > 1e-9) {
+        vec2 deltaUv = (previousClip.xy / previousClip.w -
+                        currentClip.xy / currentClip.w) * 0.5;
         outPreviousClip = clamp(deltaUv, vec2(-100.0), vec2(100.0));
     } else {
         outPreviousClip = vec2(-65504.0, 0.0);

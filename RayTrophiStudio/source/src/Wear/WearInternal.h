@@ -49,6 +49,7 @@ std::vector<uint32_t> weld(const Mesh& mesh);
 struct Edge {
     V3 a, b, n0, n1; // face normals on both sides
     float angle;     // radians; positive outside corners, negative inside corners
+    float reach = 0; // width of its worn border, set by the painter
 };
 std::vector<Edge> findEdges(const Mesh& mesh, float minAngle, std::vector<uint32_t>* materialVertex = nullptr);
 

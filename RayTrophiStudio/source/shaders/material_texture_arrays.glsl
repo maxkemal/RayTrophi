@@ -22,6 +22,15 @@
 // to a packed (page << 16 | layer) reference; 0xffffffff = not paged / missing.
 #ifdef RT_MATERIAL_PAGES_64
 const uint MATERIAL_TEXTURE_PAGE_COUNT = 64u;
+// Desktop binaries index the page array. The portable switch below is inlined at
+// every call site: 64 fetches each, dozens of sites, a shader the size of a program.
+#extension GL_EXT_nonuniform_qualifier : require
+#define MATERIAL_TEXTURE_PAGE(ref) materialTexturePages[nonuniformEXT((ref) >> 16u)]
+#ifdef RT_SPEC_HAS_TEX_PAGES
+#define MATERIAL_TEXTURE_PAGE_LIMIT RT_SPEC_TEX_PAGES
+#else
+#define MATERIAL_TEXTURE_PAGE_LIMIT MATERIAL_TEXTURE_PAGE_COUNT
+#endif
 #else
 const uint MATERIAL_TEXTURE_PAGE_COUNT = 32u;
 #endif
@@ -126,6 +135,11 @@ uniform sampler2DArray materialTexturePages[MATERIAL_TEXTURE_PAGE_COUNT];
 vec4 sampleMaterialTextureLod(uint slot, vec2 uv, float lod) {
     const uint ref = materialTextureRef(slot);
     vec3 coord = vec3(uv, float(ref & 0xffffu));
+#ifdef MATERIAL_TEXTURE_PAGE
+    return (ref >> 16u) < MATERIAL_TEXTURE_PAGE_LIMIT
+        ? textureLod(MATERIAL_TEXTURE_PAGE(ref), coord, lod)
+        : vec4(1.0);
+#else
     switch (ref >> 16u) {
 #ifdef RT_SPEC_HAS_TEX_PAGES
 #define SAMPLE_PAGE(i) case i: return (uint(i) < RT_SPEC_TEX_PAGES) ? textureLod(materialTexturePages[i], coord, lod) : vec4(1.0);
@@ -136,12 +150,18 @@ vec4 sampleMaterialTextureLod(uint slot, vec2 uv, float lod) {
 #undef SAMPLE_PAGE
     default: return vec4(1.0);
     }
+#endif
 }
 
 #ifdef MATERIAL_TEXTURE_FRAGMENT
 vec4 sampleMaterialTextureGrad(uint slot, vec2 uv, vec2 dx, vec2 dy) {
     const uint ref = materialTextureRef(slot);
     vec3 coord = vec3(uv, float(ref & 0xffffu));
+#ifdef MATERIAL_TEXTURE_PAGE
+    return (ref >> 16u) < MATERIAL_TEXTURE_PAGE_LIMIT
+        ? textureGrad(MATERIAL_TEXTURE_PAGE(ref), coord, dx, dy)
+        : vec4(1.0);
+#else
     switch (ref >> 16u) {
 #ifdef RT_SPEC_HAS_TEX_PAGES
 #define SAMPLE_PAGE(i) case i: return (uint(i) < RT_SPEC_TEX_PAGES) ? textureGrad(materialTexturePages[i], coord, dx, dy) : vec4(1.0);
@@ -152,12 +172,18 @@ vec4 sampleMaterialTextureGrad(uint slot, vec2 uv, vec2 dx, vec2 dy) {
 #undef SAMPLE_PAGE
     default: return vec4(1.0);
     }
+#endif
 }
 
 // Texel dimensions of the page backing a slot (all layers of a page share one
 // size). Used to turn UV derivatives into a mip level without a sampler query.
 vec2 materialTextureSizePx(uint slot) {
     const uint ref = materialTextureRef(slot);
+#ifdef MATERIAL_TEXTURE_PAGE
+    return (ref >> 16u) < MATERIAL_TEXTURE_PAGE_LIMIT
+        ? vec2(textureSize(MATERIAL_TEXTURE_PAGE(ref), 0).xy)
+        : vec2(1.0);
+#else
     switch (ref >> 16u) {
 #ifdef RT_SPEC_HAS_TEX_PAGES
 #define SIZE_PAGE(i) case i: return (uint(i) < RT_SPEC_TEX_PAGES) ? vec2(textureSize(materialTexturePages[i], 0).xy) : vec2(1.0);
@@ -168,6 +194,7 @@ vec2 materialTextureSizePx(uint slot) {
 #undef SIZE_PAGE
     default: return vec2(1.0);
     }
+#endif
 }
 
 vec4 sampleMaterialTexture(uint slot, vec2 uv) {

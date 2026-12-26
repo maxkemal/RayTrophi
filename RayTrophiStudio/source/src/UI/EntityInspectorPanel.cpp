@@ -134,10 +134,11 @@ struct TagsDraft {
     std::string new_tag;
 };
 
-constexpr std::array<const char*, 5> kNpcRoles{{
+constexpr std::array<const char*, 6> kNpcRoles{{
     "idle",
     "patrol",
     "guard",
+    "friend",
     "chase",
     "flee",
 }};
@@ -762,7 +763,7 @@ void drawNpcAgentCard(EntityDraft& d,
                       const UI::Authoring::ThemeTokens& t,
                       bool& commitNow) {
     UI::Authoring::CardOptions opts;
-    opts.badge = kNpcRoles[std::clamp(d.npc_agent.role_index, 0, 4)];
+    opts.badge = kNpcRoles[std::clamp(d.npc_agent.role_index, 0, static_cast<int>(kNpcRoles.size()) - 1)];
     opts.badge_color = t.accent;
     opts.tooltip = "Autonomous NPC agent with perception, NavGrid pathing, and patrol/chase/flee FSM.";
     if (!UI::Authoring::beginCard("card_npc_agent", "NPC Agent", opts)) {

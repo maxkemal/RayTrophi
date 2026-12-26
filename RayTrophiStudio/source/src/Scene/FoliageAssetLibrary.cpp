@@ -3,10 +3,13 @@
 #include "Import/ModelImport.h"
 #include "Triangle.h"
 #include "TriangleMesh.h"
+#include "Vegetation/PlantCard.h"
 #include <unordered_set>
 #include "MaterialManager.h"
 #include "json.hpp"
 #include <fstream>
+#include <array>
+#include "AssetContentId.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -17,7 +20,37 @@
 namespace FoliageAssets {
 namespace {
 
+uint64_t fileContentId(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    std::array<char, 65536> block;
+    uint64_t hash = AssetContent::seed;
+    while (file) {
+        file.read(block.data(), block.size());
+        hash = AssetContent::append(hash, block.data(), size_t(file.gcount()));
+    }
+    return file.eof() && !file.bad() ? hash : 0;
+}
+
+// The generator's LOD plan, stored in the extras of its single mesh.
+PlantCard::Plan generatorPlan(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    std::array<uint32_t, 5> head{};
+    if (!file.read(reinterpret_cast<char*>(head.data()), sizeof(head)) ||
+        head[0] != 0x46546C67u || head[4] != 0x4E4F534Au || head[3] > (64u << 20)) {
+        return nullptr;
+    }
+    std::string text(head[3], '\0');
+    if (!file.read(text.data(), std::streamsize(text.size())) ||
+        text.find("\"rt_tree_lod\"") == std::string::npos) {
+        return nullptr;
+    }
+    const auto doc = nlohmann::json::parse(text, nullptr, false);
+    const nlohmann::json::json_pointer where("/meshes/0/extras/rt_tree_lod");
+    return !doc.is_discarded() && doc.contains(where) ? PlantCard::readPlan(doc.at(where)) : nullptr;
+}
+
 struct CachedGeometry {
+    uint64_t content = 0;
     std::filesystem::file_time_type timestamp{};
     // The material registry generation these triangles were loaded under. A
     // Triangle stores a material ID, not a material; MaterialManager::clear()
@@ -27,6 +60,8 @@ struct CachedGeometry {
     // Cheap to reload, impossible to notice when wrong.
     uint64_t material_generation = 0;
     std::vector<std::shared_ptr<TriangleMesh>> meshes;
+    PlantCard::Plan plan;
+    bool asset_origin = false;
 };
 
 AssetRegistry g_catalog;
@@ -111,7 +146,9 @@ const AssetRegistry& catalog(bool forceRefresh) {
 }
 
 const std::filesystem::path& libraryRoot() {
-    catalog(false);
+    if (g_root.empty()) {
+        g_root = AssetRegistry::resolveDefaultRoot();
+    }
     return g_root;
 }
 
@@ -193,8 +230,14 @@ bool loadScatterSource(const std::string& relativeEntryPath,
     // (CLAUDE.md rule 5).
     const auto timestamp = std::filesystem::last_write_time(fullPath, ec);
     const uint64_t materialGeneration = MaterialManager::getInstance().generation();
+    // Rebakes can preserve size and mtime. Text glTF can reference
+    // external maps, so always resolve its dependencies again.
+    const auto extension = lowerCopy(fullPath.extension().string());
+    const auto content = extension == ".glb" ? fileContentId(fullPath) : 0;
     auto cached = g_geometryCache.find(key);
     if (cached == g_geometryCache.end() ||
+        extension == ".gltf" || extension == ".obj" || extension == ".fbx" ||
+        (extension == ".glb" && (!content || cached->second.content != content)) ||
         (!ec && cached->second.timestamp != timestamp) ||
         cached->second.material_generation != materialGeneration) {
         // ★★★ THE WHOLE VEGETATION LIBRARY IS .glb, AND IT USED TO GO THROUGH
@@ -226,6 +269,7 @@ bool loadScatterSource(const std::string& relativeEntryPath,
         }
         CachedGeometry geometry;
         geometry.timestamp = timestamp;
+        geometry.content = content;
         geometry.material_generation = materialGeneration;
         std::unordered_set<const TriangleMesh*> seen;
         for (const auto& handle : imported.objects) {
@@ -246,6 +290,15 @@ bool loadScatterSource(const std::string& relativeEntryPath,
             }
             geometry.meshes.push_back(mesh);
         }
+        // The plan numbers the bark first, then the leaves.
+        if (extension == ".glb" && geometry.meshes.size() == 2) {
+            geometry.plan = generatorPlan(fullPath);
+            if (geometry.plan && (geometry.plan->size() < 2 ||
+                (*geometry.plan)[1] != geometry.meshes.front()->geometry->get_vertex_count())) {
+                geometry.plan.reset();
+            }
+        }
+        geometry.asset_origin = usesAssetOrigin(fullPath);
         cached = g_geometryCache.insert_or_assign(key, std::move(geometry)).first;
     }
 
@@ -261,10 +314,13 @@ bool loadScatterSource(const std::string& relativeEntryPath,
         mesh->transform = original->transform;
         prototypes.emplace_back(std::move(mesh));
     }
+    if (cached->second.plan) {
+        PlantCard::setPlan(prototypes.front(), cached->second.plan);
+    }
     outSource = ScatterSource(displayName.empty() ? fullPath.stem().string() : displayName,
                               prototypes);
-    outSource.asset_origin = usesAssetOrigin(fullPath);
-    if (outSource.asset_origin) outSource.mesh_center = Vec3(0.0f);
+    outSource.asset_origin = cached->second.asset_origin;
+    if (outSource.asset_origin) outSource.computeCenter(); // pivot and base reach from the origin
     outSource.weight = (std::max)(0.0f, weight);
     outSource.asset_relative_path = std::filesystem::path(relativeEntryPath).generic_string();
     outSource.asset_id = fullPath.stem().string();

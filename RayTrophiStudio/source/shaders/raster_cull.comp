@@ -52,12 +52,17 @@ layout(set = 0, binding = 11, std430) readonly buffer ChunkBounds { vec4 chunkBo
 layout(set = 0, binding = 12, std430) buffer PlantStateRW { vec4 plantState[]; };
 layout(set = 0, binding = 13, std430) readonly buffer WindStaticRO { uint ws[]; };
 layout(set = 0, binding = 14, std430) readonly buffer WindGroups { vec4 windGroups[]; };
+// Visibility feedback, one uvec2 per source instance: x = last frame it owned a
+// pixel (written by visibility_fetch.glsl), y = last frame it was drawn.
+layout(set = 0, binding = 15, std430) buffer Seen { uvec2 seen[]; };
 
 // --- pass 0 icin mesh basina, pass 1 icin tum mesh'ler uzerinde ------------
 layout(push_constant) uniform PC {
     uint pass;       // 0 = classify+compact, 1 = finalize commands + LOD state,
                      // 2 = integrate plant wind springs (before pass 0)
     uint meshIndex;  // pass 0 icin gecerli
+    uint feedback;   // redraw period of instances that own no pixel, 0 = off
+    uint frame;
 } pc;
 
 struct MeshParam {
@@ -253,6 +258,22 @@ bool occludedByHiZ(vec3 center, float radius, bool refine) {
             if (!(minNdc.z > depth + bias)) return false;
         }
     }
+    return true;
+}
+
+// The id buffer knows exactly which instances reached the screen. One that has
+// owned no pixel for 48 frames is only redrawn every few frames, as a check. Kept
+// drawn: anything reaching over the screen edge (a turn would reveal it) and
+// anything next to the eye. The 48 frames keep trees behind a passing character.
+bool hiddenLastDraws(uint src, vec4 b) {
+    if (pc.feedback == 0u) return false;
+    uint sinceSeen = pc.frame - seen[src].x, sinceDrawn = pc.frame - seen[src].y;
+    if (sinceDrawn >= 64u || sinceSeen <= 48u || sinceSeen <= sinceDrawn) return false;
+    if ((pc.frame + ((src * 2654435761u) >> 16u)) % pc.feedback == 0u) return false;
+    vec3 d = b.xyz - g.cameraPos.xyz;
+    if (dot(d, d) < 9.0 * b.w * b.w) return false;
+    for (int i = 0; i < 4; ++i)
+        if (dot(g.planes[i].xyz, b.xyz) + g.planes[i].w < b.w) return false;
     return true;
 }
 
@@ -493,10 +514,12 @@ void classify(uint meshIndex) {
     // dejenere ucgen olarak GPU'ya gonderiliyordu; artik hic gonderilmiyor.
     if (b.w < 0.0) return;
     if (!insideFrustum(b.xyz, b.w)) return;
-    if (occludedByHiZ(b.xyz, b.w, (meshes[meshIndex].flags & FLAG_SCREEN_LOD) != 0u)) {
+    if (occludedByHiZ(b.xyz, b.w, (meshes[meshIndex].flags & FLAG_SCREEN_LOD) != 0u) ||
+        hiddenLastDraws(src, b)) {
         atomicAdd(counters[meshIndex * COUNTER_STRIDE + C_OCCLUDED], 1u);
         return;
     }
+    if (pc.feedback != 0u) seen[src].y = pc.frame;
 
     // ★ Gorunen en uzak mesafeyi olc. Bu, LOD esiginin TOHUMDAN kurtulmasini
     //   saglar: esik 1e18 ile basliyor ve butceye yalnizca oranla inseydi
@@ -539,7 +562,11 @@ void classify(uint meshIndex) {
                 meshLhs = px * px;
             }
         }
-        if (meshes[meshIndex].proxyPx > 0.0 && lhs < (meshes[meshIndex].proxyPx * j) * (meshes[meshIndex].proxyPx * j) * distSq) {
+        // Stable instance dither at the tree/card boundary even at zero global band.
+        float cardJ = 1.0 + max(0.08, g.screenLodBandWidth) *
+                      (hash01(src ^ 0x9E3779B9u) * 2.0 - 1.0);
+        float cardPx = meshes[meshIndex].proxyPx * cardJ;
+        if (cardPx > 0.0 && lhs < cardPx * cardPx * distSq) {
             level = 3u;
         } else if (meshes[meshIndex].lod2Px > 0.0 && meshLhs < (meshes[meshIndex].lod2Px * j) * (meshes[meshIndex].lod2Px * j) * distSq) {
             level = 2u;
@@ -568,6 +595,15 @@ void classify(uint meshIndex) {
         float jitter = 1.0 + g.lodBandWidth * (hash01(src) * 2.0 - 1.0);
         toProxy = (distSq > state[meshIndex].a.x * jitter);
     }
+    // The share follows a source's weight in the whole scene, so a rare tree gets
+    // room for one instance and stood as a blurred card in front of the camera.
+    // While screen size asks for a mesh, the budget may only thin the middle range.
+    if (toProxy && level != 3u && (meshes[meshIndex].flags & FLAG_SCREEN_LOD) != 0u &&
+        g.lodPixelScale > 0.0 && (meshes[meshIndex].lod2DrawSlot != NO_SLOT ||
+                                  meshes[meshIndex].trianglesPerInstance < 5000u)) {
+        toProxy = false;
+        if (level != 0u) level = 2u;
+    }
 
     // A screen-size request for a level this source does not have falls back
     // to the next FINER level: missing LOD data must never hide a plant.
@@ -583,6 +619,14 @@ void classify(uint meshIndex) {
         (meshes[meshIndex].flags & FLAG_HAS_PROXY) != 0u &&
         meshes[meshIndex].proxyElementCount == 6u &&
         (meshes[meshIndex].proxyFlags & FLAG_INDEXED) == 0u) {
+        toProxy = false;
+        level = 2u;
+    }
+    // The triangle budget may not force a card on a group that asked for none
+    // (proxyPx == 0): its cheapest mesh takes over, a missing LOD keeps the old way.
+    if (toProxy && meshes[meshIndex].proxyPx <= 0.0 &&
+        (meshes[meshIndex].flags & FLAG_SCREEN_LOD) != 0u &&
+        (meshes[meshIndex].lod2DrawSlot != NO_SLOT || meshes[meshIndex].lod1DrawSlot != NO_SLOT)) {
         toProxy = false;
         level = 2u;
     }
@@ -626,6 +670,14 @@ void classify(uint meshIndex) {
     vec4 p1 = previousMat[s + 1u];
     vec4 p2 = previousMat[s + 2u];
     vec4 p3 = previousMat[s + 3u];
+    // An object that was hidden or did not exist a frame ago left a zero matrix.
+    // It has no motion yet; zero would send its history to the world origin.
+    if (p0.xyz == vec3(0.0) && p1.xyz == vec3(0.0) && p2.xyz == vec3(0.0)) {
+        p0 = c0;
+        p1 = c1;
+        p2 = c2;
+        p3 = c3;
+    }
     if (meshes[meshIndex].windGroup != NO_SLOT) {
         uint plant = NO_SLOT;
         if (src < ws[3]) plant = ws[ws[2] + src * 2u];
@@ -689,6 +741,8 @@ void classify(uint meshIndex) {
         uint relative = slot - (level == 1u ? meshes[meshIndex].lod1OutBase : meshes[meshIndex].lod2OutBase);
         writeBands(meshIndex, src, level, relative, mat3(c0.xyz, c1.xyz, c2.xyz), c3);
     }
+    // Source identity for the feedback stamp. Every consumer zeroes this component.
+    p0.w = float(src + 1u);
     dstMat[d0 + 0u] = c0;
     dstMat[d0 + 1u] = c1;
     dstMat[d0 + 2u] = c2;

@@ -94,12 +94,14 @@ float chainSdf(vec3 q, vec2 c2, float rt, float topM, uint seed) {
         uint s = cellHash(seed ^ (uint(k) * 0x9e3779b9u + 0x632be5abu));
         float f = (float(k) + 0.5) / float(nb);
         float rb = rt * mix(0.95, 0.55, f * f) * mix(0.85, 1.1, cellRandom(s));
-        float y = min(gBase + f * h, topM - 0.75 * rb);
+        // Preserve the broad lower body, round the rising crown. The
+        // centre tracks the vertical radius so the cap stays at topM.
+        float aspect = mix(0.75, 0.96, smoothstep(0.45, 0.95, f));
+        float y = min(gBase + f * h, topM - aspect * rb);
         vec2 off = (vec2(cellRandom(s), cellRandom(s)) - 0.5) * 0.7 * rb;
         vec3 cc = vec3(c2.x + off.x, y, c2.y + off.y);
-        // Bubbles are flattened to 0.75 vertically; the squash stretches
-        // distances by at most 1 / 0.75, so x 0.75 keeps a lower bound.
-        float dist = (length((q - cc) / vec3(1.0, 0.75, 1.0)) - rb) * 0.75;
+        // Correct for the largest stretch to retain a distance lower bound.
+        float dist = (length((q - cc) / vec3(1.0, aspect, 1.0)) - rb) * aspect;
         float eu = length(q - cc);
         if (eu < 1.6 * rb) {
             res = smin(res, dist, 0.35 * rb);
@@ -107,8 +109,11 @@ float chainSdf(vec3 q, vec2 c2, float rt, float topM, uint seed) {
             // under its equator to near its top -- on the walls too, not
             // only the crown (the walls read as smooth columns, 2026-10-14).
             // Sizes spread wide (squared draw): a few big lobes, many small.
+            // Stagger the sectors per bubble. Independent azimuths could
+            // cluster all eight lobes on one wall, leaving the other bare.
+            float turn = cellRandom(s);
             for (int j = 0; j < 8; ++j) {
-                float az = cellRandom(s) * 6.28318530718;
+                float az = (turn + (float(j) + cellRandom(s)) * 0.125) * 6.28318530718;
                 float el = mix(-0.3, 1.2, cellRandom(s));
                 vec3 dir = vec3(cos(el) * cos(az), sin(el), cos(el) * sin(az));
                 float rr = cellRandom(s);
@@ -165,10 +170,17 @@ const float kBaseLobeM = 420.0;
 const float kBaseLobeCellM = 1100.0;
 const int kScud = 28;
 
+#include "cloud_cumulus_gen.glsl"
+
 void main() {
     uint n = pc.info.y;
     uvec3 v = gl_GlobalInvocationID;
     if (any(greaterThanEqual(v, uvec3(n)))) return;
+    if (pc.a.w > 1.5) {
+        ivec3 target = ivec3(v) + ivec3(0, 0, int(pc.info.x * n));
+        imageStore(cloudVolumeAtlas, target, cumulusLibrary((vec3(v) + 0.5) / float(n)));
+        return;
+    }
     // Voxel centre in box metres (y = metres above the box bottom).
     vec3 local = (vec3(v) + 0.5) / float(n) * pc.b.xyz;
 

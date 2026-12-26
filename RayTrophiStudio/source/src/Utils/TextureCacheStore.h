@@ -10,7 +10,11 @@
 #include <DirectXTex.h>
 #include <atomic>
 #include <fstream>
+#include <map>
+#include <mutex>
 #include <stdexcept>
+#include <tuple>
+#include <unordered_map>
 
 #pragma comment(lib, "bcrypt.lib")
 
@@ -97,6 +101,19 @@ inline std::string key(const Texture& tex, TextureType type, bool srgb,
         !TextureBcMip::layout(tex.width, tex.height, format).count || tex.pixels.size() < count) {
         return {};
     }
+    // The digest reads every pixel. Pixels with a content id cannot change (an edit clears
+    // the id), so theirs is computed once.
+    using Known = std::tuple<uint64_t, int, int, uint32_t, uint32_t, uint32_t, bool>;
+    static std::mutex mutex;
+    static std::map<Known, std::string> digests;
+    const Known known{tex.source_content_id, tex.width, tex.height, uint32_t(type),
+                      uint32_t(format), uint32_t(plan.sourceChannel), srgb};
+    if (tex.source_content_id) {
+        std::lock_guard lock(mutex);
+        if (const auto it = digests.find(known); it != digests.end()) {
+            return it->second;
+        }
+    }
     // Explicit little-endian uint32 fields on Windows. Bump recipe on filter/quality changes.
     constexpr char recipe[] = "RayTrophi/v3/mip_chain_v2/separate_alpha/bc7_3subset_retry19_q1";
     const uint32_t settings[] = {
@@ -108,7 +125,12 @@ inline std::string key(const Texture& tex, TextureType type, bool srgb,
     hash.add(settings, sizeof(settings));
     hash.add(kTextureBc45Shader, sizeof(kTextureBc45Shader));
     hash.add(tex.pixels.data(), count * sizeof(CompactVec4));
-    return hash.finish();
+    auto digest = hash.finish();
+    if (std::get<0>(known)) {
+        std::lock_guard lock(mutex);
+        digests.emplace(known, digest);
+    }
+    return digest;
 }
 
 inline fs::path object(const std::string& id) {
@@ -142,6 +164,33 @@ inline bool valid(const fs::path& file, const std::string& id, const Texture& te
     }
     return TextureBcMip::validFile(file, tex.width, tex.height, format) &&
            checksum(file, id) == expected;
+}
+
+// valid() reads the whole file. A file that passed once is only read again after its size or
+// write time changed. For lookups; the bake keeps the full check.
+inline bool validSeen(const fs::path& file, const std::string& id, const Texture& tex,
+                      DXGI_FORMAT format) {
+    using Stamp = std::pair<uintmax_t, fs::file_time_type>;
+    static std::mutex mutex;
+    static std::unordered_map<std::string, Stamp> passed;
+    std::error_code sizeError, timeError;
+    const Stamp now{fs::file_size(file, sizeError), fs::last_write_time(file, timeError)};
+    if (sizeError || timeError) {
+        return false;
+    }
+    const std::string name = file.string() + '|' + id;
+    {
+        std::lock_guard lock(mutex);
+        if (const auto it = passed.find(name); it != passed.end() && it->second == now) {
+            return true;
+        }
+    }
+    if (!valid(file, id, tex, format)) {
+        return false;
+    }
+    std::lock_guard lock(mutex);
+    passed[name] = now;
+    return true;
 }
 
 // Only writers wait. A reader seeing a torn pair falls back to the source.

@@ -147,7 +147,8 @@ WaterClipmapMesh WaterCascadeManager::buildClipmapMesh(int ringCount,
                                                        int ringResolution,
                                                        float baseHalfExtent) {
     WaterClipmapMesh mesh;
-    const int rings = std::clamp(ringCount, 1, static_cast<int>(kMaxWaterCascadeSlices));
+    // A mesh ring is not a cascade slice: only the doubling below bounds it.
+    const int rings = std::clamp(ringCount, 1, 20);
     const int res = std::clamp(ringResolution, 8, 256);
     const int evenRes = (res % 2 == 0) ? res : (res + 1);
     const float baseHalf = (std::max)(baseHalfExtent, 0.5f);

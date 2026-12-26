@@ -1,0 +1,1536 @@
+diff --git a/docs/dev/USD_EXPORT.md b/docs/dev/USD_EXPORT.md
+--- a/docs/dev/USD_EXPORT.md
++++ b/docs/dev/USD_EXPORT.md
+@@ -35,7 +35,7 @@
+ the layer and all images before publication. A new sibling texture directory
+ is used per unpackaged export to preserve images referenced by older scenes.
+ Remove obsolete texture directories only after verifying no layers reference them.
+-USDZ packages the binary root layer first and stores its PNG images internally.
++USDZ packages the binary root layer first and stores PNG and VDB assets internally.
+ 
+ ## Scope
+ 
+@@ -49,7 +49,7 @@
+ the quath orientation array. The float orientation array is also authored for
+ readers with higher precision. The reader follows Blender's explicit prototype
+ references beneath untyped over prims without making other over prims visible.
+-Cameras, lights, volumes, procedural material graphs and terrain layer baking are
++Cameras, lights, procedural material graphs and terrain layer baking are
+ outside this snapshot. The Player has no USD dependency.
+ 
+ The material path emits UsdPreviewSurface, face subsets, first UV set, vertex
+@@ -109,3 +109,33 @@
+ the prior file. For the live Studio check use a copy with a multipart rig,
+ two bone clips, a partially keyed prop and a standalone rig. Compare bind
+ pose, first/middle/last frames, variant selection and IPC counts with Studio.
++
++## C15 hair and clouds
++
++File > Export Scene (USD / USDZ), scene.export_usd and rt.scene.export_usd
++share one implementation. Scenes can contain only hair, clouds or density fields.
++Results add hair_groups, hair_strands, hair_points, volumes and clouds.
++
++Visible grooms become linear nonperiodic UsdGeomBasisCurves in metres. Each
++point stores diameter, each groom a display color. The writer uses the visible
++children (generated on demand when needed) or the guides when children are
++hidden or disabled. This is a current-frame bake. Scalp attachments, simulation,
++hair shader graphs, child generation parameters and styling history stay local.
++
++The writer keeps enabled Studio cloud settings on /World/Atmosphere in the
++custom string raytrophi:cloudsV1. It clears the scene-local shelter material ID.
++Climate, renderer, timeline and wind belong to the destination scene. With a
++Vulkan cloud sampler, mode 0 requests current extinction in eight batches of
++55,296 points. The camera-centred XZ region uses 96 x 48 x 96 cells, spacing
++max(100 m, enabled altitude span / 46), starting half a cell below cloud base.
++The result is a bounded snapshot of local density. Cirrus shading, precipitation,
++sky lighting and weather evolution are not portable VDB data.
++
++The clouds result is none, settings_and_vdb or settings_only_* (no_vulkan,
++no_density_layer, sampler_unavailable or empty_region). Other readers can use
++the UsdVol density field when present. They need not understand the settings.
++Existing visible, non-transient file-backed VDBs include their current file,
++active density name and placement. A density multiplier is Studio metadata.
++VDB sequence playback and procedural simulation domains are excluded.
++An unpackaged layer needs its sibling asset folder. Some tools do not resolve
++embedded VDBs in USDZ. Use USDA or USDC plus its folder in those tools.
+diff --git a/docs/dev/USD_IMPORT.md b/docs/dev/USD_IMPORT.md
+--- a/docs/dev/USD_IMPORT.md
++++ b/docs/dev/USD_IMPORT.md
+@@ -85,7 +85,7 @@
+   at the stage rate. A final frame hold protects the loop endpoint.
+ * Scope is linear blend skinning with usable bind and rest matrices, a single
+   placement per animated mesh and TRS animation. PointInstancer motion, blend
+-  shapes, hair curves, volumes, cameras, lights, procedural shader graphs,
++  shapes, cameras, lights, procedural shader graphs,
+   UDIM, UV transform networks and HDR precision are outside this path.
+   Static geometry uses the stage start for sampled points and UVs. Topology
+   changes are not animated. Unsupported skin bindings can fail the import.
+@@ -104,3 +104,43 @@
+ texture warnings. Compare frames 0, 12 and 24, switch clips, inspect material
+ alpha, save and reopen RTP. Repeat through scene.import_model and poll
+ scene.usd_status on later frames. Confirm existing rig bindings are unchanged.
++
++## C15 hair and cloud import
++
++The C15 Studio target deploys usd_usdVol from the same OpenUSD SDK. The
++existing menu, Python and IPC path reports hair_groups (source prims),
++hair_strands, hair_points (before Studio resampling), volumes (loaded fields),
++volume_cpu_only (at least one GPU upload failed) and clouds.
++
++* Visible open BasisCurves become independent guide grooms. Nonperiodic cubic
++  Bezier, B-spline and Catmull-Rom strands are sampled into polylines. Pinned
++  curves use the control polygon. Constant, uniform, vertex and varying widths
++  are supported. Transform scale is averaged across axes for the diameters.
++  Studio groups by guide size, expands two and three points to four and five,
++  and resamples longer strands to sixteen. The first display color is shared.
++  Closed loops, PointInstancer strand prototypes and live bindings are excluded.
++  At most two million strands and sixteen million points are accepted.
++* A UsdVolVolume density relationship must resolve to an OpenVDBAsset with a
++  named float grid. The composed field transform includes stage axis and units.
++  If a different float grid would be chosen by Studio, the importer isolates
++  the requested grid in its private copy. Files are limited to 512 MiB each,
++  1 GiB total, 256 volumes. Import trusted assets only. Compressed size is
++  not a limit on decoded memory. Cached .vdb files remain under UsdVolumes in
++  the Studio user profile because RTP references them. Keep them with the project.
++* With no active destination clouds the editable recipe is restored and its
++  redundant snapshot is skipped (editable). An active sky is preserved. In that
++  case the baked field loads as a volume (snapshot), or existing_sky_kept is
++  returned if no field exists. To restore an editable recipe into such a scene,
++  disable its existing layers before import. No recipe gives none.
++* Use scripts/test/usd_density_fixture.cpp with OpenVDB, TBB and Imath in a
++  clean scratch folder to produce test.vdb. Pass the new fixture directory and
++  the absolute test.vdb path to the C14 native test. Run Blender in background
++  with --factory-startup --disable-autoexec --python-exit-code 1 --python
++  scripts/test/check_usd_natural.py -- followed by the fixture directory.
++  Check the four layers and resolver paths, the USDZ archive, Blender curve and
++  volume objects, the density grid and its world translation.
++* Live Studio acceptance on a copy: import natural.usda and natural.usdz, inspect
++  two guides and one translated density volume, then save and reopen RTP.
++  Export visible and hidden child hair, a cloudy Vulkan scene and a non-Vulkan
++  scene. Compare counts and cloud status through Python and IPC. Test both an
++  empty sky and an already active sky. Verify previous grooms survive append.
+diff --git a/RayTrophiStudio/OpenUsdStudio.targets b/RayTrophiStudio/OpenUsdStudio.targets
+--- a/RayTrophiStudio/OpenUsdStudio.targets
++++ b/RayTrophiStudio/OpenUsdStudio.targets
+@@ -6,6 +6,11 @@
+   </PropertyGroup>
+   <ItemGroup>
+     <ClCompile Include="source\src\Import\StudioUsd.cpp" />
++    <ClCompile Include="source\src\Import\UsdVdbGrid.cpp">
++      <PrecompiledHeader>NotUsing</PrecompiledHeader>
++      <ForcedIncludeFiles></ForcedIncludeFiles>
++      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
++    </ClCompile>
+     <ClCompile Include="source\src\Import\OpenUsdReader.cpp">
+       <PrecompiledHeader>NotUsing</PrecompiledHeader>
+       <ForcedIncludeFiles></ForcedIncludeFiles>
+@@ -25,13 +30,13 @@
+     <ClInclude Include="source\include\Import\StudioUsdExport.h" />
+     <ClInclude Include="source\src\Import\OpenUsdReader.h" />
+     <ClInclude Include="source\include\Import\StudioUsd.h" />
+-    <UsdLibrary Include="$(RayUsdRoot)\bin\usd_ar.dll;$(RayUsdRoot)\bin\usd_arch.dll;$(RayUsdRoot)\bin\usd_gf.dll;$(RayUsdRoot)\bin\usd_js.dll;$(RayUsdRoot)\bin\usd_kind.dll;$(RayUsdRoot)\bin\usd_pcp.dll;$(RayUsdRoot)\bin\usd_plug.dll;$(RayUsdRoot)\bin\usd_python.dll;$(RayUsdRoot)\bin\usd_sdf.dll;$(RayUsdRoot)\bin\usd_sdr.dll;$(RayUsdRoot)\bin\usd_tf.dll;$(RayUsdRoot)\bin\usd_trace.dll;$(RayUsdRoot)\bin\usd_ts.dll;$(RayUsdRoot)\bin\usd_usd.dll;$(RayUsdRoot)\bin\usd_usdSkel.dll;$(RayUsdRoot)\bin\usd_usdGeom.dll;$(RayUsdRoot)\bin\usd_usdShade.dll;$(RayUsdRoot)\bin\usd_vt.dll;$(RayUsdRoot)\bin\usd_work.dll" />
++    <UsdLibrary Include="$(RayUsdRoot)\bin\usd_ar.dll;$(RayUsdRoot)\bin\usd_arch.dll;$(RayUsdRoot)\bin\usd_gf.dll;$(RayUsdRoot)\bin\usd_js.dll;$(RayUsdRoot)\bin\usd_kind.dll;$(RayUsdRoot)\bin\usd_pcp.dll;$(RayUsdRoot)\bin\usd_plug.dll;$(RayUsdRoot)\bin\usd_python.dll;$(RayUsdRoot)\bin\usd_sdf.dll;$(RayUsdRoot)\bin\usd_sdr.dll;$(RayUsdRoot)\bin\usd_tf.dll;$(RayUsdRoot)\bin\usd_trace.dll;$(RayUsdRoot)\bin\usd_ts.dll;$(RayUsdRoot)\bin\usd_usd.dll;$(RayUsdRoot)\bin\usd_usdVol.dll;$(RayUsdRoot)\bin\usd_usdSkel.dll;$(RayUsdRoot)\bin\usd_usdGeom.dll;$(RayUsdRoot)\bin\usd_usdShade.dll;$(RayUsdRoot)\bin\usd_vt.dll;$(RayUsdRoot)\bin\usd_work.dll" />
+     <UsdResource Include="$(RayUsdRoot)\bin\usd\**\*" />
+   </ItemGroup>
+   <ItemDefinitionGroup>
+     <Link>
+       <AdditionalLibraryDirectories>$(RayUsdRoot)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+-      <AdditionalDependencies>usd_usdSkel.lib;usd_usdGeom.lib;usd_usdShade.lib;usd_usd.lib;usd_sdf.lib;usd_tf.lib;usd_vt.lib;usd_gf.lib;usd_ar.lib;usd_pcp.lib;usd_work.lib;usd_arch.lib;usd_boost.lib;usd_python.lib;usd_trace.lib;usd_plug.lib;usd_kind.lib;usd_js.lib;usd_ts.lib;usd_pegtl.lib;%(AdditionalDependencies)</AdditionalDependencies>
++      <AdditionalDependencies>usd_usdVol.lib;usd_usdSkel.lib;usd_usdGeom.lib;usd_usdShade.lib;usd_usd.lib;usd_sdf.lib;usd_tf.lib;usd_vt.lib;usd_gf.lib;usd_ar.lib;usd_pcp.lib;usd_work.lib;usd_arch.lib;usd_boost.lib;usd_python.lib;usd_trace.lib;usd_plug.lib;usd_kind.lib;usd_js.lib;usd_ts.lib;usd_pegtl.lib;%(AdditionalDependencies)</AdditionalDependencies>
+     </Link>
+   </ItemDefinitionGroup>
+   <Target Name="CheckStudioUsd" BeforeTargets="PrepareForBuild">
+diff --git a/RayTrophiStudio/source/include/Hair/HairSystem.h b/RayTrophiStudio/source/include/Hair/HairSystem.h
+--- a/RayTrophiStudio/source/include/Hair/HairSystem.h
++++ b/RayTrophiStudio/source/include/Hair/HairSystem.h
+@@ -415,6 +415,7 @@
+     void clearAll();
+ 
+     void removeGroom(const std::string& name);
++    bool appendGroom(HairGroom&& groom);
+     bool renameGroom(const std::string& oldName, const std::string& newName);
+     
+     // ========================================================================
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+@@ -12668,8 +12668,8 @@
+ };
+ static const MethodDescriptor desc_scene_export_usd = {
+     "scene.export_usd", "scene",
+-    "Export Studio meshes, scatter, rigs and motion to USD, USDA, USDC or USDZ",
+-    "Absolute output path. Overwrite defaults to false. USDZ embeds PNG images. Other formats use a sibling texture directory. Includes skeletons, clips, skinned_meshes and animated_objects counts.",
++    "Export Studio meshes, scatter, rigs, motion, hair and clouds to USD, USDA, USDC or USDZ",
++    "Absolute output path. Overwrite defaults to false. USDZ embeds PNG and VDB assets. Other formats use a sibling directory. Check hair_strands, volumes and clouds for snapshot availability.",
+     "write", "FilesWrite", false, "any",
+     "scene|export|usd|usda|usdc|usdz|instancing|skeleton|animation",
+     "scene.import_model|scene.usd_status",
+@@ -13082,7 +13082,7 @@
+ 
+ static const MethodDescriptor desc_scene_usd_status = {
+     "scene.usd_status", "scene",
+-    "Inspect USD import state, error, geometry, texture warnings, rigs and clip counts",
++    "Inspect USD import state, geometry, textures, rigs, clips, hair, clouds, volumes and errors",
+     nullptr,
+     "read", "Read", false, "any",
+     "scene|usd|status|import",
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp b/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp
+@@ -21,7 +21,7 @@
+         {
+             "studio_usd_export",
+             "Export a USD scene",
+-            "Keep scatter instanced and include skeletal clips and transform tracks.",
++            "Keep scatter instanced and export motion, hair, cloud settings and available density fields.",
+             {"usd", "usda", "usdc", "usdz", "export"},
+             {
+                 {"scatter.list_groups", "inspect instance groups", "", "check counts", ""},
+@@ -33,7 +33,7 @@
+         {
+             "studio_usd_import",
+             "Import a USD stage",
+-            "Import USD meshes, scatter, PreviewSurface maps, skeletons and motion in Studio.",
++            "Import meshes, scatter, materials, skeletons, motion, hair and USD density fields.",
+             {"usd", "usdc", "usda", "usdz", "prototype"},
+             {
+                 {"scene.import_model", "submit an absolute USD path", "Studio idle",
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdNaturalIn.inl b/RayTrophiStudio/source/src/Import/OpenUsdNaturalIn.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/OpenUsdNaturalIn.inl
+@@ -0,0 +1,174 @@
++// The reader samples the first authored scene frame. Bake transforms here so
++// the independent groom has no dependency on the original USD hierarchy.
++void decodeHair(const UsdGeomBasisCurves& curves, UsdGeomXformCache& xf, const GfMatrix4d& basis,
++                Model& model) {
++    const auto time = xf.GetTime();
++    TfToken type, wrap, spline;
++    curves.GetTypeAttr().Get(&type, time);
++    curves.GetWrapAttr().Get(&wrap, time);
++    curves.GetBasisAttr().Get(&spline, time);
++    if (wrap == UsdGeomTokens->periodic) {
++        return; // Closed loops are not strands.
++    }
++    VtIntArray counts;
++    VtVec3fArray points, colors;
++    VtFloatArray widths;
++    check(curves.GetCurveVertexCountsAttr().Get(&counts, time) &&
++          curves.GetPointsAttr().Get(&points, time), "Missing USD strand data");
++    if (counts.empty()) {
++        return;
++    }
++    check(counts.size() <= 2000000 - model.strands && points.size() <= 16000000,
++          "USD hair budget exceeded");
++    auto primvar = UsdGeomPrimvarsAPI(curves).GetPrimvar(TfToken("widths"));
++    auto mode = curves.GetWidthsInterpolation();
++    if (primvar && primvar.HasValue()) {
++        check(primvar.ComputeFlattened(&widths, time), "Bad hair widths");
++        mode = primvar.GetInterpolation();
++    } else {
++        curves.GetWidthsAttr().Get(&widths, time);
++    }
++    const auto world = xf.GetLocalToWorldTransform(curves.GetPrim()) * basis;
++    double scale = 0;
++    for (int i = 0; i < 3; ++i) {
++        scale += world.GetRow3(i).GetLength() / 3.;
++    }
++    auto& hair = model.hair.emplace_back();
++    hair.name = curves.GetPrim().GetDisplayName();
++    if (hair.name.empty()) {
++        hair.name = curves.GetPrim().GetName().GetString();
++    }
++    if (curves.GetDisplayColorAttr().Get(&colors, time) && !colors.empty()) {
++        auto c = colors.front();
++        check(std::isfinite(c[0]+c[1]+c[2]), "Invalid USD hair color");
++        hair.color = {c[0], c[1], c[2]};
++    }
++    size_t base = 0, varying = 0;
++    for (size_t k = 0; k < counts.size(); ++k) {
++        const int n = counts[k];
++        check(n >= 2 && base + n <= points.size(), "USD strand index out of range");
++        const bool cubic = type == UsdGeomTokens->cubic && wrap != UsdGeomTokens->pinned;
++        int stride = cubic && spline == UsdGeomTokens->bezier ? 3 : 1;
++        check(!cubic || (n >= 4 && (n - 4) % stride == 0), "Bad cubic USD hair");
++        int segments = cubic ? (n - 4) / stride + 1 : n - 1;
++        int samples = cubic ? std::min(16, segments * 4 + 1) : n;
++        check(model.hairPoints + samples <= 16000000, "USD strand point limit");
++        hair.counts.push_back(samples);
++        ++model.strands;
++        model.hairPoints += samples;
++        auto width = [&](size_t idx) {
++            check(idx < widths.size() && std::isfinite(widths[idx]) && widths[idx] >= 0,
++                  "Invalid USD strand width");
++            return widths[idx];
++        };
++        for (int i = 0; i < samples; ++i) {
++            const double u = double(i) * segments / (samples - 1);
++            int segment = std::min(int(u), segments - 1);
++            double t = u - segment, a = 1 - t;
++            double w[4] = {a, t, 0, 0};
++            if (cubic) {
++                if (spline == UsdGeomTokens->bezier) {
++                    w[0] = a*a*a;
++                    w[1] = 3*a*a*t;
++                    w[2] = 3*a*t*t;
++                    w[3] = t*t*t;
++                } else if (spline == UsdGeomTokens->bspline) {
++                    w[0] = a*a*a / 6;
++                    w[1] = (4 - 6*t*t + 3*t*t*t) / 6;
++                    w[2] = (4 - 6*a*a + 3*a*a*a) / 6;
++                    w[3] = t*t*t / 6;
++                } else {
++                    check(spline == UsdGeomTokens->catmullRom, "Unsupported USD curve basis");
++                    w[0] = -.5*t*a*a;
++                    w[1] = 1 - 2.5*t*t + 1.5*t*t*t;
++                    w[2] = 1 - 2.5*a*a + 1.5*a*a*a;
++                    w[3] = -.5*t*t*a;
++                }
++            }
++            GfVec3d point(0);
++            double diameter = 0;
++            for (int j = 0; j < (cubic ? 4 : 2); ++j) {
++                size_t index = base + segment * stride + j;
++                point += GfVec3d(points[index]) * w[j];
++                if (!widths.empty() && mode == UsdGeomTokens->vertex) {
++                    diameter += width(index) * w[j];
++                }
++            }
++            if (widths.empty()) {
++                diameter = .0001;
++            } else {
++                if (mode == UsdGeomTokens->varying) {
++                    diameter = a * width(varying + segment) + t * width(varying + segment + 1);
++                } else if (mode != UsdGeomTokens->vertex) {
++                    diameter = width(mode == UsdGeomTokens->uniform ? k : 0);
++                }
++                diameter *= scale;
++            }
++            auto p = GfVec3f(world.Transform(point));
++            check(std::isfinite(p[0]+p[1]+p[2]+float(diameter)), "Invalid USD strand");
++            hair.points.push_back({p[0], p[1], p[2]});
++            hair.widths.push_back(std::max(0.f, float(diameter)));
++        }
++        base += n;
++        varying += segments + 1;
++    }
++    check(base == points.size(), "USD strand counts do not match points");
++}
++
++void decodeVolume(const UsdVolVolume& volume, UsdGeomXformCache& xf, const GfMatrix4d& basis,
++                  Model& model) {
++    const auto prim = volume.GetPrim();
++    auto path = volume.GetFieldPath(TfToken("density"));
++    if (path.IsEmpty()) {
++        return;
++    }
++    auto field = UsdVolOpenVDBAsset::Get(prim.GetStage(), path);
++    SdfAssetPath file;
++    TfToken grid;
++    check(field && field.GetFilePathAttr().Get(&file, xf.GetTime()) &&
++          !file.GetResolvedPath().empty(), "Missing USD density field: " + path.GetString());
++    field.GetFieldNameAttr().Get(&grid, xf.GetTime());
++    auto asset = ArGetResolver().OpenAsset(ArResolvedPath(file.GetResolvedPath()));
++    check(asset && asset->GetSize() && asset->GetSize() <= (512ull << 20) &&
++          model.volumeBytes + asset->GetSize() <= (1024ull << 20) &&
++          model.volumes.size() < 256, "USD density asset unavailable or over budget");
++    auto& v = model.volumes.emplace_back();
++    v.name = prim.GetDisplayName();
++    if (v.name.empty()) {
++        v.name = prim.GetName().GetString();
++    }
++    if (!grid.IsEmpty()) {
++        v.grid = grid.GetString();
++    }
++    v.placement = studioMatrix(xf.GetLocalToWorldTransform(field.GetPrim()) * basis);
++    prim.GetAttribute(TfToken("raytrophi:densityScale")).Get(&v.densityScale);
++    prim.GetAttribute(TfToken("raytrophi:cloudSnapshot")).Get(&v.cloudSnapshot);
++    check(std::isfinite(v.densityScale) && v.densityScale >= 0, "Invalid VDB density scale");
++    v.bytes.resize(asset->GetSize());
++    check(asset->Read(v.bytes.data(), v.bytes.size(), 0) == v.bytes.size(), "Short VDB read");
++    model.volumeBytes += v.bytes.size();
++}
++
++void readNatural(const UsdStageRefPtr& stage, const GfMatrix4d& basis, Model& model,
++                 const std::set<SdfPath>& targets) {
++    UsdGeomXformCache xf(UsdTimeCode(stage->GetStartTimeCode()));
++    for (auto p : UsdPrimRange::Stage(stage, UsdTraverseInstanceProxies())) {
++        if (p.GetPath() == SdfPath("/World/Atmosphere")) {
++            auto settings = p.GetAttribute(TfToken("raytrophi:cloudsV1"));
++            if (settings) {
++                check(settings.Get(&model.cloudSettings) && model.cloudSettings.size() <= (4u << 20),
++                      "Invalid Studio cloud settings");
++            }
++        }
++        if (!(p.IsA<UsdGeomBasisCurves>() || p.IsA<UsdVolVolume>()) ||
++            MotionReader::prototype(p.GetPath(), targets) ||
++            UsdGeomImageable(p).ComputeVisibility(xf.GetTime()) == UsdGeomTokens->invisible) {
++            continue;
++        }
++        if (auto curves = UsdGeomBasisCurves(p)) {
++            decodeHair(curves, xf, basis, model);
++        } else {
++            decodeVolume(UsdVolVolume(p), xf, basis, model);
++        }
++    }
++}
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdNaturalOut.inl b/RayTrophiStudio/source/src/Import/OpenUsdNaturalOut.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/OpenUsdNaturalOut.inl
+@@ -0,0 +1,55 @@
++void writeNatural(const UsdStageRefPtr& stage, const NaturalAssets& data,
++                  const std::vector<std::string>& grids) {
++    size_t id = 0;
++    for (const auto& hair : data.hair) {
++        const SdfPath path("/World/Hair" + std::to_string(id++));
++        auto curves = UsdGeomBasisCurves::Define(stage, path);
++        curves.GetPrim().SetDisplayName(hair.name);
++        size_t total = 0;
++        for (int n : hair.counts) {
++            require(n >= 2, "Hair strand needs at least two points");
++            total += size_t(n);
++        }
++        require(total && total == hair.points.size() && total == hair.widths.size(),
++                "Invalid USD hair dimensions");
++        VtVec3fArray points(total);
++        for (size_t i = 0; i < total; ++i) {
++            points[i] = xyz(hair.points[i]);
++            require(std::isfinite(hair.widths[i]) && hair.widths[i] >= 0,
++                    "Invalid hair diameter");
++        }
++        VtIntArray counts(hair.counts.begin(), hair.counts.end());
++        VtFloatArray widths(hair.widths.begin(), hair.widths.end());
++        require(curves.CreateTypeAttr().Set(UsdGeomTokens->linear) &&
++                curves.CreateWrapAttr().Set(UsdGeomTokens->nonperiodic) &&
++                curves.CreateCurveVertexCountsAttr().Set(counts) &&
++                curves.CreatePointsAttr().Set(points) &&
++                curves.CreateWidthsAttr().Set(widths) &&
++                curves.SetWidthsInterpolation(UsdGeomTokens->vertex) &&
++                curves.CreateDisplayColorAttr().Set(VtVec3fArray(1, xyz(hair.color))),
++                "Cannot write USD hair");
++    }
++    if (!data.cloudSettings.empty()) {
++        auto cloud = UsdGeomXform::Define(stage, SdfPath("/World/Atmosphere"));
++        auto attr = cloud.GetPrim().CreateAttribute(TfToken("raytrophi:cloudsV1"),
++                                                    SdfValueTypeNames->String);
++        require(data.cloudSettings.size() <= (4u << 20) && attr.Set(data.cloudSettings),
++                "Cannot write cloud settings");
++    }
++    for (size_t i = 0; i < data.volumes.size(); ++i) {
++        const auto& src = data.volumes[i];
++        const SdfPath path("/World/Volume" + std::to_string(i));
++        auto volume = UsdVolVolume::Define(stage, path);
++        auto field = UsdVolOpenVDBAsset::Define(stage, path.AppendChild(TfToken("density")));
++        auto prim = volume.GetPrim();
++        prim.SetDisplayName(src.name);
++        require(volume.AddTransformOp().Set(matrix(src.placement)) &&
++                field.CreateFilePathAttr().Set(SdfAssetPath(grids.at(i))) &&
++                field.CreateFieldNameAttr().Set(TfToken(src.grid)) &&
++                volume.CreateFieldRelationship(TfToken("density"), field.GetPath()) &&
++                prim.CreateAttribute(TfToken("raytrophi:densityScale"), SdfValueTypeNames->Float)
++                    .Set(src.densityScale) &&
++                prim.CreateAttribute(TfToken("raytrophi:cloudSnapshot"), SdfValueTypeNames->Bool)
++                    .Set(src.cloudSnapshot), "Cannot author USD density field");
++    }
++}
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdReader.cpp b/RayTrophiStudio/source/src/Import/OpenUsdReader.cpp
+--- a/RayTrophiStudio/source/src/Import/OpenUsdReader.cpp
++++ b/RayTrophiStudio/source/src/Import/OpenUsdReader.cpp
+@@ -23,6 +23,9 @@
+ #include <pxr/usd/ar/resolvedPath.h>
+ #include <pxr/usd/sdf/assetPath.h>
+ #include <pxr/base/gf/vec4f.h>
++#include <pxr/usd/usdGeom/basisCurves.h>
++#include <pxr/usd/usdVol/volume.h>
++#include <pxr/usd/usdVol/openVDBAsset.h>
+ #include <algorithm>
+ #include <cmath>
+ #include <limits>
+@@ -41,6 +44,7 @@
+ }
+ 
+ #include "OpenUsdReadMotion.inl"
++#include "OpenUsdNaturalIn.inl"
+ #include "OpenUsdTextures.inl"
+ 
+ Surface surface(const UsdPrim& p, Model& model) {
+@@ -285,7 +289,7 @@
+     auto& out = r.model;
+     out.instances = root.placements;
+     out.expanded = root.expanded;
+-    check((out.instances || !skeletonPaths.empty()) && out.instances <= 1000000 && out.triangles <= 10000000 &&
++    check(out.instances <= 1000000 && out.triangles <= 10000000 &&
+           out.expanded <= limit && out.meshes.size() <= 4096,
+           "USD budget: expanded triangles " + std::to_string(out.expanded) +
+           " (limit " + std::to_string(limit) + "), unique " + std::to_string(out.triangles) +
+@@ -298,6 +302,9 @@
+         r.basis[1][2] = -meters;
+         r.basis[2][1] = meters;
+     }
++    readNatural(r.stage, r.basis, out, r.targets);
++    check(out.instances || !skeletonPaths.empty() || !out.hair.empty() ||
++          !out.volumes.empty() || !out.cloudSettings.empty(), "No supported USD scene data");
+     r.place(root, r.basis);
+     out.timeCodesPerSecond = r.stage->GetTimeCodesPerSecond();
+     check(out.timeCodesPerSecond > 0 && std::isfinite(out.timeCodesPerSecond),
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdReader.h b/RayTrophiStudio/source/src/Import/OpenUsdReader.h
+--- a/RayTrophiStudio/source/src/Import/OpenUsdReader.h
++++ b/RayTrophiStudio/source/src/Import/OpenUsdReader.h
+@@ -1,4 +1,5 @@
+ #pragma once
++#include "UsdNaturalAssets.h"
+ #include <array>
+ #include <map>
+ #include <utility>
+@@ -60,7 +61,7 @@
+     std::vector<std::array<float, 16>> placements;
+ };
+ 
+-struct Model {
++struct Model : NaturalAssets {
+     std::vector<ImageData> images;
+     std::map<std::string, int> imageIndex;
+     uint64_t imageBytes = 0, textureWarnings = 0;
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdWriter.cpp b/RayTrophiStudio/source/src/Import/OpenUsdWriter.cpp
+--- a/RayTrophiStudio/source/src/Import/OpenUsdWriter.cpp
++++ b/RayTrophiStudio/source/src/Import/OpenUsdWriter.cpp
+@@ -16,6 +16,9 @@
+ #include <pxr/usd/sdf/zipFile.h>
+ #include <pxr/base/tf/stringUtils.h>
+ #include <pxr/base/gf/transform.h>
++#include <pxr/usd/usdGeom/basisCurves.h>
++#include <pxr/usd/usdVol/volume.h>
++#include <pxr/usd/usdVol/openVDBAsset.h>
+ #include <algorithm>
+ #include <cmath>
+ #include <filesystem>
+@@ -221,9 +224,11 @@
+ }
+ 
+ #include "OpenUsdMotion.inl"
++#include "OpenUsdNaturalOut.inl"
+ 
+ void compose(const fs::path& path, const ExportScene& scene,
+-             const std::vector<std::string>& images, ExportStats& stats) {
++             const std::vector<std::string>& images, const std::vector<std::string>& grids,
++             ExportStats& stats) {
+     auto stage = UsdStage::CreateInMemory();
+     auto root = UsdGeomXform::Define(stage, SdfPath("/World"));
+     stage->SetDefaultPrim(root.GetPrim());
+@@ -234,6 +239,7 @@
+         auto p = SdfPath("/World/Looks/M"+std::to_string(id));
+         materials[id] = makeSurface(stage, p, surface, images);
+     }
++    writeNatural(stage, scene, grids);
+     MotionWriter motion{stage, stats};
+     motion.skeletons(scene);
+     for (const auto& mesh : scene.meshes) {
+@@ -308,8 +314,8 @@
+     auto target = fs::u8path(file);
+     require(target.is_absolute() && fs::is_directory(target.parent_path()),
+             "Use an absolute USD path in an existing directory");
+-    require(!scene.meshes.empty() || !scene.rigs.empty(),
+-            "No visible meshes, scatter instances or skeletons");
++    require(!scene.meshes.empty() || !scene.rigs.empty() || !scene.hair.empty() ||
++            !scene.volumes.empty() || !scene.cloudSettings.empty(), "No exportable USD content");
+     auto ext = target.extension().string();
+     for (char& c : ext) {
+         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+@@ -327,7 +333,7 @@
+     auto assetDir = package ? std::string("textures") : "usd_textures_"+token;
+     auto layer = folder/("scene"+(package ? std::string(".usdc") : ext));
+     std::vector<std::string> images;
+-    if (!scene.png.empty()) {
++    if (!scene.png.empty() || !scene.volumes.empty()) {
+         fs::create_directory(folder/assetDir);
+     }
+     for (const auto& bytes : scene.png) {
+@@ -341,13 +347,23 @@
+     ExportStats stats;
+     stats.textures = images.size();
+     stats.materials = scene.surfaces.size();
+-    compose(layer, scene, images, stats);
++    std::vector<std::string> grids;
++    for (const auto& volume : scene.volumes) {
++        require(!volume.bytes.empty(), "Empty USD volume");
++        grids.push_back(assetDir + "/V" + std::to_string(grids.size()) + ".vdb");
++        std::ofstream stream(folder / grids.back(), std::ios::binary);
++        stream.write(reinterpret_cast<const char*>(volume.bytes.data()), volume.bytes.size());
++        stream.close();
++        require(stream.good(), "Cannot stage USD volume");
++    }
++    compose(layer, scene, images, grids, stats);
++    images.insert(images.end(), grids.begin(), grids.end());
+     if (package) {
+         auto archive = folder/"scene.usdz";
+         auto zip = SdfZipFileWriter::CreateNew(utf8(archive));
+         require(zip && !zip.AddFile(utf8(layer), "scene.usdc").empty(), "USDZ layer failed");
+         for (const auto& image : images) {
+-            require(!zip.AddFile(utf8(folder/image), image).empty(), "USDZ texture failed");
++            require(!zip.AddFile(utf8(folder/image), image).empty(), "USDZ asset failed");
+         }
+         require(zip.Save(), "USDZ write failed");
+         layer = archive;
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdWriter.h b/RayTrophiStudio/source/src/Import/OpenUsdWriter.h
+--- a/RayTrophiStudio/source/src/Import/OpenUsdWriter.h
++++ b/RayTrophiStudio/source/src/Import/OpenUsdWriter.h
+@@ -1,4 +1,5 @@
+ #pragma once
++#include "UsdNaturalAssets.h"
+ #include <array>
+ #include <cstdint>
+ #include <map>
+@@ -50,7 +51,7 @@
+     bool instanced = false;
+ };
+ 
+-struct ExportScene {
++struct ExportScene : NaturalAssets {
+     double fps = 24;
+     std::vector<ExportRig> rigs;
+     std::vector<ExportMesh> meshes;
+diff --git a/RayTrophiStudio/source/src/Import/StudioUsd.cpp b/RayTrophiStudio/source/src/Import/StudioUsd.cpp
+--- a/RayTrophiStudio/source/src/Import/StudioUsd.cpp
++++ b/RayTrophiStudio/source/src/Import/StudioUsd.cpp
+@@ -1,5 +1,19 @@
+ #include "Import/StudioUsd.h"
+ #include "OpenUsdReader.h"
++#include "Hair/HairSystem.h"
++#include "Renderer.h"
++#include "Atmosphere/AtmosphereClouds.h"
++#include "VDBVolume.h"
++#include "VolumeShader.h"
++#include <algorithm>
++#include <cmath>
++#include <map>
++#include <vector>
++#include <mutex>
++#include <utility>
++#include <filesystem>
++#include <fstream>
++#include <random>
+ #include "Import/UsdPythonYield.h"
+ #include "scene_ui.h"
+ #include "scene_data.h"
+@@ -10,20 +24,32 @@
+ #include "PrincipledBSDF.h"
+ #include "TriangleMesh.h"
+ #include "Transform.h"
+-#include "Renderer.h"
+ #include "Animation/SkinWeightContract.h"
+ #include "Texture.h"
+ #include <tuple>
+-#include <map>
+-#include <cmath>
+ #include <memory>
+ #include "json.hpp"
+-#include <algorithm>
+ #include <chrono>
+-#include <filesystem>
+ #include <future>
+-#include <mutex>
+ #include <stdexcept>
++
++#include <SDL.h>
++extern void markWorldDirty();
++
++bool Hair::HairSystem::appendGroom(Hair::HairGroom&& groom) {
++    std::lock_guard<std::recursive_mutex> lock(m_mutex);
++    if (groom.name.empty() || groom.guides.empty()) {
++        return false;
++    }
++    const auto name = groom.name;
++    if (!m_grooms.try_emplace(name, std::move(groom)).second) {
++        return false;
++    }
++    m_statsDirty = true;
++    m_cpuBvhDirty = true;
++    m_bvhDirty = true;
++    return true;
++}
+ 
+ namespace StudioUsd {
+ namespace {
+@@ -77,6 +103,8 @@
+ 
+ #include "StudioUsdTextures.inl"
+ #include "StudioUsdReadMotion.inl"
++#include "StudioUsdHairIn.inl"
++#include "StudioUsdCloudIn.inl"
+ 
+ void bindMaterials(TriangleMesh& mesh, const Prototype& src, TextureCache& cache) {
+     auto& manager = MaterialManager::getInstance();
+@@ -166,7 +194,7 @@
+ }
+ 
+ void append(SceneData& scene, const std::string& file, const std::string& prefix) {
+-    if (!committing || current != file) {
++    if (!committing || !importingClouds || current != file) {
+         throw std::runtime_error("Use the asynchronous USD import entry point");
+     }
+     size_t materialCount = MaterialManager::getInstance().getMaterialCount();
+@@ -207,9 +235,12 @@
+     }
+     auto& objects = scene.world.objects;
+     const size_t checkpoint = objects.size();
++    const auto volumeCount = scene.vdb_volumes.size();
++    objects.reserve(checkpoint + meshes.size() + importingClouds->staged.size());
+     auto& manager = InstanceManager::getInstance();
+     std::vector<int> added;
+     added.reserve(groups.size());
++    std::vector<std::string> addedHair;
+     try {
+         for (size_t i = 0; i < groups.size(); ++i) {
+             bindMaterials(*meshes[i], committing->meshes[i], cache);
+@@ -223,9 +254,17 @@
+             group.id = id;
+             *manager.getGroup(id) = std::move(group);
+         }
++        importingClouds->publish(prefix);
++        addedHair = importHair(importingClouds->ctx, *committing, prefix);
+         motion.publish(scene);
++        importingClouds->committed = true;
+     } catch (...) {
+         objects.resize(checkpoint);
++        scene.vdb_volumes.resize(volumeCount);
++        for (const auto& name : addedHair) {
++            importingClouds->ctx.renderer.getHairSystem().removeGroom(name);
++        }
++        importingClouds->rollback();
+         for (int id : added) {
+             manager.deleteGroup(id);
+         }
+@@ -243,6 +282,12 @@
+     try {
+         auto model = pending.get();
+         const size_t before = ctx.scene.importedModelContexts.size();
++        CloudImport clouds{ctx};
++        clouds.prepare(model);
++        if (clouds.status == "existing_sky_kept") {
++            SCENE_LOG_WARN("USD cloud settings skipped because this scene already has clouds");
++        }
++        importingClouds = &clouds;
+         committing = &model;
+         if (!ProjectManager::getInstance().importModel(current, ctx.scene, ctx.renderer,
+                                                        ctx.backend_ptr, nullptr, false)) {
+@@ -260,6 +305,9 @@
+                  {"textures", model.images.size()}, {"texture_warnings", model.textureWarnings},
+                  {"skeletons", model.skeletons.size()}, {"skinned_meshes", model.skinnedMeshes},
+                  {"clips", model.clips}, {"animated_objects", model.movingMeshes},
++                 {"hair_groups", model.hair.size()}, {"hair_strands", model.strands},
++                 {"hair_points", model.hairPoints}, {"volumes", clouds.staged.size()},
++                 {"volume_cpu_only", clouds.cpuOnly}, {"clouds", clouds.status},
+                  {"expanded", model.expanded}});
+         g_needs_geometry_rebuild = true;
+         g_needs_optix_sync = ctx.backend_ptr != nullptr;
+@@ -270,6 +318,7 @@
+         setState({{"state", "error"}, {"path", current}, {"error", e.what()}});
+         SCENE_LOG_ERROR(std::string("USD import: ") + e.what());
+     }
++    importingClouds = nullptr;
+     committing = nullptr;
+     ui.scene_loading = false;
+     ui.scene_loading_done = true;
+diff --git a/RayTrophiStudio/source/src/Import/StudioUsdCloudIn.inl b/RayTrophiStudio/source/src/Import/StudioUsdCloudIn.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/StudioUsdCloudIn.inl
+@@ -0,0 +1,122 @@
++// Project files retain the source path. Keep imported grids under the Studio
++// profile and never trust USD layer names as destination file paths.
++struct CloudImport {
++    UIContext& ctx;
++    std::vector<std::shared_ptr<VDBVolume>> staged;
++    std::filesystem::path directory;
++    atmosphere::CloudState settings;
++    std::string status = "none";
++    bool restore = false;
++    bool committed = false;
++    bool cpuOnly = false;
++    bool changed = false;
++    atmosphere::CloudState previous;
++
++    ~CloudImport() {
++        if (!committed) {
++            for (auto& vol : staged) {
++                vol->unload();
++            }
++            if (!directory.empty()) {
++                std::error_code ignored;
++                std::filesystem::remove_all(directory, ignored);
++            }
++        }
++    }
++
++    void createCache() {
++        std::unique_ptr<char, decltype(&SDL_free)> pref(
++            SDL_GetPrefPath("RayTrophi", "Studio"), &SDL_free);
++        if (!pref) {
++            throw std::runtime_error("Cannot locate the Studio volume directory");
++        }
++        auto parent = std::filesystem::u8path(pref.get()) / "UsdVolumes";
++        std::filesystem::create_directories(parent);
++        std::random_device random;
++        auto path = parent / (std::to_string(random()) + "_" + std::to_string(random()));
++        if (!std::filesystem::create_directory(path)) {
++            throw std::runtime_error("Cannot reserve a Studio volume directory");
++        }
++        directory = path;
++    }
++
++    void prepare(const Model& model) {
++        if (!model.cloudSettings.empty()) {
++            std::string error;
++            auto json = Json::parse(model.cloudSettings);
++            if (!json.is_object() || !atmosphere::cloudsFromJson(json, settings, &error)) {
++                throw std::runtime_error("Invalid USD cloud recipe: " + error);
++            }
++            settings.shelter_material_id = -1;
++            // Import is additive. Do not replace the destination weather system.
++            previous = ctx.renderer.world.getClouds();
++            restore = !previous.anyEnabled();
++            status = restore ? "editable" : "existing_sky_kept";
++        }
++        staged.reserve(model.volumes.size());
++        for (const auto& field : model.volumes) {
++            if (restore && field.cloudSnapshot) {
++                continue;
++            }
++            if (directory.empty()) {
++                createCache();
++            }
++            auto path = directory / ("V" + std::to_string(staged.size()) + ".vdb");
++            std::ofstream file(path, std::ios::binary);
++            file.write(reinterpret_cast<const char*>(field.bytes.data()), field.bytes.size());
++            file.close();
++            if (!file.good()) {
++                throw std::runtime_error("Cannot store imported VDB");
++            }
++            activeDensityGrid(path.string(), field.grid);
++            auto& vol = staged.emplace_back(std::make_shared<VDBVolume>());
++            if (!vol->loadVDB(path.string())) {
++                throw std::runtime_error("Cannot decode USD density: " + field.name);
++            }
++            vol->name = field.name;
++            vol->setTransform(engineMatrix(field.placement));
++            vol->density_scale = field.densityScale;
++            vol->setShader(vol->hasGrid("temperature") ? VolumeShader::createFirePreset()
++                                                       : VolumeShader::createSmokePreset());
++            if (!vol->uploadToGPU()) {
++                cpuOnly = true;
++            }
++            if (field.cloudSnapshot) {
++                status = "snapshot";
++            }
++        }
++        ctx.scene.vdb_volumes.reserve(ctx.scene.vdb_volumes.size() + staged.size());
++    }
++
++    void rollback() {
++        if (changed) {
++            ctx.renderer.world.setClouds(previous);
++            ::markWorldDirty();
++        }
++    }
++
++    void publish(const std::string& prefix) {
++        if (restore) {
++            std::string error;
++            if (!ctx.renderer.world.setClouds(settings, &error)) {
++                throw std::runtime_error("Cannot apply USD clouds: " + error);
++            }
++            changed = true;
++            ::markWorldDirty();
++        }
++        for (size_t i = 0; i < staged.size(); ++i) {
++            auto& vol = staged[i];
++            vol->name = prefix + "_Volume" + std::to_string(i) + "_" + vol->name;
++            ctx.scene.addVDBVolume(vol);
++            ctx.scene.world.objects.push_back(vol);
++        }
++        if (!staged.empty()) {
++            g_gas_volumes_dirty = true;
++            g_vulkan_rebuild_pending = true;
++            g_optix_rebuild_pending = true;
++            g_viewport_raster_rebuild_pending = true;
++        }
++    }
++};
++
++CloudImport* importingClouds = nullptr;
+diff --git a/RayTrophiStudio/source/src/Import/StudioUsdCloudOut.inl b/RayTrophiStudio/source/src/Import/StudioUsdCloudOut.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/StudioUsdCloudOut.inl
+@@ -0,0 +1,127 @@
++void loadVolumeBytes(const std::string& file, DensityVolume& dst, ExportScene& scene) {
++    std::ifstream input(file, std::ios::binary | std::ios::ate);
++    const auto length = input.tellg();
++    if (!input || length <= 0 || length > (512ll << 20) ||
++        scene.volumeBytes + uint64_t(length) > (1024ull << 20) || scene.volumes.size() >= 256) {
++        throw std::runtime_error("Missing or oversized USD volume: " + file);
++    }
++    dst.bytes.resize(size_t(length));
++    input.seekg(0);
++    if (!input.read(reinterpret_cast<char*>(dst.bytes.data()), length)) {
++        throw std::runtime_error("Cannot read USD volume: " + file);
++    }
++    scene.volumeBytes += dst.bytes.size();
++}
++
++// A fixed-cost preview of the current atmosphere, independent of the editable
++// cloud recipe. Grid order matches exportDenseGridToVDB (x fastest).
++std::string bakeClouds(UIContext& ctx, ExportScene& scene) {
++    const auto& world = ctx.renderer.world;
++    const auto& state = world.getClouds();
++    auto* vk = dynamic_cast<Backend::VulkanBackendAdapter*>(::g_backend.get());
++    if (!vk) {
++        vk = dynamic_cast<Backend::VulkanBackendAdapter*>(::g_viewport_backend.get());
++    }
++    if (!vk) {
++        return "settings_only_no_vulkan";
++    }
++    float low = 1.e9f, high = -1.e9f;
++    for (const auto& layer : state.layers) {
++        if (layer.enabled) {
++            low = std::min(low, layer.base_altitude_m);
++            high = std::max(high, layer.base_altitude_m + layer.thickness_m);
++        }
++    }
++    if (high <= low) {
++        return "settings_only_no_density_layer";
++    }
++    constexpr int nx = 96, ny = 48, nz = 96;
++    const float h = std::max(100.f, (high - low) / (ny - 2));
++    const auto camera = ctx.scene.camera ? ctx.scene.camera->lookfrom : Vec3(0.f);
++    const float x = camera.x - .5f * (nx - 1) * h;
++    const float y = low - world.getNishitaParams().altitude - .5f * h;
++    const float z = camera.z - .5f * (nz - 1) * h;
++    vk->setCloudState(state, world.getCloudTime(), world.cloudWindOffset(),
++                      world.cloudWindVelocity());
++    std::vector<float> density;
++    density.reserve(nx * ny * nz);
++    std::vector<Backend::CloudQueryGPU> queries(nx * ny * 12);
++    bool occupied = false;
++    for (int k = 0; k < nz; k += 12) {
++        for (size_t i = 0; i < queries.size(); ++i) {
++            auto& q = queries[i];
++            q.a[0] = x + h * float(i % nx);
++            q.a[1] = y + h * float(i / nx % ny);
++            q.a[2] = z + h * float(k + i / (nx * ny));
++        }
++        std::vector<float> result;
++        std::string why;
++        if (!vk->sampleClouds(0, 1, queries, result, why) || result.size() != queries.size()) {
++            SCENE_LOG_WARN("USD cloud bake unavailable: " + why);
++            return "settings_only_sampler_unavailable";
++        }
++        for (float value : result) {
++            if (!std::isfinite(value)) {
++                throw std::runtime_error("Invalid GPU cloud density");
++            }
++            occupied |= value > 1.e-6f;
++            density.push_back(std::max(0.f, value));
++        }
++    }
++    if (!occupied) {
++        return "settings_only_empty_region";
++    }
++    namespace fs = std::filesystem;
++    auto temp = fs::temp_directory_path() / ("usd-cloud-" + std::to_string(std::random_device{}()));
++    if (!fs::create_directory(temp)) {
++        throw std::runtime_error("Cannot stage cloud field");
++    }
++    struct Cleanup {
++        fs::path path;
++        ~Cleanup() {
++            std::error_code ec;
++            fs::remove(path / "density.vdb", ec);
++            fs::remove(path, ec);
++        }
++    } cleanup{temp};
++    const auto file = (temp / "density.vdb").string();
++    if (!VDBVolumeManager::exportDenseGridToVDB(file, nx, ny, nz, h, x, y, z,
++                                                density.data(), nullptr, nullptr, nullptr)) {
++        throw std::runtime_error("OpenVDB cloud bake failed");
++    }
++    DensityVolume snapshot;
++    loadVolumeBytes(file, snapshot, scene);
++    snapshot.name = "Atmosphere density";
++    snapshot.cloudSnapshot = true;
++    scene.volumes.push_back(std::move(snapshot));
++    return "settings_and_vdb";
++}
++
++std::string exportClouds(UIContext& ctx, ExportScene& scene) {
++    for (const auto& source : ctx.scene.vdb_volumes) {
++        if (!source || !source->visible || source->transient || !source->isLoaded() ||
++            source->isProceduralVolume()) {
++            continue;
++        }
++        DensityVolume field;
++        field.name = source->name;
++        field.placement = rowMajor(source->getTransform());
++        field.densityScale = source->density_scale;
++        field.grid = activeDensityGrid(source->getFilePath(), {});
++        loadVolumeBytes(source->getFilePath(), field, scene);
++        scene.volumes.push_back(std::move(field));
++    }
++    auto settings = ctx.renderer.world.getClouds();
++    if (!settings.anyEnabled()) {
++        return "none";
++    }
++    settings.shelter_material_id = -1;
++    nlohmann::json recipe;
++    atmosphere::cloudsToJson(settings, recipe);
++    scene.cloudSettings = recipe.dump();
++    auto status = bakeClouds(ctx, scene);
++    if (status != "settings_and_vdb") {
++        SCENE_LOG_WARN("USD cloud export: " + status);
++    }
++    return status;
++}
+diff --git a/RayTrophiStudio/source/src/Import/StudioUsdExport.cpp b/RayTrophiStudio/source/src/Import/StudioUsdExport.cpp
+--- a/RayTrophiStudio/source/src/Import/StudioUsdExport.cpp
++++ b/RayTrophiStudio/source/src/Import/StudioUsdExport.cpp
+@@ -1,5 +1,19 @@
+ #include "Import/StudioUsdExport.h"
+ #include "OpenUsdWriter.h"
++#include "Hair/HairSystem.h"
++#include "Renderer.h"
++#include "Atmosphere/AtmosphereClouds.h"
++#include "VDBVolume.h"
++#include "VolumeShader.h"
++#include <algorithm>
++#include <cmath>
++#include <map>
++#include <vector>
++#include <mutex>
++#include <utility>
++#include <filesystem>
++#include <fstream>
++#include <random>
+ #include "Import/UsdPythonYield.h"
+ #include "scene_ui.h"
+ #include "globals.h"
+@@ -12,7 +26,6 @@
+ #include "Transform.h"
+ #include "Animation/RigBindMath.h"
+ #include <set>
+-#include <cmath>
+ #include "json.hpp"
+ #include "imgui.h"
+ #include <SDL.h>
+@@ -21,6 +34,12 @@
+ #include <stdexcept>
+ #include <unordered_map>
+ 
++#include "Backend/IViewportBackend.h"
++#include "Backend/VulkanBackend.h"
++
++extern std::unique_ptr<Backend::IBackend> g_backend;
++extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
++
+ namespace rtgltf {
+ bool encodeSceneTexturePng(const Texture&, bool, std::vector<uint8_t>&);
+ }
+@@ -40,6 +59,9 @@
+ }
+ 
+ #include "StudioUsdMotion.inl"
++
++#include "StudioUsdHairOut.inl"
++#include "StudioUsdCloudOut.inl"
+ 
+ struct Collector {
+     ExportScene scene;
+@@ -209,6 +231,9 @@
+         const auto start = std::chrono::steady_clock::now();
+         Collector collector;
+         collector.gather(ctx.scene);
++        exportHair(ctx, collector.scene);
++        auto clouds = exportClouds(ctx, collector.scene);
++        const auto& assets = collector.scene;
+         const auto stats = [&] {
+             PythonYield yield;
+             return writeStage(path, collector.scene, overwrite);
+@@ -220,6 +245,9 @@
+             {"materials", stats.materials}, {"textures", stats.textures},
+             {"skeletons", stats.skeletons}, {"clips", stats.clips},
+             {"skinned_meshes", stats.skinnedMeshes}, {"animated_objects", stats.animatedObjects},
++            {"hair_groups", assets.hair.size()}, {"hair_strands", assets.strands},
++            {"hair_points", assets.hairPoints}, {"volumes", assets.volumes.size()},
++            {"clouds", clouds},
+             {"file_bytes", stats.bytes}, {"seconds_total", elapsed.count()}
+         }.dump();
+         return rtapi::Result::success();
+diff --git a/RayTrophiStudio/source/src/Import/StudioUsdHairIn.inl b/RayTrophiStudio/source/src/Import/StudioUsdHairIn.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/StudioUsdHairIn.inl
+@@ -0,0 +1,112 @@
++// Studio's Vulkan upload uses a uniform guide size per groom. It skips fewer
++// than four points and hair_expand.comp caps guides at 16 control points.
++Hair::HairStrand usdGuide(const HairCurves& src, size_t base, int count, int size, uint32_t id) {
++    Hair::HairStrand guide{};
++    guide.strandID = id;
++    guide.type = Hair::StrandType::GUIDE;
++    guide.randomSeed = float((id * 2654435761u) >> 8) / 16777216.f;
++    guide.points.reserve(size);
++    guide.groomedPositions.reserve(size);
++    for (int p = 0; p < size; ++p) {
++        const double v = double(p) / (size - 1);
++        const double index = count == size ? double(p) : v * (count - 1);
++        const size_t lo = base + size_t(index);
++        const size_t hi = std::min(lo + 1, base + size_t(count) - 1);
++        const float f = float(index - double(lo - base));
++        auto xyz = [&](size_t i) {
++            const auto& a = src.points[i];
++            return Vec3(a[0], a[1], a[2]);
++        };
++        Vec3 point = xyz(lo) * (1.f - f) + xyz(hi) * f;
++        float radius = .5f * (src.widths[lo] * (1.f - f) + src.widths[hi] * f);
++        guide.points.push_back({point, radius, float(v)});
++        guide.groomedPositions.push_back(point);
++    }
++    guide.restGroomedPositions = guide.groomedPositions;
++    guide.baseRootPos = guide.rootPosition();
++    guide.rootRadius = guide.points.front().radius;
++    guide.tipRadius = guide.points.back().radius;
++    guide.baseLength = guide.length();
++    Vec3 direction = guide.points[1].position - guide.rootPosition();
++    guide.rootNormal = direction.length_squared() > 1.e-16f ? direction.normalize() : Vec3(0, 1, 0);
++    return guide;
++}
++
++std::vector<std::string> importHair(UIContext& ctx, const Model& model,
++                                    const std::string& prefix) {
++    if (model.hair.empty()) {
++        return {};
++    }
++    auto& system = ctx.renderer.getHairSystem();
++    std::vector<Hair::HairGroom> staged;
++    std::vector<std::string> names;
++    size_t points = 0;
++    size_t strands = 0;
++    for (const auto& src : model.hair) {
++        if (src.points.size() != src.widths.size()) {
++            throw std::runtime_error("USD hair width count mismatch");
++        }
++        std::map<int, size_t> groups;
++        size_t base = 0;
++        for (int n : src.counts) {
++            if (n < 2 || size_t(n) > src.points.size() - base) {
++                throw std::runtime_error("Invalid USD hair strand size");
++            }
++            // Five samples preserve the middle control point on a three-point curve.
++            int size = n == 3 ? 5 : std::clamp(n, 4, 16);
++            points += size;
++            if (++strands > 2000000 || points > 16000000) {
++                throw std::runtime_error("USD hair exceeds 2M strands or 16M guide points");
++            }
++            auto [it, fresh] = groups.emplace(size, staged.size());
++            if (fresh) {
++                auto& groom = staged.emplace_back();
++                std::string stem = prefix + "_Hair_" + std::to_string(it->second) + "_" + src.name;
++                groom.name = stem;
++                for (int suffix = 1; system.exists(groom.name); ++suffix) {
++                    groom.name = stem + "_" + std::to_string(suffix);
++                }
++                names.push_back(groom.name);
++                groom.transform = groom.initialMeshTransform = Matrix4x4::identity();
++                groom.material.color = Vec3(src.color[0], src.color[1], src.color[2]);
++                groom.params.interpolatedPerGuide = 0;
++                groom.params.lengthVariation = 0;
++                groom.params.pointsPerStrand = uint32_t(size);
++                groom.params.useBSpline = true;
++                groom.params.subdivisions = 0;
++            }
++            auto& groom = staged[it->second];
++            auto guide = usdGuide(src, base, n, size, uint32_t(groom.guides.size()));
++            if (groom.guides.empty()) {
++                groom.params.rootRadius = guide.rootRadius;
++                groom.params.tipRadius = guide.tipRadius;
++                groom.params.length = guide.baseLength;
++            }
++            groom.guides.push_back(std::move(guide));
++            groom.params.guideCount = uint32_t(groom.guides.size());
++            base += size_t(n);
++        }
++        if (base != src.points.size()) {
++            throw std::runtime_error("Extra USD hair points");
++        }
++    }
++
++    size_t added = 0;
++    try {
++        for (auto& groom : staged) {
++            if (!system.appendGroom(std::move(groom))) {
++                throw std::runtime_error("Cannot register imported USD hair");
++            }
++            ++added;
++        }
++        system.buildBVH(!ctx.renderer.hideInterpolatedHair);
++        ctx.renderer.uploadHairToGPU();
++        ctx.renderer.resetCPUAccumulation();
++    } catch (...) {
++        while (added) {
++            system.removeGroom(names[--added]);
++        }
++        throw;
++    }
++    return names;
++}
+diff --git a/RayTrophiStudio/source/src/Import/StudioUsdHairOut.inl b/RayTrophiStudio/source/src/Import/StudioUsdHairOut.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/StudioUsdHairOut.inl
+@@ -0,0 +1,90 @@
++// Match the viewport's display color for a groom without exporting its shader graph.
++std::array<float, 3> usdHairColor(const Hair::HairMaterialParams& mat) {
++    using Mode = Hair::HairMaterialParams::ColorMode;
++    auto color = mat.color;
++    if (mat.colorMode == Mode::MELANIN) {
++        const float eu = mat.melanin * (1.f - mat.melaninRedness);
++        const float ph = mat.melanin * mat.melaninRedness;
++        color = Vec3(std::exp(-.5f * (eu * .506f + ph * .343f)),
++                     std::exp(-.5f * (eu * .841f + ph * .733f)),
++                     std::exp(-.5f * (eu * 1.653f + ph * 1.924f)));
++    } else if (mat.colorMode == Mode::ABSORPTION) {
++        const auto& a = mat.absorptionCoefficient;
++        color = Vec3(std::exp(-.5f * a.x), std::exp(-.5f * a.y), std::exp(-.5f * a.z));
++    }
++    const float tint = std::clamp(mat.tint, 0.f, 1.f);
++    color = color * (1.f - tint) + mat.tintColor * tint;
++    return {color.x, color.y, color.z};
++}
++
++void exportHair(UIContext& ctx, ExportScene& scene) {
++    auto& system = ctx.renderer.getHairSystem();
++    auto names = system.getGroomNames();
++    std::sort(names.begin(), names.end());
++    size_t points = 0;
++    size_t strands = 0;
++    for (const auto& name : names) {
++        const auto* groom = system.getGroom(name);
++        if (!groom || !groom->isVisible || groom->guides.empty()) {
++            continue;
++        }
++        HairCurves batch;
++        batch.name = name;
++        batch.color = usdHairColor(groom->material);
++        const auto& xf = groom->transform;
++        float scale = 0;
++        for (int c = 0; c < 3; ++c) {
++            scale += Vec3(xf.m[0][c], xf.m[1][c], xf.m[2][c]).length() / 3.f;
++        }
++        auto emit = [&](const Hair::HairStrand& strand) {
++            if (strand.points.size() < 2) {
++                return;
++            }
++            if (++strands > 2000000 || strand.points.size() > 16000000 - points) {
++                throw std::runtime_error("USD hair exceeds 2M strands or 16M points");
++            }
++            points += strand.points.size();
++            batch.counts.push_back(int(strand.points.size()));
++            for (const auto& pt : strand.points) {
++                auto world = xf.transform_point(pt.position);
++                float width = 2.f * pt.radius * scale;
++                if (!std::isfinite(world.x) || !std::isfinite(world.y) ||
++                    !std::isfinite(world.z) || !std::isfinite(width) || width < 0) {
++                    throw std::runtime_error("Invalid hair position or radius in " + name);
++                }
++                batch.points.push_back({world.x, world.y, world.z});
++                batch.widths.push_back(width);
++            }
++        };
++
++        // Draw children OR guides as in the Vulkan and viewport upload paths.
++        const auto kids = ctx.renderer.hideInterpolatedHair ? 0u : groom->params.interpolatedPerGuide;
++        if (!kids) {
++            for (const auto& guide : groom->guides) {
++                emit(guide);
++            }
++        } else if (!system.proceduralChildren() && !groom->interpolated.empty()) {
++            for (const auto& child : groom->interpolated) {
++                emit(child);
++            }
++        } else {
++            const auto seed = 54321u + uint32_t(name.size());
++            Hair::HairStrand scratch{};
++            for (size_t i = 0; i < groom->guides.size(); ++i) {
++                const auto& guide = groom->guides[i];
++                if (guide.points.size() < 2) {
++                    continue;
++                }
++                for (uint32_t c = 0; c < kids; ++c) {
++                    Hair::generateChildStrand(scratch, guide, uint32_t(i), c, groom->params, seed);
++                    emit(scratch);
++                }
++            }
++        }
++        if (!batch.counts.empty()) {
++            scene.strands = strands;
++            scene.hairPoints = points;
++            scene.hair.push_back(std::move(batch));
++        }
++    }
++}
+diff --git a/RayTrophiStudio/source/src/Import/UsdNaturalAssets.h b/RayTrophiStudio/source/src/Import/UsdNaturalAssets.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/UsdNaturalAssets.h
+@@ -0,0 +1,32 @@
++#pragma once
++#include <array>
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace StudioUsd {
++std::string activeDensityGrid(const std::string& file, const std::string& requested);
++
++struct HairCurves {
++    std::string name;
++    std::vector<int> counts;
++    std::vector<std::array<float, 3>> points;
++    std::vector<float> widths; // World-space diameters in metres.
++    std::array<float, 3> color{.15f, .08f, .04f};
++};
++
++struct DensityVolume {
++    std::string name, grid = "density";
++    std::array<float, 16> placement{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
++    std::vector<uint8_t> bytes;
++    float densityScale = 1;
++    bool cloudSnapshot = false;
++};
++
++struct NaturalAssets {
++    std::vector<HairCurves> hair;
++    std::vector<DensityVolume> volumes;
++    std::string cloudSettings;
++    uint64_t strands = 0, hairPoints = 0, volumeBytes = 0;
++};
++}
+diff --git a/RayTrophiStudio/source/src/Import/UsdVdbGrid.cpp b/RayTrophiStudio/source/src/Import/UsdVdbGrid.cpp
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/UsdVdbGrid.cpp
+@@ -0,0 +1,54 @@
++// Keep OpenVDB templates out of the USD SDK and Studio PCH translation units.
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#ifndef IMATH_DLL
++#define IMATH_DLL
++#endif
++#include <openvdb/openvdb.h>
++#include <openvdb/io/File.h>
++#include <stdexcept>
++#include "UsdNaturalAssets.h"
++
++namespace StudioUsd {
++std::string activeDensityGrid(const std::string& file, const std::string& requested) {
++    openvdb::initialize();
++    openvdb::io::File source(file);
++    source.open();
++    const auto metadata = source.readAllGridMetadata();
++    source.close();
++    std::string selected;
++    bool found = requested.empty();
++    bool preferred = false;
++    for (const auto& grid : *metadata) {
++        if (!grid->isType<openvdb::FloatGrid>()) {
++            continue;
++        }
++        const auto& name = grid->getName();
++        found |= name == requested;
++        if (!preferred && (selected.empty() || name == "density" || name == "Density" ||
++                           name == "smoke" || name == "Smoke" || name.empty())) {
++            selected = name;
++            preferred = name == "density" || name == "Density" ||
++                        name == "smoke" || name == "Smoke" || name.empty();
++        }
++    }
++    if (!found || selected.empty()) {
++        throw std::runtime_error("Missing named FloatGrid density: " + requested);
++    }
++    if (requested.empty() || requested == selected) {
++        return selected;
++    }
++    // Studio chooses a conventional density name before other FloatGrids.
++    // Resolve an explicit alternate field only on our own persistent copy.
++    openvdb::io::File input(file);
++    input.open(false);
++    auto chosen = input.readGrid(requested);
++    input.close();
++    chosen->setName("density");
++    openvdb::io::File out(file);
++    out.write(openvdb::GridPtrVec{chosen});
++    out.close();
++    return "density";
++}
++}
+diff --git a/scripts/ipc_descriptor_overlay.json b/scripts/ipc_descriptor_overlay.json
+--- a/scripts/ipc_descriptor_overlay.json
++++ b/scripts/ipc_descriptor_overlay.json
+@@ -2373,7 +2373,7 @@
+     }
+   },
+   "scene.usd_status": {
+-    "summary": "Inspect USD import state, error, geometry, texture warnings, rigs and clip counts",
++    "summary": "Inspect USD import state, geometry, textures, rigs, clips, hair, clouds, volumes and errors",
+     "related": "scene.import_model",
+     "tags": "usd|import"
+   },
+@@ -6180,8 +6180,8 @@
+     "notes": "Unlike the preset dials this is always read, so it is the reliable way to move exposure without first arranging auto_exposure/use_physical_exposure. Rejected outside [-10, +10]."
+   },
+   "scene.export_usd": {
+-    "summary": "Export Studio meshes, scatter, rigs and motion to USD, USDA, USDC or USDZ",
+-    "notes": "Absolute output path. Overwrite defaults to false. USDZ embeds PNG images. Other formats use a sibling texture directory. Includes skeletons, clips, skinned_meshes and animated_objects counts.",
++    "summary": "Export Studio meshes, scatter, rigs, motion, hair and clouds to USD, USDA, USDC or USDZ",
++    "notes": "Absolute output path. Overwrite defaults to false. USDZ embeds PNG and VDB assets. Other formats use a sibling directory. Check hair_strands, volumes and clouds for snapshot availability.",
+     "tags": "export|usd|usda|usdc|usdz|instancing|skeleton|animation",
+     "related": "scene.import_model|scene.usd_status"
+   },
+diff --git a/scripts/test/check_usd_natural.py b/scripts/test/check_usd_natural.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/test/check_usd_natural.py
+@@ -0,0 +1,35 @@
++"""Run from Blender in background after usd_export_roundtrip and the VDB fixture."""
++import sys
++from pathlib import Path
++from zipfile import ZipFile
++
++import bpy
++from pxr import Usd, UsdGeom, UsdVol
++
++base = Path(sys.argv[sys.argv.index("--") + 1])
++for ext in ("usd", "usda", "usdc", "usdz"):
++    stage = Usd.Stage.Open(str(base / ("natural." + ext)))
++    curves = UsdGeom.BasisCurves.Get(stage, "/World/Hair0")
++    assert list(curves.GetCurveVertexCountsAttr().Get()) == [2, 3]
++    assert curves.GetWidthsInterpolation() == "vertex"
++    assert abs(curves.GetWidthsAttr().Get()[-1] - .001) < 1e-7
++    volume = UsdVol.Volume.Get(stage, "/World/Volume0")
++    asset = UsdVol.OpenVDBAsset.Get(stage, volume.GetFieldPath("density"))
++    assert asset.GetFieldNameAttr().Get() == "density"
++    assert asset.GetFilePathAttr().Get().resolvedPath
++    assert UsdGeom.Xformable(volume).GetLocalTransformation().ExtractTranslation()[0] == 12
++    print("USD_NATURAL", ext)
++
++with ZipFile(base / "natural.usdz") as archive:
++    assert archive.namelist()[0] == "scene.usdc"
++    assert len(archive.read("textures/V0.vdb")) > 256
++
++bpy.ops.wm.read_factory_settings(use_empty=True)
++assert "FINISHED" in bpy.ops.wm.usd_import(filepath=str(base / "natural.usda"))
++objects = list(bpy.context.scene.objects)
++print("NATURAL_OBJECTS", [(o.name, o.type) for o in objects])
++volume, = [obj for obj in objects if obj.type == "VOLUME"]
++assert volume.data.grids.load()
++assert "density" in volume.data.grids
++assert abs(volume.matrix_world.translation.x - 12) < .001
++assert any(o.type in {"CURVE", "CURVES"} for o in objects)
+diff --git a/scripts/test/usd_density_fixture.cpp b/scripts/test/usd_density_fixture.cpp
+new file mode 100644
+--- /dev/null
++++ b/scripts/test/usd_density_fixture.cpp
+@@ -0,0 +1,19 @@
++// Standalone OpenVDB test data. Run in an empty scratch directory.
++#include <openvdb/openvdb.h>
++#include <openvdb/io/File.h>
++#include <filesystem>
++#include <stdexcept>
++
++int main() {
++    if (std::filesystem::exists("test.vdb")) {
++        throw std::runtime_error("Use an empty fixture directory");
++    }
++    openvdb::initialize();
++    auto grid = openvdb::FloatGrid::create();
++    grid->setName("density");
++    grid->setGridClass(openvdb::GRID_FOG_VOLUME);
++    grid->getAccessor().setValue(openvdb::Coord(1, 2, 3), .625f);
++    openvdb::io::File out("test.vdb");
++    out.write(openvdb::GridPtrVec{grid});
++    out.close();
++}
+diff --git a/scripts/test/usd_export_roundtrip.cpp b/scripts/test/usd_export_roundtrip.cpp
+--- a/scripts/test/usd_export_roundtrip.cpp
++++ b/scripts/test/usd_export_roundtrip.cpp
+@@ -68,10 +68,69 @@
+                   << back.expanded << " triangles\n";
+         return back.instances == 4 && back.expanded == 8 ? 0 : 1;
+     }
+-    assert(argc == 2);
++    assert(argc == 2 || argc == 3);
+     namespace fs = std::filesystem;
+     fs::path dir(argv[1]);
+     assert(fs::create_directory(dir));
++    if (argc == 3) {
++        ExportScene natural;
++        natural.cloudSettings = R"({"derive_from_climate":false,"layers":[]})";
++        auto& hair = natural.hair.emplace_back();
++        hair.name = "Chestnut";
++        hair.counts = {2, 3};
++        hair.points = {{0,0,0}, {0,1,0}, {1,0,0}, {1,1,0}, {1,2,0}};
++        hair.widths = {.01f, .002f, .012f, .009f, .001f};
++        auto& v = natural.volumes.emplace_back();
++        v.name = "Cloud";
++        v.placement[3] = 12;
++        v.densityScale = .75f;
++        std::ifstream file(argv[2], std::ios::binary);
++        assert(file.good());
++        v.bytes.assign(std::istreambuf_iterator<char>(file), {});
++        for (auto ext : {".usd", ".usda", ".usdc", ".usdz"}) {
++            auto out = (dir / (std::string("natural") + ext)).string();
++            writeStage(out, natural, false);
++            auto result = read(out);
++            assert(result.strands == 2 && result.hairPoints == 5);
++            assert(result.hair.at(0).counts == hair.counts && result.hair[0].points == hair.points);
++            assert(result.hair[0].widths == hair.widths && result.hair[0].color == hair.color);
++            assert(result.cloudSettings == natural.cloudSettings);
++            assert(result.volumes.at(0).bytes == v.bytes);
++            assert(result.volumes[0].densityScale == .75f && result.volumes[0].placement[3] == 12);
++            std::cout << "Natural " << ext << " verified" << std::endl;
++        }
++    }
++    auto cubic = dir / "cubic.usda";
++    std::ofstream(cubic) << R"usd(#usda 1.0
++(
++    metersPerUnit = 0.01
++    upAxis = "Z"
++)
++def BasisCurves "Hair" {
++    uniform token type = "cubic"
++    uniform token basis = "bezier"
++    uniform token wrap = "nonperiodic"
++    int[] curveVertexCounts = [4]
++    point3f[] points = [(0,0,0),(1,0,2),(1,0,3),(0,0,5)]
++    float[] widths = [0.1,0.01] (
++        interpolation = "varying"
++    )
++}
++)usd";
++    auto groom = read(cubic.string());
++    assert(groom.strands == 1 && groom.hairPoints == 5);
++    assert(std::abs(groom.hair.at(0).points.back()[1] - .05f) < 1.e-6f);
++    assert(std::abs(groom.hair[0].widths.back() - .0001f) < 1.e-7f);
++    ExportScene invalid;
++    invalid.hair = groom.hair;
++    invalid.hair[0].widths.clear();
++    auto target = dir / "broken.usdz";
++    try {
++        writeStage(target.string(), invalid, false);
++        return 8;
++    } catch (const std::runtime_error&) {
++        assert(!fs::exists(target));
++    }
+     ExportScene scene;
+     scene.png.push_back({137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,
+         0,0,0,1,0,0,0,1,8,6,0,0,0,31,21,196,137,0,0,0,13,73,68,65,84,

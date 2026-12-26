@@ -40,9 +40,78 @@ bool fail(std::string* why, const std::string& text) {
     return false;
 }
 
-} // namespace
+// Run QEM independently on each substantial support. A failed collapse
+// keeps that entire island. Never hand a collection of twigs to global QEM.
+template<class Components>
+void simplifyTreeIslands(Output& out, const Components& comps,
+                         const std::vector<uint32_t>& triComp, float keep) {
+    std::vector<std::vector<uint32_t>> islands(comps.size());
+    size_t offset = 0;
+    for (auto id : triComp) {
+        if (comps[id].kept) {
+            islands[id].insert(islands[id].end(), out.indices.begin() + offset,
+                               out.indices.begin() + offset + 3);
+            offset += 3;
+        }
+    }
+    Output merged;
+    std::vector<uint32_t> local(out.positions.size() / 3, UINT32_MAX);
+    for (const auto& ids : islands) {
+        if (ids.empty()) {
+            continue;
+        }
+        Output part;
+        for (auto i : ids) {
+            if (local[i] == UINT32_MAX) {
+                local[i] = uint32_t(part.positions.size() / 3);
+                const auto copy = [i](auto& dst, const auto& src, size_t stride) {
+                    if (!src.empty()) {
+                        const auto it = src.begin() + i * stride;
+                        dst.insert(dst.end(), it, it + stride);
+                    }
+                };
+                copy(part.positions, out.positions, 3);
+                copy(part.normals, out.normals, 3);
+                copy(part.uvs, out.uvs, 2);
+                copy(part.matIds, out.matIds, 1);
+            }
+            part.indices.push_back(local[i]);
+        }
+        if (ids.size() >= kMinSourceTriangles * 3) {
+            Input wood{part.positions.data(), part.normals.data(),
+                       part.uvs.empty() ? nullptr : part.uvs.data(),
+                       part.matIds.empty() ? nullptr : part.matIds.data(),
+                       part.positions.size() / 3, part.indices.data(), part.indices.size()};
+            Output reduced;
+            float error = 0;
+            if (ScatterLodSimplifier::simplify(wood, std::max(keep, 0.4f), reduced,
+                                               nullptr, &error) && reduced.triangles >= 4) {
+                part = std::move(reduced);
+            }
+        }
+        const auto base = uint32_t(merged.positions.size() / 3);
+        for (auto i : part.indices) {
+            merged.indices.push_back(base + i);
+        }
+        const auto append = [](auto& dst, const auto& src) {
+            dst.insert(dst.end(), src.begin(), src.end());
+        };
+        append(merged.positions, part.positions);
+        append(merged.normals, part.normals);
+        append(merged.uvs, part.uvs);
+        append(merged.matIds, part.matIds);
+    }
+    out.positions.swap(merged.positions);
+    out.normals.swap(merged.normals);
+    out.uvs.swap(merged.uvs);
+    out.matIds.swap(merged.matIds);
+    out.indices.swap(merged.indices);
+    out.triangles = out.indices.size() / 3;
+}
 
-bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::string* why) {
+// allowGlobalQem = false: the mesh is a tree, never collapse it as one piece.
+bool buildLevel(const Input& in, float keep, std::uint32_t seed, Output& out, std::string* why,
+                bool allowGlobalQem) {
     out = Output{};
     if (!in.positions || in.vertexCount == 0) return fail(why, "no_positions");
     const std::size_t cornerCount = in.indices ? in.indexCount : in.vertexCount;
@@ -98,6 +167,7 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
     std::vector<std::uint32_t> compOfRoot(weldCount, UINT32_MAX);
     std::vector<std::uint32_t> triComp(triCount);
     struct Comp {
+        size_t faces = 0;
         double area = 0.0;
         double cx = 0.0, cy = 0.0, cz = 0.0;
         float scale = 1.0f;
@@ -127,6 +197,7 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
         Comp& c = comps[ci];
         c.bottom = (std::min)({c.bottom, p0[1], p1[1], p2[1]});
         c.top = (std::max)({c.top, p0[1], p1[1], p2[1]});
+        ++c.faces;
         c.area += area;
         c.cx += area * (p0[0] + p1[0] + p2[0]) / 3.0;
         c.cy += area * (p0[1] + p1[1] + p2[1]) / 3.0;
@@ -136,6 +207,9 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
     out.components = comps.size();
     if (!in.foliage && comps.size() != 1)
         return fail(why, "rigid_islands");
+    if (in.tree && comps.size() < kMinComponents) {
+        return fail(why, "tree_no_cards");
+    }
     if (comps.size() < kMinComponents) {
         if (ScatterLodSimplifier::simplify(in, keep, out, why)) {
             out.components = comps.size();
@@ -158,7 +232,10 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
         const float height = hi[1]-lo[1];
         const bool structural = triCount >= 8000 && height > cell &&
             (comps[i].bottom <= lo[1]+cell || comps[i].top-comps[i].bottom >= height*0.25f);
-        comps[i].anchor = structural || comps[i].area >= kAnchorAreaShare * totalArea;
+        // Only simple cards can be dropped. Closed tubes and complex islands
+        // are retained even if the bark shares a material with the leaves.
+        comps[i].anchor = (in.tree && comps[i].faces > 4) ||
+            structural || comps[i].area >= kAnchorAreaShare * totalArea;
         if (comps[i].anchor) {
             comps[i].kept = true;
         } else {
@@ -166,8 +243,11 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
             order.push_back(i);
         }
     }
-    if (order.size() < kMinComponents || thinnableArea < 0.3 * totalArea) {
-        if (ScatterLodSimplifier::simplify(in, keep, out, why)) {
+    if (in.tree && (order.empty() || thinnableArea <= 0)) {
+        return fail(why, "tree_no_cards");
+    }
+    if (!in.tree && (order.size() < kMinComponents || thinnableArea < 0.3 * totalArea)) {
+        if (allowGlobalQem && ScatterLodSimplifier::simplify(in, keep, out, why)) {
             out.components = comps.size();
             out.usedSimplifier = true;
             return true;
@@ -179,7 +259,8 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
         return ha != hb ? ha < hb : a < b;
     });
     double keptArea = 0.0;
-    const double targetArea = static_cast<double>(keep) * thinnableArea;
+    const double targetArea = (in.tree ? std::max(0.32, double(keep)) : double(keep)) *
+                              thinnableArea;
     for (std::uint32_t i : order) {
         if (keptArea >= targetArea && keptArea > 0.0) break;
         comps[i].kept = true;
@@ -188,11 +269,14 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
     out.keptAreaShare = static_cast<float>(keptArea / thinnableArea);
     out.widen = (std::min)(kMaxWiden,
                            std::pow(1.0f / (std::max)(out.keptAreaShare, 1e-3f), kWidenExponent));
+    if (in.tree) {
+        out.widen = std::sqrt(1.f / out.keptAreaShare);
+    }
     if (out.widen < 1.0f) out.widen = 1.0f;
 
     std::size_t keptTris = 0;
     for (std::size_t t = 0; t < triCount; ++t) keptTris += comps[triComp[t]].kept ? 1u : 0u;
-    if (keptTris > static_cast<std::size_t>(kMaxTriangleRatio * static_cast<float>(triCount)))
+    if (!in.tree && keptTris > static_cast<std::size_t>(kMaxTriangleRatio * float(triCount)))
         return fail(why, "no_saving");
     for (const Comp& c : comps) out.keptComponents += c.kept ? 1u : 0u;
 
@@ -292,7 +376,32 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
         }
     }
     out.triangles = keptTris;
+    if (in.tree) {
+        simplifyTreeIslands(out, comps, triComp, keep);
+        if (out.triangles > kMaxTriangleRatio * triCount) {
+            return fail(why, "no_saving");
+        }
+    }
     return true;
+}
+
+} // namespace
+
+bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::string* why) {
+    std::string reason;
+    if (buildLevel(in, keep, seed, out, &reason, true)) return true;
+    // Some trees are made of branch cards with more than four faces, so the tree rule
+    // keeps every piece and saves nothing. Thin whole pieces by area there: without a
+    // level, each such tree is drawn in full until its card distance.
+    if (in.tree && (reason == "no_saving" || reason == "tree_no_cards")) {
+        Input pieces = in;
+        pieces.tree = false;
+        const std::size_t components = out.components;
+        if (components >= kMinComponents &&
+            buildLevel(pieces, keep, seed, out, nullptr, false)) return true;
+        out.components = components;
+    }
+    return fail(why, reason);
 }
 
 } // namespace ScatterLodBuilder

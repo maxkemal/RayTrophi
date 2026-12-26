@@ -1,5 +1,7 @@
 #include "Backend/VulkanMaterialTextureBinding.h"
+#include "Backend/TerrainRasterVulkan.h"
 #include "Viewport/RayFusionViewportPasses.h"
+#include "../Fauna/Render/FaunaShadow.h"
 #include "Backend/VulkanBackend.h"
 #include "Backend/VulkanViewportBackend.h"
 #include "Viewport/ViewportPipelineCache.h"
@@ -19,6 +21,7 @@
 #include "LightInfluence.h"
 #include "RasterShadowDepthCache.h"
 #include "ShadowCascadePolicy.h"
+#include "ForestShadow.h"
 #include "SunCasterRange.h"
 #include "Core/RuntimeFrameStep.h"
 #include "PerfProfile.h"
@@ -27,6 +30,8 @@
 #include "globals.h"
 #include "Water/WaterVulkanRenderer.h"
 #include "Water/WaterWorld.h"
+#include "Atmosphere/VolumetricLightSettings.h"
+#include "Viewport/LowPowerGpuPolicy.h"
 
 #include <algorithm>
 #include <array>
@@ -363,6 +368,7 @@ public:
     uint32_t shadowedLights = 0;
     bool ready = false;
     std::string shaderDir;
+    Fauna::Render::FaunaShadow fauna;
     std::unique_ptr<MaterialPreviewVolumeShadow> volumeShadow;
     bool volumeShadowFailed = false;
     VkDeviceSize recordsCapacity = 0;
@@ -459,6 +465,7 @@ public:
         uint64_t lastUsedFrame = 0;
     };
     std::unordered_map<uint64_t, ScatterFaceSubset> scatterFaces;
+    ForestShadow::RangeCache<ShadowCascadePolicy::Ranges> cascadeRanges;
     RasterShadowFrameStats lastFrameStats;
     uint64_t cachedMaterialsHash = 0;
     bool cachedMaterialsHashValid = false;
@@ -807,6 +814,7 @@ void VulkanBackendAdapter::destroyMaterialPreviewShadowResources() {
     }
     VkDevice device = m_device->getDevice();
     auto& s = *m_materialPreviewShadows;
+    s.fauna.release(device);
     if (s.opaquePipeline) vkDestroyPipeline(device, s.opaquePipeline, nullptr);
     if (s.alphaPipeline) vkDestroyPipeline(device, s.alphaPipeline, nullptr);
     if (s.skyPipeline) vkDestroyPipeline(device, s.skyPipeline, nullptr);
@@ -946,12 +954,21 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame(bool currentFrustum
     for (const Water::WaterBody& body : Water::WaterWorld::global().bodies()) {
         waterReadsSunCascades |= body.enabled && body.kind != Water::WaterBodyKind::Volume;
     }
+    // The light volume samples the sun between the camera and the surface, where
+    // the screen mask knows nothing. Without the cascades its dust and fog are lit
+    // straight through the trees and the shafts disappear.
+    const auto& lightVolume = atmosphere::volumetricLight();
+    const bool lightVolumeReadsSunCascades =
+        lightVolume.enabled &&
+        m_cachedWorld.mode == WORLD_MODE_NISHITA &&
+        !LowPowerGpuPolicy::instance().isCompatActive();
     RtShadowCoverage rayCoverage{};
     bool rayOwnsLight = false;
     {
         std::string reason;
         rayOwnsLight = m_rtShadowCoveredLastFrame && m_device &&
                        m_device->m_volumeCount == 0u && !waterReadsSunCascades &&
+                       !lightVolumeReadsSunCascades &&
                        rtShadowCoveredLight(rayCoverage, reason);
     }
 
@@ -1007,6 +1024,7 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame(bool currentFrustum
     bool currentHasInfluence = false;
     AABB currentInfluence;
     bool currentSkipIfCurrent = false;
+    unsigned currentPeriod = 1;
     auto addView = [&](ShadowRecordGPU& record, uint32_t face, const Matrix4x4& matrix,
                        uint32_t lightStatsIndex, bool skipRedraw) {
         const uint32_t tile = nextTile++;
@@ -1023,6 +1041,7 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame(bool currentFrustum
         view.hasInfluence = currentHasInfluence;
         view.influence = currentInfluence;
         view.skipIfCurrent = currentSkipIfCurrent;
+        if (view.perspective) view.period = currentPeriod;
         if (view.perspective) {
             uint64_t faceKey = shadowHashMix(0x51ed270b27a1f3c5ull, &matrix, sizeof(matrix));
             faceKey = shadowHashMix(faceKey, uint64_t(view.hasInfluence));
@@ -1038,13 +1057,7 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame(bool currentFrustum
 
     auto addDirectionalViews = [&](ShadowRecordGPU& record, Vec3 toLight,
                                    uint32_t cascadeCount, uint32_t lightStatsIndex) {
-        toLight = safeDirection(toLight, Vec3(0.0f, 1.0f, 0.0f));
-        Vec3 up(0.0f, 1.0f, 0.0f);
-        const Vec3 forward = toLight * -1.0f;
-        if (std::abs(Vec3::dot(forward, up)) > 0.98f)
-            up = Vec3(0.0f, 0.0f, 1.0f);
-        const Vec3 side = Vec3::cross(forward, up).normalize();
-        const Vec3 cameraUp = Vec3::cross(side, forward).normalize();
+        const Vec3 sunDirection = safeDirection(toLight, Vec3(0.0f, 1.0f, 0.0f));
         const Vec3 camForward = safeDirection(
             m_camera.lookAt - m_camera.origin, Vec3(0.0f, 0.0f, -1.0f));
         static constexpr float radiusFactors[3] = {0.20f, 0.48f, 1.35f};
@@ -1103,6 +1116,16 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame(bool currentFrustum
             const uint32_t anchorKey = gpuLightIndex * 4u + profile;
             auto& anchor = state->cascadeAnchors[anchorKey];
             const float recenter = cascade > 0u ? g_shadowCascadeTuning.recenter_fraction : 0.0f;
+            toLight = ForestShadow::stableLight(sunDirection, anchor.toLight,
+                state->frameTileSize, recenter > 0.0f && anchor.radius == radius &&
+                anchor.tileSize == state->frameTileSize);
+            Vec3 up(0.0f, 1.0f, 0.0f);
+            const Vec3 forward = toLight * -1.0f;
+            if (std::abs(Vec3::dot(forward, up)) > 0.98f) {
+                up = Vec3(0.0f, 0.0f, 1.0f);
+            }
+            const Vec3 side = Vec3::cross(forward, up).normalize();
+            const Vec3 cameraUp = Vec3::cross(side, forward).normalize();
             const bool anchorComparable = anchor.radius == radius &&
                 anchor.tileSize == state->frameTileSize &&
                 anchor.toLight.x == toLight.x && anchor.toLight.y == toLight.y &&
@@ -1334,6 +1357,9 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame(bool currentFrustum
         currentHasInfluence = influence.bounded;
         currentInfluence = influence.bounded ? LightInfluence::worldBox(influence) : AABB{};
         currentSkipIfCurrent = !candidate.relevant && shadowCacheEnabled();
+        currentPeriod = ShadowCascadePolicy::localInterval(
+            (light->position - m_camera.origin).length(),
+            g_shadowCascadeTuning.far_update_interval);
         // Far plane: the scene corner as before, but never past the influence.
         // Rounded outward like localLightFarZ so the projection stays stable.
         auto boundedFarZ = [&](const Vec3& position) {
@@ -1694,6 +1720,11 @@ void VulkanBackendAdapter::recordMaterialPreviewSkyPass(
     // Cloud layer (binding 25) written this frame by recordCloudRasterPass.
     push.materialMeta[0] = (m_cloudRasterWritten &&
         m_cloudBoundPreviewSet == m_interactiveViewport.materialPreviewDescSet) ? 1u : 0u;
+    // This pass uses neither viewProj nor lightDir1: they carry the night block
+    // (material_preview_sky.frag nightBlock()), so the push size is unchanged.
+    const NightSkyGPU night = makeNightSkyGPU(m_cachedWorld, m_night, m_nightInputs);
+    std::memcpy(push.viewProj, night.moon, sizeof(push.viewProj));
+    std::memcpy(push.lightDir1, night.pole, sizeof(push.lightDir1));
     vkCmdPushConstants(cmd, m_interactiveViewport.materialPreviewPipelineLayout,
                        VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                        0, sizeof(push), &push);
@@ -2108,7 +2139,9 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
     if (state->motion.size() > 2 * m_rasterMeshes.size()) {
         state->motion.clear();
     }
+    const auto terrainOptions = TerrainRaster::settings();
     RTPERF_SCOPE("shadow.atlas.record");
+    const auto recordStart = std::chrono::steady_clock::now();
     for (const auto& [meshKey, mesh] : m_rasterMeshes) {
         if (!mesh.vertexBuffer.buffer || mesh.vertexCount == 0u) continue;
         if (!mesh.matIdsHashValid) {
@@ -2143,6 +2176,9 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
         meshHash = shadowHashMix(meshHash, mesh.firstInstance);
         meshHash = shadowHashMix(meshHash, mesh.matIdsHash);
         meshHash = shadowHashMix(meshHash, mesh.shadowGeometryRevision);
+        if (mesh.terrainGrid) {
+            meshHash = shadowHashMix(meshHash, terrainOptions.revision);
+        }
         if (mesh.hasSkinning) {
             const uint64_t generation = mesh.rasterSkinPaletteGeneration
                 ? mesh.rasterSkinPaletteGeneration : m_rasterSkinGeneration;
@@ -2409,6 +2445,14 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
         bool split;
         bool restore;
     };
+    rtperf::recordFast("shadow.atlas.casters", std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - recordStart).count());
+    const auto wildlife = state->fauna.prepare(m_camera.origin, m_device->getDevice(),
+        state->renderPass, m_interactiveViewport.materialPreviewPipelineLayout, state->shaderDir,
+        m_device->getPhysicalDevice(), 0.5f * m_interactiveViewport.height /
+        std::tan(std::clamp(m_camera.fov, 1.f, 179.f) * 0.00872664626f));
+    state->cascadeRanges.frame = shadowFrame;
+    ForestShadow::Plan<ShadowCascadePolicy::Ranges> forest(state->cascadeRanges);
     std::vector<DirtyShadowView> dirtyViews;
     std::vector<VkBufferImageCopy> stores;
     std::vector<VkBufferImageCopy> restores;
@@ -2438,7 +2482,7 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
         uint64_t baseSignature = 1469598103934665603ull;
         baseSignature = shadowHashMix(baseSignature, state->frameTileSize);
         baseSignature = shadowHashMix(baseSignature, state->frameTilesPerRow);
-        baseSignature = shadowHashMix(baseSignature, m_rasterBuiltGeometryGeneration);
+        baseSignature = shadowHashMix(baseSignature, rasterHistoryGeneration());
         baseSignature = shadowHashMix(baseSignature, gpuCull ? 1u : 0u);
         baseSignature = shadowHashMix(baseSignature, globalInstances ? 1u : 0u);
         // Only opaque, direct, global-instance draws enter the depth snapshot.
@@ -2455,11 +2499,11 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
             const uint64_t descSet = reinterpret_cast<uint64_t>(m_interactiveViewport.materialPreviewDescSet);
             if (g_shadowLastBaseValid) {
                 if (g_shadowLastMaterialsHash != state->cachedMaterialsHash) ++g_shadowDirtyStats.materialsHashChanges;
-                if (g_shadowLastGeometryGeneration != m_rasterBuiltGeometryGeneration) ++g_shadowDirtyStats.geometryGenerationChanges;
+                if (g_shadowLastGeometryGeneration != rasterHistoryGeneration()) ++g_shadowDirtyStats.geometryGenerationChanges;
                 if (g_shadowLastDescSet != descSet) ++g_shadowDirtyStats.descSetChanges;
             }
             g_shadowLastMaterialsHash = state->cachedMaterialsHash;
-            g_shadowLastGeometryGeneration = m_rasterBuiltGeometryGeneration;
+            g_shadowLastGeometryGeneration = rasterHistoryGeneration();
             g_shadowLastDescSet = descSet;
             g_shadowLastBaseValid = true;
             ++g_shadowDirtyStats.frames;
@@ -2551,7 +2595,11 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
                 parts.casterContent = shadowHashMix(parts.casterContent, casterHash);
                 ShadowCascadePolicy::changed(view.cascade, *caster.mesh, caster.contentChanged);
                 tileSignature = shadowHashMix(tileSignature, casterHash);
-                if (caster.windSway) {
+                const bool planned = forest.prepare(caster, view, m_rasterInstances, frustum,
+                    globalInstances && m_rasterGlobalInstBuf->isReady()
+                        ? m_rasterGlobalInstBuf->capacity() : 0u, m_rasterMeshes, parts.view);
+                tileSignature = shadowHashMix(tileSignature, planned ? 1u : 0u);
+                if (caster.windSway && !forest.restPose(planned, view)) {
                     // The sway is evaluated on the GPU from the wind clock: a
                     // tile holding swaying foliage is stale once it advances.
                     // Middle/far cascades still keep it for their period
@@ -2568,7 +2616,7 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
                 }
                 // The per-instance subset is drawn from the global buffer: no
                 // camera-culled list, so the face does not follow the camera.
-                if (caster.cameraCulled && !instanced) {
+                if (caster.cameraCulled && !instanced && !planned) {
                     viewCameraDependent = true;
                     tileSignature = shadowHashMix(tileSignature, caster.mesh->cullDrawSlot);
                     tileSignature = shadowHashMix(tileSignature, caster.mesh->cullOutBase);
@@ -2580,6 +2628,10 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
             }
             if (view.perspective && lightStats) {
                 scatterInstancesByLight[lightStats->gpuLightIndex] += viewScatterInstances;
+            }
+            if (wildlife && view.cascade && view.ordinal == 0) {
+                hasDynamic = true;
+                tileSignature = shadowHashMix(tileSignature, wildlife);
             }
             if (hasSpheres && (!hasSphereBounds ||
                                (!frustum.rejects(sphereBox) &&
@@ -2604,7 +2656,7 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
             if (tileSignature == 0ull) tileSignature = 1ull; // 0 means "nothing drawn"
             const bool exact = cacheEnabled && state->tileSignatures[view.tile] == tileSignature;
             if (ShadowCascadePolicy::reuse(history, view.cascade, period, g_shadowDirtyStats.frames,
-                                           exact, parts)) {
+                                           exact, parts, view.tile)) {
                 ++state->lastFrameStats.cachedViews;
                 if (lightStats) ++lightStats->cachedFaces;
                 continue;
@@ -2661,6 +2713,7 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
         // Forget face subsets of views that no longer exist (moving lights,
         // removed meshes). An irrelevant light's faces are not evaluated, so
         // its subsets may be rebuilt once when it matters again.
+        if ((shadowFrame % 64u) == 0u) state->cascadeRanges.trim();
         if ((shadowFrame % 64u) == 0u || state->scatterFaces.size() > 8192u) {
             for (auto it = state->scatterFaces.begin(); it != state->scatterFaces.end();) {
                 it = (it->second.lastUsedFrame + 120u < shadowFrame)
@@ -2674,6 +2727,7 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
         g_shadowAtlasDrawnLastRecord = true;
     }
 
+    RTPERF_SCOPE("shadow.atlas.draw");
     VkImageMemoryBarrier toDepth{};
     toDepth.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
     toDepth.oldLayout = state->atlasLayout;
@@ -2857,16 +2911,24 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
             //   (1.59 -> 4.70 ms, RoadValley 2026-12-14). The owner's direct
             //   runs are exact; its LOD levels are skipped in this cascade
             //   (directOwners) while Ranges binds the policy's shadow LOD.
-            const bool direct = shadowView.cascade && caster.cameraCulled && globalInstances &&
+            const bool planned = forest.select(caster, shadowView, ranges);
+            const bool direct = planned || (shadowView.cascade && caster.cameraCulled && globalInstances &&
                 m_rasterGlobalInstBuf->isReady() &&
-                ranges.select(mesh, m_rasterInstances, frustum, m_rasterGlobalInstBuf->capacity(),
-                              caster.trianglesPerInstance);
+                state->cascadeRanges.get(shadowView.tile, &mesh, 1u,
+                    shadowHashMix(1469598103934665603ull, &shadowView.viewProj,
+                                  sizeof(shadowView.viewProj)) ^ m_rasterGlobalInstBuf->capacity(),
+                    caster.contentHash, ranges, [&](ShadowCascadePolicy::Ranges& built) {
+                        return built.select(mesh, m_rasterInstances, frustum,
+                                            m_rasterGlobalInstBuf->capacity(),
+                                            caster.trianglesPerInstance);
+                    }));
             if (direct) directOwners.insert(caster.mesh);
             if (direct && !ranges.size) {
                 continue;
             }
             const bool cullDriven = caster.cameraCulled && !direct;
             const RasterMeshBuffer& drawMesh =
+                planned ? *ForestShadow::distantMesh(mesh, shadowView.ordinal, m_rasterMeshes) :
                 direct ? resolveShadowDrawMesh(mesh, caster, shadowView) : mesh;
             VkBuffer instanceBuffer = cullDriven
                 ? static_cast<VkBuffer>(m_rasterGpuCull->compactedInstanceBuffer())
@@ -2881,7 +2943,7 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
             // Wind foliage always takes the alpha pipeline: only its vertex
             // shader (material_preview_shadow.vert) applies foliage wind and
             // has the wind tables bound; the opaque one draws the rest pose.
-            const bool alpha = caster.alpha || caster.windSway;
+            const bool alpha = caster.alpha || caster.windSway || planned;
             // materialMeta.z = hierarchical wind LOD level + 1 for a direct
             // draw from the global instance buffer, whose matrices carry no
             // wind payload (raster_cull.comp packs it into the compacted copy
@@ -2899,7 +2961,7 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
                         if (it != m_rasterMeshes.end() && &it->second == &drawMesh) level = lv;
                     }
                 }
-                windLevel = level + 1u;
+                windLevel = forest.restPose(planned, shadowView) ? 5u : level + 1u;
             }
             if (push.materialMeta[2] != windLevel) {
                 push.materialMeta[2] = windLevel;
@@ -2936,6 +2998,16 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
                 const VkDeviceSize zeroOffset = 0;
                 vkCmdBindVertexBuffers(cmd, 0, 1, &drawMesh.vertexBuffer.buffer, &zeroOffset);
                 vkCmdBindVertexBuffers(cmd, 3, 1, &instanceBuffer, &instanceOffset);
+            }
+            if (!direct && !cullDriven &&
+                TerrainRaster::active(mesh, m_rasterInstances, terrainOptions)) {
+                TerrainRaster::shadowDraw(cmd, mesh, m_rasterInstances, shadowView.viewProj,
+                    state->frameTileSize, terrainOptions, m_rasterUseGlobalInstBuffer ?
+                    mesh.firstInstance : 0u, state->lastFrameStats, lightStats,
+                    [&](uint32_t tris) {
+                        ShadowCascadePolicy::draw(shadowView.cascade, casterDynamic, tris);
+                    });
+                continue;
             }
             if (direct) {
                 const uint64_t drawTrisPerInstance =
@@ -2982,6 +3054,15 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
                                static_cast<uint32_t>(offsetof(RayFusionDrawPush, materialMeta) +
                                                      2u * sizeof(uint32_t)),
                                sizeof(uint32_t), &push.materialMeta[2]);
+        }
+        if (wildlife && shadowView.cascade && shadowView.ordinal == 0 &&
+            (!dirtyEntry.split || overlay)) {
+            const auto draws = state->fauna.draw(cmd, m_interactiveViewport.materialPreviewPipelineLayout);
+            state->lastFrameStats.totalDrawCalls += draws;
+            if (lightStats) lightStats->drawCalls += draws;
+            vkCmdPushConstants(cmd, m_interactiveViewport.materialPreviewPipelineLayout,
+                               VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+                               0, sizeof(push), &push);
         }
         if ((!dirtyEntry.split || overlay) && m_rayFusionSpheres &&
             m_rayFusionSpheres->hasSpheres()) {

@@ -186,7 +186,15 @@ namespace NodeSystem {
             if (!enabled) {
                 return getBypassValue(outputIndex, ctx);
             }
-            
+
+            PinValue stored;
+            if (readStoredOutput(outputIndex, ctx, stored)) {
+                ctx.setCachedValue(id, outputIndex, stored);
+                ctx.markNodeCached(id);
+                dirty = false;
+                return stored;
+            }
+
             // Compute — bracketed so the node-editor UI can show which node is
             // currently active and derive a coarse completion fraction (see
             // EvaluationContext::beginNode/endNode) without every node subtype
@@ -197,10 +205,16 @@ namespace NodeSystem {
 
             // Cache result
             ctx.setCachedValue(id, outputIndex, result);
+            outputsComputed(ctx);
             dirty = false;
 
             return result;
         }
+
+        /// A node may serve a kept result instead of computing. Its inputs are then never pulled.
+        virtual bool holdsStoredOutput() const { return false; }
+        virtual bool readStoredOutput(int, EvaluationContext&, PinValue&) { return false; }
+        virtual void outputsComputed(EvaluationContext&) {}
         
         /**
          * @brief Get bypass value when node is disabled

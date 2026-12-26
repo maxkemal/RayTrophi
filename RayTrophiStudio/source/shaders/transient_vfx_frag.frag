@@ -246,8 +246,11 @@ void main() {
     vec3 keyDir = vec3(0,.8,.6);
 #ifdef VFX_CACHE
     if (cacheWeight > 0.0) {
-        vec3 bakedKey = normalize(unpackUnorm4x8(fx.control.w).xyz*2.0-1.0);
-        keyDir = mix(keyDir, bakedKey, smoothstep(0.0,.22,cacheWeight));
+        vec3 rawKey = unpackUnorm4x8(fx.control.w).xyz*2.0-1.0;
+        float rawLen = length(rawKey);
+        if (rawLen > 0.05) {
+            keyDir = mix(keyDir, rawKey / rawLen, smoothstep(0.0,.22,cacheWeight));
+        }
     }
 #endif
     vec4 sum = vec4(0);

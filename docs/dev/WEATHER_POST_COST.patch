@@ -1,0 +1,81 @@
+--- a/RayTrophiStudio/source/shaders/cloud_scene.comp
++++ b/RayTrophiStudio/source/shaders/cloud_scene.comp
+@@ -223,9 +223,10 @@
+             // Surrounding anchors inside this group: own, +x, +y, +xy.
+             float bestError = 1e30;
+             uint best = slot;
+-            for (int c = 0; c < 4; ++c) {
++            for (int c = 0; share && c < 4; ++c) {
+                 uvec2 o = uvec2(uint(c & 1) * uint(k & 1), uint(c >> 1) * uint(k >> 1));
+-                if (c > 0 && o == uvec2(0)) continue;
++                // A horizontal or vertical pair has just two distinct anchors.
++                if ((c & k) != c) continue;
+                 uvec2 at = local + o;
+                 if (at.x > 7u || at.y > 7u) continue;
+                 uint candidate = at.y * 8u + at.x;
+@@ -237,8 +238,11 @@
+             if (share && bestError <= CLOUD_SCENE_REUSE_TOLERANCE) {
+                 float ref = sAnchorDistance[best];
+                 vec4 fog = sAnchorFog[best];
+-                T = pow(max(fog.a, 1e-7), s.distance / ref);
+-                inscatter = fog.rgb * (fog.a < 0.9999 ? (1.0 - T) / (1.0 - fog.a) : 1.0);
++                // Empty transport stays the identity at any distance.
++                if (fog.a != 1.0 || any(notEqual(fog.rgb, vec3(0.0)))) {
++                    T = pow(max(fog.a, 1e-7), s.distance / ref);
++                    inscatter = fog.rgb * (fog.a < 0.9999 ? (1.0 - T) / (1.0 - fog.a) : 1.0);
++                }
+             } else {
+                 marchScenePixel(px, s, inscatter, T);
+             }
+@@ -257,6 +261,10 @@
+             float pixelAngle = 2.0 * tanH / float(pc.height);
+             nearPrecipComposite(worldData.camPos.xyz, s.direction, s.distance, pixelAngle,
+                                 nearIn, nearT);
++            // No hit in either transport: preserve the original HDR pixel,
++            // including the packed sky-history alpha. Never skip a flash.
++            if (!cloudHit && T == 1.0 && !hasLightning && nearT == 1.0 &&
++                all(equal(nearIn, vec3(0.0)))) continue;
+             color = nearIn + nearT * color;
+         }
+         imageStore(sceneHDR, px, vec4(color, s.surface.a));
+--- a/RayTrophiStudio/source/shaders/cloud_rt.glsl
++++ b/RayTrophiStudio/source/shaders/cloud_rt.glsl
+@@ -618,7 +618,11 @@
+     // saturated navy; the horizon read along the VIEW azimuth copied the sky
+     // gradient behind a tower onto its shadowed side, which then looked
+     // see-through and followed the sun around (2026-10-14).
+-    vec3 ambTop = 0.5 * cloudSkyAmbient(vec3(0.0, 1.0, 0.0)) +
++    // In a curtain-only segment cloudPrecipMarch computes its own sky.
++    // Avoid five sky reads and one ground transmittance lookup. Keep the
++    // original single call site for the large precipitation routine.
++    bool lightClouds = n > 0 || (cloudParams.cirrus.x >= 0.5 && cloudParams.cirrus.w > 0.0);
++    vec3 ambTop = !lightClouds ? vec3(0.0) : 0.5 * cloudSkyAmbient(vec3(0.0, 1.0, 0.0)) +
+                   0.125 * (cloudSkyAmbient(normalize(vec3(1.0, 0.15, 0.0))) +
+                            cloudSkyAmbient(normalize(vec3(-1.0, 0.15, 0.0))) +
+                            cloudSkyAmbient(normalize(vec3(0.0, 0.15, 1.0))) +
+@@ -629,7 +633,8 @@
+     // sample by the cloud column above (see groundSun below).
+     const float kGroundAlbedo = 0.25;
+     vec3 ambBottom = kGroundAlbedo * ambTop;
+-    vec3 groundSun = kGroundAlbedo / CLOUD_PI * worldData.w.sunIntensity *
++    vec3 groundSun = n == 0 ? vec3(0.0) :
++                     kGroundAlbedo / CLOUD_PI * worldData.w.sunIntensity *
+                      cloudTransmittanceLUT(cloudAltitude(o), sunDir.y) * max(sunDir.y, 0.0);
+ #ifdef CLOUD_STABLE_SKY
+     // Keep the view and light quadrature coherent across interleave phases.
+--- a/RayTrophiStudio/source/shaders/cloud_common.glsl
++++ b/RayTrophiStudio/source/shaders/cloud_common.glsl
+@@ -1192,7 +1192,12 @@
+     src.xz += wob * min(below, column) * 0.35;
+     fallLine = src;
+     vec2 s = src.xz - cloudParams.wind.xy;
+-    float tassel = textureLod(cloudBaseNoise, vec3(s.x / 260.0, 0.13, s.y / 260.0), 0.0).a;
++    // Outside virga the sole use is the base ramp, fully saturated
++    // from 450 m below the base for every possible UNORM tassel value.
++    float tassel = 0.0;
++    if (gf < 0.999 || below < 450.0) {
++        tassel = textureLod(cloudBaseNoise, vec3(s.x / 260.0, 0.13, s.y / 260.0), 0.0).a;
++    }
+     float fade = 1.0;
+     if (gf < 0.999) {
+         float reach = gf * mix(0.55, 1.3, tassel);

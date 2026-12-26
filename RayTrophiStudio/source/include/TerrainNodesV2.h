@@ -26,6 +26,7 @@
 #include "NodeSystem/EvaluationContext.h"
 #include "TerrainManager.h"
 #include "TerrainFieldMath.h"
+#include "TerrainFrozenNodes.h"
 #include "json.hpp"
 #include "ui_modern.h"
 #include <unordered_map>
@@ -263,6 +264,16 @@ namespace TerrainNodesV2 {
         // Explicit side-effect/output publication gate. Computational nodes
         // remain pull-driven; terrain/scene sink nodes are skipped when false.
         bool publicationEnabled = true;
+
+        // Kept result of an erosion node, null while it runs live. See TerrainFrozenNodes.h.
+        std::shared_ptr<Frozen::State> frozen;
+        bool holdsStoredOutput() const override;
+        bool readStoredOutput(int outputIndex, NodeSystem::EvaluationContext& ctx,
+                              NodeSystem::PinValue& value) override;
+        void outputsComputed(NodeSystem::EvaluationContext& ctx) override;
+        /// Repeats what compute() publishes on the terrain besides its outputs.
+        virtual void storedOutputServed(const std::vector<NodeSystem::Image2DData>&,
+                                        NodeSystem::EvaluationContext&) {}
 
         void onRegisteredToGraph() override {
             configureTerrainNodePorts(*this);
@@ -1230,6 +1241,8 @@ namespace TerrainNodesV2 {
         void applyMultiPassPreset(HydraulicMultiPassPreset preset);
         static const char* getMultiPassPresetName(HydraulicMultiPassPreset preset);
         std::string getTypeId() const override { return "TerrainV2.HydraulicErosion"; }
+        void storedOutputServed(const std::vector<NodeSystem::Image2DData>& images,
+                                NodeSystem::EvaluationContext& ctx) override;
 
         void serializeToJson(nlohmann::json& j) const override {
             TerrainNodeBase::serializeToJson(j);
@@ -1557,6 +1570,8 @@ namespace TerrainNodesV2 {
         NodeSystem::PinValue compute(int outputIndex, NodeSystem::EvaluationContext& ctx) override;
         void drawContent() override;
         std::string getTypeId() const override { return "TerrainV2.FluvialErosion"; }
+        void storedOutputServed(const std::vector<NodeSystem::Image2DData>& images,
+                                NodeSystem::EvaluationContext& ctx) override;
 
         void serializeToJson(nlohmann::json& j) const override {
             TerrainNodeBase::serializeToJson(j);
@@ -5044,6 +5059,8 @@ namespace TerrainNodesV2 {
         float edgeSharpness = 2.0f;
         float boundaryFracture = 0.65f;
         float permeabilityBoost = 0.35f;
+        float wavinessMeters = 0.0f;  // bends the ruler-straight layer planes
+        float patchiness = 0.0f;      // 0 everywhere, 1 only in scattered outcrops
 
         StrataNode() {
             name = "Strata";
@@ -5079,6 +5096,7 @@ namespace TerrainNodesV2 {
             j["edgeSharpness"] = edgeSharpness;
             j["boundaryFracture"] = boundaryFracture;
             j["permeabilityBoost"] = permeabilityBoost;
+            j["wavinessMeters"] = wavinessMeters; j["patchiness"] = patchiness;
         }
         void deserializeFromJson(const nlohmann::json& j) override {
             TerrainNodeBase::deserializeFromJson(j);
@@ -5089,6 +5107,8 @@ namespace TerrainNodesV2 {
             edgeSharpness = clampValue(j.value("edgeSharpness", edgeSharpness), 0.25f, 8.0f);
             boundaryFracture = clampValue(j.value("boundaryFracture", boundaryFracture), 0.0f, 1.0f);
             permeabilityBoost = clampValue(j.value("permeabilityBoost", permeabilityBoost), 0.0f, 1.0f);
+            wavinessMeters = clampValue(j.value("wavinessMeters", wavinessMeters), 0.0f, 500.0f);
+            patchiness = clampValue(j.value("patchiness", patchiness), 0.0f, 1.0f);
         }
     };
 
@@ -5675,6 +5695,9 @@ namespace TerrainNodesV2 {
         // while still evaluating or when nothing is pending.
         bool pollEvaluateAsync();
 
+        // Gives cached node results back while the machine is short of memory. Main thread.
+        void releaseCacheUnderPressure();
+
         // Classifies the currently dirty downstream contract. A mask edit that
         // reaches only Splat Output can reuse the committed height cache and
         // update material textures without touching terrain geometry/BVH.
@@ -5683,6 +5706,11 @@ namespace TerrainNodesV2 {
         bool evaluateDirtyFoliageOutputs(TerrainObject* terrain);
         std::vector<int> getLastScatteredFoliageGroupIds() const;
         bool hasEvaluationCache() const { return cachedEvalContext_ != nullptr; }
+        // First error of the last material-only / foliage-only pass; empty when it was clean.
+        std::string lastCachedEvaluationError() const {
+            return cachedEvalContext_ && cachedEvalContext_->hasErrors()
+                ? cachedEvalContext_->getErrors().front().message : std::string{};
+        }
 
         // True if the most recent finalizeTerrainMesh() call had to take the full
         // rebuild branch (terrain resolution/topology changed — new Triangle

@@ -1,0 +1,52 @@
+#version 460
+#include "fauna_rt_frame.glsl"
+#include "post_chain.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 1, rgba8) uniform writeonly image2D displayImage;
+layout(binding = 4, rgba32f) uniform readonly image2D positionAov;
+
+// The vector to the nearest point on the cylinder axis gives both the
+// silhouette and the xy components of the normal on the visible half.
+void capsule(inout vec2 normalXY, vec2 p, vec2 a, vec2 b, float r) {
+    vec2 axis = b - a;
+    float t = clamp(dot(p-a, axis) / max(dot(axis, axis), 1e-6), 0.0, 1.0);
+    vec2 candidate = (p-a-axis*t) / r;
+    if (dot(candidate, candidate) < dot(normalXY, normalXY)) normalXY = candidate;
+}
+
+void main() {
+    // Older executables push an inline stamp here, never dereference its xy.
+    if (pc.abi != 0xF9A90101u) return;
+    Wildlife frame = Wildlife(pc.frameAddress);
+    Stamp s = frame.stamps[pc.first + gl_WorkGroupID.z];
+    ivec2 px = s.corner + ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(displayImage);
+    if (any(lessThan(px, ivec2(0))) || any(greaterThanEqual(px, size))) return;
+    vec2 p = (vec2(px)+0.5-s.centre.xy)/s.centre.z;
+    if (any(greaterThan(abs(p), vec2(1.0)))) return;
+    p.x *= s.facing;
+    float phase = sin(s.eyePhase.w);
+    vec2 n;
+    float mirror = s.facing;
+    if (p.x < 0) mirror = -mirror;
+    p.x = abs(p.x);
+    n = p / vec2(0.16, 0.34);
+    capsule(n, p, vec2(0.06,0), vec2(0.83,-0.44*phase), 0.21);
+    if (s.centre.z < 3 && dot(p,p)*3.24 < dot(n,n)) n = p*1.8;
+    float d2 = dot(n,n);
+    if (d2 > 1) return;
+    vec2 uv = (vec2(px)+0.5)/vec2(size);
+    vec4 hit = imageLoad(positionAov, ivec2(uv*vec2(imageSize(positionAov))));
+    if (hit.a > 0.5 && distance(hit.xyz, s.eyePhase.xyz) < s.centre.w) return;
+
+    vec3 normal = vec3(n.x*mirror, -n.y, sqrt(max(0.0, 1.0-d2)));
+    float diffuse = max(0.0, dot(normal, frame.sunView.xyz)) * s.worldVisibility.w;
+    vec3 hdr = s.color.rgb * (frame.ambient.rgb + frame.sunlight.rgb * (diffuse / 3.14159265))
+             + s.emission.rgb;
+    RtPostParams post = RtPostParams(pc.postCameraExposure, pc.postExposure, pc.postGamma,
+        pc.postSaturation, pc.postColorTemperature, pc.postVignetteStrength,
+        pc.postToneMapping, pc.postVignetteEnabled);
+    vec3 srgb = rtApplyPost(hdr, post, uv);
+    imageStore(displayImage, px, vec4(rtDither8(srgb, uvec2(px)), 1));
+}

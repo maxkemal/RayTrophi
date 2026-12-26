@@ -1,6 +1,8 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -21,6 +23,17 @@ void syncVulkanWorld(Backend::VulkanBackendAdapter* backend, World& world,
                      WorldData& data, bool allow_lut_regeneration = true);
 void buildRasterScene(Backend::IViewportBackend& backend, const SceneData& scene,
                       const Renderer& renderer);
+
+// Objects born or removed since the last call (LiveWorld::SceneSpawns), shown in the
+// viewport without building the raster scene again. True: the raster copy is
+// current. False: the caller must build it in full. `gone` receives the names of
+// the objects that left; without a backend they are only taken off the list. Studio's frame loop and the Player, once per frame.
+bool applySpawnChanges(Backend::IViewportBackend* backend,
+                       std::vector<std::string>* gone = nullptr);
+// The same for the ray traced copy, when that is what is on screen. `built` is the scene
+// generation this copy was built from, and follows it; null: the caller knows it is current.
+bool applyRtSpawnChanges(Backend::VulkanBackendAdapter* backend, const SceneData& scene,
+                         std::atomic<uint64_t>* built, std::vector<std::string>* gone = nullptr);
 
 // Raster viewport half of the simulation write-back, shared by Studio's frame
 // tail and the Player loop. Refits the named deformed bodies (rigid / soft /

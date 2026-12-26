@@ -40,19 +40,6 @@ std::string reqString(const json& params, const char* key) {
     return params[key].get<std::string>();
 }
 
-json visStatsJson(const rtapi::VisBufferStatsInfo& s) {
-    return json{{"ready", s.ready},
-                {"active", s.active},
-                {"mode", s.mode},
-                {"width", s.width},
-                {"height", s.height},
-                {"pixels_shaded", s.pixels_shaded},
-                {"lod0_pixels", s.lod0_pixels},
-                {"lod1_pixels", s.lod1_pixels},
-                {"lod2_plus_pixels", s.lod2_plus_pixels},
-                {"coverage_pct", s.coverage_pct}};
-}
-
 } // namespace
 
 bool dispatchStreamingIpc(const std::string& method,
@@ -340,25 +327,6 @@ bool dispatchStreamingIpc(const std::string& method,
                         {"impact_pool_capacity", s.impact_pool_capacity},
                         {"impact_pool_budget_mb", s.impact_pool_budget_mb},
                         {"impact_pool_lru_recycle", s.impact_pool_lru_recycle}};
-        });
-        return true;
-    }
-    if (method == "viewport.vis_buffer_stats") {
-        output = enqueueQuery([](UIContext&) {
-            rtapi::VisBufferStatsInfo s;
-            rtapi::Result r = rtapi::getVisBufferStats(s);
-            if (!r.ok) return json{{"__error", r.error}};
-            return visStatsJson(s);
-        });
-        return true;
-    }
-    if (method == "viewport.set_vis_buffer") {
-        std::string mode = params.value("mode", std::string("shaded"));
-        output = enqueueQuery([mode](UIContext&) {
-            rtapi::VisBufferStatsInfo s;
-            rtapi::Result r = rtapi::setVisBufferMode(mode, s);
-            if (!r.ok) return json{{"__error", r.error}};
-            return visStatsJson(s);
         });
         return true;
     }

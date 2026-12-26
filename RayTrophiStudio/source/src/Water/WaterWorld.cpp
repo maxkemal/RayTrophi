@@ -237,6 +237,7 @@ json materialToJson(const WaterMaterialDesc& m) {
         {"ior", m.ior},
         {"roughness", m.roughness},
         {"clarity", m.clarity},
+        {"turbidity", m.turbidity},
         {"caustic_intensity", m.causticIntensity},
         {"caustic_scale", m.causticScale},
         {"caustic_speed", m.causticSpeed}
@@ -267,6 +268,9 @@ WaterError applyMaterialPatch(const json& j, WaterMaterialDesc& m) {
     }
     if (!readFloat(j, "roughness", m.roughness)) {
         return WaterError::fail("invalid_parameter", "material.roughness", "expected number");
+    }
+    if (!readFloat(j, "turbidity", m.turbidity)) {
+        return WaterError::fail("invalid_parameter", "material.turbidity", "expected number");
     }
     if (!readFloat(j, "clarity", m.clarity)) {
         return WaterError::fail("invalid_parameter", "material.clarity", "expected number");
@@ -758,6 +762,11 @@ WaterError WaterWorld::validateBody(const WaterBody& body) {
     }
     if (!(body.riverSoundGain >= 0.0f && body.riverSoundGain <= 4.0f)) {
         return WaterError::fail("invalid_parameter", "river_sound_gain", "river_sound_gain must be in [0, 4]");
+    }
+    if (!std::isfinite(body.material.turbidity) ||
+        body.material.turbidity < 0.0f || body.material.turbidity > 1.0f) {
+        return WaterError::fail("invalid_parameter", "material.turbidity",
+                                "turbidity must be in [0, 1]");
     }
     if (body.material.ior < 1.0f || body.material.ior > 2.5f) {
         return WaterError::fail("invalid_parameter", "material.ior", "ior must be in [1.0, 2.5]");

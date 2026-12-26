@@ -1,3 +1,4 @@
+#include "RayFusion/ProbeSettings.h"
 #include "Api/RtApiViewport.h"
 #include "Api/RtApiRender.h"
 #include "Api/RtApiScreenGi.h"
@@ -213,6 +214,21 @@ bool setRayFusionProbeBounce(bool enabled) {
     });
     return applied;
 }
+
+bool setRayFusionProbeShadowFill(float fill) {
+    if (!(fill >= 0.0f && fill <= 1.0f)) return false;
+    RayFusion::probeShadowFill().store(fill);
+    // Re-sending the current bounce request changes nothing but marks the raster
+    // viewport dirty, which is what makes an idle Studio pick the value up.
+    forEachViewportBackend([&](Backend::IBackend& backend) {
+        Backend::RayFusionProbeStatus probe{};
+        if (backend.getRayFusionProbeStatus(probe) && probe.supported)
+            backend.setRayFusionProbeBounce(probe.bounce.requested);
+    });
+    return true;
+}
+
+float rayFusionProbeShadowFill() { return RayFusion::probeShadowFill().load(); }
 
 bool setRayFusionProbeOverlay(bool enabled) {
     bool applied = false;

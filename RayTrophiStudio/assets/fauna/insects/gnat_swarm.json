@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "insect.gnat_swarm",
+  "name": "Gnat Swarm",
+  "enabled": true,
+  "density": 1.2,
+  "group_size": [6, 16],
+  "flight": {
+    "speed_mps": [0.5, 1.0],
+    "height_m": [1.0, 2.0],
+    "wing_hz": [55.0, 80.0],
+    "wing_stroke_rad": 0.55,
+    "wing_rest_rad": 0.0,
+    "perch_wing_hz": [0.0, 0.0],
+    "perch_wing_stroke_rad": 0.0,
+    "perch_wing_rest_rad": 0.0,
+    "jitter_amp_m": 0.12,
+    "jitter_hz": 6.0,
+    "hover_probability": 0.25,
+    "perch_seconds": [0.0, 0.0]
+  },
+  "activity": {
+    "hour": [[0.25, 0.35, 0.78, 0.88]],
+    "season": [[0.25, 0.35, 0.78, 0.88]],
+    "temperature_k": [283.15, 290.15, 308.15, 315.15],
+    "rain_max_mm_per_h": 0.25,
+    "wind_max_mps": 3.0
+  },
+  "attraction": {
+    "kinds": ["light", "carrion"],
+    "weights": [0.8, 1.0],
+    "absent_factor": 0.6,
+    "max_distance_m": 16.0,
+    "revisit_penalty": 0.0
+  },
+  "water": {
+    "required": false,
+    "max_distance_m": 0.0
+  },
+  "escape": {
+    "distance_m": 0.5,
+    "speed_multiplier": 2.4,
+    "cooldown_seconds": [2.0, 4.0],
+    "hide_recovery_seconds": [10.0, 20.0]
+  },
+  "behaviors": {
+    "wander": false,
+    "perch": false,
+    "swarm": true,
+    "seek_light": true,
+    "flee": true,
+    "hide": true
+  },
+  "look": {
+    "body_color": [0.09, 0.08, 0.07],
+    "wing_color": [0.55, 0.55, 0.58],
+    "wing_edge_color": [0.15, 0.15, 0.15],
+    "glow_color": [0.0, 0.0, 0.0],
+    "glow_pulse_hz": 0.0,
+    "body_length_m": 0.008,
+    "body_width_m": 0.002,
+    "wing_length_m": 0.009,
+    "wing_width_m": 0.004,
+    "wing_pairs": 1,
+    "scale_range": [0.85, 1.2]
+  }
+}

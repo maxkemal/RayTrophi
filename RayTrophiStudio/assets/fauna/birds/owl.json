@@ -1,0 +1,22 @@
+{
+  "id": "bird.owl",
+  "name": "Tawny Owl",
+  "enabled": true,
+  "solitary": true,
+  "gliders": true,
+  "nocturnal": true,
+  "cruise_mps": 9.5,
+  "flap_hz": 3.5,
+  "flight_alt_m": 14.0,
+  "flee_dist_m": 16.0,
+  "look": {
+    "body_color": [0.32, 0.22, 0.14],
+    "wing_color": [0.26, 0.18, 0.11],
+    "belly_color": [0.62, 0.54, 0.44],
+    "body_length_m": 0.38,
+    "wingspan_m": 0.96,
+    "wing_width_m": 0.22,
+    "tail_length_m": 0.16,
+    "beak_length_m": 0.03
+  }
+}

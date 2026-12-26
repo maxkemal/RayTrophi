@@ -80,6 +80,7 @@ struct WoodGrid {
 struct WoodMesh {
     std::vector<float> position, normal, color, uv, joint, youngSkin;
     std::vector<uint32_t> indices;
+    std::vector<uint32_t> firstGrid;
     std::vector<WoodGrid> grids;
     std::vector<uint32_t> limbFirstVertex, limbVertices, limbDraws; // per GrowthLimb
     std::vector<StreamUse> streams;

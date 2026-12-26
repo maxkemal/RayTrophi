@@ -1733,7 +1733,10 @@ namespace TerrainNodesV2 {
             // every terrain paint, and it returned BEFORE assigning `name`, so the
             // "MacroColorMap" argument was silently thrown away. The sized
             // constructor is what this code always wanted.
-            terrain->macroColorMap = std::make_shared<Texture>("MacroColorMap", w, h, TextureType::Albedo);
+            // Unique per terrain: textures are matched by name on the GPU side, so a
+            // second terrain in one session used to sample the first one's stale slot.
+            terrain->macroColorMap = std::make_shared<Texture>(
+                "MacroColorMap_" + std::to_string(Texture::nextUid()), w, h, TextureType::Albedo);
         }
         terrain->macroColorMap->width = w;
         terrain->macroColorMap->height = h;

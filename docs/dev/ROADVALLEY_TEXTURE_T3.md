@@ -77,7 +77,7 @@ kayıt sayılarını ve BIN boyutunu verir. Kaynak dosyaların özetleri değiş
   Studio, 02.22'de ayrı klasöre 13,4 saniyede kaydetti. Doğrulanan paket
   hedefe taşındı. 67 dosyadan yalnız BIN ve shared içeriği değişti.
   BIN 690.234.086 bayt, 297 RTDDS kaydı. Önceki paket yerel olarak
-  `docs/dev/.captures/RoadValley_Player_before_30648` altında yedeklendi.
+  `docs/dev/.captures/RoadValley_Player_before_30648` altında yedeklendi. (Yedek 2026-12-25 temizliğinde silindi.)
 - Materyal 205, yağışın çatı altında kalıp kalmadığını RGB ile kodlar.
   BC4 dönüşümü mavi 73 işaretini silerek istasyonun 64 × 64 m alanında
   yağışı engelliyordu. Yeni pakette 7.822 baytlık PNG korunuyor.

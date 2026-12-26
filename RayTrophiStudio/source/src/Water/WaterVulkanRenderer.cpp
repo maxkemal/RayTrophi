@@ -577,6 +577,133 @@ void uploadRiverDetail(State& s, VkCommandBuffer cmd) {
     s.retire.retireBuffer(staging, stagingMem, s.frameCounter);
 }
 
+// Vertex or index data in video memory. In host memory every drawn vertex crosses
+// the bus each frame: six kilometre-long rivers cost 5 ms with no pixel on screen.
+// The caller records the TRANSFER -> VERTEX_INPUT barrier.
+bool uploadGeometry(State& s, VkCommandBuffer cmd, const void* data, VkDeviceSize size,
+                    VkBufferUsageFlags usage, VkBuffer& buffer, VkDeviceMemory& memory) {
+    VkBuffer staging = VK_NULL_HANDLE;
+    VkDeviceMemory stagingMem = VK_NULL_HANDLE;
+    if (!createHostBuffer(s.device, s.physicalDevice, size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, data,
+                          staging, stagingMem, nullptr)) {
+        return false;
+    }
+    if (!createDeviceBuffer(s.device, s.physicalDevice, size, usage | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                            buffer, memory)) {
+        destroyBuffer(s.device, staging, stagingMem);
+        return false;
+    }
+    const VkBufferCopy copy{0, 0, size};
+    vkCmdCopyBuffer(cmd, staging, buffer, 1, &copy);
+    s.retire.retireBuffer(staging, stagingMem, s.frameCounter);
+    return true;
+}
+
+void growBox(RiverGpuChunk& box, float x, float y, float z, float margin) {
+    const float p[3] = {x, y, z};
+    for (int k = 0; k < 3; ++k) {
+        box.min[k] = (std::min)(box.min[k], p[k] - margin);
+        box.max[k] = (std::max)(box.max[k], p[k] + margin);
+    }
+}
+
+RiverGpuChunk emptyBox() {
+    constexpr float big = (std::numeric_limits<float>::max)();
+    return {{big, big, big}, {-big, -big, -big}};
+}
+
+// Stretches of 48 rings (about 36 m). The margin covers what the vertex shader
+// adds: undulation, wakes, the flow field's height and a fall's bulge.
+std::vector<RiverGpuChunk> riverChunks(const WaterRiverMeshData& mesh, size_t rings) {
+    std::vector<RiverGpuChunk> out;
+    if (rings < 2 || mesh.vertices.size() % rings != 0) return out;
+    const size_t cols = mesh.vertices.size() / rings;
+    const size_t perRing = mesh.indices.size() / (rings - 1);
+    for (size_t first = 0; first + 1 < rings; first += 48) {
+        const size_t last = (std::min)(first + 48, rings - 1);
+        RiverGpuChunk box = emptyBox();
+        for (size_t v = first * cols; v < (last + 1) * cols; ++v)
+            growBox(box, mesh.vertices[v].posX, mesh.vertices[v].posY, mesh.vertices[v].posZ, 2.0f);
+        box.firstIndex = static_cast<uint32_t>(first * perRing);
+        box.indexCount = static_cast<uint32_t>((last - first) * perRing);
+        out.push_back(box);
+    }
+    return out;
+}
+
+// Curtain, thrown spray and drifting mist of each fall.
+std::vector<RiverGpuChunk> fallBoxes(const RiverCurve& curve) {
+    std::vector<RiverGpuChunk> out;
+    for (const RiverFall& f : curve.falls) {
+        RiverGpuChunk box = emptyBox();
+        const float margin = f.width + f.drop + 2.5f * f.impactSpeed + 6.0f;
+        growBox(box, f.lip.x, f.lip.y, f.lip.z, margin);
+        growBox(box, f.base.x, f.base.y, f.base.z, margin);
+        out.push_back(box);
+    }
+    return out;
+}
+
+// Column-major view-projection. Side planes and the camera plane: outside one
+// with every corner.
+bool boxInView(const float* m, const RiverGpuChunk& box) {
+    float ahead = m[15];
+    for (int k = 0; k < 3; ++k) {
+        const float n = m[k * 4 + 3];
+        ahead += n * (n > 0.0f ? box.max[k] : box.min[k]);
+    }
+    if (ahead < 0.0f) return false;
+    for (int axis = 0; axis < 2; ++axis) {
+        for (float sign : {1.0f, -1.0f}) {
+            float reach = m[15] + sign * m[12 + axis];
+            for (int k = 0; k < 3; ++k) {
+                const float n = m[k * 4 + 3] + sign * m[k * 4 + axis];
+                reach += n * (n > 0.0f ? box.max[k] : box.min[k]);
+            }
+            if (reach < 0.0f) return false;
+        }
+    }
+    return true;
+}
+
+// Does the view cone reach the layer between two heights, however far away?
+// Its steepest and shallowest directions are among the four corner edges.
+bool layerInView(const float* m, const Vec3& eye, float bottom, float top) {
+    if (eye.y >= bottom && eye.y <= top) return true;
+    const Vec3 forward(m[3], m[7], m[11]);
+    if (forward.x == 0.0f && forward.y == 0.0f && forward.z == 0.0f) return true; // orthographic
+    const auto side = [&](int axis, float sign) {
+        return Vec3(m[3] + sign * m[axis], m[7] + sign * m[4 + axis], m[11] + sign * m[8 + axis]);
+    };
+    for (float sx : {1.0f, -1.0f}) {
+        for (float sy : {1.0f, -1.0f}) {
+            const Vec3 a = side(0, sx), b = side(1, sy);
+            const Vec3 edge(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+            const float ahead = edge.x * forward.x + edge.y * forward.y + edge.z * forward.z;
+            const float rise = ahead < 0.0f ? -edge.y : edge.y;
+            if (eye.y > top ? rise < 0.0f : rise > 0.0f) return true;
+        }
+    }
+    return false;
+}
+
+// Ocean or lake, with room for its crests, surf, run-up and wakes.
+bool openWaterInView(const float* m, const Vec3& eye, const WaterBody& body, const WaterWaveSet* set) {
+    const float margin = 6.0f + (set ? 2.0f * static_cast<float>(set->stats.hm0Grid) : 0.0f);
+    if (!layerInView(m, eye, body.elevation - margin, body.elevation + margin)) return false;
+    if (body.kind != WaterBodyKind::Lake || body.isInfinite) return true;
+    RiverGpuChunk box = emptyBox();
+    growBox(box, body.boundsMin.x, body.elevation, body.boundsMin.z, margin);
+    growBox(box, body.boundsMax.x, body.elevation, body.boundsMax.z, margin);
+    return boxInView(m, box);
+}
+
+bool riverInView(const float* m, const RiverGpuMesh& mesh) {
+    const auto seen = [&](const RiverGpuChunk& box) { return boxInView(m, box); };
+    return std::any_of(mesh.chunks.begin(), mesh.chunks.end(), seen) ||
+           std::any_of(mesh.fallBoxes.begin(), mesh.fallBoxes.end(), seen);
+}
+
 // River ribbons and their flow textures follow the world and the bake. An
 // edit that leaves a river's curve alone (another body's wind) keeps its buffers.
 void syncRiverMeshes(State& s, VkCommandBuffer cmd) {
@@ -584,6 +711,7 @@ void syncRiverMeshes(State& s, VkCommandBuffer cmd) {
     if (s.cachedRiverLayoutVersion != world.layoutVersion()) {
         const std::shared_ptr<const RiverCurveTable> curves = acquireRiverCurves(world);
         std::vector<RiverGpuMesh> next;
+        bool uploaded = false;
         for (const auto& curve : curves->curves) {
             const auto old = std::find_if(s.riverMeshes.begin(), s.riverMeshes.end(), [&](const RiverGpuMesh& m) {
                 return m.bodyId == curve->bodyId && m.curveHash == curve->hash;
@@ -600,25 +728,37 @@ void syncRiverMeshes(State& s, VkCommandBuffer cmd) {
             gpu.curveHash = curve->hash;
             gpu.meanSpeed = curve->meanSpeed;
             gpu.lengthMeters = curve->length;
-            if (createHostBuffer(s.device, s.physicalDevice, rmd.vertices.size() * sizeof(WaterRiverVertex),
-                                 VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, rmd.vertices.data(), gpu.vb, gpu.vbMem) &&
-                createHostBuffer(s.device, s.physicalDevice, rmd.indices.size() * sizeof(uint32_t),
-                                 VK_BUFFER_USAGE_INDEX_BUFFER_BIT, rmd.indices.data(), gpu.ib, gpu.ibMem)) {
+            gpu.chunks = riverChunks(rmd, curve->rings.size());
+            if (gpu.chunks.empty()) continue;
+            uploaded = true;
+            if (uploadGeometry(s, cmd, rmd.vertices.data(), rmd.vertices.size() * sizeof(WaterRiverVertex),
+                               VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, gpu.vb, gpu.vbMem) &&
+                uploadGeometry(s, cmd, rmd.indices.data(), rmd.indices.size() * sizeof(uint32_t),
+                               VK_BUFFER_USAGE_INDEX_BUFFER_BIT, gpu.ib, gpu.ibMem)) {
                 gpu.indexCount = static_cast<uint32_t>(rmd.indices.size());
                 const WaterFallMeshData falls = buildFallMesh(*curve);
                 if (!falls.indices.empty() &&
-                    createHostBuffer(s.device, s.physicalDevice, falls.vertices.size() * sizeof(WaterFallVertex),
-                                     VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, falls.vertices.data(), gpu.fallVb, gpu.fallVbMem) &&
-                    createHostBuffer(s.device, s.physicalDevice, falls.indices.size() * sizeof(uint32_t),
-                                     VK_BUFFER_USAGE_INDEX_BUFFER_BIT, falls.indices.data(), gpu.fallIb, gpu.fallIbMem)) {
+                    uploadGeometry(s, cmd, falls.vertices.data(), falls.vertices.size() * sizeof(WaterFallVertex),
+                                   VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, gpu.fallVb, gpu.fallVbMem) &&
+                    uploadGeometry(s, cmd, falls.indices.data(), falls.indices.size() * sizeof(uint32_t),
+                                   VK_BUFFER_USAGE_INDEX_BUFFER_BIT, gpu.fallIb, gpu.fallIbMem)) {
+                    gpu.fallBoxes = fallBoxes(*curve);
                     gpu.curtainIndices = falls.curtainIndices;
                     gpu.sprayCards = falls.sprayCards;
                 }
                 next.push_back(gpu);
             } else {
-                destroyBuffer(s.device, gpu.vb, gpu.vbMem);
-                destroyBuffer(s.device, gpu.ib, gpu.ibMem);
+                // A recorded copy may already target them.
+                if (gpu.vb != VK_NULL_HANDLE) s.retire.retireBuffer(gpu.vb, gpu.vbMem, s.frameCounter);
+                if (gpu.ib != VK_NULL_HANDLE) s.retire.retireBuffer(gpu.ib, gpu.ibMem, s.frameCounter);
             }
+        }
+        if (uploaded) {
+            VkMemoryBarrier ready{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+            ready.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+            ready.dstAccessMask = VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_INDEX_READ_BIT;
+            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_VERTEX_INPUT_BIT,
+                                 0, 1, &ready, 0, nullptr, 0, nullptr);
         }
         // In-flight frames still draw what is left over: retire, do not destroy (B9).
         for (RiverGpuMesh& rm : s.riverMeshes) {
@@ -1408,6 +1548,8 @@ uint32_t WaterVulkanRenderer::getRtDescriptors(VkDevice device,
             if (waveSet > 0) flags |= (static_cast<uint32_t>(waveSet) & 0xFu) << 4;
             g.identity[0] = static_cast<uint32_t>(b.kind);
             g.identity[1] = static_cast<uint32_t>(b.volumeMode);
+            // RT flags 16..31: UNORM16 sediment strength.
+            flags |= static_cast<uint32_t>(b.material.turbidity * 65535.0f + 0.5f) << 16;
             g.identity[2] = flags;
             g.identity[3] = static_cast<uint32_t>(b.inputPriority);
             if (s.shoreValid && std::fabs(b.elevation - s.shoreElevation) < 0.01f &&
@@ -1435,6 +1577,11 @@ uint32_t WaterVulkanRenderer::getRtDescriptors(VkDevice device,
         uint32_t i = 0;
         for (const WaterBody& b : world.bodies()) {
             if (i >= s.rtBodyCount) break;
+            // RT only: choppiness is already baked into the FFT displacements.
+            if (b.material.turbidity > 0.0f) {
+                mapped[i].waveParams[3] = static_cast<float>(
+                    std::fmod(world.timeSeconds(), 3600.0));
+            }
             const float period = mapped[i].shoreWave[1];
             mapped[i].shoreWave[3] = period > 0.0f
                 ? static_cast<float>(std::fmod(world.timeSeconds() * b.waves.timeScale / period, 4096.0))
@@ -1812,7 +1959,10 @@ bool WaterVulkanRenderer::ensureInitialized(VkDevice device,
                                s.combineLayout, s.combinePipeLayout, s.combinePipeline) ||
         (!m_rayTracingOnly &&
          !createComputePipeline(device, shaderDir + "/water_underwater.spv",
-                                {bSampler(0), bSampler(1), bStorage(2)},
+                                {bSampler(0), bSampler(1), bStorage(2), bSampler(3),
+                                 {4, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1,
+                                  VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
+                                 bSampler(5), bSampler(6), bSampler(7)},
                                 sizeof(GpuWaterUnderwaterPush),
                                 s.uwLayout, s.uwPipeLayout, s.uwPipeline))) {
         shutdown();
@@ -1823,8 +1973,8 @@ bool WaterVulkanRenderer::ensureInitialized(VkDevice device,
     VkDescriptorPoolSize poolSizes[] = {
         {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 72 + 5 * kWaterLayers},
         // A river set holds 8 samplers and the UBO; one per drawn body and slot.
-        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 90 + 8 * kWaterFrameSlots * kMaxDrawnWaterBodies},
-        {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 16 + kWaterFrameSlots * kMaxDrawnWaterBodies},
+        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 100 + 8 * kWaterFrameSlots * kMaxDrawnWaterBodies},
+        {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 18 + kWaterFrameSlots * kMaxDrawnWaterBodies},
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 8}
     };
     VkDescriptorPoolCreateInfo dpci{};
@@ -1896,8 +2046,10 @@ bool WaterVulkanRenderer::ensureInitialized(VkDevice device,
         return false;
     }
 
-    // 9 concentric rings (6 m -> 1536 m) push ocean seamlessly into the atmospheric horizon.
-    const WaterClipmapMesh mesh = WaterCascadeManager::buildClipmapMesh(9, 32, 6.0f);
+    // 15 rings, 6 m -> 98 km. The surface must pass the real horizon of a high
+    // viewpoint (62 km from 300 m); 9 rings ended at 1536 m, and from a hill the
+    // sea stopped at a visible square edge. The path tracer keeps 9 plus a skirt.
+    const WaterClipmapMesh mesh = WaterCascadeManager::buildClipmapMesh(15, 32, 6.0f);
     if (!mesh.vertices.empty() && !mesh.indices.empty() &&
         createHostBuffer(device, physicalDevice,
                          mesh.vertices.size() * sizeof(WaterClipmapVertex),
@@ -2223,6 +2375,15 @@ void WaterVulkanRenderer::shutdown() {
     s.frameCounter = 0;
     s.lastWaveTime = std::numeric_limits<double>::quiet_NaN();
     s.lastWaveLayout = 0;
+    s.lastFrameTime = std::numeric_limits<double>::quiet_NaN();
+    s.wavesSeenFrame = 0;
+    s.openWaterInView = false;
+    s.wavesHeld = false;
+    if (s.seenQueries != VK_NULL_HANDLE) {
+        vkDestroyQueryPool(dev, s.seenQueries, nullptr);
+        s.seenQueries = VK_NULL_HANDLE;
+    }
+    for (bool& issued : s.seenQueryIssued) issued = false;
     s.waveSets.reset();
     for (uint64_t& h : s.uploadedSetHash) h = 0;
     s.lastDroppedBodies = 0;
@@ -2250,12 +2411,45 @@ bool WaterVulkanRenderer::recordSurfaceDrawPass(VkCommandBuffer cmd,
     State& s = *m_state;
     const WaterWorld& world = WaterWorld::global();
     const Vec3 sunDir = sky.sunDir;
+    s.uwCount[s.frameSlot % kWaterFrameSlots] = 0;
     publishRasterWaterSky(sky);
     if (!s.initialized || s.slwPipeline == VK_NULL_HANDLE || s.clipmapIndexCount == 0 ||
         world.bodies().empty() || !viewProj16 || width == 0 || height == 0 ||
         hdrColorImage == VK_NULL_HANDLE || hdrColorView == VK_NULL_HANDLE ||
         depthImage == VK_NULL_HANDLE || depthView == VK_NULL_HANDLE ||
         temporal.motionView == VK_NULL_HANDLE || temporal.reactiveView == VK_NULL_HANDLE) {
+        return false;
+    }
+
+    // Without water in the view there is nothing to copy, draw or merge, and
+    // TAA / FSR go on as in a scene without water. The underwater pass reads
+    // what this one packs, so a camera in the water always draws.
+    if (s.riverPipeline != VK_NULL_HANDLE) {
+        syncRiverMeshes(s, cmd);
+    }
+    const std::shared_ptr<const WaterWaveSetTable> drawSets = acquireWaterWaveSets(world);
+    const UnderwaterCameraState eyeState =
+        evaluateUnderwaterCameraState(world, cameraPos, nearPlane, s.wasSubmerged);
+    const bool eyeInWater = eyeState.isIntersectingMeniscus || eyeState.submergedFactor > 0.001f;
+    bool openWater = false, riverSeen = false;
+    for (const WaterBody& b : world.bodies()) {
+        if (b.enabled && (b.kind == WaterBodyKind::Ocean || b.kind == WaterBodyKind::Lake)) {
+            openWater = openWater || openWaterInView(viewProj16, cameraPos, b, drawSets->setFor(b.id));
+        }
+    }
+    for (const RiverGpuMesh& rm : s.riverMeshes) {
+        const WaterBody* b = world.findBody(rm.bodyId);
+        riverSeen = riverSeen || (b && b->enabled && riverInView(viewProj16, rm));
+    }
+    // Coming into view counts as seen: the occlusion answer is frames away.
+    if (eyeInWater || (openWater && !s.openWaterInView)) s.wavesSeenFrame = s.frameCounter;
+    s.openWaterInView = openWater;
+    if (!openWater && !riverSeen && !eyeInWater) {
+        std::lock_guard<std::mutex> lock(rasterSkyMutex());
+        WaterRasterFrameInfo& info = rasterFrameSnapshot();
+        info = WaterRasterFrameInfo{};
+        info.outOfView = true;
+        info.wavesHeld = s.wavesHeld;
         return false;
     }
 
@@ -2385,6 +2579,14 @@ bool WaterVulkanRenderer::recordSurfaceDrawPass(VkCommandBuffer cmd,
                                               : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     };
     writeShadowInputs(slwSet, 8);
+    const VkDescriptorSet underwater = s.uwDescSets[slot];
+    writeShadowInputs(underwater, 5);
+    writeCombinedSampler(s.device, underwater, 7, shoreView, s.linearSampler,
+                         shoreView == s.shoreTex.view ? VK_IMAGE_LAYOUT_GENERAL
+                                                      : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    writeCombinedSampler(s.device, underwater, 3, s.animatedWaves.view,
+                         s.repeatLinearSampler, VK_IMAGE_LAYOUT_GENERAL);
+    writeUniformBufferDynamic(s.device, underwater, 4, s.slwUbo, sizeof(GpuSlwUniforms));
     writeCombinedSampler(s.device, slwSet, 10, s.prevWaves.view, s.repeatLinearSampler,
                          VK_IMAGE_LAYOUT_GENERAL);
     const float rainRings = rainRingIntensity(surfaceRainRate());
@@ -2426,10 +2628,6 @@ bool WaterVulkanRenderer::recordSurfaceDrawPass(VkCommandBuffer cmd,
                  VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
                  VK_IMAGE_ASPECT_DEPTH_BIT);
 
-    if (s.riverPipeline != VK_NULL_HANDLE) {
-        syncRiverMeshes(s, cmd);
-    }
-
     // Collect up to kWaterMaxClipVolumes Volume::Clip AABBs for carving
     // boats/caves/tunnels (the rest is reported by water.status, K12).
     uint32_t clipCount = 0;
@@ -2445,13 +2643,15 @@ bool WaterVulkanRenderer::recordSurfaceDrawPass(VkCommandBuffer cmd,
             }
         }
     }
-    const std::shared_ptr<const WaterWaveSetTable> drawSets = acquireWaterWaveSets(world);
 
     const uint32_t uboSlotBase = slot * kMaxDrawnWaterBodies;
     const float wrappedTime = static_cast<float>(std::fmod(world.timeSeconds(), 3600.0));
     auto packSlot = [&](uint32_t localSlot, const WaterBody& b, const WaterWaveSet* set,
                         const RiverGpuMesh* river) {
+        s.uwBodies[slot][localSlot] = b.id;
         GpuSlwUniforms ubo{};
+        std::memcpy(ubo.motionViewProj, temporal.viewProjUnjittered
+                        ? temporal.viewProjUnjittered : viewProj16, sizeof(ubo.motionViewProj));
         ubo.cameraPosTime[0] = cameraPos.x;
         ubo.cameraPosTime[1] = cameraPos.y;
         ubo.cameraPosTime[2] = cameraPos.z;
@@ -2501,6 +2701,12 @@ bool WaterVulkanRenderer::recordSurfaceDrawPass(VkCommandBuffer cmd,
         for (int i = 0; i < 4; ++i) ubo.shoreRegion[i] = s.shoreRegion[i];
         ubo.shoreMeta[0] = shoreHere ? 1.0f : 0.0f;
         ubo.shoreMeta[1] = s.shoreElevation;
+        ubo.shoreMeta[3] = b.elevation;
+        ubo.lakeBoundsMin[3] = static_cast<float>(
+            static_cast<uint32_t>(b.material.turbidity * 65535.0f + 0.5f)) / 65535.0f;
+        ubo.lakeBoundsMax[3] = b.defaultDepth;
+        ubo.temporal[2] = b.waves.windSpeedMps;
+        ubo.temporal[3] = b.waves.windDirectionRad;
         ubo.shoreMeta[2] = s.shoreMaxDistance;
         if (shoreHere && set) {
             const ShoreWaveParams sw = shoreWaveParams(b, set->stats, world.timeSeconds());
@@ -2590,6 +2796,7 @@ bool WaterVulkanRenderer::recordSurfaceDrawPass(VkCommandBuffer cmd,
         }
     }
 
+    s.uwCount[slot] = drawCount;
     // River sets (this slot's previous frame has retired): rewrite what moved.
     for (uint32_t i = 0; i < drawCount; ++i) {
         if (!draws[i].riverMesh) continue;
@@ -2631,6 +2838,22 @@ bool WaterVulkanRenderer::recordSurfaceDrawPass(VkCommandBuffer cmd,
 
     VkRenderPassBeginInfo rpbi{};
     rpbi.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+    // Did any ocean/lake pixel survive the terrain? Read when the slot returns.
+    if (s.seenQueries == VK_NULL_HANDLE) {
+        VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+        qi.queryType = VK_QUERY_TYPE_OCCLUSION;
+        qi.queryCount = kWaterFrameSlots;
+        if (vkCreateQueryPool(s.device, &qi, nullptr, &s.seenQueries) != VK_SUCCESS) {
+            s.seenQueries = VK_NULL_HANDLE;
+        }
+    }
+    const bool askSeen = openWater && s.seenQueries != VK_NULL_HANDLE;
+    if (askSeen) {
+        vkCmdResetQueryPool(cmd, s.seenQueries, slot, 1);
+    } else if (openWater) {
+        s.wavesSeenFrame = s.frameCounter;
+    }
+
     rpbi.renderPass = temporal.motionHoldsScene ? s.slwRenderPass : s.slwRenderPassClearMotion;
     rpbi.framebuffer = s.slwFramebuffer;
     rpbi.renderArea = {{0, 0}, {width, height}};
@@ -2652,8 +2875,10 @@ bool WaterVulkanRenderer::recordSurfaceDrawPass(VkCommandBuffer cmd,
 
     // 1. Draw all Oceans & Lakes
     bool slwBound = false;
+    if (askSeen) vkCmdBeginQuery(cmd, s.seenQueries, slot, 0);
     for (uint32_t i = 0; i < drawCount; ++i) {
-        if (draws[i].riverMesh) continue;
+        if (draws[i].riverMesh ||
+            !openWaterInView(viewProj16, cameraPos, *draws[i].body, draws[i].set)) continue;
         if (!slwBound) {
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, s.slwPipeline);
             vkCmdBindVertexBuffers(cmd, 0, 1, &s.clipmapVB, &offset);
@@ -2701,10 +2926,15 @@ bool WaterVulkanRenderer::recordSurfaceDrawPass(VkCommandBuffer cmd,
                            0, sizeof(vPush), &vPush);
         vkCmdDrawIndexed(cmd, s.clipmapIndexCount, 1, 0, 0, 0);
     }
+    if (askSeen) {
+        vkCmdEndQuery(cmd, s.seenQueries, slot);
+        s.seenQueryIssued[slot] = true;
+    }
 
     // 2. River ribbons (dual-phase flow, the main sheet of every fall), then
     // the torn curtains and the spray over all of them.
     const float sprayShare = fallSprayShare(world.cascadeConfig().qualityTier);
+    uint32_t riverTriangles = 0, riverTrianglesDrawn = 0;
     for (int pass = 0; pass < 2; ++pass) {
         const VkPipeline pipe = pass == 0 ? s.riverPipeline : s.fallPipeline;
         if (pipe == VK_NULL_HANDLE) continue;
@@ -2721,7 +2951,10 @@ bool WaterVulkanRenderer::recordSurfaceDrawPass(VkCommandBuffer cmd,
                     static_cast<uint32_t>(std::lround(static_cast<float>(rm->sprayCards) * share)));
                 indexCount = rm->curtainIndices + cards * 6u;
             }
-            if (indexCount == 0) continue;
+            const std::vector<RiverGpuChunk>& boxes = pass == 0 ? rm->chunks : rm->fallBoxes;
+            const auto seen = [&](const RiverGpuChunk& box) { return boxInView(viewProj16, box); };
+            riverTriangles += indexCount / 3u;
+            if (indexCount == 0 || std::none_of(boxes.begin(), boxes.end(), seen)) continue;
             if (!bound) {
                 vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
                 bound = true;
@@ -2746,7 +2979,20 @@ bool WaterVulkanRenderer::recordSurfaceDrawPass(VkCommandBuffer cmd,
                                0, sizeof(rPush), &rPush);
             vkCmdBindVertexBuffers(cmd, 0, 1, pass == 0 ? &rm->vb : &rm->fallVb, &offset);
             vkCmdBindIndexBuffer(cmd, pass == 0 ? rm->ib : rm->fallIb, 0, VK_INDEX_TYPE_UINT32);
-            vkCmdDrawIndexed(cmd, indexCount, 1, 0, 0, 0);
+            if (pass == 1) {
+                vkCmdDrawIndexed(cmd, indexCount, 1, 0, 0, 0);
+                riverTrianglesDrawn += indexCount / 3u;
+                continue;
+            }
+            for (size_t c = 0; c < boxes.size(); ++c) {
+                if (!seen(boxes[c])) continue;
+                // Neighbours in view share one draw.
+                const uint32_t first = boxes[c].firstIndex;
+                uint32_t count = boxes[c].indexCount;
+                while (c + 1 < boxes.size() && seen(boxes[c + 1])) count += boxes[++c].indexCount;
+                vkCmdDrawIndexed(cmd, count, 1, first, 0, 0);
+                riverTrianglesDrawn += count / 3u;
+            }
         }
     }
 
@@ -2758,8 +3004,12 @@ bool WaterVulkanRenderer::recordSurfaceDrawPass(VkCommandBuffer cmd,
         WaterRasterFrameInfo& info = rasterFrameSnapshot();
         info = WaterRasterFrameInfo{};
         info.drawn = s.surfaceDrawn;
+        info.openWaterInView = openWater;
+        info.wavesHeld = s.wavesHeld;
         info.previousFrame = temporal.prevViewProjUnjittered != nullptr;
         info.motionCleared = !temporal.motionHoldsScene;
+        info.riverTriangles = riverTriangles;
+        info.riverTrianglesDrawn = riverTrianglesDrawn;
     }
 
     // Restore depth layout back to DEPTH_STENCIL_ATTACHMENT_OPTIMAL for downstream passes.
@@ -2861,12 +3111,23 @@ bool WaterVulkanRenderer::recordUnderwaterPass(VkCommandBuffer cmd,
         evaluateUnderwaterCameraState(world, cameraPos, nearPlane, s.wasSubmerged);
     s.wasSubmerged = uw.isSubmerged;
 
+    const uint32_t packed = s.uwCount[s.frameSlot % kWaterFrameSlots];
+    s.uwCount[s.frameSlot % kWaterFrameSlots] = 0;
     // Zero-cost early-out when camera is completely above water.
     if (!uw.isIntersectingMeniscus && uw.submergedFactor <= 0.001f) {
         return false;
     }
 
     const uint32_t slot = s.frameSlot % kWaterFrameSlots;
+    uint32_t index = 0;
+    while (index < packed && s.uwBodies[slot][index] != uw.bodyId) {
+        ++index;
+    }
+    if (index == packed) {
+        return false;
+    }
+    const uint32_t offset = static_cast<uint32_t>(
+        (slot * kMaxDrawnWaterBodies + index) * kSlwUboStride);
     OwnedImage& uwSrc = s.uwSrc[slot];
     OwnedImage& uwOut = s.uwOut[slot];
     VkDescriptorSet uwSet = s.uwDescSets[slot];
@@ -2936,9 +3197,15 @@ bool WaterVulkanRenderer::recordUnderwaterPass(VkCommandBuffer cmd,
         uw, static_cast<float>(width), static_cast<float>(height),
         nearPlane, farPlane, world.timeSeconds());
 
+    VkMemoryBarrier inputs{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+    inputs.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
+    inputs.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &inputs,
+                         0, nullptr, 0, nullptr);
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, s.uwPipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, s.uwPipeLayout,
-                            0, 1, &uwSet, 0, nullptr);
+                            0, 1, &uwSet, 1, &offset);
     vkCmdPushConstants(cmd, s.uwPipeLayout, VK_SHADER_STAGE_COMPUTE_BIT,
                        0, sizeof(pc), &pc);
     vkCmdDispatch(cmd, (width + 15u) / 16u, (height + 15u) / 16u, 1);

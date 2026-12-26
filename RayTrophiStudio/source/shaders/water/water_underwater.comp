@@ -1,5 +1,6 @@
 #version 450
 #extension GL_GOOGLE_include_directive : enable
+#extension GL_EXT_control_flow_attributes : enable
 
 #include "water_rt_shade.glsl"
 
@@ -14,8 +15,109 @@ layout(push_constant) uniform UnderwaterPush {
     vec4 depthNearFarTimeSub; // x = near, y = far, z = time, w = submergedFactor
     vec4 absorptionDensity;   // rgb = absorption, w = fogDensity
     vec4 scatteringGodRay;    // rgb = scattering, w = godRayIntensity
+    vec4 surface;
     vec4 meniscusParams;      // x = waterLineUV, y = thickness, z = causticProj, w = active
+} uw;
+
+layout(set=0, binding=7) uniform sampler2D uShoreField;
+layout(set=0, binding=3) uniform sampler2DArray waves;
+layout(set=0, binding=5) uniform sampler2DShadow uSunShadowAtlas;
+layout(set=0, binding=6) uniform sampler2D uCloudShadow;
+layout(std140, set = 0, binding = 4) uniform SlwParams {
+    vec4 cameraPosTime;      // xyz = camera world pos, w = time seconds (wrapped)
+    vec4 sunDirIntensity;    // xyz = normalized dir to sun, w = sun intensity
+    vec4 absorptionDensity;  // rgb = absorptionRgb, w = absorptionDensity
+    vec4 scatteringAniso;    // rgb = scatteringRgb, w = scatteringAnisotropy
+    vec4 screenInvSizeDepth; // xy = 1/screenSize, z = nearPlane, w = farPlane
+    vec4 foamShoreParams;    // x = foamAmount, y = shoreDistance, z = shoreIntensity, w = roughness
+    vec4 clipMeta;           // x = clipCount (0..4), y = isFiniteLake (0/1), z = wave height sigma (m), w = first wave layer of the body's set
+    vec4 lakeBoundsMin;      // xyz = boundsMin (used when isFiniteLake > 0.5)
+    vec4 lakeBoundsMax;      // xyz = boundsMax
+    vec4 clipBounds[8];      // pairs: [2*i] = min, [2*i+1] = max
+    vec4 sunRadiance;        // rgb = directional colour x intensity (W2a)
+    vec4 skyEnv;             // x = intensity, y = rotation, z = max lod, w = env bound
+    vec4 skyFallback;        // rgb = constant sky radiance when no env is bound
+    vec4 shoreRegion;        // W4a: originX, originZ, 1/sizeX, 1/sizeZ of the shore field
+    vec4 shoreMeta;          // x = field bound for this body, y = its water elevation, z = SDF range (m)
+    vec4 shoreWave;          // W4a surf: x = Hb (m), y = T (s), z = run-up R (m), w = water time / T
+    vec4 dynMeta;            // W4b: x = dynamic waves live (0/1), y = rain ring intensity 0..1
+#include "water_frame_block.glsl"
 } pc;
+#define WATER_SHADOW_ONE_TAP
+#include "water_shadow.glsl"
+
+// Light that the waves focus into the water at p.
+//
+// This pass runs after TAA / FSR, so nothing smooths it later: whatever the
+// samples cannot resolve has to be filtered here. `width` (m) is the spacing of
+// the samples on the surface. A curvature taken over that distance ignores
+// shorter waves, and its gain falls with the square: contrast fades to even
+// light with distance instead of turning into noise.
+float waveFocus(vec2 x, float path, float width) {
+    vec2 d = vec2(width, 0.0);
+    float curvature = 0.0;
+    for (int c = 0; c < 2; ++c) { // waves up to 4.5 m and 4.5..18 m
+        // Each only where the spacing leaves something of its waves.
+        if (c == 0 ? width > 3.0 : width < 1.0) continue;
+        float layer = pc.clipMeta.w + float(c);
+        float patchSize = c == 0 ? 16.0 : 64.0;
+        curvature += 4.0 * textureLod(waves, vec3(x / patchSize, layer), 0.0).y
+            - textureLod(waves, vec3((x + d) / patchSize, layer), 0.0).y
+            - textureLod(waves, vec3((x - d) / patchSize, layer), 0.0).y
+            - textureLod(waves, vec3((x + d.yx) / patchSize, layer), 0.0).y
+            - textureLod(waves, vec3((x - d.yx) / patchSize, layer), 0.0).y;
+    }
+    curvature /= width * width;
+    // A refracted ray turns by a quarter of the slope. Rises smoothly, never clips.
+    float gain = max(0.25 * min(path, 8.0) * curvature, 0.0);
+    return 2.2 * gain * gain / (0.2 + gain * gain);
+}
+
+// Net of light on the bed: how much a bundle of rays has shrunk after `path`
+// metres below a wavy surface (1 = flat water). The bright lines are where it
+// folds. Returns the gain over flat water, `width` as above.
+float causticNet(vec2 x, float path, float width) {
+    // Whole texels: every tap then blends alike and the lines stay smooth.
+    float texel = 16.0 / float(textureSize(waves, 0).x);
+    float w = max(round(0.25 / texel), 1.0) * texel;
+    float layer = pc.clipMeta.w;
+#define WAVE(ox, oz) textureLod(waves, vec3((x + vec2(ox, oz) * w) / 16.0, layer), 0.0).y
+    float mid = 2.0 * WAVE(0, 0);
+    float xx = WAVE(1, 0) + WAVE(-1, 0) - mid;
+    float zz = WAVE(0, 1) + WAVE(0, -1) - mid;
+#undef WAVE
+    // A quarter of the slope, times 4 for the ripples the wave grid is too
+    // coarse to hold: without them a calm sea casts no net at all.
+    float bend = min(path, 5.0) / (w * w);
+    float area = (1.0 + bend * xx) * (1.0 + bend * zz);
+    float gain = 1.0 / (abs(area) + 0.3) - 1.0 / 1.3;
+    return max(gain, 0.0) * (1.0 - smoothstep(0.25, 0.9, width));
+}
+
+// Sun that reaches p through the surface, and where it came in.
+// `shade` is the scene's shadow there: read when negative, else reused.
+vec3 sunAt(vec3 p, vec3 L, vec3 sigma, inout float shade, out vec2 entry, out float path) {
+    path = max(uw.surface.x - p.y, 0.0) / max(L.y, 0.1);
+    vec3 q = p + L * path;
+    entry = q.xz;
+    if (p.y > uw.surface.x) return vec3(0.0);
+    vec3 sun = pc.sunDirIntensity.xyz;
+    if (shade < 0.0) shade = waterSunVisibility(q, sun);
+    return pc.sunRadiance.rgb * sun.y * shade * exp(-sigma * path);
+}
+
+// Shafts: light scattered towards the eye up to SLICES fixed distances, for the
+// corners of 8x8 px cells. A pixel interpolates between corners and slices, so
+// there are no blocks, and the depth of the scene never moves a sample.
+const int SLICES = 12;
+const float SHAFT_RANGE = 48.0;
+shared vec3 shafts[9][SLICES + 1];
+shared vec3 cornerRays[9]; // to a plane, so a pixel may interpolate them
+
+float sliceDistance(int k) {
+    float x = float(k) / float(SLICES);
+    return SHAFT_RANGE * x * sqrt(x);
+}
 
 // Vulkan [0, 1] depth linearization (standard-Z, LESS_OR_EQUAL), cancellation-free.
 float linearizeDepth(float depthSample, float zNear, float zFar) {
@@ -27,80 +129,127 @@ float linearizeDepth(float depthSample, float zNear, float zFar) {
     return (zNear * zFar) / max(denom, 1e-4);
 }
 
+vec3 viewRay(vec2 uv) {
+    vec4 q = inverse(pc.motionViewProj) * vec4(uv * 2.0 - 1.0, 0.5, 1.0);
+    return q.xyz / q.w - pc.cameraPosTime.xyz;
+}
+
+// sigma dims the sun on its way down (scattered light mostly keeps going down),
+// view dims what the eye sees: that also loses what is scattered out of the ray.
+void waterMedium(vec3 p, out vec3 sigma, out vec3 view, out vec3 scatter) {
+    vec3 absorption = uw.absorptionDensity.rgb;
+    scatter = uw.scatteringGodRay.rgb;
+#ifdef WATER_TURBIDITY_GLSL
+    if (pc.lakeBoundsMin.w > 0.0) {
+        waterSediment(p, uShoreField,
+                      pc.shoreMeta.x > 0.5 ? pc.shoreRegion : vec4(0),
+                      pc.shoreWave, pc.lakeBoundsMin.w, pc.lakeBoundsMax.w, pc.shoreMeta.w,
+                      pc.temporal.zw, pc.cameraPosTime.w, absorption, scatter);
+    }
+#endif
+    sigma = max(absorption * uw.absorptionDensity.w, vec3(0));
+    view = sigma + max(scatter * uw.absorptionDensity.w, vec3(0));
+}
+
 void main() {
     ivec2 coord = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = ivec2(pc.screenSizeInvSize.xy);
-    if (coord.x >= size.x || coord.y >= size.y) {
-        return;
-    }
+    ivec2 size = ivec2(uw.screenSizeInvSize.xy);
+    vec3 eye = pc.cameraPosTime.xyz;
+    vec3 sun = pc.sunDirIntensity.xyz;
+    vec3 L = -refract(-sun, vec3(0, 1, 0), 1.0 / 1.333);
+    bool sunUp = sun.y > 0.0 && pc.sunDirIntensity.w > 0.0;
 
-    vec2 uv = (vec2(coord) + 0.5) * pc.screenSizeInvSize.zw;
+    if (gl_LocalInvocationIndex < 9u) {
+        int corner = int(gl_LocalInvocationIndex);
+        ivec2 at = ivec2(gl_WorkGroupID.xy) * 16 + ivec2(corner % 3, corner / 3) * 8;
+        cornerRays[corner] = viewRay(vec2(at) * uw.screenSizeInvSize.zw);
+        vec3 ray = normalize(cornerRays[corner]);
+        vec3 sigma, view, unused;
+        waterMedium(eye + ray * 6.0, sigma, view, unused);
+        // How fast the entry point runs over the surface along this ray.
+        float drift = length(ray.xz - L.xz * (ray.y / max(L.y, 0.1)));
+        vec3 sum = vec3(0.0);
+        float shade = -1.0;
+        shafts[corner][0] = sum;
+        for (int k = 0; k < SLICES; ++k) {
+            if (sunUp && uw.scatteringGodRay.w > 0.0) {
+                float a = sliceDistance(k), b = sliceDistance(k + 1);
+                float t = 0.5 * (a + b), path;
+                vec2 entry;
+                if ((k & 1) == 0) shade = -1.0; // shadows are wide: one read for two slices
+                vec3 light = sunAt(eye + ray * t, L, sigma, shade, entry, path);
+                if (light.g > 0.0) {
+                    float width = max(0.4 + 0.03 * path, 0.5 * drift * (b - a));
+                    sum += light * (0.2 + waveFocus(entry, path, width)) * exp(-view * t) * (b - a);
+                }
+            }
+            shafts[corner][k + 1] = sum;
+        }
+    }
+    barrier();
+    if (any(greaterThanEqual(coord, size))) return;
+    vec2 uv = (vec2(coord) + 0.5) * uw.screenSizeInvSize.zw;
+    float raw = texelFetch(uSceneDepth, coord, 0).r;
+    float z = linearizeDepth(raw, uw.depthNearFarTimeSub.x, uw.depthNearFarTimeSub.y);
+    vec2 cell = (vec2(gl_LocalInvocationID.xy) + 0.5) / 8.0;
+    ivec2 c0 = ivec2(cell);
+    vec2 f = cell - vec2(c0);
+    int i0 = c0.y * 3 + c0.x;
+    vec3 ray = normalize(mix(mix(cornerRays[i0], cornerRays[i0 + 1], f.x),
+                             mix(cornerRays[i0 + 3], cornerRays[i0 + 4], f.x), f.y));
+    float axial = abs((pc.motionViewProj * vec4(ray, 0)).w);
+    float dist = min(z / max(axial, 0.001), 2000.0);
+    float end = dist;
+    if (ray.y > 0.0001) end = min(end, max(uw.surface.y-eye.y, 0.0)/ray.y);
+    vec3 sigma, view, scatter;
+    waterMedium(eye + ray * (0.5 * min(end, 32.0)), sigma, view, scatter);
+
     vec4 srcColor = texelFetch(uSceneColor, coord, 0);
     vec3 safeSrc = waterSanitizeRgb(srcColor.rgb);
-    float subFactor = pc.depthNearFarTimeSub.w;
-    bool meniscusActive = (pc.meniscusParams.w > 0.5);
-
-    // Zero-cost passthrough when camera is completely above water.
-    if (subFactor <= 0.001 && !meniscusActive) {
-        imageStore(uOutColor, coord, vec4(safeSrc, srcColor.a));
-        return;
-    }
-
-    float timeSec = pc.depthNearFarTimeSub.z;
-    float waterLine = pc.meniscusParams.x +
-                      sin(uv.x * 10.0 + timeSec * 1.9) * 0.010 +
-                      cos(uv.x * 23.0 - timeSec * 2.7) * 0.004;
-
+    bool meniscusActive = uw.meniscusParams.w > 0.5;
+    float waterLine = uw.meniscusParams.x;
     float pixelSubmerged = meniscusActive
         ? smoothstep(waterLine - 0.012, waterLine + 0.012, uv.y)
-        : subFactor;
-
-    ivec2 depthSize = textureSize(uSceneDepth, 0);
-    ivec2 depthCoord = clamp(coord, ivec2(0), max(depthSize - 1, ivec2(0)));
-    float rawDepth = texelFetch(uSceneDepth, depthCoord, 0).r;
-    float zNear = max(pc.depthNearFarTimeSub.x, 0.001);
-    float zFar = max(pc.depthNearFarTimeSub.y, zNear + 1.0);
-    float viewDist = clamp(linearizeDepth(rawDepth, zNear, zFar), 0.0, 2000.0);
-
-    // Clean physical Beer-Lambert RGB absorption + rich shallow turquoise -> deep navy gradient.
-    vec3 transmittance = waterBeerLambert(
-        pc.absorptionDensity.rgb, pc.absorptionDensity.w, viewDist);
-    float topGlow = clamp(1.0 - uv.y, 0.0, 1.0);
-    float depthNorm = clamp(viewDist / 38.0, 0.0, 1.0);
-    vec3 shallowTint = pc.scatteringGodRay.rgb * vec3(1.15, 1.48, 1.38);
-    vec3 deepTint = pc.scatteringGodRay.rgb * vec3(0.32, 0.56, 0.72);
-    vec3 fogColor = mix(shallowTint, deepTint, depthNorm) * (0.42 + 0.58 * topGlow);
-
-    // Subtle animated underwater caustics projected on nearby submerged geometry (never on sky).
-    vec3 litSrc = safeSrc;
-    float causticStrength = clamp(pc.meniscusParams.z, 0.0, 2.0);
-    if (causticStrength > 0.01 && rawDepth < 0.99999 && viewDist < 45.0) {
-        vec2 cCoord = (uv - 0.5) * mix(6.0, 18.0, clamp(viewDist / 25.0, 0.0, 1.0));
-        float c1 = waterProjectCaustics(cCoord, timeSec, 1.45, 1.05);
-        float c2 = waterProjectCaustics(cCoord * 1.65 + vec2(3.1, -1.7), timeSec * 0.85, 1.15, 1.35);
-        float causticFade = exp(-viewDist * 0.09) * smoothstep(0.05, 0.8, viewDist);
-        vec3 causticTint = vec3(0.55, 0.95, 1.0);
-        litSrc += (litSrc * 0.65 + vec3(0.08)) * causticTint *
-                  (max(c1, c2 * 0.75) * causticFade * causticStrength * 1.45);
+        : uw.depthNearFarTimeSub.w;
+    vec3 lit = safeSrc;
+    [[branch]] if (raw < 1.0 && dist < 45.0 && uw.meniscusParams.z > 0.0) {
+        vec2 entry;
+        float path, shade = -1.0;
+        vec3 light = sunUp ? sunAt(eye + ray*dist, L, sigma, shade, entry, path) : vec3(0.0);
+        float pixel = dist * 2.0 * uw.screenSizeInvSize.w / max(abs(ray.y), 0.08);
+        float focus = light.g > 0.0
+            ? causticNet(entry, path, pixel) : 0.0;
+        // The scene colour is already lit: only the share of the sun that got
+        // here may scale it, not its absolute radiance.
+        vec3 full = pc.sunRadiance.rgb * max(pc.sunDirIntensity.y, 0.0);
+        light /= max(max(full.r, max(full.g, full.b)), 1e-4);
+        lit += lit * light * focus * uw.meniscusParams.z
+               * (1.0 - smoothstep(28.0, 45.0, dist));
     }
-
-    // Single attenuation: scene * T + fog * (1 - T) (was scene * T^2, B8).
-    vec3 underColor = litSrc * transmittance + fogColor * (vec3(1.0) - transmittance);
-
-    // Soft broad volumetric sun shafts near the top (no harsh screen-space stripes).
-    float godRayInt = clamp(pc.scatteringGodRay.w, 0.0, 2.0);
-    if (godRayInt > 0.01 && topGlow > 0.05) {
-        float beamA = 0.5 + 0.5 * sin(uv.x * 9.5 + uv.y * 3.8 - timeSec * 0.42);
-        float beamB = 0.5 + 0.5 * cos(uv.x * 5.2 + uv.y * 2.1 + timeSec * 0.27);
-        float softShaft = beamA * beamB * (topGlow * topGlow) * mix(0.25, 1.0, depthNorm);
-        underColor += vec3(0.24, 0.56, 0.66) * (softShaft * godRayInt * 0.28);
+    vec3 T = exp(-view * end);
+    float reach = clamp(end, 0.0, SHAFT_RANGE);
+    float x = reach / SHAFT_RANGE;
+    int k = clamp(int(pow(x, 2.0 / 3.0) * float(SLICES)), 0, SLICES - 1);
+    float near = sliceDistance(k);
+    float along = clamp((reach - near) / (sliceDistance(k + 1) - near), 0.0, 1.0);
+    vec3 row[2];
+    for (int j = 0; j < 2; ++j) {
+        int i = i0 + j * 3;
+        row[j] = mix(mix(shafts[i][k], shafts[i][k + 1], along),
+                     mix(shafts[i + 1][k], shafts[i + 1][k + 1], along), f.x);
     }
-
+    // Water scatters mostly forward: shafts stand out towards the sun.
+    const float g = 0.4;
+    float towards = dot(ray, L);
+    float phase = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * towards, 1.5);
+    vec3 beam = mix(row[0], row[1], f.y) * phase;
+    vec3 underColor = lit*T + scatter*(1.0-T)
+        + scatter * beam * uw.scatteringGodRay.w * 0.055;
     vec3 finalRgb = mix(safeSrc, underColor, pixelSubmerged);
 
     // Clean Fresnel meniscus highlight only when camera straddles the waterline.
     if (meniscusActive) {
-        float edge = 1.0 - smoothstep(0.0, max(pc.meniscusParams.y * 0.65, 0.008), abs(uv.y - waterLine));
+        float edge = 1.0 - smoothstep(0.0, max(uw.meniscusParams.y * 0.65, 0.008), abs(uv.y - waterLine));
         vec3 meniscusTint = mix(vec3(0.45, 0.78, 0.90), vec3(1.0), 0.35);
         finalRgb = mix(finalRgb, meniscusTint, edge * 0.65);
     }

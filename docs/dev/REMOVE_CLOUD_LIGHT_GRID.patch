@@ -1,0 +1,547 @@
+diff --git a/RayTrophiStudio/source/src/Backend/VulkanDeviceClouds.cpp b/RayTrophiStudio/source/src/Backend/VulkanDeviceClouds.cpp
+--- a/RayTrophiStudio/source/src/Backend/VulkanDeviceClouds.cpp
++++ b/RayTrophiStudio/source/src/Backend/VulkanDeviceClouds.cpp
+@@ -12,7 +12,6 @@
+ #include "Backend/VulkanFailureReporting.h"
+ #include "PerfProfile.h"
+ #include "CloudSceneBuild.h"
+-#include "CloudLightGrid.h"
+ #include "Viewport/ViewportPipelineCache.h"
+ #include "Atmosphere/AtmosphereLocalWeather.h"
+ #include "SimFrameCompress.h"
+@@ -56,8 +55,13 @@
+     }
+ }
+ 
++// The last 20 vec4s of the scene frame are the local snow lamps.
++constexpr uint64_t kCloudSceneFrameBytes = sizeof(Backend::CloudRasterFrameGPU) +
++    sizeof(atmosphere::surface::Packet) + sizeof(atmosphere::surface::ObjectSnow) +
++    sizeof(Backend::SnowLocalLights);
++static_assert(kCloudSceneFrameBytes % 16 == 0, "Cloud scene packet alignment");
++
+ struct CloudDeviceOptState {
+-    Backend::CloudLightGrid::State lightGrid;
+     Backend::CloudSceneBuild::Job sceneBuild;
+     std::weak_ptr<const Texture> roofTexture;
+     std::weak_ptr<const atmosphere::surface::Packet> fieldPacket;
+@@ -134,7 +138,6 @@
+     auto it = g_cloudOptStates.find(device);
+     if (it != g_cloudOptStates.end()) {
+         it->second.shadowValid = false;
+-        it->second.lightGrid.valid = false;
+     }
+ }
+ 
+@@ -680,7 +683,6 @@
+         opt.shadowCellsActive = hasStormCells;
+         if (uploadFog || needVolumeRepaint || (needCellsDispatch && !hasStormCells)) {
+             opt.shadowValid = false;
+-            opt.lightGrid.valid = false;
+         }
+         if (needCellsDispatch) {
+             opt.cellMapDirty = hasStormCells;
+@@ -1328,7 +1330,6 @@
+             it->second.rasterInlineReady = false;
+             it->second.hasPendingParams = false;
+             it->second.shadowValid = false;
+-            it->second.lightGrid.valid = false;
+         }
+     }
+ }
+@@ -1381,17 +1382,12 @@
+     ok = ok && makeComputePipeline(m_device, spv, m_cloudRasterLayout, m_cloudRasterPipeline);
+     if (ok) {
+         BufferCreateInfo ci{};
+-        ci.size = Backend::CloudLightGrid::allocationBytes;
++        ci.size = kCloudSceneFrameBytes;
+         ci.usage = BufferUsage::STORAGE | BufferUsage::TRANSFER_DST;
+         ci.location = MemoryLocation::GPU_ONLY;
+         m_cloudRasterFrameBuf = createBuffer(ci);
+-        if (!m_cloudRasterFrameBuf.buffer && ci.size > Backend::CloudLightGrid::sceneBytes) {
+-            ci.size = Backend::CloudLightGrid::sceneBytes;
+-            m_cloudRasterFrameBuf = createBuffer(ci);
+-        }
+         {
+             std::lock_guard<std::mutex> lock(g_cloudOptStateMutex);
+-            g_cloudOptStates[this].lightGrid.valid = false;
+             g_cloudOptStates[this].snowObjects.reset();
+         }
+         ok = m_cloudRasterFrameBuf.buffer != VK_NULL_HANDLE;
+@@ -1420,7 +1416,7 @@
+                                 &m_cloudWeather, nullptr, &m_cloudMajorant};
+     VkDescriptorImageInfo images[6]{};
+     VkDescriptorBufferInfo params{m_cloudRtParamsBuffer.buffer, 0, kCloudDrawBytes};
+-    VkDescriptorBufferInfo frame{m_cloudRasterFrameBuf.buffer, 0, Backend::CloudLightGrid::sceneBytes};
++    VkDescriptorBufferInfo frame{m_cloudRasterFrameBuf.buffer, 0, kCloudSceneFrameBytes};
+     VkDescriptorImageInfo cellMap{m_cloudCellMap.sampler, m_cloudCellMap.view, VK_IMAGE_LAYOUT_GENERAL};
+     VkDescriptorImageInfo volumeAtlas{m_cloudVolumeAtlas.sampler, m_cloudVolumeAtlas.view, VK_IMAGE_LAYOUT_GENERAL};
+     VkWriteDescriptorSet writes[9]{};
+@@ -1647,10 +1643,8 @@
+         VkDescriptorImageInfo ti[6]{};
+         VkDescriptorImageInfo prev{}, cur{}, out{}, fresh{}, freshAux{}, cellMap{}, volumeAtlas{};
+         VkDescriptorBufferInfo params{m_cloudRtParamsBuffer.buffer, 0, sizeof(Backend::CloudParamsGPU)};
+-        const bool grid = m_cloudRasterFrameBuf.size >=
+-            Backend::CloudLightGrid::sceneBytes + Backend::CloudLightGrid::gridBytes;
+         VkDescriptorBufferInfo frame{m_cloudRasterFrameBuf.buffer, 0,
+-            grid ? m_cloudRasterFrameBuf.size : sizeof(Backend::CloudRasterFrameGPU)};
++                                     sizeof(Backend::CloudRasterFrameGPU)};
+         std::vector<VkWriteDescriptorSet> ws;
+         auto add = [&](uint32_t binding, VkDescriptorType type, const VkDescriptorImageInfo* ii,
+                        const VkDescriptorBufferInfo* bi) {
+@@ -1697,7 +1691,6 @@
+     bool hasPendingParams = false;
+     Backend::CloudParamsGPU pendingParams{};
+     bool shouldUpdateShadow = false;
+-    bool refreshGrid = false;
+     const auto objects = atmosphere::surface::objectSnowSnapshot();
+     bool uploadObjects = false;
+     {
+@@ -1711,12 +1704,6 @@
+             opt.hasPendingParams = false;
+         }
+         opt.rasterInlineReady = true;
+-        if (opt.hasLastParams &&
+-            m_cloudRasterFrameBuf.size >=
+-                Backend::CloudLightGrid::sceneBytes + Backend::CloudLightGrid::gridBytes) {
+-            refreshGrid = opt.lightGrid.refresh(frame, opt.lastParams, opt.lastNonDriftHash,
+-                                                opt.shadowCellsActive);
+-        }
+         if (m_cloudShadowPipeline) {
+             if (!opt.shadowValid || !opt.hasLastParams ||
+                 opt.shadowNonDriftHash != opt.lastNonDriftHash ||
+@@ -1809,9 +1796,6 @@
+     static_assert(sizeof(InterleavePush) == 20, "cloud_interleave.glsl push ABI");
+     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_cloudRasterLayout, 0, 1,
+                             &m_cloudRasterSets[s], 0, nullptr);
+-    if (refreshGrid) {
+-        Backend::CloudLightGrid::record(cmd, m_cloudRasterLayout, m_cloudRasterPipeline);
+-    }
+     vkCmdPushConstants(cmd, m_cloudRasterLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(push), &push);
+     // March: one thread per marched pixel (compacted; see cloud_raster.comp).
+     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_cloudRasterPipeline);
+diff --git a/RayTrophiStudio/source/shaders/cloud_rt.glsl b/RayTrophiStudio/source/shaders/cloud_rt.glsl
+--- a/RayTrophiStudio/source/shaders/cloud_rt.glsl
++++ b/RayTrophiStudio/source/shaders/cloud_rt.glsl
+@@ -39,9 +39,6 @@
+ #define CLOUD_VOLUME_BINDING 37
+ #endif
+ #include "cloud_common.glsl"
+-#ifdef CLOUD_LIGHT_GRID
+-#include "cloud_light_grid.glsl"
+-#endif
+ #include "cloud_cirrus_shape.glsl"
+ 
+ layout(set = CLOUD_SET, binding = CLOUD_MAJORANT_BINDING) uniform sampler2D cloudMajorantMap;
+@@ -831,10 +828,6 @@
+                     // quadrature has nothing to alias.
+                     bool lightDetail = !secondary && T > 0.35 && !fogLayer;
+                     float lt = 0.0;
+-#ifdef CLOUD_LIGHT_GRID
+-                    float gridTau = lightDetail && lightTaps == 6 ?
+-                                    cloudGridTail(li, p, alt) : -1.0;
+-#endif
+ #ifdef CLOUD_STABLE_SKY
+                     lightDetail = lightDetail && farLod < 1.0;
+ #endif
+@@ -845,9 +838,6 @@
+                     float nearTau = 0.0;
+ #endif
+                     for (int j = 0; j < lightTaps; ++j) {
+-#ifdef CLOUD_LIGHT_GRID
+-                        if (j == 3 && gridTau >= 0.0) break;
+-#endif
+ #ifdef CLOUD_REUSE_FAR_SUN
+                         if (j == 3 && shareTail) {
+                             nearTau = tau;
+@@ -866,11 +856,7 @@
+                         tau += cloudDensity(q, lightDetail && j < 3 && j < lightTaps - 1) * seg;
+                         lt += seg;
+                     }
+-#ifdef CLOUD_LIGHT_GRID
+-                    if (gridTau >= 0.0) {
+-                        tau += gridTau;
+-                    } else
+-#elif defined(CLOUD_REUSE_FAR_SUN)
++#ifdef CLOUD_REUSE_FAR_SUN
+                     if (reuseTail) {
+                         tau += farSunTau;
+                     } else
+diff --git a/RayTrophiStudio/source/shaders/cloud_raster.comp b/RayTrophiStudio/source/shaders/cloud_raster.comp
+--- a/RayTrophiStudio/source/shaders/cloud_raster.comp
++++ b/RayTrophiStudio/source/shaders/cloud_raster.comp
+@@ -21,9 +21,6 @@
+ 
+ // cloud_rt.glsl reads worldData.w.{sunDir, sunIntensity, atmosphereHeight,
+ // _pad5} and atmosphereLUTs[0]; this block provides exactly those names.
+-#if !defined(RT_TEST_CLOUD_FAR_SUN) || !RT_TEST_CLOUD_FAR_SUN
+-#define CLOUD_LIGHT_GRID
+-#endif
+ #include "cloud_raster_frame.glsl"
+ 
+ #define CLOUD_SET 0
+@@ -55,13 +52,6 @@
+ }
+ 
+ void main() {
+-#ifdef CLOUD_LIGHT_GRID
+-    cloudGridSetup();
+-    if (cloudInterleave.n == 0u) {
+-        cloudGridBake();
+-        return;
+-    }
+-#endif
+     ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+     if (cell.x >= int(cloudInterleave.freshW) || cell.y >= int(cloudInterleave.freshH)) return;
+     uvec2 sz = worldData.info.xy;
+diff --git a/RayTrophiStudio/source/shaders/cloud_raster_frame.glsl b/RayTrophiStudio/source/shaders/cloud_raster_frame.glsl
+--- a/RayTrophiStudio/source/shaders/cloud_raster_frame.glsl
++++ b/RayTrophiStudio/source/shaders/cloud_raster_frame.glsl
+@@ -12,11 +12,7 @@
+     float shadowCenterZ;
+ };
+ 
+-#ifdef CLOUD_LIGHT_GRID
+-layout(set = 0, binding = 7, std430) buffer CloudRasterFrame {
+-#else
+ layout(set = 0, binding = 7, std430) readonly buffer CloudRasterFrame {
+-#endif
+     CloudWorldLite w;
+     vec4  camPos;         // xyz, w = tan(vertical fov / 2)
+     vec4  camRight;       // xyz, w = aspect
+@@ -29,9 +25,6 @@
+     uvec4 info;           // width, height, frame index, march steps
+     WeatherRenderData weatherEffects;
+     CloudFlashLightG flash[4];   // copy of cloudParams.flash (RayFusion surfaces)
+-#ifdef CLOUD_LIGHT_GRID
+-    float gridStorage[]; // last 48*12*48 floats, after all snow data
+-#endif
+ #ifdef CLOUD_SNOW_LAMPS
+     vec4 frameTail[]; // surface packet, then 4 local lights (5 vec4 each)
+ #endif
+diff --git a/RayTrophiStudio/source/shaders/cloud_light_grid.glsl b/RayTrophiStudio/source/shaders/cloud_light_grid.glsl
+deleted file mode 100644
+--- a/RayTrophiStudio/source/shaders/cloud_light_grid.glsl
++++ /dev/null
+@@ -1,71 +0,0 @@
+-// One camera-local, world-snapped grid for the storm column or the first
+-// active liquid layer. The other layers still receive exact sun marches.
+-const ivec3 cloudGridSize = ivec3(48, 12, 48);
+-const float cloudGridPitch = 256.0;
+-int cloudGridLayer = -1;
+-int cloudGridStart = -1;
+-vec3 cloudGridOrigin;
+-vec3 cloudGridStep;
+-
+-void cloudGridSetup() {
+-    cloudGridStart = worldData.gridStorage.length() - 48 * 12 * 48;
+-    // Older hosts and Android expose only the fixed frame prefix.
+-    if (cloudGridStart < 0) return;
+-    for (int i = 3; i >= 0; --i) {
+-        CloudLayerG layer = cloudParams.layers[i];
+-        if (layer.b.w < 0.5 || layer.b.x <= 0.0 || layer.a.z <= 0.0) continue;
+-        cloudGridLayer = i;
+-        if (i == 3) break;
+-    }
+-    if (cloudGridLayer < 0) return;
+-    CloudLayerG layer = cloudParams.layers[cloudGridLayer];
+-    vec2 centre = floor(worldData.camPos.xz / cloudGridPitch) * cloudGridPitch;
+-    cloudGridStep = vec3(cloudGridPitch, max(layer.a.y, 1.0) / 11.0, cloudGridPitch);
+-    cloudGridOrigin = vec3(centre.x, layer.a.x, centre.y) -
+-                      vec3(23.5, 0.0, 23.5) * cloudGridStep;
+-}
+-
+-int cloudGridIndex(ivec3 cell) {
+-    return cloudGridStart + cell.x + 48 * (cell.y + 12 * cell.z);
+-}
+-
+-void cloudGridBake() {
+-    ivec3 cell = ivec3(gl_GlobalInvocationID);
+-    if (cloudGridLayer < 0 || any(greaterThanEqual(cell, cloudGridSize))) return;
+-    vec3 p = cloudGridOrigin + vec3(cell) * cloudGridStep;
+-    // Invert cloudAltitude on the upper hemisphere. Grid y is altitude,
+-    // whereas cloudDensity takes a scene-space point.
+-    float radius = cloudParams.wind.z + p.y;
+-    p.y = sqrt(max(0.0, radius * radius - dot(p.xz, p.xz))) + cloudPlanetCenter().y;
+-    vec3 sun = normalize(worldData.w.sunDir);
+-    const vec4 midpoint = vec4(440.0, 920.0, 1880.0, 4020.0);
+-    const vec4 segment = vec4(320.0, 640.0, 1280.0, 3000.0);
+-    float tau = 0.0;
+-    for (int j = 0; j < 4; ++j) {
+-        tau += cloudDensity(p + sun * midpoint[j], false) * segment[j];
+-    }
+-    worldData.gridStorage[cloudGridIndex(cell)] = tau;
+-}
+-
+-// A negative result requests the original quadrature. Interpolate optical
+-// depth only in coherent neighbourhoods to avoid leaking light across rims.
+-float cloudGridTail(int li, vec3 p, float altitude) {
+-    if (li != cloudGridLayer) return -1.0;
+-    vec3 coord = (vec3(p.x, altitude, p.z) - cloudGridOrigin) / cloudGridStep;
+-    ivec3 lo = ivec3(floor(coord));
+-    if (any(lessThan(lo, ivec3(0))) || any(greaterThanEqual(lo, cloudGridSize - 1))) {
+-        return -1.0;
+-    }
+-    vec3 f = fract(coord);
+-    float tau = 0.0;
+-    float low = 1e30, high = 0.0;
+-    for (int i = 0; i < 8; ++i) {
+-        ivec3 offset = ivec3(i & 1, (i >> 1) & 1, i >> 2);
+-        float v = worldData.gridStorage[cloudGridIndex(lo + offset)];
+-        vec3 w = mix(1.0 - f, f, vec3(offset));
+-        tau += v * w.x * w.y * w.z;
+-        low = min(low, v);
+-        high = max(high, v);
+-    }
+-    return high - low <= 0.35 + 0.25 * low ? tau : -1.0;
+-}
+diff --git a/RayTrophiStudio/source/src/Backend/CloudLightGrid.h b/RayTrophiStudio/source/src/Backend/CloudLightGrid.h
+deleted file mode 100644
+--- a/RayTrophiStudio/source/src/Backend/CloudLightGrid.h
++++ /dev/null
+@@ -1,108 +0,0 @@
+-#pragma once
+-
+-#include "Backend/CloudParams.h"
+-#include "Atmosphere/WeatherSurfaceField.h"
+-#include "Atmosphere/ObjectSnow.h"
+-#include "SnowLocalLights.h"
+-
+-#include <cmath>
+-#include <cstdint>
+-#include <vulkan/vulkan.h>
+-
+-namespace Backend::CloudLightGrid {
+-
+-// Keep frameTail.length() ending immediately after the snow lamps in cloud_scene.
+-constexpr uint64_t sceneBytes = sizeof(CloudRasterFrameGPU) +
+-    sizeof(atmosphere::surface::Packet) + sizeof(atmosphere::surface::ObjectSnow) +
+-    sizeof(SnowLocalLights);
+-constexpr uint32_t width = 48;
+-constexpr uint32_t height = 12;
+-constexpr uint64_t gridBytes = width * height * width * sizeof(float);
+-static_assert(sizeof(CloudRasterFrameGPU) == 384, "CloudRasterFrameGPU ABI mismatch");
+-static_assert(sceneBytes % 16 == 0, "Cloud light grid must start on a 16-byte boundary");
+-static_assert(gridBytes == 110592, "Cloud light grid must stay 48x12x48 floats");
+-#if defined(__ANDROID__)
+-constexpr uint64_t allocationBytes = sceneBytes;
+-#else
+-constexpr uint64_t allocationBytes = sceneBytes + gridBytes;
+-#endif
+-
+-struct State {
+-    bool valid = false;
+-    uint64_t field = 0;
+-    float centreX = 0, centreZ = 0;
+-    float sun[3]{};
+-    float windX = 0, windZ = 0;
+-    float evolution = 0, time = 0;
+-
+-    bool refresh(const CloudRasterFrameGPU& frame, const CloudParamsGPU& params,
+-                 uint64_t fieldKey, bool stormCells) {
+-        // Match cloud_rt.glsl sunUp: dawn must refill even if direction barely
+-        // changed overnight, and a sun below -0.1 skips the sun march entirely.
+-        if (frame.sunIntensity <= 1e-5f || frame.sunDir[1] <= -0.1f) {
+-            valid = false;
+-            return false;
+-        }
+-        // Match cloudGridSetup(): skip empty barriers and dispatches when no
+-        // liquid layer or storm column (layers 0..3) is active.
+-        bool hasGridLayer = false;
+-        for (int i = 0; i < 4; ++i) {
+-            const auto& layer = params.layers[i];
+-            if (layer.b[3] >= 0.5f && layer.b[0] > 0.0f && layer.a[2] > 0.0f) {
+-                hasGridLayer = true;
+-                break;
+-            }
+-        }
+-        if (!hasGridLayer) {
+-            valid = false;
+-            return false;
+-        }
+-        const float x = std::floor(frame.camPos[0] / 256.0f);
+-        const float z = std::floor(frame.camPos[2] / 256.0f);
+-        const float dx = params.wind[0] - windX;
+-        const float dz = params.wind[1] - windZ;
+-        const float dt = std::fabs(params.cirrusDirection[2] - time);
+-        bool changed = !valid || field != fieldKey || centreX != x || centreZ != z ||
+-            dx * dx + dz * dz >= 64.0f ||
+-            std::fabs(params.weather[2] - evolution) >= 0.015f ||
+-            (stormCells && dt >= 0.1f) || dt > 30.0f;
+-        for (int i = 0; i < 3; ++i) {
+-            changed |= std::fabs(frame.sunDir[i] - sun[i]) > 0.0005f;
+-        }
+-        if (!changed) {
+-            return false;
+-        }
+-        field = fieldKey;
+-        centreX = x;
+-        centreZ = z;
+-        windX = params.wind[0];
+-        windZ = params.wind[1];
+-        evolution = params.weather[2];
+-        time = params.cirrusDirection[2];
+-        for (int i = 0; i < 3; ++i) {
+-            sun[i] = frame.sunDir[i];
+-        }
+-        valid = true;
+-        return true;
+-    }
+-};
+-
+-// The same pipeline uses n=0 for the prepass. Zero fresh dimensions make
+-// this a no-op on older raster shaders. The caller restores the march push.
+-inline void record(VkCommandBuffer cmd, VkPipelineLayout layout, VkPipeline pipeline) {
+-    VkMemoryBarrier barrier{};
+-    barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+-    barrier.srcAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+-    barrier.dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+-    constexpr auto compute = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+-    vkCmdPipelineBarrier(cmd, compute, compute, 0, 1, &barrier, 0, nullptr, 0, nullptr);
+-    constexpr uint32_t bake[5]{};
+-    vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(bake), bake);
+-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
+-    vkCmdDispatch(cmd, (width + 7) / 8, (height + 7) / 8, width);
+-    barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+-    barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+-    vkCmdPipelineBarrier(cmd, compute, compute, 0, 1, &barrier, 0, nullptr, 0, nullptr);
+-}
+-
+-} // namespace Backend::CloudLightGrid
+diff --git a/scripts/test/rt_test_cumulus_sdf_ipc.py b/scripts/test/rt_test_cumulus_sdf_ipc.py
+--- a/scripts/test/rt_test_cumulus_sdf_ipc.py
++++ b/scripts/test/rt_test_cumulus_sdf_ipc.py
+@@ -1,4 +1,4 @@
+-"""Normal cumulus SDF volumes and the cloud light grid, live. Never saves, never launches.
++"""Normal cumulus SDF volumes, live. Never saves, never launches.
+ 
+     python scripts/test/rt_test_cumulus_sdf_ipc.py <picture folder> [--player] [preset ...]
+ 
+diff --git a/scripts/test/check_cloud_light_grid.py b/scripts/test/check_cloud_light_grid.py
+--- a/scripts/test/check_cloud_light_grid.py
++++ b/scripts/test/check_cloud_light_grid.py
+@@ -1,101 +1,26 @@
+-"""Offline invariants for the 48x12x48 cloud light grid."""
+-from math import floor, isclose
++"""Regression check after retiring the 3D light grid. No application required."""
+ from pathlib import Path
+ 
+-DIM = (48, 12, 48)
+-NEAR = (40.0, 80.0, 160.0)
+-CACHED_MIDPOINTS = (440.0, 920.0, 1880.0, 4020.0)
+-WEIGHTED_FAR = (320.0, 640.0, 1280.0, 3000.0)
+-
+-
+-def index(x, y, z):
+-    return x + DIM[0] * (y + DIM[1] * z)
+-
+-
+-def trilerp(c, p):
+-    x, y, z = p
+-    out = 0.0
+-    for dz in (0, 1):
+-        for dy in (0, 1):
+-            for dx in (0, 1):
+-                out += c[dx, dy, dz] * (x if dx else 1 - x) * (y if dy else 1 - y) * (z if dz else 1 - z)
+-    return out
+-
+-
+-def sample(grid, p, fallback):
+-    cell = tuple(floor(v) for v in p)
+-    if any(v < 0 or v >= DIM[i] - 1 for i, v in enumerate(cell)):
+-        return fallback
+-    base = tuple(p[i] - cell[i] for i in range(3))
+-    return trilerp({(dx, dy, dz): grid[index(cell[0] + dx, cell[1] + dy, cell[2] + dz)]
+-                    for dz in (0, 1) for dy in (0, 1) for dx in (0, 1)}, base)
+-
+-
+-def check():
+-    assert index(1, 0, 0) == 1 and index(0, 1, 0) == 48 and index(0, 0, 1) == 576
+-    assert len({index(x, y, z) for z in range(48) for y in range(12) for x in range(48)}) == 48 * 12 * 48
+-    affine = {index(x, y, z): 3.0 + 2.0 * x - 0.5 * y + 0.25 * z
+-              for z in range(48) for y in range(12) for x in range(48)}
+-    p = (7.25, 3.5, 12.125)
+-    assert isclose(sample(affine, p, -1), 3 + 2 * p[0] - .5 * p[1] + .25 * p[2], abs_tol=1e-12)
+-    weights = {(dx, dy, dz): 1.0 + .1 * dx + .2 * dy + .3 * dz
+-               for dz in (0, 1) for dy in (0, 1) for dx in (0, 1)}
+-    values = {(dx, dy, dz): 10.0 * weights[dx, dy, dz]
+-              for dx, dy, dz in weights}
+-    q = (.25, .5, .75)
+-    assert isclose(trilerp(values, q) / trilerp(weights, q),
+-                   10.0, abs_tol=1e-12)
+-    for p in ((-1e-4, 1, 1), (47.0, 1, 1), (1, -1e-4, 1), (1, 11.0, 1),
+-              (1, 1, -1e-4), (1, 1, 47.0)):
+-        assert sample(affine, p, 99.0) == 99.0
+-    assert NEAR == (40.0, 80.0, 160.0)
+-    distance = sum(NEAR)
+-    for mid, weight in zip(CACHED_MIDPOINTS, WEIGHTED_FAR):
+-        assert mid == distance + weight / 2
+-        distance += weight
+-    assert distance == 5520
+-    # Near-uniform optical depth is safe to interpolate. A bright hole in
+-    # even one corner of a shaded cell must force the full sun march.
+-    def coherent(corners):
+-        low = min(corners)
+-        return max(corners) - low <= .35 + .25 * low
+-    assert coherent([0.0] * 8)
+-    assert coherent([10.0, 12.0] * 4)
+-    assert not coherent([10.0] * 7 + [0.0])
+-    src = Path(__file__).resolve().parents[2] / "RayTrophiStudio/source"
+-    shader = (src / "shaders/cloud_light_grid.glsl").read_text(encoding="utf-8")
+-    march = (src / "shaders/cloud_rt.glsl").read_text(encoding="utf-8")
+-    host = (src / "src/Backend/VulkanDeviceClouds.cpp").read_text(encoding="utf-8")
+-    grid = (src / "src/Backend/CloudLightGrid.h").read_text(encoding="utf-8")
+-    assert "ivec3(48, 12, 48)" in shader
+-    assert "worldData.gridStorage.length() - 48 * 12 * 48" in shader
+-    assert "high - low <= 0.35 + 0.25 * low" in shader
+-    for values in (CACHED_MIDPOINTS, WEIGHTED_FAR):
+-        assert "vec4" + str(values) in shader
+-    assert "if (j == 3 && gridTau >= 0.0) break" in march
+-    assert "sigma = mix(sigma, cheap, farLod)" in march
+-    assert "gridBytes = width * height * width * sizeof(float)" in grid
+-    assert "allocationBytes = sceneBytes;" in grid
+-    assert "frame{m_cloudRasterFrameBuf.buffer, 0, Backend::CloudLightGrid::sceneBytes}" in host
+-    assert grid.count("vkCmdPipelineBarrier(") == 2
+-    assert grid.index("vkCmdPipelineBarrier(") < grid.index("vkCmdDispatch(")
+-    assert grid.index("vkCmdDispatch(") < grid.rindex("vkCmdPipelineBarrier(")
+-    assert host.index("CloudLightGrid::record(") < host.index("// March: one thread")
+-    # Snow/lamp bounds, cache invalidation, and far-LOD transition invariants.
+-    assert "sizeof(CloudRasterFrameGPU) == 384" in grid
+-    assert "sceneBytes % 16 == 0" in grid
+-    assert "frame.sunDir[1] <= -0.1f" in grid
+-    assert "hasGridLayer" in grid
+-    assert host.count("lightGrid.valid = false;") >= 4
+-    assert "opt.hasLastParams" in host
+-    assert "Backend::CloudLightGrid::sceneBytes + Backend::CloudLightGrid::gridBytes" in host
+-    scene_shader = (src / "shaders/cloud_scene.comp").read_text(encoding="utf-8")
+-    assert "worldData.frameTail.length() - 20" in scene_shader
+-    assert "smoothstep(0.6, 1.4, footprint * L.c.y)" in march
+-    assert "wantDetail = wantDetail && farLod < 1.0;" in march
+-    assert "lightDetail = lightDetail && farLod < 1.0;" in march
+-
+-
+-if __name__ == "__main__":
+-    check()
+-    print("cloud light grid checks passed")
++src = Path(__file__).resolve().parents[2] / "RayTrophiStudio/source"
++sh = src / "shaders"
++backend = src / "src/Backend"
++host = (backend / "VulkanDeviceClouds.cpp").read_text(encoding="utf-8")
++march = (sh / "cloud_rt.glsl").read_text(encoding="utf-8")
++frame = (sh / "cloud_raster_frame.glsl").read_text(encoding="utf-8")
++raster = (sh / "cloud_raster.comp").read_text(encoding="utf-8")
++scene = (sh / "cloud_scene.comp").read_text(encoding="utf-8")
++assert not (backend / "CloudLightGrid.h").exists()
++assert not (sh / "cloud_light_grid.glsl").exists()
++for symbol in ("CloudLightGrid", "lightGrid", "refreshGrid", "CLOUD_LIGHT_GRID",
++               "gridStorage", "cloudGrid", "gridTau"):
++    assert symbol not in host + march + frame + raster, symbol
++assert "readonly buffer CloudRasterFrame" in frame
++assert "ci.size = kCloudSceneFrameBytes;" in host
++assert "sizeof(Backend::SnowLocalLights)" in host
++assert "worldData.frameTail.length() - 20" in scene
++assert "smoothstep(0.6, 1.4, footprint * L.c.y)" in march
++assert "wantDetail = wantDetail && farLod < 1.0;" in march
++assert "lightDetail = lightDetail && farLod < 1.0;" in march
++assert "tau += cloudDensity(q, false) * 3000.0;" in march
++assert "cloudVolumeLastSdf" in march
++print("Direct cloud lighting, snow layout and distant LOD checks passed")

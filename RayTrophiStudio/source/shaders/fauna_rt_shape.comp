@@ -1,0 +1,49 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_scalar_block_layout : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_buffer_reference_uvec2 : require
+#include "fauna_shape.glsl"
+
+// Writes the bodies of the creatures into the vertex buffers of their acceleration structure
+// (VulkanBackend_FaunaRt.cpp). One dispatch per detail level: every body in it has the same
+// number of vertices, three per triangle.
+layout(local_size_x = 64) in;
+
+struct Creature {
+    vec4 place, gait, up, mood;                 // now, as in fauna_animal.vert
+    vec4 placeWas, gaitWas, upWas, moodWas;     // one traced frame ago
+};
+
+layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer Herd {
+    BeastLook looks[32];
+    Creature creatures[];
+};
+layout(buffer_reference, scalar, buffer_reference_align = 4) writeonly buffer Points { vec3 v[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 16) writeonly buffer Records { vec4 v[]; };
+
+layout(push_constant, scalar) uniform Batch {
+    uvec2 herd, positions, normals, records;
+    uint firstCreature, creatureCount, firstVertex, bodyVertices;
+    int rings, sides;
+} pc;
+
+void main() {
+    uint at = gl_GlobalInvocationID.x;
+    if (at >= pc.creatureCount * pc.bodyVertices) return;
+    Creature c = Herd(pc.herd).creatures[pc.firstCreature + at / pc.bodyVertices];
+    BeastLook look = Herd(pc.herd).looks[min(uint(c.up.w + 0.5), 31u)]; // birds and fish ignore it
+    int corner = int(at % pc.bodyVertices);
+    FaunaPoint now = faunaShape(corner, pc.rings, pc.sides, c.place, c.gait, c.up, c.mood, look);
+    FaunaPoint was = faunaShape(corner, pc.rings, pc.sides, c.placeWas, c.gaitWas, c.upWas, c.moodWas, look);
+    uint v = pc.firstVertex + at;
+    // A bad number would poison the whole tree, not one triangle.
+    bool sane = !any(isnan(now.world)) && !any(isinf(now.world));
+    vec3 world = sane ? now.world : c.place.xyz;
+    Points(pc.positions).v[v] = world;
+    float len = dot(now.normal, now.normal);
+    Points(pc.normals).v[v] = len > 1e-12 ? now.normal * inversesqrt(len) : vec3(0.0, 1.0, 0.0);
+    Records(pc.records).v[2u * v] = vec4(clamp(now.albedo, vec3(0.0), vec3(0.95)), 0.0);
+    Records(pc.records).v[2u * v + 1u] =
+        vec4(any(isnan(was.world)) || any(isinf(was.world)) ? world : was.world, 0.0);
+}

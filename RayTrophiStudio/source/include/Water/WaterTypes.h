@@ -137,6 +137,7 @@ struct WaterMaterialDesc {
     float causticIntensity = 0.45f;
     float causticScale = 2.0f;
     float causticSpeed = 1.0f;
+    float turbidity = 0.0f;
 };
 
 struct WaterFoamDesc {

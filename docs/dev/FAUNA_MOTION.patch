@@ -1,0 +1,89 @@
+--- a/RayTrophiStudio/source/include/Backend/VulkanViewportBackend.h
++++ b/RayTrophiStudio/source/include/Backend/VulkanViewportBackend.h
+@@ -249,6 +249,7 @@
+     bool m_rasterPreviousClipStored = false;
+     // Water wrote the motion and reactive targets this frame (W2b).
+     bool m_waterTemporalWritten = false;
++    bool m_faunaMotionActive = false;
+ 
+     std::shared_ptr<struct RasterSkinningBatchState> m_rasterSkinningBatch;
+     // What the next full raster build needs to keep unchanged meshes (RasterMeshKeep.h).
+--- a/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp
++++ b/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp
+@@ -4997,7 +4997,12 @@
+   //   (postPipeline null) HDR gecisi ACILMAZ, yoksa ekranda ham scene-linear
+   //   goruntu kalirdi -- "viewport asiri parlak" diye raporlanan, sebebi
+   //   goruntude yazmayan bir ariza.
+-  const bool hdrNeedObjectMotion =
++  const bool drawFauna = hdrPassActive && Fauna::Render::hasLife();
++  m_faunaMotionActive = drawFauna && m_taaEnabled && m_rasterPreviousClipStored;
++  if (!m_faunaMotionActive) {
++    Fauna::Render::resetMotion(this);
++  }
++  const bool hdrNeedObjectMotion = m_faunaMotionActive ||
+       useRasterFsr || (m_taaEnabled && (!m_rasterGlobalInstBuf ||
+                                         m_rasterGlobalInstBuf->hasMotion()));
+   const VkRenderPass activeHdrPass =
+@@ -5997,9 +6002,16 @@
+     };
+ 
+     // Living World R1: before the water, so that water covers and refracts insects.
+-    if (Fauna::Render::hasLife()) {
++    if (drawFauna) {
+       Fauna::Render::Target insects;
+       insects.color = m_interactiveViewport.hdrColorImage.view;
++      insects.motion = m_interactiveViewport.objectPreviousClipImage.view;
++      if (m_faunaMotionActive) {
++        insects.current = &viewProjUnjittered;
++        if (m_taaHasPrevViewProj && m_taaPrevDValid) {
++          insects.previous = &m_taaPrevViewProj;
++        }
++      }
+       insects.coverageFrame = m_taaEnabled ? m_taaFrameIndex : 0;
+       insects.depth = m_interactiveViewport.depthImage.view;
+       insects.image = {static_cast<uint32_t>(width), static_cast<uint32_t>(height)};
+@@ -6026,9 +6038,10 @@
+       temporal.motionView = m_interactiveViewport.objectPreviousClipImage.view;
+       temporal.reactiveView = m_interactiveViewport.waterReactiveImage.view;
+       // The condition under which TAA and FSR trust the scene's motion vectors.
+-      temporal.motionHoldsScene = m_rasterPreviousClipStored && hdrNeedObjectMotion &&
+-          m_rasterUseGlobalInstBuffer &&
+-          (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion());
++      temporal.motionHoldsScene = m_faunaMotionActive ||
++          (m_rasterPreviousClipStored && hdrNeedObjectMotion &&
++           m_rasterUseGlobalInstBuffer &&
++           (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion()));
+       temporal.viewProjUnjittered = motionViewProj;
+       temporal.prevViewProjUnjittered =
+           (m_taaHasPrevViewProj && m_taaPrevDValid) ? prevViewProj : nullptr;
+@@ -6837,6 +6850,7 @@
+     const bool submitted = m_rasterFrameRing->submitFrame(
+         m_interactiveViewport.colorImage, &submitMs, captureReadback);
+     if (!submitted) {
++      Fauna::Render::resetMotion(this);
+       if (useRasterFsr) {
+         invalidateRasterFsrHistory();
+       }
+--- a/RayTrophiStudio/source/src/Viewport/RasterTaa.cpp
++++ b/RayTrophiStudio/source/src/Viewport/RasterTaa.cpp
+@@ -431,7 +431,7 @@
+     }
+     // Water leaves the whole motion image valid: it clears what the scene
+     // pass did not write.
+-    const bool hasObjectMotion = m_waterTemporalWritten ||
++    const bool hasObjectMotion = m_faunaMotionActive || m_waterTemporalWritten ||
+         (m_rasterUseGlobalInstBuffer &&
+          (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion() ||
+           FoliageWindSystem::isRasterGpuWindEnabled()));
+--- a/RayTrophiStudio/source/src/Viewport/RasterFsr.cpp
++++ b/RayTrophiStudio/source/src/Viewport/RasterFsr.cpp
+@@ -519,7 +519,8 @@
+     const bool cameraHistory =
+         m_taaHasPrevViewProj && m_taaPrevDValid && forwardDot >= 0.7 &&
+         m_taaPrevProjD[3][3] < 0.5 && m_rasterFsrGeometryGeneration == rasterHistoryGeneration();
+-    const bool objectHistory = m_waterTemporalWritten || (m_rasterUseGlobalInstBuffer &&
++    const bool objectHistory = m_faunaMotionActive || m_waterTemporalWritten ||
++        (m_rasterUseGlobalInstBuffer &&
+         (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion()));
+     push.historyFlags = (cameraHistory ? 1u : 0u) | (objectHistory ? 2u : 0u) |
+                         (m_waterTemporalWritten ? 4u : 0u);

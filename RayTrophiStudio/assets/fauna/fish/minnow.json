@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "fish.minnow",
+  "name": "River Minnow",
+  "enabled": true,
+  "cruise_mps": 0.75,
+  "flee_mps": 2.8,
+  "tail_hz": 6.5,
+  "flee_dist_m": 3.5,
+  "look": {
+    "body_color": [0.50, 0.56, 0.52],
+    "belly_color": [0.85, 0.88, 0.86],
+    "fin_color": [0.42, 0.44, 0.42],
+    "length_m": 0.09,
+    "height_m": 0.022,
+    "width_m": 0.012
+  }
+}

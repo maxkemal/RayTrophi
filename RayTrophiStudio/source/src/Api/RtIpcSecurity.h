@@ -50,6 +50,8 @@ void shutdown() noexcept;
 Authentication authenticate(const std::string& raw_token,
                             const std::string& remote_address = {});
 bool authorize(uint32_t capabilities, const std::string& method, std::string& error);
+// True for a method that edits what the project file stores (not view, playback or solver steps).
+bool editsProject(const std::string& method);
 bool authorizePath(const std::string& method, const std::string& path,
                    std::string& error);
 

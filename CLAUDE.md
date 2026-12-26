@@ -127,6 +127,21 @@ Doğrulama için aldığın görüntüler (`viewport.get_screenshot`, `render.st
 ve kökte 22 ajan görüntüsü birikmişti; `.gitignore` sonradan eklendiği için
 takip edilmeye devam etmişlerdi ve elle temizlendi.
 
+## 4c. Geçici kopyalar iş bitince SİLİNİR (bütün ajanlar)
+
+Kaynak kopyası, sahne kopyası (`.rtp` + `.bin`), derleme denemesi, indirilen SDK ve arşiv,
+önizleme klasörü: işi bitiren ajan, işi bitti demeden önce kendi açtıklarını siler.
+
+- Klasör adı ajanı ve işi söylesin: `%TEMP%\rt_<ajan>_<iş>` (ör. `rt_codex_c18`).
+- Teslim edilen yama ya da varlık önce `docs/dev/` ya da asıl yerine konur, sonra kopya silinir.
+- Bir sonraki adım için gerekiyorsa panodaki §1 satırına yolunu ve ne zaman silineceğini yaz.
+- Yalnız kendi açtığını sil. Başkasının klasöründe önce içeriğe bak; tek kopya olabilecek
+  `.blend`, `.rtp`, `.patch` varsa arşivdekiyle karşılaştır, emin değilsen kullanıcıya sor.
+- `%LOCALAPPDATA%\RayTrophi` (doku önbelleği, SDK) ve `RayTrophiStudio` geçici DEĞİLDİR.
+
+Gerekçe: 2026-12-24'te kullanıcının `%LOCALAPPDATA%` klasörü 86 GB idi; geçici klasörde
+biten işlerden kalma 67 ajan klasörü ve altı eski ada sahnesi kopyası bulundu.
+
 ## 5. Geriye uyum yükü yok
 
 Bir yol doğrulanıp ölü olduğu anlaşıldıysa **sök**. İki kod yolunu "her ihtimale

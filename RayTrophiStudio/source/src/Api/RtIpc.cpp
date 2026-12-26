@@ -1,5 +1,13 @@
+#ifndef RT_PLAYER
+#ifndef RT_PLAYER
+#include "Import/StudioUsdExport.h"
+#endif
+#include "Import/StudioUsd.h"
+#endif
 #include "RtPlayerIpcPolicy.h"
+#include "TerrainLodApi.h"
 #include "Core/RuntimeProjectHost.h"
+#include "ProjectManager.h"
 #include "Api/RtApiVdbVolume.h"
 #include "Fluid/MixedGpuStageDiagnostics.h"
 #include "RtIpcLiquidEmission.h"
@@ -90,6 +98,14 @@
 #include "RtIpcModelGen.h"
 #include "RtIpcMeshBoolean.h"
 #include "RtIpcWear.h"
+#include "RtIpcWorldEntities.h"
+#include "RtIpcWorldTime.h"
+#include "RtIpcWorldNight.h"
+#include "RtIpcVolumetricLight.h"
+#include "RtIpcFauna.h"
+#include "RtIpcInventory.h"
+#include "RtIpcAnimals.h"
+#include "RtIpcEcosystem.h"
 #include "RtIpcPropertyKeys.h"
 #include "RtIpcWater.h"
 #include "RtIpcGame.h"
@@ -1214,6 +1230,12 @@ json errorResponse(const json& result) {
     return response;
 }
 
+// One place for every edit: a handler that forgets to mark the project loses the
+// "save changes?" prompt and silences autosave, with no other symptom.
+void markProjectEdited(const std::string& method) {
+    if (rtipc_security::editsProject(method)) ProjectManager::getInstance().markModified();
+}
+
 json dispatchMethod(const std::string& method, const json& params) {
     if (!rtipc_product::supportsMethod(method)) {
         return json{{"__error", "unsupported_in_player: " + method}};
@@ -1455,7 +1477,10 @@ json dispatchMethod(const std::string& method, const json& params) {
                     json result = dispatchMethod(child_method, child_params);
                     if (result.is_object() && result.contains("__error"))
                         output.push_back(errorResponse(result));
-                    else output.push_back(json{{"result", result}});
+                    else {
+                        markProjectEdited(child_method);
+                        output.push_back(json{{"result", result}});
+                    }
                 } catch (const std::exception& e) {
                     output.push_back(json{{"error", e.what()}});
                 }
@@ -2223,6 +2248,12 @@ json dispatchMethod(const std::string& method, const json& params) {
             return name.empty() ? rtapi::clearSolo() : rtapi::setSoloObject(name);
         });
     }
+#ifndef RT_PLAYER
+    if (method == "scene.usd_status") {
+        // Answered here: the main loop serves no queue while a scene is loading.
+        return json::parse(StudioUsd::status());
+    }
+#endif
     if (method == "scene.import_model") {
         std::string path = requireString(params, "path");
         return enqueueResult([path](UIContext&) {
@@ -2286,6 +2317,20 @@ json dispatchMethod(const std::string& method, const json& params) {
                         {"scene_vdb_count", info.scene_vdb_count}};
         });
     }
+#ifndef RT_PLAYER
+    if (method == "scene.export_usd") {
+        std::string path = requireString(params, "path");
+        const bool overwrite = params.value("overwrite", false);
+        return enqueueQuery([path, overwrite](UIContext& ctx) -> json {
+            std::string out;
+            auto r = StudioUsd::exportScene(ctx, path, overwrite, out);
+            if (!r.ok) {
+                return json{{"__error", r.error}};
+            }
+            return json::parse(out);
+        });
+    }
+#endif
     if (method == "scene.export_gltf") {
         // Export had no script surface at all until now, which is why a crowded
         // scene taking minutes on one core could only be found by hand. The reply
@@ -2482,6 +2527,21 @@ json dispatchMethod(const std::string& method, const json& params) {
         std::string slot = requireString(params, "slot");
         return enqueueResult([mat, slot](UIContext&) {
             return rtapi::clearMaterialTexture(mat, slot);
+        });
+    }
+    if (method == "material.memory") {
+        return enqueueQuery([](UIContext&) -> json {
+            json out;
+            auto result = rtapi::materialMemory(out);
+            return result ? out : json{{"__error", result.error}};
+        });
+    }
+    if (method == "material.purge_unused") {
+        const bool dry = optionalBool(params, "dry_run", true);
+        return enqueueQuery([dry](UIContext&) -> json {
+            json out;
+            auto result = rtapi::purgeUnusedMaterials(dry, out);
+            return result ? out : json{{"__error", result.error}};
         });
     }
     if (method == "material.textures") {
@@ -3447,8 +3507,11 @@ json dispatchMethod(const std::string& method, const json& params) {
     if (method == "scatter.add_library_source") {
         std::string group = requireString(params, "group");
         std::string relative_path = requireString(params, "relative_path");
-        return enqueueResult([group, relative_path](UIContext&) {
-            return rtapi::addLibraryScatterSource(group, relative_path);
+        const float height = optionalFloat(params, "height_m", -1.0f);
+        const float variation = optionalFloat(params, "height_variation", 0.15f);
+        const float tilt = optionalFloat(params, "ground_tilt", 0.0f);
+        return enqueueResult([group, relative_path, height, variation, tilt](UIContext&) {
+            return rtapi::addLibraryScatterSource(group, relative_path, height, variation, tilt);
         });
     }
     if (method == "scatter.set_settings") {
@@ -3605,6 +3668,7 @@ json dispatchMethod(const std::string& method, const json& params) {
             rtapi::Result r = rtapi::getScatterLod(group, l);
             if (!r.ok) return json{{"__error", r.error}};
             return json{{"mode", l.mode}, {"foliage", l.foliage},
+                        {"built_meshes", json::parse(l.built_meshes_json)},
                         {"lod1_px", l.lod1_px}, {"lod2_px", l.lod2_px},
                         {"proxy_px", l.proxy_px}, {"cull_px", l.cull_px},
                         {"lod1_keep", l.lod1_keep}, {"lod2_keep", l.lod2_keep},
@@ -5438,6 +5502,14 @@ json dispatchMethod(const std::string& method, const json& params) {
                         "flow", "wetness", "ice", "hardness"})},
                     {"has_node_graph", info.has_node_graph}, {"dirty", info.dirty}};
     };
+    if (method == "terrain.get_lod") {
+        return rtapi::terrainRasterLod();
+    }
+    if (method == "terrain.set_lod") {
+        return enqueueQuery([settings = params.value("settings", json(nullptr))](UIContext&) {
+            return rtapi::setTerrainRasterLodIpc(settings);
+        });
+    }
     if (method == "terrain.list") {
         return enqueueQuery([terrainInfoJson](UIContext&) {
             std::vector<rtapi::TerrainInfo> terrains;
@@ -5520,7 +5592,7 @@ json dispatchMethod(const std::string& method, const json& params) {
     auto terrainEvaluationJson = [](const rtapi::TerrainEvaluationInfo& info) {
         return json{{"terrain", info.terrain_name}, {"state", info.state},
                     {"progress", info.progress}, {"current_node_id", info.current_node_id},
-                    {"error", info.error}};
+                    {"error", info.error}, {"path", info.path}};
     };
     if (method == "terrain.evaluate") {
         std::string name = requireString(params, "name");
@@ -5538,6 +5610,35 @@ json dispatchMethod(const std::string& method, const json& params) {
             rtapi::Result r = rtapi::getTerrainEvaluationStatus(name, info);
             if (!r.ok) return json{{"__error", r.error}};
             return terrainEvaluationJson(info);
+        });
+    }
+    auto frozenNodeJson = [](const rtapi::TerrainFrozenNodeInfo& info) {
+        return json{{"node_id", info.node_id}, {"node_name", info.node_name},
+                    {"type_id", info.type_id}, {"state", info.state},
+                    {"settings_changed", info.settings_changed}, {"width", info.width},
+                    {"height", info.height}, {"bytes", info.bytes}, {"file", info.file}};
+    };
+    if (method == "terrain.list_frozen_nodes") {
+        std::string name = requireString(params, "name");
+        return enqueueQuery([name, frozenNodeJson](UIContext&) {
+            std::vector<rtapi::TerrainFrozenNodeInfo> nodes;
+            rtapi::Result r = rtapi::listTerrainFrozenNodes(name, nodes);
+            if (!r.ok) return json{{"__error", r.error}};
+            json list = json::array();
+            for (const auto& node : nodes) list.push_back(frozenNodeJson(node));
+            return json{{"nodes", std::move(list)}};
+        });
+    }
+    if (method == "terrain.set_node_frozen") {
+        std::string name = requireString(params, "name");
+        const int node_id = requireInt(params, "node_id");
+        const bool frozen = optionalBool(params, "frozen", true);
+        return enqueueQuery([name, node_id, frozen, frozenNodeJson](UIContext&) {
+            rtapi::TerrainFrozenNodeInfo info;
+            rtapi::Result r = rtapi::setTerrainNodeFrozen(
+                name, static_cast<unsigned int>(node_id), frozen, info);
+            if (!r.ok) return json{{"__error", r.error}};
+            return frozenNodeJson(info);
         });
     }
     if (method == "terrain.cancel_evaluation") {
@@ -5713,6 +5814,7 @@ json dispatchMethod(const std::string& method, const json& params) {
                                // Overlays render UNDER the snow the splat map
                                // placed; this exempts a slot from that burial.
                                {"overlay_ignore_cover", l.overlay_ignore_cover},
+                               {"terrain_blend", l.terrain_blend},
                                // channel_coverage 0 on a bound overlay means
                                // the graph never fills that channel, so the
                                // material cannot appear no matter the dials.
@@ -5737,6 +5839,12 @@ json dispatchMethod(const std::string& method, const json& params) {
         const bool hasUvScale = params.contains("uv_scale") && !params["uv_scale"].is_null();
         const bool hasStrength = params.contains("overlay_strength") &&
             !params["overlay_strength"].is_null();
+        const bool setBlend = params.contains("terrain_blend");
+        if (setBlend && (!params["terrain_blend"].is_number_integer() ||
+            params["terrain_blend"] < 0 || params["terrain_blend"] > 7)) {
+            throw std::runtime_error("terrain_blend requires an integer from 0 to 7");
+        }
+        int blend = setBlend ? params.at("terrain_blend").get<int>() : 0;
         const bool hasIgnoreCover = params.contains("overlay_ignore_cover") &&
             !params["overlay_ignore_cover"].is_null();
         if ((hasMaterial && !params["material"].is_string()) ||
@@ -5750,12 +5858,13 @@ json dispatchMethod(const std::string& method, const json& params) {
         float strength = hasStrength ? params["overlay_strength"].get<float>() : 1.0f;
         bool ignoreCover = hasIgnoreCover ? params["overlay_ignore_cover"].get<bool>() : false;
         return enqueueResult([name, slot, hasMaterial, material, hasUvScale, uvScale,
-                              hasStrength, strength, hasIgnoreCover, ignoreCover](UIContext&) {
+                              hasStrength, strength, hasIgnoreCover, ignoreCover, setBlend, blend](UIContext&) {
             return rtapi::setTerrainLayer(name, slot,
                                           hasMaterial ? &material : nullptr,
                                           hasUvScale ? &uvScale : nullptr,
                                           hasStrength ? &strength : nullptr,
-                                          hasIgnoreCover ? &ignoreCover : nullptr);
+                                          hasIgnoreCover ? &ignoreCover : nullptr,
+                                          setBlend ? &blend : nullptr);
         });
     }
     if (method == "terrain.list_satmap_presets") {
@@ -7282,6 +7391,19 @@ json dispatchMethod(const std::string& method, const json& params) {
             return out;
         });
     }
+    if (method == "viewport.set_raster_path") {
+        const std::string mode = requireString(params, "mode");
+        const int skipHidden = params.contains("skip_hidden")
+            ? (requireBool(params, "skip_hidden") ? 1 : 0) : -1;
+        return enqueueResult([mode, skipHidden](UIContext&) {
+            return rtapi::setRasterPath(mode, skipHidden);
+        });
+    }
+    if (method == "viewport.raster_path") {
+        return enqueueQuery([](UIContext&) {
+            return rasterPathDictionary<json>();
+        });
+    }
     if (method == "viewport.raster_depth_prepass") {
         return enqueueQuery([](UIContext&) {
             return rasterDepthPrepassDictionary<json>();
@@ -7390,6 +7512,51 @@ json dispatchMethod(const std::string& method, const json& params) {
         if (dispatchPropertyKeysIpc(method, params,
                 [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, property_keys_result))
             return property_keys_result;
+    }
+    {
+        json world_result;
+        if (dispatchWorldEntitiesIpc(method, params,
+                [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, world_result))
+            return world_result;
+    }
+    {
+        json time_result;
+        if (dispatchWorldTimeIpc(method, params,
+                [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, time_result))
+            return time_result;
+    }
+    {
+        json night_result;
+        if (dispatchWorldNightIpc(method, params,
+                [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, night_result))
+            return night_result;
+    }
+    {
+        json volume_result;
+        if (dispatchVolumetricLightIpc(method, params,
+                [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, volume_result))
+            return volume_result;
+    }
+    {
+        json fauna_result;
+        if (dispatchInventoryIpc(method, params,
+                [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, fauna_result))
+            return fauna_result;
+        if (dispatchFaunaIpc(method, params,
+                [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, fauna_result))
+            return fauna_result;
+    }
+    {
+        json animals_result;
+        if (dispatchAnimalsIpc(method, params,
+                [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, animals_result))
+            return animals_result;
+    }
+    {
+        json ecosystem_result;
+        if (dispatchEcosystemIpc(method, params,
+                [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, ecosystem_result))
+            return ecosystem_result;
     }
     {
         json water_result;
@@ -8902,6 +9069,7 @@ bool authorizeRemoteCall(uint32_t capabilities, const std::string& method,
     if (!rtipc_security::authorize(capabilities, method, error)) return false;
     const char* key = nullptr;
     if (method == "scene.import_model" || method == "scene.import_vdb" ||
+        method == "scene.export_usd" ||
         method == "project.open" || method == "scene.load" ||
         method == "project.save" || method == "project.save_player" ||
         method == "script.run_file") key = "path";
@@ -9017,9 +9185,9 @@ std::string processJsonMessage(const std::string& message,
             }
         }
         json result = dispatchMethod(method, params);
-        response = result.is_object() && result.contains("__error")
-            ? errorResponse(result)
-            : json{{"result", result}};
+        const bool rejected = result.is_object() && result.contains("__error");
+        if (!rejected) markProjectEdited(method);
+        response = rejected ? errorResponse(result) : json{{"result", result}};
         response["id"] = request_id;
     } catch (const json::exception& e) {
         response = json{{"id", request_id}, {"error", std::string("JSON error: ") + e.what()}};

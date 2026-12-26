@@ -18,7 +18,7 @@ struct EntityRecord;
 
 struct NpcAgentComponent {
     bool enabled = false;
-    std::string role = "patrol"; // idle, patrol, guard, chase, flee
+    std::string role = "patrol"; // idle, patrol, guard, chase, flee, friend
     float move_speed = 3.5f;
     float turn_speed_deg = 360.0f;
     float sight_range = 14.0f;
@@ -77,6 +77,14 @@ struct NpcAgentComponent {
     double alert_until_s = -1e9;
     Vec3 alert_pos{0.0f, 0.0f, 0.0f};
     bool has_alert_pos = false;
+    // npc.talk: until then the agent stands, faces its target and plays talk_pose.
+    double talk_until_s = -1e9;
+    std::string talk_pose = "talk";
+
+    // Roles that follow their waypoints. A friend does so until it notices its target.
+    bool walksRoute() const {
+        return (role == "patrol" || role == "friend") && !waypoints.empty();
+    }
 };
 
 bool parseNpcAgentJson(const std::string& entity_id,
@@ -106,6 +114,10 @@ nlohmann::json npcStatusJson(std::string_view entity_filter = {});
 // entity's mesh. False when the entity has no mesh transform.
 bool npcWorldPose(SceneData& scene, const std::string& entity_id, Vec3& feet, float& yaw);
 bool setNpcGoal(const std::string& entity_id, const Vec3& goal, std::string& error);
+// Stand, face the target entity and play `pose` ("talk" or "point") for `seconds`.
+// A pending move goal resumes afterwards. 0 seconds ends the talk.
+bool setNpcTalk(const std::string& entity_id, float seconds, const std::string& pose,
+                std::string& error);
 bool clearNpcGoal(const std::string& entity_id, std::string& error);
 bool setNpcState(const std::string& entity_id, const std::string& state, std::string& error);
 bool setNpcWaypoints(const std::string& entity_id,

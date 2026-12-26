@@ -143,6 +143,7 @@ vec2 applyMaterialUVTransform(Material mat, vec2 originalUV) {
 
 #include "volume_solid_probe.glsl"
 #include "sphere_shadow_probe.glsl"
+#include "fauna_anyhit.glsl"
 
 void main() {
     if (gl_HitKindEXT == FOAM_SPHERE_HIT_KIND) {
@@ -158,6 +159,16 @@ void main() {
     }
     VkInstanceData inst = instances.i[gl_InstanceID];
     VkGeometryData geo  = geometries.g[inst.blasIndex];
+
+    if (uint(gl_InstanceCustomIndexEXT) == (1u << 22) && geo.waterAddr != 0ul) {
+        float coverage = faunaHitCoverage(geo.waterAddr, baryCoord);
+        uint layer = uint(gl_PrimitiveID) ^ floatBitsToUint(gl_WorldRayDirectionEXT.z);
+        if (coverage < 1.0 && membraneNoise(gl_LaunchIDEXT.xy, cam.frameCount, layer) >= coverage)
+            ignoreIntersectionEXT;
+        // Accepted hits are opaque, including for shadow rays. Never use scene
+        // material zero or touch location 1 on a camera/bounce ray.
+        return;
+    }
 
     // ---- CAMERA / BOUNCE / PHOTON RAYS: alpha-cutout test ------------------
     // Every location-1 (shadow/probe) trace in this pipeline sets

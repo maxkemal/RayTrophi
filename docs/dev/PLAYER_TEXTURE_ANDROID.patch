@@ -1,0 +1,1497 @@
+diff --git a/RayTrophiStudio/source/include/TextureCompressionTypes.h b/RayTrophiStudio/source/include/TextureCompressionTypes.h
+index 9a84a1d0..cfa07774 100644
+--- a/RayTrophiStudio/source/include/TextureCompressionTypes.h
++++ b/RayTrophiStudio/source/include/TextureCompressionTypes.h
+@@ -6,5 +6,8 @@ enum class TextureCompressionTarget : uint8_t {
+     None = 0,
+     BC4,
+     BC5,
+-    BC7
++    BC7,
++    ASTC_4x4,
++    ASTC_5x5,
++    ASTC_6x6
+ };
+diff --git a/RayTrophiStudio/source/include/TextureCompression.h b/RayTrophiStudio/source/include/TextureCompression.h
+index 63c749c9..f19d366d 100644
+--- a/RayTrophiStudio/source/include/TextureCompression.h
++++ b/RayTrophiStudio/source/include/TextureCompression.h
+@@ -15,7 +15,10 @@ enum class TextureCompressionTarget : uint8_t {
+     None = 0,
+     BC4,
+     BC5,
+-    BC7
++    BC7,
++    ASTC_4x4,
++    ASTC_5x5,
++    ASTC_6x6
+ };
+ 
+ struct TextureCompressionPlan {
+diff --git a/RayTrophiStudio/source/include/Api/RtApiProject.h b/RayTrophiStudio/source/include/Api/RtApiProject.h
+index 83f35509..71fb23da 100644
+--- a/RayTrophiStudio/source/include/Api/RtApiProject.h
++++ b/RayTrophiStudio/source/include/Api/RtApiProject.h
+@@ -23,11 +23,25 @@ namespace rtapi {
+ std::string currentProjectPath();
+ Result saveProject(const std::string& filepath = {});
+ 
+-// Writes a separate PC Player package with eligible DDS textures embedded.
+-// The source project's path and modified state remain unchanged.
+-Result savePlayerProject(const std::string& filepath, bool overwrite = false);
++// Target platform for Player texture packages.
++enum class PlayerPackageTarget : uint8_t {
++    PC = 0,
++    Android = 1
++};
++
++struct PlayerExportOptions {
++    PlayerPackageTarget target = PlayerPackageTarget::PC;
++    int max_texture_dim = 1024;   // Android ASTC max dimension (clamped [64, 4096]).
++    int android_mask_block = 5;   // Android normal/mask block size: 4 (4x4) or 5 (5x5).
++};
++
++// Writes a separate PC (BC4/5/7) or Android (ASTC) Player package with embedded
++// textures. The source project's path and modified state remain unchanged.
++Result savePlayerProject(const std::string& filepath, bool overwrite = false,
++                         const PlayerExportOptions& options = {});
+ // The menu submits the same export against a snapshot of the saved files.
+-Result beginPlayerProjectSave(const std::string& filepath);
++Result beginPlayerProjectSave(const std::string& filepath,
++                              const PlayerExportOptions& options = {});
+ bool playerProjectSaveRunning();
+ std::optional<Result> pollPlayerProjectSave();
+ 
+diff --git a/RayTrophiStudio/source/src/Api/RtApiPlayerProject.cpp b/RayTrophiStudio/source/src/Api/RtApiPlayerProject.cpp
+index d80e2da9..c106f61d 100644
+--- a/RayTrophiStudio/source/src/Api/RtApiPlayerProject.cpp
++++ b/RayTrophiStudio/source/src/Api/RtApiPlayerProject.cpp
+@@ -3,6 +3,7 @@
+ #include "Core/FastEmbeddedTextureCache.h"
+ #include "Core/MappedReadOnlyFile.h"
+ #include "../Game/VfxDependencies.h"
++#include "PlayerAstcBin.h"
+ #include "PlayerTextureBin.h"
+ #include "ProjectManager.h"
+ #include "TextureBakeService.h"
+@@ -13,6 +14,7 @@
+ #include <array>
+ #include <chrono>
+ #include <climits>
++#include <cmath>
+ #include <cstring>
+ #include <fstream>
+ #include <future>
+@@ -141,7 +143,8 @@ bool isSupportedImageFormat(const Json& entry) {
+ }
+ 
+ Stats rewriteBin(const fs::path& source, const fs::path& destination,
+-                 const Json& root, Json& shared, const std::string& sourceProjectUtf8) {
++                 const Json& root, Json& shared, const std::string& sourceProjectUtf8,
++                 const PlayerExportOptions& options) {
+     Mapping bin;
+     if (!bin.open(source) || !shared.contains("textures") || !shared["textures"].is_array()) {
+         throw std::runtime_error("Missing project BIN or texture manifest.");
+@@ -182,34 +185,43 @@ Stats rewriteBin(const fs::path& source, const fs::path& destination,
+         throw std::runtime_error("Textures must form the final BIN section.");
+     }
+ 
++    const bool isAndroid = (options.target == PlayerPackageTarget::Android);
++    if (isAndroid && !PlayerAstcBin::encoderAvailable()) {
++        throw std::runtime_error("Android ASTC export requires building Studio with "
++                                 "Arm astc-encoder (RT_HAS_ASTCENC).");
++    }
++
+     const auto roles = collectRoles(root, shared);
+ 
+-    // Pass 1: find eligible embedded textures missing valid baked DDS cache entries.
++    // Pass 1 (PC only): find eligible embedded textures missing valid baked DDS cache entries.
++    // Android ASTC export never touches Studio's PC BC cache.
+     std::vector<TextureBakeService::SlotInput> missingSlots;
+     std::map<std::pair<std::string, TextureType>, std::string> bakeFailureByRole;
+-    for (const auto& entry : entries) {
+-        const auto name = entry["original_name"].get<std::string>();
+-        const auto usage = roles.find(name);
+-        if (usage == roles.end() || usage->second.count(TextureType::Unknown) ||
+-            !isSupportedImageFormat(entry)) {
+-            continue;
+-        }
+-        const char* data = bin.data() + entry["offset"].get<uint64_t>();
+-        const size_t length = entry["size"].get<size_t>();
+-        auto tex = RayTrophi::Core::decodeTextureFromMemoryFast(
+-            data, length, *usage->second.begin(), name);
+-        if (!tex || tex->is_hdr || !Backend::allowCompactPaintTexture(tex.get())) {
+-            continue;
+-        }
+-        for (const auto role : usage->second) {
+-            const bool srgb = role == TextureType::Albedo;
+-#ifdef _WIN32
+-            if (!hasManagedTextureCache(*tex, role, srgb, nullptr)) {
+-                missingSlots.push_back({tex, role, srgb});
++    if (!isAndroid) {
++        for (const auto& entry : entries) {
++            const auto name = entry["original_name"].get<std::string>();
++            const auto usage = roles.find(name);
++            if (usage == roles.end() || usage->second.count(TextureType::Unknown) ||
++                !isSupportedImageFormat(entry)) {
++                continue;
+             }
++            const char* data = bin.data() + entry["offset"].get<uint64_t>();
++            const size_t length = entry["size"].get<size_t>();
++            auto tex = RayTrophi::Core::decodeTextureFromMemoryFast(
++                data, length, *usage->second.begin(), name);
++            if (!tex || tex->is_hdr || !Backend::allowCompactPaintTexture(tex.get())) {
++                continue;
++            }
++            for (const auto role : usage->second) {
++                const bool srgb = role == TextureType::Albedo;
++#ifdef _WIN32
++                if (!hasManagedTextureCache(*tex, role, srgb, nullptr)) {
++                    missingSlots.push_back({tex, role, srgb});
++                }
+ #else
+-            missingSlots.push_back({tex, role, srgb});
++                missingSlots.push_back({tex, role, srgb});
+ #endif
++            }
+         }
+     }
+ 
+@@ -241,7 +253,11 @@ Stats rewriteBin(const fs::path& source, const fs::path& destination,
+                        std::to_string(report.failed));
+     }
+ 
+-    // Pass 2: write BIN with baked DDS payloads and SHA-256 deduplication (C18 single-copy).
++    // Pass 2: write BIN with baked DDS (PC) or ASTC (Android) payloads and SHA-256 dedup.
++    PlayerAstcBin::PackOptions astcOpts;
++    astcOpts.maxDim = options.max_texture_dim;
++    astcOpts.maskBlockSize = options.android_mask_block == 4 ? 4 : 5;
++
+     std::ofstream output(destination, std::ios::binary);
+     output.exceptions(std::ios::badbit | std::ios::failbit);
+     output.write(bin.data(), static_cast<std::streamsize>(prefix));
+@@ -269,9 +285,32 @@ Stats rewriteBin(const fs::path& source, const fs::path& destination,
+             if (!tex) {
+                 retainedReason = "decode_failed";
+             } else if (tex->is_hdr) {
+-                retainedReason = "hdr_texture";
++                retainedReason = "hdr_texture_separate";
+             } else if (!Backend::allowCompactPaintTexture(tex.get())) {
+                 retainedReason = "paint_texture_policy";
++            } else if (isAndroid) {
++                std::string astcReason;
++                packed = PlayerAstcBin::pack(*tex, usage->second, astcOpts, &astcReason);
++                if (!packed.empty()) {
++                    const uint32_t maxDim = static_cast<uint32_t>(std::clamp(astcOpts.maxDim, 64, 4096));
++                    uint32_t ow = static_cast<uint32_t>(tex->width);
++                    uint32_t oh = static_cast<uint32_t>(tex->height);
++                    const uint32_t srcMax = (std::max)(ow, oh);
++                    if (srcMax > maxDim) {
++                        const float s = static_cast<float>(maxDim) / static_cast<float>(srcMax);
++                        ow = (std::max)(1u, static_cast<uint32_t>(std::lround(static_cast<float>(ow) * s)));
++                        oh = (std::max)(1u, static_cast<uint32_t>(std::lround(static_cast<float>(oh) * s)));
++                    }
++                    entry["width"] = ow;
++                    entry["height"] = oh;
++                    entry["format"] = ".rtastc";
++                    data = reinterpret_cast<const char*>(packed.data());
++                    length = packed.size();
++                } else {
++                    retainedReason = astcReason.empty()
++                        ? std::string("astc_pack_failed")
++                        : ("astc_pack_failed: " + astcReason);
++                }
+             } else {
+                 packed = PlayerTextureBin::pack(*tex, usage->second);
+                 if (!packed.empty()) {
+@@ -308,7 +347,9 @@ Stats rewriteBin(const fs::path& source, const fs::path& destination,
+     }
+     output.close();
+     if (!stats.packed) {
+-        std::string details = "No matching DDS found after baking missing textures.";
++        std::string details = isAndroid
++            ? "No ASTC textures were packed."
++            : "No matching DDS found after baking missing textures.";
+         if (!stats.retainedItems.empty()) {
+             details += " First reason: " + stats.retainedItems.front().name +
+                        " - " + stats.retainedItems.front().reason;
+@@ -565,7 +606,8 @@ Result prepareExport(std::string& current) {
+     return Result::success();
+ }
+ 
+-Result exportSnapshot(const std::string& current, const std::string& filepath, bool overwrite) {
++Result exportSnapshot(const std::string& current, const std::string& filepath, bool overwrite,
++                       const PlayerExportOptions& options) {
+     try {
+         const auto source = fs::absolute(playerPathFromUtf8(current)).lexically_normal();
+         const auto target = fs::absolute(playerPathFromUtf8(filepath)).lexically_normal();
+@@ -585,18 +627,28 @@ Result exportSnapshot(const std::string& current, const std::string& filepath, b
+         if (root.contains("player_texture_package")) {
+             return Result::fail("Select the editable source RTP.");
+         }
++        const bool isAndroid = (options.target == PlayerPackageTarget::Android);
+         ExportFiles files(target, overwrite);
+         const auto filename = target.filename();
+         const auto binPath = files.add(sidecar(filename, ".bin"));
+-        const auto stats = rewriteBin(sidecar(source, ".bin"), binPath, root, shared, current);
++        const auto stats = rewriteBin(sidecar(source, ".bin"), binPath, root, shared,
++                                      current, options);
+         {
+             Mapping mapped;
+-            if (!mapped.open(binPath) ||
+-                !PlayerTextureBin::validate(shared, mapped.data(), mapped.size())) {
++            const bool valid = mapped.open(binPath) &&
++                (isAndroid
++                    ? PlayerAstcBin::validate(shared, mapped.data(), mapped.size())
++                    : PlayerTextureBin::validate(shared, mapped.data(), mapped.size()));
++            if (!valid) {
+                 return Result::fail("Player BIN verification failed.");
+             }
+         }
+         root["player_texture_package"] = 1;
++        root["player_texture_target"] = isAndroid ? "android" : "pc";
++        if (isAndroid) {
++            root["player_texture_max_dim"] = std::clamp(options.max_texture_dim, 64, 4096);
++            root["player_texture_mask_block"] = options.android_mask_block == 4 ? 4 : 5;
++        }
+         copyDependencies(root, source.parent_path(), files);
+         writeDocument(files.add(sidecar(filename, ".shared")), shared);
+         writeDocument(files.add(filename), root);
+@@ -613,7 +665,8 @@ Result exportSnapshot(const std::string& current, const std::string& filepath, b
+                            std::to_string(stats.retainedItems.size() - 64) +
+                            " more retained raw texture(s).");
+         }
+-        SCENE_LOG_INFO("[PlayerPackage] DDS records=" + std::to_string(stats.packed) +
++        SCENE_LOG_INFO(std::string("[PlayerPackage] target=") + (isAndroid ? "android" : "pc") +
++                       " packed=" + std::to_string(stats.packed) +
+                        " baked_now=" + std::to_string(stats.bakedNow) +
+                        " bake_failed=" + std::to_string(stats.bakeFailed) +
+                        " source=" + std::to_string(stats.retained) +
+@@ -626,20 +679,23 @@ Result exportSnapshot(const std::string& current, const std::string& filepath, b
+ }
+ } // namespace
+ 
+-Result savePlayerProject(const std::string& filepath, bool overwrite) {
++Result savePlayerProject(const std::string& filepath, bool overwrite,
++                         const PlayerExportOptions& options) {
+     std::string current;
+     const auto ready = prepareExport(current);
+-    return ready ? exportSnapshot(current, filepath, overwrite) : ready;
++    return ready ? exportSnapshot(current, filepath, overwrite, options) : ready;
+ }
+ 
+-Result beginPlayerProjectSave(const std::string& filepath) {
++Result beginPlayerProjectSave(const std::string& filepath,
++                              const PlayerExportOptions& options) {
+     std::string current;
+     const auto ready = prepareExport(current);
+     if (!ready) {
+         return ready;
+     }
+     try {
+-        menuExport = std::async(std::launch::async, exportSnapshot, current, filepath, true);
++        menuExport = std::async(std::launch::async, exportSnapshot, current, filepath,
++                                true, options);
+         return Result::success();
+     } catch (const std::exception& e) {
+         return Result::fail(e.what());
+diff --git a/RayTrophiStudio/source/src/Api/RtIpc.cpp b/RayTrophiStudio/source/src/Api/RtIpc.cpp
+index 9c58f4af..53a65b1d 100644
+--- a/RayTrophiStudio/source/src/Api/RtIpc.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpc.cpp
+@@ -7897,8 +7897,24 @@ json dispatchMethod(const std::string& method, const json& params) {
+     if (method == "project.save_player") {
+         const std::string path = requireString(params, "path");
+         const bool overwrite = optionalBool(params, "overwrite", false);
+-        return enqueueResult([path, overwrite](UIContext&) {
+-            return rtapi::savePlayerProject(path, overwrite);
++        rtapi::PlayerExportOptions opts;
++        if (params.contains("target") && params["target"].is_string()) {
++            const std::string target = params["target"].get<std::string>();
++            if (target == "android") {
++                opts.target = rtapi::PlayerPackageTarget::Android;
++            } else if (target != "pc") {
++                return json{{"ok", false}, {"error", "target must be 'pc' or 'android'"}};
++            }
++        }
++        if (params.contains("max_texture_dim") && params["max_texture_dim"].is_number_integer()) {
++            opts.max_texture_dim = params["max_texture_dim"].get<int>();
++        }
++        if (params.contains("android_mask_block") &&
++            params["android_mask_block"].is_number_integer()) {
++            opts.android_mask_block = params["android_mask_block"].get<int>();
++        }
++        return enqueueResult([path, overwrite, opts](UIContext&) {
++            return rtapi::savePlayerProject(path, overwrite, opts);
+         });
+     }
+     if (method == "project.texture_bake") {
+diff --git a/RayTrophiStudio/source/src/Api/RtPython.cpp b/RayTrophiStudio/source/src/Api/RtPython.cpp
+index 77066e5e..eccb17b1 100644
+--- a/RayTrophiStudio/source/src/Api/RtPython.cpp
++++ b/RayTrophiStudio/source/src/Api/RtPython.cpp
+@@ -6403,9 +6403,22 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
+         requireResult(rtapi::saveProject(path));
+     }, py::arg("path") = std::string());
+ #ifndef RT_PLAYER
+-    project.def("save_player", [](const std::string& path, bool overwrite) {
+-        requireResult(rtapi::savePlayerProject(path, overwrite));
+-    }, py::arg("path"), py::arg("overwrite") = false);
++    project.def("save_player", [](const std::string& path, bool overwrite,
++                                  const std::string& target, int max_texture_dim,
++                                  int android_mask_block) {
++        rtapi::PlayerExportOptions opts;
++        if (target == "android") {
++            opts.target = rtapi::PlayerPackageTarget::Android;
++        } else if (target != "pc") {
++            throw std::invalid_argument("target must be 'pc' or 'android'");
++        }
++        opts.max_texture_dim = max_texture_dim;
++        opts.android_mask_block = android_mask_block;
++        requireResult(rtapi::savePlayerProject(path, overwrite, opts));
++    }, py::arg("path"), py::arg("overwrite") = false,
++       py::arg("target") = std::string("pc"),
++       py::arg("max_texture_dim") = 1024,
++       py::arg("android_mask_block") = 5);
+ #endif
+     project.def("texture_bake", []() {
+         requireResult(rtapi::textureBakeStart());
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+index 9a1dddc6..23f34720 100644
+--- a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+@@ -9529,6 +9529,9 @@ static const MethodRegistration reg_project_save(desc_project_save);
+ static const MethodParam params_project_save_player[] = {
+     {"path", "string", true, "", nullptr, nullptr, "string", false},
+     {"overwrite", "bool", false, "", "false", nullptr, "bool", false},
++    {"target", "string", false, "", "pc", nullptr, "string", false},
++    {"max_texture_dim", "int", false, "", "1024", nullptr, "int", false},
++    {"android_mask_block", "int", false, "", "5", nullptr, "int", false},
+ };
+ static const MethodDescriptor desc_project_save_player = {
+     "project.save_player", "project",
+@@ -9538,7 +9541,7 @@ static const MethodDescriptor desc_project_save_player = {
+     "project|save|player",
+     nullptr,
+     nullptr, nullptr, nullptr, nullptr,
+-    params_project_save_player, 2,
++    params_project_save_player, 5,
+     false
+ };
+ static const MethodRegistration reg_project_save_player(desc_project_save_player);
+diff --git a/RayTrophiStudio/source/src/Core/ProjectManager.cpp b/RayTrophiStudio/source/src/Core/ProjectManager.cpp
+index 8b81e844..5046c4eb 100644
+--- a/RayTrophiStudio/source/src/Core/ProjectManager.cpp
++++ b/RayTrophiStudio/source/src/Core/ProjectManager.cpp
+@@ -5,6 +5,7 @@
+ #include "Core/AnimationBinaryCodec.h"
+ #include "Core/FastEmbeddedTextureCache.h"
+ #if defined(_WIN32) && defined(RT_PLAYER)
++#include "PlayerAstcBin.h"
+ #include "PlayerTextureBin.h"
+ #endif
+ #include "Core/MappedReadOnlyFile.h"
+@@ -2716,17 +2717,42 @@ bool ProjectManager::openProject(
+       bin_memstream ? *bin_memstream : static_cast<std::istream &>(bin_file);
+ 
+   if (root["player_texture_package"].error() == simdjson::SUCCESS) {
+-#if defined(_WIN32) && defined(RT_PLAYER)
+     uint64_t version = 0;
+-    if (root["player_texture_package"].get(version) || version != 1 || !has_shared ||
+-        !PlayerTextureBin::validate(sjsonToNlohmann(shared_root), active_bin_data, active_bin_size)) {
++    if (root["player_texture_package"].get(version) || version != 1 || !has_shared) {
+       SCENE_LOG_ERROR("[Player] Invalid or incomplete embedded texture package.");
+       return false;
+     }
++    std::string target = "pc";
++    std::string_view target_sv;
++    if (root["player_texture_target"].get(target_sv) == simdjson::SUCCESS) {
++      target.assign(target_sv.data(), target_sv.size());
++    }
++    if (target == "android") {
++#if defined(RT_ANDROID) && defined(RT_PLAYER)
++      if (!PlayerAstcBin::validate(sjsonToNlohmann(shared_root), active_bin_data, active_bin_size)) {
++        SCENE_LOG_ERROR("[Player] Invalid or incomplete Android ASTC texture package.");
++        return false;
++      }
+ #else
+-    SCENE_LOG_ERROR("This copy requires Windows Player. Open the original editable RTP instead.");
+-    return false;
++      SCENE_LOG_ERROR("This copy targets Android Player (ASTC). Export a PC (BC4/5/7) package "
++                      "or open the original editable RTP instead.");
++      return false;
+ #endif
++    } else if (target == "pc") {
++#if defined(_WIN32) && defined(RT_PLAYER)
++      if (!PlayerTextureBin::validate(sjsonToNlohmann(shared_root), active_bin_data, active_bin_size)) {
++        SCENE_LOG_ERROR("[Player] Invalid or incomplete embedded texture package.");
++        return false;
++      }
++#else
++      SCENE_LOG_ERROR("This copy targets Windows PC Player (BC4/5/7). Export an Android (ASTC) "
++                      "package or open the original editable RTP instead.");
++      return false;
++#endif
++    } else {
++      SCENE_LOG_ERROR("[Player] Unknown player_texture_target: " + target);
++      return false;
++    }
+   }
+ 
+   // newProject also waits on global Vulkan queues even with a null backend.
+diff --git a/RayTrophiStudio/source/src/Core/FastEmbeddedTextureCache.cpp b/RayTrophiStudio/source/src/Core/FastEmbeddedTextureCache.cpp
+index 5cd5ffa6..cea0bbc1 100644
+--- a/RayTrophiStudio/source/src/Core/FastEmbeddedTextureCache.cpp
++++ b/RayTrophiStudio/source/src/Core/FastEmbeddedTextureCache.cpp
+@@ -2,6 +2,9 @@
+ #if defined(_WIN32) && defined(RT_PLAYER)
+ #include "PlayerTextureBin.h"
+ #endif
++#if defined(RT_ANDROID) && defined(RT_PLAYER)
++#include "PlayerAstcBin.h"
++#endif
+ 
+ #include "Texture.h"
+ 
+@@ -116,6 +119,11 @@ std::shared_ptr<Texture> decodeTextureFromMemoryFast(const char* data,
+         return PlayerTextureBin::decode(data, size, type, texture_name);
+     }
+ #endif
++#if defined(RT_ANDROID) && defined(RT_PLAYER)
++    if (PlayerAstcBin::matches(data, size)) {
++        return PlayerAstcBin::decode(data, size, type, texture_name);
++    }
++#endif
+ 
+     int w = 0;
+     int h = 0;
+diff --git a/RayTrophiStudio/source/src/Backend/VulkanBcMipUpload.h b/RayTrophiStudio/source/src/Backend/VulkanBcMipUpload.h
+index b2067f38..94ddf676 100644
+--- a/RayTrophiStudio/source/src/Backend/VulkanBcMipUpload.h
++++ b/RayTrophiStudio/source/src/Backend/VulkanBcMipUpload.h
+@@ -5,11 +5,29 @@
+ #include "Backend/WetPaintTexturePolicy.h"
+ #include <algorithm>
+ #include <cstring>
++#include "PlayerAstcBin.h"
+ #include "TextureBcMip.h"
+ #include "TextureCompressionCache.h"
+ 
+ namespace VulkanBcMip {
+ 
++inline bool isAstcFormat(VkFormat format) {
++    return format == VK_FORMAT_ASTC_4x4_UNORM_BLOCK ||
++           format == VK_FORMAT_ASTC_5x5_UNORM_BLOCK ||
++           format == VK_FORMAT_ASTC_6x6_UNORM_BLOCK ||
++           format == VK_FORMAT_ASTC_6x6_SRGB_BLOCK;
++}
++
++inline void astcBlockSize(VkFormat format, uint32_t& blockX, uint32_t& blockY) {
++    switch (format) {
++        case VK_FORMAT_ASTC_4x4_UNORM_BLOCK: blockX = 4u; blockY = 4u; return;
++        case VK_FORMAT_ASTC_5x5_UNORM_BLOCK: blockX = 5u; blockY = 5u; return;
++        case VK_FORMAT_ASTC_6x6_UNORM_BLOCK:
++        case VK_FORMAT_ASTC_6x6_SRGB_BLOCK:  blockX = 6u; blockY = 6u; return;
++        default:                             blockX = 0u; blockY = 0u; return;
++    }
++}
++
+ inline uint32_t dxgi(VkFormat format) {
+     switch (format) {
+         case VK_FORMAT_BC4_UNORM_BLOCK: return 80;
+@@ -27,7 +45,12 @@ struct Payload {
+     bool read(const TextureCompressedCacheCandidate& candidate,
+               bool srgb, uint32_t width, uint32_t height) {
+         const auto target = candidate.target;
+-        if (srgb && target != TextureCompressionTarget::BC7) {
++        const bool isAstcTarget =
++            target == TextureCompressionTarget::ASTC_4x4 ||
++            target == TextureCompressionTarget::ASTC_5x5 ||
++            target == TextureCompressionTarget::ASTC_6x6;
++        if (srgb && target != TextureCompressionTarget::BC7 &&
++            target != TextureCompressionTarget::ASTC_6x6) {
+             return false;
+         }
+         switch (target) {
+@@ -40,10 +63,29 @@ struct Payload {
+             case TextureCompressionTarget::BC7:
+                 format = srgb ? VK_FORMAT_BC7_SRGB_BLOCK : VK_FORMAT_BC7_UNORM_BLOCK;
+                 break;
++            case TextureCompressionTarget::ASTC_4x4:
++                format = VK_FORMAT_ASTC_4x4_UNORM_BLOCK;
++                break;
++            case TextureCompressionTarget::ASTC_5x5:
++                format = VK_FORMAT_ASTC_5x5_UNORM_BLOCK;
++                break;
++            case TextureCompressionTarget::ASTC_6x6:
++                format = srgb ? VK_FORMAT_ASTC_6x6_SRGB_BLOCK : VK_FORMAT_ASTC_6x6_UNORM_BLOCK;
++                break;
+             default:
+                 return false;
+         }
+         if (candidate.embeddedBlocks) {
++            if (isAstcTarget) {
++                uint32_t bx = 0, by = 0;
++                astcBlockSize(format, bx, by);
++                const auto chain = PlayerAstcBin::layout(width, height, bx, by);
++                if (!chain.count || candidate.embeddedBlocks->size() != chain.bytes) {
++                    return false;
++                }
++                bytes = *candidate.embeddedBlocks;
++                return true;
++            }
+             const auto layout = TextureBcMip::layout(width, height, dxgi(format));
+             if (!layout.count || candidate.embeddedBlocks->size() != layout.bytes) {
+                 return false;
+@@ -51,6 +93,9 @@ struct Payload {
+             bytes = *candidate.embeddedBlocks;
+             return true;
+         }
++        if (isAstcTarget) {
++            return false;
++        }
+         return TextureBcMip::validFile(candidate.ddsPath, width, height, dxgi(format), &bytes);
+     }
+ };
+@@ -63,7 +108,10 @@ inline bool supported(VkPhysicalDevice gpu, VkFormat format) {
+     constexpr VkFormatFeatureFlags required = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |
+         VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT |
+         VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+-    return core.textureCompressionBC && (props.optimalTilingFeatures & required) == required;
++    const bool featureOk = isAstcFormat(format)
++        ? core.textureCompressionASTC_LDR != VK_FALSE
++        : core.textureCompressionBC != VK_FALSE;
++    return featureOk && (props.optimalTilingFeatures & required) == required;
+ }
+ 
+ // Keep the existing colour keys. Linear packed channels can become independent BC images.
+@@ -111,7 +159,19 @@ void setChannelFlags(Material& material, const Images& images, bool opacityAlpha
+ inline bool upload(VulkanRT::VulkanDevice& device, const void* data, uint64_t size,
+                    uint32_t width, uint32_t height, VkFormat format, VkCommandBuffer batch,
+                    VulkanRT::ImageHandle& image, VulkanRT::BufferHandle& staging) {
+-    const auto chain = TextureBcMip::layout(width, height, dxgi(format));
++    TextureBcMip::Chain chain{};
++    if (isAstcFormat(format)) {
++        uint32_t bx = 0, by = 0;
++        astcBlockSize(format, bx, by);
++        const auto astc = PlayerAstcBin::layout(width, height, bx, by);
++        chain.count = astc.count;
++        chain.bytes = astc.bytes;
++        for (uint32_t i = 0; i < astc.count; ++i) {
++            chain.levels[i] = {astc.levels[i].width, astc.levels[i].height, astc.levels[i].offset};
++        }
++    } else {
++        chain = TextureBcMip::layout(width, height, dxgi(format));
++    }
+     if (!chain.count || chain.bytes != size || !supported(device.getPhysicalDevice(), format)) {
+         return false;
+     }
+diff --git a/RayTrophiStudio/source/src/Platform/Stubs/TextureCompressionCacheAndroidStub.cpp b/RayTrophiStudio/source/src/Platform/Stubs/TextureCompressionCacheAndroidStub.cpp
+index 206fee82..4b28eb3a 100644
+--- a/RayTrophiStudio/source/src/Platform/Stubs/TextureCompressionCacheAndroidStub.cpp
++++ b/RayTrophiStudio/source/src/Platform/Stubs/TextureCompressionCacheAndroidStub.cpp
+@@ -1,7 +1,8 @@
+ // Android stub for the BC7/BC5/BC4 texture cache (replaces Utils/TextureCompressionCache.cpp,
+-// which is built on DirectXTex and has no Android port). Textures are used uncompressed.
+-// Nothing fakes success: builders return false with an explicit reason, lookups return "no cache".
++// which is built on DirectXTex and has no Android port). Embedded ASTC packages are resolved
++// through PlayerAstcBin on Android Player builds.
+ #include "TextureCompressionCache.h"
++#include "PlayerAstcBin.h"
+ 
+ #include <cstdio>
+ #include <mutex>
+@@ -36,7 +37,15 @@ bool clearProjectTextureCache(std::string* outReason) {
+ }
+ 
+ std::optional<TextureCompressedCacheCandidate> findCompressedTextureCacheCandidate(
+-    const Texture&, TextureType, bool) {
++    const Texture& tex, TextureType type, bool srgb) {
++#ifdef RT_PLAYER
++    std::optional<TextureCompressedCacheCandidate> embedded;
++    if (PlayerAstcBin::resolve(tex, type, srgb, embedded)) {
++        return embedded;
++    }
++#else
++    (void)tex; (void)type; (void)srgb;
++#endif
+     return std::nullopt;
+ }
+ 
+diff --git a/RayTrophiStudio/source/src/UI/PlayerProjectSaveMenu.h b/RayTrophiStudio/source/src/UI/PlayerProjectSaveMenu.h
+index c34e3ee3..d899c589 100644
+--- a/RayTrophiStudio/source/src/UI/PlayerProjectSaveMenu.h
++++ b/RayTrophiStudio/source/src/UI/PlayerProjectSaveMenu.h
+@@ -38,25 +38,58 @@ inline void draw(SceneUI& ui) {
+             ImGui::ProgressBar(static_cast<float>(st.done) / static_cast<float>(st.total),
+                                ImVec2(-1.f, 0.f));
+         } else {
+-            ImGui::TextDisabled("Saving Windows Player copy...");
++            ImGui::TextDisabled("Saving Player copy...");
+         }
+         return;
+     }
+-    if (ImGui::MenuItem("Save for Player...", nullptr, false, ui.bg_save_state != 1)) {
+-        const auto path = SceneUI::saveFileDialogW(
+-            L"Windows Player Project (.rtp)\0*.rtp\0", L"rtp");
+-        if (!path.empty()) {
+-            const auto result = rtapi::beginPlayerProjectSave(path);
+-            if (!result) {
+-                report(ui, result);
+-            } else {
+-                ui.addViewportMessage("Saving Windows Player copy...", 3.f);
++    if (ImGui::BeginMenu("Save for Player...", ui.bg_save_state != 1)) {
++        static int s_androidMaxDimIdx = 1;
++        static int s_androidMaskBlock = 5;
++        if (ImGui::MenuItem("PC (BC4/5/7)...")) {
++            const auto path = SceneUI::saveFileDialogW(
++                L"Windows Player Project (.rtp)\0*.rtp\0", L"rtp");
++            if (!path.empty()) {
++                rtapi::PlayerExportOptions opts;
++                opts.target = rtapi::PlayerPackageTarget::PC;
++                const auto result = rtapi::beginPlayerProjectSave(path, opts);
++                if (!result) {
++                    report(ui, result);
++                } else {
++                    ui.addViewportMessage("Saving Windows Player copy...", 3.f);
++                }
+             }
+         }
++        ImGui::Separator();
++        ImGui::SetNextItemWidth(100.f);
++        ImGui::Combo("Android Max Dim", &s_androidMaxDimIdx,
++                     "512\0" "1024\0" "2048\0");
++        const int maxDimValue = s_androidMaxDimIdx == 0 ? 512 : (s_androidMaxDimIdx == 2 ? 2048 : 1024);
++        ImGui::SetNextItemWidth(100.f);
++        int blockIdx = s_androidMaskBlock == 4 ? 1 : 0;
++        if (ImGui::Combo("Normal/Mask ASTC", &blockIdx, "5x5\0" "4x4\0")) {
++            s_androidMaskBlock = blockIdx == 1 ? 4 : 5;
++        }
++        if (ImGui::MenuItem("Android (ASTC)...")) {
++            const auto path = SceneUI::saveFileDialogW(
++                L"Android Player Project (.rtp)\0*.rtp\0", L"rtp");
++            if (!path.empty()) {
++                rtapi::PlayerExportOptions opts;
++                opts.target = rtapi::PlayerPackageTarget::Android;
++                opts.max_texture_dim = maxDimValue;
++                opts.android_mask_block = s_androidMaskBlock;
++                const auto result = rtapi::beginPlayerProjectSave(path, opts);
++                if (!result) {
++                    report(ui, result);
++                } else {
++                    ui.addViewportMessage("Saving Android Player (ASTC) copy...", 3.f);
++                }
++            }
++        }
++        ImGui::EndMenu();
+     }
+     if (ImGui::IsItemHovered()) {
+-        ImGui::SetTooltip("Create or update a Windows Player RTP from the saved project.\n"
+-                          "Bakes missing DDS textures automatically and reports any raw sources.");
++        ImGui::SetTooltip("Export a PC (BC4/5/7) or Android (ASTC) Player RTP.\n"
++                          "PC bakes missing DDS textures automatically; Android leaves PC cache untouched.");
+     }
+ }
+ 
+diff --git a/scripts/player_android_manifest.json b/scripts/player_android_manifest.json
+index a7e6e1cf..b277ee72 100644
+--- a/scripts/player_android_manifest.json
++++ b/scripts/player_android_manifest.json
+@@ -9,6 +9,8 @@
+     "src/Core/PlayerCamera.cpp",
+     "src/UI/PlayerOperatorCameraUI.cpp",
+     "src/Api/RtIpcTransportTls.cpp",
++    "src/Api/RtApiPlayerProject.cpp",
++    "src/Utils/PlayerTextureBin.cpp",
+     "src/Utils/TextureCompressionCache.cpp",
+     "src/Physics/GasSimulator.cpp",
+     "src/Physics/GasSimulatorHost.cpp",
+@@ -36,6 +38,12 @@
+         "src/Utils/TextureCompressionCache.cpp"
+       ]
+     },
++    {
++      "stub": "src/Platform/Stubs/PlayerTextureBinAndroidStub.cpp",
++      "replaces": [
++        "src/Utils/PlayerTextureBin.cpp"
++      ]
++    },
+     {
+       "stub": "src/Platform/Stubs/GasSimulatorAndroidStub.cpp",
+       "replaces": [
+diff --git a/RayTrophiStudio/source/include/PlayerAstcBin.h b/RayTrophiStudio/source/include/PlayerAstcBin.h
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/RayTrophiStudio/source/include/PlayerAstcBin.h
+@@ -0,0 +1,93 @@
++#pragma once
++
++#include "TextureCompressionCache.h"
++#include "json.hpp"
++
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <memory>
++#include <optional>
++#include <set>
++#include <string>
++#include <vector>
++
++namespace PlayerAstcBin {
++
++// Vulkan VkFormat numeric values (kept header-free of vulkan.h for portability).
++constexpr uint32_t kVkAstc4x4Unorm = 157u;
++constexpr uint32_t kVkAstc5x5Unorm = 161u;
++constexpr uint32_t kVkAstc6x6Unorm = 165u;
++constexpr uint32_t kVkAstc6x6Srgb  = 166u;
++
++struct PackOptions {
++    int maxDim = 1024;          // Clamped to [64, 4096].
++    int maskBlockSize = 5;      // 4 (4x4) or 5 (5x5) for normal and mask maps.
++    float quality = 40.0f;      // astcenc quality preset (0..100, 40 ≈ medium-fast).
++};
++
++struct MipLevel {
++    uint32_t width = 0;
++    uint32_t height = 0;
++    uint64_t offset = 0;
++};
++
++struct MipChain {
++    std::array<MipLevel, 15> levels{};
++    uint32_t count = 0;
++    uint64_t bytes = 0;
++};
++
++// Every ASTC block (4x4, 5x5, 6x6) occupies 16 bytes.
++constexpr MipChain layout(uint32_t width, uint32_t height, uint32_t blockX, uint32_t blockY) {
++    MipChain result{};
++    if (!width || !height || width > 16384u || height > 16384u ||
++        !blockX || !blockY || blockX > 12u || blockY > 12u) {
++        return result;
++    }
++    for (;;) {
++        if (result.count >= result.levels.size()) {
++            return MipChain{};
++        }
++        result.levels[result.count++] = {width, height, result.bytes};
++        const uint64_t blocksX = (width + blockX - 1u) / blockX;
++        const uint64_t blocksY = (height + blockY - 1u) / blockY;
++        result.bytes += blocksX * blocksY * 16ull;
++        if (width == 1u && height == 1u) {
++            return result;
++        }
++        width = width > 1u ? width / 2u : 1u;
++        height = height > 1u ? height / 2u : 1u;
++    }
++}
++
++static_assert(layout(1, 1, 6, 6).bytes == 16);
++static_assert(layout(6, 6, 6, 6).count == 3);
++static_assert(layout(1024, 1024, 6, 6).count == 11);
++static_assert(layout(0, 1, 6, 6).count == 0);
++
++// Returns true if the buffer starts with the RTAST001 container magic.
++bool matches(const char* data, size_t size);
++
++// Validates embedded RTAST001 entries and SHA-256 digests in a Player BIN.
++bool validate(const nlohmann::json& shared, const char* bin, size_t length);
++
++// Decodes an RTAST001 entry into a Texture that retains the ASTC mip chain for Vulkan.
++std::shared_ptr<Texture> decode(const char* data, size_t size, TextureType type,
++                                const std::string& name);
++
++// Looks up an embedded ASTC mip chain owned by a decoded Texture.
++bool resolve(const Texture& tex, TextureType type, bool srgb,
++             std::optional<TextureCompressedCacheCandidate>& candidate);
++
++// Packs a decoded LDR texture into an RTAST001 container using Arm astc-encoder.
++// HDR textures and Unknown roles return an empty vector (kept separate/raw).
++// Returns false with outReason when encoding is unavailable or fails.
++std::vector<uint8_t> pack(const Texture& source, const std::set<TextureType>& roles,
++                          const PackOptions& options = {},
++                          std::string* outReason = nullptr);
++
++// Reports whether this build includes the Arm astc-encoder compressor.
++bool encoderAvailable();
++
++} // namespace PlayerAstcBin
+diff --git a/RayTrophiStudio/source/src/Utils/PlayerAstcBin.cpp b/RayTrophiStudio/source/src/Utils/PlayerAstcBin.cpp
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Utils/PlayerAstcBin.cpp
+@@ -0,0 +1,629 @@
++#include "PlayerAstcBin.h"
++
++#include "Backend/WetPaintTexturePolicy.h"
++#include "globals.h"
++
++#include <algorithm>
++#include <array>
++#include <climits>
++#include <cmath>
++#include <cstring>
++#include <map>
++#include <mutex>
++#include <unordered_map>
++
++#ifdef RT_HAS_ASTCENC
++#include "astcenc.h"
++#endif
++
++namespace PlayerAstcBin {
++namespace {
++
++constexpr char kMagic[8] = {'R', 'T', 'A', 'S', 'T', '0', '0', '1'};
++constexpr size_t kHeaderSize = 28;
++constexpr size_t kVariantHeaderSize = 28;
++constexpr size_t kDigestSize = 32;
++
++// Minimal FIPS 180-4 SHA-256 so Android and PC share identical container digests
++// without pulling in windows.h or bcrypt.h.
++class Sha256 {
++public:
++    Sha256() { reset(); }
++
++    void add(const void* data, size_t len) {
++        const auto* bytes = static_cast<const uint8_t*>(data);
++        for (size_t i = 0; i < len; ++i) {
++            m_buf[m_bufLen++] = bytes[i];
++            if (m_bufLen == 64) {
++                compress(m_buf);
++                m_bitLen += 512;
++                m_bufLen = 0;
++            }
++        }
++    }
++
++    std::array<uint8_t, 32> finishBytes() {
++        uint32_t i = m_bufLen;
++        m_buf[i++] = 0x80;
++        if (i > 56) {
++            while (i < 64) m_buf[i++] = 0;
++            compress(m_buf);
++            i = 0;
++        }
++        while (i < 56) m_buf[i++] = 0;
++        m_bitLen += static_cast<uint64_t>(m_bufLen) * 8ull;
++        for (int j = 7; j >= 0; --j) {
++            m_buf[56 + (7 - j)] = static_cast<uint8_t>((m_bitLen >> (j * 8)) & 0xFFu);
++        }
++        compress(m_buf);
++        std::array<uint8_t, 32> out{};
++        for (int j = 0; j < 8; ++j) {
++            out[j * 4 + 0] = static_cast<uint8_t>((m_state[j] >> 24) & 0xFFu);
++            out[j * 4 + 1] = static_cast<uint8_t>((m_state[j] >> 16) & 0xFFu);
++            out[j * 4 + 2] = static_cast<uint8_t>((m_state[j] >> 8) & 0xFFu);
++            out[j * 4 + 3] = static_cast<uint8_t>(m_state[j] & 0xFFu);
++        }
++        return out;
++    }
++
++private:
++    static uint32_t rotr(uint32_t x, uint32_t n) { return (x >> n) | (x << (32u - n)); }
++
++    void reset() {
++        m_state[0] = 0x6a09e667u; m_state[1] = 0xbb67ae85u;
++        m_state[2] = 0x3c6ef372u; m_state[3] = 0xa54ff53au;
++        m_state[4] = 0x510e527fu; m_state[5] = 0x9b05688cu;
++        m_state[6] = 0x1f83d9abu; m_state[7] = 0x5be0cd19u;
++        m_bitLen = 0;
++        m_bufLen = 0;
++    }
++
++    void compress(const uint8_t block[64]) {
++        static constexpr uint32_t K[64] = {
++            0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
++            0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
++            0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
++            0x983e5152u, 0xa831c66du, 0xb00327c8u, 0xbf597fc7u, 0xc6e00bf3u, 0xd5a79147u, 0x06ca6351u, 0x14292967u,
++            0x27b70a85u, 0x2e1b2138u, 0x4d2c6dfcu, 0x53380d13u, 0x650a7354u, 0x766a0abbu, 0x81c2c92eu, 0x92722c85u,
++            0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,
++            0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
++            0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u
++        };
++        uint32_t w[64]{};
++        for (int i = 0; i < 16; ++i) {
++            w[i] = (uint32_t(block[i * 4 + 0]) << 24) |
++                   (uint32_t(block[i * 4 + 1]) << 16) |
++                   (uint32_t(block[i * 4 + 2]) << 8) |
++                   uint32_t(block[i * 4 + 3]);
++        }
++        for (int i = 16; i < 64; ++i) {
++            const uint32_t s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
++            const uint32_t s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
++            w[i] = w[i - 16] + s0 + w[i - 7] + s1;
++        }
++        uint32_t a = m_state[0], b = m_state[1], c = m_state[2], d = m_state[3];
++        uint32_t e = m_state[4], f = m_state[5], g = m_state[6], h = m_state[7];
++        for (int i = 0; i < 64; ++i) {
++            const uint32_t S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
++            const uint32_t ch = (e & f) ^ ((~e) & g);
++            const uint32_t t1 = h + S1 + ch + K[i] + w[i];
++            const uint32_t S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
++            const uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
++            const uint32_t t2 = S0 + maj;
++            h = g; g = f; f = e; e = d + t1;
++            d = c; c = b; b = a; a = t1 + t2;
++        }
++        m_state[0] += a; m_state[1] += b; m_state[2] += c; m_state[3] += d;
++        m_state[4] += e; m_state[5] += f; m_state[6] += g; m_state[7] += h;
++    }
++
++    uint32_t m_state[8]{};
++    uint64_t m_bitLen = 0;
++    uint8_t m_buf[64]{};
++    uint32_t m_bufLen = 0;
++};
++
++uint32_t readU32(const uint8_t* p) {
++    uint32_t v = 0;
++    std::memcpy(&v, p, sizeof(v));
++    return v;
++}
++
++void writeU32(std::vector<uint8_t>& out, uint32_t v) {
++    const auto* p = reinterpret_cast<const uint8_t*>(&v);
++    out.insert(out.end(), p, p + sizeof(v));
++}
++
++bool validAstcFormat(uint32_t vkFormat, uint32_t blockX, uint32_t blockY) {
++    if (blockX == 4u && blockY == 4u) return vkFormat == kVkAstc4x4Unorm;
++    if (blockX == 5u && blockY == 5u) return vkFormat == kVkAstc5x5Unorm;
++    if (blockX == 6u && blockY == 6u) {
++        return vkFormat == kVkAstc6x6Unorm || vkFormat == kVkAstc6x6Srgb;
++    }
++    return false;
++}
++
++TextureCompressionTarget targetForBlocks(uint32_t blockX, uint32_t blockY) {
++    if (blockX == 4u && blockY == 4u) return TextureCompressionTarget::ASTC_4x4;
++    if (blockX == 5u && blockY == 5u) return TextureCompressionTarget::ASTC_5x5;
++    if (blockX == 6u && blockY == 6u) return TextureCompressionTarget::ASTC_6x6;
++    return TextureCompressionTarget::None;
++}
++
++struct Variant {
++    TextureType role = TextureType::Unknown;
++    uint32_t vkFormat = 0;
++    uint32_t blockX = 0;
++    uint32_t blockY = 0;
++    uint32_t channel = 0;
++    uint32_t mipCount = 0;
++    const uint8_t* blocks = nullptr;
++    size_t length = 0;
++};
++
++struct Record {
++    uint32_t width = 0;
++    uint32_t height = 0;
++    uint32_t flags = 0;
++    uint32_t maxDim = 0;
++    std::vector<Variant> variants;
++};
++
++bool parse(const char* data, size_t size, Record& out, bool verifyDigest) {
++    if (!matches(data, size) || size < kHeaderSize + kDigestSize || size > INT_MAX) {
++        return false;
++    }
++    const auto* start = reinterpret_cast<const uint8_t*>(data);
++    const auto* end = start + size - kDigestSize;
++    if (verifyDigest) {
++        Sha256 hash;
++        hash.add(start, size - kDigestSize);
++        const auto digest = hash.finishBytes();
++        if (std::memcmp(digest.data(), end, kDigestSize) != 0) {
++            return false;
++        }
++    }
++    out.width = readU32(start + 8);
++    out.height = readU32(start + 12);
++    out.flags = readU32(start + 16);
++    out.maxDim = readU32(start + 20);
++    const uint32_t count = readU32(start + 24);
++    if (!out.width || !out.height || !count || count > 9u || out.flags > 3u) {
++        return false;
++    }
++    const uint8_t* p = start + kHeaderSize;
++    uint32_t seen = 0;
++    out.variants.clear();
++    for (uint32_t i = 0; i < count; ++i) {
++        if (static_cast<size_t>(end - p) < kVariantHeaderSize) {
++            return false;
++        }
++        const uint32_t roleCode = readU32(p + 0);
++        const uint32_t vkFormat = readU32(p + 4);
++        const uint32_t blockX = readU32(p + 8);
++        const uint32_t blockY = readU32(p + 12);
++        const uint32_t channel = readU32(p + 16);
++        const uint32_t mipCount = readU32(p + 20);
++        const uint32_t payloadLen = readU32(p + 24);
++        p += kVariantHeaderSize;
++        if (roleCode == 0 || roleCode > 9u || (seen & (1u << roleCode)) || channel > 3u) {
++            return false;
++        }
++        if (!validAstcFormat(vkFormat, blockX, blockY)) {
++            return false;
++        }
++        const auto chain = layout(out.width, out.height, blockX, blockY);
++        if (!chain.count || mipCount != chain.count || payloadLen != chain.bytes ||
++            payloadLen > static_cast<size_t>(end - p)) {
++            return false;
++        }
++        seen |= 1u << roleCode;
++        out.variants.push_back({
++            static_cast<TextureType>(roleCode),
++            vkFormat,
++            blockX,
++            blockY,
++            channel,
++            mipCount,
++            p,
++            payloadLen
++        });
++        p += payloadLen;
++    }
++    return p == end;
++}
++
++struct PackedAstcTexture;
++struct Registry {
++    std::mutex mutex;
++    std::unordered_map<uint64_t, std::weak_ptr<PackedAstcTexture>> textures;
++};
++
++Registry& registry() {
++    static auto* instance = new Registry;
++    return *instance;
++}
++
++struct PackedAstcTexture final : Texture {
++    using Texture::Texture;
++    std::vector<uint8_t> blocks;
++    uint32_t vkFormat = 0;
++    uint32_t blockX = 6;
++    uint32_t blockY = 6;
++    ~PackedAstcTexture() {
++        auto& index = registry();
++        std::lock_guard<std::mutex> lock(index.mutex);
++        index.textures.erase(m_uid);
++    }
++};
++
++#ifdef RT_HAS_ASTCENC
++float srgbToLinear(uint8_t v) {
++    const float c = static_cast<float>(v) / 255.0f;
++    return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
++}
++
++uint8_t linearToSrgb(float c) {
++    const float clamped = std::clamp(c, 0.0f, 1.0f);
++    const float s = clamped <= 0.0031308f
++        ? clamped * 12.92f
++        : 1.055f * std::pow(clamped, 1.0f / 2.4f) - 0.055f;
++    return static_cast<uint8_t>(std::lround(std::clamp(s, 0.0f, 1.0f) * 255.0f));
++}
++
++std::vector<uint8_t> resizeRgba(const std::vector<uint8_t>& src,
++                                uint32_t sw, uint32_t sh,
++                                uint32_t dw, uint32_t dh,
++                                bool srgb) {
++    if (sw == dw && sh == dh) {
++        return src;
++    }
++    std::vector<uint8_t> dst(static_cast<size_t>(dw) * dh * 4ull);
++    for (uint32_t y = 0; y < dh; ++y) {
++        const float fy = (static_cast<float>(y) + 0.5f) * static_cast<float>(sh) /
++                         static_cast<float>(dh) - 0.5f;
++        const uint32_t y0 = static_cast<uint32_t>(std::clamp(std::floor(fy), 0.0f, float(sh - 1)));
++        const uint32_t y1 = (std::min)(y0 + 1u, sh - 1u);
++        const float ty = std::clamp(fy - static_cast<float>(y0), 0.0f, 1.0f);
++        for (uint32_t x = 0; x < dw; ++x) {
++            const float fx = (static_cast<float>(x) + 0.5f) * static_cast<float>(sw) /
++                             static_cast<float>(dw) - 0.5f;
++            const uint32_t x0 = static_cast<uint32_t>(std::clamp(std::floor(fx), 0.0f, float(sw - 1)));
++            const uint32_t x1 = (std::min)(x0 + 1u, sw - 1u);
++            const float tx = std::clamp(fx - static_cast<float>(x0), 0.0f, 1.0f);
++
++            const auto sample = [&](uint32_t sx, uint32_t sy, int c) {
++                const uint8_t b = src[(static_cast<size_t>(sy) * sw + sx) * 4ull + c];
++                if (srgb && c < 3) return srgbToLinear(b);
++                return static_cast<float>(b) / 255.0f;
++            };
++
++            uint8_t* out = dst.data() + (static_cast<size_t>(y) * dw + x) * 4ull;
++            for (int c = 0; c < 4; ++c) {
++                const float top = sample(x0, y0, c) * (1.0f - tx) + sample(x1, y0, c) * tx;
++                const float bot = sample(x0, y1, c) * (1.0f - tx) + sample(x1, y1, c) * tx;
++                const float v = top * (1.0f - ty) + bot * ty;
++                out[c] = (srgb && c < 3)
++                    ? linearToSrgb(v)
++                    : static_cast<uint8_t>(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f));
++            }
++        }
++    }
++    return dst;
++}
++
++bool encodeAstcChain(const std::vector<uint8_t>& baseRgba,
++                     uint32_t width, uint32_t height,
++                     uint32_t blockX, uint32_t blockY,
++                     bool srgb, bool isNormal, float quality,
++                     std::vector<uint8_t>& outBlocks,
++                     std::string* outReason) {
++    astcenc_config cfg{};
++    const astcenc_profile profile = srgb ? ASTCENC_PRF_LDR_SRGB : ASTCENC_PRF_LDR;
++    const astcenc_swizzle swizzle{ASTCENC_SWZ_R, ASTCENC_SWZ_G, ASTCENC_SWZ_B, ASTCENC_SWZ_A};
++    const uint32_t flags = isNormal ? ASTCENC_FLG_MAP_NORMAL : 0u;
++    if (astcenc_config_init(profile, blockX, blockY, 1, quality, flags, &cfg) != ASTCENC_SUCCESS) {
++        if (outReason) *outReason = "astcenc_config_init_failed";
++        return false;
++    }
++    astcenc_context* ctx = nullptr;
++    if (astcenc_context_alloc(&cfg, 1, &ctx) != ASTCENC_SUCCESS) {
++        if (outReason) *outReason = "astcenc_context_alloc_failed";
++        return false;
++    }
++
++    const auto chain = layout(width, height, blockX, blockY);
++    outBlocks.resize(static_cast<size_t>(chain.bytes));
++
++    std::vector<uint8_t> cur = baseRgba;
++    uint32_t cw = width;
++    uint32_t ch = height;
++    bool ok = true;
++    for (uint32_t mip = 0; mip < chain.count; ++mip) {
++        const auto& level = chain.levels[mip];
++        if (mip > 0) {
++            cur = resizeRgba(cur, cw, ch, level.width, level.height, srgb);
++            cw = level.width;
++            ch = level.height;
++        }
++        void* slice = cur.data();
++        astcenc_image img{};
++        img.dim_x = cw;
++        img.dim_y = ch;
++        img.dim_z = 1;
++        img.data_type = ASTCENC_TYPE_U8;
++        img.data = &slice;
++
++        const size_t levelBytes = static_cast<size_t>(
++            ((cw + blockX - 1u) / blockX) * ((ch + blockY - 1u) / blockY) * 16ull);
++        const astcenc_error err = astcenc_compress_image(
++            ctx, &img, &swizzle, outBlocks.data() + level.offset, levelBytes, 0);
++        astcenc_compress_reset(ctx);
++        if (err != ASTCENC_SUCCESS) {
++            if (outReason) {
++                *outReason = std::string("astcenc_compress_failed:") + astcenc_get_error_string(err);
++            }
++            ok = false;
++            break;
++        }
++    }
++    astcenc_context_free(ctx);
++    return ok;
++}
++#endif // RT_HAS_ASTCENC
++
++} // namespace
++
++bool encoderAvailable() {
++#ifdef RT_HAS_ASTCENC
++    return true;
++#else
++    return false;
++#endif
++}
++
++bool matches(const char* data, size_t size) {
++    return data && size >= sizeof(kMagic) && std::memcmp(data, kMagic, sizeof(kMagic)) == 0;
++}
++
++bool validate(const nlohmann::json& shared, const char* bin, size_t length) {
++    try {
++        if (!bin || !shared.contains("textures") || !shared["textures"].is_array()) {
++            return false;
++        }
++        size_t count = 0;
++        std::set<std::string> names;
++        std::map<uint64_t, uint64_t> ranges;
++        for (const auto& entry : shared["textures"]) {
++            if (!entry.is_object() || !entry.contains("offset") || !entry.contains("size") ||
++                !entry.contains("mode") || entry["mode"] != "embed" ||
++                !entry.contains("original_name") || !entry["original_name"].is_string() ||
++                !entry["offset"].is_number_unsigned() || !entry["size"].is_number_unsigned()) {
++                return false;
++            }
++            const auto name = entry["original_name"].get<std::string>();
++            if (name.empty() || !names.insert(name).second) {
++                return false;
++            }
++            const uint64_t offset = entry["offset"].get<uint64_t>();
++            const uint64_t size = entry["size"].get<uint64_t>();
++            if (offset > length || !size || size > length - offset || size > INT_MAX) {
++                return false;
++            }
++            const auto range = ranges.emplace(offset, size);
++            if (range.first->second != size) {
++                return false;
++            }
++            const char* data = bin + offset;
++            const bool packed = entry.contains("format") && entry["format"] == ".rtastc";
++            if (packed != matches(data, static_cast<size_t>(size))) {
++                return false;
++            }
++            if (packed) {
++                Record record;
++                if (!parse(data, static_cast<size_t>(size), record, true) ||
++                    !entry.contains("width") || !entry.contains("height") ||
++                    entry["width"] != record.width || entry["height"] != record.height) {
++                    return false;
++                }
++                ++count;
++            }
++        }
++        if (!count) {
++            return false;
++        }
++        uint64_t cursor = ranges.begin()->first;
++        for (const auto& [offset, size] : ranges) {
++            if (offset != cursor) {
++                return false;
++            }
++            cursor += size;
++        }
++        if (cursor != length) {
++            return false;
++        }
++        SCENE_LOG_INFO("[Player] Verified embedded ASTC records: " + std::to_string(count));
++        return true;
++    } catch (const std::exception& e) {
++        SCENE_LOG_ERROR(std::string("[Player] Embedded ASTC validation failed: ") + e.what());
++        return false;
++    }
++}
++
++std::shared_ptr<Texture> decode(const char* data, size_t size, TextureType type,
++                                const std::string& name) {
++    Record record;
++    if (!parse(data, size, record, false)) {
++        return {};
++    }
++    for (const auto& variant : record.variants) {
++        if (variant.role != type) {
++            continue;
++        }
++        auto texture = std::make_shared<PackedAstcTexture>(
++            name, static_cast<int>(record.width), static_cast<int>(record.height), type);
++        texture->has_alpha = (record.flags & 1u) != 0;
++        texture->is_gray_scale = (record.flags & 2u) != 0;
++        texture->is_srgb = (variant.vkFormat == kVkAstc6x6Srgb);
++        texture->vkFormat = variant.vkFormat;
++        texture->blockX = variant.blockX;
++        texture->blockY = variant.blockY;
++        texture->blocks.assign(variant.blocks, variant.blocks + variant.length);
++        // Hardware ASTC GPUs sample directly from texture->blocks.
++        // Optional CPU base-level decode only when compiled with astc-encoder.
++#ifdef RT_HAS_ASTCENC
++        astcenc_config cfg{};
++        const astcenc_profile profile = texture->is_srgb ? ASTCENC_PRF_LDR_SRGB : ASTCENC_PRF_LDR;
++        const astcenc_swizzle swizzle{ASTCENC_SWZ_R, ASTCENC_SWZ_G, ASTCENC_SWZ_B, ASTCENC_SWZ_A};
++        if (astcenc_config_init(profile, variant.blockX, variant.blockY, 1, 0.0f, 0u, &cfg) ==
++            ASTCENC_SUCCESS) {
++            astcenc_context* ctx = nullptr;
++            if (astcenc_context_alloc(&cfg, 1, &ctx) == ASTCENC_SUCCESS) {
++                std::vector<uint8_t> rgba(static_cast<size_t>(record.width) * record.height * 4ull);
++                void* slice = rgba.data();
++                astcenc_image img{};
++                img.dim_x = record.width;
++                img.dim_y = record.height;
++                img.dim_z = 1;
++                img.data_type = ASTCENC_TYPE_U8;
++                img.data = &slice;
++                const size_t baseLen = static_cast<size_t>(
++                    ((record.width + variant.blockX - 1u) / variant.blockX) *
++                    ((record.height + variant.blockY - 1u) / variant.blockY) * 16ull);
++                if (astcenc_decompress_image(ctx, texture->blocks.data(), baseLen,
++                                             &img, &swizzle, 0) == ASTCENC_SUCCESS) {
++                    const size_t count = static_cast<size_t>(record.width) * record.height;
++                    for (size_t i = 0; i < count; ++i) {
++                        texture->pixels[i] = CompactVec4(
++                            rgba[i * 4 + 0], rgba[i * 4 + 1], rgba[i * 4 + 2], rgba[i * 4 + 3]);
++                    }
++                }
++                astcenc_context_free(ctx);
++            }
++        }
++#endif
++        auto& index = registry();
++        std::lock_guard<std::mutex> lock(index.mutex);
++        index.textures[texture->m_uid] = texture;
++        return texture;
++    }
++    SCENE_LOG_ERROR("[Player] Missing ASTC role for " + name);
++    return {};
++}
++
++bool resolve(const Texture& tex, TextureType type, bool srgb,
++             std::optional<TextureCompressedCacheCandidate>& candidate) {
++    std::shared_ptr<PackedAstcTexture> owner;
++    {
++        auto& index = registry();
++        std::lock_guard<std::mutex> lock(index.mutex);
++        const auto it = index.textures.find(tex.m_uid);
++        if (it == index.textures.end()) {
++            return false;
++        }
++        owner = it->second.lock();
++    }
++    if (owner && owner.get() == &tex && !tex.isSaveDirty() &&
++        owner->type == type && owner->is_srgb == srgb) {
++        TextureCompressedCacheCandidate result;
++        result.target = targetForBlocks(owner->blockX, owner->blockY);
++        result.srgb = srgb;
++        result.embeddedBlocks = std::shared_ptr<const std::vector<uint8_t>>(owner, &owner->blocks);
++        candidate = std::move(result);
++    }
++    return true;
++}
++
++std::vector<uint8_t> pack(const Texture& source, const std::set<TextureType>& roles,
++                          const PackOptions& options, std::string* outReason) {
++#ifndef RT_HAS_ASTCENC
++    (void)source; (void)roles; (void)options;
++    if (outReason) *outReason = "astc_encoder_not_linked";
++    return {};
++#else
++    if (roles.empty() || roles.count(TextureType::Unknown)) {
++        if (outReason) *outReason = "unsupported_or_shared_role";
++        return {};
++    }
++    if (source.is_hdr) {
++        if (outReason) *outReason = "hdr_texture_separate";
++        return {};
++    }
++    if (!Backend::allowCompactPaintTexture(&source) || source.pixels.empty() ||
++        source.width <= 0 || source.height <= 0) {
++        if (outReason) *outReason = "paint_texture_policy_or_empty";
++        return {};
++    }
++
++    const uint32_t maxDim = static_cast<uint32_t>(std::clamp(options.maxDim, 64, 4096));
++    const uint32_t maskBlock = options.maskBlockSize == 4 ? 4u : 5u;
++
++    uint32_t outW = static_cast<uint32_t>(source.width);
++    uint32_t outH = static_cast<uint32_t>(source.height);
++    const uint32_t srcMax = (std::max)(outW, outH);
++    if (srcMax > maxDim) {
++        const float scale = static_cast<float>(maxDim) / static_cast<float>(srcMax);
++        outW = (std::max)(1u, static_cast<uint32_t>(std::lround(static_cast<float>(outW) * scale)));
++        outH = (std::max)(1u, static_cast<uint32_t>(std::lround(static_cast<float>(outH) * scale)));
++    }
++
++    std::vector<uint8_t> srcRgba(static_cast<size_t>(source.width) * source.height * 4ull);
++    const size_t pxCount = static_cast<size_t>(source.width) * source.height;
++    for (size_t i = 0; i < pxCount; ++i) {
++        srcRgba[i * 4 + 0] = source.pixels[i].r;
++        srcRgba[i * 4 + 1] = source.pixels[i].g;
++        srcRgba[i * 4 + 2] = source.pixels[i].b;
++        srcRgba[i * 4 + 3] = source.pixels[i].a;
++    }
++
++    std::vector<uint8_t> out(kMagic, kMagic + sizeof(kMagic));
++    writeU32(out, outW);
++    writeU32(out, outH);
++    writeU32(out, (source.has_alpha ? 1u : 0u) | (source.is_gray_scale ? 2u : 0u));
++    writeU32(out, maxDim);
++    writeU32(out, static_cast<uint32_t>(roles.size()));
++
++    for (const auto role : roles) {
++        const bool isColor = (role == TextureType::Albedo || role == TextureType::Emission);
++        const bool srgb = isColor && source.is_srgb;
++        const bool isNormal = (role == TextureType::Normal);
++        const uint32_t block = isColor ? 6u : maskBlock;
++        const uint32_t vkFormat = isColor
++            ? (srgb ? kVkAstc6x6Srgb : kVkAstc6x6Unorm)
++            : (block == 4u ? kVkAstc4x4Unorm : kVkAstc5x5Unorm);
++        const auto plan = buildTextureCompressionPlan(&source, role);
++        const auto resized = resizeRgba(
++            srcRgba, static_cast<uint32_t>(source.width), static_cast<uint32_t>(source.height),
++            outW, outH, srgb);
++
++        std::vector<uint8_t> blocks;
++        if (!encodeAstcChain(resized, outW, outH, block, block, srgb, isNormal,
++                             options.quality, blocks, outReason)) {
++            return {};
++        }
++        const auto chain = layout(outW, outH, block, block);
++        writeU32(out, static_cast<uint32_t>(role));
++        writeU32(out, vkFormat);
++        writeU32(out, block);
++        writeU32(out, block);
++        writeU32(out, plan.sourceChannel);
++        writeU32(out, chain.count);
++        writeU32(out, static_cast<uint32_t>(blocks.size()));
++        out.insert(out.end(), blocks.begin(), blocks.end());
++    }
++
++    Sha256 hash;
++    hash.add(out.data(), out.size());
++    const auto digest = hash.finishBytes();
++    out.insert(out.end(), digest.begin(), digest.end());
++
++    Record verify;
++    if (!parse(reinterpret_cast<const char*>(out.data()), out.size(), verify, false)) {
++        if (outReason) *outReason = "astc_container_verify_failed";
++        return {};
++    }
++    return out;
++#endif
++}
++
++} // namespace PlayerAstcBin
+diff --git a/RayTrophiStudio/source/src/Platform/Stubs/PlayerTextureBinAndroidStub.cpp b/RayTrophiStudio/source/src/Platform/Stubs/PlayerTextureBinAndroidStub.cpp
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Platform/Stubs/PlayerTextureBinAndroidStub.cpp
+@@ -0,0 +1,36 @@
++// Android replacement for Windows-only PlayerTextureBin.cpp (which uses DirectXTex/DXGI
++// and TextureCacheStore.h). PC BC4/5/7 packages are explicitly rejected on Android; Android
++// ASTC packages are handled by the portable PlayerAstcBin module.
++#include "PlayerTextureBin.h"
++
++#include "globals.h"
++
++#include <cstring>
++
++namespace PlayerTextureBin {
++
++bool matches(const char* data, size_t size) {
++    return data && size >= 8 && std::memcmp(data, "RTDDS001", 8) == 0;
++}
++
++bool validate(const nlohmann::json&, const char*, size_t) {
++    SCENE_LOG_ERROR("[Player] PC BC4/5/7 texture package is not supported on Android. "
++                    "Export with target='android' (ASTC).");
++    return false;
++}
++
++std::shared_ptr<Texture> decode(const char*, size_t, TextureType, const std::string& name) {
++    SCENE_LOG_ERROR("[Player] Cannot decode PC BC texture on Android: " + name);
++    return {};
++}
++
++bool resolve(const Texture&, TextureType, bool,
++             std::optional<TextureCompressedCacheCandidate>&) {
++    return false;
++}
++
++std::vector<uint8_t> pack(const Texture&, const std::set<TextureType>&) {
++    return {};
++}
++
++} // namespace PlayerTextureBin

@@ -18,10 +18,15 @@ Local pipe access needs no token; the security boundary is the pipe ACL.
 import ctypes
 import ctypes.wintypes as wintypes
 import json
+import os
 
-PLAYER_PIPE_NAME = r"\\.\pipe\RayTrophiPlayer"
+# RAYTROPHI_IPC_INSTANCE=<name>: start the app AND this client with it to drive a
+# private copy while the user's own window is open.
+_INSTANCE = "".join(c for c in os.environ.get("RAYTROPHI_IPC_INSTANCE", "") if c.isalnum())
+_SUFFIX = "_" + _INSTANCE if _INSTANCE else ""
+PLAYER_PIPE_NAME = r"\\.\pipe\RayTrophiPlayer" + _SUFFIX
 
-PIPE_NAME = r"\\.\pipe\RayTrophiStudio"
+PIPE_NAME = r"\\.\pipe\RayTrophiStudio" + _SUFFIX
 
 _GENERIC_READ = 0x80000000
 _GENERIC_WRITE = 0x40000000

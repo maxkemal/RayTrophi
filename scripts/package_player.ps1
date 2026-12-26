@@ -27,6 +27,7 @@
   .\scripts\package_player.ps1 -Zip
   .\scripts\package_player.ps1 -Local -Zip
   .\scripts\package_player.ps1 -Local -Scenes 'path\to\game.rtp'
+  .\scripts\package_player.ps1 -RoadValley -Zip      # Son Sinyal test package
 #>
 [CmdletBinding()]
 param(
@@ -35,6 +36,8 @@ param(
     # Display names for the F6 list, same order as -Scenes. Empty = file name.
     [string[]]$SceneNames,
     [switch]$Local,
+    # Son Sinyal - RoadValley, one scene, no camera runtime: dist\SonSinyal_RoadValley.
+    [switch]$RoadValley,
     [string]$OutDir,
     [string]$ReleaseDir = 'x64\Release',
     [switch]$Zip,
@@ -60,6 +63,17 @@ $release = if ([IO.Path]::IsPathRooted($ReleaseDir)) { $ReleaseDir } else {
 $release = [IO.Path]::GetFullPath($release)
 $exe = Join-Path $release 'RayTrophiPlayer.exe'
 $publicOutput = [IO.Path]::GetFullPath((Join-Path $repo 'dist\RayTrophiPlayerPublic'))
+if ($RoadValley) {
+    if ($PSBoundParameters.ContainsKey('Scenes') -or $PSBoundParameters.ContainsKey('SceneNames') -or
+        $ReadProfileRequest -or $ProfileRequestPath -or $ProfileRequest) {
+        throw '-RoadValley selects its own scene.'
+    }
+    $Local = $true
+    $NoPerception = $true
+    $Scenes = @('RayTrophiStudio\assets\scenes\son_sinyal_roadwalley\RoadValley.rtp')
+    $SceneNames = @('Son Sinyal - RoadValley')
+    if (-not $OutDir) { $OutDir = 'dist\SonSinyal_RoadValley' }
+}
 $profileRequested = $ReadProfileRequest -or $ProfileRequestPath -or
     $PSBoundParameters.ContainsKey('ProfileRequest')
 $publicPackage = -not ($Local -or $profileRequested)
@@ -74,7 +88,7 @@ if ($publicPackage) {
     $NoPerception = $true
 } else {
     if (-not $OutDir) { $OutDir = 'dist\RayTrophiPlayer' }
-    if (-not $PSBoundParameters.ContainsKey('Scenes')) {
+    if (-not $RoadValley -and -not $PSBoundParameters.ContainsKey('Scenes')) {
         $Scenes = @(
             'RayTrophiStudio\assets\scenes\hidden-pictures\hidden_pictures_oval_toys.rtp',
             'RayTrophiStudio\assets\scenes\balon-bahcesi\park.rtp'
@@ -639,6 +653,21 @@ function Test-SharedVfxLibrary([System.IO.FileInfo]$File) {
 $playerShaderFiles = @($shaderFiles | Where-Object {
     $_.Name -notin $shaderManifest.studioOnly -and $_.Extension -ne '.rtvfx'
 })
+# A Vulkan 1.2 driver takes SPIR-V up to 1.5. Only the ray tracing group may be newer:
+# those stages are never created on such a device.
+if (-not $ScenePreflightOnly) {
+    foreach ($file in $playerShaderFiles | Where-Object {
+        $shaderGroups.ContainsKey($_.Name) -and $shaderGroups[$_.Name] -ne 'conditional/HardwareRT' }) {
+        $stream = [IO.File]::OpenRead($file.FullName)
+        try {
+            $header = [byte[]]::new(8)
+            if ($stream.Read($header, 0, 8) -ne 8) { throw "Truncated shader: $($file.Name)" }
+        } finally { $stream.Dispose() }
+        if ($header[6] -gt 1 -or $header[5] -gt 5) {
+            throw "$($file.Name) is SPIR-V $($header[6]).$($header[5]); Vulkan 1.2 GPUs need 1.5. Compile it with --target-env=vulkan1.2 (see compile_shaders.ps1)."
+        }
+    }
+}
 $playerVfxFiles = @()
 if (Test-Path -LiteralPath $vfxAssetDirectory -PathType Container) {
     $playerVfxFiles = @(Get-ChildItem -LiteralPath $vfxAssetDirectory -Filter '*.rtvfx' -File |
@@ -777,6 +806,24 @@ if (-not $AndroidAssetsOnly -and $playerVfxFiles.Count) {
         Copy-Item -LiteralPath $vfxFile.FullName -Destination $packageVfxDirectory
     }
 }
+$itemTarget = Join-Path $out 'assets/items'
+New-Item -ItemType Directory -Force $itemTarget | Out-Null
+Get-ChildItem -LiteralPath (Join-Path $repo 'RayTrophiStudio/assets/items') -Filter '*.json' -File |
+    Copy-Item -Destination $itemTarget
+foreach ($faunaKind in 'insects', 'animals', 'birds', 'fish') {
+    $faunaSource = Join-Path $repo "RayTrophiStudio\assets\fauna\$faunaKind"
+    if (Test-Path -LiteralPath $faunaSource) {
+        $faunaTarget = Join-Path $out "assets/fauna/$faunaKind"
+        New-Item -ItemType Directory -Force $faunaTarget | Out-Null
+        Get-ChildItem -LiteralPath $faunaSource -Filter '*.json' -File | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination $faunaTarget
+        }
+    }
+}
+$wildlifeTarget = Join-Path $out 'assets/audio/wildlife'
+New-Item -ItemType Directory -Force $wildlifeTarget | Out-Null
+Get-ChildItem -LiteralPath (Join-Path $repo 'RayTrophiStudio/assets/audio/wildlife') -File |
+    Where-Object { $_.Extension -in '.wav', '.json' } | Copy-Item -Destination $wildlifeTarget
 # Only ship registered catalogs, never project-local backups or preferences.
 $localeTarget = Join-Path $out 'assets/i18n'
 New-Item -ItemType Directory -Force $localeTarget | Out-Null
@@ -880,6 +927,13 @@ $defaults = [ordered]@{ version = 1; roots = @('scenes'); locale = 'tr'; appeara
 if (-not $AndroidAssetsOnly) {
     $defaults.render = [ordered]@{ depth_prepass = $true }
 }
+if ($RoadValley) {
+    # The look the scene is tuned with; quality stays automatic for weak GPUs.
+    $defaults.render.color = [ordered]@{ ev_compensation = 0.3; gamma = 1.03; saturation = 1.11 }
+    $defaults.render.tone_mapping = 'aces_fitted'
+    $defaults.render.quality = 'auto'
+    $defaults.render.upscale = 'auto'
+}
 [IO.File]::WriteAllText((Join-Path $out 'player_operator.json'),
     ($defaults | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding($false)))
 $library = [ordered]@{ scenes = $listEntries }
@@ -959,6 +1013,15 @@ Vulkan 1.2 candidate test
 "@
 }
 Set-Content -Path (Join-Path $out 'README.txt') -Value $readme -Encoding utf8
+if ($RoadValley) {
+    # README.txt describes the paint workshop; this package ships its own text.
+    $text = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'player_package\roadvalley_readme.txt'))
+    [IO.File]::WriteAllText((Join-Path $out 'README.txt'),
+        $text + "`r`nPlayer EXE SHA-256: $playerExeHash`r`n", (New-Object Text.UTF8Encoding($true)))
+    foreach ($name in 'SonSinyal_Tani.cmd', 'SonSinyal_Huzmeler.cmd', 'SonSinyal_Huzmeler.ps1') {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot "player_package\$name") -Destination $out
+    }
+}
 
 # --- 6. External perception runtime (no Python link in Player) ------------------
 if (-not $NoPerception) {

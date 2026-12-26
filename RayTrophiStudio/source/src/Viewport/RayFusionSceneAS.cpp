@@ -521,6 +521,7 @@ public:
     uint32_t tlasCount = 0;
     bool placementPending = false;
     std::vector<uint32_t> blasIndices;
+    std::vector<uint32_t> freeBlas; // among blasIndices: emptied when their mesh left
     std::unordered_map<std::string, uint32_t> meshToBlas;
     std::unordered_map<std::string, uint64_t> meshSignatures; // what each BLAS was built from
     std::vector<std::string> hitMeshKeys; // exact TLAS customIndex order
@@ -699,54 +700,118 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
 
     const bool reusable = state->ready || state->retained;
     state->retained = false;
-    // Some meshes got other triangles and nothing else about the geometry changed: build their
-    // BLASes in place. Any other difference falls through to the full build below.
+    // Some meshes got other triangles, came or went: build only their BLASes. The others are known
+    // by name and buffers; a mesh whose buffers were replaced is named in MeshTopologyEdits, since
+    // Vulkan may hand its old handles out again. Skinned changes fall through to the full build.
     auto& swapped = MeshTopologyEdits::sceneAs;
     const auto swapMeshes = [&]() -> bool {
-        if (!reusable || state->meshesSkipped || state->blasIndices.empty()) return false;
-        size_t traced = 0;
+        if (!reusable || state->meshesSkipped || state->blasIndices.empty() ||
+            swapped.count(MeshTopologyEdits::kEveryMesh)) return false;
+        const auto wasSkinned = [&](const std::string& key) {
+            return std::find(state->skinnedMeshKeys.begin(), state->skinnedMeshKeys.end(), key) !=
+                   state->skinnedMeshKeys.end();
+        };
+        std::vector<std::string> added, changed, removed;
         for (const auto& [key, mesh] : m_rasterMeshes) {
             if (mesh.isScatterProxy || rayFusionMeshKeys.find(key) == rayFusionMeshKeys.end()) continue;
             const auto built = state->meshSignatures.find(key);
-            if (built == state->meshSignatures.end() || !state->meshToBlas.count(key)) return false;
-            const bool listed = swapped.count(key) != 0;
-            if (listed && (mesh.hasSkinning || !mesh.vertexBuffer.buffer)) return false;
-            if (!listed && built->second != meshGeometrySignature(mesh)) return false;
-            ++traced;
+            const bool known = built != state->meshSignatures.end() && state->meshToBlas.count(key);
+            if (known && !swapped.count(key) && built->second == meshGeometrySignature(mesh)) continue;
+            if (mesh.hasSkinning || !mesh.vertexBuffer.buffer || mesh.vertexCount < 3u ||
+                (known && wasSkinned(key))) return false;
+            (known ? changed : added).push_back(key);
         }
-        if (traced != state->meshToBlas.size()) return false;
+        for (const auto& entry : state->meshToBlas) {
+            // Every row of the scene names a mesh; a row without one leaves with it.
+            if (rayFusionMeshKeys.count(entry.first) && m_rasterMeshes.count(entry.first)) continue;
+            if (wasSkinned(entry.first)) return false;
+            removed.push_back(entry.first);
+        }
+        // Another scene: the full build frees the old memory before it asks for the new.
+        if (added.size() + changed.size() > 64 &&
+            added.size() + changed.size() > state->meshToBlas.size()) return false;
+        // New BLASes take emptied slots, or the end of the list while the list ends with ours.
+        const size_t empty = state->freeBlas.size() + removed.size();
+        if (added.size() > empty &&
+            m_device->m_blasList.size() != size_t(state->blasIndices.back()) + 1u) return false;
 
         RTPERF_FRAME_SCOPE("rayfusion.blas.mesh_swap");
         drainInteractiveViewportInFlight();
         m_device->finishPendingBlasCompactions();
-        for (const auto& key : swapped) {
-            const auto slot = state->meshToBlas.find(key);
-            if (slot == state->meshToBlas.end()) continue;
-            const auto& mesh = m_rasterMeshes.at(key);
-            const uint32_t tail = m_device->createTriangleBLAS_Device(
-                mesh.vertexBuffer, mesh.vertexCount, sizeof(float) * 3u,
-                mesh.indexBuffer, mesh.indexCount, nullptr, false);
-            if (tail == UINT32_MAX) return false;
-            // Before the move: compaction finds a BLAS by its handle in the list.
-            m_device->finishPendingBlasCompactions();
-            auto& list = m_device->m_blasList;
-            releaseShadowBlas(*m_device, list[slot->second]);
-            list[slot->second] = list.back();
-            list.pop_back();
-            state->meshSignatures[key] = meshGeometrySignature(mesh);
+        for (const auto& key : removed) {
+            const uint32_t slot = state->meshToBlas.at(key);
+            releaseShadowBlas(*m_device, m_device->m_blasList[slot]);
+            state->freeBlas.push_back(slot);
+            state->meshToBlas.erase(key);
+            state->meshSignatures.erase(key);
         }
+        // All are built at the end of the list. Those that stay there come first; the rest move
+        // into their slots from the back.
+        struct Built {
+            std::string key;
+            uint32_t slot = UINT32_MAX;
+        };
+        std::vector<Built> built;
+        const size_t growing = added.size() > state->freeBlas.size() ? added.size() - state->freeBlas.size() : 0u;
+        for (size_t i = 0; i < added.size(); ++i) {
+            uint32_t slot = UINT32_MAX;
+            if (i >= growing) {
+                slot = state->freeBlas.back();
+                state->freeBlas.pop_back();
+            }
+            built.push_back({added[i], slot});
+        }
+        for (const auto& key : changed) built.push_back({key, state->meshToBlas.at(key)});
+
+        auto& list = m_device->m_blasList;
+        const size_t before = list.size();
+        for (const auto& entry : built) {
+            const auto& mesh = m_rasterMeshes.at(entry.key);
+            if (m_device->createTriangleBLAS_Device(mesh.vertexBuffer, mesh.vertexCount, sizeof(float) * 3u,
+                                                    mesh.indexBuffer, mesh.indexCount, nullptr, false) != UINT32_MAX) continue;
+            m_device->finishPendingBlasCompactions();
+            for (; list.size() > before; list.pop_back()) releaseShadowBlas(*m_device, list.back());
+            return false;
+        }
+        // Before the moves: compaction finds a BLAS by its handle in the list.
+        m_device->finishPendingBlasCompactions();
+        for (size_t i = built.size(); i-- > 0;) {
+            const uint32_t tail = static_cast<uint32_t>(before + i);
+            uint32_t slot = built[i].slot;
+            if (slot != UINT32_MAX) {
+                releaseShadowBlas(*m_device, list[slot]); // already empty for a free slot
+                list[slot] = list[tail];
+                list.pop_back();
+            } else {
+                slot = tail;
+            }
+            state->meshToBlas[built[i].key] = slot;
+            state->meshSignatures[built[i].key] = meshGeometrySignature(m_rasterMeshes.at(built[i].key));
+        }
+        for (size_t i = 0; i < growing; ++i) state->blasIndices.push_back(static_cast<uint32_t>(before + i));
+
+        state->blasCount = static_cast<uint32_t>(state->meshToBlas.size());
+        state->blasIndexed = 0;
+        for (const auto& entry : state->meshToBlas) {
+            const auto& mesh = m_rasterMeshes.at(entry.first);
+            state->blasIndexed += mesh.indexBuffer.buffer && mesh.indexCount >= 3u ? 1u : 0u;
+        }
+        state->blasFlat = state->blasCount - state->blasIndexed;
         state->asBytes = 0;
         for (const uint32_t index : state->blasIndices) state->asBytes += m_device->blasResidentBytes(index);
         state->alternate = {};
-        if (!rebuildRayFusionTLAS()) return false;
+        if (state->meshToBlas.empty() || !rebuildRayFusionTLAS()) return false;
         state->geometrySignature = geometrySignature;
         state->instanceSignature = instanceSignature;
         state->builtGeometryGeneration = m_rasterBuiltGeometryGeneration;
         return true;
     };
-    if (!swapped.empty()) {
+    // The signature follows the order of the mesh table, so a build that kept every mesh ends here
+    // too, with nothing to do but the TLAS. Zero asks for the full build.
+    if (!swapped.empty() || (reusable && state->geometrySignature &&
+                             state->geometrySignature != geometrySignature)) {
         // A half done swap has old addresses in the TLAS: it must not be reused.
-        if (!swapMeshes()) state->geometrySignature = 0;
+        if (!state->geometrySignature || !swapMeshes()) state->geometrySignature = 0;
         swapped.clear();
     }
     if (reusable && state->geometrySignature == geometrySignature &&
@@ -820,6 +885,7 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
     const size_t hairBlasOffset = state->blasIndices.empty()
         ? m_device->m_blasList.size() : ownedEnd;
 
+    RTPERF_FRAME_SCOPE("rayfusion.blas.build_all");
     const auto started = std::chrono::steady_clock::now();
 
     // Destroying an acceleration structure a queued frame may still trace is a
@@ -831,6 +897,7 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
                                         static_cast<uint32_t>(state->blasIndices.size()));
         state->blasIndices.clear();
     }
+    state->freeBlas.clear();
     state->asBytes = 0;
     state->meshesSkipped = 0;
     state->blasIndexed = 0;
@@ -1703,22 +1770,64 @@ bool VulkanBackendAdapter::getRayFusionEmissiveTriangles(
         }
     }
 
+    // Nothing glows: skip the geometry walk. This runs after every TLAS change,
+    // and walking each instance's triangles froze a 650k-plant island for 1.8 s
+    // per moved object.
+    if (std::none_of(candidates.begin(), candidates.end(),
+                     [](const EmissiveCandidate& c) { return c.viable; })) {
+        return false;  // out is empty and materialInNee is all zero, as below
+    }
+    // The ids a mesh carries are cached with it, so meshes that cannot glow cost nothing here.
+    // Only a glowing mesh has its triangles walked, once for all of its instances.
+    struct Glow {
+        const RasterMeshBuffer* mesh = nullptr;
+        bool counted = false;
+        std::vector<std::pair<uint32_t, uint32_t>> triangles; // material id, count
+    };
+    std::unordered_map<std::string, Glow> glowByMesh;
+    for (const auto& [key, mesh] : m_rasterMeshes) {
+        if (mesh.isScatterProxy || mesh.cpuMatIds.size() < size_t(mesh.vertexCount)) continue;
+        for (const uint32_t encoded : mesh.materialUsage.ids(mesh.cpuMatIds)) {
+            const uint32_t id = encoded & 0x7fffffffu;
+            if (id >= candidates.size() || !candidates[id].viable) continue;
+            glowByMesh[key].mesh = &mesh;
+            break;
+        }
+    }
+    if (glowByMesh.empty()) return false;
+    // Rows of one mesh follow each other: look a name up only where it changes.
+    std::vector<std::pair<size_t, Glow*>> glowing;
+    const std::string* lastKey = nullptr;
+    Glow* lastGlow = nullptr;
+    for (size_t instance = 0; instance < state->hitMeshKeys.size(); ++instance) {
+        const std::string& key = state->hitMeshKeys[instance];
+        if (!lastKey || key != *lastKey) {
+            const auto found = glowByMesh.find(key);
+            lastGlow = found != glowByMesh.end() ? &found->second : nullptr;
+            lastKey = &key;
+        }
+        if (lastGlow) glowing.emplace_back(instance, lastGlow);
+    }
+
     // Indeksli (welded) mesh bir malzemeyi KISMI birakabilir; o malzeme
     // butunuyle elenir, cunku kismi temsil tek sayim sozlesmesini bozar.
-    for (size_t instance = 0; instance < state->hitMeshKeys.size(); ++instance) {
-        const auto it = m_rasterMeshes.find(state->hitMeshKeys[instance]);
-        if (it == m_rasterMeshes.end()) continue;
-        const auto& mesh = it->second;
-        if (mesh.cpuPositions.size() < size_t(mesh.vertexCount) * 3u ||
-            mesh.cpuMatIds.size() < size_t(mesh.vertexCount)) continue;
+    for (const auto& [instance, entryGlow] : glowing) {
+        auto& glow = entryGlow->triangles;
+        if (entryGlow->counted) {
+            for (const auto& [id, count] : glow) candidates[id].triangles += count;
+            continue;
+        }
+        entryGlow->counted = true;
+        const auto& mesh = *entryGlow->mesh;
+        if (mesh.cpuPositions.size() < size_t(mesh.vertexCount) * 3u) continue;
         // ★ Welded mesh'in indeks tamponu yalnizca GPU'da (RasterMeshBuffer'da
         //   cpuIndices YOK), yani ucgenleri CPU'da COZULEMEZ. `triangle*3` ile
         //   dogrudan vertex dizisine girmek, ucgeni DEPOLAMA SIRASINDAN
         //   uydurmak olurdu -- bu depo o hatayi BLAS tarafinda bir kez odedi.
         if (mesh.indexBuffer.buffer && mesh.indexCount >= 3u) {
             bool removed = false;
-            for (uint32_t v = 0; v < mesh.vertexCount; ++v) {
-                const uint32_t id = mesh.cpuMatIds[v] & 0x7fffffffu;
+            for (const uint32_t encoded : mesh.materialUsage.ids(mesh.cpuMatIds)) {
+                const uint32_t id = encoded & 0x7fffffffu;
                 if (id < candidates.size() && candidates[id].viable) {
                     candidates[id].viable = false;
                     removed = true;
@@ -1730,7 +1839,12 @@ bool VulkanBackendAdapter::getRayFusionEmissiveTriangles(
         const uint32_t triangleCount = mesh.vertexCount / 3u;
         for (uint32_t triangle = 0; triangle < triangleCount; ++triangle) {
             const uint32_t id = mesh.cpuMatIds[triangle * 3u] & 0x7fffffffu;
-            if (id < candidates.size() && candidates[id].viable) ++candidates[id].triangles;
+            if (id >= candidates.size() || !candidates[id].viable) continue;
+            ++candidates[id].triangles;
+            const auto entry = std::find_if(glow.begin(), glow.end(),
+                                            [id](const auto& g) { return g.first == id; });
+            if (entry == glow.end()) glow.emplace_back(id, 1u);
+            else ++entry->second;
         }
     }
 
@@ -1757,12 +1871,11 @@ bool VulkanBackendAdapter::getRayFusionEmissiveTriangles(
     std::vector<float> areas;
     out.reserve(kMaxEmissiveTriangles - budget);
     areas.reserve(out.capacity());
-    for (size_t instance = 0; instance < state->hitMeshKeys.size(); ++instance) {
-        const auto it = m_rasterMeshes.find(state->hitMeshKeys[instance]);
-        if (it == m_rasterMeshes.end()) continue;
-        const auto& mesh = it->second;
-        if (mesh.cpuPositions.size() < size_t(mesh.vertexCount) * 3u ||
-            mesh.cpuMatIds.size() < size_t(mesh.vertexCount)) continue;
+    for (const auto& [instance, entryGlow] : glowing) {
+        if (std::none_of(entryGlow->triangles.begin(), entryGlow->triangles.end(),
+                         [&](const auto& g) { return candidates[g.first].viable; })) continue;
+        const auto& mesh = *entryGlow->mesh;
+        if (mesh.cpuPositions.size() < size_t(mesh.vertexCount) * 3u) continue;
         if (mesh.indexBuffer.buffer && mesh.indexCount >= 3u) continue;
         const Matrix4x4& model = state->hitTransforms[instance];
         const uint32_t triangleCount = mesh.vertexCount / 3u;

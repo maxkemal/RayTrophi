@@ -1,4 +1,5 @@
 #pragma once
+#include "MaterialImageIdentity.h"
 
 #include "Backend/VulkanBackend.h"
 #include "Backend/WetPaintTexturePolicy.h"
@@ -67,6 +68,9 @@ inline bool supported(VkPhysicalDevice gpu, VkFormat format) {
 
 // Keep the existing colour keys. Linear packed channels can become independent BC images.
 inline uint64_t key(const Texture* texture, TextureType type, bool linear, bool single) {
+    if (texture && texture->source_content_id) {
+        return MaterialImageIdentity::key(texture, type, linear, single);
+    }
     const uint64_t uid = texture ? texture->m_uid : 0;
     const uint64_t semantic = linear && Backend::allowCompactPaintTexture(texture)
         ? static_cast<uint64_t>(type) : 0;

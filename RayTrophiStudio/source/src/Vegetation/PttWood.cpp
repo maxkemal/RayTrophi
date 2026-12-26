@@ -684,6 +684,7 @@ bool WoodMesher::run(const std::atomic<bool>* cancel) {
         const GrowthLimb& grown = tree_.limbs[i];
         const uint32_t first = wood_.count();
         const uint64_t before = rootDraws();
+        mesh_.firstGrid.push_back(static_cast<uint32_t>(mesh_.grids.size()));
         gridOf[i] = static_cast<int>(mesh_.grids.size());
         if (grown.kind == LimbKind::Root && p_.species != "Mountain Cabbage Tree") {
             root(grown);

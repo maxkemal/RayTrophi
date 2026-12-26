@@ -1,0 +1,713 @@
+diff --git a/RayTrophiStudio/source/src/Vegetation/PlantCatalogData.inl b/RayTrophiStudio/source/src/Vegetation/PlantCatalogData.inl
+index 980736f..c76785d 100644
+--- a/RayTrophiStudio/source/src/Vegetation/PlantCatalogData.inl
++++ b/RayTrophiStudio/source/src/Vegetation/PlantCatalogData.inl
+@@ -41,6 +41,8 @@
+     {"Sawtooth Oak", "Quercus acutissima", 18, {"tree", "broadleaf", "asia", "china", "japan", "india", "woodland", "temperate", "deciduous", "serrated", "oval", "oval-leaf", "furrowed-bark"}},
+     {"Fiddle-leaf Fig", "Ficus lyrata", 13, {"tree", "broadleaf", "africa", "tropical", "rainforest", "forest", "evergreen", "glossy", "large-leaved", "oval-leaf", "furrowed-bark"}},
+     {"Balsam Poplar", "Populus balsamifera", 30, {"tree", "broadleaf", "north-america", "canada", "usa", "riparian", "forest", "deciduous", "glossy", "tower", "oval-leaf", "furrowed-bark"}},
++    {"White Poplar", "Populus alba", 23, {"tree", "broadleaf", "europe", "asia", "china", "czechia", "floodplain", "riparian", "temperate", "landmark-trees", "deciduous", "white-bark", "silver", "maple-leaf", "lenticel-bark"}},
++    {"European Aspen", "Populus tremula", 18, {"broadleaf", "tree", "europe", "sweden", "finland", "asia", "japan", "china", "uk", "czechia", "boreal", "woodland", "temperate", "deciduous", "rounded", "round-leaf", "lenticel-bark"}},
+     {"Wych Elm", "Ulmus glabra", 22, {"tree", "broadleaf", "europe", "uk", "czechia", "mountain", "woodland", "deciduous", "broad", "oval-leaf", "furrowed-bark"}},
+     {"English Holly", "Ilex aquifolium", 7.6, {"tree", "broadleaf", "europe", "uk", "woodland", "hedgerow", "garden", "landmark-trees", "evergreen", "spiny", "glossy", "oval-leaf", "smooth-bark"}},
+     {"Red Alder", "Alnus rubra", 23, {"tree", "broadleaf", "north-america", "canada", "usa", "coastal", "riparian", "deciduous", "serrated", "tower", "oval-leaf", "smooth-bark"}},
+@@ -233,6 +235,8 @@
+     {"Swamp Paperbark", "Melaleuca ericifolia", 6, {"tree", "broadleaf", "australia", "oceania", "wetland", "coastal", "evergreen", "low", "lance-leaf", "paper-bark"}},
+     {"Sitka Spruce", "Picea sitchensis", 29, {"conifer", "tree", "north-america", "usa", "canada", "alaska", "coastal", "rainforest", "temperate", "evergreen", "tall", "spire", "needle-leaf", "scaly-bark"}},
+     {"White Spruce", "Picea glauca", 22, {"tree", "conifer", "north-america", "canada", "usa", "boreal", "forest", "evergreen", "spire", "needle-leaf", "scaly-bark"}},
++    {"Blue Spruce", "Picea pungens", 14, {"conifer", "tree", "north-america", "usa", "mountain", "temperate", "evergreen", "conical", "silver", "needle-leaf", "scaly-bark"}},
++    {"Norway Spruce", "Picea abies", 24, {"conifer", "tree", "europe", "scandinavia", "czechia", "temperate", "boreal", "mountain", "evergreen", "conical", "drooping", "needle-leaf", "scaly-bark"}},
+     {"West Himalayan Spruce", "Picea smithiana", 29, {"conifer", "tree", "asia", "india", "nepal", "himalayan-slopes", "china", "montane", "mountain", "forest", "evergreen", "hanging", "spire", "needle-leaf", "scaly-bark"}},
+     {"Red Spruce", "Picea rubens", 21, {"tree", "conifer", "north-america", "canada", "usa", "mountain", "forest", "evergreen", "cone", "needle-leaf", "scaly-bark"}},
+     {"Engelmann Spruce", "Picea engelmannii", 26, {"tree", "conifer", "north-america", "canada", "usa", "mexico", "alpine", "mountain", "evergreen", "silver", "spire", "needle-leaf", "scaly-bark"}},
+diff --git a/RayTrophiStudio/source/src/Vegetation/PttPineCandidates.inl b/RayTrophiStudio/source/src/Vegetation/PttPineCandidates.inl
+index 29766cf..acd438b 100644
+--- a/RayTrophiStudio/source/src/Vegetation/PttPineCandidates.inl
++++ b/RayTrophiStudio/source/src/Vegetation/PttPineCandidates.inl
+@@ -173,6 +173,26 @@ inline constexpr TreeProfile white_spruce{
+     4, 1.0, 0.76, 1.0, 1.0, 0.0, 0.361,
+     {}, &white_spruce_crown, false, nullptr, 1.0, &white_spruce_shoot};
+ 
++inline constexpr SpruceShootProfile blue_spruce_shoot{
++    16, 30, 0.54, 0.39, 1, 0.81, 1.8620689655172415, 0.22, 15, 1};
++inline constexpr CrownForm blue_spruce_crown{
++    1, {0.95, 1, 0.78, 0.42, 0.06},
++    -0.08, std::nullopt, 0.32, true, 12, 0};
++inline constexpr TreeProfile blue_spruce{
++    "Blue Spruce", GrowthForm::Conifer, "needle", "scaly",
++    4, 1.0, 0.76, 1.0, 1.0, 0.0, 0.39,
++    {}, &blue_spruce_crown, false, nullptr, 1.0, &blue_spruce_shoot};
++
++inline constexpr SpruceShootProfile norway_spruce_shoot{
++    10, 25, 0.59, 0.54, 1, 0.81, 3.1052631578947367, 0.27, 16, 1};
++inline constexpr CrownForm norway_spruce_crown{
++    1, {0.96, 1, 0.76, 0.4, 0.05},
++    -0.18, std::nullopt, 0.27, true, 10, 0.11};
++inline constexpr TreeProfile norway_spruce{
++    "Norway Spruce", GrowthForm::Conifer, "needle", "scaly",
++    4, 1.0, 0.76, 1.0, 1.0, 0.0, 0.38,
++    {}, &norway_spruce_crown, false, nullptr, 1.0, &norway_spruce_shoot};
++
+ inline constexpr SpruceShootProfile west_himalayan_spruce_shoot{
+     33, 55, 0.84, 0.73, 1, 0.96, 3.157894736842105, 0.31, 19, 1};
+ inline constexpr CrownForm west_himalayan_spruce_crown{
+diff --git a/RayTrophiStudio/source/src/Vegetation/PttBroadleafProfiles.inl b/RayTrophiStudio/source/src/Vegetation/PttBroadleafProfiles.inl
+index 0972ecb..1913bc0 100644
+--- a/RayTrophiStudio/source/src/Vegetation/PttBroadleafProfiles.inl
++++ b/RayTrophiStudio/source/src/Vegetation/PttBroadleafProfiles.inl
+@@ -193,6 +193,26 @@ inline constexpr TreeProfile balsam_poplar{
+     6, 0.99, 0.76, 1, 1, 0, 0.314,
+     {}, &balsam_poplar_crown, false, &balsam_poplar_blade, 1};
+ 
++inline constexpr CrownForm white_poplar_crown{
++    0.93, {0.64, 0.84, 0.97, 0.69, 0.19},
++    0.118, std::nullopt, 0.87, false, 0, 0};
++inline constexpr BroadleafProfile white_poplar_blade{
++    BladeKind::Scalloped, 0.345, 5, 8, 0, 0, 0.221, 0, 0, false};
++inline constexpr TreeProfile white_poplar{
++    "White Poplar", GrowthForm::Spreading, "maple", "lenticel",
++    6, 0.93, 0.76, 1, 1, 0, 0.446,
++    {}, &white_poplar_crown, false, &white_poplar_blade, 1};
++
++inline constexpr CrownForm european_aspen_crown{
++    0.89, {0.62, 0.9, 0.95, 0.69, 0.22},
++    0.09, std::nullopt, 1.17, false, 0, 0};
++inline constexpr BroadleafProfile european_aspen_blade{
++    BladeKind::Scalloped, 0, 0, 7, 15, 0, 0, 0, 0, false};
++inline constexpr TreeProfile european_aspen{
++    "European Aspen", GrowthForm::Spreading, "round", "lenticel",
++    6, 0.89, 0.76, 1, 1, 0, 0.51,
++    {}, &european_aspen_crown, false, &european_aspen_blade, 1};
++
+ inline constexpr CrownForm wych_elm_crown{
+     0.75, {1.1052727272727272, 1.0210572727272726, 0.85, 0.6063127272727273, 0.24157636363636364},
+     0.1, std::nullopt, 0.93, false, 0, 0};
+diff --git a/RayTrophiStudio/source/src/Vegetation/PttRecipePresets.inl b/RayTrophiStudio/source/src/Vegetation/PttRecipePresets.inl
+index 1c8f03b..41141eb 100644
+--- a/RayTrophiStudio/source/src/Vegetation/PttRecipePresets.inl
++++ b/RayTrophiStudio/source/src/Vegetation/PttRecipePresets.inl
+@@ -3764,6 +3764,204 @@ VEG_PRESET_BEGIN("Balsam Poplar")
+     r.cardLeaves = 17.0;
+     r.leafOpacity = 1.0;
+ VEG_PRESET_END
++VEG_PRESET_BEGIN("White Poplar")
++    r.seed = 278683.0;
++    r.detail = "balanced";
++    r.curveRes = 1.0;
++    r.ringRes = 1.0;
++    r.barkType = "lenticel";
++    r.weathering = 0.26;
++    r.spots = 0.34;
++    r.lean = 0.0;
++    r.irregularity = 0.5;
++    r.habit = "natural";
++    r.height = 23.0;
++    r.radius = 0.524;
++    r.bend = 0.35;
++    r.trunkNoise = 0.0;
++    r.trunkNoiseScale = 4.0;
++    r.trunkSmooth = 1.0;
++    r.flare = 0.65;
++    r.surfaceRoots = 0.0;
++    r.branches = 23.0;
++    r.start = 0.28;
++    r.spread = 0.429;
++    r.lift = 0.78;
++    r.twist = 0.54;
++    r.forks = 8.0;
++    r.tipRadius = 0.027;
++    r.density = 1.37;
++    r.leafSize = 0.196;
++    r.droop = 0.26;
++    r.shape = "maple";
++    r.leaf = "#597344";
++    r.tips = "#b3c0a5";
++    r.bark = "#d8d2bd";
++    r.ridges = 0.82;
++    r.barkScale = 1.0;
++    r.scars = 0.2;
++    r.lichen = 0.35;
++    r.roughness = 0.63;
++    r.veins = 0.8;
++    r.variation = 0.6;
++    r.resolution = 512.0;
++    r.barkResolution = 0.0;
++    r.leafWidth = std::nullopt;
++    r.leafBend = std::nullopt;
++    r.leafRibs = std::nullopt;
++    r.leafTeeth = std::nullopt;
++    r.leafLobes = std::nullopt;
++    r.lobeDepth = std::nullopt;
++    r.leafPairs = std::nullopt;
++    r.pinnae = std::nullopt;
++    r.leafFingers = std::nullopt;
++    r.needleBundle = std::nullopt;
++    r.needleRise = std::nullopt;
++    r.scaleRows = std::nullopt;
++    r.leafForm = "native";
++    r.margin = "native";
++    r.toothDepth = 0.05;
++    r.asymmetry = 0.0;
++    r.apex = 0.0;
++    r.basalNotch = 0.0;
++    r.splitTip = 0.0;
++    r.taper = 0.0;
++    r.venation = "native";
++    r.veinWidth = 1.0;
++    r.arrangement = "native";
++    r.whorlSize = 4.0;
++    r.leafSpacing = 1.0;
++    r.terminalLeaf = "native";
++    r.leafCurl = 0.0;
++    r.leafTwist = 0.0;
++    r.leafFold = 0.0;
++    r.leafCup = 0.0;
++    r.leafAge = 1.0;
++    r.leafSource = "native";
++    r.barkSource = "native";
++    r.autumn = 0.0;
++    r.autumnColour = "#c43e16";
++    r.leafRoughness = 0.57;
++    r.underside = "#eff1e9";
++    r.undersideMix = 0.74;
++    r.transmission = 1.26;
++    r.organ = "native";
++    r.organDensity = 0.12;
++    r.organSize = 1.0;
++    r.organColour = "#e5b149";
++    r.grooveScale = 1.0;
++    r.grooveDepth = 1.0;
++    r.grainLean = 0.0;
++    r.peelLift = 0.65;
++    r.peelAmount = 0.45;
++    r.barkTransition = 1.0;
++    r.twigSmooth = 0.51;
++    r.youngBark = "#b9aa8c";
++    r.heightMode = "natural";
++    r.species = "White Poplar";
++    r.branchCards = "off";
++    r.cardLeaves = 17.0;
++    r.leafOpacity = 1.0;
++VEG_PRESET_END
++VEG_PRESET_BEGIN("European Aspen")
++    r.seed = 81567.0;
++    r.detail = "balanced";
++    r.curveRes = 1.0;
++    r.ringRes = 1.0;
++    r.barkType = "lenticel";
++    r.weathering = 0.26;
++    r.spots = 0.34;
++    r.lean = 0.0;
++    r.irregularity = 0.5;
++    r.habit = "natural";
++    r.height = 18.0;
++    r.radius = 0.36;
++    r.bend = 0.22;
++    r.trunkNoise = 0.0;
++    r.trunkNoiseScale = 4.0;
++    r.trunkSmooth = 1.0;
++    r.flare = 0.65;
++    r.surfaceRoots = 0.0;
++    r.branches = 21.0;
++    r.start = 0.31;
++    r.spread = 0.29;
++    r.lift = 0.84;
++    r.twist = 0.28;
++    r.forks = 7.0;
++    r.tipRadius = 0.027;
++    r.density = 1.22;
++    r.leafSize = 0.17;
++    r.droop = 0.15;
++    r.shape = "round";
++    r.leaf = "#5d8036";
++    r.tips = "#c4cd6c";
++    r.bark = "#a19f83";
++    r.ridges = 0.86;
++    r.barkScale = 0.85;
++    r.scars = 0.2;
++    r.lichen = 0.18;
++    r.roughness = 0.63;
++    r.veins = 0.8;
++    r.variation = 0.6;
++    r.resolution = 512.0;
++    r.barkResolution = 0.0;
++    r.leafWidth = std::nullopt;
++    r.leafBend = std::nullopt;
++    r.leafRibs = std::nullopt;
++    r.leafTeeth = std::nullopt;
++    r.leafLobes = std::nullopt;
++    r.lobeDepth = std::nullopt;
++    r.leafPairs = std::nullopt;
++    r.pinnae = std::nullopt;
++    r.leafFingers = std::nullopt;
++    r.needleBundle = std::nullopt;
++    r.needleRise = std::nullopt;
++    r.scaleRows = std::nullopt;
++    r.leafForm = "native";
++    r.margin = "native";
++    r.toothDepth = 0.05;
++    r.asymmetry = 0.0;
++    r.apex = 0.0;
++    r.basalNotch = 0.0;
++    r.splitTip = 0.0;
++    r.taper = 0.0;
++    r.venation = "native";
++    r.veinWidth = 1.0;
++    r.arrangement = "native";
++    r.whorlSize = 4.0;
++    r.leafSpacing = 1.0;
++    r.terminalLeaf = "native";
++    r.leafCurl = 0.0;
++    r.leafTwist = 0.0;
++    r.leafFold = 0.0;
++    r.leafCup = 0.0;
++    r.leafAge = 1.0;
++    r.leafSource = "native";
++    r.barkSource = "native";
++    r.autumn = 0.0;
++    r.autumnColour = "#c43e16";
++    r.leafRoughness = 0.57;
++    r.underside = "#d8ebbc";
++    r.undersideMix = 0.15;
++    r.transmission = 1.26;
++    r.organ = "native";
++    r.organDensity = 0.12;
++    r.organSize = 1.0;
++    r.organColour = "#e5b149";
++    r.grooveScale = 1.0;
++    r.grooveDepth = 1.0;
++    r.grainLean = 0.0;
++    r.peelLift = 0.65;
++    r.peelAmount = 0.45;
++    r.barkTransition = 1.0;
++    r.twigSmooth = 0.51;
++    r.youngBark = "#b9aa8c";
++    r.heightMode = "natural";
++    r.species = "European Aspen";
++    r.branchCards = "off";
++    r.cardLeaves = 17.0;
++    r.leafOpacity = 1.0;
++VEG_PRESET_END
+ VEG_PRESET_BEGIN("Wych Elm")
+     r.seed = 124346.0;
+     r.detail = "balanced";
+@@ -22772,6 +22970,204 @@ VEG_PRESET_BEGIN("White Spruce")
+     r.cardLeaves = 17.0;
+     r.leafOpacity = 1.0;
+ VEG_PRESET_END
++VEG_PRESET_BEGIN("Blue Spruce")
++    r.seed = 755.0;
++    r.detail = "balanced";
++    r.curveRes = 1.0;
++    r.ringRes = 1.0;
++    r.barkType = "scaly";
++    r.weathering = 0.43;
++    r.spots = 0.12;
++    r.lean = 0.0;
++    r.irregularity = 0.5;
++    r.habit = "natural";
++    r.height = 14.0;
++    r.radius = 0.28;
++    r.bend = 0.055;
++    r.trunkNoise = 0.0;
++    r.trunkNoiseScale = 4.0;
++    r.trunkSmooth = 1.0;
++    r.flare = 0.65;
++    r.surfaceRoots = 0.0;
++    r.branches = 53.0;
++    r.start = 0.08;
++    r.spread = 0.245;
++    r.lift = 0.14;
++    r.twist = 0.54;
++    r.forks = 8.0;
++    r.tipRadius = 0.027;
++    r.density = 1.27;
++    r.leafSize = 0.29;
++    r.droop = 0.32;
++    r.shape = "needle";
++    r.leaf = "#508678";
++    r.tips = "#b2d1bc";
++    r.bark = "#736c70";
++    r.ridges = 1.0;
++    r.barkScale = 1.0;
++    r.scars = 0.28;
++    r.lichen = 0.12;
++    r.roughness = 0.83;
++    r.veins = 0.43;
++    r.variation = 0.6;
++    r.resolution = 512.0;
++    r.barkResolution = 0.0;
++    r.leafWidth = std::nullopt;
++    r.leafBend = std::nullopt;
++    r.leafRibs = std::nullopt;
++    r.leafTeeth = std::nullopt;
++    r.leafLobes = std::nullopt;
++    r.lobeDepth = std::nullopt;
++    r.leafPairs = std::nullopt;
++    r.pinnae = std::nullopt;
++    r.leafFingers = std::nullopt;
++    r.needleBundle = std::nullopt;
++    r.needleRise = std::nullopt;
++    r.scaleRows = std::nullopt;
++    r.leafForm = "native";
++    r.margin = "native";
++    r.toothDepth = 0.05;
++    r.asymmetry = 0.0;
++    r.apex = 0.0;
++    r.basalNotch = 0.0;
++    r.splitTip = 0.0;
++    r.taper = 0.0;
++    r.venation = "native";
++    r.veinWidth = 1.0;
++    r.arrangement = "native";
++    r.whorlSize = 4.0;
++    r.leafSpacing = 1.0;
++    r.terminalLeaf = "native";
++    r.leafCurl = 0.0;
++    r.leafTwist = 0.0;
++    r.leafFold = 0.0;
++    r.leafCup = 0.0;
++    r.leafAge = 1.0;
++    r.leafSource = "native";
++    r.barkSource = "native";
++    r.autumn = 0.0;
++    r.autumnColour = "#c43e16";
++    r.leafRoughness = 0.48;
++    r.underside = "#d8ebbc";
++    r.undersideMix = 0.15;
++    r.transmission = 0.51;
++    r.organ = "native";
++    r.organDensity = 0.12;
++    r.organSize = 1.0;
++    r.organColour = "#e5b149";
++    r.grooveScale = 1.0;
++    r.grooveDepth = 1.0;
++    r.grainLean = 0.0;
++    r.peelLift = 0.65;
++    r.peelAmount = 0.45;
++    r.barkTransition = 1.0;
++    r.twigSmooth = 0.45;
++    r.youngBark = "#b9aa8c";
++    r.heightMode = "natural";
++    r.species = "Blue Spruce";
++    r.branchCards = "off";
++    r.cardLeaves = 17.0;
++    r.leafOpacity = 1.0;
++VEG_PRESET_END
++VEG_PRESET_BEGIN("Norway Spruce")
++    r.seed = 2203.0;
++    r.detail = "balanced";
++    r.curveRes = 1.0;
++    r.ringRes = 1.0;
++    r.barkType = "scaly";
++    r.weathering = 0.43;
++    r.spots = 0.12;
++    r.lean = 0.0;
++    r.irregularity = 0.5;
++    r.habit = "natural";
++    r.height = 24.0;
++    r.radius = 0.47;
++    r.bend = 0.25;
++    r.trunkNoise = 0.0;
++    r.trunkNoiseScale = 4.0;
++    r.trunkSmooth = 1.0;
++    r.flare = 0.65;
++    r.surfaceRoots = 0.0;
++    r.branches = 44.0;
++    r.start = 0.17;
++    r.spread = 0.26;
++    r.lift = 0.12;
++    r.twist = 0.54;
++    r.forks = 8.0;
++    r.tipRadius = 0.027;
++    r.density = 1.28;
++    r.leafSize = 0.19;
++    r.droop = 0.4;
++    r.shape = "needle";
++    r.leaf = "#163e26";
++    r.tips = "#6a9636";
++    r.bark = "#806d63";
++    r.ridges = 1.2;
++    r.barkScale = 1.0;
++    r.scars = 0.28;
++    r.lichen = 0.35;
++    r.roughness = 0.83;
++    r.veins = 0.43;
++    r.variation = 0.6;
++    r.resolution = 512.0;
++    r.barkResolution = 0.0;
++    r.leafWidth = std::nullopt;
++    r.leafBend = std::nullopt;
++    r.leafRibs = std::nullopt;
++    r.leafTeeth = std::nullopt;
++    r.leafLobes = std::nullopt;
++    r.lobeDepth = std::nullopt;
++    r.leafPairs = std::nullopt;
++    r.pinnae = std::nullopt;
++    r.leafFingers = std::nullopt;
++    r.needleBundle = std::nullopt;
++    r.needleRise = std::nullopt;
++    r.scaleRows = std::nullopt;
++    r.leafForm = "native";
++    r.margin = "native";
++    r.toothDepth = 0.05;
++    r.asymmetry = 0.0;
++    r.apex = 0.0;
++    r.basalNotch = 0.0;
++    r.splitTip = 0.0;
++    r.taper = 0.0;
++    r.venation = "native";
++    r.veinWidth = 1.0;
++    r.arrangement = "native";
++    r.whorlSize = 4.0;
++    r.leafSpacing = 1.0;
++    r.terminalLeaf = "native";
++    r.leafCurl = 0.0;
++    r.leafTwist = 0.0;
++    r.leafFold = 0.0;
++    r.leafCup = 0.0;
++    r.leafAge = 1.0;
++    r.leafSource = "native";
++    r.barkSource = "native";
++    r.autumn = 0.0;
++    r.autumnColour = "#c43e16";
++    r.leafRoughness = 0.48;
++    r.underside = "#d8ebbc";
++    r.undersideMix = 0.15;
++    r.transmission = 0.51;
++    r.organ = "native";
++    r.organDensity = 0.12;
++    r.organSize = 1.0;
++    r.organColour = "#e5b149";
++    r.grooveScale = 0.81;
++    r.grooveDepth = 1.0;
++    r.grainLean = 0.0;
++    r.peelLift = 0.65;
++    r.peelAmount = 0.45;
++    r.barkTransition = 1.0;
++    r.twigSmooth = 0.45;
++    r.youngBark = "#b9aa8c";
++    r.heightMode = "natural";
++    r.species = "Norway Spruce";
++    r.branchCards = "off";
++    r.cardLeaves = 17.0;
++    r.leafOpacity = 1.0;
++VEG_PRESET_END
+ VEG_PRESET_BEGIN("West Himalayan Spruce")
+     r.seed = 86937.0;
+     r.detail = "balanced";
+diff --git a/RayTrophiStudio/source/src/Vegetation/PlantGrowthTraits.inl b/RayTrophiStudio/source/src/Vegetation/PlantGrowthTraits.inl
+index 12e1d0a..0d722ad 100644
+--- a/RayTrophiStudio/source/src/Vegetation/PlantGrowthTraits.inl
++++ b/RayTrophiStudio/source/src/Vegetation/PlantGrowthTraits.inl
+@@ -38,6 +38,8 @@
+     {"Sawtooth Oak", 66.906, 20, 0.8, 0.58},
+     {"Fiddle-leaf Fig", 34.55, 26, 0.99, 0.58},
+     {"Balsam Poplar", 36.800000000000004, 26, 0.99, 0.8},
++    {"White Poplar", 30.752, 26, 0.99, 0.8},
++    {"European Aspen", 66.906, 20, 0.8, 0.58},
+     {"Wych Elm", 46.7, 20, 0.8, 0.58},
+     {"English Holly", 27.259999999999998, 20, 0.8, 0.58},
+     {"Red Alder", 48.05, 26, 0.99, 0.8},
+@@ -230,6 +232,8 @@
+     {"Swamp Paperbark", 25.1, 26, 0.99, 0.8},
+     {"Sitka Spruce", 56.150000000000006, 26, 0.99, 0.58},
+     {"White Spruce", 75.65400000000001, 20, 0.8, 0.8},
++    {"Blue Spruce", 35.900000000000006, 20, 0.8, 0.8},
++    {"Norway Spruce", 80.02800000000002, 20, 0.8, 0.8},
+     {"West Himalayan Spruce", 56.150000000000006, 20, 0.8, 0.8},
+     {"Red Spruce", 45.35, 20, 0.8, 0.8},
+     {"Engelmann Spruce", 84.402, 20, 0.8, 0.8},
+diff --git a/RayTrophiStudio/source/src/Vegetation/TreeProfiles.h b/RayTrophiStudio/source/src/Vegetation/TreeProfiles.h
+index d9c4594..2a2feab 100644
+--- a/RayTrophiStudio/source/src/Vegetation/TreeProfiles.h
++++ b/RayTrophiStudio/source/src/Vegetation/TreeProfiles.h
+@@ -120,11 +120,11 @@ inline constexpr TreeProfile treeProfiles[] = {
+     gray_pine, two_needle_pinyon, american_basswood, siberian_elm,
+     chestnut_oak, kermes_oak, portuguese_oak, southern_live_oak,
+     japanese_beech, american_beech, sawtooth_oak, fiddle_leaf_fig,
+-    balsam_poplar, wych_elm, english_holly, red_alder,
++    balsam_poplar, white_poplar, european_aspen, wych_elm, english_holly, red_alder,
+     american_hornbeam, sacred_fig,
+     carob, neem, african_blackwood, chinese_pistache,
+     mopane, sweet_thorn, indian_rosewood, wild_plum,
+-    sitka_spruce, white_spruce,
++    sitka_spruce, white_spruce, blue_spruce, norway_spruce,
+     honey_locust, magonia_pubescens, crabwood, tamarind, schinopsis_brasiliensis, mockernut_hickory,
+     west_himalayan_spruce, red_spruce, engelmann_spruce, serbian_spruce, oriental_spruce,
+     myracrodruon_urundeuva, tonka_bean_tree, african_mahogany, bigleaf_mahogany, andean_cedar,
+diff --git a/scripts/vegetation/recipe_table.mjs b/scripts/vegetation/recipe_table.mjs
+index 94d928b..6e8af6c 100644
+--- a/scripts/vegetation/recipe_table.mjs
++++ b/scripts/vegetation/recipe_table.mjs
+@@ -11,7 +11,8 @@ const { integers, profileKeys } = await import(src + 'designer.js')
+ const checkOnly = process.argv[2] === '--check'
+ const speciesList = process.argv.slice(checkOnly ? 3 : 2)
+ const defaults = !speciesList.length
+-const spruces = ['Sitka Spruce', 'White Spruce', 'West Himalayan Spruce', 'Red Spruce',
++const spruces = ['Sitka Spruce', 'White Spruce', 'Blue Spruce', 'Norway Spruce',
++  'West Himalayan Spruce', 'Red Spruce',
+   'Engelmann Spruce', 'Serbian Spruce', 'Oriental Spruce']
+ const pines = ['Chinese Pine', 'Slash Pine', 'Japanese Red Pine', 'Japanese White Pine',
+   'Limber Pine', 'Virginia Pine', 'Gray Pine', 'Two-needle Pinyon',
+@@ -20,7 +21,7 @@ const broadleaves = ['Black Oak', 'Mongolian Oak', 'Southern Red Oak', 'Turkey O
+   'Humboldt Willow', 'Sweet Chestnut', 'White Willow', 'Pin Oak',
+   'American Basswood', 'Siberian Elm', 'Chestnut Oak', 'Kermes Oak',
+   'Portuguese Oak', 'Southern Live Oak', 'Japanese Beech', 'American Beech',
+-  'Sawtooth Oak', 'Fiddle-leaf Fig', 'Balsam Poplar', 'Wych Elm',
++  'Sawtooth Oak', 'Fiddle-leaf Fig', 'Balsam Poplar', 'White Poplar', 'European Aspen', 'Wych Elm',
+   'English Holly', 'Red Alder', 'American Hornbeam', 'Sacred Fig',
+   'Carob', 'Neem', 'African Blackwood', 'Chinese Pistache',
+   'Mopane', 'Sweet Thorn', 'Indian Rosewood', 'Wild Plum',
+@@ -216,7 +217,8 @@ if (defaults) {
+         !['oak/furrowed', 'lance/reticulate', 'oval/furrowed', 'oval/smooth',
+           'oak/plate', 'oak/reticulate', 'oval/reticulate', 'compound/reticulate',
+           'lance/plate', 'lance/furrowed', 'lance/smooth',
+-          'oval/plate', 'oval/block', 'oval/paper', 'compound/furrowed', 'compound/plate'].includes(r.shape + '/' + r.barkType))
++          'oval/plate', 'oval/block', 'oval/paper', 'compound/furrowed', 'compound/plate',
++          'maple/lenticel', 'round/lenticel'].includes(r.shape + '/' + r.barkType))
+       throw Error('Unsupported broadleaf: ' + species)
+     const id = species.toLowerCase().replaceAll('’', '').replace(/[ -]/g, '_')
+     const compound = r.shape === 'compound'
+diff --git a/tests/vegetation_asset_test.cpp b/tests/vegetation_asset_test.cpp
+index 7179c0c..b1e415f 100644
+--- a/tests/vegetation_asset_test.cpp
++++ b/tests/vegetation_asset_test.cpp
+@@ -59,7 +59,8 @@ int main(int argc, char** argv) {
+         "Mopane", "Sweet Thorn", "Indian Rosewood", "Wild Plum",
+     };
+     expected.insert(expected.end(), compoundNames.begin(), compoundNames.end());
+-    expected.insert(expected.end(), {"Sitka Spruce", "White Spruce"});
++    expected.insert(expected.end(), {"Sitka Spruce", "White Spruce", "Blue Spruce", "Norway Spruce",
++                                     "White Poplar", "European Aspen"});
+     const std::vector<std::string> wave3 = {
+         "Honey Locust", "Magonia pubescens", "Crabwood",
+         "Tamarind", "Schinopsis brasiliensis", "Mockernut Hickory",
+diff --git a/scripts/test/test_c22_catalog.py b/scripts/test/test_c22_catalog.py
+new file mode 100644
+index 0000000..1494b41
+--- /dev/null
++++ b/scripts/test/test_c22_catalog.py
+@@ -0,0 +1,102 @@
++"""Offline C22 catalog and fixture checks.
++
++This test does not require Studio, a Windows build, or a named-pipe listener.  It
++checks that the four catalog entries, native profile registrations, and pinned
++seed references stay in sync after applying VEG_CONIFER_POPLAR.patch.
++"""
++
++from __future__ import annotations
++
++import json
++import re
++from pathlib import Path
++
++
++ROOT = Path(__file__).resolve().parents[2]
++SRC = ROOT / "RayTrophiStudio" / "source" / "src" / "Vegetation"
++FIXTURES = ROOT / "tests" / "vegetation_fixtures"
++
++C22 = {
++    "Blue Spruce": {
++        "botanical": "Picea pungens",
++        "family": "needle/scaly",
++        "fixture": FIXTURES / "custom_growth" / "blue_spruce",
++        "profile": "blue_spruce",
++        "markers": ("#508678", "#b2d1bc"),
++    },
++    "Norway Spruce": {
++        "botanical": "Picea abies",
++        "family": "needle/scaly",
++        "fixture": FIXTURES / "custom_growth" / "norway_spruce",
++        "profile": "norway_spruce",
++        "markers": ("#163e26", "droop"),
++    },
++    "White Poplar": {
++        "botanical": "Populus alba",
++        "family": "maple/lenticel",
++        "fixture": FIXTURES / "remaining_refs" / "white_poplar",
++        "profile": "white_poplar",
++        "markers": ("#eff1e9", "#d8d2bd"),
++    },
++    "European Aspen": {
++        "botanical": "Populus tremula",
++        "family": "round/lenticel",
++        "fixture": FIXTURES / "remaining_refs" / "european_aspen",
++        "profile": "european_aspen",
++        "markers": ("#a19f83", "#5d8036"),
++    },
++}
++
++SEEDS = (1, 7, 42)
++STAGE_RECIPES = ROOT / "tests" / "vegetation_fixtures" / "c22_stage_recipes.json"
++SUPPORTED_GROWTH_FIELDS = {
++    "seed", "growthAge", "growthWater", "growthSunlight", "growthSoil", "growthTerrain"
++}
++
++
++def read(path: Path) -> str:
++    return path.read_text(encoding="utf-8")
++
++
++def main() -> None:
++    catalog = read(SRC / "PlantCatalogData.inl")
++    profiles = read(SRC / "TreeProfiles.h")
++    pine = read(SRC / "PttPineCandidates.inl")
++    broadleaf = read(SRC / "PttBroadleafProfiles.inl")
++    presets = read(SRC / "PttRecipePresets.inl")
++
++    for name, item in C22.items():
++        assert f'"{name}",' in catalog, name
++        assert f'"{item["botanical"]}"' in catalog, (name, item["botanical"])
++        assert re.search(rf"\b{re.escape(item['profile'])}\b", profiles), name
++        source = pine if name.endswith("Spruce") else broadleaf
++        assert f'"{name}"' in source, name
++        assert f'VEG_PRESET_BEGIN("{name}")' in presets, name
++        for marker in item["markers"]:
++            assert marker in presets or marker in source, (name, marker)
++
++        for seed in SEEDS:
++            summary = item["fixture"] / f'{item["profile"]}_seed{seed}.summary.json'
++            payload = json.loads(summary.read_text(encoding="utf-8"))
++            assert payload["species"] == name
++            assert payload["seed"] == seed
++            geometry = payload["geometry"]
++            triangles = sum(part["triangles"] for part in geometry.values())
++            assert triangles > 0
++            assert payload["leaves"] > 0
++
++    stage_recipes = json.loads(STAGE_RECIPES.read_text(encoding="utf-8"))
++    assert len(stage_recipes) == 12
++    assert {row["species"] for row in stage_recipes} == set(C22)
++    assert {row["stage"] for row in stage_recipes} == {"young", "middle", "mature"}
++    for row in stage_recipes:
++        assert set(row["parameters"]) <= SUPPORTED_GROWTH_FIELDS
++        assert 0 <= row["parameters"]["growthAge"] <= 500
++        assert row["parameters"]["growthAge"] > 0
++
++    print(f"PASS C22 catalog: {len(C22)} species, {len(C22) * len(SEEDS)} seed references")
++    print(f"PASS C22 stages: {len(stage_recipes)} growth-age recipes")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/vegetation_fixtures/c22_stage_recipes.json b/tests/vegetation_fixtures/c22_stage_recipes.json
+new file mode 100644
+index 0000000..dbb3085
+--- /dev/null
++++ b/tests/vegetation_fixtures/c22_stage_recipes.json
+@@ -0,0 +1,14 @@
++[
++  {"species": "Blue Spruce", "stage": "young", "parameters": {"seed": 1, "growthAge": 8, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
++  {"species": "Blue Spruce", "stage": "middle", "parameters": {"seed": 7, "growthAge": 28, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
++  {"species": "Blue Spruce", "stage": "mature", "parameters": {"seed": 42, "growthAge": 52, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
++  {"species": "Norway Spruce", "stage": "young", "parameters": {"seed": 1, "growthAge": 10, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
++  {"species": "Norway Spruce", "stage": "middle", "parameters": {"seed": 7, "growthAge": 38, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
++  {"species": "Norway Spruce", "stage": "mature", "parameters": {"seed": 42, "growthAge": 72, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
++  {"species": "White Poplar", "stage": "young", "parameters": {"seed": 1, "growthAge": 6, "growthWater": 26, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
++  {"species": "White Poplar", "stage": "middle", "parameters": {"seed": 7, "growthAge": 20, "growthWater": 26, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
++  {"species": "White Poplar", "stage": "mature", "parameters": {"seed": 42, "growthAge": 36, "growthWater": 26, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
++  {"species": "European Aspen", "stage": "young", "parameters": {"seed": 1, "growthAge": 8, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
++  {"species": "European Aspen", "stage": "middle", "parameters": {"seed": 7, "growthAge": 42, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
++  {"species": "European Aspen", "stage": "mature", "parameters": {"seed": 42, "growthAge": 90, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}}
++]

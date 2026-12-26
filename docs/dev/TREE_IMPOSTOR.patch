@@ -1,0 +1,1227 @@
+diff --git a/docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md b/docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md
+--- a/docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md
++++ b/docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md
+@@ -3,6 +3,13 @@
+ 21 Aralık 2026 · samg-coder, açacağımız PR’ları incelemeye açık olduğunu iletti.
+ Her VEG aşamasında bu listeyi gözden geçir. İlk karşılaştırma tabanı ProcThreeTree
+ v2.20.0. Katkı hazırlarken güncel upstream sürümünü ve commit kimliğini ayrıca kaydet.
++
++## 23 Aralık · C7 ağaç kartı
++
++[ProcThreeTree de7c9338](https://github.com/SamG-Coder/ProcThreeTree/blob/de7c93380248a9ffa7a431aa10d6804c95d64558/src/impostor.js)
++atlasInfo ve tanı görünümlerinde renk, yüzey, derinlik ve normal desteği zaten var.
++C7 yerel düz DNA, Vulkan compute, gölge geçişi ve dağıtım önbelleği için hazırlandı.
++Üst projeye aktarılabilir bağımsız bir hata bulunmadı, yayın veya yama yok.
+ 
+ ## 23 Aralık · C3 arazi bitkilendirme
+ 
+diff --git a/RayTrophiStudio/compile_shaders.ps1 b/RayTrophiStudio/compile_shaders.ps1
+--- a/RayTrophiStudio/compile_shaders.ps1
++++ b/RayTrophiStudio/compile_shaders.ps1
+@@ -176,7 +176,7 @@
+                 'sim_particle_collide.comp', 'sim_particle_force_integrate.comp',
+                 'sim_collider_bvh_query.comp', 'paint_wet.comp',
+                 'material_preview_ibl.comp', 'material_preview_volume_shadow.comp',
+-                'raster_cull.comp', 'hiz_build.comp', 'meshlet_cull.comp',
++                'tree_card_bake.comp', 'raster_cull.comp', 'hiz_build.comp', 'meshlet_cull.comp',
+                 'meshlet_vis.vert', 'meshlet_vis_frag.frag', 'meshlet_vis_resolve.comp',
+                 'raster_taa.comp', 'raster_fsr_inputs.comp',
+                 'reflection_trace.comp',
+diff --git a/RayTrophiStudio/source/include/Viewport/ScatterLod.h b/RayTrophiStudio/source/include/Viewport/ScatterLod.h
+--- a/RayTrophiStudio/source/include/Viewport/ScatterLod.h
++++ b/RayTrophiStudio/source/include/Viewport/ScatterLod.h
+@@ -53,7 +53,7 @@
+ inline constexpr float kAutoTreeMinRadius  = 2.5f;   // m
+ inline constexpr float kAutoTreeLod1Px     = 360.0f;
+ inline constexpr float kAutoTreeLod2Px     = 140.0f;
+-inline constexpr float kAutoTreeProxyPx    = 24.0f;
++inline constexpr float kAutoTreeProxyPx    = 90.0f;
+ 
+ // Fraction of the thinnable components' AREA (or QEM triangles) kept. The
+ // kept components are widened to give back part of the lost coverage.
+@@ -137,12 +137,12 @@
+     default: {
+         const bool largeOrDense = (sourceTriangles >= kAutoTreeMinTriangles) ||
+                                   (boundingRadius >= kAutoTreeMinRadius);
+-        const bool smallFoliage = foliage && !largeOrDense &&
++        const bool smallFoliage = foliage &&
+                                   (boundingRadius <= 0.0f || boundingRadius <= kAutoCullMaxRadius);
+         r.enabled = true;
+         r.lod1_px = largeOrDense ? kAutoTreeLod1Px : kAutoLod1Px;
+         r.lod2_px = largeOrDense ? kAutoTreeLod2Px : kAutoLod2Px;
+-        r.proxy_px = foliage ? (largeOrDense ? kAutoTreeProxyPx : kAutoProxyPx) : 0.0f;
++        r.proxy_px = foliage && !smallFoliage ? kAutoTreeProxyPx : 0.0f;
+         r.cull_px = smallFoliage ? kAutoCullPx : 0.0f;
+         return r;
+     }
+diff --git a/RayTrophiStudio/source/include/Viewport/TreeCardBake.h b/RayTrophiStudio/source/include/Viewport/TreeCardBake.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/include/Viewport/TreeCardBake.h
+@@ -0,0 +1,11 @@
++#pragma once
++#include <memory>
++#include <vector>
++
++class TriangleMesh;
++struct ScatterSource;
++struct InstanceGroup;
++namespace TreeCard {
++void prepareGroups();
++std::vector<std::shared_ptr<TriangleMesh>> rasterParts(const ScatterSource&, const InstanceGroup&);
++}
+diff --git a/RayTrophiStudio/source/shaders/material_preview_frag.frag b/RayTrophiStudio/source/shaders/material_preview_frag.frag
+--- a/RayTrophiStudio/source/shaders/material_preview_frag.frag
++++ b/RayTrophiStudio/source/shaders/material_preview_frag.frag
+@@ -1403,7 +1403,8 @@
+     if (!(RT_SPEC_TERRAIN && terrainOverridden)) {
+         uint normalTex = mat.normal_tex;
+         if (validTexture(normalTex) && !mpProfileOff(MP_PROF_NORMAL_MAP)) {
+-            mediump vec3 nmSample = sampleMaterialTextureGrad(normalTex, uv, uvDx, uvDy).rgb;
++            mediump vec3 nmSample = previewCardAlbedo(vMaterialID, normalTex, uv,
++                                                        uvDx, uvDy, cardWeight).rgb;
+             float nStr = mat.normal_strength;
+             float strength = (nStr > 0.0) ? nStr : 1.0;
+             N = applyNormalMapGrad(N, vWorldPos, uvDx, uvDy, nmSample, strength, matFlags);
+diff --git a/RayTrophiStudio/source/shaders/raster_cull.comp b/RayTrophiStudio/source/shaders/raster_cull.comp
+--- a/RayTrophiStudio/source/shaders/raster_cull.comp
++++ b/RayTrophiStudio/source/shaders/raster_cull.comp
+@@ -539,7 +539,11 @@
+                 meshLhs = px * px;
+             }
+         }
+-        if (meshes[meshIndex].proxyPx > 0.0 && lhs < (meshes[meshIndex].proxyPx * j) * (meshes[meshIndex].proxyPx * j) * distSq) {
++        // Stable instance dither at the tree/card boundary even at zero global band.
++        float cardJ = 1.0 + max(0.08, g.screenLodBandWidth) *
++                      (hash01(src ^ 0x9E3779B9u) * 2.0 - 1.0);
++        float cardPx = meshes[meshIndex].proxyPx * cardJ;
++        if (cardPx > 0.0 && lhs < cardPx * cardPx * distSq) {
+             level = 3u;
+         } else if (meshes[meshIndex].lod2Px > 0.0 && meshLhs < (meshes[meshIndex].lod2Px * j) * (meshes[meshIndex].lod2Px * j) * distSq) {
+             level = 2u;
+diff --git a/RayTrophiStudio/source/shaders/tree_card_bake.comp b/RayTrophiStudio/source/shaders/tree_card_bake.comp
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/shaders/tree_card_bake.comp
+@@ -0,0 +1,65 @@
++#version 450
++// Two passes. Depth plus a deterministic primitive tie break fits one atomic.
++// Positions are relative to the card pivot, divided by its full visible span.
++layout(local_size_x = 128) in;
++struct Vertex { vec4 pU; vec4 nV; };
++struct Tri { Vertex v[3]; uvec4 map; };
++layout(std430, binding=0) readonly buffer InputMesh { Tri tris[]; };
++layout(std430, binding=1) readonly buffer Palette { uint texels[]; };
++layout(std430, binding=2) buffer Visibility { uint hits[]; };
++layout(std430, binding=3) writeonly buffer OutputAtlas { uvec2 atlas[]; };
++layout(push_constant) uniform Bake { uint count; uint pass; } pc;
++
++vec3 projectPoint(vec3 p, vec2 dir) {
++    return vec3(dot(p.xz, vec2(dir.y, -dir.x)), -p.y, dot(p.xz, dir));
++}
++
++float area(vec2 a, vec2 b) { return a.x*b.y - b.x*a.y; }
++
++void main() {
++    uint index = gl_GlobalInvocationID.x;
++    uint view = gl_GlobalInvocationID.y;
++    if (index >= pc.count) return;
++    float angle = float(view) * 0.7853981634;
++    vec2 dir = vec2(sin(angle), cos(angle));
++    Tri tri = tris[index];
++    vec3 a = projectPoint(tri.v[0].pU.xyz, dir);
++    vec3 b = projectPoint(tri.v[1].pU.xyz, dir);
++    vec3 c = projectPoint(tri.v[2].pU.xyz, dir);
++    a.xy = a.xy*160.0+80.0;
++    b.xy = b.xy*160.0+80.0;
++    c.xy = c.xy*160.0+80.0;
++    float det = area(b.xy-a.xy, c.xy-a.xy);
++    if (abs(det) < 1e-7) return;
++    ivec2 lo = max(ivec2(0), ivec2(floor(min(min(a.xy,b.xy),c.xy))));
++    ivec2 hi = min(ivec2(159), ivec2(floor(max(max(a.xy,b.xy),c.xy))));
++    for (int y = lo.y; y <= hi.y; ++y) {
++        for (int x = lo.x; x <= hi.x; ++x) {
++            vec2 d = vec2(x,y)+0.5-a.xy;
++            float u = area(d, c.xy-a.xy)/det;
++            float v = area(b.xy-a.xy, d)/det;
++            vec3 w = vec3(1.0-u-v,u,v);
++            if (any(lessThan(w, vec3(-1e-6)))) continue;
++            vec2 uv = vec2(0);
++            vec3 n = vec3(0);
++            for (int i = 0; i < 3; ++i) {
++                uv += vec2(tri.v[i].pU.w, tri.v[i].nV.w)*w[i];
++                n += tri.v[i].nV.xyz*w[i];
++            }
++            uvec2 st = min(uvec2(fract(uv)*vec2(tri.map.yz)),tri.map.yz-1u);
++            uint rgba = texels[tri.map.x + st.y*tri.map.y + st.x];
++            if ((rgba >> 24u) < tri.map.w) continue;
++            float depth = clamp(dot(w,vec3(a.z,b.z,c.z))+0.5,0.0,1.0);
++            uint key = (uint(depth*4095.0)<<20u) | (index+1u);
++            uint pixel = view*25600u + uint(y*160+x);
++            if (pc.pass == 0u) {
++                atomicMax(hits[pixel],key);
++            } else if (hits[pixel] == key) {
++                n = projectPoint(n,dir);
++                if (n.z < 0.0) n = -n;
++                n = dot(n,n) > 1e-8 ? normalize(n) : vec3(0,0,1);
++                atlas[pixel] = uvec2(rgba | 0xff000000u, packUnorm4x8(vec4(n*0.5+0.5,1)));
++            }
++        }
++    }
++}
+diff --git a/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp b/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp
+--- a/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp
++++ b/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp
+@@ -1,7 +1,7 @@
+ #include "Backend/VulkanStartupDiagnostics.h"
++#include "Viewport/TreeCardBake.h"
+ #include "Backend/TerrainRasterVulkan.h"
+ #include "../Viewport/RayFusionScatterRevision.h"
+-#include "../Viewport/ScatterProxyUV.h"
+ #include "../Viewport/PlantCardMesh.h"
+ #include "../Viewport/PlantVertexTint.h"
+ #include "LiveWorld/SceneSpawns.h"
+@@ -8981,307 +8981,13 @@
+     const float centerX = (minX + maxX) * 0.5f;
+     const float centerZ = (minZ + maxZ) * 0.5f;
+     const float height = (std::max)(maxY - minY, 1e-4f);
+-    const float fallbackRadius =
+-        (std::max)({maxX - minX, maxZ - minZ, 1e-3f}) * 0.5f;
+-
+-    // 4 duzlem x 6 dilim x cift yuzlu serit (4 ucgen) = 96 ucgen, 288 vertex.
+-    std::vector<float> positions;
+-    std::vector<float> normals;
+-    positions.reserve(288 * 3);
+-    normals.reserve(288 * 3);
+-
+-    // UV ve materyal AYRI dizilerde, ve YALNIZCA profil dalinda doldurulur.
+-    // Yedek (fallback) hac proxy'sinde kaynak hakkinda hicbir sey
+-    // bilinmiyor; oraya materyal 0 yazmak SESSIZ bir yalan olurdu -- 0
+-    // gecerli bir materyal ID'sidir, yani proxy rastgele bir malzemeyle
+-    // cizilir ve kimse bunu bug diye raporlamaz. Bos birakildiginda
+-    // uv/matId buffer'lari hic olusturulmaz ve cizim eski matcap yoluna
+-    // duser; bu, GORULEBILIR bir bozulmadir.
+-    std::vector<float> uvs;
++    std::vector<float> positions, normals, uvs;
+     std::vector<uint32_t> matIds;
+-
+-    auto addTri = [&](const Vec3 &a, const Vec3 &b, const Vec3 &c,
+-                      const Vec3 &n) {
+-      positions.insert(positions.end(),
+-                       {a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z});
+-      normals.insert(normals.end(),
+-                     {n.x, n.y, n.z, n.x, n.y, n.z, n.x, n.y, n.z});
+-    };
+-
+-    // ★★★ Bit 31 = IMPOSTOR. material_preview_frag bunu maskeleyip opaklik
+-    //   testini atlar; bkz. oradaki "Impostor OPAKTIR" notu. Bayrak burada,
+-    //   TEK yerde basilir -- cagri yerlerine dagitilirsa biri unutulur ve o
+-    //   proxy alfa-test'e takilip gorunmez olur.
+-    constexpr uint32_t kImpostorMatBit = 0x80000000u;
+-    auto addTriUV = [&](const float ua[2], const float ub[2], const float uc[2],
+-                        uint32_t mat) {
+-      const uint32_t tagged = (mat & 0x7FFFFFFFu) | kImpostorMatBit;
+-      uvs.insert(uvs.end(), {ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]});
+-      matIds.insert(matIds.end(), {tagged, tagged, tagged});
+-    };
+-
+-    auto buildFallbackCross = [&]() {
+-      const Vec3 x0(centerX, minY, minZ);
+-      const Vec3 x1(centerX, maxY, minZ);
+-      const Vec3 x2(centerX, maxY, maxZ);
+-      const Vec3 x3(centerX, minY, maxZ);
+-      addTri(x0, x1, x2, Vec3(1.0f, 0.0f, 0.0f));
+-      addTri(x0, x2, x3, Vec3(1.0f, 0.0f, 0.0f));
+-      addTri(x3, x2, x1, Vec3(-1.0f, 0.0f, 0.0f));
+-      addTri(x3, x1, x0, Vec3(-1.0f, 0.0f, 0.0f));
+-
+-      const Vec3 z0(minX, minY, centerZ);
+-      const Vec3 z1(minX, maxY, centerZ);
+-      const Vec3 z2(maxX, maxY, centerZ);
+-      const Vec3 z3(maxX, minY, centerZ);
+-      addTri(z0, z1, z2, Vec3(0.0f, 0.0f, 1.0f));
+-      addTri(z0, z2, z3, Vec3(0.0f, 0.0f, 1.0f));
+-      addTri(z3, z2, z1, Vec3(0.0f, 0.0f, -1.0f));
+-      addTri(z3, z1, z0, Vec3(0.0f, 0.0f, -1.0f));
+-    };
+-
+-    const std::vector<float> *srcPositions = nullptr;
+-    const std::vector<float> *srcUVs = nullptr;
+-    const std::vector<uint32_t> *srcMatIds = nullptr;
+-    {
+-      auto srcIt = m_rasterMeshes.find(sourceMeshKey);
+-      if (srcIt != m_rasterMeshes.end() &&
+-          !srcIt->second.cpuPositions.empty()) {
+-        srcPositions = &srcIt->second.cpuPositions;
+-        // Boyutlar vertex sayisiyla DOGRULANIR. Kisa bir dizi sessizce
+-        // sinir disi okunur ve proxy rastgele UV/materyal alir.
+-        const size_t vcount = srcPositions->size() / 3u;
+-        if (srcIt->second.cpuUVs.size() >= vcount * 2u)
+-          srcUVs = &srcIt->second.cpuUVs;
+-        if (srcIt->second.cpuMatIds.size() >= vcount)
+-          srcMatIds = &srcIt->second.cpuMatIds;
+-      }
+-    }
+-    // Ikisi birden yoksa proxy materyale ULASAMAZ; bu bir tercih degil,
+-    // kaynakta veri olmamasidir.
+-    const bool proxyCanShade = (srcUVs != nullptr && srcMatIds != nullptr);
+-
+-    bool builtProfileProxy = proxyCanShade && PlantCard::build(
+-        plant, srcPositions, centerX, (minY + maxY) * 0.5f, centerZ, height,
+-        positions, normals, uvs, matIds);
+-    if (srcPositions && !builtProfileProxy) {
+-      static constexpr int kSliceCount = 7;
+-      struct ProxyPlaneProfile {
+-        Vec3 axis;
+-        Vec3 normal;
+-        float extents[kSliceCount]{};
+-        bool touched[kSliceCount]{};
+-      };
+-
+-      // ★★★ UV ve materyal DILIM duzeyinde, duzlem duzeyinde DEGIL: bir
+-      //   dilim yatay bir banttir ve dort duzlemin hepsi ayni banti
+-      //   kesir, yani dordune ayri UV tutmanin bir karsiligi yok.
+-      //
+-      // ★★★★ UV, dilimin SILUET vertex'inden DEGIL ORTALAMASINDAN alinir.
+-      //   Ilk yazimda siluet vertex'i secilmisti ("proxy'nin tam olarak
+-      //   temsil ettigi nokta" diye) ve bu ALFA-TEST EDILEN YAPRAKTA
+-      //   TERS TEPERDI: yaprak kartinin geometrik silueti kartin kose
+-      //   noktasidir, ve atlasta o kose neredeyse her zaman SEFFAF
+-      //   marjdadir. material_preview_frag opacity < 0.1 oldugunda
+-      //   discard ediyor, yani proxy'nin tamami yok olurdu -- sahnenin
+-      //   uzak yarisinin BOSALMASI, "kaba gorunmesi" degil.
+-      //   Ortalama UV atlasin kullanilan bolgesinin ortasina duser.
+-      //   Yine de garanti degildir; garantiyi shader tarafindaki
+-      //   impostor bayragi verir (bkz. RayFusionDrawPush).
+-      double sliceUVSum[kSliceCount][2]{};
+-      uint32_t sliceUVCount[kSliceCount]{};
+-      struct MatTally {
+-        uint32_t id;
+-        uint32_t n;
+-      };
+-      std::vector<MatTally> sliceMatTally[kSliceCount];
+-
+-      const float invSqrt2 = 0.70710678f;
+-      ProxyPlaneProfile planes[] = {
+-          {Vec3(1.0f, 0.0f, 0.0f), Vec3(0.0f, 0.0f, 1.0f)},
+-          {Vec3(0.0f, 0.0f, 1.0f), Vec3(-1.0f, 0.0f, 0.0f)},
+-          {Vec3(invSqrt2, 0.0f, invSqrt2), Vec3(-invSqrt2, 0.0f, invSqrt2)},
+-          {Vec3(invSqrt2, 0.0f, -invSqrt2), Vec3(invSqrt2, 0.0f, invSqrt2)},
+-      };
+-
+-      const std::vector<float> &sp = *srcPositions;
+-      for (size_t i = 0; i + 2 < sp.size(); i += 3) {
+-        const Vec3 p(sp[i], sp[i + 1], sp[i + 2]);
+-        const float t = std::clamp((p.y - minY) / height, 0.0f, 1.0f);
+-        const int slice = static_cast<int>(
+-            std::round(t * static_cast<float>(kSliceCount - 1)));
+-        const float dx = p.x - centerX;
+-        const float dz = p.z - centerZ;
+-        const size_t vi = i / 3u;
+-        if (srcUVs) {
+-          sliceUVSum[slice][0] += (*srcUVs)[vi * 2u + 0u];
+-          sliceUVSum[slice][1] += (*srcUVs)[vi * 2u + 1u];
+-          ++sliceUVCount[slice];
+-        }
+-        if (srcMatIds) {
+-          const uint32_t mid = (*srcMatIds)[vi];
+-          auto &tally = sliceMatTally[slice];
+-          bool found = false;
+-          for (auto &t : tally) {
+-            if (t.id == mid) {
+-              ++t.n;
+-              found = true;
+-              break;
+-            }
+-          }
+-          if (!found)
+-            tally.push_back({mid, 1u});
+-        }
+-        for (auto &plane : planes) {
+-          const float extent = std::abs(dx * plane.axis.x + dz * plane.axis.z);
+-          plane.extents[slice] = (std::max)(plane.extents[slice], extent);
+-          plane.touched[slice] = true;
+-        }
+-      }
+-
+-      for (auto &plane : planes) {
+-        int firstTouched = -1;
+-        for (int i = 0; i < kSliceCount; ++i) {
+-          if (plane.touched[i]) {
+-            firstTouched = i;
+-            break;
+-          }
+-        }
+-        if (firstTouched < 0) {
+-          continue;
+-        }
+-
+-        for (int i = firstTouched - 1; i >= 0; --i) {
+-          plane.extents[i] = plane.extents[firstTouched];
+-        }
+-
+-        int lastTouched = firstTouched;
+-        for (int i = firstTouched + 1; i < kSliceCount; ++i) {
+-          if (plane.touched[i]) {
+-            const int gap = i - lastTouched;
+-            if (gap > 1) {
+-              const float start = plane.extents[lastTouched];
+-              const float end = plane.extents[i];
+-              for (int fill = 1; fill < gap; ++fill) {
+-                const float alpha =
+-                    static_cast<float>(fill) / static_cast<float>(gap);
+-                plane.extents[lastTouched + fill] =
+-                    start + (end - start) * alpha;
+-              }
+-            }
+-            lastTouched = i;
+-          }
+-        }
+-        for (int i = lastTouched + 1; i < kSliceCount; ++i) {
+-          plane.extents[i] = plane.extents[lastTouched];
+-        }
+-
+-        for (int i = 0; i < kSliceCount; ++i) {
+-          const float minExtent = fallbackRadius * 0.06f;
+-          plane.extents[i] = (std::max)(plane.extents[i] * 0.96f, minExtent);
+-        }
+-      }
+-
+-      // Dilim UV/materyalini cozumle. Bos dilim (o yukseklikte hic
+-      // vertex yok) SONRAKI dolu dilimden devralir; en sondaki bosluklar
+-      // sondan bir onceki dolu dilimden. UV (0,0) ile birakmak, atlasin
+-      // kosesinden tek texel demek olurdu -- serit yine cizilir, makul
+-      // gorunur, YANLIS renktedir.
+-      float sliceUV[kSliceCount][2]{};
+-      uint32_t sliceMat[kSliceCount]{};
+-      {
+-        int lastFilled = -1;
+-        for (int s = 0; s < kSliceCount; ++s) {
+-          if (sliceUVCount[s] > 0u) {
+-            sliceUV[s][0] =
+-                static_cast<float>(sliceUVSum[s][0] / sliceUVCount[s]);
+-            sliceUV[s][1] =
+-                static_cast<float>(sliceUVSum[s][1] / sliceUVCount[s]);
+-          }
+-          // Dilimin baskin materyali. Bu bir YAKLASIKLIKTIR ve
+-          // gorunur sonucu vardir: govde ile yapragin ayni banda
+-          // dustugu bir dilim yalnizca birini gosterir. Proxy zaten
+-          // siluet yaklasikligidir, ama karisimi "olctum" diye
+-          // raporlamiyoruz -- bu satir onu soyluyor.
+-          uint32_t best = 0u, bestN = 0u;
+-          for (const auto &t : sliceMatTally[s]) {
+-            if (t.n > bestN) {
+-              bestN = t.n;
+-              best = t.id;
+-            }
+-          }
+-          sliceMat[s] = best;
+-          if (sliceUVCount[s] > 0u || bestN > 0u) {
+-            for (int b = lastFilled + 1; b < s; ++b) {
+-              sliceUV[b][0] = sliceUV[s][0];
+-              sliceUV[b][1] = sliceUV[s][1];
+-              sliceMat[b] = sliceMat[s];
+-            }
+-            lastFilled = s;
+-          }
+-        }
+-        for (int s = lastFilled + 1; s < kSliceCount && lastFilled >= 0; ++s) {
+-          sliceUV[s][0] = sliceUV[lastFilled][0];
+-          sliceUV[s][1] = sliceUV[lastFilled][1];
+-          sliceMat[s] = sliceMat[lastFilled];
+-        }
+-      }
+-
+-      // ua = alt kenarin (a0, a1) UV'si, ub = ust kenarin (b0, b1) UV'si.
+-      // UV'ler kose basina degil KENAR basina: serit dikey bir dilim
+-      // oldugu icin yatay ekseninde kaynakta bir karsilik yok. Dikeyde
+-      // ise dilim profili tam olarak o yuksekligin siluetidir.
+-      auto addDoubleSidedRibbonQuad =
+-          [&](const Vec3 &a0, const Vec3 &a1, const Vec3 &b0, const Vec3 &b1,
+-              const Vec3 &n, const float ua[2], const float ub[2], uint32_t mat,
+-              bool withAttrs) {
+-            addTri(a0, a1, b1, n);
+-            addTri(a0, b1, b0, n);
+-            addTri(b0, b1, a1, n * -1.0f);
+-            addTri(b0, a1, a0, n * -1.0f);
+-            if (!withAttrs)
+-              return;
+-            // Sira addTri cagrilariyla BIREBIR ayni olmak zorunda; bir
+-            // ucgen atlanirsa UV dizisi kayar ve butun proxy yanlis
+-            // texel'den boyanir. Asagidaki boyut kontrolu bunu yakalar.
+-            addTriUV(ua, ua, ub, mat);
+-            addTriUV(ua, ub, ub, mat);
+-            addTriUV(ub, ub, ua, mat);
+-            addTriUV(ub, ua, ua, mat);
+-          };
+-
+-      for (const auto &plane : planes) {
+-        for (int slice = 0; slice < kSliceCount - 1; ++slice) {
+-          const float y0 =
+-              minY + height * (static_cast<float>(slice) /
+-                               static_cast<float>(kSliceCount - 1));
+-          const float y1 =
+-              minY + height * (static_cast<float>(slice + 1) /
+-                               static_cast<float>(kSliceCount - 1));
+-          const float e0 = plane.extents[slice];
+-          const float e1 = plane.extents[slice + 1];
+-
+-          const Vec3 p0(centerX - plane.axis.x * e0, y0,
+-                        centerZ - plane.axis.z * e0);
+-          const Vec3 p1(centerX + plane.axis.x * e0, y0,
+-                        centerZ + plane.axis.z * e0);
+-          const Vec3 p2(centerX + plane.axis.x * e1, y1,
+-                        centerZ + plane.axis.z * e1);
+-          const Vec3 p3(centerX - plane.axis.x * e1, y1,
+-                        centerZ - plane.axis.z * e1);
+-          addDoubleSidedRibbonQuad(p0, p1, p3, p2, plane.normal, sliceUV[slice],
+-                                   sliceUV[slice + 1], sliceMat[slice],
+-                                   proxyCanShade);
+-        }
+-      }
+-
+-      ScatterProxy::resolveUVs<kSliceCount>(srcPositions, srcUVs, srcMatIds, minY, height,
+-                                            positions, matIds, uvs);
+-      builtProfileProxy = !positions.empty();
+-    }
+-
+-    if (!builtProfileProxy) {
+-      buildFallbackCross();
++    auto source = m_rasterMeshes.find(sourceMeshKey);
++    if (source == m_rasterMeshes.end() ||
++        !PlantCard::build(plant, &source->second.cpuPositions, centerX, (minY+maxY)*0.5f,
++                          centerZ, height, positions, normals, uvs, matIds)) {
++        return;
+     }
+ 
+     Vec3 proxyMin(1e18f, 1e18f, 1e18f);
+@@ -9302,35 +9008,6 @@
+     proxyMesh.scatterLodLevel = 3;
+     proxyMesh.scatterLodOwnerKey = sourceMeshKey;
+ 
+-    // Pozisyon/UV/matId sayilari birebir tutmali. Tutmuyorsa attribute'lari
+-    // ATIYORUZ: yanlis hizalanmis bir UV dizisi, proxy'yi makul gorunen ama
+-    // yanlis bir dokuyla boyar -- kimsenin bug diye raporlamayacagi tur.
+-    const size_t proxyVerts = positions.size() / 3u;
+-    bool proxyShaded = proxyCanShade && builtProfileProxy &&
+-                       (uvs.size() == proxyVerts * 2u) &&
+-                       (matIds.size() == proxyVerts);
+-    if (proxyCanShade && builtProfileProxy && !proxyShaded) {
+-      SCENE_LOG_WARN("[RasterProxy] '" + sourceMeshKey +
+-                     "' proxy attribute sayisi tutmadi (verts=" +
+-                     std::to_string(proxyVerts) +
+-                     " uv=" + std::to_string(uvs.size() / 2u) +
+-                     " mat=" + std::to_string(matIds.size()) +
+-                     "); proxy materyalsiz cizilecek.");
+-    }
+-    if (!proxyCanShade) {
+-      // Bir kez: kaynakta UV veya materyal yok, yani proxy matcap ile
+-      // cizilecek. Bunu bilmeden "proxy cok kaba" teshisi yanlis yere
+-      // (geometriye) gider.
+-      static bool loggedProxyNoMaterial = false;
+-      if (!loggedProxyNoMaterial) {
+-        loggedProxyNoMaterial = true;
+-        SCENE_LOG_WARN("[RasterProxy] Kaynak mesh'te CPU UV/materyal yok; "
+-                       "scatter proxy'leri materyalsiz (matcap) cizilecek. "
+-                       "Ilk gorulen: " +
+-                       sourceMeshKey);
+-      }
+-    }
+-
+     VulkanRT::BufferCreateInfo vci{};
+     vci.size = positions.size() * sizeof(float);
+     vci.usage = VulkanRT::BufferUsage::VERTEX |
+@@ -9356,7 +9033,7 @@
+                              0);
+     }
+ 
+-    if (proxyShaded) {
++    {
+       VulkanRT::BufferCreateInfo uci{};
+       uci.size = uvs.size() * sizeof(float);
+       uci.usage =
+@@ -9685,6 +9362,7 @@
+     processObj(objects[i]);
+   }
+ 
++  TreeCard::prepareGroups();
+ #include "../Viewport/ScatterLibraryRaster.inl"
+   VulkanRT::RasterUploadBatch rasterUploads(*m_device);
+   std::unordered_map<uint64_t, std::vector<size_t>> groupsBySize;
+@@ -9957,7 +9635,7 @@
+       const auto &source = group.sources[si];
+       if (!source.flat_meshes.empty()) {
+         std::vector<FoliageWindSourceMesh> windMeshes;
+-        for (const auto &mesh : source.flat_meshes) {
++        for (const auto &mesh : TreeCard::rasterParts(source, group)) {
+           if (!mesh)
+             continue;
+           const std::string nodeName =
+@@ -9985,7 +9663,13 @@
+           if (group.transient) {
+             rasterMeshIt->second.scatterLodExempt = true;
+           } else {
+-            ensureScatterProxyMesh(meshKey, mesh);
++            const float scale = group.brush_settings.use_global_settings ?
++                group.brush_settings.scale_min : source.settings.scale_min;
++            const auto box = m_rasterMeshBBoxes.find(meshKey);
++            if (box != m_rasterMeshBBoxes.end() &&
++                (box->second.max.y - box->second.min.y)*scale >= 3.f) {
++                ensureScatterProxyMesh(meshKey, mesh);
++            }
+             // The flat raster mesh is welded in geometry order (one mesh per
+             // group key), so its CPU index list IS geometry->indices.
+             // rasterMeshIt may be stale after the inserts above: not used.
+@@ -10044,8 +9728,7 @@
+         // foliage card proxy -- see RasterMeshBuffer::scatterLodExempt.
+         if (group.transient)
+           rasterMeshIt->second.scatterLodExempt = true;
+-        else
+-          ensureScatterProxyMesh(meshKey);
++        // Legacy triangle lists have no flat source for an atlas.
+       }
+       meta.entriesBySrc[si].push_back(
+           {std::move(meshKey), Matrix4x4::identity()});
+diff --git a/RayTrophiStudio/source/src/Device/SimulationComputeVulkan.cpp b/RayTrophiStudio/source/src/Device/SimulationComputeVulkan.cpp
+--- a/RayTrophiStudio/source/src/Device/SimulationComputeVulkan.cpp
++++ b/RayTrophiStudio/source/src/Device/SimulationComputeVulkan.cpp
+@@ -1961,6 +1961,7 @@
+         // Phase 1 GPU foliage parity kernel. Surface producers (terrain/mesh)
+         // share these include/exclude semantics and deterministic candidate
+         // RNG.
++        {"tree_card_bake", "tree_card_bake.spv", 4, 8},
+         {"foliage_scatter_parity", "foliage_scatter_parity.spv", 2, 48},
+         {"foliage_scatter_terrain_accept", "foliage_scatter_terrain_accept.spv",
+          7, 16},
+diff --git a/RayTrophiStudio/source/src/Render/Renderer.cpp b/RayTrophiStudio/source/src/Render/Renderer.cpp
+--- a/RayTrophiStudio/source/src/Render/Renderer.cpp
++++ b/RayTrophiStudio/source/src/Render/Renderer.cpp
+@@ -1,4 +1,5 @@
+ #include <sstream>
++#include "Viewport/TreeCardBake.h"
+ #include "Backend/LensWeatherGpu.h"
+ #include "Game/DynamicTextures.h"
+ #include "Game/TransientVfxPose.h"
+@@ -8002,6 +8003,7 @@
+ 
+     // Generic backend path (Vulkan, CPU backends etc.)
+     try {
++        TreeCard::prepareGroups();
+         auto& mgr = MaterialManager::getInstance();
+         const auto& all_materials = mgr.getAllMaterials();
+         if (all_materials.empty()) return;
+diff --git a/RayTrophiStudio/source/src/Scene/GpuFoliageScatter.cpp b/RayTrophiStudio/source/src/Scene/GpuFoliageScatter.cpp
+--- a/RayTrophiStudio/source/src/Scene/GpuFoliageScatter.cpp
++++ b/RayTrophiStudio/source/src/Scene/GpuFoliageScatter.cpp
+@@ -1,4 +1,5 @@
+ #include "GpuFoliageScatter.h"
++#include "../Viewport/TreeCardBake.h"
+ #include "InstanceGroup.h"
+ #include "SimulationCompute.h"
+ #include "TerrainSystem.h"
+diff --git a/RayTrophiStudio/source/src/Viewport/ScatterLibraryRaster.inl b/RayTrophiStudio/source/src/Viewport/ScatterLibraryRaster.inl
+--- a/RayTrophiStudio/source/src/Viewport/ScatterLibraryRaster.inl
++++ b/RayTrophiStudio/source/src/Viewport/ScatterLibraryRaster.inl
+@@ -7,7 +7,7 @@
+         (group.point_sphere_mode && !group.rendered_rt_excluded)) continue;
+     for (const auto& source : group.sources) {
+         if (source.asset_relative_path.empty() && source.asset_id.rfind("plant:", 0) != 0) continue;
+-        for (const auto& mesh : source.flat_meshes) {
++        for (const auto& mesh : TreeCard::rasterParts(source, group)) {
+             if (!mesh || !stagedLibraryMeshes.insert(mesh.get()).second) continue;
+             const auto key = mesh->nodeName + "#mesh=" +
+                 std::to_string(reinterpret_cast<uintptr_t>(mesh.get()));
+diff --git a/RayTrophiStudio/source/src/Viewport/TreeCardBake.h b/RayTrophiStudio/source/src/Viewport/TreeCardBake.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Viewport/TreeCardBake.h
+@@ -0,0 +1,460 @@
++#pragma once
++#include "Vegetation/PlantCard.h"
++#include "Viewport/ScatterLodCache.h"
++#include "SimulationCompute.h"
++#include "InstanceManager.h"
++#include "MaterialManager.h"
++#include "PrincipledBSDF.h"
++#include "TriangleMesh.h"
++#include "Transform.h"
++#include "Viewport/TreeCardBake.h"
++#include "Texture.h"
++#include "globals.h"
++#include <array>
++#include <chrono>
++#include <filesystem>
++#include <fstream>
++#include <unordered_map>
++
++namespace TreeCard {
++using namespace RayTrophiSim;
++using Bytes = std::vector<uint8_t>;
++constexpr unsigned pixels = 8*160*160;
++constexpr unsigned size = 384*192;
++constexpr float minHeight = 3.f;
++struct Vertex {
++    float x, y, z, u;
++    float nx, ny, nz, v;
++};
++using Map = std::array<uint32_t,4>;
++struct TriangleData {
++    Vertex vertices[3];
++    Map map;
++};
++static_assert(sizeof(TriangleData) == 112);
++struct Image {
++    Bytes color = Bytes(size*4);
++    Bytes normal = Bytes(size*4);
++};
++
++inline uint64_t hashBytes(uint64_t h, const void* data, size_t length) {
++    auto* bytes = static_cast<const uint8_t*>(data);
++    for (size_t i = 0; i < length; ++i) {
++        h = (h ^ bytes[i])*1099511628211ull;
++    }
++    return h;
++}
++
++inline bool disk(const std::string& key, Image& image, bool save) {
++    namespace fs = std::filesystem;
++    const auto dir = ScatterLodCache::cacheDirectory();
++    if (dir.empty()) {
++        return false;
++    }
++    std::error_code ec;
++    const auto path = fs::path(dir)/(key+".card");
++    const size_t n = image.color.size();
++    auto checksum = [&] {
++        return hashBytes(hashBytes(14695981039346656037ull, image.color.data(), n),
++                         image.normal.data(), n);
++    };
++    if (!save) {
++        if (fs::file_size(path, ec) != 2*n+8 || ec) {
++            return false;
++        }
++        uint64_t sum = 0;
++        std::ifstream file(path, std::ios::binary);
++        file.read(reinterpret_cast<char*>(&sum), 8);
++        file.read(reinterpret_cast<char*>(image.color.data()), n);
++        file.read(reinterpret_cast<char*>(image.normal.data()), n);
++        return file && checksum() == sum;
++    }
++    fs::create_directories(dir, ec);
++    auto temp = path;
++    temp += "." + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
++    const uint64_t sum = checksum();
++    std::ofstream out(temp, std::ios::binary);
++    out.write(reinterpret_cast<const char*>(&sum), 8);
++    out.write(reinterpret_cast<const char*>(image.color.data()), n);
++    out.write(reinterpret_cast<const char*>(image.normal.data()), n);
++    out.close();
++    if (out) {
++        fs::rename(temp, path, ec);
++        if (!ec) {
++            return true;
++        }
++    }
++    fs::remove(temp, ec);
++    return false;
++}
++
++// Resolve four visibility samples. Transparent texels never contribute black
++// to a covered pixel. Dilate RGB and normals inside each tile, retaining alpha.
++inline bool resolve(const Bytes& samples, Image& image) {
++    for (unsigned view = 0; view < 8; ++view) {
++        const unsigned base = view%4*96 + view/4*96*384;
++        std::vector<int> queue;
++        std::array<bool,96*96> seen{};
++        for (int y = 0; y < 80; ++y) {
++            for (int x = 0; x < 80; ++x) {
++                int sum[8]{}, covered = 0;
++                for (int i = 0; i < 4; ++i) {
++                    auto p = &samples[8*(view*25600+(2*y+i/2)*160+2*x+i%2)];
++                    if (p[3]) {
++                        ++covered;
++                        for (int k = 0; k < 8; ++k) {
++                            sum[k] += p[k];
++                        }
++                    }
++                }
++                int local = (y+8)*96+x+8;
++                auto dst = 4*(base+(y+8)*384+x+8);
++                image.color[dst+3] = uint8_t((covered*255+2)/4);
++                if (covered) {
++                    for (int k = 0; k < 3; ++k) {
++                        image.color[dst+k] = uint8_t(sum[k]/covered);
++                        image.normal[dst+k] = uint8_t(sum[k+4]/covered);
++                    }
++                    seen[local] = true;
++                    queue.push_back(local);
++                }
++            }
++        }
++        if (queue.empty()) {
++            return false;
++        }
++        for (size_t i = 0; i < queue.size(); ++i) {
++            int a = queue[i];
++            for (int b : {a-1, a+1, a-96, a+96}) {
++                if (b < 0 || b >= 96*96 || seen[b] || std::abs(a%96-b%96) > 1) {
++                    continue;
++                }
++                auto src = 4*(base+a/96*384+a%96);
++                auto dst = 4*(base+b/96*384+b%96);
++                for (int k = 0; k < 3; ++k) {
++                    image.color[dst+k] = image.color[src+k];
++                    image.normal[dst+k] = image.normal[src+k];
++                }
++                seen[b] = true;
++                queue.push_back(b);
++            }
++        }
++    }
++    for (size_t i = 3; i < image.normal.size(); i += 4) {
++        image.normal[i] = 255;
++    }
++    return true;
++}
++
++inline bool bake(const std::vector<TriangleData>& triangles, const Bytes& palette, Image& out) {
++    Bytes result(pixels*8);
++    {
++        std::lock_guard<std::recursive_mutex> guard(sharedMeshComputeMutex());
++        auto* gpu = acquireSharedMeshComputeBackend();
++        if (!gpu || !gpu->supportsDispatch()) {
++            return false;
++        }
++        struct Resources {
++            ISimulationComputeBackend* gpu;
++            ComputeBufferHandle buffers[4]{};
++            ~Resources() {
++                for (auto h : buffers) {
++                    if (h.valid()) {
++                        gpu->destroyBuffer(h);
++                    }
++                }
++            }
++        } resource{gpu};
++        const size_t sizes[] = {triangles.size()*sizeof(TriangleData), palette.size(),
++                                pixels*4, result.size()};
++        const void* inputs[] = {triangles.data(), palette.data(), result.data(), result.data()};
++        for (int i = 0; i < 4; ++i) {
++            ComputeBufferDesc desc{};
++            desc.debug_name = "tree_card";
++            desc.size_bytes = sizes[i];
++            desc.usage = ComputeBufferUsage::Storage;
++            auto h = resource.buffers[i] = gpu->createBuffer(desc);
++            if (!h.valid() || !gpu->uploadBuffer(h, inputs[i], sizes[i])) {
++                return false;
++            }
++        }
++        for (unsigned pass = 0; pass < 2; ++pass) {
++            uint32_t pc[] = {uint32_t(triangles.size()), pass};
++            ComputeDispatch job{};
++            job.kernel = "tree_card_bake";
++            job.groups.groups_x = (pc[0]+127)/128;
++            job.groups.groups_y = 8;
++            job.constants = pc;
++            job.constants_size = sizeof(pc);
++            job.buffers = resource.buffers;
++            job.buffer_count = 4;
++            if (!gpu->dispatch(job)) {
++                return false;
++            }
++            gpu->synchronize();
++        }
++        if (!gpu->downloadBuffer(resource.buffers[3], result.data(), result.size())) {
++            return false;
++        }
++    }
++    return resolve(result, out);
++}
++
++inline Map appendMaterial(uint16_t id, Bytes& palette) {
++    auto& manager = MaterialManager::getInstance();
++    auto m = std::dynamic_pointer_cast<PrincipledBSDF>(manager.getMaterialShared(id));
++    if (!m) {
++        return {};
++    }
++    const auto color = m->albedoProperty.texture;
++    const auto opacity = m->opacityProperty.texture;
++    auto ready = [](const auto& t) {
++        return t && t->width > 0 && t->height > 0 &&
++               t->pixels.size() == size_t(t->width)*t->height;
++    };
++    if ((color && !ready(color)) || (opacity && !ready(opacity))) {
++        return {};
++    }
++    const auto ref = color ? color : opacity;
++    unsigned w = ref ? std::min(1024, int(ref->width)) : 1;
++    unsigned h = ref ? std::min(1024, int(ref->height)) : 1;
++    if (palette.size()+size_t(w)*h*4 > 64*1024*1024) {
++        return {};
++    }
++    Map map{uint32_t(palette.size()/4),w,h,128};
++    auto byte = [](float v) {
++        return uint8_t(255.f*std::pow(std::clamp(v, 0.f, 1.f), 1.f/2.2f)+0.5f);
++    };
++    const auto c = m->albedoProperty.color;
++    const CompactVec4 solid(byte(c.x),byte(c.y),byte(c.z),255);
++    for (unsigned y = 0; y < h; ++y) {
++        for (unsigned x = 0; x < w; ++x) {
++            auto sample = [&](const auto& t) {
++                return t->pixels[size_t(y*t->height/h)*t->width+x*t->width/w];
++            };
++            auto value = color ? sample(color) : solid;
++            if (opacity && opacity != color) {
++                auto mask = sample(opacity);
++                value.a = opacity->has_alpha ? mask.a : mask.r;
++            } else if (!opacity && !m->coverage.alphaCutout) {
++                value.a = 255;
++            }
++            palette.insert(palette.end(), {value.r,value.g,value.b,value.a});
++        }
++    }
++    return map;
++}
++
++inline void prepare(const PlantCard::Mesh& mesh, float scale) {
++    if (!mesh || !mesh->geometry || !(scale > 0)) {
++        return;
++    }
++    auto& geo = *mesh->geometry;
++    const auto& idx = geo.indices;
++    const size_t count = geo.get_vertex_count();
++    if (!count || idx.empty() || idx.size()%3 || idx.size()/3 >= (1u<<20)) {
++        return;
++    }
++    auto p = geo.get_positions_orig();
++    auto n = geo.get_normals_orig();
++    if (!p) {
++        p = geo.get_positions();
++    }
++    if (!n) {
++        n = geo.get_normals();
++    }
++    auto uv = geo.get_uvs();
++    auto ids = geo.get_material_ids();
++    if (!p || !ids) {
++        return;
++    }
++    Vec3 lo = p[0], hi = p[0];
++    for (size_t i = 1; i < count; ++i) {
++        for (int j = 0; j < 3; ++j) {
++            lo[j] = std::min(lo[j], p[i][j]);
++            hi[j] = std::max(hi[j], p[i][j]);
++        }
++    }
++    if ((hi.y-lo.y)*scale < minHeight) {
++        return;
++    }
++    auto& manager = MaterialManager::getInstance();
++    auto old = PlantCard::lookup(mesh);
++    if (old.starts_with("Plant_Card1_GPU2_") && manager.hasMaterial(old)) {
++        return;
++    }
++    const auto start = std::chrono::steady_clock::now();
++    const Vec3 center = (lo+hi)*0.5f;
++    float radius2 = 0;
++    for (size_t i = 0; i < count; ++i) {
++        auto v = p[i]-center;
++        radius2 = std::max(radius2, v.x*v.x+v.z*v.z);
++    }
++    const float span = std::max(hi.y-lo.y, 2.f*std::sqrt(radius2))/0.92f;
++    if (!(span > 0) || !std::isfinite(span)) {
++        return;
++    }
++    Bytes palette;
++    std::unordered_map<uint16_t,Map> maps;
++    std::vector<TriangleData> triangles(idx.size()/3);
++    for (size_t i = 0; i < triangles.size(); ++i) {
++        auto& tri = triangles[i];
++        for (int j = 0; j < 3; ++j) {
++            auto v = idx[i*3+j];
++            if (v >= count) {
++                return;
++            }
++            Vec3 q = (p[v]-center)*(1.f/span);
++            Vec3 normal = n ? n[v] : Vec3(0,1,0);
++            tri.vertices[j] = {q.x,q.y,q.z,uv ? uv[v].x : 0.f,
++                               normal.x,normal.y,normal.z,uv ? uv[v].y : 0.f};
++        }
++        auto id = ids[idx[3*i]];
++        auto [it, added] = maps.try_emplace(id);
++        if (added) {
++            it->second = appendMaterial(id, palette);
++            if (!it->second[1]) {
++                return;
++            }
++        }
++        tri.map = it->second;
++    }
++    auto h = hashBytes(14695981039346656037ull, triangles.data(),
++                       triangles.size()*sizeof(TriangleData));
++    std::string name = "Plant_Card1_GPU2_" +
++                       std::to_string(hashBytes(h, palette.data(), palette.size()));
++    if (!manager.hasMaterial(name)) {
++        Image image;
++        bool cached = disk(name, image, false);
++        if (!cached) {
++            if (!bake(triangles, palette, image)) {
++                return;
++            }
++            disk(name, image, true);
++        }
++        auto mat = std::make_shared<PrincipledBSDF>();
++        mat->albedoProperty.color = Vec3(1.f);
++        mat->albedoProperty.texture = std::make_shared<Texture>(
++            384, 192, 4, image.color, TextureType::Albedo, "generated_tex_"+name+"_base.png");
++        mat->opacityProperty.texture = mat->albedoProperty.texture;
++        mat->normalProperty.texture = std::make_shared<Texture>(
++            384, 192, 4, image.normal, TextureType::Normal, "generated_tex_"+name+"_normal.png");
++        mat->coverage.alphaCutout = true;
++        mat->roughnessProperty.intensity = 0.9f;
++        mat->metallicProperty.intensity = 0.f;
++        auto id = manager.addUniqueMaterial(name, mat);
++        if (id == MaterialManager::INVALID_MATERIAL_ID) {
++            return;
++        }
++        name = manager.getMaterialName(id);
++        g_materials_dirty = true;
++        auto elapsed = std::chrono::duration<double,std::milli>(
++            std::chrono::steady_clock::now()-start).count();
++        SCENE_LOG_INFO("[TreeCard] " + name + (cached ? " cached " : " baked ") +
++                       std::to_string(elapsed) + " ms, 589824 atlas bytes");
++    }
++    PlantCard::bindName(mesh, name);
++}
++
++// A library GLB can split a single tree into bark and many needle materials.
++// Only the raster staging mesh is joined. RT and saved sources retain their DNA.
++using MeshList = std::vector<PlantCard::Mesh>;
++MeshList rasterParts(const ScatterSource& source, const InstanceGroup& group) {
++    const auto& parts = source.flat_meshes;
++    if (source.asset_relative_path.empty() || parts.empty() || !parts.front() ||
++        !source.has_local_bbox || group.transient) {
++        return parts;
++    }
++    float scale = group.brush_settings.use_global_settings ?
++        group.brush_settings.scale_min : source.settings.scale_min;
++    const auto& box = source.local_bbox;
++    if ((box.max.y-box.min.y)*scale < minHeight) {
++        return parts;
++    }
++    static std::mutex lock;
++    static std::map<PlantCard::Weak, PlantCard::Mesh, std::owner_less<PlantCard::Weak>> joined;
++    std::lock_guard guard(lock);
++    std::erase_if(joined, [](const auto& pair) { return pair.first.expired(); });
++    auto found = joined.find(parts.front());
++    if (found != joined.end()) {
++        return {found->second};
++    }
++    size_t vertices = 0, indices = 0;
++    for (const auto& part : parts) {
++        if (!part || !part->geometry || !part->geometry->get_material_ids()) {
++            return parts;
++        }
++        vertices += part->geometry->get_vertex_count();
++        indices += part->geometry->indices.size();
++    }
++    if (!vertices || vertices > 4000000 || !indices || indices/3 >= (1u<<20)) {
++        return parts;
++    }
++    auto mesh = std::make_shared<TriangleMesh>();
++    mesh->nodeName = parts.front()->nodeName + "_Tree";
++    mesh->transform = std::make_shared<Transform>();
++    auto& dst = *mesh->geometry;
++    dst.resize_vertices(vertices);
++    dst.add_attribute<Vec3>("P");
++    dst.add_attribute<Vec3>("N");
++    dst.add_attribute<Vec2>("uv");
++    dst.add_attribute<uint16_t>("materialID");
++    auto pos = dst.get_attribute_data_mut<Vec3>("P");
++    auto normal = dst.get_attribute_data_mut<Vec3>("N");
++    auto uv = dst.get_attribute_data_mut<Vec2>("uv");
++    auto ids = dst.get_attribute_data_mut<uint16_t>("materialID");
++    dst.indices.reserve(indices);
++    uint32_t base = 0;
++    for (const auto& part : parts) {
++        const auto& g = *part->geometry;
++        auto p = g.get_positions_orig();
++        auto n = g.get_normals_orig();
++        if (!p) {
++            p = g.get_positions();
++        }
++        if (!n) {
++            n = g.get_normals();
++        }
++        if (!p) {
++            return parts;
++        }
++        const auto matrix = part->transform ? part->transform->getFinal() : Matrix4x4::identity();
++        const auto normals = part->transform ? part->transform->getNormalTransform()
++                                             : Matrix4x4::identity();
++        const auto* tex = g.get_uvs();
++        const auto* material = g.get_material_ids();
++        for (size_t i = 0; i < g.get_vertex_count(); ++i) {
++            pos[base+i] = matrix.transform_point(p[i]);
++            normal[base+i] = n ? normals.transform_vector(n[i]).normalize() : Vec3(0,1,0);
++            uv[base+i] = tex ? tex[i] : Vec2(0,0);
++            ids[base+i] = material[i];
++        }
++        for (uint32_t index : g.indices) {
++            dst.indices.push_back(index+base);
++        }
++        base += uint32_t(g.get_vertex_count());
++    }
++    joined[parts.front()] = mesh;
++    return {mesh};
++}
++
++void prepareGroups() {
++    for (auto& group : InstanceManager::getInstance().getGroups()) {
++        if (group.transient || group.instances.empty()) {
++            continue;
++        }
++        for (const auto& source : group.sources) {
++            if (!group.wind_settings.enabled && !source.asset_id.starts_with("plant:") &&
++                source.asset_relative_path.empty()) {
++                continue;
++            }
++            const auto& settings = source.settings;
++            float scale = group.brush_settings.use_global_settings ?
++                group.brush_settings.scale_min : settings.scale_min;
++            for (const auto& mesh : rasterParts(source, group)) {
++                prepare(mesh, scale);
++            }
++        }
++    }
++}
++} // namespace TreeCard
+diff --git a/scripts/test/rt_tree_card_counts.py b/scripts/test/rt_tree_card_counts.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/test/rt_tree_card_counts.py
+@@ -0,0 +1,18 @@
++"""Read only. Count GPU cards after holding a fixed Player camera for two frames."""
++from rt_ipc import PLAYER_PIPE_NAME, RtIpc
++import json
++import time
++
++if __name__ == "__main__":
++    q = RtIpc(PLAYER_PIPE_NAME).call
++    for _ in range(3):
++        frame = q("viewport.frame_telemetry")
++        time.sleep(.15)
++    if not frame.get("gpu_culling"):
++        raise SystemExit("GPU culling is off. Card counts are unavailable.")
++    count = frame["proxy_instances"]
++    triangles = frame["proxy_triangles"]
++    print(json.dumps({"cards": count, "triangles": triangles,
++                      "saved_vs_38k_49k": [38000*count-triangles, 49000*count-triangles]}))
++    if triangles != 2*count:
++        raise SystemExit("Unexpected proxy cost. Check for legacy geometry.")
+diff --git a/scripts/test/test_tree_card_gpu.py b/scripts/test/test_tree_card_gpu.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/test/test_tree_card_gpu.py
+@@ -0,0 +1,101 @@
++"""Offline GPU check of the runtime compute kernel. No scene or renderer required."""
++import pathlib
++import statistics
++import time
++import moderngl
++import numpy as np
++
++ctx = moderngl.create_standalone_context(require=430)
++source = (pathlib.Path(__file__).resolve().parents[2] /
++          'RayTrophiStudio/source/shaders/tree_card_bake.comp').read_text()
++source = source.replace("layout(push_constant)", "layout(std140, binding=4)")
++kernel = ctx.compute_shader(source)
++rng = np.random.default_rng(23)
++count = 45000
++tri = np.zeros((count, 28), dtype='f4')
++pos = rng.uniform(-.45, .45, size=(count, 3))
++pos[:, [0, 2]] *= (.47 - pos[:, 1:2])*.65
++for i in range(3):
++    tri[:, 8*i:8*i+3] = pos + rng.uniform(-.012, .012, (count, 3))
++    tri[:, 8*i+3] = np.arange(count)%2 * .5
++    tri[:, 8*i+4:8*i+7] = pos
++tri.view('u4')[:, 24:] = (0, 2, 1, 128)
++tex = np.array([0xff219865, 0x00ffffff], dtype='u4')
++def load_glb(path):
++    import io
++    import json
++    import struct
++    from PIL import Image
++    buf = pathlib.Path(path).read_bytes()
++    length = struct.unpack_from('<I', buf, 12)[0]
++    doc = json.loads(buf[20:20+length])
++    data = memoryview(buf)[28+length:]
++
++    def read(index, dims):
++        a = doc['accessors'][index]
++        v = doc['bufferViews'][a['bufferView']]
++        dtype = np.dtype({5123:'<u2', 5125:'<u4', 5126:'<f4'}[a['componentType']])
++        offset = v.get('byteOffset', 0) + a.get('byteOffset', 0)
++        return np.ndarray((a['count'], dims), dtype, data, offset,
++                          (v.get('byteStride', dims*dtype.itemsize), dtype.itemsize))
++
++    meshes, palette = [], []
++    for primitive in doc['meshes'][0]['primitives']:
++        attrs = primitive['attributes']
++        indices = read(primitive['indices'], 1).reshape(-1)
++        vertices = np.concatenate([read(attrs['POSITION'], 3), read(attrs['NORMAL'], 3),
++                                   read(attrs['TEXCOORD_0'], 2)], axis=1)
++        values = vertices[indices][:,[0,1,2,6,3,4,5,7]]
++        triangles = np.zeros((len(indices)//3, 28), dtype='f4')
++        triangles[:, :24] = values.reshape(-1,24)
++        mat = doc['materials'][primitive['material']]
++        tex = mat['pbrMetallicRoughness']['baseColorTexture']['index']
++        image = doc['images'][doc['textures'][tex]['source']]
++        v = doc['bufferViews'][image['bufferView']]
++        offset = v.get('byteOffset', 0)
++        im = Image.open(io.BytesIO(data[offset:offset+v['byteLength']])).convert('RGBA')
++        im.thumbnail((1024,1024))
++        triangles.view('u4')[:,24:] = (sum(len(a) for a in palette), *im.size, 128)
++        palette.append(np.array(im).view('u4').reshape(-1))
++        meshes.append(triangles)
++    triangles = np.concatenate(meshes)
++    p = triangles[:, :24].reshape(-1, 3, 8)[:,:,:3]
++    lo, hi = p.min(axis=(0,1)), p.max(axis=(0,1))
++    p -= (lo+hi)*.5
++    p *= .92/max(hi[1]-lo[1], 2*np.linalg.norm(p[:,:,[0,2]],axis=2).max())
++    return triangles, np.concatenate(palette)
++
++
++import sys
++if len(sys.argv) > 1:
++    tri, tex = load_glb(sys.argv[1])
++    count = len(tri)
++pixels = 8*160*160
++bounds = [ctx.buffer(tri), ctx.buffer(tex), ctx.buffer(reserve=pixels*4),
++          ctx.buffer(reserve=pixels*8)]
++for i, buf in enumerate(bounds):
++    buf.bind_to_storage_buffer(i)
++constants = ctx.buffer(reserve=16)
++constants.bind_to_uniform_block(4)
++timings = []
++for run in range(8):
++    start = time.perf_counter()
++    bounds[2].clear()
++    bounds[3].clear()
++    for phase in (0, 1):
++        constants.write(np.array([count, phase, 0, 0], dtype='u4'))
++        kernel.run((count+127)//128, 8)
++        ctx.memory_barrier()
++    data = bounds[3].read()
++    timings.append((time.perf_counter()-start)*1000)
++    if run:
++        assert data == previous
++    previous = data
++    atlas = np.frombuffer(data, dtype='u4').reshape(8,160,160,2)
++    assert np.all(np.any(atlas[:,:,:,0] != 0, axis=(1,2)))
++    if len(sys.argv) == 1:
++        assert np.all(np.isin(atlas[:,:,:,0], [0, tex[0]]))
++    assert np.count_nonzero(atlas[:,:,:,1]) == np.count_nonzero(atlas[:,:,:,0])
++    assert len(set(atlas[:,:,:,1].ravel())) > 500
++print(ctx.info['GL_RENDERER'], count, 'triangles, 8 views, median dispatch/readback ms',
++      round(statistics.median(timings[1:]), 3))

@@ -355,9 +355,12 @@ TerrainObject* TerrainManager::createTerrainFromHeightmap(SceneData& scene, cons
     if (!&scene) return nullptr;
 
     int w, h, channels;
-    // Force 1 channel
-    unsigned char* img = stbi_load(filepath.c_str(), &w, &h, &channels, 1);
-    if (!img) {
+    // Force 1 channel. A 16-bit file holds linear heights: it skips the gamma,
+    // dither and de-banding below, which exist only for 256-level images.
+    const bool deep = stbi_is_16_bit(filepath.c_str()) != 0;
+    unsigned short* img16 = deep ? stbi_load_16(filepath.c_str(), &w, &h, &channels, 1) : nullptr;
+    unsigned char* img = deep ? nullptr : stbi_load(filepath.c_str(), &w, &h, &channels, 1);
+    if (!img && !img16) {
         SCENE_LOG_ERROR("Failed to load heightmap: " + filepath);
         return nullptr;
     }
@@ -367,7 +370,7 @@ TerrainObject* TerrainManager::createTerrainFromHeightmap(SceneData& scene, cons
     }
     if (w < 2 || h < 2) {
          SCENE_LOG_ERROR("Heightmap too small!");
-         stbi_image_free(img);
+         stbi_image_free(deep ? static_cast<void*>(img16) : img);
          return nullptr;
     }
     
@@ -404,7 +407,17 @@ TerrainObject* TerrainManager::createTerrainFromHeightmap(SceneData& scene, cons
     bool downsampled = (stride > 1);
     bool high_input = (w >= 3000 || h >= 3000);
 
-    if (stride == 1) {
+    if (deep) {
+        std::vector<uint16_t> resized;
+        const uint16_t* source = img16;
+        if (downsampled) {
+            resized.resize(static_cast<size_t>(new_w) * new_h);
+            ImageResample::lanczos_resample_u16(img16, w, h, resized.data(), new_w, new_h, 3);
+            source = resized.data();
+        }
+        for (size_t i = 0; i < terrain.heightmap.data.size(); ++i)
+            terrain.heightmap.data[i] = source[i] / 65535.0f;
+    } else if (stride == 1) {
         // Direct copy with sRGB->linear conversion. Apply light dithering
         // only on small/medium images to break banding; skip for very large inputs.
         std::mt19937 rng(1337);
@@ -433,10 +446,10 @@ TerrainObject* TerrainManager::createTerrainFromHeightmap(SceneData& scene, cons
         for (int i = 0; i < new_w * new_h; ++i) terrain.heightmap.data[i] = dstBuf[i] / 255.0f;
     }
     
-    stbi_image_free(img);
+    stbi_image_free(deep ? static_cast<void*>(img16) : img);
     
     // Apply frequency-separation (high-quality): lowpass + detail restore
-    try {
+    if (!deep) try {
         std::vector<float> fs_out;
         float fs_sigma = 1.0f;
         float fs_detail_strength = 0.85f;
@@ -457,7 +470,7 @@ TerrainObject* TerrainManager::createTerrainFromHeightmap(SceneData& scene, cons
 
     // Remove isolated spikes (selective median) to avoid mesh 'peaks' at low-res
     // Compute global stddev and apply median only on low-variance maps to avoid removing real detail
-    {
+    if (!deep) {
         double mean = 0.0, sq = 0.0;
         int N = new_w * new_h;
         for (int i = 0; i < N; ++i) { mean += terrain.heightmap.data[i]; sq += terrain.heightmap.data[i] * terrain.heightmap.data[i]; }
@@ -494,8 +507,9 @@ TerrainObject* TerrainManager::createTerrainFromHeightmap(SceneData& scene, cons
     terrains.push_back(terrain);
     TerrainObject* ptr = &terrains.back();
     
-    // Generate Mesh (with smoothing for heightmaps)
-    smoothTerrain(ptr, 1);
+    // Generate Mesh (with smoothing for 256-level heightmaps)
+    if (deep) updateTerrainMesh(ptr);
+    else smoothTerrain(ptr, 1);
     ptr->original_heightmap_data = ptr->heightmap.data;
     
     // Initialize Layer System (Splat Map + 4 Layers)
@@ -3830,6 +3844,8 @@ json TerrainManager::serialize(const std::string& terrainDir) const {
         // Node Graph (Non-destructive editing)
         if (t.nodeGraph) {
             tJson["node_graph"] = t.nodeGraph->toJson();
+            tJson["frozen_nodes"] = TerrainNodesV2::Frozen::save(*t.nodeGraph, terrainDir,
+                safeProjName + "_" + t.name + "_frozen_" + std::to_string(t.id) + "_");
         }
         
         // Hardness map
@@ -3873,6 +3889,7 @@ json TerrainManager::serialize(const std::string& terrainDir) const {
         
         // Quality settings
         tJson["normal_quality"] = static_cast<int>(t.normal_quality);
+        tJson["terrain_blend"] = t.terrain_blend;
         tJson["mesh_resolution"]  = t.mesh_resolution;
         tJson["paint_resolution"] = t.paint_resolution; // 0 = follow field (legacy default)
         tJson["normal_strength"] = t.normal_strength;
@@ -3984,6 +4001,7 @@ void TerrainManager::deserialize(const json& data, const std::string& terrainDir
             }
 
             bool loadedAuthoredSource = false;
+#ifndef RT_PLAYER
             if (hm.contains("source_binary_file")) {
                 const std::string sourcePath = (std::filesystem::path(terrainDir) /
                     hm["source_binary_file"].get<std::string>()).string();
@@ -3999,6 +4017,7 @@ void TerrainManager::deserialize(const json& data, const std::string& terrainDir
                     SCENE_LOG_WARN("Terrain source heightmap missing or invalid: " + sourcePath);
                 }
             }
+#endif
             if (!loadedAuthoredSource) {
                 // Legacy project: at least freeze the loaded terrain so repeated
                 // Evaluate calls stop compounding from this point onward.
@@ -4027,6 +4046,7 @@ void TerrainManager::deserialize(const json& data, const std::string& terrainDir
         // 0 = vertex grid follows the field, which is what every project saved
         // before the split meant. Defaulting to anything else would silently
         // change the geometry of existing scenes.
+        terrain.terrain_blend = std::clamp(tJson.value("terrain_blend", 0), 0, 7);
         terrain.mesh_resolution  = tJson.value("mesh_resolution", 0);
         // 0 = paint follows field (max(512, field)), same as historical resizeSplatMap.
         terrain.paint_resolution = tJson.value("paint_resolution", 0);
@@ -4076,11 +4096,7 @@ void TerrainManager::deserialize(const json& data, const std::string& terrainDir
                     saved.splat = w == tJson.value("splatmap_width", w) &&
                                   h == tJson.value("splatmap_height", h);
                     
-                    // Force re-allocation on GPU to match internal size
-                    ptr->splatMap->cleanup_gpu();
-                    ptr->splatMap->upload_to_gpu();
-                    
-                    // Rebuild SBT to pick up new texture handle
+                    // GPU upload runs once below after resizeSplatMap().
                     if (g_hasOptix) {
                         g_optix_rebuild_pending = true;
                     }
@@ -4219,6 +4235,9 @@ void TerrainManager::deserialize(const json& data, const std::string& terrainDir
         ptr->nodeGraph = std::make_shared<TerrainNodesV2::TerrainNodeGraphV2>();
         if (tJson.contains("node_graph")) {
             ptr->nodeGraph->fromJson(tJson["node_graph"], ptr);
+            if (tJson.contains("frozen_nodes")) {
+                TerrainNodesV2::Frozen::load(*ptr->nodeGraph, tJson["frozen_nodes"], terrainDir);
+            }
             
             TerrainPlayback::restore(ptr, scene, saved);
         }

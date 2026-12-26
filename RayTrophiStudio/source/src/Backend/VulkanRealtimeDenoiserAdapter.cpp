@@ -73,6 +73,9 @@ void VulkanBackendAdapter::reclaimRayFusionSceneAS() {
         m_vkInstances.clear();
         m_instanceSources.clear();
         m_instance_sync_cache.clear();
+        m_rtSharedBlas.clear();
+        m_rtSpawnedBlas.clear();
+        m_rtFreeBlas.clear();
         m_hairVkInstances.clear();
         m_hairGroomRegistry.clear();
         m_hairTopologySignature = 0;

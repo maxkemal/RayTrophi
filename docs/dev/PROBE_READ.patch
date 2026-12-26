@@ -1,0 +1,225 @@
+diff --git a/RayTrophiStudio/source/shaders/probe_field.glsl b/RayTrophiStudio/source/shaders/probe_field.glsl
+--- a/RayTrophiStudio/source/shaders/probe_field.glsl
++++ b/RayTrophiStudio/source/shaders/probe_field.glsl
+@@ -203,3 +203,154 @@
+     irradiance /= baseWeightSum;
+     return true;
+ }
++
++
++// Nearest-texel octahedral lookup for smooth distance moments (integrated over
++// a cos^8 lobe in the trace shader): 1 SSBO load (8 B) instead of 4 (128 B),
++// and avoids blending depth moments across sharp wall silhouettes.
++vec2 rfProbeMomentsNearest(uint slot, vec3 direction) {
++    vec2 p = (rfOctEncode(direction) * 0.5 + 0.5) * float(RF_PROBE_SIDE);
++    ivec2 t = clamp(ivec2(floor(p)), ivec2(0), ivec2(int(RF_PROBE_SIDE) - 1));
++    return rfProbeTexels[slot * RF_PROBE_TEXELS + uint(t.y) * RF_PROBE_SIDE + uint(t.x)].distance.xy;
++}
++
++bool rfProbeSlotValid(uint slot) {
++    return rfProbeTexels[slot * RF_PROBE_TEXELS].irradiance.a >= 0.5;
++}
++
++// Single-loop fused 4-neighbour Freudenthal simplex probe evaluation.
++// Shares grid lookup, slot validity, facing weight, and probe-to-surface
++// Chebyshev visibility across diffuse irradiance, diffuse sky visibility,
++// and specular sky visibility. Zero local arrays to keep register count flat.
++struct RfProbeCombined {
++    vec3  irradiance;
++    float diffuseSkyVis;
++    float specularSkyVis;
++    bool  probeLit;
++};
++
++RfProbeCombined rfSampleProbeCombined(vec3 worldPos, vec3 normal, vec3 reflection,
++                                      bool needDiffuse, bool needDiffSkyVis,
++                                      bool needSpecSkyVis, float roughness) {
++    RfProbeCombined outVal;
++    outVal.irradiance = vec3(0.0);
++    outVal.diffuseSkyVis = 1.0;
++    outVal.specularSkyVis = 1.0;
++    outVal.probeLit = false;
++
++    if (rfGridMinimum.w == 0 || rfGridCounts.w <= 0) return outVal;
++    const float spacing = rfGridSpacing.x;
++    const float horizon = rfGridSpacing.y;
++    const bool hasTraced = horizon > 0.0;
++    const bool wantDiffVis = needDiffSkyVis && hasTraced;
++    const bool wantSpecVis = needSpecSkyVis && hasTraced;
++    if (!needDiffuse && !wantDiffVis && !wantSpecVis) return outVal;
++
++    if (!(spacing > 0.0) || isinf(spacing) ||
++        any(lessThanEqual(rfGridCounts.xyz, ivec3(0))) ||
++        any(isnan(worldPos)) || any(isinf(worldPos)) ||
++        any(isnan(normal)) || any(isinf(normal)) ||
++        dot(normal, normal) < 1e-12) return outVal;
++
++    const ivec3 lo = rfGridMinimum.xyz;
++    const ivec3 hi = lo + rfGridCounts.xyz;
++    const ivec3 cell = ivec3(floor(worldPos / spacing));
++    if (any(lessThan(cell, lo - ivec3(1))) || any(greaterThan(cell, hi))) return outVal;
++
++    const vec3 n = normalize(normal);
++    const bool specDirOk = wantSpecVis && !any(isnan(reflection)) && !any(isinf(reflection)) &&
++                           dot(reflection, reflection) >= 1e-12;
++    const vec3 r = specDirOk ? normalize(reflection) : n;
++    const bool glossySpec = specDirOk && roughness < 0.35;
++
++    const vec3 gridPosition = worldPos / spacing - vec3(0.5);
++    const ivec3 base = ivec3(floor(gridPosition));
++    const vec3 blend = fract(gridPosition);
++
++    // Branchless Freudenthal tetrahedral simplex step axes (s1, s2, s3).
++    // Corners: base -> +s1 -> +s2 -> +s3 = base+(1,1,1), C0 continuous across
++    // all cell faces and diagonals with barycentric weights summing to 1.
++    bvec3 cmp = greaterThanEqual(blend.xyz, blend.yzx);
++    ivec3 s1 = ivec3(cmp.x && !cmp.z, cmp.y && !cmp.x, cmp.z && !cmp.y);
++    if (s1 == ivec3(0)) s1 = ivec3(1, 0, 0);
++    ivec3 s3 = ivec3(!cmp.x && cmp.z, !cmp.y && cmp.x, !cmp.z && cmp.y);
++    if (s3 == ivec3(0)) s3 = ivec3(0, 0, 1);
++    ivec3 s2 = ivec3(1) - s1 - s3;
++    float b1 = dot(blend, vec3(s1));
++    float b2 = dot(blend, vec3(s2));
++    float b3 = dot(blend, vec3(s3));
++
++    float baseWeightSum = 0.0;
++    float diffSkySum = 0.0;
++    float specSkySum = 0.0;
++    const float skyHorizonTest = horizon * 0.999;
++
++    ivec3 neighbour = base;
++    for (int k = 0; k < 4; ++k) {
++        float weight = (k == 0) ? (1.0 - b1)
++                     : (k == 1) ? (b1 - b2)
++                     : (k == 2) ? (b2 - b3)
++                                : b3;
++        if (k == 1) neighbour += s1;
++        else if (k == 2) neighbour += s2;
++        else if (k == 3) neighbour += s3;
++        if (weight <= 1e-5) continue;
++        if (any(lessThan(neighbour, lo)) || any(greaterThanEqual(neighbour, hi))) continue;
++        uint slot = rfSlotFor(neighbour);
++        if (slot >= uint(rfGridCounts.w)) continue;
++        if (!rfProbeSlotValid(slot)) continue;
++
++        vec3 probeToSurface = worldPos - (vec3(neighbour) + vec3(0.5)) * spacing;
++        float distanceToSurface = length(probeToSurface);
++        vec3 direction = distanceToSurface > 1e-6 ? probeToSurface / distanceToSurface : n;
++        float facing = distanceToSurface > 1e-6 ? 0.5 * dot(n, -direction) + 0.5 : 1.0;
++        weight *= max(facing * facing, 0.01);
++
++        float surfaceVisibility = 1.0;
++        if (hasTraced) {
++            vec2 conn = rfProbeMomentsNearest(slot, direction);
++            surfaceVisibility = rfMomentVisibility(conn, distanceToSurface);
++        }
++        baseWeightSum += weight;
++        // Occluded neighbour still contributes to baseWeightSum (so a blocked
++        // probe never normalizes back to unoccluded sky), but skips directional
++        // irradiance and sky-visibility texel reads.
++        if (surfaceVisibility <= 1e-4) continue;
++
++        if (needDiffuse) {
++            RfProbeSample packet = rfProbeDirectional(slot, n);
++            if (packet.valid >= 0.5) {
++                outVal.irradiance += packet.irradiance * (weight * surfaceVisibility);
++                if (wantDiffVis) {
++                    float dSky = rfMomentVisibility(packet.moments, skyHorizonTest);
++                    diffSkySum += weight * surfaceVisibility * dSky;
++                }
++            }
++        } else if (wantDiffVis) {
++            vec2 nMom = rfProbeMomentsNearest(slot, n);
++            float dSky = rfMomentVisibility(nMom, skyHorizonTest);
++            diffSkySum += weight * surfaceVisibility * dSky;
++        }
++
++        if (specDirOk) {
++            vec2 rMom = glossySpec ? rfProbeDirectional(slot, r).moments
++                                   : rfProbeMomentsNearest(slot, r);
++            float sSky = rfMomentVisibility(rMom, skyHorizonTest);
++            specSkySum += weight * surfaceVisibility * sSky;
++        }
++    }
++
++    if (baseWeightSum > 0.0) {
++        if (needDiffuse) {
++            outVal.irradiance /= baseWeightSum;
++            outVal.probeLit = true;
++        }
++        if (wantDiffVis) {
++            outVal.diffuseSkyVis = clamp(diffSkySum / baseWeightSum, 0.0, 1.0);
++        }
++        if (specDirOk) {
++            outVal.specularSkyVis = clamp(specSkySum / baseWeightSum, 0.0, 1.0);
++        }
++    }
++    return outVal;
++}
+diff --git a/RayTrophiStudio/source/shaders/material_preview_frag.frag b/RayTrophiStudio/source/shaders/material_preview_frag.frag
+--- a/RayTrophiStudio/source/shaders/material_preview_frag.frag
++++ b/RayTrophiStudio/source/shaders/material_preview_frag.frag
+@@ -2063,6 +2063,7 @@
+     mediump vec3 ambient = vec3(0.0);
+     mediump vec3 envSpecular = vec3(0.0);
+     mediump vec3 rfEnvSpecularWeight = vec3(0.0);
++    mediump float rfSpecSkyVis = 1.0;
+     if (lightingPreset == 3u && !mpProfileOff(MP_PROF_AMBIENT)) {
+         mediump vec3 R = reflect(-V, N);
+         if (!RT_SPEC_FALLBACK_SKY || (sceneFlags & 32u) != 0u) {
+@@ -2072,14 +2073,28 @@
+             bool screenGiValid = RT_SPEC_RAYFUSION_GI
+                 ? sampleScreenGi(N, irradiance, screenGiConfidence)
+                 : false;
+-            vec3 probeIrradiance;
+-            if (!screenGiValid || screenGiConfidence < 1.0) {
+-                mediump float skyVisibility = 1.0;
+-                if (RT_SPEC_RAYFUSION_GI && !sampleScreenGiSkyVisibility(N, skyVisibility))
+-                    skyVisibility = rfSpecularSkyVisibility(vWorldPos, N, N);
+-
++            bool needFallbackDiffuse = !screenGiValid || screenGiConfidence < 1.0;
++            mediump float skyVisibility = 1.0;
++            bool needDiffSkyVis = false;
++            if (needFallbackDiffuse && RT_SPEC_RAYFUSION_GI) {
++                needDiffSkyVis = !sampleScreenGiSkyVisibility(N, skyVisibility);
++            }
++            bool needSpecSkyVis = RT_SPEC_RAYFUSION_GI && !plantCard;
++            vec3 probeIrradiance = vec3(0.0);
++            bool probeLit = false;
++            if (RT_SPEC_RAYFUSION_GI && rfGridMinimum.w != 0 && rfGridCounts.w > 0 &&
++                (needFallbackDiffuse || needSpecSkyVis)) {
++                RfProbeCombined probeSample = rfSampleProbeCombined(
++                    vWorldPos, N, R,
++                    needFallbackDiffuse, needDiffSkyVis, needSpecSkyVis,
++                    reflectionRoughness);
++                probeIrradiance = probeSample.irradiance;
++                probeLit = probeSample.probeLit;
++                if (needDiffSkyVis) skyVisibility = probeSample.diffuseSkyVis;
++                if (needSpecSkyVis) rfSpecSkyVis = probeSample.specularSkyVis;
++            }
++            if (needFallbackDiffuse) {
+                 mediump vec3 fallbackIrradiance = texture(worldIrradiance, worldDirToUV(N)).rgb * intensity;
+-                bool probeLit = RT_SPEC_RAYFUSION_GI && rfSampleProbeField(vWorldPos, N, probeIrradiance);
+                 if (probeLit)
+                     fallbackIrradiance = probeIrradiance * intensity;
+                 // Ground and card bases share a low, sky-lit diffuse return.
+@@ -2136,6 +2151,10 @@
+                                matClearcoat * coatEnvTint;
+             }
+         } else {
++            if (RT_SPEC_RAYFUSION_GI && !plantCard && rfGridMinimum.w != 0 && rfGridCounts.w > 0) {
++                rfSpecSkyVis = rfSampleProbeCombined(
++                    vWorldPos, N, R, false, false, true, reflectionRoughness).specularSkyVis;
++            }
+             // Fully metallic/transmitting surfaces have no diffuse term. Avoid
+             // the 5/9-tap sky integral when its contribution is exactly zero;
+             // partial materials retain the complete existing filter.
+@@ -2462,7 +2481,7 @@
+     }
+ 
+     if (RT_SPEC_RAYFUSION_GI && !sceneReflectionValid && lightingPreset == 3u)
+-        envSpecular *= rfSpecularSkyVisibility(vWorldPos, N, reflect(-V, N));
++        envSpecular *= rfSpecSkyVis;
+ 
+     if (!RT_SPEC_OPT_TEX && !RT_SPEC_GRAPH) {
+         mediump float emStr = max(materials[materialIndex].emission_strength, 0.0);

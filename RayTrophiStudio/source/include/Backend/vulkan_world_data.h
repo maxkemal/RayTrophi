@@ -13,6 +13,7 @@
 
 #pragma once
 #include <cstdint>
+#include "Backend/NightSkyGPU.h"
 
 namespace VulkanRT {
 
@@ -73,7 +74,7 @@ struct VkWorldDataExtended {
     float fogDistance;      // Max fog distance (meters)
     float fogAnisotropy;    // Height fog Henyey-Greenstein g (NishitaSkyParams::fog_anisotropy)
     float fogAlbedo[3];     // Height fog single-scattering albedo (RGB)
-    float _pad4;            // Padding (fogAlbedo[3] + pad4 = 16 bytes)
+    float _pad4;            // 1 = night block below is valid (shaders of an older exe read 0)
     
     // ═══════════════════════════════════════════════════════════════════════════════
     // VOLUMETRIC GOD RAYS (16 bytes)
@@ -132,6 +133,10 @@ struct VkWorldDataExtended {
     uint64_t skyviewLUT;                // Sky view LUT handle/flag
     uint64_t multiScatterLUT;           // Multi-scatter LUT handle/flag
     uint64_t aerialPerspectiveLUT;     // Aerial perspective LUT handle/flag
+
+    // NIGHT (80 bytes). Read by rt_sky.glsl only; the shorter shader copies of
+    // this block end above.
+    Backend::NightSkyGPU night;
 };
 
 // Compile-time validation

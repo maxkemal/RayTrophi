@@ -1,0 +1,70 @@
+diff --git a/RayTrophiStudio/source/shaders/water/water_raster_slw.frag b/RayTrophiStudio/source/shaders/water/water_raster_slw.frag
+--- a/RayTrophiStudio/source/shaders/water/water_raster_slw.frag
++++ b/RayTrophiStudio/source/shaders/water/water_raster_slw.frag
+@@ -152,6 +152,11 @@
+ #endif
+ 
+ void main() {
++    // Take derivatives before any discard. At grazing angles the long axis
++    // of a pixel covers many metres even when the horizontal pitch is small.
++    vec2 seaDx = dFdx(inWorldPos.xz);
++    vec2 seaDy = dFdy(inWorldPos.xz);
++    float seaFootprint = sqrt(max(dot(seaDx, seaDx), dot(seaDy, seaDy)));
+     // Scene occlusion, tested HERE: the pass's depth attachment is the water's
+     // own (cleared each frame), so water occludes water. With only the scene
+     // depth (read-only, no writes) every wave behind a crest was drawn too and
+@@ -321,6 +326,12 @@
+     // with abs(y) to the brightest horizon: flat white facets. Let it see the
+     // water body instead (what the neighbouring wave mostly shows at that angle).
+     float downReflect = smoothstep(0.0, 0.12, -reflDir.y);
++    // Only attenuate unresolved sea facets. Preserve lake reflections,
++    // resolved swells, the near field and the independent specular lobe.
++    if (pc.clipMeta.y < 0.5 && viewDist > 200.0) {
++        downReflect *= 1.0 - smoothstep(200.0, 500.0, viewDist) *
++                             smoothstep(2.0, 20.0, seaFootprint);
++    }
+     envReflect = mix(envReflect, deepScatter * 0.8 + envReflect * 0.2, downReflect);
+ #ifndef WATER_MOBILE_TIER
+     vec3 ssrColor;
+diff --git a/scripts/test/test_sea_far_facets.py b/scripts/test/test_sea_far_facets.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/test/test_sea_far_facets.py
+@@ -0,0 +1,37 @@
++"""Analytical down-facing facet probe, no renderer required."""
++import math
++
++
++def smooth(a, b, x):
++    t = max(0., min(1., (x-a)/(b-a)))
++    return t*t*(3.-2.*t)
++
++
++def filtered(raw, distance, footprint):
++    return raw*(1-smooth(200, 500, distance)*smooth(2, 20, footprint))
++
++
++# The synthetic 22% slope is before longMask, aligned against the camera.
++# 60 degree vertical FOV assumption, centre pixel, 1080 lines.
++for x in (3000, 4500, 6000):
++    distance = math.hypot(x, 580)
++    elevation = math.atan2(580, x)
++    threshold = math.tan(elevation/2)
++    slope = .22*math.exp(-distance*.0002)
++    negative_y = math.sin(2*math.atan(slope)-elevation)
++    footprint = 2*math.tan(math.pi/6)*distance**2/(1080*580)
++    raw = smooth(0, .12, negative_y)
++    result = filtered(raw, distance, footprint)
++    print(x, "threshold, slope, m/px, dark mix before/after",
++          *(round(v, 5) for v in (threshold, slope, footprint, .8*raw, .8*result)))
++    assert 0 <= result < .1*raw
++    assert filtered(raw, distance, 1.) == raw
++
++checks = 0
++for distance in range(201):
++    for footprint in (0, 1, 5, 20, 100):
++        for value in range(101):
++            raw = value/100
++            assert filtered(raw, distance, footprint) == raw
++            checks += 1
++print("Unchanged within 200m", checks)

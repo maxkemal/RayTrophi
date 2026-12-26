@@ -1,4 +1,5 @@
 #include "UI/GrainGeneratorUI.h"
+#include "../Fauna/FaunaSceneFeed.h"
 #include "Core/RuntimeSimulationClock.h"
 #include "Game/GameRuntime.h"
 #include "PostProcess/PostService.h"
@@ -109,6 +110,7 @@
 #include "Api/RtUi.h"
 #include "Api/RtIpcPanel.h"
 #include "UI/VegetationUI.h"
+#include "LivingWorldPanel.h"
 #include "Api/RtApiViewport.h"
 #include "Api/RtApiRender.h"
 #include "Api/RtApiUpscale.h"
@@ -2417,6 +2419,10 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
         if (tab_to_focus == "Water")      { active_properties_tab = 3; tab_to_focus = ""; }
         if (tab_to_focus == "Volumetric" || tab_to_focus == "VDB" || tab_to_focus == "Gas") { active_properties_tab = 4; tab_to_focus = ""; }
         if (tab_to_focus == "Force Field" || tab_to_focus == "Simulation"){ active_properties_tab = 5; tab_to_focus = ""; }
+        if (tab_to_focus == "Living World") {
+            active_properties_tab = LivingWorldUI::tab;
+            tab_to_focus.clear();
+        }
         if (tab_to_focus == "World")      { active_properties_tab = 6; tab_to_focus = ""; }
         if (tab_to_focus == "Modifiers" || tab_to_focus == "Modeling")  { active_properties_tab = 7; tab_to_focus = ""; }
         if (tab_to_focus == "Paint")      { active_properties_tab = 10; tab_to_focus = ""; }
@@ -2451,7 +2457,7 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
 
         auto drawTabButton = [&](int index, UIWidgets::IconType icon, const char* tooltip) {
             bool is_active = (active_properties_tab == index);
-            constexpr int kPropertyTabCount = VegetationUI::tab + 1;
+            constexpr int kPropertyTabCount = LivingWorldUI::tab + 1;
             if (index < 0 || index >= kPropertyTabCount) {
                 return;
             }
@@ -2624,7 +2630,9 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
             const ImVec2 origin(pos.x + (size - iconSize) * 0.5f, pos.y + (size - iconSize) * 0.5f);
             const auto tint = ImGui::ColorConvertFloat4ToU32(iconTint);
             const float stroke = 1.35f + 0.15f * hover_anim[index];
-            if (index == VegetationUI::tab) {
+            if (index == LivingWorldUI::tab) {
+                LivingWorldUI::drawIcon(origin, iconSize, tint);
+            } else if (index == VegetationUI::tab) {
                 VegetationUI::drawIcon(origin, iconSize, tint, stroke);
             } else {
                 UIWidgets::DrawIcon(icon, origin, iconSize, tint, stroke);
@@ -2664,6 +2672,7 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
         // 1. Scene Setup & Config
         drawTabButton(0, UIWidgets::IconType::Scene,      "Scene / Hierarchy");
         if (show_world_tab)      drawTabButton(6, UIWidgets::IconType::World,      "World & Sky");
+        drawTabButton(LivingWorldUI::tab, UIWidgets::IconType::World, "Living World");
         drawTabButton(1, UIWidgets::IconType::Render,     "Render Settings");
         
         ImGui::Dummy(ImVec2(0.0f, 4.0f)); // Subtle grouping spacing
@@ -2782,6 +2791,10 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
             // design follows the plain selection. Not poppable (popped array is 16).
             case 16: GameDesignUI::drawSection(gameDesignSelectedObject(ctx)); break;
             case VegetationUI::tab: VegetationUI::drawRail(); break;
+            case LivingWorldUI::tab:
+                LivingWorldUI::draw(ctx.scene.camera.get(), scatter_brush.active_group_id >= 0
+                    ? scatter_brush.active_group_id : foliage_brush.active_group_id);
+                break;
             case 0: drawSceneHierarchy(ctx); break;
             case 1:
                 {
@@ -3876,6 +3889,8 @@ void SceneUI::draw(UIContext& ctx)
         clock_input.ui_editing = ImGui::IsAnyItemActive();
         clock_input.render_owns_sim = render_owns_sim;
         clock_input.render_backend = getSceneUiRenderBackend(ctx);
+        Fauna::setFaunaWorld(&ctx.renderer.world);
+        clock_input.world = &ctx.renderer.world;
         const AppRuntime::SimulationClockResult clock =
             AppRuntime::simulationClock().tick(ctx.scene, clock_input);
         if (clock.pause_requested) {

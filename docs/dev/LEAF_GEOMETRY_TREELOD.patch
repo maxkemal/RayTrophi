@@ -1,0 +1,18 @@
+diff --git a/RayTrophiStudio/source/src/Viewport/TreeLod.h b/RayTrophiStudio/source/src/Viewport/TreeLod.h
+index b65762ce..97619be9 100644
+--- a/RayTrophiStudio/source/src/Viewport/TreeLod.h
++++ b/RayTrophiStudio/source/src/Viewport/TreeLod.h
+@@ -84,8 +84,11 @@ inline bool generate(const Input& in, const std::vector<uint32_t>& p,
+         }
+         previousEnd = base;
+     }
+-    const size_t blades = (in.vertexCount - p[1]) / 6;
+-    if (!blades || p[1] + blades * 6 != in.vertexCount || blades > in.indexCount / 12) {
++    size_t blades = 0;
++    for (size_t c = cursor; c + 1 < p.size(); c += 2) {
++        blades += p[c + 1];
++    }
++    if (!blades || p[1] + blades * 6 > in.vertexCount || blades > in.indexCount / 12) {
+         return false;
+     }
+     std::vector<size_t> selected;

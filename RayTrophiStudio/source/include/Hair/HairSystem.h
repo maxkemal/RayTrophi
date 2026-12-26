@@ -415,6 +415,7 @@ public:
     void clearAll();
 
     void removeGroom(const std::string& name);
+    bool appendGroom(HairGroom&& groom);
     bool renameGroom(const std::string& oldName, const std::string& newName);
     
     // ========================================================================

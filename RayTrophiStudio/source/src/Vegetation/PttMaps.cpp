@@ -759,6 +759,14 @@ void paintLeaves(const Recipe& p, const NoiseSource& source, Canvas& canvas) {
             // Colour breaks unevenly between veins.
             const double age =
                 season != 0.0 ? smooth(0.61 + mottle * 9.0 + (f - 0.65) * 0.67 + 0.38 * x - 1.65 * vein) : 0.0;
+            // Subtle per-tile hue/value variation across the 4 atlas quadrants (zero mean drift).
+            constexpr double kTileTint[4][3] = {
+                { 1.055, 1.020, 0.935}, // warmer sunlit leaf
+                { 1.000, 1.000, 1.000}, // neutral
+                { 0.935, 0.975, 1.045}, // deeper cooler shade leaf
+                { 1.010, 1.005, 1.020}, // slightly paler mature leaf
+            };
+            const double tileScale = p.variation;
             uint8_t* albedo = canvas.albedo + i * 4u;
             for (int c = 0; c < 3; ++c) {
                 double colour = mix(tint[static_cast<size_t>(c)], tip[static_cast<size_t>(c)], t);
@@ -770,6 +778,7 @@ void paintLeaves(const Recipe& p, const NoiseSource& source, Canvas& canvas) {
                     colour = mix(colour, kParchment[c] * (0.93 + 0.17 * t + mottle) * fade, season);
                 }
                 colour = mix(colour, c == 0 ? 0.47 : c == 1 ? 0.25 : 0.106, rust);
+                colour *= mix(1.0, kTileTint[variant & 3][c], tileScale);
                 albedo[c] = toUint8Clamped(255.0 * value * colour);
             }
             albedo[3] = solid ? 255 : 0;

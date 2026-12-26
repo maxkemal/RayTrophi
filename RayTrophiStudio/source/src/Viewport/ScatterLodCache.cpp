@@ -89,6 +89,7 @@ std::uint64_t sourceKey(const ScatterLodBuilder::Input& in, std::uint32_t seed) 
     std::uint64_t h = 1469598103934665603ull;
     h = fnvMixPod(h, kCacheFormatVersion);
     h = fnvMixPod(h, static_cast<std::uint8_t>(in.foliage));
+    h = fnvMixPod(h, static_cast<std::uint8_t>(in.tree));
     h = fnvMixPod(h, seed);
     h = fnvMixPod(h, static_cast<std::uint64_t>(in.vertexCount));
     h = fnvMixPod(h, static_cast<std::uint64_t>(in.indexCount));

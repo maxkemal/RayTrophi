@@ -1,4 +1,5 @@
 #include "InstanceManager.h"
+#include "Vegetation/ScatterIdentityIO.h"
 #include "Triangle.h"
 #include "scene_data.h"
 #include "EmbreeBVH.h"
@@ -8,7 +9,6 @@
 #include "TerrainManager.h"
 #include "globals.h"
 #include <cstdint>
-#include <random>
 #include <cmath>
 #include <algorithm>
 #include <chrono>
@@ -32,7 +32,8 @@ int InstanceManager::createGroup(const std::string& name, const std::string& sou
     group.gpu_dirty = true;
     
     groups.push_back(std::move(group));
-    
+    visibility.invalidate();
+
     SCENE_LOG_INFO("[InstanceManager] Created group '" + name + "' (ID: " + 
                    std::to_string(group_id) + ") with " + 
                    std::to_string(source_triangles.size()) + " source triangles");
@@ -47,6 +48,7 @@ void InstanceManager::deleteGroup(int group_id) {
     if (it != groups.end()) {
         SCENE_LOG_INFO("[InstanceManager] Deleted group '" + it->name + "'");
         groups.erase(it);
+        visibility.invalidate();
     }
 }
 
@@ -109,7 +111,11 @@ int InstanceManager::paintInstances(int group_id, const Vec3& center, const Vec3
     float min_distance = 1.0f / sqrtf(density);
     
     // Generate poisson-distributed points
-    std::vector<Vec3> points = generatePoissonPoints(center, brush_radius, min_distance);
+    if (group->scatter.next_brush > UINT32_MAX) return 0;
+    const LiveWorld::EntityKey stroke{group->scatter.brush(), LiveWorld::cellAt(center.x, center.z),
+                                      static_cast<uint32_t>(group->scatter.next_brush)};
+    const auto points = generatePoissonPoints(center, brush_radius, min_distance,
+                                              group->brush_settings.seed, stroke);
     
     // Add instances at each point (check against existing instances)
     int added = 0;
@@ -259,6 +265,7 @@ int InstanceManager::paintInstances(int group_id, const Vec3& center, const Vec3
                 const float f = 1.0f - group->brush_settings.scale_mask_influence * (1.0f - scale_sample);
                 t.scale = t.scale * f;
             }
+            if (group->scatter.next_brush > UINT32_MAX) break;
             group->addInstance(t);
             added++;
         }
@@ -292,30 +299,28 @@ int InstanceManager::eraseAllGroupsInRadius(const Vec3& center, float brush_radi
 // POISSON DISK SAMPLING
 // ═══════════════════════════════════════════════════════════════════════════════
 
-std::vector<Vec3> InstanceManager::generatePoissonPoints(const Vec3& center, float radius,
-                                                          float min_distance, int max_attempts) {
+std::vector<Vec3> InstanceManager::generatePoissonPoints(
+    const Vec3& center, float radius, float min_distance, uint32_t seed,
+    LiveWorld::EntityKey stroke, int max_attempts) {
     std::vector<Vec3> points;
     std::vector<Vec3> active;
-    
-    thread_local std::mt19937 rng(std::random_device{}());
-    std::uniform_real_distribution<float> dist01(0.0f, 1.0f);
-    std::uniform_real_distribution<float> dist_angle(0.0f, 2.0f * 3.14159f);
-    
+    uint32_t stream = 0;
+    const auto draw = [&]() { return LiveWorld::random01(seed, stroke, stream++); };
+
     // Start with center point
     points.push_back(center);
     active.push_back(center);
     
     while (!active.empty()) {
         // Pick random active point
-        std::uniform_int_distribution<size_t> idx_dist(0, active.size() - 1);
-        size_t idx = idx_dist(rng);
+        const size_t idx = static_cast<size_t>(draw() * static_cast<double>(active.size()));
         Vec3 point = active[idx];
         
         bool found = false;
         for (int attempt = 0; attempt < max_attempts; attempt++) {
             // Generate random point at distance [min_distance, 2*min_distance]
-            float angle = dist_angle(rng);
-            float r = min_distance * (1.0f + dist01(rng));
+            float angle = 6.28318530718f * draw();
+            float r = min_distance * (1.0f + draw());
             
             Vec3 new_point = point + Vec3(cosf(angle) * r, 0, sinf(angle) * r);
             
@@ -410,6 +415,7 @@ size_t InstanceManager::getTotalTriangleCount() const {
 }
 
 void InstanceManager::clearAll() {
+    visibility = {};
     groups.clear();
     next_group_id = 1;
     SCENE_LOG_INFO("[InstanceManager] Cleared all instance groups");
@@ -439,7 +445,36 @@ namespace {
         Vec3 scale_max = Vec3(1.0f);
     };
 
+    // Both JSON readers validate the same two optional fields. Missing fields
+    // denote a legacy project. Report damaged data before repairing identities.
+    std::string_view scatterField(const json& object, const char* field) {
+        const auto it = object.find(field);
+        if (it == object.end()) return {};
+        if (it->is_string() && !it->get_ref<const std::string&>().empty()) {
+            return it->get_ref<const std::string&>();
+        }
+        SCENE_LOG_ERROR(std::string("[InstanceManager] ") + field + ": expected nonempty string");
+        return {};
+    }
+
+    std::string_view scatterField(simdjson::dom::element object, const char* field) {
+        simdjson::dom::element value;
+        if (object[field].get(value)) return {};
+        std::string_view text;
+        if (!value.get(text) && !text.empty()) return text;
+        SCENE_LOG_ERROR(std::string("[InstanceManager] ") + field + ": expected nonempty string");
+        return {};
+    }
+
+    void restoreKeys(InstanceGroup& group, std::string_view text) {
+        if (!Vegetation::ScatterIO::decode(group, text)) {
+            SCENE_LOG_ERROR("[InstanceManager] scatter_keys_v1: invalid keys for " + group.name);
+            Vegetation::ScatterIO::decode(group, {});
+        }
+    }
+
     struct PendingInstanceBlobRead {
+        std::string_view keys; // DOM remains alive until the decode jobs join
         size_t group_index = 0;
         std::string codec = kInstanceBinaryCodecPacked16;
         std::vector<char> bytes;
@@ -712,6 +747,8 @@ json InstanceManager::serialize(std::ostream* binaryOut) {
         if (group.transient) continue;
         json j_group;
         j_group["id"] = group.id;
+        j_group["scatter_source"] = group.scatter.id;
+        j_group["scatter_keys_v1"] = Vegetation::ScatterIO::encode(group.scatter);
         j_group["name"] = group.name;
         j_group["target_type"] = group.target_type == InstanceGroup::TargetType::MESH
             ? "mesh" : "terrain";
@@ -826,8 +863,14 @@ json InstanceManager::serialize(std::ostream* binaryOut) {
         }
         j_group["sources"] = j_sources;
         
-        // Instances
-        if (binaryOut) {
+        // The fixed binary records encode TRS only. Use extended inline records
+        // for affine groups while preserving the binary codec for ordinary scatter.
+        const bool affine = std::any_of(group.instances.begin(), group.instances.end(),
+            [](const auto& t) { return bool(t.local_correction); });
+        if (binaryOut && affine) {
+            ++blob_idx;
+        }
+        if (binaryOut && !affine) {
             j_group["instances_storage"] = "binary";
             const std::streampos startPos = binaryOut->tellp();
             j_group["instances_binary_offset"] = static_cast<long long>(startPos);
@@ -860,6 +903,11 @@ json InstanceManager::serialize(std::ostream* binaryOut) {
                     inst.scale.x, inst.scale.y, inst.scale.z,
                     inst.source_index
                 });
+                if (inst.local_correction) {
+                    for (int k = 0; k < 9; ++k) {
+                        j_insts.back().push_back(inst.local_correction->m[k/3][k%3]);
+                    }
+                }
             }
             j_group["instances"] = j_insts;
         }
@@ -918,6 +966,7 @@ void InstanceManager::deserializeBinaryInstances(simdjson::dom::element el, std:
         }
 
         PendingInstanceBlobRead pending;
+        pending.keys = scatterField(j_group, "scatter_keys_v1");
         pending.group_index = group_index;
         pending.codec = codec;
         if (codec == kInstanceBinaryCodecPacked16) {
@@ -955,6 +1004,9 @@ void InstanceManager::deserializeBinaryInstances(simdjson::dom::element el, std:
 
     for (auto& future : futures) {
         future.get();
+    }
+    for (const auto& pending : pending_reads) {
+        restoreKeys(groups[pending.group_index], pending.keys);
     }
 }
 
@@ -1142,13 +1194,22 @@ void InstanceManager::deserialize(const json& j, SceneData& scene) {
                     inst.rotation = Vec3(j_i[3], j_i[4], j_i[5]); // Euler
                     inst.scale = Vec3(j_i[6], j_i[7], j_i[8]);
                     inst.source_index = j_i[9];
+                    if (j_i.size() == 19) {
+                        auto m = std::make_shared<Matrix4x4>(Matrix4x4::identity());
+                        for (int k = 0; k < 9; ++k) {
+                            m->m[k/3][k%3] = j_i[10+k].get<float>();
+                        }
+                        inst.local_correction = m;
+                    }
                     group.instances.push_back(inst);
                 }
             }
             // Populate backup for wind/reset
             group.initial_instances = group.instances;
         }
-        groups.push_back(group);
+        Vegetation::ScatterIO::assignSource(group, scatterField(j_group, "scatter_source"), groups);
+        restoreKeys(group, scatterField(j_group, "scatter_keys_v1"));
+        groups.push_back(std::move(group));
     }
 }
 
@@ -1409,9 +1470,22 @@ void InstanceManager::deserializeFast(simdjson::dom::element el, SceneData& scen
                 inst.scale.y    = (float)sj_double(*it); ++it;
                 inst.scale.z    = (float)sj_double(*it); ++it;
                 inst.source_index = (int)sj_int(*it);
+                if (vals.size() == 19) {
+                    auto m = std::make_shared<Matrix4x4>(Matrix4x4::identity());
+                    for (int k = 0; k < 9; ++k) {
+                        ++it;
+                        m->m[k/3][k%3] = static_cast<float>(sj_double(*it));
+                    }
+                    inst.local_correction = m;
+                }
                 group.instances.push_back(inst);
             }
             group.initial_instances = group.instances;
+        }
+        Vegetation::ScatterIO::assignSource(group, scatterField(j_group, "scatter_source"), groups);
+        std::string_view storage;
+        if (j_group["instances_storage"].get(storage) || storage != "binary") {
+            restoreKeys(group, scatterField(j_group, "scatter_keys_v1"));
         }
         groups.push_back(std::move(group));
     }
@@ -1594,6 +1668,8 @@ void InstanceManager::rebuildSceneObjects(SceneData& scene) {
             futures.push_back(std::async(std::launch::async, 
                 [&, start, end, start_offset, instance_prefix]() {
                     for (size_t i = start; i < end; ++i) {
+                        // Leave the weak link empty at this exact slot for wind and picking.
+                        if (!isScatterVisible(group, i)) continue;
                         const auto& inst = group.instances[i];
                         
                         int src_idx = inst.source_index;

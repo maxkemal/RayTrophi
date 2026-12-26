@@ -225,6 +225,32 @@ int main(int argc, char** argv) {
         }
     }
 
+    if (only.empty() || only == "box") { // Boards with 14 mm grooves wear along the grooves, not all over; the end of the wall as before.
+        const auto wall = [](const std::string& grooves) {
+            Mesh m;
+            ModelGen::Output o;
+            ModelGen::Error e;
+            check(ModelGen::build("model w m\nwall = box 7.5,2.6,0.15\n" + grooves, ModelGen::Quality::Game, o, e), "wall builds: " + e.message + " | " + e.hint);
+            m = {o.mesh.positions, o.mesh.normals, o.mesh.uvs, std::vector<uint16_t>(o.mesh.parts.size(), 0), o.mesh.indices};
+            return m;
+        };
+        const Mesh flat = wall(""), grooved = wall("- box 0.014,5.2,0.03 at=-3.6,0,0.075 line=49,0.15,0,0\n");
+        const Painter p(flat, {}, {}), q(grooved, {}, {});
+        const Bounds b = bounds(grooved);
+        const float mid = 0.5f * (b.lo.y + b.hi.y);
+        float worn = 0;
+        const int n = 300;
+        for (int i = 0; i < n; ++i) worn += q.probe({-0.36f + 0.15f * i / n, mid, b.hi.z}, {0, 0, 1}).edge > 0.25f;
+        const float lip = q.probe({-0.0071f, mid, b.hi.z}, {0, 0, 1}).edge, board = q.probe({0.075f, mid, b.hi.z}, {0, 0, 1}).edge;
+        std::printf("grooved wall: border %.3f m, worn share %.2f, lip %.2f, middle of a board %.2f\n", q.detail(), worn / n, lip, board);
+        check(worn / n < 0.4f && lip > 0.5f && board == 0, "grooves do not wear the whole board");
+        for (float d : {0.0f, 0.01f, 0.03f, 0.05f}) {
+            const float x = b.hi.x - d - 1e-5f;
+            const float a = p.probe({x, mid, b.lo.z}, {0, 0, -1}).edge, c = q.probe({x, mid, b.lo.z}, {0, 0, -1}).edge;
+            check(std::fabs(a - c) < 1e-3f, "a plain corner keeps its border: " + std::to_string(a) + " and " + std::to_string(c));
+        }
+    }
+
     // Any other library model can be named on the command line.
     std::vector<std::string> ids = {"crate", "barrel", "sword", "bucket", "vase", "chair", "table", "brick_wall", "column", "sofa", "gear", "rock", "street_lamp", "bookshelf", "round_shield", "ladder"};
     if (!only.empty() && only != "box" && only != "seed") ids = {only};

@@ -1,0 +1,1152 @@
+diff --git a/RayTrophiStudio/source/include/Fauna/AnimalWorld.h b/RayTrophiStudio/source/include/Fauna/AnimalWorld.h
+--- a/RayTrophiStudio/source/include/Fauna/AnimalWorld.h
++++ b/RayTrophiStudio/source/include/Fauna/AnimalWorld.h
+@@ -97,6 +97,7 @@
+     bool bounds = false;    // hind legs together (hare), else walk, trot and gallop
+ };
+ 
++struct ModelSpec;
+ struct AnimalSpeciesInfo {
+     std::string id, name;
+     bool enabled = true;
+@@ -104,6 +105,7 @@
+     float shoulder_m = 0.8f, length_m = 1.2f, mass_kg = 40.0f;
+     AnimalLook look;
+     bool predator = false;
++    std::shared_ptr<const ModelSpec> modelSpec;
+ };
+ 
+ struct AnimalStats {
+diff --git a/RayTrophiStudio/source/include/Fauna/BirdWorld.h b/RayTrophiStudio/source/include/Fauna/BirdWorld.h
+--- a/RayTrophiStudio/source/include/Fauna/BirdWorld.h
++++ b/RayTrophiStudio/source/include/Fauna/BirdWorld.h
+@@ -35,6 +35,7 @@
+     float beak_length_m = 0.02f;
+ };
+ 
++struct ModelSpec;
+ struct BirdSpeciesInfo {
+     std::string id;
+     std::string name;
+@@ -42,6 +43,7 @@
+     bool solitary = false;
+     bool gliders = false;
+     BirdLook look;
++    std::shared_ptr<const ModelSpec> modelSpec;
+ };
+ 
+ struct BirdSettings {
+diff --git a/RayTrophiStudio/source/include/Fauna/FishWorld.h b/RayTrophiStudio/source/include/Fauna/FishWorld.h
+--- a/RayTrophiStudio/source/include/Fauna/FishWorld.h
++++ b/RayTrophiStudio/source/include/Fauna/FishWorld.h
+@@ -24,11 +24,13 @@
+     float width_m = 0.04f;
+ };
+ 
++struct ModelSpec;
+ struct FishSpeciesInfo {
+     std::string id;
+     std::string name;
+     bool enabled = true;
+     FishLook look;
++    std::shared_ptr<const ModelSpec> modelSpec;
+ };
+ 
+ struct FishSettings {
+diff --git a/RayTrophiStudio/source/src/Fauna/Animals/AnimalSpecies.cpp b/RayTrophiStudio/source/src/Fauna/Animals/AnimalSpecies.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Animals/AnimalSpecies.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Animals/AnimalSpecies.cpp
+@@ -143,6 +143,7 @@
+     info.name = name;
+     info.enabled = enabled;
+     info.model = model;
++    if (model_spec.present) info.modelSpec = std::make_shared<ModelSpec>(model_spec);
+     info.shoulder_m = shoulder_m;
+     info.length_m = length_m;
+     info.mass_kg = mass_kg;
+diff --git a/RayTrophiStudio/source/src/Fauna/Birds/BirdWorldImpl.cpp b/RayTrophiStudio/source/src/Fauna/Birds/BirdWorldImpl.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Birds/BirdWorldImpl.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Birds/BirdWorldImpl.cpp
+@@ -93,7 +93,9 @@
+     ModelSpec model_spec;
+ 
+     BirdSpeciesInfo toInfo() const {
+-        return {id, name, enabled, solitary, gliders, look};
++        BirdSpeciesInfo info{id, name, enabled, solitary, gliders, look};
++        if (model_spec.present) info.modelSpec = std::make_shared<ModelSpec>(model_spec);
++        return info;
+     }
+ };
+ 
+diff --git a/RayTrophiStudio/source/src/Fauna/Fish/FishWorldImpl.cpp b/RayTrophiStudio/source/src/Fauna/Fish/FishWorldImpl.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Fish/FishWorldImpl.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Fish/FishWorldImpl.cpp
+@@ -91,7 +91,9 @@
+     ModelSpec model_spec;
+ 
+     FishSpeciesInfo toInfo() const {
+-        return {id, name, enabled, look};
++        FishSpeciesInfo info{id, name, enabled, look};
++        if (model_spec.present) info.modelSpec = std::make_shared<ModelSpec>(model_spec);
++        return info;
+     }
+ };
+ 
+diff --git a/RayTrophiStudio/source/src/Fauna/Models/CreatureModel.cpp b/RayTrophiStudio/source/src/Fauna/Models/CreatureModel.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Models/CreatureModel.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Models/CreatureModel.cpp
+@@ -1,4 +1,5 @@
+ #include "Fauna/CreatureModel.h"
++#include "CreatureTexture.h"
+ 
+ #include "Animation/CharacterSkinPalette.h"
+ #include "Animation/SkinWeightContract.h"
+@@ -31,8 +32,69 @@
+     }
+ }
+ 
++// Perturb bind normals once, before the skin palette is sampled. Prefer the
++// authored tangent and handedness. Derive a basis from UVs for tangentless rigs.
++void applyCreatureNormals(const cgltf_primitive& p, const CreatureTexture& map,
++                          std::vector<Vertex>& vertices, const CreatureModel& model,
++                          uint32_t base) {
++    const auto* tangent = cgltf_find_accessor(&p, cgltf_attribute_type_tangent, 0);
++    const auto& full = model.detail[0];
++    std::vector<Vec3> ts, bs;
++    if (!tangent) {
++        ts.resize(vertices.size() - base, Vec3(0, 0, 0));
++        bs = ts;
++        for (size_t i = full.slices.back().first; i < full.indices.size(); i += 3) {
++            const auto* tri = &full.indices[i];
++            const auto* a = model.surface[tri[0]].uv;
++            const auto* b = model.surface[tri[1]].uv;
++            const auto* c = model.surface[tri[2]].uv;
++            const Vec3 u = vertices[tri[1]].point - vertices[tri[0]].point;
++            const Vec3 v = vertices[tri[2]].point - vertices[tri[0]].point;
++            const float du = b[0] - a[0], dv = b[1] - a[1];
++            const float eu = c[0] - a[0], ev = c[1] - a[1];
++            const float det = du * ev - dv * eu;
++            if (std::abs(det) < 1e-10f) {
++                continue;
++            }
++            for (unsigned k = 0; k < 3; ++k) {
++                ts[tri[k] - base] += (u * ev - v * dv) / det;
++                bs[tri[k] - base] += (v * du - u * eu) / det;
++            }
++        }
++    }
++    for (size_t i = base; i < vertices.size(); ++i) {
++        const Vec3 n = vertices[i].normal.normalize();
++        Vec3 t;
++        float sign;
++        if (tangent) {
++            float data[4];
++            require(tangent->type == cgltf_type_vec4, "TANGENT");
++            readValues(tangent, i - base, data, 4);
++            t = Vec3(data[0], data[1], data[2]);
++            sign = data[3];
++        } else {
++            t = ts[i - base];
++            sign = n.cross(t).dot(bs[i - base]) < 0 ? -1.f : 1.f;
++        }
++        t = t - n * n.dot(t);
++        if (t.length_squared() < 1e-12f) {
++            continue;
++        }
++        t = t.normalize();
++        float rgb[] = {1, 1, 1, 1};
++        map.tint(rgb, model.surface[i].uv);
++        const float scale = p.material->normal_texture.scale;
++        const Vec3 perturbed = t * ((2 * rgb[0] - 1) * scale) +
++            n.cross(t) * ((2 * rgb[1] - 1) * scale * sign) + n * (2 * rgb[2] - 1);
++        if (perturbed.length_squared() > 1e-12f) {
++            vertices[i].normal = perturbed.normalize();
++        }
++    }
++}
++
+ void appendPrimitive(const GltfRigSource& src, const cgltf_skin& skin,
+-                     const cgltf_primitive& p, std::vector<Vertex>& vertices,
++                     const cgltf_primitive& p, const std::string& path,
++                     std::vector<Vertex>& vertices,
+                      CreatureModel& model) {
+     require(p.type == cgltf_primitive_type_triangles && !p.targets_count,
+             "expected triangle skin without morph targets");
+@@ -51,6 +113,17 @@
+     require(!uv || uv->type == cgltf_type_vec2, "TEXCOORD_0");
+     require(!color || color->type == cgltf_type_vec3 || color->type == cgltf_type_vec4,
+             "COLOR_0");
++    CreatureTexture texture;
++    texture.load(p, path);
++    CreatureTexture normals, rough;
++    const bool mapped = p.material && p.material->normal_texture.texture;
++    const bool pbr = p.material && p.material->has_pbr_metallic_roughness;
++    if (mapped) {
++        normals.load(p, path, &p.material->normal_texture);
++    }
++    if (pbr) {
++        rough.load(p, path, &p.material->pbr_metallic_roughness.metallic_roughness_texture);
++    }
+     const auto base = static_cast<uint32_t>(vertices.size());
+     require(pos->count <= 1000000u - base, "vertex budget");
+     for (size_t i = 0; i < pos->count; ++i) {
+@@ -78,6 +151,11 @@
+                 surface.color[k] *= p.material->pbr_metallic_roughness.base_color_factor[k];
+             }
+         }
++        texture.tint(surface.color, surface.uv);
++        float channels[] = {1, 1, 1, 1};
++        rough.tint(channels, surface.uv);
++        const float factor = pbr ? p.material->pbr_metallic_roughness.roughness_factor : 0.8f;
++        model.roughness.push_back(std::clamp(channels[1] * factor, 0.0f, 1.0f));
+         model.surface.push_back(surface);
+     }
+     auto& full = model.detail[0];
+@@ -91,6 +169,9 @@
+         const auto index = p.indices ? cgltf_accessor_read_index(p.indices, i) : i;
+         require(index < pos->count, "index outside POSITION");
+         full.indices.push_back(base + static_cast<uint32_t>(index));
++    }
++    if (mapped) {
++        applyCreatureNormals(p, normals, vertices, model, base);
+     }
+ }
+ 
+@@ -165,7 +246,7 @@
+             const auto& node = doc.nodes[i];
+             if (!node.mesh || !node.skin) continue;
+             for (size_t j = 0; j < node.mesh->primitives_count; ++j) {
+-                appendPrimitive(src, *node.skin, node.mesh->primitives[j], vertices, model);
++                appendPrimitive(src, *node.skin, node.mesh->primitives[j], path, vertices, model);
+             }
+         }
+         require(!vertices.empty(), "no skinned geometry");
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureInstances.h b/RayTrophiStudio/source/src/Fauna/Render/CreatureInstances.h
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureInstances.h
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureInstances.h
+@@ -31,6 +31,7 @@
+     float size_m = 0.0f;  // what its detail level is chosen by
+     float reach_m = 0.0f; // nothing of it is farther from `at`
+     CreatureKind kind = CreatureKind::Animal;
++    uint32_t modelPose = UINT32_MAX; // index into the current pose span, only for authored assets
+ };
+ 
+ // Detail levels: rings and sides of each tube.
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureInstances.cpp b/RayTrophiStudio/source/src/Fauna/Render/CreatureInstances.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureInstances.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureInstances.cpp
+@@ -13,6 +13,7 @@
+ #include <vector>
+ 
+ namespace Fauna::Render {
++uint64_t modelMark();
+ namespace {
+ 
+ // Postures follow the act with a delay: an animal lowers its head, it does not snap down.
+@@ -79,6 +80,9 @@
+         const AnimalSpeciesInfo& info = species[p.species];
+         CreatureInstance c;
+         c.kind = CreatureKind::Animal;
++        if (species[p.species].modelSpec) {
++            c.modelPose = static_cast<uint32_t>(&p - poses.data());
++        }
+         c.id = idOf(p.key, c.kind);
+         c.at = p.at;
+         c.size_m = info.shoulder_m * p.scale;
+@@ -102,6 +106,9 @@
+         const auto& look = species[p.species].look;
+         CreatureInstance c;
+         c.kind = CreatureKind::Bird;
++        if (species[p.species].modelSpec) {
++            c.modelPose = static_cast<uint32_t>(&p - birdPoses().data());
++        }
+         c.id = idOf(p.key, c.kind);
+         c.at = p.at;
+         c.size_m = c.reach_m = look.wingspan_m;
+@@ -120,6 +127,9 @@
+         const auto& look = species[p.species].look;
+         CreatureInstance c;
+         c.kind = CreatureKind::Fish;
++        if (species[p.species].modelSpec) {
++            c.modelPose = static_cast<uint32_t>(&p - fishPoses().data());
++        }
+         c.id = idOf(p.key, c.kind);
+         c.at = p.at;
+         c.size_m = c.reach_m = look.length_m;
+@@ -176,21 +186,28 @@
+     const auto animals = animalPoses();
+     const auto birds = birdPoses();
+     const auto fish = fishPoses();
+-    const size_t kinds = animalSpecies().size();
++    const auto land = animalSpecies();
++    const auto air = birdSpecies();
++    const auto water = fishSpecies();
++    const size_t kinds = land.size();
++    bool authored = false;
+     uint64_t mark = (uint64_t(birds.size()) << 48) ^ (uint64_t(fish.size()) << 16);
+     for (const auto& p : animals) {
+         if (!drawable(p, kinds)) continue; // what is never drawn never moves the picture
++        authored |= bool(land[p.species].modelSpec);
+         mixInto(mark, {p.at.x, p.at.y, p.at.z, p.yaw, p.stride + p.act_seconds});
+     }
+     for (const auto& p : birds) {
++        authored |= p.species < air.size() && bool(air[p.species].modelSpec);
+         mixInto(mark, {p.at.x, p.at.y, p.at.z, p.wing_phase, p.yaw + p.wing_spread});
+     }
+     // One fish speaks for the school: they are stepped together.
+     if (!fish.empty()) {
++        for (const auto& info : water) authored |= bool(info.modelSpec);
+         const auto& p = fish.front();
+         mixInto(mark, {p.at.x, p.at.y, p.at.z, p.tail_phase, p.yaw});
+     }
+-    return mark;
++    return authored ? mark ^ modelMark() : mark;
+ }
+ 
+ bool creaturesEasing() { return g_easing && !animalPoses().empty(); }
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/InsectRender.cpp b/RayTrophiStudio/source/src/Fauna/Render/InsectRender.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Render/InsectRender.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Render/InsectRender.cpp
+@@ -1,5 +1,6 @@
+ #include "InsectRender.h"
+ #include "CreatureInstances.h"
++#include "CreatureModelPass.h"
+ 
+ #include "../AnimalSceneFeed.h"
+ #include "../AnimalHost.h"
+@@ -85,7 +86,8 @@
+     uint32_t next = 0;
+     VkPipelineLayout layout{};
+     VkRenderPass pass{};
+-    VkPipeline body{}, halo{}, beast{}, shadow{};
++    VkPipeline body{}, halo{}, beast{}, shadow{}, model{};
++    bool triedModel = false;
+     Buffer frame, insects, beasts;
+     // Stands in for a sky map or a shadow atlas this frame does not have.
+     VkImage blank{};
+@@ -103,7 +105,7 @@
+     void clear() {
+         if (!device) return;
+         dropTarget();
+-        for (VkPipeline p : {body, halo, beast, shadow}) vkDestroyPipeline(device, p, nullptr);
++        for (VkPipeline p : {body, halo, beast, shadow, model}) vkDestroyPipeline(device, p, nullptr);
+         vkDestroyRenderPass(device, pass, nullptr);
+         vkDestroyPipelineLayout(device, layout, nullptr);
+         vkDestroyDescriptorPool(device, pool, nullptr);
+@@ -130,6 +132,7 @@
+ std::vector<GpuBeast> g_herd[kLevels];
+ std::vector<GpuBeast> g_flock[kLevels];
+ std::vector<GpuBeast> g_beastUpload;
++std::vector<ModelBatch> g_models;
+ 
+ // 0 for no insects. Poses change only with the world clock, so equal means nothing moved.
+ uint64_t poseMark(std::span<const Pose> poses) {
+@@ -303,11 +306,12 @@
+     return module;
+ }
+ 
+-bool createPipelines(Resources& r, const std::string& dir) {
++bool createPipelines(Resources& r, const std::string& dir, bool modelOnly = false) {
+     const VkShaderModule vert = loadShader(r.device, dir + "/fauna_insect.spv");
+     const VkShaderModule frag = loadShader(r.device, dir + "/fauna_insect_frag.spv");
+-    const VkShaderModule beastVert = loadShader(r.device, dir + "/fauna_animal.spv");
+-    const VkShaderModule beastFrag = loadShader(r.device, dir + "/fauna_animal_frag.spv");
++    const VkShaderModule beastVert = loadShader(r.device, dir + (modelOnly ? "/fauna_model.spv" : "/fauna_animal.spv"));
++    const VkShaderModule beastFrag = loadShader(r.device, dir +
++        (modelOnly ? "/fauna_model_frag.spv" : "/fauna_animal_frag.spv"));
+     bool made = false;
+     if (vert && frag && beastVert && beastFrag) {
+         VkPipelineShaderStageCreateInfo stages[2]{};
+@@ -374,18 +378,18 @@
+         info.pDynamicState = &dynamic;
+         info.layout = r.layout;
+         info.renderPass = r.pass;
+-        made = vkCreateGraphicsPipelines(r.device, VK_NULL_HANDLE, 1, &info, nullptr, &r.body) ==
++        made = modelOnly || vkCreateGraphicsPipelines(r.device, VK_NULL_HANDLE, 1, &info, nullptr, &r.body) ==
+                VK_SUCCESS;
+         depth.depthWriteEnable = VK_FALSE;
+         blend.blendEnable = VK_TRUE;
+-        made = made && vkCreateGraphicsPipelines(r.device, VK_NULL_HANDLE, 1, &info, nullptr,
+-                                                 &r.halo) == VK_SUCCESS;
++        made = modelOnly || (made && vkCreateGraphicsPipelines(
++            r.device, VK_NULL_HANDLE, 1, &info, nullptr, &r.halo) == VK_SUCCESS);
+         const VkVertexInputBindingDescription beasts{0, sizeof(GpuBeast),
+                                                      VK_VERTEX_INPUT_RATE_INSTANCE};
+         const VkVertexInputAttributeDescription beastAttributes[] = {
+             {0, 0, VK_FORMAT_R32G32B32A32_SFLOAT, 0},
+             {1, 0, VK_FORMAT_R32G32B32A32_SFLOAT, 16},
+-            {2, 0, VK_FORMAT_R32G32B32A32_SFLOAT, 32},
++            {2, 0, modelOnly ? VK_FORMAT_R32G32B32A32_UINT : VK_FORMAT_R32G32B32A32_SFLOAT, 32},
+             {3, 0, VK_FORMAT_R32G32B32A32_SFLOAT, 48},
+         };
+         input.pVertexBindingDescriptions = &beasts;
+@@ -396,13 +400,13 @@
+         blend.srcColorBlendFactor = blend.srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+         blend.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+         blend.colorWriteMask = 0x7; // the shadow leaves alpha alone
+-        made = made && vkCreateGraphicsPipelines(r.device, VK_NULL_HANDLE, 1, &info, nullptr,
+-                                                 &r.shadow) == VK_SUCCESS;
++        made = modelOnly || (made && vkCreateGraphicsPipelines(
++            r.device, VK_NULL_HANDLE, 1, &info, nullptr, &r.shadow) == VK_SUCCESS);
+         depth.depthWriteEnable = VK_TRUE;
+         blend.blendEnable = VK_FALSE;
+         blend.colorWriteMask = 0xF;
+         made = made && vkCreateGraphicsPipelines(r.device, VK_NULL_HANDLE, 1, &info, nullptr,
+-                                                 &r.beast) == VK_SUCCESS;
++                                                 modelOnly ? &r.model : &r.beast) == VK_SUCCESS;
+     }
+     for (VkShaderModule m : {vert, frag, beastVert, beastFrag}) {
+         if (m) vkDestroyShaderModule(r.device, m, nullptr);
+@@ -502,13 +506,27 @@
+     uint32_t animals = 0, birds = 0, fish = 0;
+ };
+ 
+-CreatureCount gatherCreatures(const Matrix4x4& vp, const Vec3& eye, float pixels) {
++CreatureCount gatherCreatures(Resources& r, VkPhysicalDevice physical,
++                              const std::string& dir, const Matrix4x4& vp,
++                              const Vec3& eye, float pixels) {
++    bool prepared = false;
++    g_models.clear();
+     for (auto& level : g_herd) level.clear();
+     for (auto& level : g_flock) level.clear();
+     lastFrame().animals_alive = static_cast<uint32_t>(animalPoses().size());
+     CreatureCount count;
+     for (const CreatureInstance& c : creatureInstances()) {
+-        if (!inView(vp, c.at, c.reach_m)) continue;
++        if (!prepared && c.modelPose != UINT32_MAX) {
++            prepareModels(r.device, physical);
++            prepared = true;
++        }
++        ModelDraw model;
++        const bool ready = c.modelPose != UINT32_MAX && instanceModel(r.device, c, model);
++        if (ready && !r.triedModel) {
++            r.triedModel = true;
++            createPipelines(r, dir, true);
++        }
++        if (!inView(vp, c.at, ready && r.model ? model.radius : c.reach_m)) continue;
+         const float px = pixels * c.size_m / (std::max)((c.at - eye).length(), 0.1f);
+         const bool animal = c.kind == CreatureKind::Animal, bird = c.kind == CreatureKind::Bird;
+         if (c.kind == CreatureKind::Fish && px < 1.0f) continue;
+@@ -517,7 +535,12 @@
+             ++lastFrame().dropped;
+             continue;
+         }
+-        (animal ? g_herd : g_flock)[creatureLevel(c.kind, px)].push_back(c.body);
++        const uint32_t level = creatureLevel(c.kind, px);
++        if (ready && r.model) {
++            appendModelBatch(g_models, model, model.level((c.at - eye).length(), level));
++        } else {
++            (animal ? g_herd : g_flock)[level].push_back(c.body);
++        }
+         ++n;
+     }
+     return count;
+@@ -621,7 +644,14 @@
+     const float pixels = 0.5f * static_cast<float>(target.scene.height) *
+                          std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
+     const uint32_t count = gather(frame, view_projection, eye, pixels);
+-    const auto [animals, birds, fish] = gatherCreatures(view_projection, eye, pixels);
++    Resources& r = g_resources[owner][target.encoded ? 1 : 0];
++    if (!ensure(r, device, physical, shader_dir, target)) {
++        lastFrame().reason = "drawing unavailable, see the log";
++        return 0;
++    }
++
++    const auto [animals, birds, fish] =
++        gatherCreatures(r, physical, shader_dir, view_projection, eye, pixels);
+     std::vector<GpuBeast> tracks;
+     for (const auto& p : animalTracks()) {
+         if (p.opacity <= 0 || !inView(view_projection, p.at, 0.15f)) continue;
+@@ -636,12 +666,6 @@
+         lastFrame().reason = "none in view";
+         return 0;
+     }
+-    Resources& r = g_resources[owner][target.encoded ? 1 : 0];
+-    if (!ensure(r, device, physical, shader_dir, target)) {
+-        lastFrame().reason = "drawing unavailable, see the log";
+-        return 0;
+-    }
+-
+     static GpuFrame gpu; // 5.6 KB, main thread only
+     gpu = {};
+     const bool env = sky.envView && sky.envSampler;
+@@ -677,6 +701,9 @@
+     for (const auto& level : g_flock)
+         g_beastUpload.insert(g_beastUpload.end(), level.begin(), level.end());
+ 
++    for (const auto& batch : g_models) {
++        g_beastUpload.insert(g_beastUpload.end(), batch.rows.begin(), batch.rows.end());
++    }
+     g_beastUpload.insert(g_beastUpload.end(), tracks.begin(), tracks.end());
+     // The buffers are written inside the command stream, so frames in flight need no copies.
+     VkMemoryBarrier barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+@@ -727,7 +754,9 @@
+     if (animals || birds || fish || !tracks.empty()) {
+         vkCmdBindVertexBuffers(cmd, 0, 1, &r.beasts.handle, &zero);
+         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r.shadow);
+-        draw(kBeastShadow, 6, animals);
++        size_t plainAnimals = 0;
++        for (const auto& level : g_herd) plainAnimals += level.size();
++        draw(kBeastShadow, 6, plainAnimals);
+         first = 0;
+         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r.beast);
+         const auto bodies = [&](CreatureKind kind, const std::vector<GpuBeast> (&levels)[kLevels]) {
+@@ -738,6 +767,10 @@
+         };
+         bodies(CreatureKind::Animal, g_herd);
+         bodies(CreatureKind::Bird, g_flock); // fish have as many parts as birds
++        if (!g_models.empty()) {
++            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r.model);
++            for (const auto& batch : g_models) draw({}, batch.corners, batch.rows.size());
++        }
+         if (!tracks.empty()) {
+             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r.shadow);
+             draw(kBeastShadow, 6, tracks.size());
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/FaunaShadow.h b/RayTrophiStudio/source/src/Fauna/Render/FaunaShadow.h
+--- a/RayTrophiStudio/source/src/Fauna/Render/FaunaShadow.h
++++ b/RayTrophiStudio/source/src/Fauna/Render/FaunaShadow.h
+@@ -15,10 +15,13 @@
+     };
+     static_assert(sizeof(Pose) == 64);
+     std::array<Pose, 24> rows{};
++    std::array<uint32_t, 24> modelCorners{};
++    VkPipeline modelPipeline = VK_NULL_HANDLE;
++    bool triedModel = false;
+     unsigned count = 0;
+     VkPipeline pipeline = VK_NULL_HANDLE;
+     bool failed = false;
+-    bool create(VkDevice, VkRenderPass, VkPipelineLayout, const std::string&);
++    bool create(VkDevice, VkRenderPass, VkPipelineLayout, const std::string&, bool model = false);
+ public:
+     uint64_t prepare(const Vec3&, VkDevice, VkRenderPass, VkPipelineLayout, const std::string&);
+     unsigned draw(VkCommandBuffer, VkPipelineLayout) const;
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/FaunaShadow.cpp b/RayTrophiStudio/source/src/Fauna/Render/FaunaShadow.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Render/FaunaShadow.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Render/FaunaShadow.cpp
+@@ -1,4 +1,6 @@
+ #include "FaunaShadow.h"
++#include "CreatureModelBinding.h"
++#include <cstring>
+ #include "../AnimalSceneFeed.h"
+ #include "../BirdSceneFeed.h"
+ #include "Viewport/ViewportPipelineCache.h"
+@@ -8,8 +10,9 @@
+ 
+ namespace Fauna::Render {
+ bool FaunaShadow::create(VkDevice device, VkRenderPass pass, VkPipelineLayout layout,
+-                         const std::string& dir) {
+-    std::ifstream file(dir + "/fauna_shadow.spv", std::ios::binary | std::ios::ate);
++                         const std::string& dir, bool model) {
++    const char* shader = model ? "/fauna_model_shadow.spv" : "/fauna_shadow.spv";
++    std::ifstream file(dir + shader, std::ios::binary | std::ios::ate);
+     if (!file || file.tellg() <= 0) return false;
+     const size_t bytes = static_cast<size_t>(file.tellg());
+     if (bytes % 4) return false;
+@@ -54,7 +57,8 @@
+     info.pColorBlendState = &cb;
+     info.pDynamicState = &dyn;
+     auto cache = Backend::currentViewportPipelineCache(device);
+-    const auto result = vkCreateGraphicsPipelines(device, cache, 1, &info, nullptr, &pipeline);
++    VkPipeline& target = model ? modelPipeline : pipeline;
++    const auto result = vkCreateGraphicsPipelines(device, cache, 1, &info, nullptr, &target);
+     vkDestroyShaderModule(device, stage.module, nullptr);
+     if (result == VK_SUCCESS) Backend::markViewportPipelineCacheDirty(device);
+     return result == VK_SUCCESS;
+@@ -64,6 +68,22 @@
+                               VkPipelineLayout layout, const std::string& dir) {
+     count = 0;
+     if (failed || (animalPoses().empty() && birdPoses().empty())) return 0;
++    modelCorners.fill(0);
++    const auto useModel = [&](const auto& species, const auto& pose) {
++        if (!species.modelSpec) return;
++        ModelDraw draw;
++        if (!selectModel(device, species.modelSpec, pose, draw)) return;
++        if (!triedModel) {
++            triedModel = true;
++            create(device, pass, layout, dir, true);
++        }
++        if (!modelPipeline) return;
++        const float distance = (pose.at - eye).length();
++        const auto lod = draw.level(distance, distance < 8.f ? 0u : distance < 24.f ? 1u : 2u);
++        const auto row = draw.at(lod);
++        std::memcpy(&rows[count - 1], &row, sizeof(row));
++        modelCorners[count - 1] = draw.corners[lod];
++    };
+     const auto animals = animalSpecies();
+     for (const auto& p : animalPoses()) {
+         if (count == 8) break;
+@@ -75,6 +95,7 @@
+                          a.look.neck_m * p.scale, a.look.head_m * p.scale,
+                          rest ? 1.f : (p.act == AnimalAct::Graze ? -1.f : 0.f), 0,
+                          p.up.x, p.up.y, p.up.z, 0};
++        useModel(a, p);
+     }
+     const auto birds = birdSpecies();
+     unsigned nearby = 0;
+@@ -86,6 +107,7 @@
+         rows[count++] = {p.at.x, p.at.y, p.at.z, p.yaw, b.body_length_m, p.pitch,
+                          b.wingspan_m, glide || p.wing_spread == 0 ? 0.f : p.wing_phase,
+                          0, 0, p.wing_spread, 1, 0, 1, 0, glide ? 1.f : 0.f};
++        useModel(birds[p.species], p);
+         ++nearby;
+     }
+     if (!count) return 0;
+@@ -98,6 +120,12 @@
+     uint64_t signature = count;
+     for (unsigned i = 0; i < count; ++i) {
+         const auto& p = rows[i];
++        if (modelCorners[i]) {
++            uint32_t bits[16];
++            std::memcpy(bits, &p, sizeof(bits));
++            for (auto value : bits) signature = (signature ^ value) * 1099511628211ull;
++            continue;
++        }
+         for (float x : {p.x, p.y, p.z, p.yaw, p.length, p.height, p.width, p.phase,
+                         p.neck, p.head, p.fold, p.bird, p.nx, p.ny, p.nz, p.glide})
+             signature = (signature ^ uint64_t(std::llround(x * 64))) * 1099511628211ull;
+@@ -107,16 +135,26 @@
+ 
+ unsigned FaunaShadow::draw(VkCommandBuffer cmd, VkPipelineLayout layout) const {
+     if (!count || !pipeline) return 0;
+-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
++    VkPipeline last = VK_NULL_HANDLE;
+     for (unsigned i = 0; i < count; ++i) {
++        const VkPipeline current = modelCorners[i] ? modelPipeline : pipeline;
++        if (last != current) {
++            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, current);
++            last = current;
++        }
+         // Tile pass already pushed the column-major matrix in the first 64 bytes.
+         vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+                            64, sizeof(Pose), &rows[i]);
+-        vkCmdDraw(cmd, (rows[i].bird ? 4u : 7u) * 4 * 6 * 6, 1, 0, 0);
++        const uint32_t vertices = modelCorners[i] ? modelCorners[i] :
++                                  (rows[i].bird ? 4u : 7u) * 4 * 6 * 6;
++        vkCmdDraw(cmd, vertices, 1, 0, 0);
+     }
+     return count;
+ }
+ void FaunaShadow::release(VkDevice device) {
++    if (modelPipeline) vkDestroyPipeline(device, modelPipeline, nullptr);
++    modelPipeline = VK_NULL_HANDLE;
++    triedModel = false;
+     if (pipeline) vkDestroyPipeline(device, pipeline, nullptr);
+     pipeline = VK_NULL_HANDLE;
+     failed = false;
+diff --git a/RayTrophiStudio/source/src/Backend/VulkanBackend_FaunaRt.cpp b/RayTrophiStudio/source/src/Backend/VulkanBackend_FaunaRt.cpp
+--- a/RayTrophiStudio/source/src/Backend/VulkanBackend_FaunaRt.cpp
++++ b/RayTrophiStudio/source/src/Backend/VulkanBackend_FaunaRt.cpp
+@@ -11,7 +11,9 @@
+ 
+ #include "Backend/VulkanBackend.h"
+ #include "Backend/ObjectRayVisibility.h"
+-#include "../Fauna/Render/CreatureInstances.h"
++#include "../Fauna/Render/CreatureModelPass.h"
++#include "../Fauna/Render/CreatureBudget.h"
++#include <unordered_set>
+ #include "../Fauna/Render/InsectRenderStats.h"
+ #include "globals.h"
+ 
+@@ -37,9 +39,9 @@
+ 
+ // TLAS customIndex flag, keep equal to FAUNA_RT_INSTANCE_FLAG (fauna_rt_surface.glsl).
+ constexpr uint32_t kFaunaRtInstanceFlag = 1u << 22;
+-constexpr uint32_t kMaxTriangles = 98304;
++constexpr uint32_t kMaxTriangles = rtTriangleCapacity;
+ constexpr uint32_t kMaxVertices = kMaxTriangles * 3u;
+-constexpr uint32_t kMaxCreatures = 3072;
++constexpr uint32_t kMaxCreatures = rtCreatureCapacity;
+ constexpr uint32_t kTimerSlots = 4; // more than the frames in flight
+ constexpr VkDeviceSize kLooksBytes = kMaxBeastLooks * sizeof(GpuBeastLook);
+ 
+@@ -88,6 +90,10 @@
+     bool failed = false;
+     VkPipelineLayout layout = VK_NULL_HANDLE;
+     VkPipeline pipeline = VK_NULL_HANDLE;
++    VkPipeline modelPipeline = VK_NULL_HANDLE;
++    bool triedModel = false;
++    std::string modelPath;
++    std::unordered_set<uint64_t> builtModels;
+     VulkanRT::BufferHandle positions; // vec3 per vertex: BLAS vertex buffer
+     VulkanRT::BufferHandle normals;   // vec3 per vertex
+     VulkanRT::BufferHandle records;   // colour and previous position, vec4 each, per vertex
+@@ -169,6 +175,7 @@
+     const std::vector<float> zero(size_t(kMaxVertices) * 3u, 0.0f);
+     dev.uploadBuffer(st.positions, zero.data(), zero.size() * sizeof(float));
+     st.pipeline = pipeline;
++    st.modelPath = shaderDir + "/fauna_model_rt.spv";
+ 
+     uint32_t families = 0;
+     vkGetPhysicalDeviceQueueFamilyProperties(dev.getPhysicalDevice(), &families, nullptr);
+@@ -230,26 +237,81 @@
+         const CreatureInstance* creature;
+         float px;
+     };
++    const auto device = a.m_device->getDevice();
++    struct Selected {
++        uint64_t id;
++        GpuBeast row;
++        uint32_t corners;
++    };
++    std::vector<Selected> models;
+     std::vector<Seen> seen;
+     for (const CreatureInstance& c : creatureInstances()) {
+         const float px = pixels * c.size_m / (std::max)((c.at - a.m_camera.origin).length(), 0.1f);
+         if (px >= 1.0f && std::isfinite(c.at.x + c.at.y + c.at.z)) seen.push_back({&c, px});
+     }
+-    std::stable_sort(seen.begin(), seen.end(), [](const Seen& x, const Seen& y) { return x.px > y.px; });
+-
+     std::vector<const CreatureInstance*> bins[3][kCreatureLevels];
+     uint32_t vertices = 0, count = 0, dropped = 0;
+-    for (const Seen& s : seen) {
+-        const CreatureKind kind = s.creature->kind;
+-        uint32_t level = creatureLevel(kind, s.px);
+-        while (level + 1u < kCreatureLevels && vertices + creatureVertices(kind, level) > kMaxVertices) ++level;
+-        if (count == kMaxCreatures || vertices + creatureVertices(kind, level) > kMaxVertices) {
+-            ++dropped;
+-            continue;
+-        }
+-        vertices += creatureVertices(kind, level);
+-        ++count;
+-        bins[static_cast<int>(kind)][level].push_back(s.creature);
++    const bool authored = std::any_of(seen.begin(), seen.end(), [](const Seen& s) {
++        return s.creature->modelPose != UINT32_MAX;
++    });
++    if (!authored) {
++        // Keep the original priority and bins for scenes without authored models.
++        std::stable_sort(seen.begin(), seen.end(), [](const Seen& x, const Seen& y) {
++            return x.px > y.px;
++        });
++        for (const auto& s : seen) {
++            const auto kind = s.creature->kind;
++            uint32_t level = creatureLevel(kind, s.px);
++            while (level + 1u < kCreatureLevels &&
++                   creatureVertices(kind, level) > kMaxVertices - vertices) ++level;
++            if (count == kMaxCreatures || creatureVertices(kind, level) > kMaxVertices - vertices) {
++                ++dropped;
++                continue;
++            }
++            vertices += creatureVertices(kind, level);
++            ++count;
++            bins[static_cast<int>(kind)][level].push_back(s.creature);
++        }
++    } else {
++        prepareModels(device, a.m_device->getPhysicalDevice());
++        std::vector<ModelDraw> draws(seen.size());
++        std::vector<BudgetItem> budget;
++        budget.reserve(seen.size());
++        for (uint32_t i = 0; i < seen.size(); ++i) {
++            const auto& c = *seen[i].creature;
++            const float metres = (c.at - a.m_camera.origin).length();
++            const auto level = creatureLevel(c.kind, seen[i].px);
++            auto& draw = draws[i];
++            if (instanceModel(device, c, draw)) {
++                if (!st.triedModel) {
++                    st.triedModel = true;
++                    st.modelPipeline = makePipeline(device, st.layout, st.modelPath);
++                }
++                if (!st.modelPipeline) draw = {};
++            }
++            BudgetItem item{metres, i, {}, draw.level(metres, level),
++                            creatureVertices(c.kind, 2) / 3u};
++            for (unsigned lod = 0; lod < 3; ++lod) {
++                const auto n = draw.corners[lod];
++                item.triangles[lod] = (n ? n : creatureVertices(c.kind, lod)) / 3u;
++            }
++            budget.push_back(item);
++        }
++        const auto used = fitCreatures(budget);
++        vertices = used.triangles * 3u;
++        count = used.drawn;
++        dropped = used.dropped;
++        for (const auto& item : budget) {
++            if (item.chosen == 4) continue;
++            const auto* c = seen[item.source].creature;
++            const auto& draw = draws[item.source];
++            const uint32_t lod = (std::min)(item.chosen, 2u);
++            if (item.chosen < 3 && draw.corners[lod]) {
++                models.push_back({c->id, draw.at(lod), draw.corners[lod]});
++            } else {
++                bins[static_cast<int>(c->kind)][lod].push_back(c);
++            }
++        }
+     }
+ 
+     st.rows.clear();
+@@ -268,10 +330,28 @@
+             st.vertices += n * each;
+             for (const CreatureInstance* c : bin) {
+                 const auto was = st.built.find(c->id);
+-                st.rows.push_back({c->body, was == st.built.end() ? c->body : was->second});
++                const bool reset = was == st.built.end() || st.builtModels.count(c->id);
++                st.rows.push_back({c->body, reset ? c->body : was->second});
+                 st.ids.push_back(c->id);
+             }
+         }
++    }
++    std::stable_sort(models.begin(), models.end(), [](const Selected& x, const Selected& y) {
++        return x.corners < y.corners;
++    });
++    for (const auto& item : models) {
++        if (st.batches.empty() || st.batches.back().rings ||
++            st.batches.back().bodyVertices != item.corners) {
++            st.batches.push_back({static_cast<uint32_t>(st.rows.size()), 0, st.vertices,
++                                  item.corners, 0, 0});
++        }
++        ++st.batches.back().creatureCount;
++        const auto was = st.built.find(item.id);
++        const bool same = was != st.built.end() && st.builtModels.count(item.id) &&
++                          std::memcmp(was->second.up, item.row.up, sizeof(uint64_t)) == 0;
++        st.rows.push_back({item.row, same ? was->second : item.row});
++        st.ids.push_back(item.id);
++        st.vertices += item.corners;
+     }
+     creatureLooks(st.looks);
+     auto& stats = lastRtScene();
+@@ -428,8 +508,13 @@
+         barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+         vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1,
+                              &barrier, 0, nullptr, 0, nullptr);
+-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, st.pipeline);
++        VkPipeline last = VK_NULL_HANDLE;
+         for (const Batch& batch : st.batches) {
++            const auto current = batch.rings ? st.pipeline : st.modelPipeline;
++            if (last != current) {
++                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, current);
++                last = current;
++            }
+             const Push push{st.herd.deviceAddress, st.positions.deviceAddress, st.normals.deviceAddress,
+                             st.records.deviceAddress, batch};
+             vkCmdPushConstants(cmd, st.layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(push), &push);
+@@ -460,6 +545,13 @@
+     st.stale = false;
+     st.builtMoving = false;
+     st.built.clear();
++    st.builtModels.clear();
++    for (const Batch& batch : st.batches) {
++        if (batch.rings) continue;
++        for (unsigned i = 0; i < batch.creatureCount; ++i) {
++            st.builtModels.insert(st.ids[batch.firstCreature + i]);
++        }
++    }
+     for (size_t i = 0; i < st.rows.size(); ++i) {
+         st.builtMoving |= std::memcmp(&st.rows[i].now, &st.rows[i].was, sizeof(GpuBeast)) != 0;
+         st.built.emplace(st.ids[i], st.rows[i].now);
+@@ -474,12 +566,14 @@
+ }
+ 
+ void VulkanBackendAdapter::releaseFaunaRtResources() {
++    if (m_device) releaseModels(m_device->getDevice());
+     if (m_faunaRt && m_device && m_faunaRt->device == m_device->getDevice()) {
+         // The BLAS borrows these buffers and dies with the BLAS list.
+         for (auto* buffer : {&m_faunaRt->positions, &m_faunaRt->normals, &m_faunaRt->records, &m_faunaRt->herd}) {
+             if (buffer->buffer) m_device->destroyBuffer(*buffer);
+         }
+         vkDestroyQueryPool(m_faunaRt->device, m_faunaRt->timer, nullptr);
++        vkDestroyPipeline(m_faunaRt->device, m_faunaRt->modelPipeline, nullptr);
+         vkDestroyPipeline(m_faunaRt->device, m_faunaRt->pipeline, nullptr);
+         vkDestroyPipelineLayout(m_faunaRt->device, m_faunaRt->layout, nullptr);
+     }
+diff --git a/RayTrophiStudio/compile_shaders.ps1 b/RayTrophiStudio/compile_shaders.ps1
+--- a/RayTrophiStudio/compile_shaders.ps1
++++ b/RayTrophiStudio/compile_shaders.ps1
+@@ -169,6 +169,7 @@
+                 'transient_vfx.vert', 'transient_vfx_field.comp', 'transient_vfx_frag.frag',
+                 'transient_vfx_detail.vert', 'transient_vfx_detail_frag.frag', 'transient_vfx_points.vert',
+                 'player_depth_card.vert', 'player_depth_card_frag.frag',
++                'fauna_model.vert', 'fauna_model_frag.frag', 'fauna_model_shadow.vert', 'fauna_model_rt.comp',
+                 'fauna_shadow.vert', 'fauna_rt.comp', 'fauna_rt_sun.comp', 'fauna_rt_shape.comp', 'fauna_insect.vert', 'fauna_insect_frag.frag', 'fauna_animal.vert', 'fauna_animal_frag.frag',
+                 'sim_dem_object_refit.comp',
+                 'sim_vfx_matter.comp', 'sim_particle_ballistic.comp', 'sim_particle_spawn.comp',
+diff --git a/scripts/player_shader_manifest.json b/scripts/player_shader_manifest.json
+--- a/scripts/player_shader_manifest.json
++++ b/scripts/player_shader_manifest.json
+@@ -8,6 +8,10 @@
+     "TransientVfx": [
+       "transient_vfx.spv",
+       "vfx_bloom.spv",
++      "fauna_model.spv",
++      "fauna_model_frag.spv",
++      "fauna_model_rt.spv",
++      "fauna_model_shadow.spv",
+       "fauna_animal.spv",
+       "fauna_shadow.spv",
+       "fauna_rt.spv",
+diff --git a/RayTrophiStudio/source/shaders/fauna_rt_surface.glsl b/RayTrophiStudio/source/shaders/fauna_rt_surface.glsl
+--- a/RayTrophiStudio/source/shaders/fauna_rt_surface.glsl
++++ b/RayTrophiStudio/source/shaders/fauna_rt_surface.glsl
+@@ -19,6 +19,14 @@
+ 
+ void shadeFaunaSurface(vec3 albedo, vec3 previous, vec3 hitPos, vec3 rayDir, vec3 geomNormal,
+                        vec3 shadingNormal) {
++    // Fauna BLAS is an unindexed triangle list. The fourth coat component
++    // is zero on proxy geometry and 1 + perceptual roughness on model vertices.
++    VkGeometryData faunaGeo = geometries.g[instances.i[gl_InstanceID].blasIndex];
++    WaterVertexBuffer surface = WaterVertexBuffer(faunaGeo.waterAddr);
++    uint base = uint(gl_PrimitiveID) * 6u;
++    float packed = dot(vec3(surface.w[base].w, surface.w[base+2u].w, surface.w[base+4u].w),
++                       vec3(1.0 - baryCoord.x - baryCoord.y, baryCoord));
++    float roughness = packed < 0.5 ? FAUNA_RT_ROUGHNESS : clamp(packed - 1.0, 0.04, 1.0);
+     // Thin parts (wings, fins) are seen from both sides.
+     vec3 carrier = dot(geomNormal, rayDir) < 0.0 ? geomNormal : -geomNormal;
+     vec3 N = dot(shadingNormal, carrier) < 0.0 ? -shadingNormal : shadingNormal;
+@@ -33,14 +41,14 @@
+                             | (payload.primaryMeta & PL_CAMERA_SEGMENT);
+         payload.primaryInst = uint(gl_InstanceID);
+         if ((payload.primaryMeta & PL_CAMERA_SEGMENT) != 0u) {
+-            payload.primaryMeta |= svgfPackGloss(FAUNA_RT_ROUGHNESS, 0.0, 0.5, 0.0, 0.0);
++            payload.primaryMeta |= svgfPackGloss(roughness, 0.0, 0.5, 0.0, 0.0);
+             payload.primaryPreviousSkinPosition = previous;
+             payload.primaryMeta |= PL_PRIMARY_SKINNED | PL_PRIMARY_PREVIOUS_SKIN;
+         }
+     }
+ 
+     addDielectricDirectLighting(hitPos, carrier, carrier, N, rayDir, FAUNA_RT_IOR,
+-                                FAUNA_RT_ROUGHNESS, albedo, 1.0, 0.0, payload.seed);
++                                roughness, albedo, 1.0, 0.0, payload.seed);
+     scatterDiffuse(hitPos, carrier, albedo, payload.seed);
+ }
+ 
+diff --git a/RayTrophiStudio/source/src/Api/RtApiFauna.cpp b/RayTrophiStudio/source/src/Api/RtApiFauna.cpp
+--- a/RayTrophiStudio/source/src/Api/RtApiFauna.cpp
++++ b/RayTrophiStudio/source/src/Api/RtApiFauna.cpp
+@@ -1,6 +1,7 @@
+ #include "Api/RtApiFauna.h"
+ #include "../Fauna/FaunaHostState.h"
+ #include "../Fauna/Render/InsectRenderStats.h"
++#include "../Fauna/Render/CreatureModelReport.h"
+ #include <cmath>
+ #include <algorithm>
+ #include <vector>
+@@ -107,6 +108,7 @@
+            {"step_us_max",running ? running->maxUs : 0},
+            {"known_attractors",names(running ? running->input.known_attractors : 0,kinds)},
+            {"day_fraction",running ? running->input.clock.day_fraction : 0.0f}};
++    Fauna::Render::reportCreatureModels(out["models"]);
+     // RT timestamps belong to a previously completed frame slot.
+     const auto& rt = Fauna::Render::lastRtFrame();
+     out["rt_drawing"] = {
+diff --git a/RayTrophiStudio/source/src/UI/FaunaUI.cpp b/RayTrophiStudio/source/src/UI/FaunaUI.cpp
+--- a/RayTrophiStudio/source/src/UI/FaunaUI.cpp
++++ b/RayTrophiStudio/source/src/UI/FaunaUI.cpp
+@@ -202,6 +202,27 @@
+     if (const auto* status = field(replies, "status", Json::value_t::object)) {
+         if (auto n = number(*status, "individuals")) ImGui::TextWrapped("Birey %.0f", n->get<double>());
+         else ImGui::TextWrapped("individuals bilinmiyor");
++        if (const auto* models = field(*status, "models", Json::value_t::array)) {
++            if (ImGui::CollapsingHeader("Canlı modelleri")) {
++                for (const auto& model : *models) {
++                    const auto* id = field(model, "id", Json::value_t::string);
++                    const auto* state = field(model, "model", Json::value_t::string);
++                    const auto* levels = field(model, "lod_triangles", Json::value_t::array);
++                    if (!id || !state || !levels || levels->size() != 3) continue;
++                    ImGui::Separator();
++                    ImGui::TextWrapped("%s / %s  %s", model.value("kind", "").c_str(),
++                                       id->get_ref<const std::string&>().c_str(),
++                                       state->get_ref<const std::string&>().c_str());
++                    if (*state == "ready") {
++                        ImGui::TextWrapped("Üçgen %s  •  %.2f MiB", levels->dump().c_str(),
++                                           model.value("memory_bytes", 0.0) / 1048576.0);
++                    } else if (*state == "error") {
++                        ImGui::TextWrapped("Geçici şekil kullanılıyor. %s",
++                                           model.value("error", "").c_str());
++                    }
++                }
++            }
++        }
+     }
+     const auto* sample = field(replies, "sample", Json::value_t::object);
+     if (!sample) return;
+diff --git a/scripts/ipc_descriptor_overlay.json b/scripts/ipc_descriptor_overlay.json
+--- a/scripts/ipc_descriptor_overlay.json
++++ b/scripts/ipc_descriptor_overlay.json
+@@ -10520,7 +10520,7 @@
+     "summary": "Read the fauna settings of this scene."
+   },
+   "fauna.status": {
+-    "summary": "Read fauna counters, update cost, the hour insects live in and what the raster and ray traced views drew (drawing, rt_scene, rt_drawing)."
++    "summary": "Read fauna counters, time and rendering costs (drawing, rt_scene, rt_drawing). Each models row has kind, id, model (none/baking/ready/error), error, triangles, lod_triangles and memory_bytes. An unavailable model uses the procedural body."
+   },
+   "fauna.sample": {
+     "summary": "Explain why each species is or is not present at a point.",
+diff --git a/RayTrophiStudio/source/src/Api/RtPythonFauna.cpp b/RayTrophiStudio/source/src/Api/RtPythonFauna.cpp
+--- a/RayTrophiStudio/source/src/Api/RtPythonFauna.cpp
++++ b/RayTrophiStudio/source/src/Api/RtPythonFauna.cpp
+@@ -24,7 +24,10 @@
+     };
+     bindRead("species", rtapi::faunaSpecies);
+     bindRead("get", rtapi::faunaGet);
+-    bindRead("status", rtapi::faunaStatus);
++    fauna.def("status", []() {
++        Json out;
++        return result(rtapi::faunaStatus(out), out);
++    }, "Read drawing stats and models by species (state, error, LOD triangles, memory_bytes).");
+     fauna.def("set", [](py::kwargs fields) {
+         Json out;
+         return result(rtapi::faunaSet(arguments(fields), out), out);
+diff --git a/tests/lw_r2.cpp b/tests/lw_r2.cpp
+--- a/tests/lw_r2.cpp
++++ b/tests/lw_r2.cpp
+@@ -74,6 +74,12 @@
+ struct UIContext {};
+ static unsigned reads;
+ LiveWorld::WorldState& LiveWorld::worldState() { ++reads; static WorldState w; return w; }
++namespace Fauna::Render {
++// This isolated insect test does not link the animal renderer or a Vulkan device.
++void reportCreatureModels(nlohmann::json& rows) {
++    rows = nlohmann::json::array();
++}
++}
+ using namespace Fauna;
+ using Json = nlohmann::json;
+ 
+diff --git a/RayTrophiStudio/RayTrophiStudio.vcxproj b/RayTrophiStudio/RayTrophiStudio.vcxproj
+--- a/RayTrophiStudio/RayTrophiStudio.vcxproj
++++ b/RayTrophiStudio/RayTrophiStudio.vcxproj
+@@ -3301,6 +3301,10 @@
+     <ClCompile Include="source\src\Fauna\Render\InsectRender.cpp" />
+     <ClCompile Include="source\src\Fauna\Render\CreatureInstances.cpp" />
+     <ClCompile Include="source\src\Fauna\Models\CreatureModel.cpp" />
++    <ClCompile Include="source\src\Fauna\Models\CreatureTexture.cpp" />
++    <ClCompile Include="source\src\Fauna\Render\CreatureModelBake.cpp" />
++    <ClCompile Include="source\src\Fauna\Render\CreatureModelGpu.cpp" />
++    <ClCompile Include="source\src\Fauna\Render\CreatureModelReport.cpp" />
+     <ClCompile Include="source\src\Fauna\Models\CreatureLod.cpp" />
+     <ClCompile Include="source\src\Fauna\Models\CreaturePose.cpp" />
+     <ClCompile Include="source\src\Api\RtApiFauna.cpp" />
+diff --git a/scripts/test/build_creature_model_test.bat b/scripts/test/build_creature_model_test.bat
+--- a/scripts/test/build_creature_model_test.bat
++++ b/scripts/test/build_creature_model_test.bat
+@@ -11,6 +11,8 @@
+   "%ROOT%\tests\creature_model.cpp" ^
+   "%SRC%\src\Import\GltfDirectReader.cpp" ^
+   "%SRC%\src\Fauna\Models\CreatureModel.cpp" ^
++  "%SRC%\src\Fauna\Models\CreatureTexture.cpp" ^
++  "%ROOT%\tests\creature_model_image.cpp" ^
+   "%SRC%\src\Fauna\Models\CreatureLod.cpp" ^
+   "%SRC%\src\Fauna\Models\CreaturePose.cpp" ^
+   "%SRC%\src\Animation\NodeHierarchy.cpp" ^
+diff --git a/RayTrophiStudio/source/include/Fauna/CreatureModel.h b/RayTrophiStudio/source/include/Fauna/CreatureModel.h
+--- a/RayTrophiStudio/source/include/Fauna/CreatureModel.h
++++ b/RayTrophiStudio/source/include/Fauna/CreatureModel.h
+@@ -44,6 +44,7 @@
+ };
+ struct CreatureModel {
+     std::vector<SurfaceVertex> surface;
++    std::vector<float> roughness;
+     std::vector<PoseVertex> poses; // [absolute frame][surface vertex], no duplicate loop end
+     std::array<Detail, 3> detail;
+     std::array<ClipRange, clipCount> clips{};
+@@ -72,6 +73,7 @@
+     float travelledM = 0; // actual path length since previous update, not speed * dt
+     float dt = 0;
+     float initialPhase = 0; // normalized cycles, only read on first update
++    float strideM = 0; // optional simulation distance per gait cycle in model space
+ };
+ 
+ struct FramePair {
+diff --git a/RayTrophiStudio/source/src/Fauna/Models/CreaturePose.cpp b/RayTrophiStudio/source/src/Fauna/Models/CreaturePose.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Models/CreaturePose.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Models/CreaturePose.cpp
+@@ -62,7 +62,8 @@
+ 
+ float advance(const ClipRange& clip, float phase, const CreatureMotion& motion) {
+     const bool gait = clip.resolved == Clip::Walk || clip.resolved == Clip::Run;
+-    return wrap(phase + (gait ? motion.travelledM / clip.strideM : motion.dt / clip.seconds));
++    const float stride = motion.strideM > 0 ? motion.strideM : clip.strideM;
++    return wrap(phase + (gait ? motion.travelledM / stride : motion.dt / clip.seconds));
+ }
+ 
+ FramePair pairAt(const ClipRange& clip, float phase) {
+diff --git a/RayTrophiStudio/source/src/Fauna/Models/CreatureLod.cpp b/RayTrophiStudio/source/src/Fauna/Models/CreatureLod.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Models/CreatureLod.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Models/CreatureLod.cpp
+@@ -81,6 +81,7 @@
+ 
+ uint64_t CreatureModel::payloadBytes() const {
+     uint64_t bytes = poses.size() * sizeof(PoseVertex) + surface.size() * sizeof(SurfaceVertex);
++    bytes += roughness.size() * sizeof(float);
+     for (const auto& level : detail) {
+         bytes += level.indices.size() * sizeof(uint32_t) + level.slices.size() * sizeof(Slice);
+     }
+diff --git a/RayTrophiStudio/RayTrophiPlayer.vcxproj b/RayTrophiStudio/RayTrophiPlayer.vcxproj
+--- a/RayTrophiStudio/RayTrophiPlayer.vcxproj
++++ b/RayTrophiStudio/RayTrophiPlayer.vcxproj
+@@ -2410,8 +2410,12 @@
+     <ClCompile Include="source\src\Fauna\Models\CreatureLod.cpp" />
+     <ClCompile Include="source\src\Fauna\Models\CreatureModel.cpp" />
+     <ClCompile Include="source\src\Fauna\Models\CreaturePose.cpp" />
++    <ClCompile Include="source\src\Fauna\Models\CreatureTexture.cpp" />
+     <ClCompile Include="source\src\Fauna\Population\Population.cpp" />
+     <ClCompile Include="source\src\Fauna\Render\CreatureInstances.cpp" />
++    <ClCompile Include="source\src\Fauna\Render\CreatureModelBake.cpp" />
++    <ClCompile Include="source\src\Fauna\Render\CreatureModelGpu.cpp" />
++    <ClCompile Include="source\src\Fauna\Render\CreatureModelReport.cpp" />
+     <ClCompile Include="source\src\Fauna\Render\FaunaShadow.cpp" />
+     <ClCompile Include="source\src\Fauna\Render\InsectRender.cpp" />
+     <ClCompile Include="source\src\Fauna\Sound\FaunaSound.cpp" />
+diff --git a/RayTrophiStudio/RayTrophiPlayer.vcxproj.filters b/RayTrophiStudio/RayTrophiPlayer.vcxproj.filters
+--- a/RayTrophiStudio/RayTrophiPlayer.vcxproj.filters
++++ b/RayTrophiStudio/RayTrophiPlayer.vcxproj.filters
+@@ -1709,12 +1709,24 @@
+     <ClCompile Include="source\src\Fauna\Models\CreaturePose.cpp">
+       <Filter>source\src\Fauna\Models</Filter>
+     </ClCompile>
++    <ClCompile Include="source\src\Fauna\Models\CreatureTexture.cpp">
++      <Filter>source\src\Fauna\Models</Filter>
++    </ClCompile>
+     <ClCompile Include="source\src\Fauna\Population\Population.cpp">
+       <Filter>source\src\Fauna\Population</Filter>
+     </ClCompile>
+     <ClCompile Include="source\src\Fauna\Render\CreatureInstances.cpp">
+       <Filter>source\src\Fauna\Render</Filter>
+     </ClCompile>
++    <ClCompile Include="source\src\Fauna\Render\CreatureModelBake.cpp">
++      <Filter>source\src\Fauna\Render</Filter>
++    </ClCompile>
++    <ClCompile Include="source\src\Fauna\Render\CreatureModelGpu.cpp">
++      <Filter>source\src\Fauna\Render</Filter>
++    </ClCompile>
++    <ClCompile Include="source\src\Fauna\Render\CreatureModelReport.cpp">
++      <Filter>source\src\Fauna\Render</Filter>
++    </ClCompile>
+     <ClCompile Include="source\src\Fauna\Render\FaunaShadow.cpp">
+       <Filter>source\src\Fauna\Render</Filter>
+     </ClCompile>
+diff --git a/android/app/src/main/cpp/player_sources.cmake b/android/app/src/main/cpp/player_sources.cmake
+--- a/android/app/src/main/cpp/player_sources.cmake
++++ b/android/app/src/main/cpp/player_sources.cmake
+@@ -54,7 +54,7 @@
+ set(RT_DEP_RT_SDL2_DIR_TARGET SDL2)
+ set(RT_DEP_RT_SDL2_IMAGE_DIR_TARGET SDL2_image)
+ 
+-# Player sources (1093, of which 5 are Android stubs).
++# Player sources (1097, of which 5 are Android stubs).
+ set(RT_PLAYER_SOURCES
+     "${RT_PROJECT_DIR}/external/imgui-knobs/imgui-knobs.cpp"
+     "${RT_PROJECT_DIR}/external/imgui/imgui.cpp"
+@@ -594,8 +594,12 @@
+     "${RT_PROJECT_DIR}/source/src/Fauna/Models/CreatureLod.cpp"
+     "${RT_PROJECT_DIR}/source/src/Fauna/Models/CreatureModel.cpp"
+     "${RT_PROJECT_DIR}/source/src/Fauna/Models/CreaturePose.cpp"
++    "${RT_PROJECT_DIR}/source/src/Fauna/Models/CreatureTexture.cpp"
+     "${RT_PROJECT_DIR}/source/src/Fauna/Population/Population.cpp"
+     "${RT_PROJECT_DIR}/source/src/Fauna/Render/CreatureInstances.cpp"
++    "${RT_PROJECT_DIR}/source/src/Fauna/Render/CreatureModelBake.cpp"
++    "${RT_PROJECT_DIR}/source/src/Fauna/Render/CreatureModelGpu.cpp"
++    "${RT_PROJECT_DIR}/source/src/Fauna/Render/CreatureModelReport.cpp"
+     "${RT_PROJECT_DIR}/source/src/Fauna/Render/FaunaShadow.cpp"
+     "${RT_PROJECT_DIR}/source/src/Fauna/Render/InsectRender.cpp"
+     "${RT_PROJECT_DIR}/source/src/Fauna/Sound/FaunaSound.cpp"
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+@@ -2027,7 +2027,7 @@
+ 
+ static const MethodDescriptor desc_fauna_status = {
+     "fauna.status", "fauna",
+-    "Read fauna counters, update cost, the hour insects live in and what the raster and ray traced views drew (drawing, rt_scene, rt_drawing).",
++    "Read fauna counters, time and rendering costs (drawing, rt_scene, rt_drawing). Each models row has kind, id, model (none/baking/ready/error), error, triangles, lod_triangles and memory_bytes. An unavailable model uses the procedural body.",
+     nullptr,
+     "read", "Read", false, "any",
+     "fauna|status",

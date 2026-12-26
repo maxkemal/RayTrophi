@@ -17,6 +17,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #define CLOUD_NEAR_SHELTER
 #define CLOUD_PRECIP_SHORT_SEGMENT
 #define CLOUD_SHARE_SHAFT_SUN
+#define CLOUD_BOLT_TILE_CULL
 bool nearUnderRoof(vec3 position);
 #include "cloud_rt.glsl"
 #include "raster_sky_history.glsl"
@@ -113,6 +114,14 @@ struct ScenePixel {
     vec4 surface;
 };
 
+vec3 tileRay(vec2 uv) {
+    vec2 ndc = uv * 2.0 - 1.0;
+    float tanH = worldData.camPos.w;
+    return normalize(worldData.camFwd.xyz +
+        worldData.camRight.xyz * (ndc.x * worldData.camRight.w * tanH) -
+        worldData.camUp.xyz * (ndc.y * tanH));
+}
+
 ScenePixel readScenePixel(ivec2 px) {
     ScenePixel s;
     s.valid = px.x < int(pc.width) && px.y < int(pc.height);
@@ -168,7 +177,7 @@ void marchScenePixel(ivec2 px, ScenePixel s, out vec3 inscatter, out float T) {
 // distance is closest to theirs, and rescale its transmittance to their own
 // distance (exact for a homogeneous medium along the ray). They march
 // themselves only when no surrounding anchor is within
-// CLOUD_SCENE_REUSE_TOLERANCE, the medium is not smooth, or lightning is live.
+// CLOUD_SCENE_REUSE_TOLERANCE or the medium is not smooth.
 // ★ 2026-12-15: the previous form looked only at the own-quad anchor with a
 //   2.5 % tolerance. In a forest every needle edge failed it and marched at
 //   full resolution: cloud_scene 14-16.5 ms of a 43 ms storm frame at 1080p
@@ -181,6 +190,51 @@ void marchScenePixel(ivec2 px, ScenePixel s, out vec3 inscatter, out float T) {
 #endif
 shared float sAnchorDistance[64];
 shared vec4 sAnchorFog[64];
+// A pixel in front of an anchor crosses part of the medium that anchor
+// marched: its opacity lies between 0 and the anchor's. When that whole range
+// is below this, reuse is safe at any depth ratio (needles against a hill).
+#ifndef CLOUD_SCENE_THIN_OPACITY
+#define CLOUD_SCENE_THIN_OPACITY 0.08
+#endif
+// Lightning work that is the same for the 16x16 pixel tile.
+shared vec4 sActivity;
+shared uint sFarthest;             // float bits; positive floats order as uints
+shared uint sBoltPieces[10];       // 4 events x CLOUD_BOLT_SEGMENTS bits
+uint cloudBoltTileWord(int word) { return sBoltPieces[word]; }
+
+void prepareLightningTile(uint index, ScenePixel pixels[4]) {
+    if (index < 4u) sActivity[index] = cloudLightningActivity(cloudParams.lightning[index]);
+    if (index < 10u) sBoltPieces[index] = 0u;
+    if (index == 10u) sFarthest = 0u;
+    barrier();
+    float farthest = 0.0;
+    for (int k = 0; k < 4; ++k) {
+        if (pixels[k].valid) farthest = max(farthest, pixels[k].distance);
+    }
+    atomicMax(sFarthest, floatBitsToUint(farthest));
+    barrier();
+    cloudGroupActivity = sActivity;
+    // Cone around the tile: its centre ray and the widest corner.
+    vec2 size = vec2(pc.width, pc.height);
+    vec2 low = vec2(gl_WorkGroupID.xy * 16u);
+    vec3 axis = tileRay((low + 8.0) / size);
+    float cosine = 1.0;
+    for (int c = 0; c < 4; ++c) {
+        cosine = min(cosine, dot(axis, tileRay((low + 16.0 * vec2(c & 1, c >> 1)) / size)));
+    }
+    float halfAngle = acos(clamp(cosine, -1.0, 1.0)) + 1e-3;
+    float farLimit = uintBitsToFloat(sFarthest);
+    for (int n = int(index); n < 4 * CLOUD_BOLT_SEGMENTS; n += 64) {
+        int event = n / CLOUD_BOLT_SEGMENTS;
+        int piece = n - event * CLOUD_BOLT_SEGMENTS;
+        if (sActivity[event] <= 0.0 ||
+            piece >= int(cloudParams.lightning[event].color.w + 0.5)) continue;
+        if (cloudBoltTileSees(worldData.camPos.xyz, axis, halfAngle, farLimit, event, piece)) {
+            atomicOr(sBoltPieces[n >> 5], 1u << uint(n & 31));
+        }
+    }
+    barrier();
+}
 
 void main() {
     if (!cloudRtEnabled()) return;   // uniform across the dispatch
@@ -196,10 +250,17 @@ void main() {
     // and its quadrature is deterministic (cloudPrecipMarch), so a neighbour
     // at a similar depth sees the same medium; near drops stay per pixel.
     bool smoothMedium = cloudFogActive() || cloudParams.precip.x > 0.0;
-    bool share = smoothMedium && !hasLightning;
+    // A live flash keeps the reuse: it lights the medium from the cloud base,
+    // hundreds of metres away, as smoothly as the sun does. Only the channel is
+    // sharp and it is drawn per pixel below. Marching every pixel while a flash
+    // lived took this pass from 4.5 to 12-17 ms (RoadValley snowstorm).
+    bool share = smoothMedium;
 
     // Phase 1: every anchor marches (no early return before the barrier).
-    ScenePixel anchor = readScenePixel(quad);
+    ScenePixel pixels[4];
+    for (int k = 0; k < 4; ++k) pixels[k] = readScenePixel(quad + ivec2(k & 1, k >> 1));
+    ScenePixel anchor = pixels[0];
+    if (hasLightning) prepareLightningTile(gl_LocalInvocationIndex, pixels);
     vec3 anchorIn;
     float anchorT;
     marchScenePixel(quad, anchor, anchorIn, anchorT);
@@ -212,7 +273,7 @@ void main() {
     float tanH = worldData.camPos.w;
     for (int k = 0; k < 4; ++k) {
         ivec2 px = quad + ivec2(k & 1, k >> 1);
-        ScenePixel s = k == 0 ? anchor : readScenePixel(px);
+        ScenePixel s = pixels[k];
         if (!s.valid || (s.sky && !hasLightning && !hasNearPrecip)) continue;
         vec3 inscatter = vec3(0.0);
         float T = 1.0;
@@ -223,9 +284,10 @@ void main() {
             // Surrounding anchors inside this group: own, +x, +y, +xy.
             float bestError = 1e30;
             uint best = slot;
-            for (int c = 0; c < 4; ++c) {
+            for (int c = 0; share && c < 4; ++c) {
                 uvec2 o = uvec2(uint(c & 1) * uint(k & 1), uint(c >> 1) * uint(k >> 1));
-                if (c > 0 && o == uvec2(0)) continue;
+                // A horizontal or vertical pair has just two distinct anchors.
+                if ((c & k) != c) continue;
                 uvec2 at = local + o;
                 if (at.x > 7u || at.y > 7u) continue;
                 uint candidate = at.y * 8u + at.x;
@@ -234,11 +296,38 @@ void main() {
                 float error = abs(s.distance - ref) / max(ref, 0.05);
                 if (error < bestError) { bestError = error; best = candidate; }
             }
+            // No match beside the pixel: look two quads around before paying
+            // for a march, first by distance, then for a thin enough medium.
+            if (share && bestError > CLOUD_SCENE_REUSE_TOLERANCE) {
+                float thinnest = 1e30;
+                uint thin = slot;
+                for (int c = 0; c < 25; ++c) {
+                    ivec2 at = ivec2(local) + ivec2(c % 5, c / 5) - 2;
+                    if (any(lessThan(at, ivec2(0))) || any(greaterThan(at, ivec2(7)))) continue;
+                    uint candidate = uint(at.y * 8 + at.x);
+                    float ref = sAnchorDistance[candidate];
+                    if (ref <= 0.0) continue;
+                    float error = abs(s.distance - ref) / max(ref, 0.05);
+                    if (error < bestError) { bestError = error; best = candidate; }
+                    if (s.distance <= ref && ref < thinnest &&
+                        sAnchorFog[candidate].a >= 1.0 - CLOUD_SCENE_THIN_OPACITY) {
+                        thinnest = ref;
+                        thin = candidate;
+                    }
+                }
+                if (bestError > CLOUD_SCENE_REUSE_TOLERANCE && thinnest < 1e30) {
+                    bestError = 0.0;
+                    best = thin;
+                }
+            }
             if (share && bestError <= CLOUD_SCENE_REUSE_TOLERANCE) {
                 float ref = sAnchorDistance[best];
                 vec4 fog = sAnchorFog[best];
-                T = pow(max(fog.a, 1e-7), s.distance / ref);
-                inscatter = fog.rgb * (fog.a < 0.9999 ? (1.0 - T) / (1.0 - fog.a) : 1.0);
+                // Empty transport stays the identity at any distance.
+                if (fog.a != 1.0 || any(notEqual(fog.rgb, vec3(0.0)))) {
+                    T = pow(max(fog.a, 1e-7), s.distance / ref);
+                    inscatter = fog.rgb * (fog.a < 0.9999 ? (1.0 - T) / (1.0 - fog.a) : 1.0);
+                }
             } else {
                 marchScenePixel(px, s, inscatter, T);
             }
@@ -257,6 +346,10 @@ void main() {
             float pixelAngle = 2.0 * tanH / float(pc.height);
             nearPrecipComposite(worldData.camPos.xyz, s.direction, s.distance, pixelAngle,
                                 nearIn, nearT);
+            // No hit in either transport: preserve the original HDR pixel,
+            // including the packed sky-history alpha. Never skip a flash.
+            if (!cloudHit && T == 1.0 && !hasLightning && nearT == 1.0 &&
+                all(equal(nearIn, vec3(0.0)))) continue;
             color = nearIn + nearT * color;
         }
         imageStore(sceneHDR, px, vec4(color, s.surface.a));

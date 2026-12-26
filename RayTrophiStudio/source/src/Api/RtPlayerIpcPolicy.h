@@ -40,6 +40,8 @@ inline bool supportsMethod(const std::string &method) {
          method == "rayfusion.core_status" || method == "rayfusion.scene_as" ||
          method == "rayfusion.raster_controls" || method == "rayfusion.set_raster_controls" ||
          method == "rayfusion.bake_counters" ||
+         method == "rayfusion.reflections" || method == "rayfusion.set_reflections" ||
+         method == "rayfusion.screen_gi" || method == "rayfusion.set_screen_gi" ||
          // Read-only scene values: the simulation clock moves bodies in the
          // Player, and a test that cannot read the simulated pose cannot
          // verify it (rigid motion is baked into vertices, not transforms).
@@ -57,6 +59,28 @@ inline bool supportsMethod(const std::string &method) {
          // The runtime viewer consumes the shared world dirty flags before
          // rendering.
          method == "world.get" || method == "world.set_mode" ||
+         method == "world.spawn" || method == "world.despawn" ||
+         method == "world.spawned" || method == "world.plants" ||
+         method == "world.record_change" || method == "world.changes" ||
+         method == "world.time.get" || method == "world.time.set" ||
+         method == "world.night.get" || method == "world.night.set" ||
+         method == "world.light_volume.get" || method == "world.light_volume.set" ||
+         method == "inventory.get" || method == "inventory.status" ||
+         method == "inventory.add" || method == "inventory.remove" ||
+         method == "inventory.transfer" || method == "inventory.configure" ||
+         method == "inventory.pickup" || method == "inventory.drop" ||
+         method == "inventory.load_definitions" ||
+         method == "fauna.species" || method == "fauna.get" ||
+         method == "fauna.status" || method == "fauna.sample" ||
+         method == "fauna.set" || method == "fauna.disturb" ||
+         method == "fauna.birds.get" || method == "fauna.birds.set" ||
+         method == "fauna.birds.status" || method == "fauna.birds.around" ||
+         method == "fauna.fish.get" || method == "fauna.fish.set" ||
+         method == "fauna.fish.status" || method == "fauna.fish.around" ||
+         method == "fauna.animals.get" || method == "fauna.animals.set" ||
+         method == "fauna.animals.status" || method == "fauna.animals.around" ||
+         method == "fauna.around" ||
+         method == "ecosystem.preview" || method == "ecosystem.why" ||
          method == "world.set_background_color" ||
          method == "world.get_aerial" || method == "world.set_aerial" ||
          method == "world.atmosphere_stats" || method == "world.get_clouds" ||
@@ -84,6 +108,9 @@ inline bool supportsMethod(const std::string &method) {
          method == "viewport.rt_shadow" || method == "viewport.set_rt_shadow" ||
          // Depth prepass request/effect: a GPU without ray query depends on it
          // (workshop measured 13.4 ms without, 6.3 ms with).
+         method == "water.status" ||
+         method == "viewport.raster_path" ||
+         method == "viewport.set_raster_path" ||
          method == "viewport.raster_depth_prepass" ||
          method == "viewport.set_raster_depth_prepass" ||
          // Material shader cost profile (measurement only, not saved).
@@ -107,8 +134,6 @@ inline bool supportsMethod(const std::string &method) {
          method == "viewport.mega_buffer_sync_scene" ||
          method == "viewport.texture_streaming_status" ||
          method == "viewport.configure_texture_streaming" ||
-         method == "viewport.vis_buffer_stats" ||
-         method == "viewport.set_vis_buffer" ||
          method == "viewport.low_power_compat" ||
          method == "viewport.set_low_power_compat" ||
          // Shading cost levers for on-device A/B (PLAYER_ANDROID_PERF_PLAN):
@@ -119,6 +144,7 @@ inline bool supportsMethod(const std::string &method) {
          // intensity of 0 really removes a light from the frame.
          // viewport.set_shading stays out: Solid/Matcap are not built here.
          method == "viewport.quality" || method == "viewport.set_quality" ||
+         method == "terrain.get_lod" || method == "terrain.set_lod" ||
          method == "scatter.get_lod" || method == "scatter.set_lod" ||
          method == "scatter.get_shadow" || method == "scatter.set_shadow" ||
          method == "scatter.wind_hierarchy" || method == "scatter.wind_probe" ||

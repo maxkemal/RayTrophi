@@ -4,6 +4,57 @@
 Her VEG aşamasında bu listeyi gözden geçir. İlk karşılaştırma tabanı ProcThreeTree
 v2.20.0. Katkı hazırlarken güncel upstream sürümünü ve commit kimliğini ayrıca kaydet.
 
+## 25 Aralık · A32–A36 Gerçekçi yaprak (biçim, harita ve üst proje paketi)
+
+Güncel upstream HEAD `39400a2620d0b6c8db4d5d06a0174115b97958e3` (`Release v2.26.0`)
+doğrulandı. Üst projede `src/grow.js` zaten `bladeRows` (`closeup` için 3 satır) ve
+`src/tree.js` `leafTransmission` + `undersideMix`/`underColour` desteği içeriyor.
+Ancak geniş yapraklı orta damar kırılması hâlâ dünya `+Y` ekseninde, kenar dalgası
+yok ve 4 atlas karesiyle yaprak köşe rengi yalnızca `leaf -> tips` doğrusu boyunca
+değişiyor. İki küçük, bağımsız JS yaması (`scripts/vegetation/treegen_contrib/leaf_realism_01_geometry.patch`,
+`leaf_realism_02_color_variation.patch`) ve taslak PR paketi (`leaf_realism.md`)
+hazırlandı; ikisi de `39400a26` üzerinde `git apply --check` geçti (sıfır ek üçgen,
+sıfır ek RNG çekimi, Megascans/tree_pack varlığı yok). Bu ortamda `node` kurulu
+olmadığından `node --test` koşusu beklemede. Dış PR/issue/push yapılmadı; yayın
+kullanıcı onayında.
+
+## 23 Aralık · C16 uzak kart ışığı
+
+[ProcThreeTree impostor.js](https://github.com/SamG-Coder/ProcThreeTree/blob/main/src/impostor.js)
+(güncel dosya özeti f596a22e) normal haritası ve eğimli bitki yakalama yönlerini zaten
+destekliyor. C7 atlasımızın aşağı yönlü Y ekseni ve yatay sekiz görünümü Vulkan
+önizlemesine özgü. Üst projede aynı dönüşüm hatasına kanıt yok, aktarım önerilmedi.
+
+## 23 Aralık · C10 ölçülü ağaç profilleri
+
+[ProcThreeTree de7c9338 maps.js](https://github.com/SamG-Coder/ProcThreeTree/blob/de7c93380248a9ffa7a431aa10d6804c95d64558/src/maps.js)
+yaprak kalıbını, kenar sapmasını ve damar desenini zaten üretiyor. Yerel PttMaps
+damar, leke ve tonu renk, yükseklik ve pürüzlülüğe işliyor. Yeni profiller var olan
+height, spread ve leafSize ayarlarını ölçülere göre seçiyor. Taranmış varlıkların
+ölçüleri ile Studio profil biçimi projeye özel. Karşılaştırma özgün bir üst proje
+hatası göstermedi. Üst projeye yama veya dış yayın yapılmadı.
+
+## 24 Aralık · C19 orman gölgesi
+
+[ProcThreeTree impostor.js](https://github.com/SamG-Coder/ProcThreeTree/blob/main/src/impostor.js)
+(f596a22e) bitki görünümlerini ve eğimli atlas yakalamayı zaten destekliyor.
+C19 yalnız yerel Vulkan gölge kademelerini, örnek aralıklarını ve matris
+önbelleğini değiştiriyor. Aktarılacak bağımsız bir üst proje düzeltmesi yok.
+
+## 23 Aralık · C7 ağaç kartı
+
+[ProcThreeTree de7c9338](https://github.com/SamG-Coder/ProcThreeTree/blob/de7c93380248a9ffa7a431aa10d6804c95d64558/src/impostor.js)
+atlasInfo ve tanı görünümlerinde renk, yüzey, derinlik ve normal desteği zaten var.
+C7 yerel düz DNA, Vulkan compute, gölge geçişi ve dağıtım önbelleği için hazırlandı.
+Üst projeye aktarılabilir bağımsız bir hata bulunmadı, yayın veya yama yok.
+
+## 23 Aralık · C3 arazi bitkilendirme
+
+[ProcThreeTree de7c9338](https://github.com/SamG-Coder/ProcThreeTree/blob/de7c93380248a9ffa7a431aa10d6804c95d64558/docs/scenes/terrain.md)
+arazi şekillendirme, çim ve ağaç fırçalarını zaten sunuyor. C3, RayTrophi arazi analiz
+alanlarını ve tek geri alma komutuyla kalıcı dağıtım gruplarını bağlıyor. Üretici
+davranışı değişmedi. Bağımsız upstream düzeltmesi veya yayın önerisi yok.
+
 ## 22 Aralık · Yaşayan Dünya planı
 
 ProcThreeTree uzak HEAD 92e229d5e1c177cd67829a6e06e11d113af7ec29 olarak

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Only RayTrophiStudio imports this file. Keep USD out of the engine PCH and Player. -->
+  <PropertyGroup>
+    <RayUsdRoot Condition="'$(RayUsdRoot)'==''">$(LOCALAPPDATA)\RayTrophi\SDK\openusd-26.08\Library</RayUsdRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ClCompile Include="source\src\Import\StudioUsd.cpp" />
+    <ClCompile Include="source\src\Import\UsdVdbGrid.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="source\src\Import\OpenUsdReader.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+      <AdditionalIncludeDirectories>$(RayUsdRoot)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="source\src\Import\OpenUsdWriter.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+      <AdditionalIncludeDirectories>$(RayUsdRoot)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="source\src\Import\StudioUsdExport.cpp" />
+    <ClInclude Include="source\src\Import\OpenUsdWriter.h" />
+    <ClInclude Include="source\include\Import\StudioUsdExport.h" />
+    <ClInclude Include="source\src\Import\OpenUsdReader.h" />
+    <ClInclude Include="source\include\Import\StudioUsd.h" />
+    <UsdLibrary Include="$(RayUsdRoot)\bin\usd_ar.dll;$(RayUsdRoot)\bin\usd_arch.dll;$(RayUsdRoot)\bin\usd_gf.dll;$(RayUsdRoot)\bin\usd_js.dll;$(RayUsdRoot)\bin\usd_kind.dll;$(RayUsdRoot)\bin\usd_pcp.dll;$(RayUsdRoot)\bin\usd_plug.dll;$(RayUsdRoot)\bin\usd_python.dll;$(RayUsdRoot)\bin\usd_sdf.dll;$(RayUsdRoot)\bin\usd_sdr.dll;$(RayUsdRoot)\bin\usd_tf.dll;$(RayUsdRoot)\bin\usd_trace.dll;$(RayUsdRoot)\bin\usd_ts.dll;$(RayUsdRoot)\bin\usd_usd.dll;$(RayUsdRoot)\bin\usd_usdLux.dll;$(RayUsdRoot)\bin\usd_usdVol.dll;$(RayUsdRoot)\bin\usd_usdSkel.dll;$(RayUsdRoot)\bin\usd_usdGeom.dll;$(RayUsdRoot)\bin\usd_usdShade.dll;$(RayUsdRoot)\bin\usd_vt.dll;$(RayUsdRoot)\bin\usd_work.dll" />
+    <UsdResource Include="$(RayUsdRoot)\bin\usd\**\*" />
+  </ItemGroup>
+  <ItemDefinitionGroup>
+    <Link>
+      <AdditionalLibraryDirectories>$(RayUsdRoot)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>usd_usdLux.lib;usd_usdVol.lib;usd_usdSkel.lib;usd_usdGeom.lib;usd_usdShade.lib;usd_usd.lib;usd_sdf.lib;usd_tf.lib;usd_vt.lib;usd_gf.lib;usd_ar.lib;usd_pcp.lib;usd_work.lib;usd_arch.lib;usd_boost.lib;usd_python.lib;usd_trace.lib;usd_plug.lib;usd_kind.lib;usd_js.lib;usd_ts.lib;usd_pegtl.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <Target Name="CheckStudioUsd" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(RayUsdRoot)\include\pxr\usd\usd\stage.h') Or !Exists('$(RayUsdRoot)\bin\usd\plugInfo.json')"
+           Text="OpenUSD SDK missing. Run scripts\dev\Install-OpenUsdSdk.ps1 or set RayUsdRoot to the SDK Library directory." />
+    <Error Condition="!Exists('%(UsdLibrary.Identity)')" Text="Missing OpenUSD runtime %(UsdLibrary.Identity)" />
+  </Target>
+  <Target Name="DeployStudioUsd" AfterTargets="Build">
+    <Copy SourceFiles="$(RayUsdRoot)\..\info\licenses\LICENSE.txt" DestinationFolder="$(OutDir)usd" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(UsdLibrary)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(UsdResource)" DestinationFiles="@(UsdResource->'$(OutDir)usd\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

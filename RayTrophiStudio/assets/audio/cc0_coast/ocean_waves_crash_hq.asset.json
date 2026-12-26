@@ -1,0 +1,19 @@
+{
+  "id": "rt_cc0_ocean_waves_crash_hq",
+  "name": "Ocean Waves Crash (HQ)",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "cc0_coast",
+  "format": "mp3",
+  "entry": "ocean_waves_crash_hq.mp3",
+  "description": "Classic stereo ocean wave crashes for rocky headlands and shoreline accents (CC0-1.0).",
+  "license": "CC0-1.0",
+  "source": "https://freesound.org/s/531015/",
+  "author": "Noted451",
+  "tags": ["audio", "cc0", "coast", "ocean", "waves", "crash", "stereo", "ambience", "loop"],
+  "version": 1,
+  "channels": 2,
+  "sampleRate": 44100,
+  "loopSuitable": true
+}

@@ -58,8 +58,10 @@ std::shared_ptr<Texture> UfbxMaterials::decode(const ufbx_texture& t, TextureTyp
     if (t.content.size) {
         if (!t.content.data || t.content.size > size_t((std::numeric_limits<int>::max)())) return nullptr;
         const char* first = static_cast<const char*>(t.content.data);
-        return std::make_shared<Texture>(std::vector<char>(first, first + t.content.size), type,
+        auto image = std::make_shared<Texture>(std::vector<char>(first, first + t.content.size), type,
             options_.importPrefix + "_image_" + std::to_string(t.typed_id));
+        image->versionEmbeddedImport();
+        return image;
     }
     std::vector<std::filesystem::path> candidates;
     for (auto name : {t.filename, t.relative_filename, t.absolute_filename}) {
@@ -207,7 +209,8 @@ FbxMaterialBinding UfbxMaterials::bind(const ufbx_material* m, const ufbx_mesh& 
     }
     pbr->gpuMaterial = std::make_shared<GpuMaterial>();
     applyPBRMaterialSnapshotToGpuMaterial(capturePBRMaterialSnapshot(*pbr), *pbr->gpuMaterial);
-    const uint16_t id = MaterialManager::getInstance().getOrCreateMaterialID(name, pbr);
+    const uint16_t id = MaterialManager::getInstance().getOrCreateMaterialID(
+        name, pbr, options_.loadMaterials);
     if (id == MaterialManager::INVALID_MATERIAL_ID) throw std::runtime_error("FBX material capacity exhausted");
     materials_[cacheKey] = id;
     ++stats_.material_count;

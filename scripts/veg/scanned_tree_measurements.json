@@ -1,0 +1,3281 @@
+{
+  "scans": {
+    "Shrub_Beach_Rose_01_A": {
+      "orders": {
+        "1": {
+          "count": 15,
+          "angle_deg": 54.452244,
+          "length_ratio": 0.354976,
+          "thickness_ratio": 0.928414,
+          "taper": 0.328869
+        },
+        "2": {
+          "count": 59,
+          "angle_deg": 52.84197,
+          "length_ratio": 0.374746,
+          "thickness_ratio": 0.745558,
+          "taper": 0.67392
+        },
+        "3": {
+          "count": 55,
+          "angle_deg": 57.927795,
+          "length_ratio": 0.39785,
+          "thickness_ratio": 0.661851,
+          "taper": 0.704556
+        },
+        "4": {
+          "count": 7,
+          "angle_deg": 141.303357,
+          "length_ratio": 1.825982,
+          "thickness_ratio": null,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 0.0,
+      "trunk_curvature_deg_per_m": 156.12735739949164,
+      "height_m": 1.3981492909710012,
+      "crown_ratio": 0.7118523081381642,
+      "leaf_length_m": 0.01782200282603561,
+      "leaf_tilt_deg": 50.65117504252433,
+      "leaves_per_tip": 223.0718954248366,
+      "leaf_components": 68260,
+      "leafy_placements": 306
+    },
+    "Shrub_Beach_Rose_01_B": {
+      "orders": {
+        "1": {
+          "count": 17,
+          "angle_deg": 58.054028,
+          "length_ratio": 0.438652,
+          "thickness_ratio": 0.702577,
+          "taper": 0.446842
+        },
+        "2": {
+          "count": 61,
+          "angle_deg": 65.779022,
+          "length_ratio": 0.555781,
+          "thickness_ratio": 0.643836,
+          "taper": 0.625897
+        },
+        "3": {
+          "count": 33,
+          "angle_deg": 145.93762,
+          "length_ratio": 0.784087,
+          "thickness_ratio": 0.827149,
+          "taper": 0.821406
+        },
+        "4": {
+          "count": 1,
+          "angle_deg": 129.825405,
+          "length_ratio": 0.619392,
+          "thickness_ratio": null,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 0.03641407936811447,
+      "trunk_curvature_deg_per_m": 219.9985708261797,
+      "height_m": 1.286133684370711,
+      "crown_ratio": 0.849210654411218,
+      "leaf_length_m": 0.017763325357590835,
+      "leaf_tilt_deg": 48.355547268725395,
+      "leaves_per_tip": 224.15555555555557,
+      "leaf_components": 40348,
+      "leafy_placements": 180
+    },
+    "Shrub_Beach_Rose_01_C": {
+      "orders": {
+        "1": {
+          "count": 14,
+          "angle_deg": 42.849059,
+          "length_ratio": 0.417938,
+          "thickness_ratio": 0.794417,
+          "taper": 0.527817
+        },
+        "2": {
+          "count": 57,
+          "angle_deg": 117.523813,
+          "length_ratio": 0.398518,
+          "thickness_ratio": 0.78783,
+          "taper": 0.813982
+        },
+        "3": {
+          "count": 49,
+          "angle_deg": 149.739531,
+          "length_ratio": 0.862733,
+          "thickness_ratio": 0.770136,
+          "taper": 0.913131
+        },
+        "4": {
+          "count": 4,
+          "angle_deg": 131.71309,
+          "length_ratio": 0.677776,
+          "thickness_ratio": null,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 0.01660484413150698,
+      "trunk_curvature_deg_per_m": 561.231562400481,
+      "height_m": 1.1861899929629591,
+      "crown_ratio": 0.8568618137453672,
+      "leaf_length_m": 0.0038586127496652656,
+      "leaf_tilt_deg": 60.190769142330566,
+      "leaves_per_tip": 1258.2363636363636,
+      "leaf_components": 207609,
+      "leafy_placements": 165
+    },
+    "Shrub_Beach_Rose_01_D": {
+      "orders": {
+        "1": {
+          "count": 11,
+          "angle_deg": 42.698306,
+          "length_ratio": 0.403663,
+          "thickness_ratio": 0.754557,
+          "taper": 0.239192
+        },
+        "2": {
+          "count": 40,
+          "angle_deg": 44.591727,
+          "length_ratio": 0.59457,
+          "thickness_ratio": 0.542442,
+          "taper": 0.381793
+        },
+        "3": {
+          "count": 38,
+          "angle_deg": 150.364625,
+          "length_ratio": 0.646826,
+          "thickness_ratio": 0.714087,
+          "taper": 0.616478
+        },
+        "4": {
+          "count": 5,
+          "angle_deg": 148.654065,
+          "length_ratio": 0.744779,
+          "thickness_ratio": null,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 0.042192745953798294,
+      "trunk_curvature_deg_per_m": 418.99817093721845,
+      "height_m": 1.0517238859415052,
+      "crown_ratio": 0.7229751751826147,
+      "leaf_length_m": 0.017965937038608798,
+      "leaf_tilt_deg": 49.143697830613085,
+      "leaves_per_tip": 215.8046875,
+      "leaf_components": 27623,
+      "leafy_placements": 128
+    },
+    "Shrub_Greasewood_01_A": {
+      "orders": {
+        "1": {
+          "count": 35,
+          "angle_deg": 43.671771,
+          "length_ratio": 0.553327,
+          "thickness_ratio": 0.844014,
+          "taper": 0.224904
+        },
+        "2": {
+          "count": 165,
+          "angle_deg": 39.722535,
+          "length_ratio": 0.389042,
+          "thickness_ratio": 0.765514,
+          "taper": 0.399209
+        },
+        "3": {
+          "count": 211,
+          "angle_deg": 41.201374,
+          "length_ratio": 0.460448,
+          "thickness_ratio": 0.738471,
+          "taper": 0.459774
+        },
+        "4": {
+          "count": 73,
+          "angle_deg": 41.077116,
+          "length_ratio": 0.594339,
+          "thickness_ratio": 0.750466,
+          "taper": 0.560645
+        },
+        "5": {
+          "count": 7,
+          "angle_deg": 34.499925,
+          "length_ratio": 0.571277,
+          "thickness_ratio": 0.806346,
+          "taper": 0.704543
+        }
+      },
+      "first_branch_height_m": 0.0,
+      "trunk_curvature_deg_per_m": 255.27673845323966,
+      "height_m": 1.6883180631232964,
+      "crown_ratio": 0.632046086648167,
+      "leaf_length_m": 0.026210573971674755,
+      "leaf_tilt_deg": 78.07330332906083,
+      "leaves_per_tip": 56.90524086818422,
+      "leaf_components": 214988,
+      "leafy_placements": 3778
+    },
+    "Shrub_Greasewood_01_B": {
+      "orders": {
+        "1": {
+          "count": 21,
+          "angle_deg": 48.686267,
+          "length_ratio": 0.715923,
+          "thickness_ratio": 0.828588,
+          "taper": 0.185433
+        },
+        "2": {
+          "count": 116,
+          "angle_deg": 50.841638,
+          "length_ratio": 0.456001,
+          "thickness_ratio": 0.839744,
+          "taper": 0.264494
+        },
+        "3": {
+          "count": 169,
+          "angle_deg": 50.41964,
+          "length_ratio": 0.467952,
+          "thickness_ratio": 0.80234,
+          "taper": 0.456847
+        },
+        "4": {
+          "count": 80,
+          "angle_deg": 45.474596,
+          "length_ratio": 0.499915,
+          "thickness_ratio": 0.7805,
+          "taper": 0.523477
+        },
+        "5": {
+          "count": 9,
+          "angle_deg": 156.511685,
+          "length_ratio": 0.778166,
+          "thickness_ratio": 0.744674,
+          "taper": 0.626564
+        }
+      },
+      "first_branch_height_m": 0.0,
+      "trunk_curvature_deg_per_m": 305.4457411503414,
+      "height_m": 1.2921190182101685,
+      "crown_ratio": 0.5964899206791079,
+      "leaf_length_m": 0.025817447441907847,
+      "leaf_tilt_deg": 78.3178155792074,
+      "leaves_per_tip": 58.08345428156749,
+      "leaf_components": 80039,
+      "leafy_placements": 1378
+    },
+    "Shrub_Greasewood_01_C": {
+      "orders": {
+        "1": {
+          "count": 23,
+          "angle_deg": 53.453863,
+          "length_ratio": 0.605273,
+          "thickness_ratio": 0.833621,
+          "taper": 0.189674
+        },
+        "2": {
+          "count": 115,
+          "angle_deg": 138.77548,
+          "length_ratio": 0.467465,
+          "thickness_ratio": 0.804914,
+          "taper": 0.290728
+        },
+        "3": {
+          "count": 136,
+          "angle_deg": 143.513535,
+          "length_ratio": 0.578706,
+          "thickness_ratio": 0.752953,
+          "taper": 0.349123
+        },
+        "4": {
+          "count": 63,
+          "angle_deg": 144.77827,
+          "length_ratio": 0.865858,
+          "thickness_ratio": 0.767955,
+          "taper": 0.4608
+        },
+        "5": {
+          "count": 12,
+          "angle_deg": 155.001721,
+          "length_ratio": 1.505556,
+          "thickness_ratio": null,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 0.0,
+      "trunk_curvature_deg_per_m": 351.0268917827918,
+      "height_m": 1.118230771276422,
+      "crown_ratio": 0.646221672097711,
+      "leaf_length_m": 0.026274295188707338,
+      "leaf_tilt_deg": 79.01664903107418,
+      "leaves_per_tip": 59.19754768392371,
+      "leaf_components": 43451,
+      "leafy_placements": 734
+    },
+    "Shrub_Greasewood_01_D": {
+      "orders": {
+        "1": {
+          "count": 14,
+          "angle_deg": 84.486293,
+          "length_ratio": 0.772274,
+          "thickness_ratio": 0.860484,
+          "taper": 0.20257
+        },
+        "2": {
+          "count": 59,
+          "angle_deg": 142.144709,
+          "length_ratio": 0.677994,
+          "thickness_ratio": 0.877503,
+          "taper": 0.267136
+        },
+        "3": {
+          "count": 93,
+          "angle_deg": 155.855522,
+          "length_ratio": 0.496511,
+          "thickness_ratio": 0.8267,
+          "taper": 0.308535
+        },
+        "4": {
+          "count": 48,
+          "angle_deg": 155.90885,
+          "length_ratio": 0.513998,
+          "thickness_ratio": 0.764928,
+          "taper": 0.368
+        },
+        "5": {
+          "count": 13,
+          "angle_deg": 158.375162,
+          "length_ratio": 0.491675,
+          "thickness_ratio": null,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 0.0,
+      "trunk_curvature_deg_per_m": 658.8063940489587,
+      "height_m": 0.644608272610874,
+      "crown_ratio": 0.5459731918742238,
+      "leaf_length_m": 0.025342202699868834,
+      "leaf_tilt_deg": 73.7717016372244,
+      "leaves_per_tip": 63.678048780487806,
+      "leaf_components": 13054,
+      "leafy_placements": 205
+    },
+    "Tree_Aleppo_Pine_01_A": {
+      "orders": {
+        "1": {
+          "count": 18,
+          "angle_deg": 51.412015,
+          "length_ratio": 0.39157,
+          "thickness_ratio": 0.62015,
+          "taper": 0.335473
+        },
+        "2": {
+          "count": 103,
+          "angle_deg": 59.071761,
+          "length_ratio": 0.262463,
+          "thickness_ratio": 0.783173,
+          "taper": 0.578924
+        },
+        "3": {
+          "count": 164,
+          "angle_deg": 51.27669,
+          "length_ratio": 0.290075,
+          "thickness_ratio": 0.790253,
+          "taper": 0.660333
+        },
+        "4": {
+          "count": 72,
+          "angle_deg": 44.606192,
+          "length_ratio": 0.390736,
+          "thickness_ratio": 0.831463,
+          "taper": 0.693736
+        },
+        "5": {
+          "count": 5,
+          "angle_deg": 55.226367,
+          "length_ratio": 0.693943,
+          "thickness_ratio": 0.801721,
+          "taper": 0.617534
+        }
+      },
+      "first_branch_height_m": 3.0486507415771484,
+      "trunk_curvature_deg_per_m": 28.894093516010543,
+      "height_m": 14.345626424796235,
+      "crown_ratio": 0.5919153270448773,
+      "leaf_length_m": 0.17948116427146005,
+      "leaf_tilt_deg": 61.45004796259788,
+      "leaves_per_tip": 54.335547016400746,
+      "leaf_components": 3902705,
+      "leafy_placements": 71826
+    },
+    "Tree_Aleppo_Pine_01_B": {
+      "orders": {
+        "1": {
+          "count": 10,
+          "angle_deg": 30.73021,
+          "length_ratio": 0.215516,
+          "thickness_ratio": 0.854947,
+          "taper": 0.310356
+        },
+        "2": {
+          "count": 36,
+          "angle_deg": 46.678988,
+          "length_ratio": 0.316493,
+          "thickness_ratio": 0.683341,
+          "taper": 0.703706
+        },
+        "3": {
+          "count": 28,
+          "angle_deg": 31.921575,
+          "length_ratio": 0.323366,
+          "thickness_ratio": 0.808926,
+          "taper": 0.952152
+        },
+        "4": {
+          "count": 7,
+          "angle_deg": 6.087713,
+          "length_ratio": 0.280052,
+          "thickness_ratio": 1.355839,
+          "taper": 1.025004
+        }
+      },
+      "first_branch_height_m": 7.724490165710449,
+      "trunk_curvature_deg_per_m": 16.035220328479465,
+      "height_m": 15.841841084526926,
+      "crown_ratio": 0.4173347622936543,
+      "leaf_length_m": 0.13060234283406855,
+      "leaf_tilt_deg": 62.05895563105434,
+      "leaves_per_tip": 54.338717891263165,
+      "leaf_components": 2667542,
+      "leafy_placements": 49091
+    },
+    "Tree_Aleppo_Pine_01_C": {
+      "orders": {
+        "1": {
+          "count": 9,
+          "angle_deg": 39.292968,
+          "length_ratio": 0.30095,
+          "thickness_ratio": 0.638598,
+          "taper": 0.250996
+        },
+        "2": {
+          "count": 35,
+          "angle_deg": 46.734061,
+          "length_ratio": 0.173462,
+          "thickness_ratio": 0.950184,
+          "taper": 0.868643
+        },
+        "3": {
+          "count": 42,
+          "angle_deg": 31.93838,
+          "length_ratio": 0.163291,
+          "thickness_ratio": 0.971541,
+          "taper": 0.811613
+        },
+        "4": {
+          "count": 14,
+          "angle_deg": 26.282664,
+          "length_ratio": 0.283783,
+          "thickness_ratio": 1.029658,
+          "taper": 0.994651
+        },
+        "5": {
+          "count": 4,
+          "angle_deg": 4.568369,
+          "length_ratio": 0.121521,
+          "thickness_ratio": null,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 4.906836032867432,
+      "trunk_curvature_deg_per_m": 30.729479497490342,
+      "height_m": 11.683529506337562,
+      "crown_ratio": 0.44929915962672035,
+      "leaf_length_m": 0.12581521576153512,
+      "leaf_tilt_deg": 63.03335495214145,
+      "leaves_per_tip": 54.33876709232682,
+      "leaf_components": 1923375,
+      "leafy_placements": 35396
+    },
+    "Tree_Aleppo_Pine_01_D": {
+      "orders": {
+        "1": {
+          "count": 9,
+          "angle_deg": 49.344602,
+          "length_ratio": 0.341192,
+          "thickness_ratio": 0.716064,
+          "taper": 0.307985
+        },
+        "2": {
+          "count": 32,
+          "angle_deg": 50.695117,
+          "length_ratio": 0.211293,
+          "thickness_ratio": 0.907898,
+          "taper": 0.682679
+        },
+        "3": {
+          "count": 21,
+          "angle_deg": 57.969818,
+          "length_ratio": 0.290599,
+          "thickness_ratio": 0.897123,
+          "taper": 0.835835
+        },
+        "4": {
+          "count": 7,
+          "angle_deg": 39.841141,
+          "length_ratio": 0.111496,
+          "thickness_ratio": 1.054579,
+          "taper": 0.916919
+        }
+      },
+      "first_branch_height_m": 3.707606077194214,
+      "trunk_curvature_deg_per_m": 41.00192147085424,
+      "height_m": 9.73816644186356,
+      "crown_ratio": 0.617242795750044,
+      "leaf_length_m": 0.12964396771040027,
+      "leaf_tilt_deg": 60.74233307023212,
+      "leaves_per_tip": 54.336848750417765,
+      "leaf_components": 1463237,
+      "leafy_placements": 26929
+    },
+    "Tree_Baltic_Pine_01_A": {
+      "orders": {
+        "1": {
+          "count": 32,
+          "angle_deg": 63.249798,
+          "length_ratio": 0.151931,
+          "thickness_ratio": 0.795554,
+          "taper": 0.323224
+        },
+        "2": {
+          "count": 119,
+          "angle_deg": 44.411492,
+          "length_ratio": 0.272263,
+          "thickness_ratio": 0.888044,
+          "taper": 0.838437
+        },
+        "3": {
+          "count": 40,
+          "angle_deg": 52.614995,
+          "length_ratio": 0.240676,
+          "thickness_ratio": 1.01904,
+          "taper": 0.819294
+        },
+        "4": {
+          "count": 1,
+          "angle_deg": 41.757515,
+          "length_ratio": 0.272964,
+          "thickness_ratio": 0.912041,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 12.047602653503418,
+      "trunk_curvature_deg_per_m": 6.550758216693702,
+      "height_m": 28.35389986248999,
+      "crown_ratio": 1.7351111434810038,
+      "leaf_length_m": 0.08890971268101759,
+      "leaf_tilt_deg": 59.28929694360726,
+      "leaves_per_tip": 5504.42,
+      "leaf_components": 3027431,
+      "leafy_placements": 550
+    },
+    "Tree_Baltic_Pine_01_B": {
+      "orders": {
+        "1": {
+          "count": 23,
+          "angle_deg": 59.900847,
+          "length_ratio": 0.078032,
+          "thickness_ratio": 0.605335,
+          "taper": 0.305075
+        },
+        "2": {
+          "count": 87,
+          "angle_deg": 51.999399,
+          "length_ratio": 0.251355,
+          "thickness_ratio": 0.885674,
+          "taper": 0.909173
+        },
+        "3": {
+          "count": 2,
+          "angle_deg": 48.727598,
+          "length_ratio": 0.459485,
+          "thickness_ratio": 0.868918,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 16.84822654724121,
+      "trunk_curvature_deg_per_m": 12.813578945514507,
+      "height_m": 30.263909402994905,
+      "crown_ratio": 1.2731792275303384,
+      "leaf_length_m": 0.09288919270667734,
+      "leaf_tilt_deg": 58.75230110714348,
+      "leaves_per_tip": 5956.504021447721,
+      "leaf_components": 2221776,
+      "leafy_placements": 373
+    },
+    "Tree_Baltic_Pine_01_C": {
+      "orders": {
+        "1": {
+          "count": 35,
+          "angle_deg": 64.869939,
+          "length_ratio": 0.087902,
+          "thickness_ratio": 0.57097,
+          "taper": 0.34219
+        },
+        "2": {
+          "count": 98,
+          "angle_deg": 40.808516,
+          "length_ratio": 0.369343,
+          "thickness_ratio": 0.997225,
+          "taper": 0.756983
+        }
+      },
+      "first_branch_height_m": 8.66741943359375,
+      "trunk_curvature_deg_per_m": 9.20677676362964,
+      "height_m": 26.706121215915765,
+      "crown_ratio": 1.5875861917827565,
+      "leaf_length_m": 0.06268510583413692,
+      "leaf_tilt_deg": 60.045395240351375,
+      "leaves_per_tip": 5561.420118343195,
+      "leaf_components": 2819640,
+      "leafy_placements": 507
+    },
+    "Tree_Baltic_Pine_01_D": {
+      "orders": {
+        "1": {
+          "count": 39,
+          "angle_deg": 55.215907,
+          "length_ratio": 0.247613,
+          "thickness_ratio": 0.883329,
+          "taper": 0.808178
+        },
+        "2": {
+          "count": 36,
+          "angle_deg": 56.078694,
+          "length_ratio": 0.201396,
+          "thickness_ratio": 0.938855,
+          "taper": 0.664231
+        },
+        "3": {
+          "count": 6,
+          "angle_deg": 44.017132,
+          "length_ratio": 0.232894,
+          "thickness_ratio": 1.111778,
+          "taper": 0.686608
+        }
+      },
+      "first_branch_height_m": 7.284363269805908,
+      "trunk_curvature_deg_per_m": 29.227326797190745,
+      "height_m": 18.840105733021687,
+      "crown_ratio": 1.8364001516257595,
+      "leaf_length_m": 0.03626238486113431,
+      "leaf_tilt_deg": 59.33379194802316,
+      "leaves_per_tip": 5688.440823327615,
+      "leaf_components": 3316361,
+      "leafy_placements": 583
+    },
+    "Tree_Black_Alder_01_A": {
+      "orders": {
+        "1": {
+          "count": 35,
+          "angle_deg": 73.160125,
+          "length_ratio": 0.193194,
+          "thickness_ratio": 0.450152,
+          "taper": 0.203454
+        },
+        "2": {
+          "count": 200,
+          "angle_deg": 62.404575,
+          "length_ratio": 0.25391,
+          "thickness_ratio": 0.721352,
+          "taper": 0.326746
+        },
+        "3": {
+          "count": 260,
+          "angle_deg": 63.085994,
+          "length_ratio": 0.344749,
+          "thickness_ratio": 0.909872,
+          "taper": 0.701687
+        },
+        "4": {
+          "count": 68,
+          "angle_deg": 59.277742,
+          "length_ratio": 0.284506,
+          "thickness_ratio": 0.532094,
+          "taper": 0.38422
+        }
+      },
+      "first_branch_height_m": 0.0,
+      "trunk_curvature_deg_per_m": 19.909637749537147,
+      "height_m": 16.258894534437935,
+      "crown_ratio": 1.430933934296863,
+      "leaf_length_m": 0.02157207247278175,
+      "leaf_tilt_deg": 62.957559929506466,
+      "leaves_per_tip": 75.73000337495782,
+      "leaf_components": 224388,
+      "leafy_placements": 2963
+    },
+    "Tree_Black_Alder_01_B": {
+      "orders": {
+        "1": {
+          "count": 25,
+          "angle_deg": 65.207369,
+          "length_ratio": 0.186441,
+          "thickness_ratio": 0.772445,
+          "taper": 0.164748
+        },
+        "2": {
+          "count": 106,
+          "angle_deg": 57.177015,
+          "length_ratio": 0.357426,
+          "thickness_ratio": 0.880391,
+          "taper": 0.535843
+        },
+        "3": {
+          "count": 50,
+          "angle_deg": 55.383746,
+          "length_ratio": 0.313009,
+          "thickness_ratio": 0.984627,
+          "taper": 0.5077
+        },
+        "4": {
+          "count": 10,
+          "angle_deg": 58.795778,
+          "length_ratio": 0.409858,
+          "thickness_ratio": 1.197806,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 0.0,
+      "trunk_curvature_deg_per_m": 35.60073598863117,
+      "height_m": 11.48574716482092,
+      "crown_ratio": 1.28624278716975,
+      "leaf_length_m": 0.01994665791383577,
+      "leaf_tilt_deg": 62.33570890414341,
+      "leaves_per_tip": 75.72686567164179,
+      "leaf_components": 50737,
+      "leafy_placements": 670
+    },
+    "Tree_Black_Alder_01_C": {
+      "orders": {
+        "1": {
+          "count": 21,
+          "angle_deg": 45.349467,
+          "length_ratio": 0.093158,
+          "thickness_ratio": 0.494092,
+          "taper": 0.297823
+        },
+        "2": {
+          "count": 70,
+          "angle_deg": 73.447832,
+          "length_ratio": 0.333155,
+          "thickness_ratio": 1.012418,
+          "taper": 0.636978
+        },
+        "3": {
+          "count": 14,
+          "angle_deg": 82.671515,
+          "length_ratio": 0.201362,
+          "thickness_ratio": 0.651403,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 3.775407552719116,
+      "trunk_curvature_deg_per_m": 13.866002820322564,
+      "height_m": 14.681060683817257,
+      "crown_ratio": 1.9294195312450555,
+      "leaf_length_m": 0.0206993613832703,
+      "leaf_tilt_deg": 63.03177634638296,
+      "leaves_per_tip": 75.81172839506173,
+      "leaf_components": 24563,
+      "leafy_placements": 324
+    },
+    "Tree_Black_Alder_01_D": {
+      "orders": {
+        "1": {
+          "count": 36,
+          "angle_deg": 68.995144,
+          "length_ratio": 0.203299,
+          "thickness_ratio": 0.357339,
+          "taper": 0.189699
+        },
+        "2": {
+          "count": 205,
+          "angle_deg": 62.352205,
+          "length_ratio": 0.400759,
+          "thickness_ratio": 1.126568,
+          "taper": 0.641471
+        },
+        "3": {
+          "count": 79,
+          "angle_deg": 56.835163,
+          "length_ratio": 0.333002,
+          "thickness_ratio": 1.021485,
+          "taper": 1.031594
+        }
+      },
+      "first_branch_height_m": 3.257113218307495,
+      "trunk_curvature_deg_per_m": 5.2781350151203466,
+      "height_m": 17.664437350319584,
+      "crown_ratio": 1.5660132393628252,
+      "leaf_length_m": 0.024623557659625074,
+      "leaf_tilt_deg": 62.59783863835137,
+      "leaves_per_tip": 75.74120879120879,
+      "leaf_components": 137849,
+      "leafy_placements": 1820
+    },
+    "Tree_English_Oak_Forest_01_A": {
+      "orders": {
+        "1": {
+          "count": 23,
+          "angle_deg": 29.602314,
+          "length_ratio": 0.114627,
+          "thickness_ratio": 0.522558,
+          "taper": 0.225463
+        },
+        "2": {
+          "count": 81,
+          "angle_deg": 47.631292,
+          "length_ratio": 0.250043,
+          "thickness_ratio": 0.741204,
+          "taper": 0.515227
+        },
+        "3": {
+          "count": 43,
+          "angle_deg": 46.088631,
+          "length_ratio": 0.211634,
+          "thickness_ratio": 0.753784,
+          "taper": 0.756476
+        }
+      },
+      "first_branch_height_m": 3.059267044067383,
+      "trunk_curvature_deg_per_m": 53.12587472033453,
+      "height_m": 17.683606933590507,
+      "crown_ratio": 3.204972807833844,
+      "leaf_length_m": 0.07438452152543518,
+      "leaf_tilt_deg": 55.58854469494304,
+      "leaves_per_tip": 129.22608695652173,
+      "leaf_components": 44583,
+      "leafy_placements": 345
+    },
+    "Tree_English_Oak_Forest_01_B": {
+      "orders": {
+        "1": {
+          "count": 28,
+          "angle_deg": 52.658548,
+          "length_ratio": 0.088746,
+          "thickness_ratio": 0.689895,
+          "taper": 0.309909
+        },
+        "2": {
+          "count": 127,
+          "angle_deg": 40.783197,
+          "length_ratio": 0.297982,
+          "thickness_ratio": 0.727665,
+          "taper": 0.730064
+        },
+        "3": {
+          "count": 167,
+          "angle_deg": 35.860817,
+          "length_ratio": 0.25191,
+          "thickness_ratio": 0.860817,
+          "taper": 0.876158
+        },
+        "4": {
+          "count": 54,
+          "angle_deg": 37.51505,
+          "length_ratio": 0.219316,
+          "thickness_ratio": 0.954892,
+          "taper": 0.964893
+        },
+        "5": {
+          "count": 6,
+          "angle_deg": 41.899612,
+          "length_ratio": 0.399452,
+          "thickness_ratio": 1.034168,
+          "taper": 0.994069
+        }
+      },
+      "first_branch_height_m": 2.5153255462646484,
+      "trunk_curvature_deg_per_m": 37.66101769114132,
+      "height_m": 15.153827927179595,
+      "crown_ratio": 2.1677945752615737,
+      "leaf_length_m": 0.07733050518960463,
+      "leaf_tilt_deg": 56.213091074693715,
+      "leaves_per_tip": 101.69016152716593,
+      "leaf_components": 69251,
+      "leafy_placements": 681
+    },
+    "Tree_English_Oak_Forest_01_C": {
+      "orders": {
+        "1": {
+          "count": 18,
+          "angle_deg": 43.851424,
+          "length_ratio": 0.170859,
+          "thickness_ratio": 0.571702,
+          "taper": 0.166074
+        },
+        "2": {
+          "count": 82,
+          "angle_deg": 49.181806,
+          "length_ratio": 0.207497,
+          "thickness_ratio": 0.636744,
+          "taper": 0.512501
+        },
+        "3": {
+          "count": 104,
+          "angle_deg": 62.155958,
+          "length_ratio": 0.248566,
+          "thickness_ratio": 0.688345,
+          "taper": 0.650149
+        },
+        "4": {
+          "count": 45,
+          "angle_deg": 42.355309,
+          "length_ratio": 0.342959,
+          "thickness_ratio": 0.761801,
+          "taper": 0.855012
+        }
+      },
+      "first_branch_height_m": 3.292116641998291,
+      "trunk_curvature_deg_per_m": 32.331245348737376,
+      "height_m": 13.292713463800027,
+      "crown_ratio": 1.6014795693899113,
+      "leaf_length_m": 0.0743733575491029,
+      "leaf_tilt_deg": 57.746093028218255,
+      "leaves_per_tip": 102.98019801980197,
+      "leaf_components": 52005,
+      "leafy_placements": 505
+    },
+    "Tree_English_Oak_Forest_01_D": {
+      "orders": {
+        "1": {
+          "count": 19,
+          "angle_deg": 46.164136,
+          "length_ratio": 0.121018,
+          "thickness_ratio": 0.629684,
+          "taper": 0.239244
+        },
+        "2": {
+          "count": 49,
+          "angle_deg": 60.529175,
+          "length_ratio": 0.198758,
+          "thickness_ratio": 0.734421,
+          "taper": 0.550725
+        },
+        "3": {
+          "count": 28,
+          "angle_deg": 56.140443,
+          "length_ratio": 0.320869,
+          "thickness_ratio": 0.781175,
+          "taper": 0.750494
+        },
+        "4": {
+          "count": 7,
+          "angle_deg": 69.174957,
+          "length_ratio": 0.288377,
+          "thickness_ratio": 0.808414,
+          "taper": 0.917477
+        }
+      },
+      "first_branch_height_m": 2.5267372131347656,
+      "trunk_curvature_deg_per_m": 52.84714023684856,
+      "height_m": 8.654477074160932,
+      "crown_ratio": 1.8517359256775663,
+      "leaf_length_m": 0.07856676140637042,
+      "leaf_tilt_deg": 55.93761581094163,
+      "leaves_per_tip": 45.329787234042556,
+      "leaf_components": 8522,
+      "leafy_placements": 188
+    },
+    "Tree_Giant_Bamboo_01_A": {
+      "orders": {
+        "1": {
+          "count": 35,
+          "angle_deg": 43.795373,
+          "length_ratio": 0.039577,
+          "thickness_ratio": 0.340632,
+          "taper": 0.492184
+        },
+        "2": {
+          "count": 1,
+          "angle_deg": 56.303724,
+          "length_ratio": 0.920383,
+          "thickness_ratio": 0.747276,
+          "taper": 0.826712
+        }
+      },
+      "first_branch_height_m": 2.8682544231414795,
+      "trunk_curvature_deg_per_m": 11.728422092490494,
+      "height_m": 15.42785905262222,
+      "crown_ratio": 3.0929569645221364,
+      "leaf_length_m": 0.22315549204113144,
+      "leaf_tilt_deg": 38.90418698008993,
+      "leaves_per_tip": 22.464646464646464,
+      "leaf_components": 4448,
+      "leafy_placements": 198
+    },
+    "Tree_Giant_Bamboo_01_B": {
+      "orders": {
+        "1": {
+          "count": 35,
+          "angle_deg": 52.170219,
+          "length_ratio": 0.046338,
+          "thickness_ratio": 0.152172,
+          "taper": 0.661868
+        }
+      },
+      "first_branch_height_m": 3.490612745285034,
+      "trunk_curvature_deg_per_m": 11.91389957157004,
+      "height_m": 17.044228652138692,
+      "crown_ratio": 3.1450061565384346,
+      "leaf_length_m": 0.2231488511362909,
+      "leaf_tilt_deg": 34.749671709676264,
+      "leaves_per_tip": 22.411214953271028,
+      "leaf_components": 4796,
+      "leafy_placements": 214
+    },
+    "Tree_Giant_Bamboo_01_C": {
+      "orders": {
+        "1": {
+          "count": 36,
+          "angle_deg": 48.925018,
+          "length_ratio": 0.055001,
+          "thickness_ratio": 0.199549,
+          "taper": 0.43487
+        }
+      },
+      "first_branch_height_m": 3.821056604385376,
+      "trunk_curvature_deg_per_m": 11.666440175301924,
+      "height_m": 18.444257752538523,
+      "crown_ratio": 2.477696264258058,
+      "leaf_length_m": 0.22292750742871417,
+      "leaf_tilt_deg": 39.29967419245503,
+      "leaves_per_tip": 36.02836879432624,
+      "leaf_components": 5080,
+      "leafy_placements": 141
+    },
+    "Tree_Giant_Bamboo_01_D": {
+      "orders": {
+        "1": {
+          "count": 44,
+          "angle_deg": 49.221328,
+          "length_ratio": 0.041446,
+          "thickness_ratio": 0.198787,
+          "taper": 0.482046
+        }
+      },
+      "first_branch_height_m": 5.1882171630859375,
+      "trunk_curvature_deg_per_m": 13.711110624535706,
+      "height_m": 21.293374071618892,
+      "crown_ratio": 2.748075619094387,
+      "leaf_length_m": 0.22325859948211607,
+      "leaf_tilt_deg": 42.98758014059672,
+      "leaves_per_tip": 35.5,
+      "leaf_components": 6532,
+      "leafy_placements": 184
+    },
+    "Tree_Goat_Willow_01_A": {
+      "orders": {
+        "1": {
+          "count": 22,
+          "angle_deg": 21.693852,
+          "length_ratio": 0.335869,
+          "thickness_ratio": 0.621535,
+          "taper": 0.12974
+        },
+        "2": {
+          "count": 130,
+          "angle_deg": 20.896553,
+          "length_ratio": 0.20821,
+          "thickness_ratio": 0.50656,
+          "taper": 0.307808
+        },
+        "3": {
+          "count": 282,
+          "angle_deg": 20.520668,
+          "length_ratio": 0.200287,
+          "thickness_ratio": 0.440005,
+          "taper": 0.490933
+        },
+        "4": {
+          "count": 178,
+          "angle_deg": 18.101067,
+          "length_ratio": 0.200063,
+          "thickness_ratio": 0.432289,
+          "taper": 0.692612
+        },
+        "5": {
+          "count": 34,
+          "angle_deg": 18.180721,
+          "length_ratio": 0.249142,
+          "thickness_ratio": 0.426913,
+          "taper": 0.804088
+        }
+      },
+      "first_branch_height_m": 0.0,
+      "trunk_curvature_deg_per_m": 33.65165838188251,
+      "height_m": 9.046004511464433,
+      "crown_ratio": 0.9548733281724305,
+      "leaf_length_m": 0.08522466071661614,
+      "leaf_tilt_deg": 58.713655172960856,
+      "leaves_per_tip": 72.16546457361052,
+      "leaf_components": 170094,
+      "leafy_placements": 2357
+    },
+    "Tree_Goat_Willow_01_B": {
+      "orders": {
+        "1": {
+          "count": 15,
+          "angle_deg": 24.724624,
+          "length_ratio": 0.373378,
+          "thickness_ratio": 0.796162,
+          "taper": 0.088098
+        },
+        "2": {
+          "count": 77,
+          "angle_deg": 22.655512,
+          "length_ratio": 0.277608,
+          "thickness_ratio": 0.762783,
+          "taper": 0.256134
+        },
+        "3": {
+          "count": 147,
+          "angle_deg": 22.388472,
+          "length_ratio": 0.272939,
+          "thickness_ratio": 0.707419,
+          "taper": 0.32002
+        },
+        "4": {
+          "count": 87,
+          "angle_deg": 24.604514,
+          "length_ratio": 0.286226,
+          "thickness_ratio": 0.707794,
+          "taper": 0.410204
+        },
+        "5": {
+          "count": 12,
+          "angle_deg": 22.430852,
+          "length_ratio": 0.347565,
+          "thickness_ratio": 0.902341,
+          "taper": 0.594744
+        }
+      },
+      "first_branch_height_m": 0.0,
+      "trunk_curvature_deg_per_m": 44.53159008669672,
+      "height_m": 7.195827576027731,
+      "crown_ratio": 1.018933679987087,
+      "leaf_length_m": 0.08468281861022314,
+      "leaf_tilt_deg": 57.46898981933403,
+      "leaves_per_tip": 72.36570561456753,
+      "leaf_components": 95378,
+      "leafy_placements": 1318
+    },
+    "Tree_Goat_Willow_01_C": {
+      "orders": {
+        "1": {
+          "count": 16,
+          "angle_deg": 35.048273,
+          "length_ratio": 0.538784,
+          "thickness_ratio": 0.797684,
+          "taper": 0.111995
+        },
+        "2": {
+          "count": 112,
+          "angle_deg": 24.204716,
+          "length_ratio": 0.174348,
+          "thickness_ratio": 0.608934,
+          "taper": 0.393133
+        },
+        "3": {
+          "count": 209,
+          "angle_deg": 25.740194,
+          "length_ratio": 0.181508,
+          "thickness_ratio": 0.59817,
+          "taper": 0.531153
+        },
+        "4": {
+          "count": 141,
+          "angle_deg": 23.52062,
+          "length_ratio": 0.199744,
+          "thickness_ratio": 0.576296,
+          "taper": 0.628417
+        },
+        "5": {
+          "count": 17,
+          "angle_deg": 27.109576,
+          "length_ratio": 0.199637,
+          "thickness_ratio": 0.564099,
+          "taper": 0.602344
+        }
+      },
+      "first_branch_height_m": 0.0,
+      "trunk_curvature_deg_per_m": 80.03573970371676,
+      "height_m": 5.051228466149658,
+      "crown_ratio": 1.0145923456805626,
+      "leaf_length_m": 0.09560480033799727,
+      "leaf_tilt_deg": 58.83824564650915,
+      "leaves_per_tip": 55.85386473429951,
+      "leaf_components": 46247,
+      "leafy_placements": 828
+    },
+    "Tree_Goat_Willow_01_D": {
+      "orders": {
+        "1": {
+          "count": 49,
+          "angle_deg": 44.967879,
+          "length_ratio": 0.710595,
+          "thickness_ratio": 0.580174,
+          "taper": 0.143274
+        },
+        "2": {
+          "count": 185,
+          "angle_deg": 31.899062,
+          "length_ratio": 0.143504,
+          "thickness_ratio": 0.570434,
+          "taper": 0.745555
+        },
+        "3": {
+          "count": 62,
+          "angle_deg": 32.62734,
+          "length_ratio": 0.249049,
+          "thickness_ratio": 0.596174,
+          "taper": 0.78685
+        },
+        "4": {
+          "count": 1,
+          "angle_deg": 28.292479,
+          "length_ratio": 0.25052,
+          "thickness_ratio": 0.328988,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 0.0,
+      "trunk_curvature_deg_per_m": 67.30406840126457,
+      "height_m": 2.8564616539667154,
+      "crown_ratio": 0.6993770868693078,
+      "leaf_length_m": 0.09494897978136539,
+      "leaf_tilt_deg": 57.615548581488454,
+      "leaves_per_tip": 54.27196652719665,
+      "leaf_components": 25942,
+      "leafy_placements": 478
+    },
+    "Tree_Norway_Maple_01_A": {
+      "orders": {
+        "1": {
+          "count": 15,
+          "angle_deg": 36.448098,
+          "length_ratio": 0.110068,
+          "thickness_ratio": 0.803115,
+          "taper": 0.823062
+        },
+        "2": {
+          "count": 36,
+          "angle_deg": 41.019326,
+          "length_ratio": 0.295005,
+          "thickness_ratio": 0.877976,
+          "taper": 0.79457
+        },
+        "3": {
+          "count": 23,
+          "angle_deg": 42.283726,
+          "length_ratio": 0.223452,
+          "thickness_ratio": 0.949491,
+          "taper": 0.762498
+        },
+        "4": {
+          "count": 1,
+          "angle_deg": 27.879683,
+          "length_ratio": 0.333371,
+          "thickness_ratio": 0.61037,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 3.292685031890869,
+      "trunk_curvature_deg_per_m": 21.99650996408674,
+      "height_m": 15.973738137363979,
+      "crown_ratio": 1.556035562050702,
+      "leaf_length_m": 0.29165062980847856,
+      "leaf_tilt_deg": 60.67637850030931,
+      "leaves_per_tip": 42.45774647887324,
+      "leaf_components": 6029,
+      "leafy_placements": 142
+    },
+    "Tree_Norway_Maple_01_B": {
+      "orders": {
+        "1": {
+          "count": 16,
+          "angle_deg": 29.165623,
+          "length_ratio": 0.123149,
+          "thickness_ratio": 0.707551,
+          "taper": 0.497521
+        },
+        "2": {
+          "count": 19,
+          "angle_deg": 49.18495,
+          "length_ratio": 0.272043,
+          "thickness_ratio": 0.853634,
+          "taper": 0.599495
+        },
+        "3": {
+          "count": 4,
+          "angle_deg": 38.662806,
+          "length_ratio": 0.293158,
+          "thickness_ratio": 0.605479,
+          "taper": 0.727961
+        }
+      },
+      "first_branch_height_m": 2.8918421268463135,
+      "trunk_curvature_deg_per_m": 17.401057981410435,
+      "height_m": 14.697507499391195,
+      "crown_ratio": 1.8458574348637857,
+      "leaf_length_m": 0.18165749126691932,
+      "leaf_tilt_deg": 61.97143986357211,
+      "leaves_per_tip": 37.12290502793296,
+      "leaf_components": 6645,
+      "leafy_placements": 179
+    },
+    "Tree_Norway_Maple_01_C": {
+      "orders": {
+        "1": {
+          "count": 19,
+          "angle_deg": 71.882334,
+          "length_ratio": 0.137138,
+          "thickness_ratio": 0.657999,
+          "taper": 0.356828
+        },
+        "2": {
+          "count": 18,
+          "angle_deg": 39.503407,
+          "length_ratio": 0.181214,
+          "thickness_ratio": 0.728938,
+          "taper": 0.618839
+        },
+        "3": {
+          "count": 1,
+          "angle_deg": 37.985839,
+          "length_ratio": 0.331162,
+          "thickness_ratio": 0.838231,
+          "taper": 1.032063
+        }
+      },
+      "first_branch_height_m": 1.6969000101089478,
+      "trunk_curvature_deg_per_m": 67.45416853055634,
+      "height_m": 5.818632148929145,
+      "crown_ratio": 1.3772175488106384,
+      "leaf_length_m": 0.26109113973842524,
+      "leaf_tilt_deg": 25.607446794568315,
+      "leaves_per_tip": 1.0042735042735043,
+      "leaf_components": 470,
+      "leafy_placements": 468
+    },
+    "Tree_Norway_Maple_01_D": {
+      "orders": {
+        "1": {
+          "count": 8,
+          "angle_deg": 34.69952,
+          "length_ratio": 0.090674,
+          "thickness_ratio": 0.645278,
+          "taper": 0.384119
+        },
+        "2": {
+          "count": 2,
+          "angle_deg": 51.580598,
+          "length_ratio": 0.178654,
+          "thickness_ratio": 0.831337,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 1.712741732597351,
+      "trunk_curvature_deg_per_m": 44.36980148389179,
+      "height_m": 3.867948990904285,
+      "crown_ratio": 1.410704213947461,
+      "leaf_length_m": 0.23603562461265432,
+      "leaf_tilt_deg": 37.96309123428291,
+      "leaves_per_tip": 1.3064516129032258,
+      "leaf_components": 81,
+      "leafy_placements": 62
+    },
+    "Tree_Yoshino_Cherry_01_A": {
+      "orders": {
+        "1": {
+          "count": 10,
+          "angle_deg": 49.627798,
+          "length_ratio": 0.401743,
+          "thickness_ratio": 0.814207,
+          "taper": 0.427564
+        },
+        "2": {
+          "count": 58,
+          "angle_deg": 40.46472,
+          "length_ratio": 0.324713,
+          "thickness_ratio": 0.860085,
+          "taper": 0.694344
+        },
+        "3": {
+          "count": 141,
+          "angle_deg": 39.403149,
+          "length_ratio": 0.317511,
+          "thickness_ratio": 0.966253,
+          "taper": 0.849597
+        },
+        "4": {
+          "count": 135,
+          "angle_deg": 38.451762,
+          "length_ratio": 0.343207,
+          "thickness_ratio": 1.033327,
+          "taper": 0.840356
+        },
+        "5": {
+          "count": 64,
+          "angle_deg": 39.122611,
+          "length_ratio": 0.342341,
+          "thickness_ratio": 1.038943,
+          "taper": 0.807313
+        },
+        "6": {
+          "count": 12,
+          "angle_deg": 38.461065,
+          "length_ratio": 0.363491,
+          "thickness_ratio": 0.880805,
+          "taper": 0.900235
+        },
+        "7": {
+          "count": 1,
+          "angle_deg": 43.728614,
+          "length_ratio": 0.178568,
+          "thickness_ratio": 1.287544,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 1.1420512199401855,
+      "trunk_curvature_deg_per_m": 27.51974295633971,
+      "height_m": 8.483574199912288,
+      "crown_ratio": 0.5457704981550893,
+      "leaf_length_m": 0.013315559921798586,
+      "leaf_tilt_deg": 61.46780375878346,
+      "leaves_per_tip": 3425.4741744284506,
+      "leaf_components": 4045485,
+      "leafy_placements": 1181
+    },
+    "Tree_Yoshino_Cherry_01_B": {
+      "orders": {
+        "1": {
+          "count": 14,
+          "angle_deg": 26.103046,
+          "length_ratio": 0.390813,
+          "thickness_ratio": 0.749305,
+          "taper": 0.546174
+        },
+        "2": {
+          "count": 70,
+          "angle_deg": 30.479474,
+          "length_ratio": 0.232224,
+          "thickness_ratio": 0.725021,
+          "taper": 0.837466
+        },
+        "3": {
+          "count": 73,
+          "angle_deg": 38.734918,
+          "length_ratio": 0.151068,
+          "thickness_ratio": 0.916013,
+          "taper": 0.880455
+        },
+        "4": {
+          "count": 15,
+          "angle_deg": 30.681957,
+          "length_ratio": 0.141764,
+          "thickness_ratio": 0.959049,
+          "taper": 0.873301
+        },
+        "5": {
+          "count": 1,
+          "angle_deg": 46.059987,
+          "length_ratio": 0.388181,
+          "thickness_ratio": 0.071424,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 0.9758396148681641,
+      "trunk_curvature_deg_per_m": 37.136404459137616,
+      "height_m": 7.352472100351818,
+      "crown_ratio": 0.5902457505528689,
+      "leaf_length_m": 0.013521692709919432,
+      "leaf_tilt_deg": 60.038699845219966,
+      "leaves_per_tip": 2385.1550190597204,
+      "leaf_components": 1877117,
+      "leafy_placements": 787
+    },
+    "Tree_Yoshino_Cherry_01_C": {
+      "orders": {
+        "1": {
+          "count": 21,
+          "angle_deg": 40.150952,
+          "length_ratio": 0.414552,
+          "thickness_ratio": 0.783216,
+          "taper": 0.345234
+        },
+        "2": {
+          "count": 50,
+          "angle_deg": 39.626015,
+          "length_ratio": 0.279009,
+          "thickness_ratio": 1.170665,
+          "taper": 0.611396
+        },
+        "3": {
+          "count": 13,
+          "angle_deg": 49.589126,
+          "length_ratio": 0.387609,
+          "thickness_ratio": 0.781082,
+          "taper": 0.966614
+        },
+        "4": {
+          "count": 1,
+          "angle_deg": 79.6358,
+          "length_ratio": 0.913115,
+          "thickness_ratio": 1.061836,
+          "taper": null
+        }
+      },
+      "first_branch_height_m": 1.0635677576065063,
+      "trunk_curvature_deg_per_m": 62.18448882081193,
+      "height_m": 3.820985989413289,
+      "crown_ratio": 0.73297518454818,
+      "leaf_length_m": 0.012692406656811171,
+      "leaf_tilt_deg": 61.88800663484455,
+      "leaves_per_tip": 1114.9838187702264,
+      "leaf_components": 689060,
+      "leafy_placements": 618
+    },
+    "Tree_Yoshino_Cherry_01_D": {
+      "orders": {
+        "1": {
+          "count": 16,
+          "angle_deg": 36.479998,
+          "length_ratio": 0.252093,
+          "thickness_ratio": 0.946183,
+          "taper": 0.640785
+        },
+        "2": {
+          "count": 20,
+          "angle_deg": 39.225722,
+          "length_ratio": 0.261302,
+          "thickness_ratio": 0.866507,
+          "taper": 0.868773
+        }
+      },
+      "first_branch_height_m": 1.208125352859497,
+      "trunk_curvature_deg_per_m": 146.56396028760474,
+      "height_m": 2.528267978055456,
+      "crown_ratio": 0.6666081853140051,
+      "leaf_length_m": 0.012428193614670832,
+      "leaf_tilt_deg": 58.9952385353108,
+      "leaves_per_tip": 980.0205479452055,
+      "leaf_components": 143083,
+      "leafy_placements": 146
+    }
+  },
+  "generated": {
+    "English Oak": {
+      "target": "English_Oak_Forest",
+      "parameters": {
+        "branches": 21,
+        "start": 0.21033,
+        "tipRadius": 0.29741,
+        "height": 14.70163,
+        "spread": 0.09712,
+        "leafSize": 0.07989,
+        "bend": 2
+      },
+      "goal": {
+        "height_m": 14.223270695489811,
+        "crown_ratio": 2.00976525046957,
+        "leaf_length_m": 0.0758575133575199
+      },
+      "before": [
+        {
+          "height_m": 10.1716,
+          "crown_ratio": 0.592938,
+          "leaf_length_m": 0.167589,
+          "leaf_tilt_deg": 39.6967,
+          "leaves_per_tip": 25.2646,
+          "first_branch_height_m": 2.12637,
+          "trunk_curvature_deg_per_m": 15.6692,
+          "orders": {
+            "1": {
+              "angle_deg": 69.8655,
+              "length_ratio": 0.473983,
+              "thickness_ratio": 0.751414,
+              "taper": 0.0210938,
+              "count": 21
+            },
+            "2": {
+              "angle_deg": 45.55335,
+              "length_ratio": 0.382044,
+              "thickness_ratio": 0.9,
+              "taper": 0.0210938,
+              "count": 168
+            },
+            "3": {
+              "angle_deg": 59.314049999999995,
+              "length_ratio": 0.5412945,
+              "thickness_ratio": 0.5547955,
+              "taper": 0.027,
+              "count": 1512
+            }
+          },
+          "parameters": {
+            "height": 10.0,
+            "start": 0.235,
+            "spread": 0.615,
+            "leafSize": 0.182,
+            "branches": 21.0,
+            "bend": 0.75
+          }
+        },
+        {
+          "height_m": 10.2665,
+          "crown_ratio": 0.605672,
+          "leaf_length_m": 0.176293,
+          "leaf_tilt_deg": 37.1275,
+          "leaves_per_tip": 25.2745,
+          "first_branch_height_m": 1.97637,
+          "trunk_curvature_deg_per_m": 18.5073,
+          "orders": {
+            "1": {
+              "angle_deg": 71.7346,
+              "length_ratio": 0.502056,
+              "thickness_ratio": 0.752291,
+              "taper": 0.0210938,
+              "count": 21
+            },
+            "2": {
+              "angle_deg": 48.062200000000004,
+              "length_ratio": 0.37938099999999997,
+              "thickness_ratio": 0.9,
+              "taper": 0.0210938,
+              "count": 168
+            },
+            "3": {
+              "angle_deg": 57.94105,
+              "length_ratio": 0.523069,
+              "thickness_ratio": 0.5373435,
+              "taper": 0.027,
+              "count": 1512
+            }
+          },
+          "parameters": {
+            "height": 10.0,
+            "start": 0.235,
+            "spread": 0.615,
+            "leafSize": 0.182,
+            "branches": 21.0,
+            "bend": 0.75
+          }
+        },
+        {
+          "height_m": 10.1928,
+          "crown_ratio": 0.587841,
+          "leaf_length_m": 0.169894,
+          "leaf_tilt_deg": 37.7091,
+          "leaves_per_tip": 25.3393,
+          "first_branch_height_m": 2.07315,
+          "trunk_curvature_deg_per_m": 18.4468,
+          "orders": {
+            "1": {
+              "angle_deg": 62.2722,
+              "length_ratio": 0.478206,
+              "thickness_ratio": 0.754486,
+              "taper": 0.0210938,
+              "count": 21
+            },
+            "2": {
+              "angle_deg": 49.5535,
+              "length_ratio": 0.4007725,
+              "thickness_ratio": 0.9,
+              "taper": 0.0210938,
+              "count": 168
+            },
+            "3": {
+              "angle_deg": 59.67585,
+              "length_ratio": 0.520046,
+              "thickness_ratio": 0.5468085,
+              "taper": 0.027,
+              "count": 1512
+            }
+          },
+          "parameters": {
+            "height": 10.0,
+            "start": 0.235,
+            "spread": 0.615,
+            "leafSize": 0.182,
+            "branches": 21.0,
+            "bend": 0.75
+          }
+        },
+        {
+          "height_m": 9.9124,
+          "crown_ratio": 0.55356,
+          "leaf_length_m": 0.1699225,
+          "leaf_tilt_deg": 39.61455,
+          "leaves_per_tip": 25.3856,
+          "first_branch_height_m": 2.11438,
+          "trunk_curvature_deg_per_m": 16.2065,
+          "orders": {
+            "1": {
+              "angle_deg": 66.6025,
+              "length_ratio": 0.481753,
+              "thickness_ratio": 0.75059,
+              "taper": 0.0210938,
+              "count": 21
+            },
+            "2": {
+              "angle_deg": 51.48885,
+              "length_ratio": 0.3963235,
+              "thickness_ratio": 0.9,
+              "taper": 0.0210938,
+              "count": 168
+            },
+            "3": {
+              "angle_deg": 59.7397,
+              "length_ratio": 0.5267965,
+              "thickness_ratio": 0.5397905000000001,
+              "taper": 0.027,
+              "count": 1512
+            }
+          },
+          "parameters": {
+            "height": 10.0,
+            "start": 0.235,
+            "spread": 0.615,
+            "leafSize": 0.182,
+            "branches": 21.0,
+            "bend": 0.75
+          }
+        }
+      ],
+      "after": [
+        {
+          "height_m": 14.2351,
+          "crown_ratio": 1.73808,
+          "leaf_length_m": 0.0754539,
+          "leaf_tilt_deg": 40.5898,
+          "leaves_per_tip": 34.1622,
+          "first_branch_height_m": 2.85036,
+          "trunk_curvature_deg_per_m": 17.6981,
+          "orders": {
+            "1": {
+              "angle_deg": 49.7875,
+              "length_ratio": 0.145673,
+              "thickness_ratio": 0.73608,
+              "taper": 0.232352,
+              "count": 21
+            },
+            "2": {
+              "angle_deg": 36.5493,
+              "length_ratio": 0.223863,
+              "thickness_ratio": 0.7502755,
+              "taper": 0.232352,
+              "count": 168
+            },
+            "3": {
+              "angle_deg": 53.6961,
+              "length_ratio": 0.819684,
+              "thickness_ratio": 0.299118,
+              "taper": 0.29741,
+              "count": 1911
+            }
+          },
+          "parameters": {
+            "height": 14.7016,
+            "start": 0.21033,
+            "spread": 0.09712,
+            "leafSize": 0.07989,
+            "branches": 21.0,
+            "bend": 2.0
+          }
+        },
+        {
+          "height_m": 14.2419,
+          "crown_ratio": 2.09236,
+          "leaf_length_m": 0.07731779999999999,
+          "leaf_tilt_deg": 39.78295,
+          "leaves_per_tip": 34.1945,
+          "first_branch_height_m": 2.60398,
+          "trunk_curvature_deg_per_m": 20.5764,
+          "orders": {
+            "1": {
+              "angle_deg": 45.0488,
+              "length_ratio": 0.136442,
+              "thickness_ratio": 0.736966,
+              "taper": 0.232352,
+              "count": 21
+            },
+            "2": {
+              "angle_deg": 34.09825,
+              "length_ratio": 0.217697,
+              "thickness_ratio": 0.749966,
+              "taper": 0.232352,
+              "count": 168
+            },
+            "3": {
+              "angle_deg": 52.7556,
+              "length_ratio": 0.834805,
+              "thickness_ratio": 0.296757,
+              "taper": 0.29741,
+              "count": 1907
+            }
+          },
+          "parameters": {
+            "height": 14.7016,
+            "start": 0.21033,
+            "spread": 0.09712,
+            "leafSize": 0.07989,
+            "branches": 21.0,
+            "bend": 2.0
+          }
+        },
+        {
+          "height_m": 14.5644,
+          "crown_ratio": 1.79564,
+          "leaf_length_m": 0.0763023,
+          "leaf_tilt_deg": 40.961,
+          "leaves_per_tip": 34.1537,
+          "first_branch_height_m": 2.73442,
+          "trunk_curvature_deg_per_m": 21.2743,
+          "orders": {
+            "1": {
+              "angle_deg": 38.1484,
+              "length_ratio": 0.154811,
+              "thickness_ratio": 0.737323,
+              "taper": 0.232352,
+              "count": 21
+            },
+            "2": {
+              "angle_deg": 34.6457,
+              "length_ratio": 0.23385050000000002,
+              "thickness_ratio": 0.7502880000000001,
+              "taper": 0.232352,
+              "count": 168
+            },
+            "3": {
+              "angle_deg": 52.6862,
+              "length_ratio": 0.770927,
+              "thickness_ratio": 0.298497,
+              "taper": 0.29741,
+              "count": 1913
+            }
+          },
+          "parameters": {
+            "height": 14.7016,
+            "start": 0.21033,
+            "spread": 0.09712,
+            "leafSize": 0.07989,
+            "branches": 21.0,
+            "bend": 2.0
+          }
+        },
+        {
+          "height_m": 14.3875,
+          "crown_ratio": 1.91118,
+          "leaf_length_m": 0.0747851,
+          "leaf_tilt_deg": 39.4283,
+          "leaves_per_tip": 34.2621,
+          "first_branch_height_m": 2.82739,
+          "trunk_curvature_deg_per_m": 18.4406,
+          "orders": {
+            "1": {
+              "angle_deg": 46.2922,
+              "length_ratio": 0.12557,
+              "thickness_ratio": 0.735227,
+              "taper": 0.232352,
+              "count": 21
+            },
+            "2": {
+              "angle_deg": 35.475849999999994,
+              "length_ratio": 0.236211,
+              "thickness_ratio": 0.7500515,
+              "taper": 0.232352,
+              "count": 168
+            },
+            "3": {
+              "angle_deg": 53.140299999999996,
+              "length_ratio": 0.8367745,
+              "thickness_ratio": 0.297044,
+              "taper": 0.29741,
+              "count": 1900
+            }
+          },
+          "parameters": {
+            "height": 14.7016,
+            "start": 0.21033,
+            "spread": 0.09712,
+            "leafSize": 0.07989,
+            "branches": 21.0,
+            "bend": 2.0
+          }
+        }
+      ]
+    },
+    "Boxelder": {
+      "target": "Norway_Maple",
+      "parameters": {
+        "branches": 16,
+        "start": 0.24888,
+        "tipRadius": 0.5,
+        "height": 10.65566,
+        "spread": 0.18062,
+        "leafSize": 0.1898,
+        "bend": 1.49571
+      },
+      "goal": {
+        "height_m": 10.25806982416017,
+        "crown_ratio": 1.4833698879990815,
+        "leaf_length_m": 0.24856338217553978
+      },
+      "before": [
+        {
+          "height_m": 12.4793,
+          "crown_ratio": 0.662528,
+          "leaf_length_m": 0.42775,
+          "leaf_tilt_deg": 38.5084,
+          "leaves_per_tip": 21.5952,
+          "first_branch_height_m": 1.58151,
+          "trunk_curvature_deg_per_m": 11.1328,
+          "orders": {
+            "1": {
+              "angle_deg": 38.77275,
+              "length_ratio": 0.6946135,
+              "thickness_ratio": 0.674519,
+              "taper": 0.0210938,
+              "count": 14
+            },
+            "2": {
+              "angle_deg": 46.7145,
+              "length_ratio": 0.38727,
+              "thickness_ratio": 0.8805510000000001,
+              "taper": 0.0210938,
+              "count": 112
+            },
+            "3": {
+              "angle_deg": 69.4071,
+              "length_ratio": 0.507898,
+              "thickness_ratio": 0.5174015000000001,
+              "taper": 0.027,
+              "count": 672
+            }
+          },
+          "parameters": {
+            "height": 13.0,
+            "start": 0.154,
+            "spread": 0.593,
+            "leafSize": 0.325,
+            "branches": 14.0,
+            "bend": 0.52
+          }
+        },
+        {
+          "height_m": 12.4723,
+          "crown_ratio": 0.612198,
+          "leaf_length_m": 0.420187,
+          "leaf_tilt_deg": 37.3973,
+          "leaves_per_tip": 21.6086,
+          "first_branch_height_m": 1.35244,
+          "trunk_curvature_deg_per_m": 12.9042,
+          "orders": {
+            "1": {
+              "angle_deg": 37.2063,
+              "length_ratio": 0.734261,
+              "thickness_ratio": 0.6725485,
+              "taper": 0.0210938,
+              "count": 14
+            },
+            "2": {
+              "angle_deg": 47.37835,
+              "length_ratio": 0.376146,
+              "thickness_ratio": 0.8819015,
+              "taper": 0.0210938,
+              "count": 112
+            },
+            "3": {
+              "angle_deg": 69.03184999999999,
+              "length_ratio": 0.4942205,
+              "thickness_ratio": 0.5210135,
+              "taper": 0.027,
+              "count": 672
+            }
+          },
+          "parameters": {
+            "height": 13.0,
+            "start": 0.154,
+            "spread": 0.593,
+            "leafSize": 0.325,
+            "branches": 14.0,
+            "bend": 0.52
+          }
+        },
+        {
+          "height_m": 12.7372,
+          "crown_ratio": 0.634099,
+          "leaf_length_m": 0.431197,
+          "leaf_tilt_deg": 39.6229,
+          "leaves_per_tip": 21.5357,
+          "first_branch_height_m": 1.52371,
+          "trunk_curvature_deg_per_m": 12.8266,
+          "orders": {
+            "1": {
+              "angle_deg": 35.070899999999995,
+              "length_ratio": 0.6794605,
+              "thickness_ratio": 0.674554,
+              "taper": 0.0210938,
+              "count": 14
+            },
+            "2": {
+              "angle_deg": 44.68725,
+              "length_ratio": 0.3515935,
+              "thickness_ratio": 0.88132,
+              "taper": 0.0210938,
+              "count": 112
+            },
+            "3": {
+              "angle_deg": 69.21035,
+              "length_ratio": 0.5142205,
+              "thickness_ratio": 0.5086975,
+              "taper": 0.027,
+              "count": 672
+            }
+          },
+          "parameters": {
+            "height": 13.0,
+            "start": 0.154,
+            "spread": 0.593,
+            "leafSize": 0.325,
+            "branches": 14.0,
+            "bend": 0.52
+          }
+        },
+        {
+          "height_m": 12.692,
+          "crown_ratio": 0.580282,
+          "leaf_length_m": 0.429874,
+          "leaf_tilt_deg": 36.7127,
+          "leaves_per_tip": 21.7366,
+          "first_branch_height_m": 1.57238,
+          "trunk_curvature_deg_per_m": 11.3711,
+          "orders": {
+            "1": {
+              "angle_deg": 36.5888,
+              "length_ratio": 0.698016,
+              "thickness_ratio": 0.6714145,
+              "taper": 0.0210938,
+              "count": 14
+            },
+            "2": {
+              "angle_deg": 43.6623,
+              "length_ratio": 0.376893,
+              "thickness_ratio": 0.8820870000000001,
+              "taper": 0.0210938,
+              "count": 112
+            },
+            "3": {
+              "angle_deg": 69.61335,
+              "length_ratio": 0.504507,
+              "thickness_ratio": 0.5154259999999999,
+              "taper": 0.027,
+              "count": 672
+            }
+          },
+          "parameters": {
+            "height": 13.0,
+            "start": 0.154,
+            "spread": 0.593,
+            "leafSize": 0.325,
+            "branches": 14.0,
+            "bend": 0.52
+          }
+        }
+      ],
+      "after": [
+        {
+          "height_m": 10.1736,
+          "crown_ratio": 1.44261,
+          "leaf_length_m": 0.246889,
+          "leaf_tilt_deg": 39.0526,
+          "leaves_per_tip": 18.6185,
+          "first_branch_height_m": 1.88292,
+          "trunk_curvature_deg_per_m": 28.3181,
+          "orders": {
+            "1": {
+              "angle_deg": 37.18155,
+              "length_ratio": 0.39051749999999996,
+              "thickness_ratio": 0.7313324999999999,
+              "taper": 0.390625,
+              "count": 16
+            },
+            "2": {
+              "angle_deg": 32.3814,
+              "length_ratio": 0.2744095,
+              "thickness_ratio": 0.573571,
+              "taper": 0.390625,
+              "count": 128
+            },
+            "3": {
+              "angle_deg": 76.78275,
+              "length_ratio": 0.5748895,
+              "thickness_ratio": 0.26220350000000003,
+              "taper": 0.5,
+              "count": 768
+            }
+          },
+          "parameters": {
+            "height": 10.6557,
+            "start": 0.24888,
+            "spread": 0.18062,
+            "leafSize": 0.1898,
+            "branches": 16.0,
+            "bend": 1.49571
+          }
+        },
+        {
+          "height_m": 9.831,
+          "crown_ratio": 1.29866,
+          "leaf_length_m": 0.247,
+          "leaf_tilt_deg": 39.1522,
+          "leaves_per_tip": 18.2839,
+          "first_branch_height_m": 1.72156,
+          "trunk_curvature_deg_per_m": 32.3688,
+          "orders": {
+            "1": {
+              "angle_deg": 36.251400000000004,
+              "length_ratio": 0.42284750000000004,
+              "thickness_ratio": 0.7315320000000001,
+              "taper": 0.390625,
+              "count": 16
+            },
+            "2": {
+              "angle_deg": 35.0015,
+              "length_ratio": 0.2664065,
+              "thickness_ratio": 0.5732385,
+              "taper": 0.390625,
+              "count": 128
+            },
+            "3": {
+              "angle_deg": 76.70335,
+              "length_ratio": 0.5623184999999999,
+              "thickness_ratio": 0.2616095,
+              "taper": 0.5,
+              "count": 768
+            }
+          },
+          "parameters": {
+            "height": 10.6557,
+            "start": 0.24888,
+            "spread": 0.18062,
+            "leafSize": 0.1898,
+            "branches": 16.0,
+            "bend": 1.49571
+          }
+        },
+        {
+          "height_m": 9.83669,
+          "crown_ratio": 1.42583,
+          "leaf_length_m": 0.2520165,
+          "leaf_tilt_deg": 40.0554,
+          "leaves_per_tip": 18.5859,
+          "first_branch_height_m": 1.82195,
+          "trunk_curvature_deg_per_m": 33.0945,
+          "orders": {
+            "1": {
+              "angle_deg": 34.2117,
+              "length_ratio": 0.4221745,
+              "thickness_ratio": 0.7348415,
+              "taper": 0.390625,
+              "count": 16
+            },
+            "2": {
+              "angle_deg": 36.0471,
+              "length_ratio": 0.2438445,
+              "thickness_ratio": 0.573269,
+              "taper": 0.390625,
+              "count": 128
+            },
+            "3": {
+              "angle_deg": 75.20644999999999,
+              "length_ratio": 0.588715,
+              "thickness_ratio": 0.2600965,
+              "taper": 0.5,
+              "count": 768
+            }
+          },
+          "parameters": {
+            "height": 10.6557,
+            "start": 0.24888,
+            "spread": 0.18062,
+            "leafSize": 0.1898,
+            "branches": 16.0,
+            "bend": 1.49571
+          }
+        },
+        {
+          "height_m": 9.97346,
+          "crown_ratio": 1.36585,
+          "leaf_length_m": 0.247053,
+          "leaf_tilt_deg": 40.2584,
+          "leaves_per_tip": 18.4036,
+          "first_branch_height_m": 1.86864,
+          "trunk_curvature_deg_per_m": 29.0408,
+          "orders": {
+            "1": {
+              "angle_deg": 39.481,
+              "length_ratio": 0.401659,
+              "thickness_ratio": 0.7321445,
+              "taper": 0.390625,
+              "count": 16
+            },
+            "2": {
+              "angle_deg": 33.08365,
+              "length_ratio": 0.2670095,
+              "thickness_ratio": 0.572735,
+              "taper": 0.390625,
+              "count": 128
+            },
+            "3": {
+              "angle_deg": 75.69745,
+              "length_ratio": 0.5728985,
+              "thickness_ratio": 0.260917,
+              "taper": 0.5,
+              "count": 768
+            }
+          },
+          "parameters": {
+            "height": 10.6557,
+            "start": 0.24888,
+            "spread": 0.18062,
+            "leafSize": 0.1898,
+            "branches": 16.0,
+            "bend": 1.49571
+          }
+        }
+      ]
+    },
+    "Red Alder": {
+      "target": "Black_Alder",
+      "parameters": {
+        "branches": 30,
+        "start": 0.09219,
+        "tipRadius": 0.25162,
+        "height": 14.77433,
+        "spread": 0.17368,
+        "leafSize": 0.04,
+        "bend": 2
+      },
+      "goal": {
+        "height_m": 15.469977609127596,
+        "crown_ratio": 1.498473586829844,
+        "leaf_length_m": 0.021135716928026023
+      },
+      "before": [
+        {
+          "height_m": 24.0194,
+          "crown_ratio": 0.925936,
+          "leaf_length_m": 0.5008765,
+          "leaf_tilt_deg": 38.941649999999996,
+          "leaves_per_tip": 19.7018,
+          "first_branch_height_m": 7.15223,
+          "trunk_curvature_deg_per_m": 1.17345,
+          "orders": {
+            "1": {
+              "angle_deg": 52.1536,
+              "length_ratio": 0.248932,
+              "thickness_ratio": 0.763439,
+              "taper": 0.0210938,
+              "count": 19
+            },
+            "2": {
+              "angle_deg": 47.3463,
+              "length_ratio": 0.38516700000000004,
+              "thickness_ratio": 0.8805510000000001,
+              "taper": 0.0210938,
+              "count": 152
+            },
+            "3": {
+              "angle_deg": 66.04495,
+              "length_ratio": 0.711327,
+              "thickness_ratio": 0.5232745000000001,
+              "taper": 0.027,
+              "count": 912
+            }
+          },
+          "parameters": {
+            "height": 23.0,
+            "start": 0.29,
+            "spread": 0.38,
+            "leafSize": 0.22,
+            "branches": 19.0,
+            "bend": 0.16
+          }
+        },
+        {
+          "height_m": 23.8479,
+          "crown_ratio": 0.963256,
+          "leaf_length_m": 0.505636,
+          "leaf_tilt_deg": 38.1204,
+          "leaves_per_tip": 19.6798,
+          "first_branch_height_m": 6.75387,
+          "trunk_curvature_deg_per_m": 1.25015,
+          "orders": {
+            "1": {
+              "angle_deg": 48.5012,
+              "length_ratio": 0.29214,
+              "thickness_ratio": 0.763816,
+              "taper": 0.0210938,
+              "count": 19
+            },
+            "2": {
+              "angle_deg": 48.3059,
+              "length_ratio": 0.3763595,
+              "thickness_ratio": 0.8819015,
+              "taper": 0.0210938,
+              "count": 152
+            },
+            "3": {
+              "angle_deg": 66.73385,
+              "length_ratio": 0.7052799999999999,
+              "thickness_ratio": 0.5228055,
+              "taper": 0.027,
+              "count": 912
+            }
+          },
+          "parameters": {
+            "height": 23.0,
+            "start": 0.29,
+            "spread": 0.38,
+            "leafSize": 0.22,
+            "branches": 19.0,
+            "bend": 0.16
+          }
+        },
+        {
+          "height_m": 24.6494,
+          "crown_ratio": 0.912234,
+          "leaf_length_m": 0.507693,
+          "leaf_tilt_deg": 37.0182,
+          "leaves_per_tip": 19.7357,
+          "first_branch_height_m": 7.05288,
+          "trunk_curvature_deg_per_m": 1.26556,
+          "orders": {
+            "1": {
+              "angle_deg": 48.7664,
+              "length_ratio": 0.264497,
+              "thickness_ratio": 0.76143,
+              "taper": 0.0210938,
+              "count": 19
+            },
+            "2": {
+              "angle_deg": 48.280699999999996,
+              "length_ratio": 0.3664575,
+              "thickness_ratio": 0.882042,
+              "taper": 0.0210938,
+              "count": 152
+            },
+            "3": {
+              "angle_deg": 66.56360000000001,
+              "length_ratio": 0.702326,
+              "thickness_ratio": 0.514419,
+              "taper": 0.027,
+              "count": 912
+            }
+          },
+          "parameters": {
+            "height": 23.0,
+            "start": 0.29,
+            "spread": 0.38,
+            "leafSize": 0.22,
+            "branches": 19.0,
+            "bend": 0.16
+          }
+        },
+        {
+          "height_m": 23.9082,
+          "crown_ratio": 0.773584,
+          "leaf_length_m": 0.505506,
+          "leaf_tilt_deg": 38.378,
+          "leaves_per_tip": 19.7379,
+          "first_branch_height_m": 7.13506,
+          "trunk_curvature_deg_per_m": 1.1584,
+          "orders": {
+            "1": {
+              "angle_deg": 48.6427,
+              "length_ratio": 0.272678,
+              "thickness_ratio": 0.76194,
+              "taper": 0.0210938,
+              "count": 19
+            },
+            "2": {
+              "angle_deg": 47.5939,
+              "length_ratio": 0.3703155,
+              "thickness_ratio": 0.8820870000000001,
+              "taper": 0.0210938,
+              "count": 152
+            },
+            "3": {
+              "angle_deg": 67.12355,
+              "length_ratio": 0.709381,
+              "thickness_ratio": 0.5154259999999999,
+              "taper": 0.027,
+              "count": 912
+            }
+          },
+          "parameters": {
+            "height": 23.0,
+            "start": 0.29,
+            "spread": 0.38,
+            "leafSize": 0.22,
+            "branches": 19.0,
+            "bend": 0.16
+          }
+        }
+      ],
+      "after": [
+        {
+          "height_m": 15.4024,
+          "crown_ratio": 1.59699,
+          "leaf_length_m": 0.09346065,
+          "leaf_tilt_deg": 38.482150000000004,
+          "leaves_per_tip": 13.9229,
+          "first_branch_height_m": 1.65227,
+          "trunk_curvature_deg_per_m": 12.9057,
+          "orders": {
+            "1": {
+              "angle_deg": 41.56165,
+              "length_ratio": 0.1704365,
+              "thickness_ratio": 0.640475,
+              "taper": 0.196578,
+              "count": 30
+            },
+            "2": {
+              "angle_deg": 37.5273,
+              "length_ratio": 0.286608,
+              "thickness_ratio": 0.702576,
+              "taper": 0.196578,
+              "count": 240
+            },
+            "3": {
+              "angle_deg": 67.1174,
+              "length_ratio": 0.768349,
+              "thickness_ratio": 0.3224595,
+              "taper": 0.25162,
+              "count": 1440
+            }
+          },
+          "parameters": {
+            "height": 14.7743,
+            "start": 0.09219,
+            "spread": 0.17368,
+            "leafSize": 0.04,
+            "branches": 30.0,
+            "bend": 2.0
+          }
+        },
+        {
+          "height_m": 15.4043,
+          "crown_ratio": 1.46899,
+          "leaf_length_m": 0.09210095,
+          "leaf_tilt_deg": 39.11815,
+          "leaves_per_tip": 13.9285,
+          "first_branch_height_m": 1.4392,
+          "trunk_curvature_deg_per_m": 13.5662,
+          "orders": {
+            "1": {
+              "angle_deg": 41.12155,
+              "length_ratio": 0.1706935,
+              "thickness_ratio": 0.6400015,
+              "taper": 0.196578,
+              "count": 30
+            },
+            "2": {
+              "angle_deg": 38.91375,
+              "length_ratio": 0.28308900000000004,
+              "thickness_ratio": 0.7026095,
+              "taper": 0.196578,
+              "count": 240
+            },
+            "3": {
+              "angle_deg": 69.81694999999999,
+              "length_ratio": 0.7832245,
+              "thickness_ratio": 0.32124949999999997,
+              "taper": 0.25162,
+              "count": 1440
+            }
+          },
+          "parameters": {
+            "height": 14.7743,
+            "start": 0.09219,
+            "spread": 0.17368,
+            "leafSize": 0.04,
+            "branches": 30.0,
+            "bend": 2.0
+          }
+        },
+        {
+          "height_m": 15.2294,
+          "crown_ratio": 1.40684,
+          "leaf_length_m": 0.0927404,
+          "leaf_tilt_deg": 39.1011,
+          "leaves_per_tip": 13.9889,
+          "first_branch_height_m": 1.59415,
+          "trunk_curvature_deg_per_m": 14.2167,
+          "orders": {
+            "1": {
+              "angle_deg": 42.5603,
+              "length_ratio": 0.18182900000000002,
+              "thickness_ratio": 0.6409994999999999,
+              "taper": 0.196578,
+              "count": 30
+            },
+            "2": {
+              "angle_deg": 38.7425,
+              "length_ratio": 0.2773255,
+              "thickness_ratio": 0.7025675,
+              "taper": 0.196578,
+              "count": 240
+            },
+            "3": {
+              "angle_deg": 68.08850000000001,
+              "length_ratio": 0.8000585,
+              "thickness_ratio": 0.322234,
+              "taper": 0.25162,
+              "count": 1440
+            }
+          },
+          "parameters": {
+            "height": 14.7743,
+            "start": 0.09219,
+            "spread": 0.17368,
+            "leafSize": 0.04,
+            "branches": 30.0,
+            "bend": 2.0
+          }
+        },
+        {
+          "height_m": 15.4402,
+          "crown_ratio": 1.42044,
+          "leaf_length_m": 0.08987585000000001,
+          "leaf_tilt_deg": 37.5116,
+          "leaves_per_tip": 13.9764,
+          "first_branch_height_m": 1.61186,
+          "trunk_curvature_deg_per_m": 12.6971,
+          "orders": {
+            "1": {
+              "angle_deg": 38.644099999999995,
+              "length_ratio": 0.176477,
+              "thickness_ratio": 0.6405405,
+              "taper": 0.196578,
+              "count": 30
+            },
+            "2": {
+              "angle_deg": 35.946200000000005,
+              "length_ratio": 0.29660050000000004,
+              "thickness_ratio": 0.703019,
+              "taper": 0.196578,
+              "count": 240
+            },
+            "3": {
+              "angle_deg": 69.31425,
+              "length_ratio": 0.764778,
+              "thickness_ratio": 0.3220345,
+              "taper": 0.25162,
+              "count": 1440
+            }
+          },
+          "parameters": {
+            "height": 14.7743,
+            "start": 0.09219,
+            "spread": 0.17368,
+            "leafSize": 0.04,
+            "branches": 30.0,
+            "bend": 2.0
+          }
+        }
+      ]
+    },
+    "Goat Willow": {
+      "target": "Goat_Willow",
+      "parameters": {
+        "branches": 19,
+        "start": 0.02,
+        "tipRadius": 0.15471,
+        "height": 6.33609,
+        "spread": 0.34735,
+        "leafSize": 0.09897,
+        "bend": 2
+      },
+      "goal": {
+        "height_m": 6.123528021088694,
+        "crown_ratio": 0.9847328369264965,
+        "leaf_length_m": 0.09008682024899076
+      },
+      "before": [
+        {
+          "height_m": 8.52505,
+          "crown_ratio": 0.775473,
+          "leaf_length_m": 0.172514,
+          "leaf_tilt_deg": 39.9558,
+          "leaves_per_tip": 16.5868,
+          "first_branch_height_m": 1.69177,
+          "trunk_curvature_deg_per_m": 13.2362,
+          "orders": {
+            "1": {
+              "angle_deg": 49.7738,
+              "length_ratio": 0.383584,
+              "thickness_ratio": 0.694582,
+              "taper": 0.0210938,
+              "count": 17
+            },
+            "2": {
+              "angle_deg": 45.233,
+              "length_ratio": 0.369304,
+              "thickness_ratio": 0.891189,
+              "taper": 0.0210938,
+              "count": 119
+            },
+            "3": {
+              "angle_deg": 69.07325,
+              "length_ratio": 0.6147615,
+              "thickness_ratio": 0.5292335,
+              "taper": 0.027,
+              "count": 714
+            }
+          },
+          "parameters": {
+            "height": 9.0,
+            "start": 0.19,
+            "spread": 0.54,
+            "leafSize": 0.19,
+            "branches": 17.0,
+            "bend": 0.59
+          }
+        },
+        {
+          "height_m": 8.56293,
+          "crown_ratio": 0.631104,
+          "leaf_length_m": 0.173908,
+          "leaf_tilt_deg": 38.3893,
+          "leaves_per_tip": 16.4048,
+          "first_branch_height_m": 1.51733,
+          "trunk_curvature_deg_per_m": 15.268,
+          "orders": {
+            "1": {
+              "angle_deg": 55.899,
+              "length_ratio": 0.346336,
+              "thickness_ratio": 0.695841,
+              "taper": 0.0210938,
+              "count": 17
+            },
+            "2": {
+              "angle_deg": 51.0496,
+              "length_ratio": 0.370336,
+              "thickness_ratio": 0.882689,
+              "taper": 0.0210938,
+              "count": 119
+            },
+            "3": {
+              "angle_deg": 71.56105,
+              "length_ratio": 0.586387,
+              "thickness_ratio": 0.5294019999999999,
+              "taper": 0.027,
+              "count": 714
+            }
+          },
+          "parameters": {
+            "height": 9.0,
+            "start": 0.19,
+            "spread": 0.54,
+            "leafSize": 0.19,
+            "branches": 17.0,
+            "bend": 0.59
+          }
+        },
+        {
+          "height_m": 8.57283,
+          "crown_ratio": 0.804432,
+          "leaf_length_m": 0.174293,
+          "leaf_tilt_deg": 39.7365,
+          "leaves_per_tip": 16.5812,
+          "first_branch_height_m": 1.64226,
+          "trunk_curvature_deg_per_m": 15.2142,
+          "orders": {
+            "1": {
+              "angle_deg": 49.2566,
+              "length_ratio": 0.381609,
+              "thickness_ratio": 0.695411,
+              "taper": 0.0210938,
+              "count": 17
+            },
+            "2": {
+              "angle_deg": 48.4922,
+              "length_ratio": 0.377849,
+              "thickness_ratio": 0.880266,
+              "taper": 0.0210938,
+              "count": 119
+            },
+            "3": {
+              "angle_deg": 69.57255,
+              "length_ratio": 0.5824275,
+              "thickness_ratio": 0.519664,
+              "taper": 0.027,
+              "count": 714
+            }
+          },
+          "parameters": {
+            "height": 9.0,
+            "start": 0.19,
+            "spread": 0.54,
+            "leafSize": 0.19,
+            "branches": 17.0,
+            "bend": 0.59
+          }
+        },
+        {
+          "height_m": 8.56066,
+          "crown_ratio": 0.702706,
+          "leaf_length_m": 0.17229,
+          "leaf_tilt_deg": 37.58125,
+          "leaves_per_tip": 16.3333,
+          "first_branch_height_m": 1.68279,
+          "trunk_curvature_deg_per_m": 13.4984,
+          "orders": {
+            "1": {
+              "angle_deg": 51.9141,
+              "length_ratio": 0.402015,
+              "thickness_ratio": 0.696317,
+              "taper": 0.0210938,
+              "count": 17
+            },
+            "2": {
+              "angle_deg": 49.2507,
+              "length_ratio": 0.374363,
+              "thickness_ratio": 0.885953,
+              "taper": 0.0210938,
+              "count": 119
+            },
+            "3": {
+              "angle_deg": 70.48675,
+              "length_ratio": 0.5927260000000001,
+              "thickness_ratio": 0.5254920000000001,
+              "taper": 0.027,
+              "count": 714
+            }
+          },
+          "parameters": {
+            "height": 9.0,
+            "start": 0.19,
+            "spread": 0.54,
+            "leafSize": 0.19,
+            "branches": 17.0,
+            "bend": 0.59
+          }
+        }
+      ],
+      "after": [
+        {
+          "height_m": 6.15085,
+          "crown_ratio": 1.09857,
+          "leaf_length_m": 0.0921076,
+          "leaf_tilt_deg": 41.1944,
+          "leaves_per_tip": 12.6679,
+          "first_branch_height_m": 0.291277,
+          "trunk_curvature_deg_per_m": 38.158,
+          "orders": {
+            "1": {
+              "angle_deg": 49.6152,
+              "length_ratio": 0.267992,
+              "thickness_ratio": 0.606556,
+              "taper": 0.120867,
+              "count": 19
+            },
+            "2": {
+              "angle_deg": 45.9747,
+              "length_ratio": 0.406137,
+              "thickness_ratio": 0.776514,
+              "taper": 0.120867,
+              "count": 133
+            },
+            "3": {
+              "angle_deg": 68.8724,
+              "length_ratio": 0.6724924999999999,
+              "thickness_ratio": 0.38202250000000004,
+              "taper": 0.15471,
+              "count": 798
+            }
+          },
+          "parameters": {
+            "height": 6.33609,
+            "start": 0.02,
+            "spread": 0.34735,
+            "leafSize": 0.09897,
+            "branches": 19.0,
+            "bend": 2.0
+          }
+        },
+        {
+          "height_m": 5.95647,
+          "crown_ratio": 0.904236,
+          "leaf_length_m": 0.08870990000000001,
+          "leaf_tilt_deg": 38.33755,
+          "leaves_per_tip": 12.6115,
+          "first_branch_height_m": 0.152847,
+          "trunk_curvature_deg_per_m": 43.2843,
+          "orders": {
+            "1": {
+              "angle_deg": 59.998,
+              "length_ratio": 0.256707,
+              "thickness_ratio": 0.607338,
+              "taper": 0.120867,
+              "count": 19
+            },
+            "2": {
+              "angle_deg": 51.1297,
+              "length_ratio": 0.393356,
+              "thickness_ratio": 0.771628,
+              "taper": 0.120867,
+              "count": 133
+            },
+            "3": {
+              "angle_deg": 71.21025,
+              "length_ratio": 0.6598855,
+              "thickness_ratio": 0.381169,
+              "taper": 0.15471,
+              "count": 798
+            }
+          },
+          "parameters": {
+            "height": 6.33609,
+            "start": 0.02,
+            "spread": 0.34735,
+            "leafSize": 0.09897,
+            "branches": 19.0,
+            "bend": 2.0
+          }
+        },
+        {
+          "height_m": 6.02224,
+          "crown_ratio": 1.02182,
+          "leaf_length_m": 0.08885799999999999,
+          "leaf_tilt_deg": 39.542649999999995,
+          "leaves_per_tip": 12.4662,
+          "first_branch_height_m": 0.239816,
+          "trunk_curvature_deg_per_m": 44.8322,
+          "orders": {
+            "1": {
+              "angle_deg": 47.0416,
+              "length_ratio": 0.282998,
+              "thickness_ratio": 0.607165,
+              "taper": 0.120867,
+              "count": 19
+            },
+            "2": {
+              "angle_deg": 48.0311,
+              "length_ratio": 0.406882,
+              "thickness_ratio": 0.770316,
+              "taper": 0.120867,
+              "count": 133
+            },
+            "3": {
+              "angle_deg": 70.10025,
+              "length_ratio": 0.652485,
+              "thickness_ratio": 0.3801015,
+              "taper": 0.15471,
+              "count": 798
+            }
+          },
+          "parameters": {
+            "height": 6.33609,
+            "start": 0.02,
+            "spread": 0.34735,
+            "leafSize": 0.09897,
+            "branches": 19.0,
+            "bend": 2.0
+          }
+        },
+        {
+          "height_m": 6.19354,
+          "crown_ratio": 1.03322,
+          "leaf_length_m": 0.0901505,
+          "leaf_tilt_deg": 39.171400000000006,
+          "leaves_per_tip": 12.5652,
+          "first_branch_height_m": 0.284839,
+          "trunk_curvature_deg_per_m": 39.1468,
+          "orders": {
+            "1": {
+              "angle_deg": 51.8885,
+              "length_ratio": 0.280028,
+              "thickness_ratio": 0.607831,
+              "taper": 0.120867,
+              "count": 19
+            },
+            "2": {
+              "angle_deg": 49.4916,
+              "length_ratio": 0.400714,
+              "thickness_ratio": 0.771898,
+              "taper": 0.120867,
+              "count": 133
+            },
+            "3": {
+              "angle_deg": 70.48675,
+              "length_ratio": 0.6675279999999999,
+              "thickness_ratio": 0.381123,
+              "taper": 0.15471,
+              "count": 798
+            }
+          },
+          "parameters": {
+            "height": 6.33609,
+            "start": 0.02,
+            "spread": 0.34735,
+            "leafSize": 0.09897,
+            "branches": 19.0,
+            "bend": 2.0
+          }
+        }
+      ]
+    },
+    "Aleppo Pine": {
+      "target": "Aleppo_Pine",
+      "parameters": {
+        "branches": 10,
+        "start": 0.40035,
+        "tipRadius": 0.39574,
+        "height": 11.49496,
+        "spread": 0.43183,
+        "leafSize": 0.06032,
+        "bend": 1.75361
+      },
+      "goal": {
+        "height_m": 13.014577965566898,
+        "crown_ratio": 0.5206072433357988,
+        "leaf_length_m": 0.1301231552722344
+      },
+      "before": [
+        {
+          "height_m": 16.566,
+          "crown_ratio": 0.588805,
+          "leaf_length_m": 0.629933,
+          "leaf_tilt_deg": 39.0859,
+          "leaves_per_tip": 51.91,
+          "first_branch_height_m": 8.73401,
+          "trunk_curvature_deg_per_m": 5.72698,
+          "orders": {
+            "1": {
+              "angle_deg": 41.456599999999995,
+              "length_ratio": 0.349275,
+              "thickness_ratio": 1.46764,
+              "taper": 0.0210938,
+              "count": 10
+            },
+            "2": {
+              "angle_deg": 44.91965,
+              "length_ratio": 0.38827500000000004,
+              "thickness_ratio": 0.9,
+              "taper": 0.0210938,
+              "count": 100
+            },
+            "3": {
+              "angle_deg": 64.5651,
+              "length_ratio": 0.5416325,
+              "thickness_ratio": 0.703125,
+              "taper": 0.027,
+              "count": 600
+            }
+          },
+          "parameters": {
+            "height": 15.0,
+            "start": 0.74,
+            "spread": 0.29,
+            "leafSize": 0.29,
+            "branches": 10.0,
+            "bend": 0.32
+          }
+        },
+        {
+          "height_m": 17.129,
+          "crown_ratio": 0.565109,
+          "leaf_length_m": 0.6362705,
+          "leaf_tilt_deg": 38.789100000000005,
+          "leaves_per_tip": 52.0183,
+          "first_branch_height_m": 8.5953,
+          "trunk_curvature_deg_per_m": 6.89064,
+          "orders": {
+            "1": {
+              "angle_deg": 50.602450000000005,
+              "length_ratio": 0.3777815,
+              "thickness_ratio": 1.472285,
+              "taper": 0.0210938,
+              "count": 10
+            },
+            "2": {
+              "angle_deg": 43.8744,
+              "length_ratio": 0.393438,
+              "thickness_ratio": 0.9,
+              "taper": 0.0210938,
+              "count": 100
+            },
+            "3": {
+              "angle_deg": 66.29830000000001,
+              "length_ratio": 0.5015944999999999,
+              "thickness_ratio": 0.703125,
+              "taper": 0.027,
+              "count": 600
+            }
+          },
+          "parameters": {
+            "height": 15.0,
+            "start": 0.74,
+            "spread": 0.29,
+            "leafSize": 0.29,
+            "branches": 10.0,
+            "bend": 0.32
+          }
+        },
+        {
+          "height_m": 17.1906,
+          "crown_ratio": 0.560996,
+          "leaf_length_m": 0.6320905,
+          "leaf_tilt_deg": 37.78515,
+          "leaves_per_tip": 52.4933,
+          "first_branch_height_m": 8.69909,
+          "trunk_curvature_deg_per_m": 6.68754,
+          "orders": {
+            "1": {
+              "angle_deg": 50.699200000000005,
+              "length_ratio": 0.360475,
+              "thickness_ratio": 1.462205,
+              "taper": 0.0210938,
+              "count": 10
+            },
+            "2": {
+              "angle_deg": 45.29205,
+              "length_ratio": 0.382811,
+              "thickness_ratio": 0.9,
+              "taper": 0.0210938,
+              "count": 100
+            },
+            "3": {
+              "angle_deg": 65.70885000000001,
+              "length_ratio": 0.5224975000000001,
+              "thickness_ratio": 0.703125,
+              "taper": 0.027,
+              "count": 600
+            }
+          },
+          "parameters": {
+            "height": 15.0,
+            "start": 0.74,
+            "spread": 0.29,
+            "leafSize": 0.29,
+            "branches": 10.0,
+            "bend": 0.32
+          }
+        },
+        {
+          "height_m": 16.8174,
+          "crown_ratio": 0.526231,
+          "leaf_length_m": 0.641297,
+          "leaf_tilt_deg": 38.8703,
+          "leaves_per_tip": 52.5483,
+          "first_branch_height_m": 8.72509,
+          "trunk_curvature_deg_per_m": 5.94005,
+          "orders": {
+            "1": {
+              "angle_deg": 49.94565,
+              "length_ratio": 0.37949900000000003,
+              "thickness_ratio": 1.47581,
+              "taper": 0.0210938,
+              "count": 10
+            },
+            "2": {
+              "angle_deg": 49.1583,
+              "length_ratio": 0.39324250000000005,
+              "thickness_ratio": 0.9,
+              "taper": 0.0210938,
+              "count": 100
+            },
+            "3": {
+              "angle_deg": 64.72290000000001,
+              "length_ratio": 0.5164385,
+              "thickness_ratio": 0.703125,
+              "taper": 0.027,
+              "count": 600
+            }
+          },
+          "parameters": {
+            "height": 15.0,
+            "start": 0.74,
+            "spread": 0.29,
+            "leafSize": 0.29,
+            "branches": 10.0,
+            "bend": 0.32
+          }
+        }
+      ],
+      "after": [
+        {
+          "height_m": 12.7177,
+          "crown_ratio": 0.533459,
+          "leaf_length_m": 0.130625,
+          "leaf_tilt_deg": 38.5993,
+          "leaves_per_tip": 41.975,
+          "first_branch_height_m": 3.88936,
+          "trunk_curvature_deg_per_m": 23.9842,
+          "orders": {
+            "1": {
+              "angle_deg": 75.70095,
+              "length_ratio": 0.42404200000000003,
+              "thickness_ratio": 0.857478,
+              "taper": 0.309172,
+              "count": 10
+            },
+            "2": {
+              "angle_deg": 42.7144,
+              "length_ratio": 0.4278035,
+              "thickness_ratio": 0.842589,
+              "taper": 0.309172,
+              "count": 100
+            },
+            "3": {
+              "angle_deg": 64.5651,
+              "length_ratio": 0.45495399999999997,
+              "thickness_ratio": 0.394326,
+              "taper": 0.39574,
+              "count": 600
+            }
+          },
+          "parameters": {
+            "height": 11.495,
+            "start": 0.40035,
+            "spread": 0.43183,
+            "leafSize": 0.06032,
+            "branches": 10.0,
+            "bend": 1.75361
+          }
+        },
+        {
+          "height_m": 13.2159,
+          "crown_ratio": 0.486092,
+          "leaf_length_m": 0.132685,
+          "leaf_tilt_deg": 39.354749999999996,
+          "leaves_per_tip": 42.2683,
+          "first_branch_height_m": 3.60561,
+          "trunk_curvature_deg_per_m": 29.0735,
+          "orders": {
+            "1": {
+              "angle_deg": 72.92699999999999,
+              "length_ratio": 0.4814395,
+              "thickness_ratio": 0.858221,
+              "taper": 0.309172,
+              "count": 10
+            },
+            "2": {
+              "angle_deg": 42.9105,
+              "length_ratio": 0.4264445,
+              "thickness_ratio": 0.8418950000000001,
+              "taper": 0.309172,
+              "count": 100
+            },
+            "3": {
+              "angle_deg": 66.29830000000001,
+              "length_ratio": 0.43291,
+              "thickness_ratio": 0.397667,
+              "taper": 0.39574,
+              "count": 600
+            }
+          },
+          "parameters": {
+            "height": 11.495,
+            "start": 0.40035,
+            "spread": 0.43183,
+            "leafSize": 0.06032,
+            "branches": 10.0,
+            "bend": 1.75361
+          }
+        },
+        {
+          "height_m": 13.9441,
+          "crown_ratio": 0.561088,
+          "leaf_length_m": 0.129669,
+          "leaf_tilt_deg": 39.5839,
+          "leaves_per_tip": 42.6333,
+          "first_branch_height_m": 3.79023,
+          "trunk_curvature_deg_per_m": 29.1104,
+          "orders": {
+            "1": {
+              "angle_deg": 68.43695,
+              "length_ratio": 0.4441705,
+              "thickness_ratio": 0.8592515000000001,
+              "taper": 0.309172,
+              "count": 10
+            },
+            "2": {
+              "angle_deg": 44.4722,
+              "length_ratio": 0.416604,
+              "thickness_ratio": 0.840676,
+              "taper": 0.309172,
+              "count": 100
+            },
+            "3": {
+              "angle_deg": 65.70885000000001,
+              "length_ratio": 0.447943,
+              "thickness_ratio": 0.401489,
+              "taper": 0.39574,
+              "count": 600
+            }
+          },
+          "parameters": {
+            "height": 11.495,
+            "start": 0.40035,
+            "spread": 0.43183,
+            "leafSize": 0.06032,
+            "branches": 10.0,
+            "bend": 1.75361
+          }
+        },
+        {
+          "height_m": 13.0377,
+          "crown_ratio": 0.479128,
+          "leaf_length_m": 0.13184099999999999,
+          "leaf_tilt_deg": 39.99445,
+          "leaves_per_tip": 42.0867,
+          "first_branch_height_m": 3.85981,
+          "trunk_curvature_deg_per_m": 25.411,
+          "orders": {
+            "1": {
+              "angle_deg": 60.0043,
+              "length_ratio": 0.4853105,
+              "thickness_ratio": 0.8581110000000001,
+              "taper": 0.309172,
+              "count": 10
+            },
+            "2": {
+              "angle_deg": 46.1317,
+              "length_ratio": 0.432825,
+              "thickness_ratio": 0.8394775,
+              "taper": 0.309172,
+              "count": 100
+            },
+            "3": {
+              "angle_deg": 64.72290000000001,
+              "length_ratio": 0.445148,
+              "thickness_ratio": 0.4023625,
+              "taper": 0.39574,
+              "count": 600
+            }
+          },
+          "parameters": {
+            "height": 11.495,
+            "start": 0.40035,
+            "spread": 0.43183,
+            "leafSize": 0.06032,
+            "branches": 10.0,
+            "bend": 1.75361
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,3 +1,6 @@
+#ifndef RT_PLAYER
+#include "Import/StudioUsd.h"
+#endif
 #include "PostProcess/PostService.h"
 #include "Core/RuntimeProjectHost.h"
 /*
@@ -116,6 +119,8 @@ extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
 // interactive shading mode that pointer is the viewport backend.
 extern std::unique_ptr<Backend::IBackend> g_backend;
 
+#include "TerrainFillCommand.h"
+
 namespace rtapi {
 
 // g_ctx and g_history have external linkage within rtapi so they can be
@@ -167,6 +172,7 @@ bool parseMaterialParam(const std::string& name, MaterialParamKind& out, bool& i
     if (name == "transmission") { out = MaterialParamKind::Transmission; return true; }
     if (name == "ior") { out = MaterialParamKind::Ior; return true; }
     if (name == "opacity") { out = MaterialParamKind::Opacity; return true; }
+    if (name == "translucent") { out = MaterialParamKind::Translucent; return true; }
     if (name == "alpha_cutout") { out = MaterialParamKind::AlphaCutout; return true; }
     // Thin-shell film.
     if (name == "is_bubble") { out = MaterialParamKind::IsBubble; return true; }
@@ -224,6 +230,7 @@ MaterialValue readMaterialValue(const PrincipledBSDF& material, MaterialParamKin
         case MaterialParamKind::Transmission:     value.scalar = material.transmission; break;
         case MaterialParamKind::Ior:              value.scalar = material.ior; break;
         case MaterialParamKind::Opacity:          value.scalar = material.opacityProperty.alpha; break;
+        case MaterialParamKind::Translucent:      value.scalar = material.translucent; break;
         case MaterialParamKind::AlphaCutout:      value.scalar = material.coverage.alphaCutout ? 1.0f : 0.0f; break;
         // Bools and ints ride the scalar (bool: >0.5 = true; int: rounded) so
         // the undo record below stays one type. A separate value variant would
@@ -269,6 +276,7 @@ MaterialValue readMaterialValue(const PrincipledBSDF& material, MaterialParamKin
 
 void writeMaterialValue(PrincipledBSDF& material, MaterialParamKind kind, const MaterialValue& value) {
     switch (kind) {
+        case MaterialParamKind::Translucent: material.translucent = value.scalar; break;
         case MaterialParamKind::AlphaCutout: material.coverage.setCutout(value.scalar); break;
         case MaterialParamKind::BaseColor:        material.albedoProperty.color = value.color; break;
         case MaterialParamKind::Roughness:        material.roughnessProperty.color = Vec3(value.scalar); break;
@@ -343,6 +351,7 @@ Result validateMaterialParamValue(MaterialParamKind kind, bool is_color, const M
                             kind == MaterialParamKind::Specular ||
                             kind == MaterialParamKind::Transmission ||
                             kind == MaterialParamKind::Opacity ||
+                            kind == MaterialParamKind::Translucent ||
                             kind == MaterialParamKind::Subsurface;
     if (unit_range && (value.scalar < 0.0f || value.scalar > 1.0f)) {
         return Result::fail("value must be in the range [0, 1]");
@@ -1091,6 +1100,12 @@ Result duplicateObject(const std::string& name, std::string& out_new_name) {
 Result importModel(const std::string& filepath) {
     if (!g_ctx) return notBound();
     if (renderJobActive()) return Result::fail("scene is locked by the final render job");
+#ifndef RT_PLAYER
+    if (StudioUsd::accepts(filepath)) {
+        std::string error;
+        return StudioUsd::begin(ui, filepath, error) ? Result::success() : Result::fail(error);
+    }
+#endif
     const bool ok = ProjectManager::getInstance().importModel(
         filepath, g_ctx->scene, g_ctx->renderer, g_ctx->backend_ptr);
     if (!ok) return Result::fail("import failed: " + filepath);
@@ -3535,7 +3550,15 @@ Result listFoliageAssets(std::vector<FoliageAssetInfo>& out_assets) {
     return Result::success();
 }
 
-Result addLibraryScatterSource(const std::string& group_id_or_name, const std::string& relative_path) {
+Result addLibraryScatterSource(const std::string& group_id_or_name, const std::string& relative_path,
+                               float height_m, float height_variation, float ground_tilt) {
+    if (!std::isfinite(height_m) || height_m > 200.0f ||
+        !(height_variation >= 0.0f && height_variation <= 0.95f)) {
+        return Result::fail("height_m must be at most 200 and height_variation in [0,0.95]");
+    }
+    if (!(ground_tilt >= 0.0f && ground_tilt <= 1.0f)) {
+        return Result::fail("ground_tilt must be in [0,1]");
+    }
     if (!g_ctx) return notBound();
     if (renderJobActive()) return Result::fail("scene is locked by the final render job");
 
@@ -3554,8 +3577,18 @@ Result addLibraryScatterSource(const std::string& group_id_or_name, const std::s
     
     // Attempt to autoconfigure placement like UI does, based on group name
     const std::string layerType = group->name + " " + group->brush_settings.density_mask_attribute;
-    FoliageAssets::configurePlacement(source, FoliageAssets::defaultTargetHeight(layerType), 0.15f, false, 0.0f);
+    const float target = height_m < 0.0f ? FoliageAssets::defaultTargetHeight(layerType) : height_m;
+    FoliageAssets::configurePlacement(source, target, height_variation, ground_tilt > 0.0f, ground_tilt);
+    if (target == 0.0f) { // authored size
+        source.settings.scale_min = 1.0f - height_variation;
+        source.settings.scale_max = 1.0f + height_variation;
+    }
     
+    if (group->sources.empty() && (relative_path.starts_with("vegetation/") ||
+                                   relative_path.starts_with("vegetation\\"))) {
+        group->wind_settings.enabled = true;
+        group->wind_settings.inherit_atmosphere = true;
+    }
     group->brush_settings.use_global_settings = false;
     group->sources.push_back(std::move(source));
     group->gpu_dirty = true;
@@ -3658,8 +3691,7 @@ Result fillScatterGroup(const std::string& group_id_or_name, int& out_spawned) {
         if (group->target_node_name.empty()) return Result::fail("scatter group has no target terrain node name");
         TerrainObject* terrain = TerrainManager::getInstance().getTerrainByName(group->target_node_name);
         if (!terrain) return Result::fail("target terrain not found: " + group->target_node_name);
-        group->clearInstances();
-        out_spawned = group->scatterFillTerrain(terrain);
+        return fillWithHistory(*group, terrain, out_spawned);
     } else {
         return Result::fail("unsupported scatter target type");
     }

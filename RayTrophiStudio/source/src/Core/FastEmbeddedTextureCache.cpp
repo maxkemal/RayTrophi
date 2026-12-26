@@ -144,6 +144,7 @@ std::shared_ptr<Texture> decodeTextureFromMemoryFast(const char* data,
             is_gray);
         tex->has_alpha = has_alpha;
         tex->is_gray_scale = is_gray;
+        tex->source_content_id = AssetContent::pixels(*tex);
         tex->m_is_loaded = true;
         return tex;
     }
@@ -211,6 +212,7 @@ std::shared_ptr<Texture> decodeTextureFromMemoryFast(const char* data,
         is_gray);
     tex->has_alpha = has_alpha;
     tex->is_gray_scale = is_gray;
+    tex->source_content_id = AssetContent::pixels(*tex);
     tex->m_is_loaded = true;
     return tex;
 }

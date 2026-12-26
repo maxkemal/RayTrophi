@@ -1,4 +1,5 @@
 #include "Audio/AudioRuntime.h"
+#include "../Fauna/FaunaSoundHost.h"
 
 #include "Audio/AcousticScene.h"
 #include "Audio/AudioAuthoring.h"
@@ -10,6 +11,10 @@
 #include "UIContext.h"
 #include "scene_data.h"
 #include "PerfProfile.h"
+#ifndef RT_PLAYER
+#include "Game/GameRuntime.h"
+#include "Game/GameStateMachine.h"
+#endif
 #include "Water/WaterFalls.h"
 #include "Water/WaterWorld.h"
 
@@ -29,6 +34,7 @@ void tickRuntime(UIContext& ctx, double transport_seconds, bool playing) {
         syncScene(ctx);
     }
     if (!ctx.scene.camera) {
+        ctx.scene.audio->stopGenerated();
         {
             RTPERF_FRAME_SCOPE("audio.tick.acoustics");
             tickSceneAcoustics(ctx);
@@ -38,6 +44,12 @@ void tickRuntime(UIContext& ctx, double transport_seconds, bool playing) {
         return;
     }
     const auto& camera = *ctx.scene.camera;
+    // Animals live on the game clock: a live Playtest runs it while the timeline stands still.
+    bool alive = playing;
+#ifndef RT_PLAYER
+    alive |= Game::playtestActive() && !Game::playtest().paused && !Game::gameplayFrozen();
+#endif
+    Fauna::tickWildlifeSound(*ctx.scene.audio, camera.lookfrom, transport_seconds, alive);
     const Vec3 direction = camera.lookat - camera.lookfrom;
     {
         RTPERF_FRAME_SCOPE("audio.tick.listener");

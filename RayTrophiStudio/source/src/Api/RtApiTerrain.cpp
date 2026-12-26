@@ -29,6 +29,9 @@
 #include <limits>
 #include <unordered_map>
 #include "Api/RtApiScene.h"
+#include "Backend/IViewportBackend.h"
+
+extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
 
 namespace rtapi {
 namespace {
@@ -39,6 +42,8 @@ struct TerrainEvaluationRecord {
     unsigned int current_node_id = 0;
     std::string error;
     bool cancel_requested = false;
+    std::string path;
+    bool deferred = false;  // a short path waiting for the next poll
 };
 
 std::unordered_map<std::string, TerrainEvaluationRecord> g_terrain_evaluations;
@@ -128,6 +133,7 @@ TerrainEvaluationInfo evaluationInfo(const std::string& name,
     info.progress = record.progress;
     info.current_node_id = record.current_node_id;
     info.error = record.error;
+    info.path = record.path;
     return info;
 }
 
@@ -356,6 +362,7 @@ Result listTerrainLayers(const std::string& terrain_name,
             info.uv_scale = terrain->layer_uv_scales[index];
         if (index < terrain->layer_overlay_strength.size())
             info.overlay_strength = terrain->layer_overlay_strength[index];
+        info.terrain_blend = terrain->terrain_blend;
         if (index < terrain->layer_overlay_ignore_cover.size())
             info.overlay_ignore_cover = terrain->layer_overlay_ignore_cover[index] != 0;
         out_layers.push_back(std::move(info));
@@ -367,7 +374,10 @@ Result setTerrainLayer(const std::string& terrain_name, int slot,
                        const std::string* material,
                        const float* uv_scale,
                        const float* overlay_strength,
-                       const bool* overlay_ignore_cover) {
+                       const bool* overlay_ignore_cover, const int* terrain_blend) {
+    if (terrain_blend && (*terrain_blend < 0 || *terrain_blend > 7)) {
+        return Result::fail("terrain_blend must be a bit mask in [0,7]");
+    }
     if (!g_ctx) return notBound();
     if (renderJobActive()) return Result::fail("scene is locked by the final render job");
     if (slot < 0 || slot >= TerrainObject::kMaxLayerSlots)
@@ -438,6 +448,9 @@ Result setTerrainLayer(const std::string& terrain_name, int slot,
         }
     }
 
+    if (terrain_blend) {
+        terrain->terrain_blend = *terrain_blend;
+    }
     // Re-upload the terrain layer buffer; a slot binding is invisible until
     // the backends see it, and the panel path does exactly this.
     g_ctx->renderer.resetCPUAccumulation();
@@ -600,8 +613,27 @@ Result evaluateTerrain(const std::string& terrain_name, TerrainEvaluationInfo& o
         return Result::fail("terrain evaluation is already running: " + terrain_name);
 
     TerrainEvaluationRecord& record = g_terrain_evaluations[terrain_name];
+    if (record.deferred)
+        return Result::fail("terrain evaluation is already running: " + terrain_name);
     record = {};
     record.state = "running";
+    record.path = "full";
+    // Same choice as the panel's Evaluate button: an edit that only reaches the splat, the
+    // SatMap or the scatter must not rebuild the mesh and its acceleration structures. The
+    // short pass blocks, so it runs from the next poll and this call still returns at once.
+    using Impact = TerrainNodesV2::TerrainNodeGraphV2::DirtyEvaluationImpact;
+    if (terrain->nodeGraph->hasEvaluationCache()) {
+        const Impact impact = terrain->nodeGraph->classifyDirtyEvaluationImpact();
+        if (impact == Impact::MaterialOnly) record.path = "material";
+#ifndef RT_PLAYER
+        if (impact == Impact::FoliageOnly) record.path = "foliage";
+#endif
+    }
+    if (record.path != "full") {
+        record.deferred = true;
+        out_info = evaluationInfo(terrain_name, record);
+        return Result::success();
+    }
     terrain->nodeGraph->evaluateTerrainAsync(terrain, g_ctx->scene);
     record.progress = terrain->nodeGraph->asyncEvalProgress();
     record.current_node_id = terrain->nodeGraph->currentAsyncNodeId();
@@ -643,18 +675,104 @@ Result cancelTerrainEvaluation(const std::string& terrain_name) {
     return Result::success();
 }
 
+static TerrainFrozenNodeInfo frozenNodeInfo(const TerrainNodesV2::TerrainNodeGraphV2& graph,
+                                            const TerrainNodesV2::TerrainNodeBase& node) {
+    TerrainFrozenNodeInfo info;
+    info.node_id = node.id;
+    info.node_name = node.name;
+    info.type_id = node.getTypeId();
+    info.state = TerrainNodesV2::Frozen::stateName(node);
+    if (node.frozen && !node.frozen->images.empty()) {
+        info.settings_changed = TerrainNodesV2::Frozen::recipeChanged(graph, node);
+        info.width = node.frozen->images.front().width;
+        info.height = node.frozen->images.front().height;
+        info.bytes = node.frozen->bytes();
+        info.file = node.frozen->file;
+    }
+    return info;
+}
+
+Result listTerrainFrozenNodes(const std::string& terrain_name, std::vector<TerrainFrozenNodeInfo>& out) {
+    if (!g_ctx) return notBound();
+    out.clear();
+    TerrainObject* terrain = TerrainManager::getInstance().getTerrainByName(terrain_name);
+    if (!terrain) return Result::fail("terrain not found: " + terrain_name);
+    if (!terrain->nodeGraph) return Result::fail("terrain has no node graph: " + terrain_name);
+    if (terrain->nodeGraph->isEvaluatingAsync())
+        return Result::fail("terrain evaluation is running: " + terrain_name);
+    for (const auto& item : terrain->nodeGraph->nodes) {
+        const auto* node = dynamic_cast<const TerrainNodesV2::TerrainNodeBase*>(item.get());
+        if (node && TerrainNodesV2::Frozen::supports(*node))
+            out.push_back(frozenNodeInfo(*terrain->nodeGraph, *node));
+    }
+    return Result::success();
+}
+
+Result setTerrainNodeFrozen(const std::string& terrain_name, unsigned int node_id, bool frozen,
+                            TerrainFrozenNodeInfo& out) {
+    if (!g_ctx) return notBound();
+    if (renderJobActive()) return Result::fail("scene is locked by the final render job");
+    TerrainObject* terrain = TerrainManager::getInstance().getTerrainByName(terrain_name);
+    if (!terrain) return Result::fail("terrain not found: " + terrain_name);
+    if (!terrain->nodeGraph) return Result::fail("terrain has no node graph: " + terrain_name);
+    auto& graph = *terrain->nodeGraph;
+    std::string error;
+    if (!(frozen ? TerrainNodesV2::Frozen::freeze(graph, node_id, error)
+                 : TerrainNodesV2::Frozen::thaw(graph, node_id, error))) return Result::fail(error);
+    ProjectManager::getInstance().markModified();
+    out = frozenNodeInfo(graph, *dynamic_cast<TerrainNodesV2::TerrainNodeBase*>(graph.getNode(node_id)));
+    return Result::success();
+}
+
 void pollTerrainEvaluations() {
+    static auto s_nextMemoryCheck = std::chrono::steady_clock::now();
+    if (const auto now = std::chrono::steady_clock::now(); now >= s_nextMemoryCheck) {
+        s_nextMemoryCheck = now + std::chrono::seconds(2);
+        for (auto& terrain : TerrainManager::getInstance().getTerrains()) {
+            if (terrain.nodeGraph) terrain.nodeGraph->releaseCacheUnderPressure();
+        }
+    }
     if (!g_ctx || g_terrain_evaluations.empty()) return;
     for (auto& [name, record] : g_terrain_evaluations) {
         if (record.state != "running") continue;
         TerrainObject* terrain = TerrainManager::getInstance().getTerrainByName(name);
         if (!terrain || !terrain->nodeGraph) {
+            record.deferred = false;
             record.state = "failed";
             record.error = "terrain disappeared during evaluation";
             continue;
         }
 
         auto& graph = *terrain->nodeGraph;
+        const auto syncFoliage = [&]() {
+#ifndef RT_PLAYER
+            const std::vector<int> groups = graph.getLastScatteredFoliageGroupIds();
+            if (!groups.empty()) SceneUI::syncNodeFoliageToScene(*g_ctx, terrain, groups);
+#endif
+        };
+        if (record.deferred) {
+            if (graph.isEvaluatingAsync()) continue;  // the panel started one; wait for it
+            record.deferred = false;
+            const bool material = record.path == "material";
+            if (material ? graph.evaluateDirtyMaterialOutputs(terrain, g_ctx->scene)
+                         : graph.evaluateDirtyFoliageOutputs(terrain)) {
+                record.error = graph.lastCachedEvaluationError();
+                record.state = record.error.empty() ? "completed" : "failed";
+                record.progress = 1.0f;
+                if (material) {
+                    g_ctx->renderer.updateBackendMaterials(g_ctx->scene);
+                    if (g_viewport_backend) g_viewport_backend->resetAccumulation();
+                } else {
+                    syncFoliage();
+                }
+                g_ctx->renderer.resetCPUAccumulation();
+                continue;
+            }
+            // Something else was edited in between: do the whole job instead.
+            record.path = "full";
+            graph.evaluateTerrainAsync(terrain, g_ctx->scene);
+            continue;
+        }
         record.progress = graph.asyncEvalProgress();
         record.current_node_id = graph.currentAsyncNodeId();
         const bool updated = graph.pollEvaluateAsync();
@@ -672,6 +790,7 @@ void pollTerrainEvaluations() {
         }
 
         if (updated) {
+            syncFoliage();
             g_ctx->renderer.resetCPUAccumulation();
             g_ctx->renderer.updateBackendMaterials(g_ctx->scene);
             ui.mesh_cache_valid = false;

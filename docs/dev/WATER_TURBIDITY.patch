@@ -1,0 +1,293 @@
+diff --git a/RayTrophiStudio/source/include/Water/WaterTypes.h b/RayTrophiStudio/source/include/Water/WaterTypes.h
+--- a/RayTrophiStudio/source/include/Water/WaterTypes.h
++++ b/RayTrophiStudio/source/include/Water/WaterTypes.h
+@@ -137,6 +137,7 @@
+     float causticIntensity = 0.45f;
+     float causticScale = 2.0f;
+     float causticSpeed = 1.0f;
++    float turbidity = 0.0f;
+ };
+ 
+ struct WaterFoamDesc {
+diff --git a/RayTrophiStudio/source/src/Water/WaterWorld.cpp b/RayTrophiStudio/source/src/Water/WaterWorld.cpp
+--- a/RayTrophiStudio/source/src/Water/WaterWorld.cpp
++++ b/RayTrophiStudio/source/src/Water/WaterWorld.cpp
+@@ -237,6 +237,7 @@
+         {"ior", m.ior},
+         {"roughness", m.roughness},
+         {"clarity", m.clarity},
++        {"turbidity", m.turbidity},
+         {"caustic_intensity", m.causticIntensity},
+         {"caustic_scale", m.causticScale},
+         {"caustic_speed", m.causticSpeed}
+@@ -267,6 +268,9 @@
+     }
+     if (!readFloat(j, "roughness", m.roughness)) {
+         return WaterError::fail("invalid_parameter", "material.roughness", "expected number");
++    }
++    if (!readFloat(j, "turbidity", m.turbidity)) {
++        return WaterError::fail("invalid_parameter", "material.turbidity", "expected number");
+     }
+     if (!readFloat(j, "clarity", m.clarity)) {
+         return WaterError::fail("invalid_parameter", "material.clarity", "expected number");
+@@ -758,6 +762,11 @@
+     }
+     if (!(body.riverSoundGain >= 0.0f && body.riverSoundGain <= 4.0f)) {
+         return WaterError::fail("invalid_parameter", "river_sound_gain", "river_sound_gain must be in [0, 4]");
++    }
++    if (!std::isfinite(body.material.turbidity) ||
++        body.material.turbidity < 0.0f || body.material.turbidity > 1.0f) {
++        return WaterError::fail("invalid_parameter", "material.turbidity",
++                                "turbidity must be in [0, 1]");
+     }
+     if (body.material.ior < 1.0f || body.material.ior > 2.5f) {
+         return WaterError::fail("invalid_parameter", "material.ior", "ior must be in [1.0, 2.5]");
+diff --git a/RayTrophiStudio/source/src/UI/scene_ui_water_v4.hpp b/RayTrophiStudio/source/src/UI/scene_ui_water_v4.hpp
+--- a/RayTrophiStudio/source/src/UI/scene_ui_water_v4.hpp
++++ b/RayTrophiStudio/source/src/UI/scene_ui_water_v4.hpp
+@@ -522,6 +522,10 @@
+         if (ImGui::ColorEdit3("Absorption RGB", absRgb)) {
+             applyPatch({{"material", {{"absorption_rgb", {absRgb[0], absRgb[1], absRgb[2]}}}}});
+         }
++        float turbidity = selected->material.turbidity;
++        if (ImGui::SliderFloat("Turbidity", &turbidity, 0.0f, 1.0f, "%.3f")) {
++            applyPatch({{"material", {{"turbidity", turbidity}}}});
++        }
+         float absDens = selected->material.absorptionDensity;
+         if (ImGui::SliderFloat("Absorption Density", &absDens, 0.01f, 2.0f)) {
+             applyPatch({{"material", {{"absorption_density", absDens}}}});
+--- a/scripts/test/test_water_v4_ipc.py
++++ b/scripts/test/test_water_v4_ipc.py
+@@ -40,6 +40,19 @@
+         self.assertIn("active_slices", cascade)
+         self.assertIn("culled_slices", cascade)
+         self.assertIn("slices", cascade)
++
++    def test_turbidity(self) -> None:
++        from rt_ipc import RtIpcError
++        body = self.ipc.call("water.create", kind="ocean", preset="calm_ocean")["body"]
++        key = int(body["id"])
++        self.created_ids.append(key)
++        self.assertEqual(body["material"]["turbidity"], 0.0)
++        self.ipc.call("water.update", id=key, patch={"material": {"turbidity": 0.37}})
++        for invalid in (-0.1, 1.01, "mud"):
++            with self.assertRaises(RtIpcError):
++                self.ipc.call("water.update", id=key, patch={"material": {"turbidity": invalid}})
++        saved = self.ipc.call("water.get", id=key)["body"]
++        self.assertAlmostEqual(saved["material"]["turbidity"], 0.37, places=5)
+ 
+     def test_create_query_clip_and_remove(self) -> None:
+         ocean = self.ipc.call(
+diff --git a/RayTrophiStudio/source/src/Water/WaterVulkanRenderer.cpp b/RayTrophiStudio/source/src/Water/WaterVulkanRenderer.cpp
+--- a/RayTrophiStudio/source/src/Water/WaterVulkanRenderer.cpp
++++ b/RayTrophiStudio/source/src/Water/WaterVulkanRenderer.cpp
+@@ -1503,6 +1503,8 @@
+             if (waveSet > 0) flags |= (static_cast<uint32_t>(waveSet) & 0xFu) << 4;
+             g.identity[0] = static_cast<uint32_t>(b.kind);
+             g.identity[1] = static_cast<uint32_t>(b.volumeMode);
++            // RT flags 16..31: UNORM16 sediment strength.
++            flags |= static_cast<uint32_t>(b.material.turbidity * 65535.0f + 0.5f) << 16;
+             g.identity[2] = flags;
+             g.identity[3] = static_cast<uint32_t>(b.inputPriority);
+             if (s.shoreValid && std::fabs(b.elevation - s.shoreElevation) < 0.01f &&
+@@ -1530,6 +1532,11 @@
+         uint32_t i = 0;
+         for (const WaterBody& b : world.bodies()) {
+             if (i >= s.rtBodyCount) break;
++            // RT only: choppiness is already baked into the FFT displacements.
++            if (b.material.turbidity > 0.0f) {
++                mapped[i].waveParams[3] = static_cast<float>(
++                    std::fmod(world.timeSeconds(), 3600.0));
++            }
+             const float period = mapped[i].shoreWave[1];
+             mapped[i].shoreWave[3] = period > 0.0f
+                 ? static_cast<float>(std::fmod(world.timeSeconds() * b.waves.timeScale / period, 4096.0))
+@@ -2598,6 +2605,12 @@
+         for (int i = 0; i < 4; ++i) ubo.shoreRegion[i] = s.shoreRegion[i];
+         ubo.shoreMeta[0] = shoreHere ? 1.0f : 0.0f;
+         ubo.shoreMeta[1] = s.shoreElevation;
++        ubo.shoreMeta[3] = b.elevation;
++        ubo.lakeBoundsMin[3] = static_cast<float>(
++            static_cast<uint32_t>(b.material.turbidity * 65535.0f + 0.5f)) / 65535.0f;
++        ubo.lakeBoundsMax[3] = b.defaultDepth;
++        ubo.temporal[2] = b.waves.windSpeedMps;
++        ubo.temporal[3] = b.waves.windDirectionRad;
+         ubo.shoreMeta[2] = s.shoreMaxDistance;
+         if (shoreHere && set) {
+             const ShoreWaveParams sw = shoreWaveParams(b, set->stats, world.timeSeconds());
+diff --git a/RayTrophiStudio/source/shaders/water/water_turbidity.glsl b/RayTrophiStudio/source/shaders/water/water_turbidity.glsl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/shaders/water/water_turbidity.glsl
+@@ -0,0 +1,34 @@
++#ifndef WATER_TURBIDITY_GLSL
++#define WATER_TURBIDITY_GLSL
++#include "water_shore_field.glsl"
++
++#define RAYTROPHI_WATER_TURBIDITY_GLSL
++// Wind-driven drift for open water, flow velocity for rivers.
++// Periodic lattice wraps at the water clock boundary without a phase jump.
++float waterSedimentField(vec3 p, float bed, float breaker, vec2 drift, float seconds) {
++    vec2 q = p.xz * 0.34 - round(drift * 0.34 * 3600.0 / 16.0)
++                          * (16.0 * seconds / 3600.0) + p.y * vec2(0.12, -0.09);
++    vec2 cell = floor(q);
++    vec2 f = smoothstep(vec2(0), vec2(1), fract(q));
++    float plume = mix(mix(waterHash12(mod(cell, 16.0)),
++                          waterHash12(mod(cell + vec2(1,0), 16.0)), f.x),
++                      mix(waterHash12(mod(cell + vec2(0,1), 16.0)),
++                          waterHash12(mod(cell + 1.0, 16.0)), f.x), f.y);
++    return clamp((0.18 + 0.56*bed + 0.8*breaker) * (0.6 + plume), 0.0, 1.0);
++}
++
++void waterSediment(vec3 p, sampler2D field, vec4 region, vec4 wave,
++                   float amount, float bedDepth, float level, vec2 wind, float seconds,
++                   inout vec3 absorption, inout vec3 scatter) {
++    if (amount <= 0.0) return;
++    WaterShoreSample shore = waterSampleShore(field, region, p.xz);
++    float depth = shore.valid > 0.5 ? shore.depth : bedDepth;
++    float bed = exp(-max(p.y - level + depth, 0.0) * 0.85);
++    float breaker = shore.valid * (1.0 - smoothstep(0.0, 5.0, abs(shore.sdf)))
++                    * clamp(wave.x * 1.4, 0.0, 1.0);
++    vec2 drift = wind.x * 0.01 * vec2(cos(wind.y), sin(wind.y));
++    float s = amount * waterSedimentField(p, bed, breaker, drift, seconds);
++    absorption += s * vec3(0.6, 1.05, 1.45);
++    scatter = mix(scatter, vec3(0.36, 0.28, 0.15), s);
++}
++#endif
+diff --git a/RayTrophiStudio/source/shaders/water/water_rt_shade.glsl b/RayTrophiStudio/source/shaders/water/water_rt_shade.glsl
+--- a/RayTrophiStudio/source/shaders/water/water_rt_shade.glsl
++++ b/RayTrophiStudio/source/shaders/water/water_rt_shade.glsl
+@@ -2,6 +2,7 @@
+ #define RAYTROPHI_WATER_V4_RT_SHADE_GLSL
+ 
+ #include "water_common.glsl"
++#include "water_turbidity.glsl"
+ 
+ // Shared physical water shading math consumed by:
+ //   - PC Vulkan Path Tracer (closesthit.rchit)
+diff --git a/RayTrophiStudio/source/shaders/water/water_raster_slw.frag b/RayTrophiStudio/source/shaders/water/water_raster_slw.frag
+--- a/RayTrophiStudio/source/shaders/water/water_raster_slw.frag
++++ b/RayTrophiStudio/source/shaders/water/water_raster_slw.frag
+@@ -206,6 +206,15 @@
+ 
+     vec3 toCam = pc.cameraPosTime.xyz - inWorldPos;
+     float viewDist = length(toCam);
++    vec3 absorption = pc.absorptionDensity.rgb;
++    vec3 scattering = pc.scatteringAniso.rgb;
++    if (pc.lakeBoundsMin.w > 0.0) {
++        float path = inCameraBelowSurface > 0.5 ? -viewDist : waterThickness;
++        vec3 mid = inWorldPos - toCam / max(viewDist, 1e-4) * clamp(path, -32.0, 32.0) * 0.5;
++        waterSediment(mid, uShoreField, pc.shoreMeta.x > 0.5 ? pc.shoreRegion : vec4(0),
++                      pc.shoreWave, pc.lakeBoundsMin.w, pc.lakeBoundsMax.w, pc.shoreMeta.w,
++                      pc.temporal.zw, pc.cameraPosTime.w, absorption, scattering);
++    }
+     vec3 viewDir = toCam / max(viewDist, 1e-4);
+     float sunLen2 = dot(pc.sunDirIntensity.xyz, pc.sunDirIntensity.xyz);
+     vec3 sunDir = (sunLen2 > 1e-6)
+@@ -260,12 +269,12 @@
+         vec3 skyWindow = waterSkyRadiance(vec3(viewDir.x, max(-viewDir.y, 0.06), viewDir.z), 0.08) * 1.45;
+         // Outside the cone: Total Internal Reflection of deep underwater scatter + lively caustics.
+         float rippleShimmer = waterProjectCaustics(inWorldPos.xz, timeSec, 1.6, 1.25) * 0.65 * sunShare;
+-        vec3 tirColor = pc.scatteringAniso.rgb * upLight * (0.72 + rippleShimmer);
++        vec3 tirColor = scattering * upLight * (0.72 + rippleShimmer);
+ 
+         float windowRim = smoothstep(0.60, 0.92, 1.0 - tirReflect);
+         vec3 underSurf = mix(tirColor, skyWindow, windowRim * 0.92);
+-        vec3 attn = waterBeerLambert(pc.absorptionDensity.rgb, pc.absorptionDensity.w, viewDist * 0.55);
+-        underSurf = mix(pc.scatteringAniso.rgb * upLight * 0.46, underSurf, attn);
++        vec3 attn = waterBeerLambert(absorption, pc.absorptionDensity.w, viewDist * 0.55);
++        underSurf = mix(scattering * upLight * 0.46, underSurf, attn);
+         float nearFade = smoothstep(0.0, 0.20, waterThickness);
+         outColor = vec4(waterSanitizeRgb(underSurf), 0.96 * nearFade);
+         waterWriteTemporal(inWorldPos, inPrevWorldPos, nearFade, WATER_REACTIVE_BASE);
+@@ -296,10 +305,10 @@
+ 
+     // Physical Beer-Lambert absorption + deep scattering.
+     vec3 transmittance = waterBeerLambert(
+-        pc.absorptionDensity.rgb, pc.absorptionDensity.w, waterThickness);
++        absorption, pc.absorptionDensity.w, waterThickness);
+     // Inscatter of the water column = its albedo-like colour x the light that
+     // reaches it (was a constant 0.32 floor: a lit sea at night).
+-    vec3 deepScatter = pc.scatteringAniso.rgb * upLight;
++    vec3 deepScatter = scattering * upLight;
+     // Attenuate the bed ONCE: bed * T + inscatter * (1 - T). The old
+     // mix(deep, bed * T, T) applied T twice (bed * T^2), so clear shallow water
+     // looked like murky deep water (B8).
+@@ -308,7 +317,7 @@
+     // Crest subsurface scattering.
+     float waveSigma = max(pc.clipMeta.z, 1e-3);
+     vec3 sss = waterSubsurfaceScattering(
+-        viewDir, sunDir, normal, pc.scatteringAniso.rgb, pc.scatteringAniso.w,
++        viewDir, sunDir, normal, scattering, pc.scatteringAniso.w,
+         inWaveHeight / waveSigma) * sunRad * (1.0 / WATER_V4_PI);
+ 
+     // Schlick Fresnel + live SSR blended into physical sky gradient + dual-lobe GGX glitter.
+diff --git a/RayTrophiStudio/source/shaders/water/water_rt_bridge.glsl b/RayTrophiStudio/source/shaders/water/water_rt_bridge.glsl
+--- a/RayTrophiStudio/source/shaders/water/water_rt_bridge.glsl
++++ b/RayTrophiStudio/source/shaders/water/water_rt_bridge.glsl
+@@ -200,7 +200,7 @@
+ // One underwater segment of length `dist` along `dir`: the transmittance
+ // multiplies the path throughput, the in-scatter is added (weighted by the
+ // throughput BEFORE the segment): radiance * T + inscatter * (1 - T).
+-void waterV4MediumSegment(int slot, vec3 dir, float dist,
++void waterV4MediumSegment(int slot, vec3 origin, vec3 dir, float dist,
+                           out vec3 transmittance, out vec3 inscatter) {
+     transmittance = vec3(1.0);
+     inscatter = vec3(0.0);
+@@ -209,6 +209,13 @@
+     }
+     GpuWaterBodyParams b = waterV4Bodies.bodies[slot];
+     float d = clamp(dist, 0.0, 2000.0);
++    float amount = float(b.identity.z >> 16u) / 65535.0;
++    if (amount > 0.0) {
++        waterSediment(origin + dir * (0.5 * min(d, 32.0)), uWaterV4ShoreField,
++                      b.shoreRegion, b.shoreWave, amount, b.boundsMaxDepth.w,
++                      b.boundsMinElevation.w, b.waveParams.xy, b.waveParams.w,
++                      b.absorption.rgb, b.scattering.rgb);
++    }
+     transmittance = waterBeerLambert(b.absorption.rgb, b.absorption.w, d);
+     float upGlow = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
+     vec3 scatter = b.scattering.rgb * (0.35 + 0.65 * upGlow);
+diff --git a/RayTrophiStudio/source/shaders/raygen.rgen b/RayTrophiStudio/source/shaders/raygen.rgen
+--- a/RayTrophiStudio/source/shaders/raygen.rgen
++++ b/RayTrophiStudio/source/shaders/raygen.rgen
+@@ -1076,7 +1076,7 @@
+             float segT = segHit ? length(payload.scatterOrigin - rayOrigin) : 2000.0;
+             vec3 segTransmittance;
+             vec3 segInscatter;
+-            waterV4MediumSegment(waterV4MediumSlot, rayDir, segT, segTransmittance, segInscatter);
++            waterV4MediumSegment(waterV4MediumSlot, rayOrigin, rayDir, segT, segTransmittance, segInscatter);
+             radiance += sanitizeRadiance(throughput * segInscatter);
+             throughput *= segTransmittance;
+         }
+diff --git a/RayTrophiStudio/source/shaders/water/water_river_common.glsl b/RayTrophiStudio/source/shaders/water/water_river_common.glsl
+--- a/RayTrophiStudio/source/shaders/water/water_river_common.glsl
++++ b/RayTrophiStudio/source/shaders/water/water_river_common.glsl
+@@ -27,6 +27,9 @@
+     vec4 dynMeta;            // x = dynamic waves live, y = rain ring intensity, z = flow field bound, w = river length (m)
+ #include "water_frame_block.glsl"
+ } pc;
++
++// S3 hook, defined by the ribbon shader. Falls have no river tangent.
++float waterSampleTurbidity(vec3 p, float bedDepth, float speed);
+ 
+ // Prefiltered sky environment RayFusion's surfaces read (W2a).
+ layout(set = 0, binding = 3) uniform sampler2D uSkyEnv;
+diff --git a/RayTrophiStudio/source/shaders/water/water_river.frag b/RayTrophiStudio/source/shaders/water/water_river.frag
+--- a/RayTrophiStudio/source/shaders/water/water_river.frag
++++ b/RayTrophiStudio/source/shaders/water/water_river.frag
+@@ -10,6 +10,14 @@
+ layout(location = 0) in vec3 inWorldPos;
+ layout(location = 1) in float inAlong;
+ layout(location = 2) in vec3 inFlowDir;
++
++float waterSampleTurbidity(vec3 p, float bedDepth, float speed) {
++    if (pc.lakeBoundsMin.w <= 0.0) return 0.0;
++    vec2 flow = inFlowDir.xz * (speed / max(length(inFlowDir.xz), 0.001));
++    float bed = exp(-0.85 * max(bedDepth, 0.0));
++    return pc.lakeBoundsMin.w * waterSedimentField(
++        p, bed, bed * smoothstep(0.3, 2.0, speed), flow, pc.cameraPosTime.w);
++}
+ layout(location = 3) in float inCrossUV;
+ layout(location = 4) in vec4 inHydrology; // x = depth, y = speed, z = foamPotential, w = waterfallFactor
+ layout(location = 5) in vec4 inSection;   // x = width (m), y = along / river length, z = seconds since the lip, w = metres fallen

@@ -1,5 +1,628 @@
 # Sıradaki derleme kontrolleri
 
+## DERLEME BEKLİYOR: "Derinlik ön geçişi" kutusu masaüstü Player'dan kalktı (26 Aralık, Claude; yalnız Player artımlı)
+
+> **Olay:** kullanıcı "probu açıp kapattım, 100 FPS 30'un altına indi" dedi. Problar kapalıydı; `player_operator.json` içinde `depth_prepass: false` kayıtlıydı.
+> Tek geçişli çizim (`VisibilityRaster`) ön geçişe bağlı, kapanınca hatasız devre dışı kalıyor.
+> **Okunan (kullanıcının Player'ı, RoadValley; farklı noktalar, eşli A/B değil):** kapalı GPU 41,9 ms (main_pass 40,2); açık 11,4–13,4 ms (depth_prepass 3,3 + main_pass 5,9–8,0).
+
+1. Player'ı aç, Grafik → Özel: kutu görünmemeli. `viewport.raster_depth_prepass` → `effective: true`. SceneLog'da `[Visibility] pipelines ready` olmalı; yoksa eski pahalı yoldasın.
+
+## DERLEME BEKLİYOR: sönen lambanın prob ışığı hemen gitsin (26 Aralık, Claude; Studio + Player artımlı, shader yok)
+
+> **Neden:** 4000 prob kare başına 32'şer, sabit sırayla ve %35 geçmişle yenileniyordu. Ayrıca sahne kıpırdayınca (her kare) uçuştaki sonuçların ~%28'i reddediliyordu.
+> **Şimdi:** gücü %35'ten fazla değişip 80 ms öyle kalan nokta/spot ışığın çevresi (3,8–10 m) aynı bütçenin 3/4'üyle, yakından uzağa, geçmişsiz iki kez izlenir. Yumuşak yenileme uçuştaki işi reddetmez.
+> **Ölçüm (yalnız sıralama, gerçek `ProbeField` kodu, GPU yok; parti 2 kare):** 4 m içi 720 → 4 kare, 8 m içi 748 → 28 kare. Çekirdek kontrolleri 0 hata (3 yeni).
+> `ProbeField.h` yorumu "outstanding tickets are rejected" artık yalnız `invalidate` için doğru; başlık IBackend.h'ye girdiği için değiştirilmedi. Başka nedenle değişince düzelt. Durum `ProbePriority.h` / `ProbeField.cpp` içinde.
+
+1. **Player, iç mekân, prob + çoklu sekme, lambayı patlat.** **Gör:** dolaylı ışık yarım saniyeden kısa sürede gider. **Bozuksa:** `rayfusion.bake_counters` → `probe_light_changes` artmıyorsa ışık değişimi görülmüyor; artıyor ama ışık duruyorsa kalan ışık başka kaynaktan (gölge dolgusu, otomatik pozlama).
+2. **Ateş et:** namlu alevi 80 ms'den kısa; `probe_light_changes` her atışta artmamalı, duvarlar prob ışığıyla yanıp sönmemeli.
+3. **FPS:** lamba patlarken prob iz süresi (`trace_ms`) artmamalı.
+4. **Probu parti ortasında aç/kapat:** `in_flight` takılı kalmamalı, `valid` yine 4000 olmalı.
+- ★ Sinsi: sürekli yanıp sönen çok sayıda lamba önceliği hep tutar; uzak problar 1/4 bütçeyle yavaş yenilenir (`probe_light_marked` sürekli hızlı artar).
+
+## DERLEME BEKLİYOR: prob gölge dolgusu + spot ve metal sekmesi (26 Aralık, Claude; Studio + Player artımlı, 14 SPV iki klasörde)
+
+> **Neden:** prob kapalıyken her yüzey engelsiz göğü alıyor; izlemeli prob bunu kesince gölge yalnız kararabiliyordu. İstasyon dışı (22; 0,6; 15), kapalı hale oran: gölge 0,32–0,49; dolgu 0,7 ile 0,81–0,82; aydınlık yerler 0,94–0,98.
+> **Dolgu `rfGridMinimum.w` içinde** (0 kapalı, 1 + 1000 × dolgu): tablo boyutu aynı, eski exe yeni SPV ile eski sonucu verir. Dolgu bir sanat ayarı, ölçüm değil; tam RT ile karşılaştırılmadı.
+> **Spot ışık** (tür 3) ve **metal** (F0'ın %45'i kadar dağınık) sekmeye girdi. İstasyon gündüzünde metalin etkisi küçük (0,32 → 0,35). Spot sekmesi C++ ister, HİÇ denenmedi.
+
+1. **Player, istasyon dışı, prob + izlemeli + çoklu sekme aç/kapat.** **Gör:** cephe ve saçak altı kapalı haline yakın. **Bozuksa:** exe eski ya da `probe_shadow_fill` 0.
+2. **Ayarlar → "Gölge dolgu ışığı" 0 ↔ 1.** **Gör:** gölge değişir, güneşli zemin değişmez. **Bozuksa:** `uploadedShadowFill` yenilenmiyor.
+3. **Gece, direk lambaları.** **Gör:** `bounce_unsupported_lights` 9'dan 0'a iner (alan ışığı yoksa), lambanın çevresi hafif aydınlanır. **Bozuksa:** koni ters; ışık lambanın üstüne gider.
+4. **Kaydet/aç:** Studio'da değeri değiştir, projeyi yeniden aç. **Gör:** `rayfusion.probe_field` → `shadow_fill` aynı.
+5. **Çökme düzeltmesi:** istasyon yakınında prob aç/kapat + NPC, ≥ 10 dk, `Device lost` 0 (ilk uzun test geçti).
+- ★ Sinsi: dolgu kapalı iç mekâna da gök ışığı verir (prob kapalıyken zaten böyleydi). Karanlık olması gereken oda gri görünürse değeri düşür.
+
+## SHADER YERİNDE (14/14 SPV, C++ beklemeden çalışır) + 1 `.cpp` ARTIMLI (`RayFusionProbeTrace.cpp` halka 4→8): siyah duvar sarım hatası ve çoklu sekme gecikmesi düzeltildi (26 Aralık, Antigravity)
+
+> **Yakalanan kök sebep (canlı duvar karesi A/B):** RoadValley arazi mesh'inin CW sarımı yüzünden açık hava probları da araziye `frontFace == false` ile çarptığından `sTerrainBackCount >= 6` tüm dış probları (`rejected_inside = 23.961`) yeraltı sanıp silmiş, dış duvarda yalnız bina içi problar kalınca duvar `#000000` siyah olmuştu. Ek olarak `rfSamplePrevProbeBounce` 1. sekme gök ışınının yerine eski probu koyduğu için çoklu sekme soğuk dolumda gecikme üretiyordu.
+> **Kapsam:**
+> - **Shader (14/14 SPV iki klasörde, Vulkan 1.2 + `spirv-val` PASS; ABI değişmedi):**
+>   - `rayfusion_probe_trace_beta.comp`: sarım-bağımsız yeraltı testi (`direction.y > 0,35 && rfIsTerrainHit`, `sTerrainAboveCount >= 10` → yalnız gerçekten yeraltındakiler `alpha=0`).
+>   - `rayfusion_probe_bounce.glsl`: 1. sekme `rfClear` gök ışını her zaman anında çalışır (sıfır gecikme); `rfSamplePrevProbeBounce * 0,75` yalnız engellenen ikincil ışınlarda (`!rfClear`) 2.+ sekme olarak eklenir.
+>   - `probe_field.glsl`: ön tarafta geçerli prob yokken (`visWeightSum <= 1e-4 && !hasFrontValid`) `#000000` siyah duvar üretilmez.
+> - **C++ (yalnız `RayFusionProbeTrace.cpp`, artımlı):** `kProbeTraceRing` `4 → 8` (asenkron descriptor yeniden kullanım güvenlik payı).
+
+1. **Player'ı kapatıp açarak (yeni 14 SPV hemen devreye girer) istasyon dış duvarı + orman altı yol:**
+   - **Gör:** İstasyon beton duvarı (`KARANTİNA // 84.4 MHz` çevresi), orta varil ve gölgeli yüzeyler artık `#000000` siyah değil; `Probe OFF` ile uyumlu doğal gölge + sıçrama ışığı var.
+   - **Sayı:** `rejected_inside` artık tüm dış probları silmiyor (yalnız gerçek yeraltı probları); çoklu sekme açılınca gecikme olmadan anında aydınlanıyor.
+2. **İsteğe bağlı 1-dosya artımlı derleme (`RayFusionProbeTrace.cpp`):** `kProbeTraceRing = 8` güvenlik payı devreye girer.
+
+## DERLENDİ ve CANLI DOĞRULANDI (Player 00:22): prob gölge aydınlığı, arazi + çoklu sıçrama, sıfır-durak asenkron izleme ve geniş menzil (26 Aralık, Antigravity)
+
+> **Kapsam (Studio + Player 00:22 derlendi; yalnız 5 `.cpp` + 1 iç başlık, ortak başlık değişmedi; 14/14 SPV iki klasörde):** `ProbeField.cpp`, `ProbeFieldChecks.cpp`, `RayFusionBounce.cpp`, `RayFusionProbeTrace.cpp`, `MaterialPreviewProbeField.cpp`, `src/Viewport/RayFusionProbeBridge.h`; 14 SPV (`rayfusion_probe_trace_beta`, `screen_gi_trace`, `reflection_trace`, `material_preview_frag`, `material_preview_sphere_frag`, `material_preview_covered`, `visibility_resolve_frag` + `_pages64`).
+> **Canlı ölçüm (Player 00:22, RTX 3060 `1942–1950 MHz`, 1920×1080, RoadValley kopyası, `quality=full`, `20×10×20 = 4000` prob, `spacing 1,90 m`, `±19 m`):**
+> - **Performans (ileri+ters ortalama):** Fast Raster `9,03 ms` (`95,2 FPS`), Hibrit ışın yok `9,07 ms` (`98,4 FPS`), + RT gölge `10,11 ms` (`main 4,73 ms`, `84,0 FPS`), + Prob `sky_bake` `11,00 ms` (`+0,89 ms`, `74,7 FPS`), + Prob `traced` (sıçrama yok) **`70,7 FPS`** (önceki `49,1` → **`+21,6 FPS`**, GPU `%92–100`, GPU timestamp `trace_ms = 0,071 ms`), + Prob `traced + bounce` **`67,2–68,5 FPS`** (önceki `49,9` → **`+18 FPS`**, GPU `%87–92`, GPU **`11,18 ms` / `+1,07 ms`**, `main_pass 6,17 ms / +1,44 ms < 1,5 ms`, `trace_ms = 0,08–0,17 ms`, soğuk 4000 prob dolumu `2,33 sn`).
+> - **Arazi + çoklu sıçrama & görsel kontrol (GEÇTİ):** **`bounce_shaded_hits = 948/948` (%100**, önceki `86/1381 = %6,2`), **`303/303` desteklenen malzeme (`0` elenen)**. Ladin altı gölge parlaklığı (`shadow_box_mean`) `110,47 → 118,00` (`+7,53`), karanlık pikseller `51,80 → 58,25` (`+6,45`); ekran görüntülerinde gövde ve alt dallar artık siyaha çökmüyor, güneşli kar yansımasıyla doğal aydınlanıyor, kenar sızıntısı ve hareketli kutu çizgisi yok.
+> - **Çoklu sıçrama bayatlama testi (GEÇTİ, siyah gök + manuel EV=0, Güneş `25 → 0`):** `Sun=25` `geom 165,90` (`shadow_box 120,84`) → `Sun=0`: `6,04 (0,1 sn) → 5,06 (1,5 sn) → 4,83 (3,0 sn) → 4,78 (5,0 sn)` (kalan ~4,8 arıza lambaları), `hard_inv = 0`.
+> - **Sıradaki CPU fırsatı:** `bounce_prepare_ms = 3,34 ms/kare` (`materials 1,69 + emissive 1,05 + instances 0,60 ms`) her kare çalışıyor (`upload_skipped = true` iken bile) — önbelleklenirse `traced + bounce` ~`75–80 FPS` bandına çıkar.
+
+1. **(KALAN) Studio birim kontrolü (`rayfusion.validate_core`):** yeni `schedule_prioritizes_invalid_scrolled_cells_over_valid_refreshes` ve `refresh_retains_valid_and_sweeps_all_slots` dahil tüm çekirdek kontrolleri `passed=true`.
+2. **(İSTEĞE BAĞLI) Canlı yürüyüş / iç mekân gözlemi:** Player'da odaklı pencerede yürürken `±19 m` sınır geçişi ve bir iç mekân sahnesinde oda içi dolaylı aydınlık kontrolü.
+
+## DERLENDİ, 8 SPV DAĞITILDI ve CANLI DOĞRULANDI (Player 23:35 + 26 Aralık): hibrit raster İş 1–4 (Antigravity)
+
+> **Kapsam (Studio + Player 23:35/23:36 derlendi; İş 3 yalnız shader — ek C++ derlemesi gerekmez):** `PreviewBakeCounters.h`, `RayFusionBounce.cpp`, `MaterialPreviewProbeField.cpp`, `ProbeFieldChecks.cpp`, `RtIpcRayFusion.cpp`, `RtPythonRayFusion.cpp`, `RtPlayerIpcPolicy.h`, üretilmiş `RtIpcMethodDescriptors.cpp`; 6 SPV (`rayfusion_probe_trace_beta`, `screen_gi_trace`, `reflection_trace` + `_pages64`) + `PROBE_READ.patch` uygulanmış `probe_field.glsl`/`material_preview_frag.frag` 8 SPV (`material_preview_frag`, `material_preview_sphere_frag`, `material_preview_covered`, `visibility_resolve_frag` + `_pages64`) iki shader klasöründe (SHA256 birebir).
+> **Canlı ölçüm (Player, RTX 3060 1,95–1,96 GHz, 1920×1080, RoadValley kopyası, `quality=full`, 3564/3564 prob):**
+> - **İş 1 (GEÇTİ):** Dururken (5 sn, sıçrama açık): `valid = 3564..3564/3564`, sert sıfırlama **`0`**, `soft_refreshes = 213`, `cause_bounce = 76` → **`cause_bounce_lights = 76`** (%100 — yanıp sönen arıza ışıkları!), `cause_bounce_hits = 8` (`createTLAS/topology_change`), `materials/emissives/sun = 0`. Yürürken (3,11 m): `valid = 3168..3564/3564`, sert sıfırlama **`0`**. Bayatlama testi (siyah gök, manuel EV=0, Güneş 25 → 0): `geom` `6,33 → 6,25 (1,5 sn) → 6,16 (3,0 sn) → 6,15 (5,0 sn)`, `valid = 3564/3564`, sert sıfırlama `0` (**bayat değil**; dış mekânda genliğin küçük kalma nedeni: `hits=1299` içinden `shaded=108` (%8,3) çünkü `VK_MAT_FLAG_TERRAIN` arazi isabetlerini sıçrama dışında bırakıyor).
+> - **İş 2 (GEÇTİ):** `rfDecodeLightCount` bit-paketli `0u` hatasını giderdi; yönlü güneş deterministik + yerel ışık rezervuar örneklemeli; `hits=1299`, `shaded=108`, `lights=6`, `trace_ms=0,56 ms`.
+> - **İş 3 (UYGULANDI + 8 SPV YERİNDE + PLAYER'DA CANLI ÖLÇÜLDÜ, ileri+ters ortalama, 1950 MHz):** Fast Raster `8,73 ms` (`103,0 FPS`), Hibrit ışın yok `8,69 ms` (`104,4 FPS`), Hibrit + RT gölge `9,87 ms` (`main_pass 4,70 ms`, `86,5 FPS`, GPU %100), + Prob `sky_bake` `10,74 ms` (**`+0,87 ms`** GPU / `+1,05 ms main_pass`, `75,0 FPS`, GPU %100), + Prob `traced` (sıçrama yok) `10,97 ms` (**`+1,10 ms`** GPU / `+1,43 ms main_pass`, `trace 0,33 ms`, `49,1 FPS`), + Prob `traced + bounce` `10,97 ms` (**`+1,10 ms`** GPU / `+1,42 ms main_pass`, `trace 0,42–0,49 ms`, `49,9 FPS`, GPU %68–70). Önceki baseline `15,4 ms` (`+5,5 ms`, `41 FPS`) → **`10,97 ms` (`+1,10 ms` GPU / `+1,42 ms main_pass`, 4,4 ms kazanç, `< 1,5 ms` kabul geçti)**; görsel kontrolde kenar sızıntısı yok.
+> - **İş 4a (GEÇTİ):** Player IPC'de `rayfusion.{reflections,set_reflections,screen_gi,set_screen_gi}` çalışıyor. RoadValley ıslak yol (1080p): `rough≤0,40` (4 spp) `376` px / `1.477` ışın → `0,534+0,061 = 0,60 ms`; `rough≤0,45` (1 spp) **`100.968` px / `97.336` ışın** → **`1,385+0,151 = 1,54 ms`** (`total 11,42 ms`); `rough≤0,65` (1 spp) **`114.438` px / `109.673` ışın** → **`1,463+0,118 = 1,58 ms`**.
+> - **İş 4b (ÖLÇÜLDÜ, `perf.list`):** RT gölge `advance_ms` +0,98 ms: sabit hızlı alt sistemlerin düşük FPS'e bölünmesi (`timeline` +0,160, `audio` +0,091, `mat 114` +0,052 = +0,303 ms/f) + 12 animasyon modelinde ~%27 yavaşlama (`step.animation` +0,463, `skinned_vertices` +0,067, `module_live_tick` +0,064 = +0,594 ms/f); `cpu_record_ms` +1,21 ms (`shadow.prepare_tables` +1,151, `tlas.resolve_hits` +0,316).
+
+1. **(KALAN) Studio birim kontrolü (`rayfusion.validate_core`).** Studio açıldığında `refresh_retains_valid_and_sweeps_all_slots` dahil tüm çekirdek kontrolleri `passed=true` dönmeli (`validate_core` Player izin listesinde değil).
+2. **(GEÇTİ, Player 26 Aralık; kapalı mekân kontrolü açık) İş 3 (`PROBE_READ.patch`, 8 SPV iki klasörde).** RoadValley'de 3564/3564 prob ile `main_pass +1,42 ms` / toplam GPU `+1,10 ms` (< 1,5 ms) ve kenar sızıntısı yok. İsteğe bağlı kapalı mekân sahnesinde duvar köşeleri ayrıca gözlenebilir.
+   - ★ Sinsi: `player_operator.json` içinde `probe_follow_camera: true` kayıtlıysa `auto_fit` kapanıp ızgara `4×2×4 = 32` slotta kalır; testte temiz `player_operator.json` ile `total=3564` doğrulansın.
+
+## SHADER YERİNDE; varsayılanlar DERLEME BEKLİYOR: hüzme tozu yakın alana sınırlandı (25 Aralık gece)
+
+> **Kapsam:** `volumetric_light_scatter.comp` (SPV iki klasörde, Studio'da bakıldı). C++: `VolumetricLightSettings.h` (`dust_density` 0 → 0,001, `dust_gain` 1 → 3, `dust_anisotropy` 0,6 → 0,75), `VolumetricLight.cpp` (gölge menzili `shadow.y`). Studio + Player, artımlı. Derlenene kadar menzil 80 m sayılır.
+> **Neden:** toz 250 m'ye kadar manzarayı solduruyordu; hüzme ancak güneş kademelerinin içinde (80 m) oluşur. Toz menzilin %55'inden sonra azalıp sonunda biter. Sis değişmedi.
+> **Ölçüm** (RoadValley kopyası, güneş 28°, yol bakışı, tozsuz kareye göre ortalama parlaklık artışı, 0–255): eski 0,003/1 +9,0; yeni 0,003/1 +7,5; yeni 0,001/3 +4,3.
+
+1. **Derlemeden sonra Player, RoadValley, KOMUTSUZ.** **Gör:** `world.light_volume.get` → `dust_density` 0,001, `drawn` true; ağaç arasında ışıma, uzak dağ ve gök temiz. **Bozuksa:** 45–80 m'de yürürken beliren bir perde kenarı.
+2. **Derlemeden sonra** `viewport.set_shadow_cascades` ile gölge menzilini değiştir. **Gör:** toz sınırı onunla uzayıp kısalıyor.
+3. **Valley ve iç mekân sahneleri.** **Gör:** hava çok hafif değişir (+~0,27 ms). **Bozuksa:** iç mekânda perde varsa o sahnede tozu 0 kaydet.
+   - ★ Sinsi: 21:07 Studio'suyla kaydedilen sahneye toz 0 yazılır ve varsayılanı almaz; gölge menzili kısaltılırsa hüzmeler de sessizce kısalır.
+
+## SHADER YERİNDE (iki klasör), C++ derlemesi gerekmez: su altı ışınları yeniden yazıldı (25 Aralık gece)
+
+> **Kapsam:** `water_underwater.comp`. Eskisi 32 m'lik yolda 4 örnekle desimetrelik dalga eğriliği okuyordu; geçiş TAA'dan sonra olduğu için bütün kare titriyordu. Yenisi: 8 px hücre köşelerinde 12 sabit mesafe katmanı, örnek aralığıyla genişleyen süzgeç, pikselde ara değer; dipte kırılma odağından ışık ağı; bakış sönümüne saçılma eklendi.
+> **Ölçüm** (`probe_underwater_flicker.py`, Studio, Valley kopyası, 1680×945, saat 1/60 sn adımla): kareler arası değişim dibe bakışta 0,86 → 0,15, düz bakışta 0,89 → 0,29, yukarı 0,64 → 0,35, güneşe 0,62 → 0,71 (hüzme daha parlak). Süre tam hızda 0,45 → 0,75 ms.
+
+1. **(ONAYLANDI, kullanıcı, 25 Aralık) Oynarken su altı.** **Gör:** hüzmeler yumuşak, titreme ve blok yok; yürürken desen dünyada kalıyor. **Bozuksa:** titreme yalnız dipteyse `causticNet`, sudaysa `waveFocus` genişliği.
+2. **Sığ kıyı.** **Gör:** dipte ince çizgili, akan ışık ağı. **Bozuksa:** fazla hızlı ya da parlaksa deniz ayarında `caustic_projection`.
+   - ★ Sinsi: su artık uzakta daha puslu; 150 m ötedeki arazi kenarı bu yüzden görünmüyor. Çok berrak denizde (düşük `fog_density`) kenar yeniden çıkar.
+
+## DERLENDİ, ölçüldü: görünmeyen suyun maliyeti (25 Aralık, Player + Studio 21:07)
+
+> **Kapsam:** `WaterVulkanRenderer.{h,cpp}`, `WaterVulkanInternal.h`, `WaterVulkanWaves.cpp`, `RtApiWater.cpp`, `scene_ui_water_v4.hpp`. Studio + Player, artımlı. Shader değişmedi.
+> **Önceki ölçüm** (Studio 20:54, Valley kopyası, 1680×945, RTX 3060): dereye bakış `water_waves` 0,59 + `water_surface` 0,95 ms; düz bakış, su yok 0,27 + 0,19; gökyüzü 0,30 + 0,11.
+> **Değişen:** görüş alanında hiç su yoksa yüzey geçişi, kopya ve derinlik birleştirme atlanır. Deniz/göl pikseli 8 kareden uzun ekrana ulaşmadıysa (GPU örtülme sorgusu) dalgalar her kare yerine 0,2 sn'de bir hesaplanır.
+
+> **Sonra** (Studio 21:07, aynı sahne ve boyut): dereye bakış 0,04 + 0,96 ms; düz bakış 0,03 + 0,19; su görüş alanında yokken yüzey geçişi 0 kare, dalga ~0,1 (yüksekten göğe). Deniz görünürken ve su altında `waves_held` hiç True olmadı.
+
+1. **(GEÇTİ, Studio)** **Betik.** Valley Preview'da açıkken `python scripts/test/probe_water_offscreen_cost.py`. **Gör:** düz bakışta `waves_held=True`, `water_waves` 0,27'den belirgin düşük. **Bozuksa:** `waves_held` hiç True olmuyorsa örtülme sorgusu hep "görünüyor" diyor.
+2. **(GEÇTİ, Studio, tek kare; hareketli bakış kullanıcıda) Gökten denize dön.** **Gör:** su ilk karede yerinde, köpük duruyor. **Bozuksa:** su bir an geç geliyorsa `openWaterInView`, köpük sıfırlanıyorsa 0,25 sn sınırı aşılıyor.
+3. **Kıyıya in, suya dal, su altında yukarı ve dibe bak.** **Gör:** eskisiyle aynı. **Bozuksa:** su altı görüntüsü açıya göre kayboluyorsa `eyeInWater` koşulu.
+   - ★ Sinsi: uzaktaki ince deniz şeridi saniyede 5 kez zıplayarak hareket eder. O zaman sorgu görünen pikseli kaçırıyordur.
+
+## DERLENDİ, bakılmadı: suyun içi, S1 + S2 + S3 (25 Aralık, Player 20:53, Studio 20:54)
+
+> **Kapsam:** Codex `UNDERWATER_LIGHT`, `WATER_TURBIDITY`; Antigravity `RIVER_VOLUME`; Claude düzeltmeleri. `WaterTypes.h` değişti: geniş derleme, Studio + Player. SPV'ler iki klasörde. Aşağıdaki ışık hacmi ve Living World ile aynı derleme.
+
+1. **Betik.** Boş sahnede `python scripts/test/test_water_v4_ipc.py`. **Gör:** `test_turbidity` dahil geçiyor.
+2. **Dere, Valley** (RoadValley'de su gövdesi yok). **Gör:** taş önünde kabarma, arkasında çukur; kıyıda su incelerek bitiyor. **Bozuksa:** su yatağın altına giriyor ya da kıyıda boşluk var (kenar artık 12 cm yumuşak iniyor).
+   - ★ Sinsi: yüzme sorgusu düz yüzeyi okur; kabarmanın üstündeki cisim birkaç santim batık görünür.
+3. **(YENİDEN YAZILDI, en üstteki partiye bak; çizgi arazinin z = 2048 kenarıydı) Su altı, güneşli deniz.** Kamerayı döndür. **Gör:** huzmeler ve dipteki ışık desenleri dünyada sabit kalıyor. **Bozuksa:** desen ekranla dönüyor ya da 2×2 kareler görünüyor.
+4. **Bulanıklık.** Aynı gövdede `Turbidity` 0 → 0,5; denizde, derede, su altında ve ışın izlemede bak. **Gör:** kahverengi öbekler, kıyıda daha yoğun; 0 iken eski görüntü. **Bozuksa:** ışın izlemede başka renk.
+5. **(Ölçüldü: 1680×945'te 0,73–0,75 ms; su üstünde 0) Süre.** `water_underwater` 1080p'de ≤ 1,0 ms (Codex tahmini 0,6–1,2), kamera su üstündeyken 0; dere ≤ +0,3 ms.
+
+## DERLENDİ: ışık hacmi, tanrı ışınları (25 Aralık, Player 20:53, Studio 20:54; görüntü bakılmadı)
+
+> **Kapsam:** yeni `VolumetricLight.cpp`, `VolumetricLightSettings.cpp`, `RtApi/RtIpc/RtPythonVolumetricLight.cpp`, `VolumetricLightUI.cpp`; değişen `VulkanViewportBackend.cpp`, `RtIpc.cpp`, `RtPython.cpp`, `ProjectManager.cpp`, `scene_ui_world.cpp`. Studio + Player, artımlı; ortak başlık düzeni değişmedi. Yukarıda bekleyen iki partiyle aynı derleme. Tasarım: [VOLUMETRIC_LIGHT.md](VOLUMETRIC_LIGHT.md).
+> **SPV:** hepsi iki klasörde (25 Aralık 20:47). 15:24 tarihli eski exe bunlarla AÇILMAMALI.
+
+1. **(GEÇTİ, Studio 20:54, Valley kopyası: 0,27 ms, 3 kademe; Player bakılmadı) Betik.** `python scripts/test/rt_light_volume.py`. **Gör:** `drawn`, `sun_shadow=atlas`, `cascades` > 0 ve açık/kapalı `aerial_froxel` süresi. **Bozuksa:** `reason` alanı nedenini söyler; `no_cascades` = güneş gölge atlası bu karede yok.
+2. **Hacim açık/kapalı, toz 0.** World paneli, "Light Volume". **Gör:** açık arazide parlaklık neredeyse aynı, ağaç altındaki hava koyulaşıyor. **Bozuksa:** bütün kare açılıp koyulaşıyorsa 250 m birleşimi yanlış.
+3. **Toz 0,003, güneşe doğru orman kenarı.** **Gör:** gövdeler arasından hüzmeler. **Bozuksa:** düz bir parlaklık varsa kademeler okunmuyor.
+4. **Kamerayı hızla çevir, yürü.** **Gör:** karıncalanma ve arkadan sürüklenen iz yok. **Bozuksa:** geçmişin yeniden izdüşümü.
+5. **Kaydet, kapat, aç; Player'da aynı sahne.** **Gör:** ayarlar yerinde, aynı görüntü.
+   - ★ Sinsi: 80 m ötesinde hüzme görünmez; bu gölge menzilidir, hata değil.
+
+## DERLEME BEKLİYOR: gövdeye yakın ladin dalları, vadi sisi, hücre dışı yağmur (25 Aralık akşam)
+
+> **Kapsam:** `FoliageWindBake.cpp`, `PlayerAtmosphere.cpp`, `PlayerAtmosphereUI.cpp`, iki dil dosyası (Studio + Player). `cloud_common.glsl`: yeni SPV `cloud_scene`, `cloud_raster`, `cloud_shadow`, `cloud_sample`, `cloud_callable`, `raygen`.
+
+1. **Ladin.** RoadValley, büyük ladinin gövdesine yakın dallar. **Gör:** rüzgârda sallanıyorlar. Sayı: `scatter.wind_hierarchy`, `ss_hl_fir` için `branches` > 0, `trunk_radius` 3,56'nın çok altında, `trunk_vertices` 11.682'nin çok altında. **Bozuksa:** `detachedLimb` ölçütü bu dalı dik parça sayıyordur.
+   - ★ Sinsi: gövdenin kendisi de sallanırsa ağaç kökten kopmuş gibi durur; yalnız dallar oynamalı.
+2. **Vadi sisi (SPV yeter).** "Sisli vadi" kur, yükselme 0, sis miktarını 0 ve 1 yap. **Gör:** yakın zeminde 1–2 saniyede fark. **Bozuksa:** fark ancak sis kümesi rüzgârla gelince (20–40 sn) görünür.
+   - ★ Sinsi: "yükselme" miktarı değil sisin tavanını kaldırır; ayar çalışmıyor sanılır.
+3. **Yağış oyuncunun üstünde.** (ÖLÇÜLDÜ, kendi kopyam) Yağış 0 → 150: kamerada yağmurlu 0 → 75, karlı 0 → 42, fırtına 0 → 26 mm/saat; önce karlı ve fırtınalı havada hep 0 idi. Kapalı örtü (`coverage` 0,7–0,9 üstü) artık her yere yağdırıyor. **Derlemeden sonra gör:** "Fırtına" kurunca oyuncunun üstüne de yağıyor (taban 1200 m, `storm_rain` 0,6); "Hücre dışında yağmur" 0 iken yalnız hücrenin altı yağıyor. **Bozuksa:** `cloudPrecipSampleForm` içindeki `deck`.
+   - ★ Sinsi: kendi projende kapalı bulut + küçük bir yağış hızı kayıtlıysa eskiden kuru olan yer artık ıslanır.
+4. **İlk açılış.** `cloud_scene.spv` değiştiği için ekran kartı sürücüsü onu bir kez derler (yaklaşık 70 sn); bu sürede yağmur ve sis çizilmez, ayarlar etkisiz görünür.
+
+## DERLEME BEKLİYOR: üretilen ağaçların yaprakları (25 Aralık akşam)
+
+> **Kapsam:** `PttLeaves.cpp`, `PttMaps.cpp`, `TreeLod.h` (`VulkanBackend_ScatterLod.cpp`), Studio + Player. Yeni SPV iki klasörde: `material_preview*`, `visibility_resolve_frag*`, `closesthit`. Yukarıdaki partiyle aynı derleme.
+
+1. **Shader (derleme beklemez).** Ağaca alttan bak. **Gör:** yaprağın arka yüzü biraz daha soluk ve mat. **Bozuksa:** yapraklar siyah ya da beyaz benekli.
+2. **Yeni üretilen geniş yapraklı ağaç.** Vegetation Studio, English Oak, tam kalite. **Gör:** yapraklar orta damardan hafif katlı, uçları kıvrık, tonları yaprak yaprak değişiyor. Kayıtlı ağaçlar yeniden üretilene kadar aynı kalır.
+3. **Aynı ağaç uzakta ve rüzgârda.** **Gör:** uzak kademelere geçerken yaprak kaybı yok; hiçbir yaprağın ortası yerinde kalıp uzamıyor.
+   - ★ Sinsi: orta sıra köşeleri bütün yapraklardan SONRA duruyor; "yaprak = 6 ardışık köşe" sayan bir kod bunları yanlış yaprağa bağlar.
+
+Ayrı programda ölçüldü (197 tür, eski/yeni): bozuk indeks, boşta köşe, NaN 0; uzak kademe üçgen sayıları birebir aynı; iki üretim aynı sonucu veriyor. Tam kalitede geniş yapraklı ağaç üçgeni ortanca +%8,6, en çok +%10,1; iğne yapraklılar değişmedi. Toplam yaprak alanı ortanca −%5 (katlanma). Ortalama renk sapması %1,3 altında.
+
+## SHADER YERİNDE, C++ derlemesi gerekmez: kar ve şimşek maliyeti (25 Aralık akşam)
+
+> **Kapsam:** `cloud_scene.comp`, `cloud_rt.glsl`, `near_precip.glsl`, `cloud_lightning.glsl`. Yeni SPV: `cloud_scene`, `cloud_raster`, `cloud_callable`, iki klasörde. Ölçüm: RoadValley, kendi Player kopyam, 1920×1080, eski/yeni sırayla iki tur.
+
+1. **(GÖRÜLDÜ) Şimşek çakarken.** `cloud_scene` 25 → 7 ms, kare 40 → 21 ms (art arda çakan şimşek, en kötü durum). Şimşek varken yarı çözünürlük paylaşımı kapanıyordu; ayrıca her piksel 4 × 80 parçayı deniyordu, artık 16×16 karo kendi parçalarını seçiyor (`cloudBoltTileSees`).
+2. **(GÖRÜLDÜ) Şimşeksiz yağış + sis.** `cloud_scene` 8,6 → 4,6 ms, kare 22 → 18,5 ms. Perde, kameranın kare başına bir kez ölçülen bulut gölgesini 250 m içinde kullanıyor; ortalama parlaklık yaklaşık 1/255 arttı.
+3. **(GÖRÜLDÜ) Yakın kar taneleri.** 2,7 → 0,2 ms. Işına değmeyen tane trigonometriden önce eleniyor; elenen görünür tane 0 (kırmızıya boyayan denetim sürümü).
+4. **(GÖRÜLDÜ, kullanıcı) Ladin iğneleri çevresinde hale yok.** Yoğun siste ladin kenarlarına bak. **Bozuksa:** iğne çevresinde açık renk hale; `CLOUD_SCENE_THIN_OPACITY` 0,08 → 0,03.
+   - ★ Sinsi: hale yalnız sis kalınken görünür, TAA titremesi sanılır.
+5. **BAKILMADI: ışın izlemede yakın kar** (`cloud_callable` aynı elemeyi kullanıyor; RT hattı bir kez yeniden derlenir).
+
+## DERLENDİ: istasyon işlemci maliyeti ve lamba gölgeleri (25 Aralık, Studio + Player, son exe)
+
+> **Kapsam:** `VulkanViewportBackend.{h,cpp}` (satır koşuları), `MaterialPreviewShadow.cpp`, `ForestShadow.h` (`RangeCache`), `ShadowCascadePolicy.h` (`localInterval`). SPV yok.
+
+1. **(GÖRÜLDÜ, Player) İstasyondaki "11 ms simülasyon".** Asıl simülasyon 1,4 ms idi; 9,2 ms yürüyen tek NPC yüzünden bütün bitki satırlarını okuyan `raster_transform_sync`, 6 ms her karede ağaçları gölge kademelerine karşı sınayan `shadow.atlas.record` idi. Şimdi 0,1 ms altı ve 0,5–0,7 ms; istasyon 46/36 → 60/58 FPS.
+2. **(GÖRÜLDÜ, RoadValley) Bulutlu hava.** Hava kararınca lambalar yanıyor ve her biri nöbetçi gölgesini her kare çiziyordu. 12 m ötesindeki lamba gölgesi 2, 45 m ötesindeki 4 karede bir yenilenir, sırayla. `shadow_atlas` 3,9 → 1,4 ms, 73 → 85 FPS.
+3. **(GÖRÜLDÜ, kullanıcı) Lamba altında yürüyen NPC.** 15–40 m uzaktan bak. **Gör:** gölge ayağa bağlı. **Bozuksa:** gölge bir adım geriden gelir; `localInterval` uzaklıkları büyütülür (`viewport.set_shadow_cascades far_update_interval=1` kapatır).
+4. **BAKILMADI: Studio'da bitki boyama ve silme.** **Gör:** eklenen, taşınan, silinen bitki hemen doğru yerde, gölgesi de. **Bozuksa:** satır koşuları eski kalmıştır (`runsCurrent`).
+   - ★ Sinsi: yalnız bir ağacın gölgesi eski yerinde kalır; ışık hatası sanılır.
+5. **Vadi rüzgârı.** Projede 0 idi, 3,5 m/s yapıldı; yedek `valley_project/yedek_ruzgarsiz`. Maliyet ekran kartında 1 ms'nin altında.
+
+## DERLENDİ: dere maliyeti ve dördüncü tur yamaları (25 Aralık öğleden sonra, Studio + Player)
+
+> **Kapsam:** `WaterVulkanRenderer.cpp` (dere ağı ekran kartı belleğinde, 48 halkalık parçalar halinde görüş dışı elenir), A31, C29, C30, bulut B1 + B2 + B4. Yeni SPV: `cloud_*`, `raygen`, `miss`, `closesthit`, `hair_closesthit`, `volume_*closesthit`, `meshlet_cull`; `meshlet_vis*` silindi. Eski exe ile karıştırma.
+
+1. **(GÖRÜLDÜ, Player) Dere.** `water_surface` dere yatağında 6,2 → 1,1 ms, kare 31,1 → 26,1 ms; `water.status` `raster_frame.river_triangles_drawn` 245 bin / 1,21 milyon. **BAKILMADI:** şelaleye yandan bakış, Studio'da nehir eğrisini düzenlerken. **Bozuksa:** derenin ucu ekran kenarında kesilir; `riverChunks` / `fallBoxes` payı büyütülür.
+   - ★ Sinsi: şelale serpintisi yalnız perde ekran dışındayken kaybolur.
+2. **(GÖRÜLDÜ, RoadValley, Player) Fırtına.** `cloud_raster` 22,5 → 10,6 ms, 31 → 50 FPS, tek kare aynı. **BAKILMADI:** ufka açık bakış (gök daha çok yer kaplar), RT'de fırtına, kamera dönerken.
+3. **Kar.** B1 bu bakışta kazanç göstermedi (`cloud_raster` 1,17 → 1,10 ms). `cloud_scene` burada hiç çalışmadı; sisli/perdeli açık alanda ayrıca ölçülmeli.
+4. **(GÖRÜLDÜ) Görev.** Tamamlanan görev yarım saniyede ekran verisine `completed` olarak geçti.
+5. **İstasyon simülasyonu (C30): (ÖLÇÜLDÜ) 1 ms, dururken.** İstasyonda 1–2 dakika dolaş. **Gör:** saniyelik takılma yok, NPC'ler engelin çevresinden dolaşıyor. **Bozuksa:** NPC takılıp kalıyorsa `beginAgentTick` / `findLocalFinePath` ertelemesi.
+6. **(GÖRÜLDÜ) Açılış.** Vadi, disk önbelleği doluyken 39,0 → 34,8 sn (bitki 6,1 → 3,9). Kalan büyükler: raster kurulumu 8,8, malzeme yükleme 5,9, ilk kare 9,4 sn.
+
+## DERLENDİ: görünmeyen ağacı eleme (25 Aralık, Studio 12:02 / Player 11:58)
+
+> **Kapsam:** Studio + Player. Yeni SPV: `raster_cull*`, `visibility_*`, iki klasörde. Ayrıntı: `VISIBILITY_RENDER_PLAN.md`.
+
+1. **(GÖRÜLDÜ)** `viewport.raster_path`: `skip_hidden=true`. Vadi 33,7 → 30,6 ms, görüntü aynı.
+2. **(GÖRÜLDÜ, kullanıcı) Yürürken ağaç arkası.** Sık ormanda hızlı yan yürü. **Gör:** ağaçlar sıçrayarak belirmez. **Bozuksa:** `skip_hidden=false` ile karşılaştır; yalnız açıkken varsa `applyVisibilityFeedback` süresi kısaltılır.
+   - ★ Sinsi: tek ağaç birkaç kare eksik kalır ve "rüzgâr" sanılır.
+3. **Test kopyası:** `RAYTROPHI_IPC_INSTANCE=<ad>` ile açılan uygulama kendi borusunu kullanır; açık olan pencereye karışmaz.
+
+## DERLENDİ: tek geçişli çizim, masaüstünde varsayılan (25 Aralık öğle)
+
+> **Kapsam:** Studio + Player. Yeni SPV: `visibility_*`; `material_preview*` da yenilendi, iki klasörde. Ölçüm ve kod haritası: `VISIBILITY_RENDER_PLAN.md`.
+
+1. **(GÖRÜLDÜ, Player)** `viewport.raster_path`: `active=true`, Vadi'de 302 mesh kimlikle, 1 mesh ileri yolda. Vadi 48,6 → 33,2 ms, RoadValley 82 → 100 FPS.
+2. **TAA izi (kullanıcı, RoadValley).** Rüzgârda dal, bekçinin başı, silah. **Bozuksa:** `viewport.set_raster_path mode=forward` ile karşılaştır; yalnız yeni yolda iz varsa `visibility_fetch.glsl` önceki konum hesabı.
+3. **Studio.** (GÖRÜLDÜ: boş sahnede taşıma, renk, silme; iki yol aynı görüntü.) **GÖRÜLDÜ (kullanıcı, Player):** vurulan NPC'de kan boyaması. **GÖRÜLDÜ (kullanıcı, Studio):** Paint paneli fırçaları raster'da. **BAKILMADI:** sculpt, mesh düzenleme. **Gör:** fırça izi ve seçim eskisi gibi. **Bozuksa:** nesne bir kare geriden gelir ya da delik görünür.
+   - ★ Sinsi: grafikli malzemeli nesne ileri yolda kalır; bu hata değil, yalnız yavaş.
+
+## DERLENDİ: çizim maliyeti, hayalet izi, açılış süresi (25 Aralık gündüz; Vadi 80,8 → 48,4 ms, üçgen 64 M → 35,8 M)
+
+> **Kapsam:** Studio + Player, geniş derleme (`ScatterLod.h`, `VulkanViewportBackend.h`); sonunda nesne denetimi. Yeni exe ile birlikte dağıtılan SPV: `material_preview*`, `material_preview_skinned_motion`, `snow_patch`, `raster_taa`, `fauna_*`.
+
+1. **Açılış.** Görüntü gelir, konsolda shader hatası yok. **Bozuksa** (siyah ya da çöküş): SPV'lerin yalnız bir kısmı kopyalanmış; köşe ve piksel arayüzü değişti.
+2. **Ağaç LOD'u.** Vadi patikasında ve RoadValley'de yürü. **Gör:** üçgen 64 M'nin çok altında, ağaç geçişinde sıçrama yok. **Bozuksa:** orta uzaklıkta yapraklar iri ve seyrek.
+   - ★ Sinsi: uzak orman biraz açılır ve gök görünür; tek karede fark edilmez, eski görüntüyle yan yana bak.
+3. **TAA izi (kullanıcı RoadValley'de deneyecek).** Rüzgârda yakın dal, bekçinin başı, uçan kuş ve böcek. **Gör:** iz yok. **Bozuksa** yalnız 60 m ötesinde: `material_preview.vert` uzaklık kuralı.
+4. **Kuytular.** Kaya dibi ve patika yarığı eskisinden koyu, güneşli düzlük aynı. **Bozuksa:** zeminde kamera ile kayan koyu hale.
+5. **Açılış süresi.** `SceneLog.txt` içinde `[PlayerTiming]`, ilk ve ikinci açılış.
+
+
+## DERLENDİ: bitkileri yamaca oturtma ve ladin LOD'u (25 Aralık; Player 00:56, Studio 00:59)
+
+> **Kapsam:** Studio + Player. `InstanceGroup.h` düzeni değişti (`base_radius`), geniş derleme olur; sonunda nesne denetimi şart.
+
+1. **`scatter.add_library_source` `ground_tilt`** [0,1]: 2 değeri ver. **Gör:** hata. 1 ver, dik yamaca kütük dik. **Gör:** kütük yamaca yatar. **Bozuksa** (gelişigüzel yöne yatıyor): `InstanceGroup.cpp::candidateTransform` dönüş sırası `toMatrix` ile uyuşmuyor.
+2. **Yamaçta ağaç tabanı:** palmiye ve meşeye yamaç aşağıdan bak. **Gör:** tabanın alt kenarı görünmez. Gömme payı = taban yarıçapı × eğim, en çok boyun dörtte biri.
+   - ★ Sinsi: alçak yayılan çalı ve eğreltide taban yarıçapı büyük ölçülür, bitki fazla gömülür ve yalnızca "seyrek" görünür. Düzlükteki ve yamaçtaki aynı bitkinin boyunu karşılaştır.
+4. **(GÖRÜLDÜ: 40.234 / 21.444, GPU 25,4 → 19,6 ms, başlangıç noktasında tek kare görüntü aynı; yürürken geçiş BAKILMADI) RoadValley ladin LOD'u** (`ScatterLodBuilder.cpp`). `scatter.get_lod` grup `ss_hl_fir`. **Gör:** `lod1` ~34 bin, `lod2` ~14 bin (şimdi 0 / 0), tam üçgen 17,5 M'den 5-6 M'ye iner. Başlangıç noktası GPU ~25,8 ms'den düşer; eski paket aynı yerde 17,0. **Bozuksa** (hâlâ 0): önbellek eski ya da ağaç kuralı yeniden reddediyor.
+   - Bağımsız küçük test geçti: 69.216 → 35.248 / 14.722, gövde tam; tek kartlı ağaç eski kuralda; yalnız gövdeli ağaçta LOD yok.
+   - ★ Sinsi: orta uzaklıkta ladin seyrek ya da dalları şişkin durur (kalan parçalar 2,5 kata kadar genişler). Yaklaşırken geçişe bak.
+3. Eski sahnedeki bitkiler kendiliğinden değişmez, yeniden dikmek gerekir. Yamaca yatırma eskiden ters yöne ve rastgele dönüşten önce hesaplanıyordu; başka sahnelerde `align_to_normal` açık gruplar yeniden dikilince farklı durur.
+
+## Yaprak derinliği ve parlaması (24 Aralık gece)
+
+> **Kapsam:** DERLENDİ: Studio 22:15, Player 22:19, nesne denetimi temiz. Shader'lar iki yerde; `closesthit.spv` ilk RT açılışında ~10 dk sürücü derlemesi ister. `Valley.rtp` yeni yaprak değerleriyle kayıtlı.
+
+1. **(GÖRÜLDÜ, Studio) Taç içi örtülme** (`material_preview_frag.frag::previewGtao`). Yaprakta erim 0,45 → 3 m, uzaklık 36 → 160 m; gök yansıması ve arkadan geçen gök ışığı da örtülür. Ölçü: ana geçişe +1,0 ms (RoadValley 1080p, 25 Aralık; önceki "+0,3 ms" yanlıştı), genel karartmayla toplam 2,5 ms. Aynı gece 3 örneğe indi, toplam ~2,1 ms. Gölge haritası suçsuz.
+   - BAKILMADI: kamera yürürken titreme; Player görüntüsü ve süresi; Android.
+   - **Sinsi:** yalnız `alpha_cutout` işaretli yaprakta çalışır; işaretsiz ağaç hâlâ düz görünür, hata vermez.
+2. **(GÖRÜLDÜ) RT'de ayna gibi yapraklar** (`closesthit.rchit`). Yaprak normali taca eğik; meşede üçgenlerin %15'inde, huşta %26'sında sarıma ters. Normal kameradan uzağa bakınca Fresnel 1 oluyordu. Raster'daki çevirme kuralı RT'ye kondu. BAKILMADI: pürüzsüz nesnelerin kenarı, cam. OptiX ve CPU yolunda aynı durum incelenmedi.
+3. **(GÖRÜLDÜ) `material.set_param` / Python `translucent`** [0,1] (panelde zaten vardı). GLB bu değeri taşımıyor, içe alınan yaprak 0'dı. Vadi: pürüzlülük 0,45, specular 0,3, geçirgenlik 0,25 (`valley_plants.py matte`). Specular 0,5 uzak ormanı soldurur (doygunluk 0,365 → 0,317).
+   - Kalan: `VegetationAsset.cpp` GLB'ye geçirgenliği yazmıyor; yeni dikimden sonra `matte` şart.
+   - İlk geçirgen yaprakta IPC bir kez "timeout" verdi (büyük olasılıkla yeni shader türü derleniyor); yeniden çağır.
+
+## Bellek: arazi Embree ızgarası, düğüm önbelleği, su çizgisi (24 Aralık akşam)
+
+> **Kapsam:** DERLENDİ: Studio 21:12, Player 21:13, nesne denetimi temiz. Ölçülen sahne `Valley.rtp`.
+
+1. **(GÖRÜLDÜ: çizgi aynı açılardan yok) Su altındaki düz çizgi** (`water_raster_slw.frag`, iki `.spv` iki yerde; C++ istemez). Adaya batıdan 700 m yüksekten bak. **Gör:** x = −2048'de çizgi yok, kıyı köpüğü eskisi gibi. **Bozuksa:** kıyı alanının bittiği yerde `fwidth` sıçraması sürüyor.
+2. **(GÖRÜLDÜ: tepe 26,6 → 14,5 GB, oturmuş RAM 21,3 → 18,5 GB, açılış 86 → 98 sn) Açılıştaki RAM tepesi** (`TerrainFrozenNodes.cpp::releaseFinishedResults`). Okuyan düğümlerin hepsi bitince ara sonuç hesap sürerken bırakılır; sınır belleğin 1/16'sı. **Gör:** günlükte `Node cache trimmed from` artık ~23000 MB değil. **Sinsi:** erken bırakılan sonuç yeniden istenirse arazi doğru ama hesap UZUN sürer; açılış süresini eskiyle karşılaştır (~95 sn).
+3. **(GÖRÜLDÜ: 20/20 ışın bütün üçgenleri tarayan yolla aynı) Arazi Embree'de 8×8 blok ızgara** (`EmbreeTerrainGrid.h`). 33,8 M üçgen artık kopyalanmıyor.
+   - ★ Sinsi, BAKILMADI: PANELDEN tepe yükselt, sonra yükselen yere tıkla ve fırça sür. **Gör:** tıklama tepenin üstüne düşer. **Bozuksa:** `g_terrain_heights_edited` o yolda konmuyor, blok kutuları eski kalıyor. IPC `terrain.sculpt` bunu SINAMAZ, tam kurulum yapar.
+   - BAKILMADI: 4 M üstü başka üçgeni olan sahne `COMPACT` bayrağıyla kurulur; büyük bir model yükleyip tıkla.
+4. **(GÖRÜLDÜ, C++ istemez) Gökte ufka inen dik çizgi** (`cloud_noise.comp::wrap3`, `.spv` iki yerde). Hava haritasının karo eki dünyanın x=0 ve z=0 düzlemlerindeydi. Bu sürücüde negatif/taşan hücreyi `%` ile başa sarma, ikinin kuvveti olmayan sayılarda yanlış: 6, 9, 14, 20 kümede ekteki sıçrama komşunun 4–22 katı, 4/8/16/32'de 1. Bölmesiz sarmayla sekizi de 0,6–1,3. **Sinsi:** hava haritası değiştiği için eski sahnelerde bulutların yeri biraz oynar. Aynı `%` kalıbı `fauna_atlas.glsl`, `sim_grid_sor.comp`, `sim_grid_subtract_gradient.comp` içinde duruyor, bakılmadı; `probe_field.glsl` 8×4×8 olduğundan etkilenmez, ızgara başka sayıya alınırsa etkilenir.
+5. **Bulut SDF ve ışık önbelleği** (`scripts/test/rt_test_cumulus_sdf_ipc.py`): sonuçlar `CLOUD_SHAPE_LIGHTING_PLAN.md` sonunda.
+6. **Ladin tepesi ve mavi ladin rengi (C24, kart pişirme parçası HARİÇ).** Vegetation Studio'da Blue Spruce ve Norway Spruce üret. **Gör:** tepe sivri, mavi ladin gri mavi. Kayıtlı GLB'ler yeniden üretilmeden değişmez.
+
+## DERLENDİ: Studio 19:23, Player 19:26 (24 Aralık; nesne denetimi temiz)
+
+1. **(GÖRÜLDÜ: `scatter.set_wind` sonrası pencere kapanmadı; değişiklik yokken 7 sn'de kapandı) IPC düzenlemesi projeyi "değişti" diye işaretler** (`RtIpc.cpp::markProjectEdited`, `RtIpcSecurity.cpp::editsProject`). Sına: projeyi aç, IPC ile `water.create` ya da `scatter.fill` çağır, pencereyi kapat; kaydetme sorusu çıkmalı. Çıkmazsa ad `editsProject` listesinde değildir. Tersi: `viewport.*`, `camera.*`, `terrain.get_*` sonrası soru ÇIKMAMALI.
+   - Sinsi: işaret konmadığında otomatik kayıt da sessizce atlanıyordu. Python (`rt.*`) aynı yoldan geçmez, orada komutun kendi işareti gerekir.
+
+2. **(GÖRÜLDÜ: kavak ve palmiye keskin) (Shader, 19:15, iki yerde; C++ derlemesi İSTEMEZ) Yakındaki nadir ağaç bulanık kart çiziliyordu.** `raster_cull.comp`: üçgen bütçesi türün sahnedeki ağırlığına göre paylaşılıyor; 47 bin ağaçta birkaç yüz kavağın payına TEK ağaç düşüyordu, gerisi yakında bile karta dönüyordu. Artık ekran boyutu ağ isterken bütçe onu en çok LOD2'ye indirir (LOD2'si olmayan ağda yalnız 5.000 üçgenden hafifse kart olmaz). **Gör:** dere kenarındaki beyaz kavakların gövdesi ve yaprağı keskin. **Sinsi:** çok yoğun sahnede üçgen hedefi aşılabilir, kare süresine bak (RoadValley bakılmadı).
+
+## DERLENDİ: Studio 16:53, Player 16:57 (24 Aralık)
+
+> **Kapsam:** Studio + Player x64 Release. `NodeSystem/Node.h`, `Graph.h`, `VulkanBackend.h`, `PlantCard.h` değişti; uzun sürer. Player'dan ÖNCE `python scripts/check_stale_objects.py --delete`. Shader yok.
+
+1. **(16:23 exe'sinde GÖRÜLDÜ: yeniden açılışta fark 0) Erozyon dondurma** (`TerrainFrozenNodes.{h,cpp}`; panel "Freeze Result", IPC/Python `terrain.set_node_frozen`, `terrain.list_frozen_nodes`). Vadide 9 ve 10 numaralı düğümleri dondur → `terrain.evaluate` → `project.save`. **Gör:** ikisi de `frozen`; proje yanında `*_frozen_*.rtnf` (düğüm başına ~320 MB); iki kez aç, yükseklik haritaları bire bir aynı; açılış kısalır; günlükte `uses its stored result`. **Bozuksa:** `Missing or damaged map` ya da `pending` kalıyor.
+   - Dondurulmuş düğümün ÜSTÜNDEKİ bir ayarı değiştir. **Gör:** arazi değişmez, `settings_changed: true`. Yalnız renk değişikliği `path: material` kalır. **Bozuksa:** her renk değişikliği `full`.
+   - ★ Sinsi: AutoSplat kullanan eski bir sahnede erozyonu dondur, yeniden aç: boyama dondurmadan önceki gibi olmalı (`erosionMapRGBA` geri kuruluyor mu).
+   - Dondurmayı kaldır, iki kez kaydet: `.rtnf` ikinci kayıtta silinir. İlk kayıtta kalması doğru.
+2. **(GÖRÜLDÜ: yeniden hesapta VRAM 4653 → 4653 MB; RT bakılmadı) Arazi haritası belleği (C23).** Araziyi 5 kez yeniden hesapla. **Gör:** VRAM ikinci hesaptan sonra sabit (önce hesap başına ~170 MB). RT görünümünde renkler doğru. **Bozuksa:** neon ya da siyah arazi, cihaz kaybı.
+3. **(GÖRÜLDÜ, 16:53 exe) Ağaç LOD.** Kütüphaneden dikilen 9.000 Norway Spruce: `source: generator`, 154.232 → 51.426 → 32.818 üçgen (önce 90.000 ve 71.530); görünen toplam 38,6 → 24,8 M, gözle fark yok. Plan GLB `extras.rt_tree_lod` alanında; ESKİ üretilmiş GLB'lerde yok, yeniden üret. Player'da ve RT'de bakılmadı. Eski madde: Üretilen bir ağacı saç, `scatter.get_lod`. **Gör:** `built_meshes` içinde `source: generator`, lod1 ≈ %25, lod2 ≈ %10–12 üçgen; uzaklaşınca dal kopmaz, taç seyrelmez. Kütüphane ağacı `components`. **Bozuksa:** günlükte `plan mismatch`.
+   - ★ Sinsi: yoğun çim öbeği (8 bin üçgen üstü) hâlâ LOD almalı; `tree_no_cards` yazıyorsa çim ağaç sayılmıştır.
+   - LOD önbellek sürümü 5: ilk açılış bir kez daha uzun.
+4. **(GÖRÜLDÜ: dördü de üretiliyor; ladin tepesi küt, mavi ladin turkuaz → Codex C24) Yeni türler (C22).** Vegetation Studio: Blue Spruce, Norway Spruce, White Poplar, European Aspen. **Gör:** dördü de üretilir; Norway'de sarkan ince dallar. İki ladinin taç ölçüsü tahmindir, gözle karşılaştır.
+- **(2026-12-24, derlenmedi) Boş bellek ölçüsü** (`PlatformOs.cpp`, artımlı). `systemAvailableMemoryBytes` artık boş RAM ile boş sanal bellekten küçük olanı verir. **Gör:** derleme sürerken Studio araziyi yine hesaplar, günlükteki `budget` sayısı küçülür. **Bozuksa:** bütçe hep 512 MB. **Kalan:** tek hesap sırasındaki tepe (4096'da ~27 GB) değişmedi.
+- **(15:01 Studio exe'sinde GÖRÜLDÜ) Arazi yeniden hesabı.** Dört hesapta neon yok. Değişmeyen arazi 64–78 → 12 s; yalnız renk 0,5–7 s, `path: material`. Her hesap GPU'da eski haritayı bırakıyor (ilk hesap +1 GB, sonrakiler ~170 MB) → Codex C23.
+- **(14:08 exe'sinde GÖRÜLDÜ) Vadi yeni ayarlarla kuruldu.** Tarak izi yok, katmanlar kırık, kil/turba/kuru ot bölgeleri görünüyor. Aşağıdaki madde kayıt içindir.
+- **ÖNCE: vadi araziyi yeni ayarlarla kur (Claude yapacak).** `scripts/island/valley.json` artık `raggedness`, `wavinessMeters`, `patchiness` istiyor; eski exe'de `world.py` ayar hatasıyla durur. `/Zs` iki hedefte PASS (TerrainSurfaceNodes, TerrainNodesV2, TerrainSatMapPresetLibrary). `TerrainNodesV2.h` değişti, onu içeren dosyalar yeniden derlenir.
+  - `SurfaceRelief` gürültüsü artık sabit 8 yönde örnekleniyor. **Gör:** duvarlarda taraklı paralel çizgi yok. **Sinsi:** eski sahnelerin arazisi yeniden HESAPLANIRSA ince kabartması değişir (Island dahil); yalnız açmak değiştirmez diye bekleniyor, bakılmadı.
+  - `Strata` dalgalanma ve yama. **Gör:** yamaç basamakları kırık ve yer yer. **Bozuksa:** cetvelle çizilmiş raf.
+  - SatMap tarifi yayımlanan her maskeyi (`mask.*`) alan olarak kullanır. **Gör:** `apply_satmap_preset` uyarı listesi BOŞ; kayada pas, bazalt ve açık taş bölgeleri. **Bozuksa:** "Skipped 'Rusty Stone'".
+  - `WatershedAnalysis` yön döngüsü keserse günlüğe `[Watershed] N cells sat on drainage loops` yazar. Vadide `flatEpsilon` 2e-7 ile en büyük havza 0,5 → 4,4 km² oldu.
+- **(Shader, derlendi ve ekranda görüldü)** `terrain_layer_sampling.glsl`: uzak kaya üçüncü ölçekte örneklenir (150–600 m); SatMap rengi değiştirir ama dokunun açık-koyusunu korur (`terrainTint`). Raster ve RT aynı; RT ekranda bakılmadı. **Sinsi:** VRAM %50'nin üstünde yüklenen dokularda mip zinciri kısa, ortalama ton tek noktadan gelir ve renk hafif kayabilir. Kare süresi ölçülmedi.
+- **SatMap aynı oturumda ikinci arazide beyaz çıkıyordu (en olası neden, derlemeyle doğrulanacak).** `Physics/TerrainSatMapNodes.cpp`: renk dokusu her arazide aynı adı (`MacroColorMap`) taşıyordu; ekran kartı dokuyu adıyla eşlediği için eskisi kalıyor. Ad artık benzersiz. `/Zs` iki hedefte PASS. **Gör:** `world.py` aynı Studio'da iki kez çalışınca renk aynı. **Bozuksa:** arazi beyaza yakın gri.
+- **(Shader, derlendi ve ekranda görüldü)** `material_preview_frag.frag` SatMap alfasını uyguluyor; `closesthit.rchit` zaten uyguluyordu. Altı `.spv` iki yere kondu. **Sinsi:** rampalarında alfa 1'den küçük olan eski sahnelerde SatMap raster'da zayıflar (RT ile aynı olur).
+- **Brifing daktilo sesi hiç çalmıyordu.** `AudioService.cpp` izinli işlem listesinde `cue_ensure` yoktu; iki harfte bir istisna atılıp yutuluyordu. `/Zs` iki hedefte PASS. **Gör:** ada açılışında yazı akarken kısa tıkırtı. **Bozuksa:** ses yok. **Sinsi:** kendi `audio_cue` adını veren sahnelerde ses değişmemeli.
+
+## DERLENDİ 12:07, adada ölçüldü (24 Aralık)
+
+**Sonuç:** nesne ekleme 18 → 4,0–6,3 sn; taşıma 2 → 0,1 sn (ilk taşıma 1,6); `material.purge_unused` sonrası yeni nesneye `wear.apply` yaklaşık 40 → 1,9–2,0 sn (üç nesnede de). Etkileşim tuşu katı nesnede çalışıyor: ana şalter ve akü dolabı, `play.py` `--open` olmadan RESULT PASS. Ortadaki brifing okunaklı. Bakılmadı: 3, 5, 6, 7, 8, 9, 10, 12 ve duvar arkasından kullanma.
+
+1. **Büyük sahnede nesne taşımak donduruyordu.** `RayFusionSceneAS.cpp` `getRayFusionEmissiveTriangles`: her taşımada 650 bin bitkinin bütün üçgenleri ışık saçan malzeme için taranıyordu. `/Zs` iki hedefte PASS. **Gör:** adada bir sandığı sürükle, kare 2 sn yerine 0,3 sn altında. **Bozuksa:** ışık saçan nesnenin (lamba) çevresine verdiği ışık kaybolur ya da iki kat olur; `rayfusion.probe_field` içindeki `emissiveTriangles` eskisiyle aynı kalmalı.
+
+> **Büyük sahne kurulum hızı (2–12).** Studio + Player x64 Release, artımlı. `VulkanViewportBackend.h` sınıf düzeni değişti (16 dosya içeriyor): **Player'dan ÖNCE** `python scripts/check_stale_objects.py --delete`. Shader yok. Süreler tahmin değil, ölçülecek: `perf.list` içinde `raster.build` (alt kalemler `.collect`, `.upload`, `.scatter_lod`, `.rows`, `.layout`), `rayfusion.blas.mesh_swap`, `rayfusion.blas.build_all`, `rayfusion.emissive_scan`, `material.table.collect`, `material.table.upload_all`.
+
+2. **Nesne eklemek.** `Island.rtp` kopyası, `model.add crate`. **Gör:** günlükte `meshes=N (kept N-1)` civarı, `rayfusion.blas.mesh_swap` yazılı, `build_all` yeni kayıt almamış; ekleme 18 sn'nin çok altında. **Bozuksa:** `kept 0` ise yeniden kullanım devrede değil; `kept` yüksek ama `build_all` yazıyorsa BLAS yolu tam kuruluma düşüyor. İskeletli bir ağ eklenir ya da silinirse `build_all` beklenir, hata değil.
+3. **Bir bitki grubunu doldurmak** (`scatter.fill`, küçük grup). **Gör:** diğer grupların ağları `kept` sayısında; önce 7–11 sn. **Bozuksa:** `raster.build.scatter_lod` yine saniyeler.
+4. **Nesne taşımak, sahnede yanan lamba varken.** **Gör:** `rayfusion.emissive_scan` birkaç ms (önce ~1,8 sn). **Bozuksa:** süre bitki sayısıyla büyüyor.
+5. `rayfusion.set_probe_bounce enabled=false`, yansıma ve ekran GI'ı da kapalı. **Gör:** nesne taşırken `rayfusion.emissive_scan` yeni kayıt almıyor. Yansıma ya da ekran GI'ı açıksa tarama kalır, ikisi de ışık listesini kullanıyor.
+6. **Ad davranışı.** `model.add name=a`, sil, yine `model.add name=a`. **Gör:** ad `a`, geri al eskisini getirir. Görünen bir `a` varken: `a_2` ve yanıtta `renamed_from: "a"`. **Bozuksa:** silinen ad yine `_2` olur.
+7. **Yıpranma.** `station_hut` ayarıyla ama `edges=1`. **Gör:** beyazlık yiv kenarında ince çizgi, tahta yüzü temiz; düz köşeler eskisi gibi. Alçak süpervaz ve pervaz kenarları da çıkıntı kadar daralır, bu istenen sonuç. **Bozuksa:** yüzey yine tümden açılıyor.
+8. ★ Sinsi: **silinen nesnenin hayaleti.** Bir nesneyi sil, kaydet, yenisini ekle. Eski nesnenin gölgesi ya da yansıması kalmamalı. Kalırsa eski BLAS TLAS'ta.
+9. ★ Sinsi: **eski LOD ya da eski BLAS.** Bir kayayı yontup ya da `wear.apply` uygulayıp ardından başka bir nesne ekle; uzaktan bakışta ve gölgede yeni şekil görünmeli. Rüzgârlı bitkide uzak LOD da sallanmalı, yalnız yakını sallanıyorsa rüzgâr kaydı kaybolmuş. Ayırmak için `RAYTROPHI_RASTER_KEEP=0` ile aç: belirti gidiyorsa neden yeniden kullanım.
+10. ★ Sinsi: **ışıyan nesnenin ışığı.** Lamba taşınınca çevresindeki ışık onunla gitmeli, ne kaybolmalı ne iki kat olmalı. Lamba taşınmadan önce ve sonra `rayfusion.probe_field` içindeki ışıyan üçgen sayısı aynı kalır.
+11. **`wear.apply` bütün dokuları yeniden okuyordu.** Neden: `material.purge_unused` `g_texture_pool_dirty` bayrağını açıyor, Material görünümünde kimse kapatmıyordu; sonraki her malzeme yüklemesi iki arka uçta da doku havuzunu silip baştan okuyordu. Sahne KOPYASI, Material modu: `material.purge_unused` uygula, sonra üç YENİ nesneye `wear.apply`. **Gör:** günlükte `Texture pool emptied on request` arka uç başına bir kez, yani en çok iki satır, ve ilk `wear.apply`'dan önce; yanıttaki `commit_steps.refresh` üçünde de 15 sn'nin çok altında. **Bozuksa:** satır her `wear.apply`'da yineleniyorsa bayrak hâlâ açık kalıyor. Satır yok ama `refresh` yine uzunsa neden başka: günlükte `near descriptor capacity` ve `Evicted` ara.
+12. ★ Sinsi: **temizlikten sonra beyaz ya da eski doku.** 11'in ardından arazi, uzak ağaç kartları ve boyanmış bir nesne Material ve Rendered modunda eskisi gibi görünmeli. Bir nesneyi boya, kaydet, yeniden aç: yeni boya görünmeli. Eski boya geliyorsa doku özeti önbelleği (`TextureCacheStore::key`) bayat.
+
+**Ada oyunu, aynı derlemeye:**
+- (DERLENDİ) **Etkileşim tuşu sabit nesneleri görmüyordu.** Işın nesnenin merkezine gidip kendi çarpışma yüzeyine takılıyordu (`GameRuntime.cpp`, `GameComponents.cpp`, `GameModule.h`: `InteractionCandidate.half_extent`; bu yapıyı `GameModule.h` içeren her dosya görür, eski .obj kalmasın). `/Zs` iki hedefte PASS. **Gör:** `python scripts/island/play.py <Island.rtp> <geçici klasör>` (`--open` OLMADAN) sonunda `RESULT PASS`. **Bozuksa:** röle dolabı, akü dolabı ve şalterde "[E] Kullan" çıkmaz. **Sinsi:** duvarın arkasındaki nesne de kullanılabiliyorsa kutu payı fazla.
+- **Ortadaki brifing yazısı 1,4 kat büyük** (`HudBriefing.cpp`, yalnız `anchor: center`). **Gör:** ada açılışında üç kart, yazı koyu panonun içinde. Köşedeki brifingler aynı kalmalı.
+
+## CANLI KONTROL DÜZELTMELERİ — DERLENDİ (24 Aralık 02:02), 1, 2, 4, 5 GEÇTİ
+
+> **Sonuç:** Player 315 ağ, kartlar çiziliyor (479–3.718). 1080p: şelale 17,8, sahil 22,0, vadi 21,5, istasyon 14,6 ms (3. madde: yalnız istasyon 16 altında). Temizlik 188 malzeme sildi, 24 kart kaldı, önce/sonra görüntü aynı. `tree_pack` 10/10, 0,7–2,8 sn. USD gidiş-dönüş: ağaç, kamera, ışık, iskelet, saç sayıları aynı. Geri gelen saç bir ağa BAĞLI DEĞİL (`bound_mesh` boş).
+> **Bakılmadı:** USD bulut ve nesne animasyonu, yürürken gölge zıplaması, ıslak boya dokusu, kart sınırında parlaklık halkası.
+
+> Studio + Player x64 Release, artımlı. **Player'dan ÖNCE:** `python scripts/check_stale_objects.py --delete`. Player'ın 113 nesne dosyasının başlık kaydı kayıptı; `Texture.h` değişince derlenmediler, eski sınıf düzeniyle bağlandılar.
+
+1. `python scripts/check_stale_objects.py`: iki klasörde de 0. **Bozuksa:** Player yine karışık düzenle bağlanır, aşağıdaki sonuçlara güvenme.
+2. Player, `Island.rtp`: günlükte "Global instance buffer layout: 315 meshes" (önce 291) ve `viewport.frame_telemetry` `proxy_instances` 0'dan büyük. **Bozuksa:** uzak ağaç kartı yok, sahil ve istasyon ~31–33 ms kalır.
+3. Player 1080p dört bakış yeniden ölçülür. Kartsız ölçüm (karışık derleme): vadi 23,7, şelale 20,2, sahil 32,8, istasyon 30,9 ms. Hedef 16.
+4. Studio, sahnenin KOPYASI: `material.purge_unused` uygula, Material modunda önce/sonra karşılaştır. **Bozuksa:** arazi ya da uzak ağaçlar beyaz.
+5. Boş sahne, `tree_pack` ağacı içe aktar: `scene.usd_status` 4 kaynak, 2.964 yerleşim, `instanced_skins_static` dolu. **Bozuksa:** "Unresolved USD skin".
+6. ★ Sinsi: Player'da doku boyutu ya da adı yanlış okunup makul görünen bozuk doku çizilir; eski düzenli tek bir nesne dosyası yeter. Önce 1. madde.
+
+## BÜYÜK PARTİ: C12–C19 — DERLENDİ (24 Aralık, Studio 01:13, Player 01:27)
+
+> **Sonuç:** 1 geçti. 3 geçti (GPU belleği 3.926 → 2.233 MiB, 173 görüntü, en çok 40 paylaşım). 5 geçti (gölge 1,0–3,3 ms). 2: kilitlenme yok, içe aktarma hata verdi, düzeltildi. 4: arazi ve kartlar beyazladı, düzeltildi. 6–9 bakılmadı.
+
+> Studio + Player x64 Release, **geniş** derleme (`Texture.h`, `MaterialManager.h`, `HairSystem.h` düzeni değişti; `usd_usdLux.dll`, `usd_usdVol.dll` eklendi). Android: C20 bitmeden deneme.
+> 8 shader derli ve `x64/Release/shaders` içinde.
+
+1. Studio açılıyor, `Island.rtp` görüntüsü eskisi gibi. **Bozuksa:** eski `.obj` ya da eksik `usd_*.dll`.
+2. Aşağıdaki USD kilitlenmesi listesi.
+3. `material.memory`, `Island.rtp`: aynı türün a–d ağaçları tek görüntü paylaşır. **Bozuksa:** `shares` hep 1.
+4. `material.purge_unused dry_run=true`, sonra uygula, KOPYA sahnede. **Bozuksa:** kullanılan bir malzeme listede; uygulama, bana haber ver.
+5. Player 1080p vadi: `python scripts/test/probe_shadow_cascades.py --player --seconds 12`. Önce 7–13 ms, hedef 4 ms altı.
+6. Uzak kart parlaklığı: `air` bakışında kart, yakındaki aynı ağaçtan koyu değil.
+7. USD kamera, ışık, saç, bulut, animasyon: küçük sahneyi dışa ver, geri al.
+8. ★ Sinsi: vadide yürürken yaprak gölgesi kademe sınırında aniden seyrekleşir ya da zıplar (C19 uzak kademede LOD2 kullanıyor; aynı hata 12-15'te RoadValley'de sökülmüştü).
+9. ★ Sinsi: C17 ile doku kimliği içerikten geliyor. Islak boya ya da boyanan doku ekranda eski hâlinde kalır.
+
+## Uzak ağaç kartı ve maskeli dikim (C7 + C8) — KAYNAKTA, DERLENMEDİ (2026-12-23 22:30)
+
+> Artımlı derleme, Studio + Player. 9 shader `source/shaders` içinde derli; **eski exe ile karışmasın diye `x64/Release/shaders` kopyası derlemeden SONRA alınır** (raster_cull ×2, tree_card_bake, material_preview_frag ailesi).
+
+1. `Island.rtp`, `air` bakışı. **Görmen gereken:** uzak ağaçlar kendi renginde kart. **Bozuksa:** düz koyu koni ya da boş ağaç, shader kopyası eksik.
+2. `scatter.fill` ile `Plants grass`, tek grup, hedef 60.000. **Görmen gereken:** hedefin tamamı yerleşir. **Bozuksa:** yine ~28 bin, eski yol. Geçerse `island.json` içindeki `fills` kalkar.
+3. `python scripts/test/rt_tree_card_counts.py`: kart sayısı 0'dan büyük, `proxy_px=0` çiçekte 0.
+4. ★ Sinsi: kart ile gerçek ağaç arasındaki parlaklık farkı, yürürken halka gibi ilerleyen bir sınır yapar.
+
+5. `python scripts/island/measure.py <Island.rtp> <geçici klasör> presets falls valley beach station`, yeniden dikimden sonra. Önceki: 43 / 45 / 68 / 68 ms. **Bozuksa:** istasyon 40 ms üstünde, kart ya da tek grup devrede değil.
+
+## USD kilitlenmesi + dışa aktarma (C12) — KAYNAKTA, DERLENMEDİ (2026-12-23 23:30)
+
+> Yalnız Studio, dar derleme. Eski exe'de USD içe aktarma %10'da KİLİTLENİR, deneme.
+> Bağımsız deneme (gömülü Python + okuma iş parçacığı): eski yol takıldı, yeni yol kızılağaç A'yı 1,4 sn'de okudu.
+
+1. Boş sahne → İçe aktar → `Tree_Black_Alder_01_A.usd`: birkaç saniyede gelir, 4 kaynak, 2.964 yerleşim. **Bozuksa:** %10'da kalıyorsa kilit hâlâ tutuluyor.
+2. İçe aktarırken `scene.usd_status` hemen yanıt verir.
+3. Aynı sahneyi USDZ olarak dışa aktar, Blender'da aç: doku ve yerleşim aynı.
+4. ★ Sinsi: konsolda `No module named 'pxr'` uyarısı çıkar, zararsızdır; asıl hata bunun altında gizlenebilir.
+
+## C7–C11 — DERLENDİ (23:01), ada üzerinde denendi
+- C7 kartları, C8 tek dolum (450 bin çim 5,0 sn) ve Player eşitleme düzeltmesi (`raster_transform_sync` artık karede yok) canlıda geçti. C9 kilitlendi (yukarıda). C10 profilleri ve C11 pürüzlülük BAKILMADI.
+
+## Eski liste: C7–C11 (2026-12-23 22:45)
+
+> `InstanceGroup.h` düzeni değişti, geniş yeniden derleme (Studio + Player). SDK `%LOCALAPPDATA%/RayTrophi/SDK` altında, bu makinede hazır.
+
+1. Studio açılıyor. **Bozuksa:** usd_*.dll ya da `x64/Release/usd/` eksik.
+2. Eski sahnede (Island, RoadValley) bitkiler yerinde ve boyunda. **Bozuksa:** yerleşim matrisinin yeni alanı yanlış okunuyor.
+3. Boş sahnede İçe aktar → `Tree_Black_Alder_01_A.usd`: `scene.usd_status` 4 kaynak, 2.964 yerleşim. Kaydet, aç, aynı görünüm.
+4. Vegetation Studio'da beş `Scan_` profili açılıyor.
+5. GLB pürüzlülüğü dosyadaki değerle aynı (`alder_a.glb` yaprak 0,95).
+6. ★ Sinsi: USD ağacı gelir ama dalları eğik ya da ölçeği hafif yanlıştır; Blender'daki görüntüyle yan yana bak.
+
+## Player: her karede 12 ms bitki eşitlemesi — KAYNAKTA, DERLENMEDİ (2026-12-23 22:45)
+
+> `VulkanViewportBackend.h` + `RuntimeFrameStep.h` düzeni değişti (dar yeniden derleme), Studio + Player. /Zs iki hedefte PASS. C7 + C8 ile aynı derleme.
+
+1. Player, `Island.rtp`, `perf.list`: `player.advance.raster_transform_sync` sayısı kare sayısıyla artmamalı (önce 1.023 karede 1.023 kez, 12,3 ms). **Bozuksa:** her karede artıyor, bir grubun `transform_revision` değeri sürekli değişiyor.
+2. RoadValley'de yürü: aynı satır karede en çok ~1–2 ms. NPC, kapı, taşınan nesne eskisi gibi hareket eder.
+3. ★ Sinsi: hayvanın ya da oyuncunun yatırdığı ot yerinde kalır ya da hiç yatmaz; toplanan bitki ekrandan kaybolmaz. Bu gruplar sürüm numarası artırmadan yazılıyordur.
+4. Yükleme sonrası ilk "sim" değeri birkaç saniye olabilir: ağaç ağlarının ekran kartına yüklenmesi (`accel.vulkan_solid.raster_geometry` 7,6 sn) bu satıra yazılıyor.
+
+## Ada: deniz ufku ve 16 bit yükseklik — KAYNAKTA, DERLENMEDİ (2026-12-23)
+
+> Artımlı derleme, Studio + Player. Beş `.cpp`: RuntimeSceneViewer, WaterCascadeManager, WaterVulkanRenderer, TerrainManager, TerrainNodesV2. Başlıkta yalnız yorum değişti. `/Zs` iki hedefte PASS. Shader `material_preview_frag` (6 çıktı) zaten iki klasörde ve canlı görüldü.
+
+0. **Bitki boyu (`height_m`, yeni derleme):** `scatter.add_library_source ... height_m=0`, sonra `scatter.list_groups`. **Görmen gereken:** `scale_min/max` 0,85–1,15. **Bozuksa:** eski exe; 20 cm'lik çiçek 1 m olur. **En sinsi:** `height_m` verilmezse boy hâlâ grup adından tahmin edilir, köknar 1 m çıkar.
+0. **Arazi harmanı (C5):** `terrain.set_layer ... terrain_blend=7`, `Island.rtp` şelale duvarı. **Görmen gereken:** kayada dikey uzama yok, çakıl çimin içinden çıkıyor. **Bozuksa:** değer 0 dönüyorsa eski exe; keskin geçiş yoksa height yuvası boş. **En sinsi:** 0 iken eski sahne aynı kalmalı; Player süresini 0 ve 7 ile ölç (önce: 5,5–7,8 ms).
+0. **`TerrainSystem.h` düzeni değişti:** arazide çökme ya da saçma değer varsa eski `.obj` kalmıştır.
+   *(12-23 19:58 exe'de geçti: oyuncu zemini, eğrili proje, 16 bit PNG, deniz ufku.)*
+1. `E:/RayTrophi_projesi/island_project/Island.rtp` aç, yukarıdan bak. **Görmen gereken:** deniz ufka kadar gider. **Bozuksa:** ada çevresinde düz kenarlı deniz biter, eski exe.
+2. `python scripts/island/measure.py <Island.rtp> <geçici klasör>`. Önceki: şelale 9,5 / sahil 8,2 / vadi 7,8 / istasyon 9,3 ms. **Bozuksa:** 1 ms'den fazla artış, dış halkalar pahalı.
+3. 16 bit PNG'yi `terrain.import_heightmap` ile al. **Görmen gereken:** basamaksız yamaç. **Bozuksa:** 256 basamak, eski yol.
+4. ★ Sinsi: 8 bit PNG ile kurulu eski arazi aynı yükseklikte kalmalı; gama yalnız 8 bitte uygulanır.
+5. ★ Sinsi: ufuk çizgisinde uzak su titrer ya da gökyüzüyle arada ince çizgi kalır.
+6. Dokulu arazisi olan eski sahneye bak (RoadValley): zemin öncekinden daha mat olabilir, doğrusu bu.
+
+## Serçe ve büyük modeller (G15–G17) — KAYNAKTA, DERLENMEDİ (2026-12-23)
+
+> Studio + Player x64 Release, aşağıdaki G9–G14 ile AYNI derleme. `BirdWorld.h`, `CreatureModel.h`, `ModelSpec.h` düzeni değişti: yarım kalan eski `.obj` bırakma. Beş shader derli ve iki klasörde. Yeni `.cpp` yok, proje listesi değişmedi.
+
+1. Player açılır, `fauna.status` model satırlarında serçe, geyik, karaca, kurt, tilki hazır ve `issue` boş. **Bozuksa:** `x64/Release/assets/fauna` eskidir; geyik, kurt ve tilki ayarları bu partide eşitlendi.
+2. İlk açılış yavaş olabilir: model önbelleği sürümü 1'den 4'e çıktı, bir kez yeniden pişer. İkinci açılışta `cache=hit`.
+3. Serçeye yaklaş: gerçek model, konunca kapalı kanat, iki ayakla sekme. Yaklaşınca önce bakar, iki kez sıçrar, sonra uçar.
+4. Uzaklaş: 90/20/5 px kademelerinde sıçrama yok, en uzakta iki üçgenli damga. RT'de damga yok, en kaba model kalır.
+5. ★ Sinsi: serçe yerde birkaç cm havada ya da gömülü durur. Kimse hata diye yazmaz; gölgesiyle ayağının birleştiğine bak.
+6. Eski kaydı aç: kuşlar yerinde kalmalı (kayıt sürümü 2 okunur, 3 yazılır).
+## Böcek modelleri (G9–G14)
+
+1. RoadValley, gündüz, Player: bir kelebeğe, arıya, uğur böceğine 30 cm yaklaş. **Görmen gereken:** gerçek model, katlanan kanat, damarlı saydam zar. **Bozuksa:** eski düz damga görünüyorsa `fauna.status` model satırındaki `issue` alanına bak (eksik `assets/fauna/models/*.glb`).
+2. Yavaşça uzaklaş. **Görmen gereken:** kademe geçişinde sıçrama ve titreme yok. **Bozuksa:** 90/20/5 px geçiş payı çalışmıyor.
+3. Saydam kanat: arı ve yusufçuk kanadının arkası görünür. **Sinsi olan:** TAA kapalıyken kanatta sabit noktalı desen; bu beklenen, TAA açıkken de kalıyorsa kare sayacı gitmiyordur.
+4. Studio, RT görünümü: aynı böcekler ve gölgeleri. Zar siyahsa `shadow_anyhit` yolu çalışmıyordur.
+5. Süre: `scripts/test/rt_creature_models.py`; böcek geçişi ≤ 0,3 ms.
+
+## Fauna C1, G7 ve G8 · Studio ve Player x64 Release · RoadValley
+
+1. İki hedefi aynı kaynak ve shaderlarla derle. Çıktıdaki üç hayvan JSON dosyasının model bölümü ve dört GLB yolu eşleşmeli.
+2. Studio ve Player'ı sırayla aç. Dış terminalden `python -B scripts/test/rt_creature_models.py` çalıştır, Player için `--player` ekle. Üç tür hazır olmalı.
+3. Kamera yaklaştığında geçici şekil modele dönüşmeli. Geyik, kurt ve tilkinin başı gidiş yönüne bakmalı, yürüyüşte ayaklar titrememeli.
+4. Aynı sürüyü raster, gölge ve RT'de karşılaştır. Koyu kürkte bantlaşma, poz farkı, sıçrayan önceki kare veya iz kalmamalı.
+5. 12 ve 35 m çevresinde kademe değişimini izle. RT sahnesi 98.304 üçgeni aşmamalı, en yakındaki canlı görünür kalmalı.
+6. `fauna.set` ile `fur_nearest` değerini 0 ve 4 yap. 4–20 m geçişi yumuşak olmalı. Dört hayvanda ek raster maliyetini ölç, hedef ≤1 ms. Gölge ve RT'de kabuk olmamalı.
+7. Yalnız test kopyasında bozuk modelle geçici şekli ve hata metnini doğrula. Model atanmayan türlerin görünümü korunmalı.
+8. Dar ve geniş panelde durum, ayrıntı seviyeleri, bellek ve hata satırlarını kontrol et.
+9. fauna.animals.around yanıtında aynı anahtarın sex, scale, coat_tint değerleri kaydet/aç ve uzaklaş/yaklaş sonrası eşleşmeli. Dişi geyik boynuzsuz görünmeli.
+10. İkinci açılışta fauna.status.models içinde cache=hit beklenir. Hayvanları kapatıp 60 saniye kare üret. RT ve raster arasında geçince gpu_bytes sıfıra inmeli. Dönüşte eski yüzey veya aygıt kaybı olmamalı.
+
+
+## Alacakaranlık ışığı — YAZILDI, DERLENMEDİ (2026-12-23)
+
+> `NightSky.h`, `NightSky.cpp`, `AtmosphereLutParams.h`. Studio + Player, Codex C1 ile aynı derleme.
+
+1. Player: `world.time.set drive_sun=true`, saat 19:00 → 21:00. Kare gün batımından geceye düzgün kararmalı, güneş −4° ile −8° arasında siyah kalmamalı. Eski exe ortalama parlaklık: batışta 0,032, −3,9°'de 0,00045, −16°'de 0,0072. Yeni exe'de −3,9° en az 0,01 olmalı.
+2. Güneş +30°: eskisiyle aynı. Değiştiyse gündüz kapısı bozuk.
+3. ★ Sinsi: yeni varsayılan `night_brightness` 4. Kaydında 1 yazan eski proje karanlık kalır, hata değil.
+
+## Canlı test sonucu (Studio 16:30, Player 16:46, RoadValley, 2026-12-23)
+
+- GEÇTİ: `rt_night_sky.py` ALL PASS. Raster ve RT gece aynı yıldızları ve zemin ışığını veriyor. Player gecesinde ay, yıldız ve ay gölgesi var.
+- GEÇTİ: RT'de 82–84 canlı, düşen 0, hata yok, GPU yaklaşık 0,55 ms (sınır 1,5). Duraklatınca kare sayacı durdu, görüntü temizlendi, geyik gölgesiyle yerinde.
+- BETİK HATASI: `rt_creature_scene.py` 6/7. Play görünümü rastera alıyor, sayaç bu yüzden durdu. RT'ye dönünce 5 sn'de 58 → 104 arttı. Betik düzeltildi, yeniden koşulmadı.
+- BİLİNEN: Play sürerken RT her karede sıfırdan başlar; gürültü azaltıcı kapalıyken çok koyu ve kumlu. `render.set_realtime_denoiser mode=svgf` ile okunur ama hâlâ kumlu (6,6 ms).
+- BAKILMADI: `rt_fauna_r9.py --live studio`, suda ve aynada canlı, RT'de ay diski, projeyi gece kaydedip açma, Player sesi. Player `frame_ms` 24–26 ms; değer hiç değişmedi, ölçüm sayılmaz.
+
+## Gece göğü (ay, yıldız, tek ışık) — YAZILDI, DERLENMEDİ (2026-12-23)
+
+> Aşağıdaki "canlılar RT sahnesinde" partisiyle AYNI derleme. Studio + Player, `World.h` ve `VulkanBackend.h` değişti: **TAM**. Ayrıntı [NIGHT_SKY.md](NIGHT_SKY.md).
+
+1. Gündüz (+30°) raster ve RT eskisiyle aynı. Değiştiyse gündüz kapısı bozuk; önce bunu çöz, kalanı maskeler.
+2. `python scripts/test/rt_night_sky.py` → `ALL PASS`. `scene_light=-1`: sahnede güneşi izleyen ışık yok.
+3. Güneş −30°, dolunay: koyu mavi gök, yıldızlar, ay, zeminde ay gölgesi. Gök var ama zemin siyahsa ışık devri çalışmıyor.
+4. Aynı kare RT: ay ve yıldızlar aynı yerde. Farklıysa dünya tamponunun gece bloğu kaymış.
+5. RT'de cam arkasından yıldız ve ay görünür (`raygen` yaması). Cam, su ve sis gündüz eskisi gibi olmalı.
+6. Takvimle günü hızlı çevir: gölge sıçramaz, sabah güneş eski şiddet ve renginde.
+7. ★ Sinsi: gece projeyi kaydet, aç. Işık şiddeti gündüz değerinde kalmalı.
+8. ★ Sinsi: ay ufuktan tepeye çıkınca gölgedeki yüzeylerin tonu değişmeli. Değişmiyorsa ortam ışığı bayat.
+9. Otomatik pozlama açıksa gece gündüz gibi parlar; beklenen, `max_ev` 3–4 ile sınırla. Yağmur ve kar taneleri gece parlak kalabilir (bilinen).
+
+## Yaşayan Dünya · canlılar RT sahnesinde gerçek geometri — YAZILDI, DERLENMEDİ (2026-12-23)
+
+> Studio + Player. `VulkanBackend.h` değişti, geniş derleme. Yeni dosyalar: `VulkanBackend_FaunaRt.cpp`, `Fauna/Render/CreatureInstances.cpp`, `fauna_rt_shape.comp`, `fauna_shape.glsl`, `fauna_rt_surface.glsl`. Şekiller geçici, kalıcı olan yol.
+
+1. Raster görünümde hayvan, kuş, balık eskisi gibi. Farklıysa şekil kodu ortaklaştırılırken bozuldu.
+2. RT'ye geç, Play'e bas: canlılar hacimli, yere gölge düşürüyor. `fauna.status.rt_scene`: `creatures` > 0, `issue` boş, `frames` artıyor. `issue` doluysa shader ya da bellek eksik.
+3. `python scripts/test/rt_fauna_r9.py --live studio`: 30 kare, düşen canlı 0, ortanca < 1,5 ms.
+4. ★ Sinsi: Play durunca görüntü birikip temizlenmeli. Hep kumlu kalıyorsa hareket algısı takılı, sahne boşuna yeniden çiziliyor.
+5. ★ Sinsi: su, ayna ve gölgede canlı doğru yerde. Bir kare geride ya da kesik ise TLAS güncellenmiyor.
+6. Gürültü azaltıcı açıkken yürüyen geyiğin arkasında iz kalmamalı.
+7. RT'den rastera ve geri geç, proje yeniden aç, su olan sahnede tekrar bak: çökme, kayıp canlı yok.
+8. Böcekler hâlâ 2B damga (`rt_drawing`), kelebek ve ateş böceği görünmeli.
+
+## Yaşayan Dünya · RT gök ışığı düzeltmesi — CANLI (14:35 Studio, 2026-12-23)
+
+- GEÇTİ: RoadValley RT, güneş 62,8° / 12° / −3° / −15°. Canlılar gece ve alacakaranlıkta karanlıkta kayboluyor, eski gri parlama yok. Kök: Vulkan'da CPU `AtmosphereLUT` bayattır.
+- AÇIK: gölgedeki canlı RT'de tek renk siluet (gök ışığı yönsüz, çevre kapatması yok) ve 12°'de çevresinden açık. RT'de gövde hâlâ basit 2B damga; raster gerçek geometri çiziyor. Kalıcı çözüm canlı geometrisini RT sahnesine (TLAS) koymak.
+- Düzenleyicide canlılar açılınca Play'e bir kez basılmadan görünmüyor (`rebuilds` 0).
+
+## Yaşayan Dünya · konma, ses, R9 — CANLI TEST YAPILDI (14:23 Studio, 14:27 Player, 2026-12-23)
+
+- GEÇTİ: 474 tünek; Studio ve Player'da kuşlar konuyor, konan baykuş ağacın tam ucunda (görüntüyle bakıldı). Sesler iki uygulamada çalışıyor. `rt_creature_checks.py --perch` 7/7.
+- GEÇTİ (Studio RT): `sun_visibility=ray_query`, 36 canlı ≈ 45 µs (sınır 60 canlı < 200 µs). Gece `no_sun`.
+- KALDI → düzeltildi, yukarıya bak: gece RT'de canlılar gri parlıyordu.
+- BAKILMADI: tam 60 canlıyla `rt_fauna_r9.py --live`; doğrulama katmanlarıyla açılış; Player'da RT (`viewport.set_shading` Player'da kapalı); pozlama değişimi; çiçeğe konma (RoadValley soğuk, böcek çıkmıyor); seslerin kulakla dinlenmesi.
+
+## Yaşayan Dünya kapanış derlemesi · ilk bakılacaklar — DERLENDİ, CANLI TEST YAPILDI (Claude, 2026-12-23)
+
+> **Sonuç:** Studio boş sahnede 12/12 betik (`rt_world_spawn` 29/29, dört görünüm). RoadValley Studio + Player: hayvan, kuş, balık çalışıyor; canlılar açıkken Studio GPU +0,33 ms, CPU +0,8 ms. Player'da kare 16,1 → 17,1 ms (tek ölçüm). Yoğunluk değişince kimse yer değiştirmedi, 21 dk hızlı saatte hayvanlar bölgede kaldı, 50 m gidince balık sürüsü yerinde kaldı, kaydet/aç ayarları ve hayvanları geri getirdi.
+> **Bakılmadı:** 2 (uzun otlama), 4, 5, 6, 10, 11; ayak izi görünümü, sesin kulakla dinlenmesi, uluma (sahnede kurt yok).
+> **Açık:** Vulkan RT'de canlılar 2B damga ve ışıktan habersiz, gölgede parlak duruyor. RoadValley −14 °C olduğu için böcek çıkmaz, beklenen.
+
+> Studio ve Player, TAM. Paketlerin kendi maddeleri dosyanın sonunda "LW" ile başlar.
+
+1. `x64/Release/assets/items` içinde üç dosya var ve Inventory paneli açılıyor. `missing_item_definitions` yazıyorsa kopyalama çalışmadı.
+2. `world.time.set {"regrowth":true}`, geyik otlasın, 1 dk bekle: `world.changes` en fazla birkaç ot. Saniyede onlarca artıyorsa her ısırık yine bitki siliyor.
+3. ★ Sinsi: `population` açık, geyiğe bakarken takvimi bir gün ilerletmeden gün değişimini bekle (hız yüksek): görünen hayvanlar yerinde kalmalı. Hepsi bir anda yer değiştiriyorsa nüfus yeniden doğuyor.
+4. ★ Sinsi: geyiği kaçır, geçtiği yoldan yürü: görünmez bir şeye çarpılmamalı.
+5. Tünekli bir ağacı kes: kuş kalkar. Sonbaharda da yapraksız kalan ağaçta tünek kapanır.
+6. Oynatma dururken kuşlu sahnede GPU kullanımı düşmeli. Düşmüyorsa sahne boşuna yeniden çiziliyor.
+7. Vulkan RT'de sık böcek kümesine bak: üst üste binen canlılarda titreme ya da kare parça yok. `perf` süresini canlı kapalı/açık karşılaştır.
+8. ★ Sinsi: balıklı gölde 50 m yürü: baktığın sürü yerinde kalmalı, bir anda değişmemeli. Balıklar göl ortasında halka çiziyorsa ya da tek tek dağılıyorsa sürü kuralı çalışmıyor.
+9. ★ Sinsi: hızlı saatle birkaç saat bekle: `fauna.animals.around` hayvanları bölge içinde göstermeli. Hepsi sınırın dışındaysa yön değişimi çalışmıyor.
+10. Kaynağı sahnede olmayan bir eşya kaydıyla proje aç: envanter çalışmalı, eşya kayıtta kalmalı.
+11. Silinen özel geometrinin tamponları fence sonrasında bırakılır. T9 kontrolüne bak.
+
+## LW §4.0.7 · Kapanış kabulü
+
+- [ ] LW E4 — Boş test sahnesinde rt_drop_items.py çalıştır. Ardından WoodBranch kaynağıyla yığın bırak, RTP kaydet ve yeniden aç. Aynı konumda tek yığın beklenir. Play’de alıp Stop yapınca geri dönmeli. Sahnedeki world_source bulunamazsa yükleme hatasını incele. Eski handle kalıcı kimlik değildir.
+- [ ] LW S4 — Play’de sounds aç. fauna.animals.status.sound_events altında voices 0–8 olmalı. Ulumayı 7 saniye dinle. Stop ile ses kesilmeli. Adımda kar, sert yüzey ve yumuşak yüzey sesleri seçilir. Bilinmeyen zeminde adım üretilmez.
+- [ ] LW X7 — Karda, ıslak kıyıda ve çamurda farklı izler gör. Kuru kayada ve bilinmeyen yüzeyde iz oluşmamalı. Kaydet ve yeniden aç. Kıyı için karadaki ilk 2 metre ve 0,25 üstü ıslaklık kullanılır.
+- [ ] LW T9 — Kendi geometrisi olan nesneyi her karede sil. free_spawned_meshes beklemesi sıfır olmalı. rt_spawn_draw_rows.py ile çizim sayısının da tabana döndüğünü denetle. Fence oluşturma veya gönderme başarısızsa güvenli bekleme kullanılır. Kaynak kapatılırken kuyruk boşaltılır.
+- [ ] LW X8 — Boş sahnede rt_fish_ipc.py çalıştır. Göl silinince total sıfır olmalı. Akıntı, kıyı, ayar değişimi ve kayıt sonrası sürü konumlarını denetle. 96 metrelik yarı genişlik, 48 metrede yeniden merkezleme. Su seviyesi dalgasız sorgulanır. around en çok 32 items döndürür.
+- [ ] LW R7 — Yukarıdan kırılma ve renk, su altından görünürlük, uzaklıkla ayrıntı ve kuyruk dalgası kontrol edilir. Kıyıda gövde taşmamalı. RT katmanında balık çizilmez. Su yüzeyinin üstüne hatalı siluet düşmez.
+- [ ] LW R8 — Hareketli ve duran sürüyle yakın gölgeyi izle. Uzak kademeler tekrarlanmamalı. Son canlı uzaklaşınca gölge silinmeli. En çok 8 tam hayvan ve 24 metre içindeki ilk 16 kuş. Boynuz ve tüy ayrıntıları gölgede kullanılmaz.
+- [ ] LW K2 — Studio ve Player x64 Release tam derlemeden sonra önce boş sahne, ardından RoadValley üzerinde LW §4.0.7 listesini uygula. Bağlama, GPU bekleme sayısı, ses ve görüntü kabulü yeni sürümü bekliyor.
+
+## Yaşayan Dünya Kapı 2 · böcek, hayvan, ekosistem, takvim (R1–R3, V1, E1, H1–H3, Z1, C1) — YAZILDI, DERLENMEDİ (Claude, 2026-12-23)
+
+> Studio ve Player, TAM derleme (`InstanceManager.h`, `VulkanBackend.h` değişti). Fırlayan sandık, V1, hayvan, ekosistem, takvim aynı derlemede. Shader'lar derlendi ve iki yere kondu.
+
+1. Studio'da RoadValley'i aç, `fauna.set {"enabled":true}`, Preview'da yürü. `fauna.status`: `individuals` > 0, `drawing.drawn` > 0. `drawn` 0 ise `drawing.reason` sebebini yazar.
+2. Kelebeğe 30 cm yaklaş: gövde yere doğru, burun uçuş yönünde, kanatlar yukarı-aşağı çırpıyor. Geri geri uçuyorsa yön, kanat gövdeye giriyorsa açı ters.
+3. Ağacın gölgesine giren kelebek kararmalı, güneşe çıkınca açılmalı. Solid görünümde de çizilmeli; Solid ile Preview arasında 5 kez geçince kaybolmamalı.
+4. Güneşi ufkun altına indir: `day_fraction` 0,75'i geçer, ateş böceği çıkar ve parlar. Sabit 0,5 kalıyorsa saat güneşe bağlı değil.
+5. Suyun üstünde uçan yusufçuk suyun önünde, suyun arkasındaki böcek suyun altında görünmeli.
+6. World sekmesi, "Living World": iki panel açılıyor; kapalıyken istek gitmiyor. `scripts/test/rt_fauna_ipc.py` geçer.
+7. Kaydet, aç: ayarlar yerinde. Boş bir proje aç: böcek kapalı.
+8. Player paketinde aynı sahne: `fauna.status` aynı türleri yazar. Tür listesi boşsa `assets/fauna/insects` pakete girmemiş.
+9. ★ Sinsi: böcek kapalıyken kare süresi değişmemeli; açıkken duran sahnede CPU < 0,3 ms (`viewport.fauna.insects_record` + `step_us_last`).
+10. ★ Sinsi: Vulkan RT'de böcek görünmez, bu beklenen. `drawing` son raster karesini gösterir, RT'de yanıltıcıdır.
+11. W5'ten kalanlar (aşağıda 1–6) ve fırlayan sandık aynı derlemede bakılır: RoadValley'de 20 sandık bırak, hiçbiri fırlamamalı.
+
+**Hayvanlar (R3, H1–H3)**
+12. `fauna.animals.set {"enabled":true}`, oynat. `fauna.animals.status` kayıt > 0, `fauna.status` `drawing.animals_drawn` > 0 (yakında hayvan varken). `around` konumları arazinin üstünde.
+13. Hayvan ileri yürür, ayak yere basarken kaymaz, eğimde gövde araziye uyar. Geri yürüyorsa yön ters. Otlarken baş yere iner, ürkünce kalkar; duruş bir karede sıçramaz.
+14. Hayvanın altında yumuşak gölge var, kare ya da titrek leke yok. Ağaç gölgesine giren hayvan kararır.
+15. Hayvan kapalıyken böcek, böcek kapalıyken hayvan çizilir. İkisi kapalıyken çizim maliyeti sıfır.
+16. Kaydet, aç: ayar yerinde. Eski proje hayvan kapalı açılır.
+17. ★ Sinsi: arazi fırçalanırken saniyede bir takılma = otlak haritası her saniye yeniden kuruluyor.
+
+**Kesilen bitki (V1)**
+18. RoadValley'de bitki kes: raster ve Vulkan RT'de aynı bitki kaybolur, geri alınca döner. Başka bitki kayboluyorsa satır eşlemesi yanlış.
+
+**Ekosistem (E1)**
+19. World > Living World > Ecosystem: gerçek katmanda önizle, uygula, geri al. Geri alınca örnek sayısı eskisiyle aynı.
+
+**Takvim ve hayvan gövdesi (Z1, C1)**
+20. `world.time.get` saati gökyüzüyle aynı. `drive_sun` kapalıyken güneş kendiliğinden oynamaz. Açıkken güneş ilerler ve görüntü sürekli baştan birikmez.
+21. Player'da yakındaki geyiğe yürü: içinden geçilmez, karakter fırlamaz. Hayvan kapatılınca görünmez engel kalmamalı.
+
+**Olaylar ve otun eğilmesi (O1, Y1)**
+- Oynatırken hayvana 50 m yaklaş: playtest durumunda `modules.living_world.recent` içinde `animal.seen`; ürkünce `animal.fled`. Her olay bir kez.
+- Yürüyen geyik otu eğer, geçince ot doğrulur. Oynatma durunca eğik bitki kalıyorsa geri alma çalışmıyor.
+- Sinsi: takvim güneşi sürerken Vulkan RT hız 1'de yaklaşık 5 sn birikir, sonra baştan başlar; bu beklenen.
+22. World > Living World > Calendar: "Drive Sun" aç, Day Of Year ve Hour sürgüleri güneşi ve yönlü ışığı birlikte oynatır. Kaydet, aç: ayar yerinde; eski proje kapalı açılır.
+23. Takvime hiç dokunulmamış sahnede bitkiler eskisi gibi. Takvimi aç, günü 15'e al: bağlı bitkiler seyrelir, çiçekler gider; 183'e al: döner. Taşlar ve binalar değişmez.
+24. Ecosystem panelinde haritaya tıkla: hayvan ve böcek satırları gerekçeli. Hayvan kapalıyken hayvan sonucu "unknown".
+25. ★ Sinsi: rigid cismi OLMAYAN bir sahnede hayvan yaklaşık 10 m yürüdükten sonra eski yerinde görünmez engel kalmamalı. Kalıyorsa paylaşılan Jolt dünyası adımlanmıyor.
+
+## Yaşayan Dünya W5 + defter kaydı — DERLENDİ, doğurma testi CANLI 28/29 (Studio 00:36 exe); 2–6 açık (Claude, 2026-12-23)
+
+> **Sonuç:** Solid, Preview, RayFusion ve Vulkan RT'de doğan nesne sahne kurulmadan görünüyor, silinince gölgesiyle gidiyor. RayFusion ışın yapısı 2 → 3 → 2 nesne, yeniden kurulum 0. 500 nesne tek istekte.
+> Kalan 1: Vulkan RT açıkken görünmeyen raster kopyası da kuruluyordu. `Main.cpp` düzeltildi, **derleme bekliyor (artımlı, yalnız Studio)**. Sonra test 29/29 vermeli.
+
+Studio ve Player, aşağıdaki üç bölümle aynı TAM derleme. Yeni dosyalar: `RtApiWorldEntities.cpp`, `RtIpcWorldEntities.cpp`, `RtPythonWorldEntities.cpp`, `LedgerIO.cpp`, `ScatterAttractors.cpp`. Shader yok.
+Artık aşağıdaki bölümlerin "W5'ten sonra" maddeleri de bakılabilir.
+
+> **Player (00:31 exe, RoadValley):** kuralla 200 kopya 0,09 sn'de doğdu, 0,06 sn'de gitti; tam kurulum 0, hata 0, kare CPU 2,1 → 2,3 ms. `world.*` izin listesinde yoktu, eklendi: **Studio + Player artımlı derleme bekliyor**.
+> Açık: `rigid_body` kopya göğe fırlıyor (Codex'te). 200'lük ızgarada bazı kopyalar siyaha yakın göründü, bakılacak.
+
+1. Boş sahnede `python scripts/test/rt_world_spawn.py` (~1 dk): 29/29. `capability` hatası varsa yetki kaydı eksik demektir.
+2. `world.spawn` ile bir kopya doğur, projeyi kaydet ve aç: kopya yok, `world.spawned` 0. Varsa geçici nesne kayda sızıyor.
+3. ★ Sinsi: bir ağacı `world.record_change` ile sil, projeyi kaydet, aç: ağaç **ilk kareden itibaren** yok, komşuları yerinde. Geri geliyorsa defter okunmuyor ve hata görünmez; `world.changes` listesine bak.
+4. ★ Sinsi: kopya doğur, sonra kaynağı Preview'da yont. Yontma ekrana gelmeli, kopya eski kalmalı. Gelmiyorsa paylaşılan mesh'in tam kurulumu atlanıyor.
+5. Karakterle ağaca yürü (çarpar), ağacı deftere `removed` yaz, aynı yere yürü: geçmeli. Geri gelince yine çarpmalı. Bozuksa `ScatterContact.inl` yenilenmiyor.
+6. Player'da kural ile doğur (`entity.spawn`, `source`), ilerlemeyi kaydet, yükle: kesilen bitki kesik kalır.
+
+## Yaşayan Dünya W3, W4, P2 bağlantısı · Vulkan RT'de ekle/sil, kesilen bitki — DERLENDİ, 4 CANLI, ötekiler açık (Claude, 2026-12-22)
+
+Studio ve Player, aşağıdaki iki bölümle aynı TAM derleme. Yeni dosyalar: `VulkanBackend_LiveWorld.cpp`, `WorldStateHost.cpp`, `SpawnBodies.cpp`, iki `Fauna/Insects` dosyası. Shader yok.
+1–3 derlemeden hemen sonra, 4–9 W5'ten (`world.*` komutları) sonra bakılır.
+
+1. RoadValley'i Preview'da ve Vulkan RT'de aç: bütün bitkiler yerinde ve sallanıyor. Eksik varsa maske yanlış dolduruluyor.
+2. Vulkan RT'de bir nesneyi taşı, bitki boya, sonra yine taşı: **doğru** nesne oynamalı. Başkası oynuyorsa satır eşlemesi (`rebuildInstanceSyncCache`) hatalı.
+3. Vulkan RT'de saçlı ve sulu bir sahne aç: saç, su ve parçacıklar yerinde.
+4. Vulkan RT'de 500 kopya doğur ve sil: log'da `[Vulkan] spawns: +500 ... +0 meshes`. `need a full build` yazıyorsa görüntü doğru, kazanç yok.
+5. ★ Sinsi: kopya doğur, sonra **kaynağı** eskit ya da yont. Kopya eski biçimini korumalı. Bir kez tam kurulum beklenir.
+6. ★ Sinsi: Vulkan RT'de doğur, Preview'a dön, orada sil, tekrar Vulkan RT'ye geç. İki görünümde de aynı nesneler olmalı.
+7. Bir ağacı deftere `Removed` yaz: ağaç, **gölgesi ve yansıması** gider, komşuları kımıldamaz. Süresi dolunca aynı yerde döner. Preview, Vulkan RT ve Player'da dene.
+8. ★ Sinsi: rüzgâr açıkken 7'yi Vulkan RT'de tekrarla. Ağaç bir kare görünüp kaybolmamalı.
+9. Oynatmada bitki kes, nesne doğur, durdur: hepsi Play anına döner. Projeyi kaydet: dosyada adı `~` içeren doğmuş nesnelerin gövdesi olmamalı.
+
+## Nesne kopyalama komşu nesneyi bozuyordu — DERLENDİ, bakılmadı (Claude, 2026-12-22)
+
+Studio ve Player, W2 ile aynı TAM derleme (`IViewportBackend.h`, `VulkanBackend.h`). Shader yok. Değişen dosyalar `/Zs` geçti, hiçbir şey çalıştırılmadı.
+Sebep: kopyanın satırı eklenince örnek tablosu yeniden dizilmiyordu; satır sonraki mesh'in ilk yerine yazılıyordu. Preview ve Solid'de bakılır.
+
+1. Birkaç farklı nesneli sahnede birini kopyala (Shift+D), sonra Shift ile sürükleyerek kopyala: kopya hemen görünür ve gizmoyla birlikte gider. Görünmüyorsa tablo yeniden dizilmiyor.
+2. ★ Sinsi: kopyalarken **öteki** nesnelere bak. Hiçbiri kaybolmamalı ya da kopyanın yerine atlamamalı. Eski hata buydu ve bozulan nesne kopyalanan değildi.
+3. 20 nesneyi birlikte seçip RoadValley'de kopyala: hepsi görünür. Log'da `Global instance buffer layout` bir kez yazmalı; nesne başına bir kez yazıyorsa toplu çağrı bozuk.
+4. ★ Sinsi: kopyaladıktan sonra kaynağın malzemesini değiştir, sonra kaynağı yont. Kopya eski halini korumalı. İlk değişiklikte tek bir sahne kurulumu beklenir.
+5. Ctrl+Z, Ctrl+Y: kopya ve gölgesi birlikte gider ve gelir.
+
+## Yaşayan Dünya W2 · çalışırken doğan/silinen nesne sahne kurulmadan görünür — DERLENDİ, 4 ve 5 CANLI, ötekiler açık (Claude, 2026-12-22)
+
+Studio ve Player, TAM derleme (`VulkanBackend.h` düzeni). `raster_cull` ve `raster_cull_regions` derlendi, iki yerde.
+Nesne doğuran komut W5'te geliyor: 1–3 derlemeden hemen sonra, 4–9 W5'ten sonra bakılır.
+
+1. RoadValley'i aç, kamerayı çevir ve bir nesneyi oynat: görüntü eskisi gibi, bitkiler sallanıyor. Hareketli nesnede iz varsa `raster_cull.comp` değişikliğine bak.
+2. Bir nesneyi eskit ve geri al, malzemesini değiştir: yalnız o nesne değişir. Bozuksa takas yolunun ayrılan parçası (`uploadFlatRasterMesh`) hatalı.
+3. Kaydedip yeniden aç: nesne sayısı aynı, log'da `spawns` satırı yok. Varsa kuyruk yüklemede dolmuş demektir.
+4. 500 kopya doğur: hepsi tek karede görünür, log'da `spawns: +500 ... +0 meshes`. `need a full build` yazıyorsa görüntü doğru ama kazanç yok; sebep aynı satırda.
+5. ★ Sinsi: güneşli zeminde kopyayı sil. Nesneyle birlikte **gölgesi ve RayFusion yansıması/dolaylı ışığı da** gitmeli. Kalıyorsa kimse hata diye bildirmez.
+6. ★ Sinsi: kaynağın malzemesini, sonra biçimini değiştir. Kopyalar eski halini korumalı. Onlar da değişiyorsa paylaşılan mesh yerinde yazılmış demektir.
+7. Kopya doğur, kaynağı sil: kopya kalmalı. Sonra çalışırken üretilmiş geometriyi 40 kez doğurup sil: bellek geri dönmeli, çökme ve device lost olmamalı.
+8. Kopya seçiliyken oynatmayı durdur: kopya, seçim ve gizmo gider. En geç bir saniye sonra o yere tıklayınca arkadaki nesne seçilir.
+9. Aynı denemeyi Player'da yap. Vulkan RT için yukarıdaki bölüm.
+
 ## Yıpranma: seçili nesnede saniyede iki takılma — CANLI, kullanıcı onayı (21:27 exe); 2 ve 3 elle açık (Claude, 2026-12-22)
 
 Yalnız Studio, artımlı: `RtApiWear.h` (7 dosya içerir), `RtApiWear.cpp`, `WearUI.cpp`. `/Zs` geçti, çalıştırılmadı.
@@ -4528,3 +5151,42 @@ dikdörtgen (ör. 2,5 × 2 m) işaretli.
 Açık kalanlar: oyun alanını `game_design`'da Studio'dan yazmak; eğimin otomatik hesabı; sahne
 içinde alan çerçevesi/ayak işareti; takip açıkken kamera kilidi (`force_home`). Arkadaşın
 paketine Python + C++ için `scripts/package_player.ps1` ile yeni paket.
+
+- [ ] LW X1 — Kesilen otu kaydet/aç, 14 büyüme günü ilerlet. Ot dönmeli, removed dönmemeli. Dönmezse takvim ve scatter görünürlüğünü denetle. cut ot kuralını kullanır.
+
+- [ ] LW X2 — Ot azaltılıp gün geçince status.population.factor düşmeli, kayıtta korunmalı. Bölgesel toplam yoğunluğa uygulanır. Tekil ölüm AnimalWorld defterinden bir kez düşer.
+
+- [ ] LW X3 — Av yakalandığında world.changes tek kalıcı removed göstermeli. Açılışta av dönmemeli. Kovalamaca olup kayıt yoksa huntLedger bağlantısını kontrol et.
+
+- [ ] LW X4 — Tünek ağacını kaldırınca kuş kalkmalı, arazi üstünde kalmalı, açılışta sürü korunmalı. Tünek yoksa scatter anahtarı ve kaynak yüksekliğine bak.
+
+- [ ] LW R4 — Yakın ve uzak kuşu izle. Süzülen kanat sabit, tüneyen kapalı, uçan hareketli olmalı. Güneş gölgesini alır. Yakın kuş R8 ile ilk güneş kademesine de yazar.
+
+- [ ] LW X5 + R5 — Eğimde izi yakından izle. Yağmurla solmalı, titreşim varsa derinlik ofsetine bak. Yüzey manuel veya auto, eğim hayvanın zemin normalinden alınır.
+
+- [ ] LW X6 — Sivrisinek, koşan tavşan ve geyik seslerini dinle. Uzaklaşınca azalıp durdurunca susmalı. En çok sekiz ayrı kanal, giriş ve çıkış rampalı. Canlı ses sınanmadı.
+
+- [ ] LW R6 — Studio ve Player RT'de duvar arkasını ve durağan kamerada hareketi dene. İz varsa birikim hedefini denetle. Sade siluet, yansıma ve gölge yok. CPU tonemap ve lens bozulması eşleşmesi kapsam dışı.
+
+- [ ] LW A4 — 50 karakterden 45 uyurken anim.model sürelerini beş aktif modelle karşılaştır. Dönüşte pozu incele. Oyuncu ve fizik yapılandırmalı karakter hariç. Kamera hacmi kullanılır. Duvar arkası ayrıca elenmez.
+
+- [ ] LW E3 — Eşya ekle, başka kaba aktar, world_source ile bırak ve al. Bitki alındıktan sonra kaydet/aç. Yığın sayısı yanlışsa world_stack_mismatch beklenir. Beklenmeyen geri dönüşte defter anahtarına bak.
+
+- [ ] LW V2 — Boş sahnede iki kez çalıştır. LV_ nesne sayıları sabit olmalı ve dört canlı grubu etkin olmalı. İki scatter grubu dolmalı. Tür eksikse betik hata vermeli. Canlı ikinci koşu bekliyor.
+
+- [ ] LW M1 — rt_living_budget.py çalıştır. Yükte budget_stage 1→2→3 olmalı. Öndeki hayvan kaybolmamalı. CPU ölçülür. GPU ve tam maliyet için ayrıca canlı ölçüm gerekir.
+
+- [ ] LW K1 — Tam x64 Release sonrası Studio boş sahne ve Player RoadValley ile A1–A5 tablosunu uygula. Açılışta eksik sembol varsa proje listesini denetle. Canlı kabul açık. GPU süresi, RT örtülme, kayıt, kaynak adı ve çizim sayısı doğrulanacak.
+
+- [ ] LW Studio boş sahnede world.time.set hour=23 ardından drive_sun=false. Saat elle güneş değişene dek 23 kalmalı. rt_world_rules.py playtest sonunda doğan nesne bırakmamalı. fauna.around ve yatan geyiğin omuz, bacak ve boynuzlarını incele.
+- [ ] LW Player RoadValley sabit kamerada rt_spawn_draw_rows.py <tam_kaynak_adı> ile on turda başlangıç çizim sayısına dönüşü ve günlükte kaynak adını doğrula. Tam sandık griyse malzeme eşlemesini incele.
+- [ ] LW Player saat 13,8 civarında 5 saniye arayla konum ve steps toplamını karşılaştır. 56° arazide tavşan olmamalı. Kalan bireylerin ayakları zemine oturmalı. H6/H7 için bulguları Antigravity'ye ilet.
+
+## Işınlı gölge açıkken tanrı ışınları (2026-12-26, Claude)
+
+1. RoadValley, ışınlı gölge AÇIK, güneşe ve ağaca bak: hüzmeler ağaç arkasında kesilmeli, kapalıyken görünenle aynı olmalı.
+   Toz hiç yoksa: `world.light_volume.get` → `sun_shadow` = `none` ise haritalar hâlâ çizilmiyor.
+2. `viewport.rt_shadow` → `ready` true, `rays` > 0, `cascades_replaced` = 0 (ışık hacmi açık). `world.light_volume` kapalıyken
+   yeniden 3 olmalı; değilse kazanç boşa gidiyor.
+3. Maliyet: `shadow_atlas` geri gelir, duran kamerada beklenen ~0,35 ms. Dönerken/yürürken ayrıca ölç.
+4. Sinsi: güneşin `cast_shadows`'u kapalıysa artık toz hiç çizilmez (eskiden gölgesiz parlıyordu). Bu kasıtlı.

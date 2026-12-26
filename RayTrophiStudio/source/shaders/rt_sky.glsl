@@ -6,6 +6,7 @@
 #define RT_SKY_GLSL
 
 #include "sky_sun_corona.glsl"
+#include "night_sky.glsl"
 
 // Array of combined image samplers for uploaded textures (match other shaders)
 layout(set = 0, binding = 6) uniform sampler2D materialTextures[];
@@ -49,7 +50,7 @@ struct VkWorldDataExtended {
     float fogDistance;
     float fogAnisotropy;
     vec3  fogAlbedo;
-    float _pad4;   // padding — aligns fogAlbedo[3]+pad to 16 bytes, matches C++ struct
+    float _pad4;   // 1 = night: the block at the end is valid (an older exe has no such block)
     
     // ════════════════════════════ GOD RAYS (16 bytes)
     int   godRaysEnabled;
@@ -92,6 +93,8 @@ struct VkWorldDataExtended {
     uvec2 skyviewLUT;            // 64-bit handle as uvec2
     uvec2 multiScatterLUT;       // 64-bit handle as uvec2
     uvec2 aerialPerspectiveLUT;  // 64-bit handle as uvec2
+
+    NightSkyData night;          // read only when _pad4 is 1
 };
 
 layout(set = 0, binding = 7, scalar) readonly buffer WorldBuffer { VkWorldDataExtended w; } worldData;
@@ -153,7 +156,8 @@ vec3 sampleEnvironmentLatLong(int envSlot, vec3 dir, float rotationRad) {
 }
 
 // withSun = false: sky light only (cloud lighting gets the sun through NEE).
-vec3 skyColorImpl(vec3 dir, bool withSun, vec3 origin) {
+// pixelAngle > 0 (camera rays): also the stars and the moon disc.
+vec3 skyColorImpl(vec3 dir, bool withSun, vec3 origin, float pixelAngle) {
     int   mode   = worldData.w.mode;
     float cosAlt = dir.y;
 
@@ -173,7 +177,9 @@ vec3 skyColorImpl(vec3 dir, bool withSun, vec3 origin) {
     }
 
     // ─── Mode 2: Nishita Spectral Sky ────────────────────────────────────────
-    vec3 sunDir = normalize(worldData.w.sunDir);
+    // At night w.sunDir is the moon (it lights clouds and volumes).
+    bool nightOn = worldData.w._pad4 > 0.5;
+    vec3 sunDir = nightOn ? worldData.w.night.sun.xyz : normalize(worldData.w.sunDir);
 
     vec3 sky;
 
@@ -225,11 +231,11 @@ vec3 skyColorImpl(vec3 dir, bool withSun, vec3 origin) {
     }
 
     // Procedural sun disk — matches World::calculateNishitaSky exactly
-    if (withSun && worldData.w.sunIntensity > 0.0) {
+    if (withSun && (nightOn ? worldData.w.night.sun.w > 0.0 : worldData.w.sunIntensity > 0.0)) {
         float sunSizeDeg = worldData.w.sunSize;
 
         // Elevation broadening near horizon
-        float elevDeg = degrees(asin(clamp(worldData.w.sunDir.y, -1.0, 1.0)));
+        float elevDeg = degrees(asin(clamp(sunDir.y, -1.0, 1.0)));
         float elevFactor = 1.0;
         if (elevDeg < 15.0) {
             elevFactor = 1.0 + (15.0 - max(elevDeg, -10.0)) * 0.04;
@@ -241,7 +247,7 @@ vec3 skyColorImpl(vec3 dir, bool withSun, vec3 origin) {
         float mu         = dot(dir, sunDir);  // also used by excessPhase below
 
         // ── Sun disk ─────────────────────────────────────────────────────────
-        if (mu > cosThresh) {
+        if (!nightOn && mu > cosThresh) {
             float angDist   = acos(min(1.0, mu));
             float radialPos = angDist / sunRadius;
 
@@ -267,15 +273,28 @@ vec3 skyColorImpl(vec3 dir, bool withSun, vec3 origin) {
 
         // ── Excess-phase corona (sky_sun_corona.glsl, shared with RayFusion) ──
         if (hasAtmosLUTs) {
-            float cosSun  = max(0.01, worldData.w.sunDir.y);
+            float cosSun  = max(0.01, sunDir.y);
             float u_trans = (cosSun + 0.2) / 1.2;
             vec3  transSun = texture(atmosphereLUTs[0], vec2(u_trans, v_trans)).rgb;
             sky += skyMieCorona(mu, worldData.w.mieAnisotropy, worldData.w.mieDensity,
-                                worldData.w.atmosphereIntensity, transSun);
+                                worldData.w.atmosphereIntensity, transSun) *
+                   (nightOn ? worldData.w.night.sun.w : 1.0);
         }
 
         // NOTE: No air/dust post-tint here when LUT is loaded — LUT already has
         // air_density baked in from AtmosphereLUT.cpp precompute.
+    }
+
+    if (withSun && nightOn) {
+        NightSkyData night = worldData.w.night;
+        if (hasAtmosLUTs && night.disc.w > 0.0) {
+            float u_moon = (max(0.01, night.moon.y) + 0.2) / 1.2;
+            vec3 transMoon = texture(atmosphereLUTs[0], vec2(u_moon, v_trans)).rgb;
+            sky += skyMieCorona(dot(dir, night.moon.xyz), worldData.w.mieAnisotropy, worldData.w.mieDensity,
+                                worldData.w.atmosphereIntensity, transMoon) *
+                   (night.disc.w * smoothstep(-0.05, 0.02, night.moon.y));
+        }
+        if (pixelAngle > 0.0) sky += nightSharpSky(night, dir, pixelAngle);
     }
 
     if (worldData.w.envOverlayEnabled != 0 && worldData.w.envTexSlot > 0) {

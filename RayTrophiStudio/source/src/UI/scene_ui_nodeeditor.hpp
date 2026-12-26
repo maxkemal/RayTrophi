@@ -590,6 +590,11 @@ public:
         // UI draw so repeated edits are detectable even when this node was
         // already invalidated by an earlier change or an upstream node.
         const bool wasDirty = node->dirty;
+        bool freezeChanged = false;
+        if (const auto* erosion = dynamic_cast<const TerrainNodeBase*>(node);
+            erosion && Frozen::supports(*erosion)) {
+            freezeChanged = drawFreezeControls(graph, *erosion);
+        }
         node->dirty = false;
         if (auto* terrainNode = dynamic_cast<TerrainNodeBase*>(node);
             terrainNode && isPublicationSink(*terrainNode)) {
@@ -607,7 +612,8 @@ public:
         const bool portPresentationChanged = drawTerrainNodePortPanel(*node, graph);
         if (foliageLayer) foliageLayer->propertyThumbnailProvider = {};
         const bool parameterChanged = node->dirty;
-        node->dirty = wasDirty || parameterChanged;
+        node->dirty = wasDirty || parameterChanged || freezeChanged;
+        if (freezeChanged) ProjectManager::getInstance().markModified();
         // IsAnyItemActive() is application-global.  Without scoping it to this
         // properties window, editing an unrelated material/layer slider keeps
         // re-arming the terrain auto-preview debounce while this node is dirty.
@@ -1018,6 +1024,56 @@ private:
     
     // Owned graph instance (if not passed externally)
     TerrainNodeGraphV2 ownedGraph;
+
+    // Same operations as terrain.set_node_frozen. Returns true after a change.
+    bool drawFreezeControls(TerrainNodeGraphV2& graph, const TerrainNodeBase& node) {
+        // The comparison serializes everything above the node, so not every frame.
+        static uint32_t checkedNode = 0;
+        static double checkedAt = -1.0;
+        static bool settingsChanged = false;
+        const double now = ImGui::GetTime();
+        if (checkedNode != node.id || now - checkedAt > 0.5) {
+            checkedNode = node.id;
+            checkedAt = now;
+            settingsChanged = Frozen::recipeChanged(graph, node);
+        }
+        bool changed = false;
+        std::string error;
+        bool keep = node.frozen != nullptr;
+        ImGui::BeginDisabled(graph.isEvaluatingAsync());
+        if (ImGui::Checkbox("Freeze Result", &keep)) {
+            changed = keep ? Frozen::freeze(graph, node.id, error) : Frozen::thaw(graph, node.id, error);
+        }
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGui::SetTooltip("Keeps this erosion with the project. Opening it again gives exactly\n"
+                              "the same ground, without running this node or the ones above it.");
+        }
+        if (node.frozen && !node.frozen->images.empty()) {
+            ImGui::SameLine();
+            if (ImGui::Button("Update")) changed = Frozen::freeze(graph, node.id, error);
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                ImGui::SetTooltip("Runs the erosion again at the next Evaluate and keeps the new result.");
+            }
+        }
+        ImGui::EndDisabled();
+        if (!error.empty()) SCENE_LOG_WARN("[Terrain Freeze] " + error);
+        if (changed) checkedAt = -1.0;
+        if (node.frozen) {
+            const std::string state = Frozen::stateName(node);
+            if (state == "pending") {
+                ImGui::TextDisabled("Kept at the next Evaluate");
+            } else if (state == "suspended") {
+                ImGui::TextWrapped("Frozen at another resolution; running live. Press Update.");
+            } else {
+                ImGui::TextDisabled("Frozen: %.0f MB", node.frozen->bytes() / (1024.0 * 1024.0));
+                if (settingsChanged) {
+                    ImGui::TextWrapped("Settings changed after freezing. Press Update to use them.");
+                }
+            }
+        }
+        ImGui::Separator();
+        return changed;
+    }
 
     static bool isPublicationSink(const TerrainNodeBase& node) {
         const std::string type = node.getTypeId();

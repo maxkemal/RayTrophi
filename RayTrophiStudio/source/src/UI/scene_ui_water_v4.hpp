@@ -112,6 +112,11 @@ inline bool drawWaterV4Panel(WaterV4PanelState& state) {
                                 sky.sunCascadeCount > 0 ? "on" : "none",
                                 sky.cloudShadowMap != VK_NULL_HANDLE ? "on" : "none",
                                 frame.temporal);
+        } else if (frame.outOfView) {
+            ImGui::TextDisabled("No water in view: surface pass skipped");
+        }
+        if (frame.wavesHeld) {
+            ImGui::TextDisabled("Sea hidden: waves update 5 times a second");
         }
     }
 
@@ -521,6 +526,10 @@ inline bool drawWaterV4Panel(WaterV4PanelState& state) {
         };
         if (ImGui::ColorEdit3("Absorption RGB", absRgb)) {
             applyPatch({{"material", {{"absorption_rgb", {absRgb[0], absRgb[1], absRgb[2]}}}}});
+        }
+        float turbidity = selected->material.turbidity;
+        if (ImGui::SliderFloat("Turbidity", &turbidity, 0.0f, 1.0f, "%.3f")) {
+            applyPatch({{"material", {{"turbidity", turbidity}}}});
         }
         float absDens = selected->material.absorptionDensity;
         if (ImGui::SliderFloat("Absorption Density", &absDens, 0.01f, 2.0f)) {

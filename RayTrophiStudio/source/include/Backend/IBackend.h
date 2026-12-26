@@ -24,7 +24,6 @@
 #include "Hittable.h" // For Hittable definition
 #include "light.h"
 #include "Viewport/MeshletMegaBuffer.h"
-#include "Viewport/MeshletVisibilityBuffer.h"
 #include "Viewport/FoliageWindStats.h"
 #include "Viewport/RasterFrameTelemetry.h"
 #include "Viewport/RasterStageTimings.h"
@@ -934,8 +933,6 @@ public:
     }
     virtual bool setMeshletMegaBufferLive(bool enabled) { (void)enabled; return false; }
     virtual MegaBufferStats meshletMegaBufferStats() const { return {}; }
-    virtual bool setMeshletVisBufferMode(const std::string& mode) { (void)mode; return false; }
-    virtual VisBufferStats meshletVisBufferStats() const { return {}; }
     // Hierarchical foliage wind (Viewport/FoliageWindBake.h, raster_cull.comp).
     virtual FoliageWindStats foliageWindStats() const { return {}; }
     // Arms a readback of plants [first, first+count); results arrive a frame

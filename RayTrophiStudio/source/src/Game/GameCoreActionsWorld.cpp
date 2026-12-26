@@ -19,12 +19,14 @@
 #include "Game/GameModule.h"
 #include "CameraSpot.h"
 #include "Game/GameFlow.h"
+#include "Game/GameNpc.h"
 #include "Game/GameRules.h"
 #include "Api/RtApiPhysics.h"
 #include "Api/RtApiScatter.h"
 #include "Api/RtApiFluid.h"
 #include "Api/RtApiParticle.h"
 #include "Api/RtApiWorld.h"
+#include "Api/RtApiWorldEntities.h"
 #include "Api/RtApiScene.h"
 #include "Api/RtApiAnimation.h"
 #include "Api/SimOutcomeApi.h"
@@ -35,6 +37,7 @@
 #include "Audio/AudioService.h"
 #include "scene_data.h"
 #include "globals.h"
+#include "LiveWorld/SceneSpawns.h"
 #include "NpcBlast.h"
 
 #include <algorithm>
@@ -148,6 +151,44 @@ void restoreRuntimeEntities(SceneData &scene) {
 void registerCoreWorldActions(const char *module, std::vector<ActionSpec> &actions) {
     const std::string kModule = module;
 
+    actions.push_back({
+        "npc.talk", kModule,
+        [](nlohmann::json& a, std::string& error) {
+            if (!jsonOnlyKeys(a, {"type", "target", "seconds", "pose"}, error)) {
+                return false;
+            }
+            if (!nonEmptyString(a, "target") || !optionalScalar(a, "seconds", 0., 600.) ||
+                (a.contains("pose") && a["pose"] != "talk" && a["pose"] != "point")) {
+                error = "invalid_npc_talk";
+                return false;
+            }
+            return true;
+        },
+        [](ActionContext& context, std::string& error) {
+            const auto& a = context.command.action;
+            return setNpcTalk(resolveEntityName(context, a["target"].get<std::string>()),
+                              a.value("seconds", 4.f), a.value("pose", std::string("talk")), error);
+        }});
+    actions.push_back({
+        "npc.move_to", kModule,
+        [](nlohmann::json& a, std::string& error) {
+            if (!jsonOnlyKeys(a, {"type", "target", "position"}, error)) {
+                return false;
+            }
+            if (!nonEmptyString(a, "target") ||
+                !vectorOrEventReference(a, "position", "$position")) {
+                error = "invalid_npc_move_to";
+                return false;
+            }
+            return true;
+        },
+        [](ActionContext& context, std::string& error) {
+            const auto& a = context.command.action;
+            const auto& at = context.command.event.position;
+            return setNpcGoal(resolveEntityName(context, a["target"].get<std::string>()),
+                              a["position"].is_string() ? Vec3(at[0], at[1], at[2])
+                                                        : toVec3(a["position"]), error);
+        }});
     actions.push_back({
         "npc.blast", kModule,
         [](nlohmann::json& a, std::string& error) {
@@ -264,13 +305,33 @@ void registerCoreWorldActions(const char *module, std::vector<ActionSpec> &actio
         }});
 
     // ---- entity.spawn -------------------------------------------------------
-    // Instantiates a library prefab. Prefab mesh names are fixed by the prefab
+    // `source` copies a scene object through world.spawn, in Studio and in the Player. `prefab`
+    // instantiates a library prefab, in Studio only. Prefab mesh names are fixed by the prefab
     // document, so `name` and `position` are forwarded as prefab PARAMETERS
     // (name, position_x/y/z): a prefab that does not declare them rejects the
     // call with an "unknown argument" error instead of silently ignoring it.
     actions.push_back(
         {"entity.spawn", kModule,
          [](nlohmann::json &action, std::string &error) {
+             if (action.contains("source")) {
+                 if (!jsonOnlyKeys(action, {"type", "source", "position", "rotation_deg", "scale",
+                                            "collision", "rigid_body"}, error)) {
+                     return false;
+                 }
+                 if (!nonEmptyString(action, "source") || !action.contains("position") ||
+                     !optionalVector(action, "position") || !optionalVector(action, "rotation_deg") ||
+                     !optionalVector(action, "scale")) {
+                     error = "entity_spawn_requires_source_and_position";
+                     return false;
+                 }
+                 for (const char *flag : {"collision", "rigid_body"}) {
+                     if (action.contains(flag) && !action[flag].is_boolean()) {
+                         error = std::string("entity_spawn_must_be_boolean: ") + flag;
+                         return false;
+                     }
+                 }
+                 return true;
+             }
              if (!jsonOnlyKeys(action, {"type", "prefab", "name", "position", "params"}, error)) {
                  return false;
              }
@@ -301,8 +362,19 @@ void registerCoreWorldActions(const char *module, std::vector<ActionSpec> &actio
              return true;
          },
          [](ActionContext &context, std::string &error) {
+             if (context.command.action.contains("source")) {
+                 nlohmann::json item = context.command.action;
+                 item.erase("type");
+                 item["at"] = item["position"];
+                 item.erase("position");
+                 nlohmann::json output;
+                 // The playtest snapshot removes these objects when the session stops.
+                 const auto result = rtapi::worldSpawn(
+                     {{"items", nlohmann::json::array({std::move(item)})}}, output);
+                 if (!result.ok) error = result.error;
+                 return result.ok;
+             }
 #ifdef RT_PLAYER
-             (void)context;
              error = "entity.spawn unavailable in Player (prefab library is Studio authoring)";
              return false;
 #else
@@ -351,6 +423,11 @@ void registerCoreWorldActions(const char *module, std::vector<ActionSpec> &actio
          [](ActionContext &context, std::string &error) {
              const std::string name = resolveEntityName(
                  context, context.command.action["entity"].get<std::string>());
+             if (const auto *born = LiveWorld::sceneSpawns().registry().findNode(name)) {
+                 const LiveWorld::SpawnHandle handle = born->handle;
+                 LiveWorld::despawnFromScene(context.scene, {&handle, 1});
+                 return true;
+             }
              // Session-scoped: hide the object and take its rigid body out of the
              // world; restoreRuntimeEntities() brings both back when the playtest
              // stops. Deleting would destroy authored content (and an undo entry

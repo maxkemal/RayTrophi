@@ -11,6 +11,9 @@
 #include "PosedNpcContact.h"
 #include "Game/CameraShake.h"
 #include "Game/GameComponents.h"
+#include "LiveWorld/SceneSpawns.h"
+#include "../LiveWorld/AnimalBodiesHost.h"
+#include "../Fauna/AnimalSceneFeed.h"
 #include "Game/GameEvents.h"
 #include "Game/InputMap.h"
 #include "Game/InputRecorder.h"
@@ -676,11 +679,15 @@ void PlayerCharacterController::reset() {
     clearance_fire_refused_ = 0;
     transforms_.clear();
     initial_transforms_.clear();
+    LiveWorld::clearAnimalBodies(); // while the collision world still exists
     if (JoltWorld* world = activeCollisionWorld(); world && world->isInitialized()) {
         releaseCharacter();
         for (const uint32_t handle : owned_collider_bodies_) {
             world->removeBody(handle);
         }
+    }
+    if (scatter_contacts_) { // straighten the plants the animals bent
+        scatter_contacts_->updateAnimals(feet_, {}, {}, InstanceManager::getInstance().getGroups());
     }
     scatter_contacts_.reset();
     owned_collider_bodies_.clear();
@@ -816,7 +823,9 @@ bool PlayerCharacterController::prepare(SceneData& scene, Camera& camera) {
         if (listed(config_.colliders, name)) {
             return true;
         }
-        return all_static && visible && !in_view_model(name) && rigid_sources.count(name) == 0;
+        // An object made while running asks for its own body, or for none.
+        return all_static && visible && !in_view_model(name) && rigid_sources.count(name) == 0 &&
+               !LiveWorld::sceneSpawns().owns(name);
     };
     ghost_mesh_count_ = 0;
     ghost_mesh_sample_.clear();
@@ -835,9 +844,10 @@ bool PlayerCharacterController::prepare(SceneData& scene, Camera& camera) {
         }
         const int src_w = t.heightmap.width;
         const int src_h = t.heightmap.height;
-        const uint32_t n = (src_w == src_h && src_w >= 4 && src_w <= 512 && (src_w % 2) == 0)
-            ? static_cast<uint32_t>(src_w)
-            : 256u;
+        // Keep every authored sample: a coarser collider puts the player above or
+        // below the ground they see (256 samples over 2.4 km lost a 1.8 m trail).
+        // Jolt wants a square grid; a multiple of 4 gives its 4x4 blocks.
+        const uint32_t n = (static_cast<uint32_t>((std::max)(src_w, src_h)) + 3u) / 4u * 4u;
         JoltBodyDesc hf_desc;
         hf_desc.shape = JoltShapeType::HeightField;
         hf_desc.motion_type = JoltMotionType::Static;
@@ -1323,7 +1333,7 @@ nlohmann::json PlayerCharacterController::virtualInputStatus() const {
         {"owned_colliders", owned_collider_bodies_.size()},
         {"scatter_unresolved", scatter_contacts_ ? scatter_contacts_->unresolved : 0u},
         {"scatter_solids", scatter_contacts_ ? scatter_contacts_->solids : 0u},
-        {"scatter_touch_zones", scatter_contacts_ ? scatter_contacts_->zones.size() : 0u},
+        {"scatter_touch_zones", scatter_contacts_ ? scatter_contacts_->touchCount : 0u},
         {"colliders", {{"mode", colliderModeNames[static_cast<size_t>(config_.collider_mode)]},
                        {"count", owned_collider_names_.size()},
                        {"visible_without_collider", ghost_mesh_count_},
@@ -1795,6 +1805,9 @@ bool PlayerCharacterController::stepCharacter(const Vec3& input, float dt) {
         jump_pending_ = false;
         return false;
     }
+    if (scatter_contacts_) {
+        scatter_contacts_->refresh(config_, *world, owned_collider_bodies_, owned_collider_names_);
+    }
     stepCrouch();
     const Vec3 up = upAt(feet_);
     Vec3 target(0.0f);
@@ -1885,6 +1898,8 @@ bool PlayerCharacterController::stepCharacter(const Vec3& input, float dt) {
                 postAt(inside ? "character.scatter_enter" : "character.scatter_exit",
                        playerName(),group,feet_,next_up,inside ? 1.f : 0.f);
             });
+        scatter_contacts_->updateAnimals(feet_, Fauna::animalPoses(), Fauna::animalSpecies(),
+                                         InstanceManager::getInstance().getGroups());
     }
     reference_forward_ = tangent(reference_forward_, next_up);
     // "Moving" is the realised horizontal displacement, so pushing into a wall does not

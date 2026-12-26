@@ -1,0 +1,152 @@
+--- a/RayTrophiStudio/source/include/Backend/VulkanBackend.h
++++ b/RayTrophiStudio/source/include/Backend/VulkanBackend.h
+@@ -4382,6 +4382,7 @@
+     int celestialLightIndex() const;
+     CelestialOverride resolveCelestial() const;
+     std::vector<std::shared_ptr<Light>> effectiveLights();
++    const std::vector<std::shared_ptr<Light>>& cachedLights() const noexcept { return m_cachedLights; }
+     void refreshCelestialLight();
+     Vec3 mediaSun(float& irradiance) const;
+     // Cached world data when device not yet ready
+--- a/RayTrophiStudio/source/include/UI/ParticleBillboardBuilder.h
++++ b/RayTrophiStudio/source/include/UI/ParticleBillboardBuilder.h
+@@ -2,6 +2,10 @@
+ 
+ #include "Viewport/ParticleBillboardData.h"
+ 
++#include <memory>
++#include <vector>
++
++class Light;
+ struct SceneData;
+ 
+ namespace ParticleBillboardBuilder {
+@@ -14,6 +18,8 @@
+ // `viewport_device` is the VkDevice of the backend that will draw. A
+ // device-resident system on that same device becomes a pulled draw (no host
+ // copy); any other system is expanded into CPU quads from host state.
+-void build(const SceneData& scene, void* viewport_device, ParticleBillboardUpload& out);
++void build(const SceneData& scene, void* viewport_device, ParticleBillboardUpload& out,
++           const std::vector<std::shared_ptr<Light>>* drawn_lights = nullptr,
++           bool allow_empty_fallback = true);
+ 
+ } // namespace ParticleBillboardBuilder
+--- a/RayTrophiStudio/source/src/UI/ParticleBillboardBuilder.cpp
++++ b/RayTrophiStudio/source/src/UI/ParticleBillboardBuilder.cpp
+@@ -102,9 +102,12 @@
+ // rarely outside a room light's cone); a directional light as a point 1e4 m
+ // away with its radiance scaled by d^2, so one falloff serves every kind.
+ // Area lights as a point at their centre. Strongest kLitMaxLights by radiance.
+-LitLights litLightsFor(const SceneData &scene) {
++LitLights litLightsFor(const SceneData &scene,
++                       const std::vector<std::shared_ptr<Light>> *drawn_lights,
++                       bool allow_empty_fallback) {
+   LitLights out;
+-  for (const auto &light : scene.lights) {
++  const auto &source_lights = drawn_lights ? *drawn_lights : scene.lights;
++  for (const auto &light : source_lights) {
+     if (!light || !light->visible)
+       continue;
+     const Vec3 rad = light->color * light->intensity;
+@@ -124,6 +127,10 @@
+     out.lights.push_back(l);
+   }
+   if (out.lights.empty()) {
++    if (!allow_empty_fallback) {
++      out.reference_e = 1.0f;
++      return out;
++    }
+     // No light at all: a soft key from above-front (the raster preview's).
+     out.lights.push_back(
+         {Vec3(0.45f, 0.8f, 0.35f).normalize() * 1.0e4f, Vec3(1.0e8f)});
+@@ -381,9 +388,11 @@
+ }
+ 
+ void appendParticleSystems(const SceneData& scene, void* viewport_device,
+-                           ParticleBillboardUpload& out, std::size_t& drawn) {
++                           ParticleBillboardUpload& out, std::size_t& drawn,
++                           const std::vector<std::shared_ptr<Light>>* drawn_lights,
++                           bool allow_empty_fallback) {
+     static LutBuildCache cache;
+-    const LitLights lights = litLightsFor(scene);
++    const LitLights lights = litLightsFor(scene, drawn_lights, allow_empty_fallback);
+ 
+     cache.frame_probes.clear();
+     bool keys_match = cache.valid && (cache.lights == lights);
+@@ -744,7 +753,9 @@
+ } // namespace
+ 
+ void build(const SceneData &scene, void *viewport_device,
+-           ParticleBillboardUpload &out) {
++           ParticleBillboardUpload &out,
++           const std::vector<std::shared_ptr<Light>> *drawn_lights,
++           bool allow_empty_fallback) {
+   out.spheres.clear();
+   out.fluid_sphere_proxies.clear();
+   const bool cpuSpherePath = viewport_device && g_sphere_impostor_ready.load() &&
+@@ -778,7 +789,7 @@
+   out.pulled.clear();
+ 
+   std::size_t drawn = 0;
+-  appendParticleSystems(scene, viewport_device, out, drawn);
++  appendParticleSystems(scene, viewport_device, out, drawn, drawn_lights, allow_empty_fallback);
+   // Fluid domains in Particles mode are NOT drawn here: the render bridge
+   // already draws them as sphere instances in raster and RT. A second copy
+   // as billboards read the live positions while the instances lagged a
+--- a/RayTrophiStudio/source/src/Core/VulkanSceneSync.cpp
++++ b/RayTrophiStudio/source/src/Core/VulkanSceneSync.cpp
+@@ -295,7 +295,9 @@
+     }
+     {
+         RTPERF_FRAME_SCOPE("viewport.particle_billboards.build");
+-        ParticleBillboardBuilder::build(scene, viewport_device, upload);
++        const auto& drawn_lights = viewport.cachedLights();
++        ParticleBillboardBuilder::build(scene, viewport_device, upload, &drawn_lights,
++                                        scene.lights.empty());
+     }
+     const std::size_t count = upload.additive.size() + upload.alpha.size() +
+         upload.spheres.size() + upload.pulled.size();
+--- a/RayTrophiStudio/source/src/Game/TransientVfx.cpp
++++ b/RayTrophiStudio/source/src/Game/TransientVfx.cpp
+@@ -1,4 +1,5 @@
+ #include "Game/TransientVfx.h"
++#include "Atmosphere/NightSky.h"
+ #include "VfxPlayback.h"
+ #include "VfxCurves.h"
+ #include "VfxActorPlayback.h"
+@@ -346,7 +347,7 @@
+ 
+ std::array<float, 3> skyDirection(bool automatic = false) {
+     rtapi::WorldState sky;
+-    if (!rtapi::getWorld(sky) || sky.mode != "nishita" || sky.sun_intensity <= 0.f) {
++    if (!rtapi::getWorld(sky) || sky.mode != "nishita") {
+         if (automatic) {
+             return {};
+         }
+@@ -355,8 +356,24 @@
+     constexpr float radians = 3.14159265f / 180.f;
+     const float elevation = sky.sun_elevation * radians;
+     const float azimuth = sky.sun_azimuth * radians;
+-    return {std::cos(elevation) * std::sin(azimuth), std::sin(elevation),
+-            std::cos(elevation) * std::cos(azimuth)};
++    const Vec3 toSun(std::cos(elevation) * std::sin(azimuth), std::sin(elevation),
++                     std::cos(elevation) * std::cos(azimuth));
++    const atmosphere::NightState night = atmosphere::evaluateNight(
++        atmosphere::publishedNight(), toSun);
++    if (night.enabled) {
++        if (night.active == atmosphere::CelestialLight::None ||
++            night.light_strength <= 0.f) {
++            return {};
++        }
++        return {night.light_direction.x, night.light_direction.y, night.light_direction.z};
++    }
++    if (sky.sun_intensity <= 0.f) {
++        if (automatic) {
++            return {};
++        }
++        return {0.f, .8f, .6f};
++    }
++    return {toSun.x, toSun.y, toSun.z};
+ }
+ 
+ bool spawn(const Json& a, const Event& event, bool isPreview, std::string& error,

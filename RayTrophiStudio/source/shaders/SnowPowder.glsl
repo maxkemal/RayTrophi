@@ -65,7 +65,10 @@ void preparePowder(inout GpuMaterial m) {
 // Smooth, world-locked grain. Attenuate before individual crystals become subpixel.
 void powderGrain(vec3 p, vec3 support, inout vec3 n, inout float roughness) {
     vec2 uv = vec2(p.x + p.y * 0.53, p.z - p.y * 0.76) * 105.0;
-    float weight = 1.0 - smoothstep(0.35, 1.25, length(fwidth(uv)));
+    vec3 dx = MP_WORLD_DX, dy = MP_WORLD_DY;
+    vec2 gx = vec2(dx.x + dx.y * 0.53, dx.z - dx.y * 0.76) * 105.0;
+    vec2 gy = vec2(dy.x + dy.y * 0.53, dy.z - dy.y * 0.76) * 105.0;
+    float weight = 1.0 - smoothstep(0.35, 1.25, length(abs(gx) + abs(gy)));
     n = normalize(support);
     if (weight <= 0.0) return;
     vec2 f = fract(uv);

@@ -1,0 +1,83 @@
+diff --git a/RayTrophiStudio/source/src/Game/GameObjectives.cpp b/RayTrophiStudio/source/src/Game/GameObjectives.cpp
+--- a/RayTrophiStudio/source/src/Game/GameObjectives.cpp
++++ b/RayTrophiStudio/source/src/Game/GameObjectives.cpp
+@@ -256,6 +256,7 @@
+ // Activates every objective whose dependencies are met (repeats: activation never completes
+ // anything, but a batch of items may unlock in one pass), then evaluates the goal.
+ void settle(State &s) {
++    bool changed = false;
+     for (std::size_t guard = 0; guard <= s.model.items.size(); ++guard) {
+         bool any = false;
+         for (auto &item : s.model.items) {
+@@ -264,14 +265,18 @@
+                 postObjectiveEvent("objective.activated", item.id,
+                                    static_cast<float>(item.progress));
+                 any = true;
++                changed = true;
+             }
+         }
+         if (!any) {
+             break;
+         }
+     }
++    const bool was_completed = s.completed_posted;
+     checkAllCompleted(s);
+-    s.dirty = true;
++    if (changed || s.completed_posted != was_completed) {
++        s.dirty = true;
++    }
+ }
+ 
+ void resetRuntime(State &s) {
+diff --git a/RayTrophiStudio/source/src/Water/WaterSceneGround.h b/RayTrophiStudio/source/src/Water/WaterSceneGround.h
+--- a/RayTrophiStudio/source/src/Water/WaterSceneGround.h
++++ b/RayTrophiStudio/source/src/Water/WaterSceneGround.h
+@@ -74,7 +74,7 @@
+             if (moving.count(mesh->nodeName) > 0) {
+                 skip = true;
+             } else if (const auto* rec = Game::components().find(mesh->nodeName)) {
+-                skip = rec->trigger_volume.enabled || rec->npc_agent.enabled;
++                skip = rec->trigger_volume.enabled || rec->npc_agent.enabled || rec->mover.enabled;
+             }
+         }
+         if (skip) {
+diff --git a/RayTrophiStudio/source/src/Game/GameNavigation.cpp b/RayTrophiStudio/source/src/Game/GameNavigation.cpp
+--- a/RayTrophiStudio/source/src/Game/GameNavigation.cpp
++++ b/RayTrophiStudio/source/src/Game/GameNavigation.cpp
+@@ -829,7 +829,7 @@
+     constexpr float kTileQuantize = 8.0f;
+     constexpr float kTileHalfSpan = 8.0f;
+     constexpr float kFineCellSize = 0.25f;
+-    constexpr size_t kMaxRegionalTiles = 12;
++    constexpr size_t kMaxRegionalTiles = 32;
+ 
+     const float dx = goal.x - start.x;
+     const float dz = goal.z - start.z;
+@@ -859,6 +859,14 @@
+     }
+ 
+     if (!tile_grid) {
++        // Limit synchronous fine-tile bakes to at most one per frame across all NPCs.
++        static std::uint64_t s_last_bake_frame = 0;
++        const std::uint64_t bake_slot = regional_use_clock_ / 64ull;
++        if (s_last_bake_frame == bake_slot && !regional_tiles_.empty()) {
++            error = "fine nav tile bake deferred to keep frame time bounded";
++            return false;
++        }
++        s_last_bake_frame = bake_slot;
+         const float cx = (static_cast<float>(qx) + 0.5f) * kTileQuantize;
+         const float cz = (static_cast<float>(qz) + 0.5f) * kTileQuantize;
+         const float base_y = (std::min)(start.y, local_goal.y);
+diff --git a/RayTrophiStudio/source/src/Vegetation/ScatterAttractors.cpp b/RayTrophiStudio/source/src/Vegetation/ScatterAttractors.cpp
+--- a/RayTrophiStudio/source/src/Vegetation/ScatterAttractors.cpp
++++ b/RayTrophiStudio/source/src/Vegetation/ScatterAttractors.cpp
+@@ -61,7 +61,8 @@
+     last_ = now;
+     if (!dirty_ && !clock.jumped && !rewind && ledger_ == &ledger &&
+         revision_ == ledger.revision() && season_ == floweringState().revision() && flowering_ == flowering &&
+-        viewer.at.x == viewer_.at.x && viewer.at.z == viewer_.at.z &&
++        ((viewer.at.x - viewer_.at.x) * (viewer.at.x - viewer_.at.x) +
++         (viewer.at.z - viewer_.at.z) * (viewer.at.z - viewer_.at.z) < 0.0625f) &&
+         viewer.ring_m == viewer_.ring_m && (next_ < 0 || now < next_)) return false;
+ 
+     viewer_ = viewer;

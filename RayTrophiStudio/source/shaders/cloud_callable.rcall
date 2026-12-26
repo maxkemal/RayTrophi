@@ -25,7 +25,7 @@ bool cloudCallMissAmbient = false;
 
 vec3 cloudSkyAmbient(vec3 direction) {
     // Miss path: the miss shader's sky without the sun disk.
-    if (cloudCallMissAmbient) return skyColorImpl(direction, false, call.origin);
+    if (cloudCallMissAmbient) return skyColorImpl(direction, false, call.origin, 0.0);
     // Hit segments: the sky-view LUT texel.
     if (worldData.w._pad5 == 0) return vec3(0.0);
     float u = atan(direction.z, direction.x) / (2.0 * CLOUD_PI);

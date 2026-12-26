@@ -70,7 +70,7 @@ enum class MaterialParamKind {
     UvScaleX, UvScaleY, UvOffsetX, UvOffsetY,
     Subsurface, SubsurfaceColor, SubsurfaceRadius, SubsurfaceScale,
     SubsurfaceAnisotropy, SubsurfaceIor, SubsurfaceMethod, SubsurfaceMaxSteps,
-    MicroDetailStrength, MicroDetailScale
+    MicroDetailStrength, MicroDetailScale, Translucent
 };
 
 struct MaterialValue {

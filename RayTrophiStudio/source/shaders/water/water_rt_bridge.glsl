@@ -200,7 +200,7 @@ int waterV4CameraMediumSlot(vec3 camPos) {
 // One underwater segment of length `dist` along `dir`: the transmittance
 // multiplies the path throughput, the in-scatter is added (weighted by the
 // throughput BEFORE the segment): radiance * T + inscatter * (1 - T).
-void waterV4MediumSegment(int slot, vec3 dir, float dist,
+void waterV4MediumSegment(int slot, vec3 origin, vec3 dir, float dist,
                           out vec3 transmittance, out vec3 inscatter) {
     transmittance = vec3(1.0);
     inscatter = vec3(0.0);
@@ -209,6 +209,13 @@ void waterV4MediumSegment(int slot, vec3 dir, float dist,
     }
     GpuWaterBodyParams b = waterV4Bodies.bodies[slot];
     float d = clamp(dist, 0.0, 2000.0);
+    float amount = float(b.identity.z >> 16u) / 65535.0;
+    if (amount > 0.0) {
+        waterSediment(origin + dir * (0.5 * min(d, 32.0)), uWaterV4ShoreField,
+                      b.shoreRegion, b.shoreWave, amount, b.boundsMaxDepth.w,
+                      b.boundsMinElevation.w, b.waveParams.xy, b.waveParams.w,
+                      b.absorption.rgb, b.scattering.rgb);
+    }
     transmittance = waterBeerLambert(b.absorption.rgb, b.absorption.w, d);
     float upGlow = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
     vec3 scatter = b.scattering.rgb * (0.35 + 0.65 * upGlow);

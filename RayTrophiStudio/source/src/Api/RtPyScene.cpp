@@ -222,6 +222,16 @@ void registerSceneBindings(py::module_& module) {
         requireResult(rtapi::clearMaterialTexture(material_name, slot));
     }, py::arg("material_name"), py::arg("slot"));
 
+    materials.def("memory", []() {
+        nlohmann::json output;
+        requireResult(rtapi::materialMemory(output));
+        return py::module_::import("json").attr("loads")(output.dump());
+    });
+    materials.def("purge_unused", [](bool dry_run) {
+        nlohmann::json output;
+        requireResult(rtapi::purgeUnusedMaterials(dry_run, output));
+        return py::module_::import("json").attr("loads")(output.dump());
+    }, py::arg("dry_run") = true);
     materials.def("textures", [](const std::string& material_name) {
         py::list result;
         for (const auto& binding : rtapi::materialTextureSlots(material_name)) {

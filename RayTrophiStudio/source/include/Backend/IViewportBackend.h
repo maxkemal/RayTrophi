@@ -30,10 +30,14 @@ public:
     virtual bool updateRasterMeshFromMeshSoA(const std::string& /*nodeName*/,
                                              const class TriangleMesh* /*mesh*/,
                                              const std::vector<uint32_t>* /*dirtyVertices*/ = nullptr) { return false; }
-    virtual bool cloneRasterObjectByNodeName(
-        const std::string& sourceNodeName,
-        const std::string& newNodeName,
-        const Matrix4x4& transform) = 0;
+    struct RasterObjectClone {
+        std::string source;
+        std::string name;
+        Matrix4x4 transform;
+    };
+    // Shows each copy with its source's mesh. One call for the whole selection: the instance
+    // table is laid out again once per call. False: build the raster scene.
+    virtual bool cloneRasterObjects(const std::vector<RasterObjectClone>& clones) = 0;
 
     virtual void buildRasterGeometry(const std::vector<std::shared_ptr<Hittable>>& objects) = 0;
     virtual void syncRasterInstanceTransforms(const std::vector<std::shared_ptr<Hittable>>& objects) = 0;

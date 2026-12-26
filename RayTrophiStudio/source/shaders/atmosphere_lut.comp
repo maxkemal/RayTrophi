@@ -83,6 +83,9 @@ vec3 skyRadiance(vec3 dir) {
 
     vec3 radiance = vec3(0.0);
     vec3 opticalDepth = vec3(0.0);
+    bool nightOn = params.weather.w > 0.5;
+    bool moonOn = nightOn && params.moon.w > 0.0;
+    vec3 moonDir = moonOn ? params.moon.xyz : vec3(0.0);
     // Transmittance is already pre-integrated. 24 view-ray samples are enough
     // for the smooth 256x128 preview LUT and keep interactive sky edits bounded.
     const int SKY_VIEW_STEPS = 24;
@@ -97,6 +100,12 @@ vec3 skyRadiance(vec3 dir) {
         vec3 inScat = scatR * phaseRayleigh(mu) + scatM * min(phaseMie(mu), 2.0);
         vec3 currentTrans = exp(-opticalDepth);
         radiance += inScat * transSun * stepSize * currentTrans;
+        if (moonOn) {
+            float muMoon = dot(dir, moonDir);
+            vec3 moonScat = scatR * phaseRayleigh(muMoon) + scatM * phaseMieMoon(muMoon);
+            radiance += moonScat * sampleComputedTransmittance(p, moonDir) *
+                        (params.moon.w * stepSize) * currentTrans;
+        }
         opticalDepth += (scatR + scatM) * stepSize;
     }
 
@@ -110,6 +119,15 @@ vec3 skyRadiance(vec3 dir) {
         const vec3 kGroundAlbedo = vec3(0.18, 0.17, 0.15);
         vec3 groundRadiance = (kGroundAlbedo / PI) * transSunG * sunNdotL;
         radiance += groundRadiance * exp(-opticalDepth);
+        if (moonOn) {
+            radiance += (kGroundAlbedo / PI) * sampleComputedTransmittance(groundPos, moonDir) *
+                        (params.moon.w * max(dot(groundNormal, moonDir), 0.0)) * exp(-opticalDepth);
+        }
+    }
+    if (nightOn) {
+        // Airglow brightens toward the horizon (a longer path through its layer).
+        float slant = pow(1.0 - abs(dir.y), 3.0);
+        radiance += params.night.rgb * mix(0.2, 1.0 + 1.1 * slant, smoothstep(-0.06, 0.0, dir.y));
     }
 
     return min(max(radiance * atmoIntensity(), vec3(0.0)), vec3(128.0));

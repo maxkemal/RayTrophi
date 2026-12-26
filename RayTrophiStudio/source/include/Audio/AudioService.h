@@ -39,6 +39,9 @@ public:
     void tickReactions(float windMps, float rain);
     // Falls and rapids (W6b, AudioWaterVoices.h): what should be heard now.
     // Silent while the transport is paused or an asset is being auditioned.
+    bool generatedBusy(unsigned slot = 0) const;
+    bool playGenerated(std::vector<float> mono48k, unsigned slot = 0);
+    void stopGenerated();
     void tickWater(const std::vector<WaterVoiceTarget>& targets);
     void syncTransport(double seconds, bool playing);
     bool transportPaused() const;

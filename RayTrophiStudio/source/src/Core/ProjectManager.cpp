@@ -1,3 +1,6 @@
+#ifndef RT_PLAYER
+#include "Import/StudioUsd.h"
+#endif
 #include "ProjectManager.h"
 #include "Core/AnimationBinaryCodec.h"
 #include "Core/FastEmbeddedTextureCache.h"
@@ -22,6 +25,7 @@
 #include "Animation/RigIKTimeline.h"
 #include "Animation/RigSerialization.h"
 #include "AreaLight.h"
+#include "ProjectViewFields.h"
 #include "AshDebrisSerialization.h"
 #include "Atmosphere/LensWeatherState.h"
 #include "Backend/IBackend.h"
@@ -43,6 +47,18 @@
 #include "Game/GameRuntime.h"
 #include "InstanceManager.h"
 #include "KinematicColliderSerialization.h"
+#include "LiveWorld/SceneSpawns.h"
+#include "LiveWorld/WorldState.h"
+#include "../LiveWorld/LedgerIO.h"
+#include "../Fauna/FaunaHost.h"
+#include "../Fauna/FaunaSceneFeed.h"
+#include "../Fauna/AnimalSceneFeed.h"
+#include "../Fauna/BirdSceneFeed.h"
+#include "../Fauna/FishSceneFeed.h"
+#include "../Fauna/AnimalHost.h"
+#include "../LiveWorld/AnimalBodiesHost.h"
+#include "../LiveWorld/Calendar.h"
+#include "../LiveWorld/PlantSeasonsHost.h"
 #include "ProjectRigidConstraints.h"
 #include "MeshModifiers.h"
 #include "OfflineDeviceHooks.h"
@@ -66,6 +82,7 @@
 #include "UI/TemplateHubUI.h"
 #include "WaterSystem.h"
 #include "Water/WaterWorld.h"
+#include "Atmosphere/VolumetricLightSettings.h"
 #include "globals.h"
 #include "json.hpp"
 #include "simdjson.h"
@@ -1468,6 +1485,7 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   TerrainNodesV2::RoadNetworkRegistry::getInstance().clear();
   WaterManager::getInstance().clear();
   Water::WaterWorld::global().clear();
+  atmosphere::setVolumetricLight({});
   TerrainManager::getInstance().removeAllTerrains(scene);
   InstanceManager::getInstance().clearAll(); // Clear foliage/scatter instances
   VDBVolumeManager::getInstance()
@@ -1477,6 +1495,24 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   // Ensure scene containers are empty before backend geometry rebuild.
   // This guarantees "empty scene" cleanup path and prevents stale instance
   // carryover.
+  LiveWorld::sceneSpawns().sceneCleared();
+  LiveWorld::resetWorldState();
+  LiveWorld::clearAnimalBodies();
+  LiveWorld::clearPlantSeasons();
+  {
+    std::string calendar_error;
+    if (!LiveWorld::loadCalendar(nlohmann::json::object(), calendar_error))
+      SCENE_LOG_ERROR("[Living World] Calendar was not reset: " + calendar_error);
+  }
+  {
+    std::string fauna_error;
+    if (!Fauna::loadFauna(nlohmann::json::object(), fauna_error))
+      SCENE_LOG_ERROR("[Living World] Fauna settings were not reset: " + fauna_error);
+    Fauna::resetFaunaFeed();
+    Fauna::resetAnimals();
+    Fauna::resetBirds();
+    Fauna::resetFish();
+  }
   scene.clear();
 
   // Do not call uploadHairToGPU() here after clearing the hair system.
@@ -2134,11 +2170,13 @@ bool ProjectManager::saveProjectImpl(
       progress_callback(83, "Saving water surfaces...");
     root["water"] = WaterManager::getInstance().serialize();
     root["water_v4"] = Water::WaterWorld::global().serializeJson();
+    root["light_volume"] = atmosphere::volumetricLightToJson(atmosphere::volumetricLight());
 
     // RayFusion probe producer: without this the Player re-traced the whole
     // probe field on every open even when Studio had it switched off.
     root["rayfusion_probe"] = {
-        {"traced", RayFusion::probeProducerTraced().load() != 0}};
+        {"traced", RayFusion::probeProducerTraced().load() != 0},
+        {"shadow_fill", RayFusion::probeShadowFill().load()}};
 
     // Per-object ray visibility (camera / shadow flags). Only non-default
     // objects are stored; the key is absent when nothing is flagged.
@@ -2305,6 +2343,12 @@ bool ProjectManager::saveProjectImpl(
       progress_callback(84, "Saving foliage system...");
     measureBinarySection("foliage", [&]() {
       root["instances"] = InstanceManager::getInstance().serialize(&out_bin);
+      LiveWorld::encodeLedger(root);
+      LiveWorld::saveCalendar(root);
+      Fauna::saveFauna(root);
+      Fauna::saveAnimals(root);
+      Fauna::saveBirds(root);
+      Fauna::saveFish(root);
     });
     SCENE_LOG_INFO(
         "[ProjectManager] Saved " +
@@ -3087,6 +3131,18 @@ bool ProjectManager::openProject(
                                                 scene);
       }
 
+      // Light volume: a project that stores nothing gets the defaults.
+      {
+        atmosphere::VolumetricLightSettings volume;
+        simdjson::dom::element volume_el;
+        std::string error;
+        if (!root["light_volume"].get(volume_el) &&
+            !atmosphere::volumetricLightFromJson(sjsonToNlohmann(volume_el), volume, error)) {
+          SCENE_LOG_WARN("[ProjectManager] light_volume ignored: " + error);
+        }
+        atmosphere::setVolumetricLight(volume);
+      }
+
       // Water V4 (unified runtime state; imports legacy v3 if absent)
       Water::WaterWorld::global().clear();
       simdjson::dom::element water_v4_el;
@@ -3104,12 +3160,17 @@ bool ProjectManager::openProject(
       // project's choice never leaks into the next one opened in this process.
       {
         bool traced = RayFusion::kDefaultProbeProducerTraced;
+        double fill = RayFusion::kDefaultProbeShadowFill;
         simdjson::dom::element probe_el;
         if (!root["rayfusion_probe"].get(probe_el)) {
           bool v = traced;
           if (!probe_el["traced"].get(v))
             traced = v;
+          double f = fill;
+          if (!probe_el["shadow_fill"].get(f) && f >= 0.0 && f <= 1.0)
+            fill = f;
         }
+        RayFusion::probeShadowFill().store(static_cast<float>(fill));
         RayFusion::probeProducerTraced().store(traced ? 1 : 0);
       }
 
@@ -3175,6 +3236,39 @@ bool ProjectManager::openProject(
       if (!root["road_assignments"].get(roads_el)) {
         TerrainNodesV2::RoadNetworkRegistry::getInstance().deserialize(
             sjsonToNlohmann(roads_el));
+      }
+
+      // What happened to generated plants, before the first tick shows them.
+      simdjson::dom::element living_el;
+      if (!root["living_world"].get(living_el)) {
+        std::string ledger_error;
+        if (!LiveWorld::decodeLedger({{"living_world", sjsonToNlohmann(living_el)}}, ledger_error))
+          SCENE_LOG_ERROR("[Living World] Changes of this project were not read: " + ledger_error);
+      }
+      {
+        // A project without the section gets the defaults (drive_sun off).
+        nlohmann::json calendar = nlohmann::json::object();
+        simdjson::dom::element calendar_el;
+        if (!root["calendar"].get(calendar_el))
+          calendar["calendar"] = sjsonToNlohmann(calendar_el);
+        std::string calendar_error;
+        if (!LiveWorld::loadCalendar(calendar, calendar_error))
+          SCENE_LOG_ERROR("[Living World] Calendar of this project was not read: " + calendar_error);
+      }
+      {
+        nlohmann::json fauna = nlohmann::json::object();
+        simdjson::dom::element fauna_el;
+        if (!root["fauna"].get(fauna_el))
+          fauna["fauna"] = sjsonToNlohmann(fauna_el);
+        std::string fauna_error;
+        if (!Fauna::loadFauna(fauna, fauna_error))
+          SCENE_LOG_ERROR("[Living World] Fauna settings of this project were not read: " + fauna_error);
+        if (!Fauna::loadFish(fauna, fauna_error))
+          SCENE_LOG_ERROR("[Living World] Fish: " + fauna_error);
+        if (!Fauna::loadBirds(fauna, fauna_error))
+          SCENE_LOG_ERROR("[Living World] Birds: " + fauna_error);
+        if (!Fauna::loadAnimals(fauna, fauna_error))
+          SCENE_LOG_ERROR("[Living World] Animal settings of this project were not read: " + fauna_error);
       }
 
       // Foliage System
@@ -4008,9 +4102,14 @@ bool ProjectManager::importModel(
   // AssimpLoader usually just takes time, ideally we'd pass progress callback
   // into it too
   try {
-    renderer.create_scene(
-        scene, backend, filepath, progress_callback, true,
-        import_prefix); // append = true, import_prefix = unique id
+#ifndef RT_PLAYER
+    if (StudioUsd::accepts(filepath)) {
+        StudioUsd::append(scene, filepath, import_prefix);
+    } else
+#endif
+    {
+        renderer.create_scene(scene, backend, filepath, progress_callback, true, import_prefix);
+    }
   } catch (const std::exception &e) {
     SCENE_LOG_ERROR("Failed to load model '" + filepath +
                     "': " + std::string(e.what()));
@@ -4058,7 +4157,7 @@ bool ProjectManager::importModel(
         inst.transform = th->base;
       }
       inst.material_id = mat_id;
-      inst.visible = true;
+      inst.visible = scene.world.objects[i]->visible;
       model.objects.push_back(inst);
     }
   }
@@ -5291,6 +5390,7 @@ json ProjectManager::serializeLights(
       if (auto al = std::dynamic_pointer_cast<AreaLight>(light)) {
         l["width"] = al->getWidth();
         l["height"] = al->getHeight();
+        ProjectViewFields::save(l, *al);
       }
     }
 
@@ -5344,6 +5444,7 @@ void ProjectManager::deserializeLights(
       Vec3 v_vec(0, 0, 1);
       auto al = std::make_shared<AreaLight>(position, u_vec, v_vec, width,
                                             height, color * intensity);
+      ProjectViewFields::restore(l, *al);
       light = al;
       break;
     }
@@ -5410,6 +5511,7 @@ json ProjectManager::serializeCameras(
     c["focus_dist"] = cam->focus_dist;
 
     c["is_active"] = (i == active_index);
+    ProjectViewFields::save(c, *cam);
 
     // Extended Camera Parameters
     c["iso"] = cam->iso_preset_index;
@@ -5494,6 +5596,7 @@ void ProjectManager::deserializeCameras(const json &j, SceneData &scene) {
         c.value("body_preset_index", 1); // Default to Full Frame (index 1)
     cam->iso = c.value("iso_val", 100);
     cam->sensor_height_mm = c.value("sensor_height_mm", 24.0f);
+    ProjectViewFields::restore(c, *cam);
 
     scene.cameras.push_back(cam);
 
@@ -6767,6 +6870,8 @@ json ProjectManager::serializeRigidBodies(const SceneData &scene) {
   root["bodies"] = json::array();
 
   for (const auto &rb : scene.rigid_bodies) {
+    // The body of an object made while running is as passing as the object.
+    if (LiveWorld::sceneSpawns().owns(rb.source_name)) continue;
     json b;
     b["name"] = rb.name;
     b["source_name"] = rb.source_name;

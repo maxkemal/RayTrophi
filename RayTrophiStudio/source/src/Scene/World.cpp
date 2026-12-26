@@ -743,6 +743,7 @@ void World::reset() {
     data.nishita = defaults;
     climate = atmosphere::ClimateState{};
     clouds = atmosphere::CloudState{};
+    night = atmosphere::NightSettings{};
     atmosphere_playback = nullptr;
     cloud_time_seconds = 0.0f;
     ++cloud_revision;
@@ -1050,6 +1051,7 @@ void World::serialize(nlohmann::json& j) const {
     nlohmann::json atmo;
     atmosphere::climateToJson(climate, atmo["climate"]);
     atmosphere::cloudsToJson(clouds, atmo["clouds"]);
+    atmosphere::nightToJson(night, atmo["night"]);
     if (!atmosphere_playback.is_null()) {
         atmo["playback"] = atmosphere_playback;
     }
@@ -1248,6 +1250,14 @@ void World::deserialize(const nlohmann::json& j) {
         }
     }
     ++cloud_revision;
+    // Projects without a night block get the defaults (full moon from now on).
+    night = atmosphere::NightSettings{};
+    if (j.contains("atmosphere") && j["atmosphere"].contains("night")) {
+        std::string error;
+        if (!atmosphere::nightFromJson(j["atmosphere"]["night"], night, error)) {
+            SCENE_LOG_WARN("[World] Invalid atmosphere.night in project (" + error + ") - using defaults.");
+        }
+    }
 
     // Again, now that nishita.altitude (read above, after the first sync) and
     // the weather block are final: the published ambient snapshot must not

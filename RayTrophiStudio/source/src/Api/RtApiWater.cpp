@@ -199,10 +199,15 @@ Result waterStatus(json& out) {
     const Water::WaterRasterFrameInfo frame = Water::lastRasterWaterFrame();
     out["raster_frame"] = {
         {"drawn", frame.drawn},
+        {"out_of_view", frame.outOfView},
+        {"open_water_in_view", frame.openWaterInView},
+        {"waves_held", frame.wavesHeld},
         {"temporal", frame.temporal},
         {"motion_vectors", frame.previousFrame},
         {"scene_motion_cleared", frame.motionCleared},
-        {"depth_merged", frame.depthMerged}
+        {"depth_merged", frame.depthMerged},
+        {"river_triangles", frame.riverTriangles},
+        {"river_triangles_drawn", frame.riverTrianglesDrawn}
     };
     return Result::success();
 }

@@ -74,7 +74,7 @@ void forEachStaticMesh(const SceneData& scene, uint32_t* skipped, Fn&& fn) {
             if (moving.count(mesh->nodeName) > 0) {
                 skip = true;
             } else if (const auto* rec = Game::components().find(mesh->nodeName)) {
-                skip = rec->trigger_volume.enabled || rec->npc_agent.enabled;
+                skip = rec->trigger_volume.enabled || rec->npc_agent.enabled || rec->mover.enabled;
             }
         }
         if (skip) {

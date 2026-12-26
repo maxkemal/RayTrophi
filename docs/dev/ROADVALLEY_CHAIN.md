@@ -10,7 +10,7 @@ B ve kapıya yaklaşma aynı sağ üst brifingi açar. Her hat için kasa, okuyu
 ve alınan rakam gösterilir. Açık kapıdan sonra B iç görev metnini de getirir.
 27 durum çevrimdışı geçti. %TEMP%/rv-journal.json canlı testinde üç patlama,
 iki okuma durumunda hem B hem kapı ss_journal_221 kuralını tetikledi.
-Önceki paket docs/dev/.captures/perimeter/before_journal.zip içinde.
+Önceki paket 2026-12-25 temizliğinde silindi.
 Son Player testi geçti. 1920×1080 ve 1280×720 HUD satırları güvenli alanda,
 ışık çubukları 742, iki kilitli yürüyüş z=7,6565 ve açık geçiş z=4,521.
 Kayıtlar %TEMP%/rv3-sectors.json ve rv2-fall.json.
@@ -22,7 +22,7 @@ Kaynak `RayTrophiStudio/assets/scenes/son_sinyal_roadwalley/RoadValley.rtp`
 ve DDS paketinde 644 kural var. World, render_settings, postfx ve audio aynı.
 Oyun tasarımında yalnız başlangıç konumu ve yönü farklı. Demo [30, 0.55, 58].
 G/H test kısayolları yok. Kaynak yedeği sahnelerin yanındaki
-`.before_son_sinyal_roadwalley_sectors`, önceki ZIP `docs/dev/.captures/perimeter/v1.zip`.
+`.before_son_sinyal_roadwalley_sectors`, önceki ZIP 2026-12-25 temizliğinde silindi.
 
 Batı, arka servis, doğu duvarlarında 3/4/3 kasa var. Her gruba en az 7 m
 uzaktan ateş et, mavi okuyucuya yaklaş. Sıra serbest. Kapı 07 için 742 ve F,

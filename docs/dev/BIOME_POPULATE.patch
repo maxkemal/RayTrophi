@@ -1,0 +1,815 @@
+diff --git a/docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md b/docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md
+--- a/docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md
++++ b/docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md
+@@ -3,6 +3,13 @@
+ 21 Aralık 2026 · samg-coder, açacağımız PR’ları incelemeye açık olduğunu iletti.
+ Her VEG aşamasında bu listeyi gözden geçir. İlk karşılaştırma tabanı ProcThreeTree
+ v2.20.0. Katkı hazırlarken güncel upstream sürümünü ve commit kimliğini ayrıca kaydet.
++
++## 23 Aralık · C3 arazi bitkilendirme
++
++[ProcThreeTree de7c9338](https://github.com/SamG-Coder/ProcThreeTree/blob/de7c93380248a9ffa7a431aa10d6804c95d64558/docs/scenes/terrain.md)
++arazi şekillendirme, çim ve ağaç fırçalarını zaten sunuyor. C3, RayTrophi arazi analiz
++alanlarını ve tek geri alma komutuyla kalıcı dağıtım gruplarını bağlıyor. Üretici
++davranışı değişmedi. Bağımsız upstream düzeltmesi veya yayın önerisi yok.
+ 
+ ## 22 Aralık · Yaşayan Dünya planı
+ 
+diff --git a/RayTrophiStudio/assets/vegetation/biome_profiles.json b/RayTrophiStudio/assets/vegetation/biome_profiles.json
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/assets/vegetation/biome_profiles.json
+@@ -0,0 +1,73 @@
++[
++  {
++    "species": "Weeping Willow",
++    "layer": "tree",
++    "temperature": [
++      9,
++      40
++    ],
++    "moisture": [
++      0.65,
++      1
++    ],
++    "slope_max": 18,
++    "probability": 0.65,
++    "shore_m": 12
++  },
++  {
++    "species": "English Oak",
++    "layer": "tree",
++    "temperature": [
++      8,
++      40
++    ],
++    "moisture": [
++      0.4,
++      1
++    ],
++    "slope_max": 30,
++    "probability": 0.28
++  },
++  {
++    "species": "Scots Pine",
++    "layer": "tree",
++    "temperature": [
++      -20,
++      16
++    ],
++    "moisture": [
++      0.12,
++      0.68
++    ],
++    "slope_max": 38,
++    "probability": 0.36
++  },
++  {
++    "species": "Compact Boxwood",
++    "layer": "shade",
++    "temperature": [
++      6,
++      35
++    ],
++    "moisture": [
++      0.35,
++      1
++    ],
++    "slope_max": 32,
++    "probability": 0.42
++  },
++  {
++    "species": "Spreading Juniper",
++    "layer": "dwarf",
++    "temperature": [
++      -25,
++      10
++    ],
++    "moisture": [
++      0.05,
++      0.7
++    ],
++    "slope_max": 40,
++    "probability": 0.3
++  }
++]
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+@@ -15466,8 +15466,8 @@
+     {"group", "string", true, "group name or ID as text", nullptr, nullptr, nullptr, false},
+     {"slot", "int", false, "zero-based source index for get, refresh, detach or variants", nullptr, nullptr, nullptr, false},
+     {"expected", "object", false, "state returned by distribution, required for bind and refill", nullptr, nullptr, nullptr, false},
+-    {"rules", "object", false, "bind only, patch of state.rules. Empty mask clears a field.", nullptr, nullptr, nullptr, false},
+-    {"action", "string", false, "get (default), refresh, detach, variants, distribution, bind, refill, wind_play, wind_stop or wind_status (group * for raster clock). Use scatter.set_wind with group plant:<source_id> for a scene plant.", nullptr, nullptr, nullptr, false},
++    {"rules", "object", false, "population settings or bind patch of state.rules. Empty mask clears a field.", nullptr, nullptr, nullptr, false},
++    {"action", "string", false, "populate_plan, populate_apply, get (default), refresh, detach, variants, distribution, bind, refill, wind_play, wind_stop or wind_status (group * for raster clock). Use scatter.set_wind with group plant:<source_id> for a scene plant.", nullptr, nullptr, nullptr, false},
+     {"source_id", "string", false, "required for mutations", nullptr, nullptr, nullptr, false},
+     {"revision", "int", false, "plant revision required for variants", nullptr, nullptr, nullptr, false},
+     {"count", "int", false, "2-4 including the original, default 3", nullptr, nullptr, nullptr, false},
+@@ -15477,8 +15477,8 @@
+ };
+ static const MethodDescriptor desc_vegetation_scatter = {
+     "vegetation.scatter", "vegetation",
+-    "Inspect, refresh, detach or vary an editable plant in a scatter or foliage group.",
+-    "Use distribution with group and source_id to inspect state and terrain fields. Bind links a source and updates group rules without changing placements. Refill replaces every placement in a linked terrain group. Both support scene undo. Get returns a recipe usable with vegetation.scene_apply even after deleting the scene object. Detach creates an independent editable source without moving placements.",
++    "Plan or populate terrain vegetation, inspect or edit a scatter source.",
++    "populate_plan accepts group=terrain name and rules.profiles (array of author settings, default assets/vegetation/biome_profiles.json), grid 2..1024, limit 0..250000, seed 0..999999, variants 2..4, treeline, sea_y, temperature (C), moisture (0..1), lapse, exclude (field names), water_field, temperature_field and moisture_field. Pass the same rules and expected=plan to populate_apply. Existing groups are skipped. Both require SceneWrite. Use distribution with group and source_id to inspect state and terrain fields. Bind links a source and updates group rules without changing placements. Refill replaces every placement in a linked terrain group. Both support scene undo. Get returns a recipe usable with vegetation.scene_apply even after deleting the scene object. Detach creates an independent editable source without moving placements.",
+     "write", "SceneWrite", false, "any",
+     "vegetation|scatter|foliage",
+     nullptr,
+diff --git a/RayTrophiStudio/source/src/Api/RtPythonVegetation.cpp b/RayTrophiStudio/source/src/Api/RtPythonVegetation.cpp
+--- a/RayTrophiStudio/source/src/Api/RtPythonVegetation.cpp
++++ b/RayTrophiStudio/source/src/Api/RtPythonVegetation.cpp
+@@ -124,6 +124,7 @@
+         requireResult(rtapi::vegetationScatter(fromPython(request), out));
+         return toPython(out);
+     }, py::arg("request"),
++       "Use populate_plan with group=terrain and rules, then populate_apply with expected=plan. "
+        "Use distribution with group and source_id, then bind with expected=state and rules. "
+        "Refill with expected=state replaces all terrain placements. "
+        "Read, refresh or detach a plant. Use action='variants' with source_id, revision, "
+diff --git a/RayTrophiStudio/source/src/UI/BiomePopulationPanel.h b/RayTrophiStudio/source/src/UI/BiomePopulationPanel.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/UI/BiomePopulationPanel.h
+@@ -0,0 +1,107 @@
++#pragma once
++#include <fstream>
++
++namespace VegetationUI {
++inline void drawPopulation() {
++    using Json = nlohmann::json;
++    if (!ImGui::CollapsingHeader("Populate terrain")) {
++        return;
++    }
++    static std::string terrain, message;
++    static int seed = 42, limit = 5000, variants = 3, grid = 128;
++    static float air = 18, rain = 0.55f, line = 1700, sea = 0;
++    static Json preview, profiles;
++    static std::vector<int> enabled;
++    bool changed = false;
++    ImGui::PushID("population");
++    ImGui::PushItemWidth(-1);
++    ImGui::TextUnformatted("Terrain");
++    if (ImGui::BeginCombo("##land", terrain.empty() ? "Choose..." : terrain.c_str())) {
++        std::vector<rtapi::TerrainInfo> options;
++        rtapi::listTerrains(options);
++        for (const auto& item : options) {
++            if (ImGui::Selectable(item.name.c_str(), terrain == item.name)) {
++                terrain = item.name;
++                changed = true;
++            }
++        }
++        ImGui::EndCombo();
++    }
++    if (profiles.is_null() || ImGui::Button("Reload author profiles")) {
++        std::ifstream file("assets/vegetation/biome_profiles.json");
++        profiles = file ? Json::parse(file, nullptr, false) : Json::array();
++        if (!profiles.is_array() || profiles.empty() || profiles.size() > 32) {
++            message = "Check assets/vegetation/biome_profiles.json (1-32 profiles).";
++            profiles = Json::array();
++        }
++        enabled.assign(profiles.size(), 1);
++        changed = true;
++    }
++    for (size_t i = 0; i < profiles.size(); ++i) {
++        auto& p = profiles[i];
++        if (p.is_object() && p.contains("species") && p["species"].is_string()) {
++            bool on = enabled[i] != 0;
++            changed |= ImGui::Checkbox(p["species"].get_ref<const std::string&>().c_str(), &on);
++            enabled[i] = on;
++        }
++    }
++    ImGui::TextUnformatted("Seed");
++    changed |= ImGui::InputInt("##seed", &seed);
++    ImGui::TextUnformatted("Grid side");
++    changed |= ImGui::InputInt("##grid", &grid);
++    ImGui::TextUnformatted("Instance limit");
++    changed |= ImGui::InputInt("##limit", &limit);
++    ImGui::TextUnformatted("Variants");
++    changed |= ImGui::SliderInt("##variants", &variants, 2, 4);
++    ImGui::TextUnformatted("Temperature (C)");
++    changed |= ImGui::DragFloat("##air", &air, 0.1f);
++    ImGui::TextUnformatted("Moisture");
++    changed |= ImGui::SliderFloat("##rain", &rain, 0, 1);
++    ImGui::TextUnformatted("Treeline (m)");
++    changed |= ImGui::DragFloat("##line", &line);
++    ImGui::TextUnformatted("Sea level (m)");
++    changed |= ImGui::DragFloat("##sea", &sea, 0.1f);
++    ImGui::PopItemWidth();
++    if (changed) {
++        preview = nullptr;
++    }
++    ImGui::TextWrapped("Check road, path and water masks before applying. Existing groups stay.");
++    bool plan = ImGui::Button("Plan");
++    ImGui::SameLine();
++    ImGui::BeginDisabled(preview.is_null());
++    bool apply = ImGui::Button("Apply");
++    ImGui::EndDisabled();
++    if (plan || apply) {
++        Json rules = {{"seed", seed}, {"limit", limit}, {"variants", variants}, {"grid", grid},
++                      {"temperature", air}, {"moisture", rain}, {"treeline", line},
++                      {"sea_y", sea}, {"profiles", Json::array()}};
++        for (size_t i = 0; i < enabled.size(); ++i) {
++            if (enabled[i]) {
++                rules["profiles"].push_back(profiles[i]);
++            }
++        }
++        Json request = {{"action", apply ? "populate_apply" : "populate_plan"},
++                        {"group", terrain}, {"rules", rules}};
++        if (apply) {
++            request["expected"] = preview;
++        }
++        Json out;
++        auto result = rtapi::vegetationScatter(request, out);
++        preview = result.ok && plan ? out : Json(nullptr);
++        message = result.ok ? std::to_string(out.at("new_instances").get<int>()) +
++                              (apply ? " added" : " planned") : result.error;
++    }
++    ImGui::TextWrapped("%s", message.c_str());
++    if (!preview.is_null()) {
++        for (const auto& p : preview.at("species")) {
++            ImGui::TextWrapped("%s: %d (%.0f m2)%s", p.at("species").get<std::string>().c_str(),
++                               p.at("count").get<int>(), p.at("suitable_m2").get<float>(),
++                               p.at("existing").get<bool>() ? " - skipped" : "");
++            if (ImGui::IsItemHovered()) {
++                ImGui::SetTooltip("%s", p.dump(2).c_str());
++            }
++        }
++    }
++    ImGui::PopID();
++}
++}
+diff --git a/RayTrophiStudio/source/src/UI/VegetationUI.cpp b/RayTrophiStudio/source/src/UI/VegetationUI.cpp
+--- a/RayTrophiStudio/source/src/UI/VegetationUI.cpp
++++ b/RayTrophiStudio/source/src/UI/VegetationUI.cpp
+@@ -36,6 +36,7 @@
+ #include <string>
+ #include <utility>
+ #include <vector>
++#include "BiomePopulationPanel.h"
+ 
+ extern SDL_Renderer* renderer;
+ 
+@@ -1809,6 +1810,7 @@
+         }
+         ImGui::BeginDisabled(running.valid());
+         if (!state.draft.meshView) {
++            drawPopulation();
+             drawPlantWind();
+         }
+         drawDistribution();
+diff --git a/RayTrophiStudio/source/src/Vegetation/BiomePopulation.h b/RayTrophiStudio/source/src/Vegetation/BiomePopulation.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Vegetation/BiomePopulation.h
+@@ -0,0 +1,185 @@
++#pragma once
++#include "json.hpp"
++#include <algorithm>
++#include <cmath>
++#include <map>
++#include <numeric>
++#include <set>
++#include <vector>
++
++namespace BiomePopulation {
++using Json = nlohmann::json;
++struct Cell {
++    float x, y, z, slope, temperature, moisture;
++    bool blocked, wet;
++    float shore = 1e20f;
++};
++
++inline unsigned mix(unsigned x) {
++    x ^= x >> 16;
++    x *= 0x7feb352du;
++    x ^= x >> 15;
++    x *= 0x846ca68bu;
++    return x ^ (x >> 16);
++}
++
++inline float unit(unsigned n) {
++    return float(mix(n) >> 8) / 16777216.f;
++}
++
++inline void require(bool ok, const std::string& message) {
++    if (!ok) {
++        throw std::invalid_argument(message);
++    }
++}
++
++struct Species {
++    std::string name, layer;
++    float cold, warm, dry, moist, steep, low, high, distance, density;
++    Json parameters;
++    std::vector<int> sites;
++    Json stats;
++};
++
++inline int integer(const Json& config, const char* key, int fallback, int lo, int hi) {
++    auto value = config.value(key, Json(fallback));
++    require(value.is_number_integer() && value >= lo && value <= hi,
++            std::string("Check integer range for ") + key);
++    return value.get<int>();
++}
++
++inline std::vector<Species> parse(const Json& profiles) {
++    require(profiles.is_array() && profiles.size() <= 32 && !profiles.empty(),
++            "Provide 1 to 32 species profiles.");
++    std::set<std::string> seen;
++    std::vector<Species> result;
++    for (const auto& p : profiles) {
++        Species s{};
++        s.name = p.at("species").get<std::string>();
++        s.layer = p.at("layer").get<std::string>();
++        require(!s.name.empty() && seen.insert(s.name).second, "Empty or duplicate species.");
++        require(s.layer == "tree" || s.layer == "shade" || s.layer == "dwarf" ||
++                s.layer == "shrub", "Unknown layer for " + s.name);
++        s.cold = p.at("temperature").at(0);
++        s.warm = p.at("temperature").at(1);
++        s.dry = p.at("moisture").at(0);
++        s.moist = p.at("moisture").at(1);
++        s.steep = p.at("slope_max");
++        s.low = p.value("min_y", -1e6f);
++        s.high = p.value("max_y", 1e6f);
++        s.distance = p.value("shore_m", 1e19f);
++        s.density = p.at("probability");
++        s.parameters = p.value("parameters", Json::object());
++        require(s.cold <= s.warm && s.dry >= 0 && s.dry <= s.moist && s.moist <= 1 &&
++                s.steep >= 0 && s.steep <= 90 && s.low <= s.high && s.distance >= 0 &&
++                s.density >= 0 && s.density <= 1 && s.parameters.is_object(),
++                "Invalid ranges for " + s.name);
++        result.push_back(std::move(s));
++    }
++    return result;
++}
++
++// Fixed traversal, jittered sites. Distances are in world metres on a square lattice.
++inline void shoreline(std::vector<Cell>& cells, int n, float step) {
++    for (int dir : {1, -1}) {
++        for (int i = dir > 0 ? 0 : n*n-1; i >= 0 && i < n*n; i += dir) {
++            auto& c = cells[i];
++            if (c.wet) {
++                c.shore = 0;
++            }
++            for (int dx : {-1, 0, 1}) {
++                if (i%n + dx < 0 || i%n + dx >= n) {
++                    continue;
++                }
++                int j = i - dir*n + dx;
++                if (j >= 0 && j < n*n) {
++                    c.shore = std::min(c.shore, cells[j].shore + step * (dx ? 1.414214f : 1));
++                }
++            }
++            if (i%n - dir >= 0 && i%n - dir < n) {
++                c.shore = std::min(c.shore, cells[i-dir].shore + step);
++            }
++        }
++    }
++}
++
++inline void plan(std::vector<Species>& species, const std::vector<Cell>& cells, int n,
++                 float step, float treeline, unsigned seed, int limit) {
++    std::vector<int> order(cells.size());
++    std::iota(order.begin(), order.end(), 0);
++    for (unsigned i = unsigned(order.size()); i > 1; --i) {
++        std::swap(order[i-1], order[mix(seed+i)%i]);
++    }
++    std::vector<bool> occupied(cells.size()), shade(cells.size());
++    int used = 0;
++    for (bool canopy : {true, false}) {
++        for (auto& s : species) {
++            if ((s.layer == "tree") != canopy) {
++                continue;
++            }
++            std::map<std::string, int> reasons;
++            int suitable = 0;
++            float low = 1e30f, high = -1e30f, gentle = 90, steep = 0;
++            unsigned salt = seed;
++            for (unsigned char ch : s.name) {
++                salt = mix(salt ^ ch);
++            }
++            for (int i : order) {
++                const auto& c = cells[i];
++                const char* why = nullptr;
++                if (c.blocked || c.wet) {
++                    why = "excluded";
++                } else if (c.y > treeline && s.layer != "dwarf") {
++                    why = "treeline";
++                } else if (c.y < s.low || c.y > s.high) {
++                    why = "height";
++                } else if (c.slope > s.steep) {
++                    why = "slope";
++                } else if (c.temperature < s.cold || c.temperature > s.warm) {
++                    why = "temperature";
++                } else if (c.moisture < s.dry || c.moisture > s.moist) {
++                    why = "moisture";
++                } else if (c.shore > s.distance && s.distance < 1e19f) {
++                    why = "shore";
++                } else if (s.layer == "shade" && !shade[i]) {
++                    why = "no_canopy";
++                }
++                if (why) {
++                    ++reasons[why];
++                    continue;
++                }
++                ++suitable;
++                low = std::min(low, c.y);
++                high = std::max(high, c.y);
++                gentle = std::min(gentle, c.slope);
++                steep = std::max(steep, c.slope);
++                if (occupied[i] || used >= limit || unit(salt+i) >= s.density) {
++                    ++reasons[occupied[i] ? "occupied" : used >= limit ? "limit" : "density"];
++                    continue;
++                }
++                s.sites.push_back(i);
++                occupied[i] = true;
++                ++used;
++                if (canopy) {
++                    for (int z = std::max(0, i/n-1); z <= std::min(n-1, i/n+1); ++z) {
++                        for (int x = std::max(0, i%n-1); x <= std::min(n-1, i%n+1); ++x) {
++                            shade[z*n+x] = true;
++                        }
++                    }
++                }
++            }
++            s.stats = {{"species", s.name}, {"suitable_m2", suitable * step * step},
++                       {"count", s.sites.size()}, {"rejected", reasons},
++                       {"selected_by", s.layer}, {"height_m", nullptr}, {"slope_deg", nullptr}};
++            if (suitable) {
++                s.stats["height_m"] = {low, high};
++                s.stats["slope_deg"] = {gentle, steep};
++            }
++        }
++    }
++}
++
++inline bool shouldCreate(const Species& s, bool exists) {
++    return !exists && !s.sites.empty();
++}
++} // namespace BiomePopulation
+diff --git a/RayTrophiStudio/source/src/Vegetation/BiomePopulation.inl b/RayTrophiStudio/source/src/Vegetation/BiomePopulation.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Vegetation/BiomePopulation.inl
+@@ -0,0 +1,235 @@
++// Included once by VegetationScatter.cpp. Authoring only, baked scatter stays portable.
++#include "BiomePopulation.h"
++#include <bit>
++#include <fstream>
++
++namespace rtapi {
++namespace {
++using namespace BiomePopulation;
++struct PopulationCommand final : SceneCommand {
++    std::vector<InstanceGroup> pending;
++    std::vector<int> ids;
++
++    void refresh(UIContext& ctx) {
++        scheduleSceneMutationRebuilds(ctx, true);
++        ctx.renderer.resetCPUAccumulation();
++        ctx.start_render = true;
++        ProjectManager::getInstance().markModified();
++    }
++
++    void execute(UIContext& ctx) override {
++        auto& manager = InstanceManager::getInstance();
++        for (const auto& group : pending) {
++            if (manager.findGroupByName(group.name) || (group.id >= 0 && manager.getGroup(group.id))) {
++                return;
++            }
++        }
++        for (auto& group : pending) {
++            int id = manager.createGroup(group.name, group.target_node_name, {});
++            auto* live = manager.getGroup(id);
++            if (group.id < 0) {
++                group.id = id;
++            }
++            *live = std::move(group);
++            ids.push_back(live->id);
++            SceneUI::syncInstancesToScene(ctx, *live, false);
++        }
++        pending.clear();
++        refresh(ctx);
++    }
++
++    void undo(UIContext& ctx) override {
++        auto& manager = InstanceManager::getInstance();
++        for (int id : ids) {
++            if (auto* group = manager.getGroup(id)) {
++                SceneUI::syncInstancesToScene(ctx, *group, true);
++                pending.push_back(std::move(*group));
++                manager.deleteGroup(id);
++            }
++        }
++        ids.clear();
++        refresh(ctx);
++    }
++
++    Type getType() const override { return Type::Heavy; }
++    bool isHeavyGeometry() const override { return true; }
++    std::string getDescription() const override { return "Populate terrain vegetation"; }
++};
++
++std::vector<Cell> populationCells(TerrainObject& terrain, const Json& cfg, int n,
++                                  unsigned seed, float& step) {
++    const auto& h = terrain.heightmap;
++    require(h.width >= 2 && h.height >= 2 && h.data.size() == size_t(h.width)*h.height &&
++            h.scale_xz > 0 && !terrain.renderAsWater, "Select a land terrain with height data.");
++    auto world = [&](float x, float y, float z) {
++        Vec4 p(x, y, z, 1);
++        return terrain.transform ? terrain.transform->getFinal().multiplyVector(p).xyz()
++                                 : Vec3(x, y, z);
++    };
++    auto origin = world(0, 0, 0);
++    auto dx = world(h.scale_xz, 0, 0) - origin;
++    auto dz = world(0, 0, h.scale_xz) - origin;
++    auto up = world(0, 1, 0) - origin;
++    require(dx.length() > 0 && std::abs(dx.length()-dz.length()) < dx.length()*0.001f &&
++            std::abs(dx.y)+std::abs(dz.y) < 0.001f && up.y > 0,
++            "Use level terrain with uniform XZ scale.");
++    step = dx.length()/n;
++    const float sea = cfg.value("sea_y", 0.f);
++    const float air = cfg.value("temperature", 18.f);
++    const float rain = cfg.value("moisture", 0.55f);
++    const float lapse = cfg.value("lapse", 0.0065f);
++    require(rain >= 0 && rain <= 1, "Moisture must be in [0,1].");
++    using Field = const std::vector<float>*;
++    auto field = [&](const std::string& name, bool required = false) -> Field {
++        auto it = terrain.analysisFields.find(name);
++        if (it == terrain.analysisFields.end()) {
++            require(!required, "Missing terrain field: " + name);
++            return nullptr;
++        }
++        require(it->second && it->second->size() == h.data.size(), "Stale field: " + name);
++        return it->second.get();
++    };
++    std::vector<Field> masks;
++    for (auto name : {"infrastructure.road_core", "infrastructure.foliage_exclusion",
++                      "road", "trail", "path"}) {
++        if (auto f = field(name)) {
++            masks.push_back(f);
++        }
++    }
++    const auto extra = cfg.value("exclude", Json::array());
++    require(extra.is_array() && extra.size() <= 16, "Use up to 16 exclusion field names.");
++    for (const auto& name : extra) {
++        masks.push_back(field(name.get<std::string>(), true));
++    }
++    Field lake = field("__HydrologyLakeMask");
++    Field water = field(cfg.value("water_field", "water"), cfg.contains("water_field"));
++    Field moisture = field(cfg.value("moisture_field", "moisture"), cfg.contains("moisture_field"));
++    Field temp = field(cfg.value("temperature_field", "temperature"), cfg.contains("temperature_field"));
++    std::vector<Cell> cells;
++    cells.reserve(n*n);
++    for (int i = 0; i < n*n; ++i) {
++        float u = (i%n + 0.15f + 0.7f*unit(seed+2*i))/n;
++        float v = (i/n + 0.15f + 0.7f*unit(seed+2*i+1))/n;
++        float x = u*(h.width-1), z = v*(h.height-1);
++        int a = int(z)*h.width + int(x), b = a+h.width;
++        float tx = x-int(x), tz = z-int(z);
++        auto sample = [&](const std::vector<float>& f) {
++            return std::lerp(std::lerp(f[a], f[a+1], tx), std::lerp(f[b], f[b+1], tx), tz);
++        };
++        auto point = world(u*h.scale_xz, sample(h.data)*h.scale_y, v*h.scale_xz);
++        float scale = up.y*h.scale_y/dx.length();
++        float sx = std::lerp(h.data[a+1]-h.data[a], h.data[b+1]-h.data[b], tz)*(h.width-1);
++        float sz = std::lerp(h.data[b]-h.data[a], h.data[b+1]-h.data[a+1], tx)*(h.height-1);
++        bool blocked = std::any_of(masks.begin(), masks.end(), [&](Field m) {
++            return sample(*m) > 0.001f;
++        });
++        bool wet = point.y <= sea || (lake && sample(*lake) > 0.001f) ||
++                   (water && sample(*water) > 0.001f);
++        cells.push_back({point.x, point.y, point.z,
++                         std::atan(std::hypot(sx, sz)*std::abs(scale))*57.29578f,
++                         temp ? sample(*temp) : air-lapse*(point.y-sea),
++                         moisture ? sample(*moisture) : rain, blocked, wet});
++    }
++    shoreline(cells, n, step);
++    return cells;
++}
++
++Result populateTerrain(const Json& request, Json& out) {
++    try {
++        const bool apply = request.at("action") == "populate_apply";
++        const auto name = request.at("group").get<std::string>();
++        auto* terrain = TerrainManager::getInstance().getTerrainByName(name);
++        require(terrain, "Choose an existing terrain by name.");
++        require(!apply || !renderJobActive(), "Wait for the render to finish.");
++        auto cfg = request.value("rules", Json::object());
++        require(cfg.is_object(), "Expected population rules.");
++        if (!cfg.contains("profiles")) {
++            std::ifstream file("assets/vegetation/biome_profiles.json");
++            require(file.good(), "Supply rules.profiles or install assets/vegetation/biome_profiles.json.");
++            file >> cfg["profiles"];
++        }
++        auto plants = parse(cfg.at("profiles"));
++        const unsigned seed = integer(cfg, "seed", 42, 0, 999999);
++        const int n = integer(cfg, "grid", 128, 2, 1024);
++        const int limit = integer(cfg, "limit", 5000, 0, 250000);
++        const int count = integer(cfg, "variants", 3, 2, 4);
++        float step = 0;
++        auto cells = populationCells(*terrain, cfg, n, seed, step);
++        plan(plants, cells, n, step, cfg.value("treeline", 1700.f), seed, limit);
++        auto cmd = std::make_unique<PopulationCommand>();
++        out = {{"species", Json::array()}, {"grid_m", step}, {"applied", false}};
++        // Compare inputs and actual placements before creating meshes or materials.
++        out["rules"] = cfg;
++        unsigned signature = seed;
++        size_t total = 0;
++        for (auto& s : plants) {
++            std::string key = "Biome/" + name + "/" + s.name;
++            bool exists = InstanceManager::getInstance().findGroupByName(key) != nullptr;
++            s.stats["existing"] = exists;
++            s.stats["group"] = key;
++            out["species"].push_back(s.stats);
++            if (!shouldCreate(s, exists)) {
++                continue;
++            }
++            total += s.sites.size();
++            for (int i : s.sites) {
++                const auto& c = cells[i];
++                for (float value : {c.x, c.y, c.z}) {
++                    signature = mix(signature ^ std::bit_cast<unsigned>(value));
++                }
++            }
++        }
++        out["new_instances"] = total;
++        out["placement_checksum"] = signature;
++        if (!apply || total == 0) {
++            return Result::success();
++        }
++        require(request.contains("expected") && request.at("expected") == out,
++                "Plan first and send the current plan as expected.");
++        for (const auto& s : plants) {
++            if (!shouldCreate(s, s.stats.at("existing").get<bool>())) {
++                continue;
++            }
++            const auto key = s.stats.at("group").get<std::string>();
++            auto& group = cmd->pending.emplace_back();
++            group.id = -1;
++            group.name = key;
++            group.target_type = InstanceGroup::TargetType::TERRAIN;
++            group.target_node_name = group.source_node_name = name;
++            group.brush_settings.seed = seed;
++            for (int j = 0; j < count; ++j) {
++                auto params = s.parameters;
++                params["seed"] = (seed+j)%1000000;
++                Vegetation::PreviewCache cache;
++                Json prepared;
++                auto r = vegetationPrepareScene({{"species", s.name}, {"parameters", params}},
++                                                cache, prepared);
++                require(r.ok, s.name + ": " + r.error);
++                auto mesh = Vegetation::makeVariantMesh(cache, prepared, key+std::to_string(j));
++                require(bool(mesh), "Cannot create materials for " + s.name);
++                auto& src = group.sources.emplace_back();
++                src.asset_id = "plant:" +
++                    Vegetation::readBinding(mesh).at("source_id").get<std::string>();
++                PlantSourceIO::assign(src, mesh);
++                src.weight = 1.f/count;
++            }
++            std::vector<InstanceTransform> batch;
++            for (int i : s.sites) {
++                const auto& c = cells[i];
++                InstanceTransform t(Vec3(c.x, c.y, c.z), Vec3(0, unit(i+seed)*360, 0),
++                                    Vec3(0.9f + 0.2f*unit(i+seed+31)));
++                t.source_index = mix(seed+i)%count;
++                batch.push_back(t);
++            }
++            group.addInstances(batch);
++        }
++        g_history->executeAndRecord(*g_ctx, std::move(cmd));
++        out["applied"] = true;
++        return Result::success();
++    } catch (const std::exception& e) {
++        out = {{"field", "rules"}};
++        return Result::fail(e.what());
++    }
++}
++} // namespace
++} // namespace rtapi
+diff --git a/RayTrophiStudio/source/src/Vegetation/VegetationScatter.cpp b/RayTrophiStudio/source/src/Vegetation/VegetationScatter.cpp
+--- a/RayTrophiStudio/source/src/Vegetation/VegetationScatter.cpp
++++ b/RayTrophiStudio/source/src/Vegetation/VegetationScatter.cpp
+@@ -18,6 +18,7 @@
+ #include "scene_ui.h"
+ 
+ #include <unordered_set>
++#include "BiomePopulation.inl"
+ 
+ namespace Vegetation {
+ namespace {
+@@ -649,6 +650,10 @@
+     if (!request.is_object() || !request.contains("group") || !request["group"].is_string()) {
+         return invalid("group", "Supply a group name or ID as text.");
+     }
++    if (request.contains("action") && (request["action"] == "populate_plan" ||
++        request["action"] == "populate_apply")) {
++        return populateTerrain(request, out);
++    }
+     if (request.contains("action") && (request["action"] == "wind_play" ||
+         request["action"] == "wind_stop" ||
+         request["action"] == "wind_status")) {
+diff --git a/scripts/ipc_descriptor_overlay.json b/scripts/ipc_descriptor_overlay.json
+--- a/scripts/ipc_descriptor_overlay.json
++++ b/scripts/ipc_descriptor_overlay.json
+@@ -86,8 +86,8 @@
+     "tags": "vegetation|draft|undo|redo"
+   },
+   "vegetation.scatter": {
+-    "summary": "Inspect, refresh, detach or vary an editable plant in a scatter or foliage group.",
+-    "notes": "Use distribution with group and source_id to inspect state and terrain fields. Bind links a source and updates group rules without changing placements. Refill replaces every placement in a linked terrain group. Both support scene undo. Get returns a recipe usable with vegetation.scene_apply even after deleting the scene object. Detach creates an independent editable source without moving placements.",
++    "summary": "Plan or populate terrain vegetation, inspect or edit a scatter source.",
++    "notes": "populate_plan accepts group=terrain name and rules.profiles (array of author settings, default assets/vegetation/biome_profiles.json), grid 2..1024, limit 0..250000, seed 0..999999, variants 2..4, treeline, sea_y, temperature (C), moisture (0..1), lapse, exclude (field names), water_field, temperature_field and moisture_field. Pass the same rules and expected=plan to populate_apply. Existing groups are skipped. Both require SceneWrite. Use distribution with group and source_id to inspect state and terrain fields. Bind links a source and updates group rules without changing placements. Refill replaces every placement in a linked terrain group. Both support scene undo. Get returns a recipe usable with vegetation.scene_apply even after deleting the scene object. Detach creates an independent editable source without moving placements.",
+     "params": {
+       "group": {
+         "type": "string",
+@@ -107,12 +107,12 @@
+       "rules": {
+         "type": "object",
+         "required": false,
+-        "description": "bind only, patch of state.rules. Empty mask clears a field."
++        "description": "population settings or bind patch of state.rules. Empty mask clears a field."
+       },
+       "action": {
+         "type": "string",
+         "required": false,
+-        "description": "get (default), refresh, detach, variants, distribution, bind, refill, wind_play, wind_stop or wind_status (group * for raster clock). Use scatter.set_wind with group plant:<source_id> for a scene plant."
++        "description": "populate_plan, populate_apply, get (default), refresh, detach, variants, distribution, bind, refill, wind_play, wind_stop or wind_status (group * for raster clock). Use scatter.set_wind with group plant:<source_id> for a scene plant."
+       },
+       "source_id": {
+         "type": "string",
+diff --git a/scripts/test/test_biome_population.cpp b/scripts/test/test_biome_population.cpp
+new file mode 100644
+--- /dev/null
++++ b/scripts/test/test_biome_population.cpp
+@@ -0,0 +1,67 @@
++// Standalone C++20, pass assets/vegetation/biome_profiles.json as argv[1].
++#include "../../RayTrophiStudio/source/src/Vegetation/BiomePopulation.h"
++#include <cassert>
++#include <fstream>
++#include <iostream>
++
++int main(int argc, char** argv) {
++    using namespace BiomePopulation;
++    assert(argc == 2);
++    Json profiles;
++    std::ifstream(argv[1]) >> profiles;
++    auto run = [&](Cell site, int limit, bool water = false) {
++        std::vector<Cell> cells(1024, site);
++        if (water) {
++            for (int i = 0; i < 32; ++i) {
++                cells[i].wet = true;
++                cells[i+32].blocked = true;
++            }
++        }
++        shoreline(cells, 32, 4);
++        auto species = parse(profiles);
++        plan(species, cells, 32, 4, 100, 42, limit);
++        int count = 0;
++        for (const auto& s : species) {
++            count += int(s.sites.size());
++            for (int i : s.sites) {
++                assert(!cells[i].blocked && !cells[i].wet);
++                if (s.distance < 1e19f) {
++                    assert(cells[i].shore <= s.distance);
++                }
++            }
++        }
++        assert(count <= limit);
++        return species;
++    };
++    Cell warm{0, 10, 0, 8, 23, .8f, false, false};
++    auto a = run(warm, 1024, true);
++    auto b = run(warm, 1024, true);
++    assert(!a[0].sites.empty() && !a[1].sites.empty() && !a[3].sites.empty());
++    assert(a[2].sites.empty() && a[4].sites.empty());
++    assert(run(warm, 1024)[0].sites.empty());
++    assert(run(warm, 5)[1].sites.size() == 5);
++    std::set<std::string> groups{"manual"};
++    for (int pass : {0, 1}) {
++        int created = 0;
++        for (size_t i = 0; i < a.size(); ++i) {
++            auto& plant = a[i];
++            assert(plant.sites == b[i].sites);
++            if (shouldCreate(plant, groups.count(plant.name))) {
++                groups.insert(plant.name);
++                ++created;
++            }
++        }
++        assert(created == (pass ? 0 : 3));
++    }
++    Cell cold{0, 10, 0, 5, -4, .22f, false, false};
++    auto c = run(cold, 1024);
++    assert(!c[2].sites.empty() && c[1].sites.empty());
++    cold.y = 101;
++    auto high = run(cold, 1024);
++    assert(high[2].sites.empty() && !high[4].sites.empty());
++    cold.slope = 65;
++    for (auto& s : run(cold, 1024)) {
++        assert(s.sites.empty());
++    }
++    std::cout << "PASS warm, dry/cold, slope, treeline, shade, shore, masks, limit, repeat\n";
++}

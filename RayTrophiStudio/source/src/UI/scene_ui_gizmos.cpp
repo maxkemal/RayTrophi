@@ -3500,11 +3500,11 @@ mesh_edit_changed_confirmed:
                     extern std::atomic<uint64_t> g_scene_geometry_generation;
                     bool rasterCloneSucceeded = false;
                     if (Backend::IViewportBackend* viewportBackend = dynamic_cast<Backend::IViewportBackend*>(ctx.backend_ptr)) {
-                        rasterCloneSucceeded = viewportBackend->cloneRasterObjectByNodeName(
-                            targetName, newName, firstNewTri ? firstNewTri->getTransformMatrix() : Matrix4x4());
+                        rasterCloneSucceeded = viewportBackend->cloneRasterObjects({{
+                            targetName, newName, firstNewTri ? firstNewTri->getTransformMatrix() : Matrix4x4()}});
                     } else if (g_viewport_backend) {
-                        rasterCloneSucceeded = g_viewport_backend->cloneRasterObjectByNodeName(
-                            targetName, newName, firstNewTri ? firstNewTri->getTransformMatrix() : Matrix4x4());
+                        rasterCloneSucceeded = g_viewport_backend->cloneRasterObjects({{
+                            targetName, newName, firstNewTri ? firstNewTri->getTransformMatrix() : Matrix4x4()}});
                     }
                     g_viewport_raster_rebuild_pending = !rasterCloneSucceeded;
                     g_geometry_dirty = true;

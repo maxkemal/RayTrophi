@@ -250,6 +250,16 @@ void finishBranchParams(Branch& b, float H, uint32_t seed) {
     b.flex8 = static_cast<uint32_t>(flex / 2.0f * 255.0f + 0.5f) & 255u;
 }
 
+// A wood island that neither stands on the ground nor runs up the axis is a
+// limb modelled as its own shell. It moves whole, also where it lies within
+// the trunk core: testing its vertices against the core froze the sprays next
+// to the trunk of an asset whose bark and limbs are separate shells.
+bool detachedLimb(const Island& is, float baseY, float height) {
+    if (is.leaf || is.anchored || is.lo.y < baseY + 0.04f * height) return false;
+    const float span = (std::max)(is.hi.x - is.lo.x, is.hi.z - is.lo.z);
+    return span > 0.5f * (is.hi.y - is.lo.y);
+}
+
 // Leaf island -> vertex words against a branch.
 void encodeLeafIsland(const Island& is, uint32_t islandSeed, const std::vector<F3>& p,
                       const std::vector<Branch>& br, uint32_t bi, std::vector<uint32_t>& words) {
@@ -313,23 +323,6 @@ Skeleton build(const std::vector<MeshIn>& meshes) {
         if (n >= 3) s.base = {static_cast<float>(sx / n), lo.y, static_cast<float>(sz / n)};
         else s.base = {0.5f * (lo.x + hi.x), lo.y, 0.5f * (lo.z + hi.z)};
     }
-    // Trunk radius: median radial distance in the lowest 12%.
-    {
-        std::vector<float> rs;
-        const float band = lo.y + 0.12f * H;
-        for (const auto& pm : P)
-            for (const F3& q : pm)
-                if (q.y <= band && (!assetOrigin || q.y >= 0.f))
-                    rs.push_back(radial(q, s.base));
-        float med = 0.02f * H;
-        if (!rs.empty()) {
-            std::nth_element(rs.begin(), rs.begin() + rs.size() / 2, rs.end());
-            med = rs[rs.size() / 2];
-        }
-        s.trunkRadius = (std::min)(0.12f * H, (std::max)(0.01f * H, med * 1.25f));
-    }
-    const float coreR = 1.6f * s.trunkRadius;
-    const float outerMinY = lo.y + 0.08f * H;
     const float cell = (std::max)(diagAll * 1e-5f, 1e-7f);
 
     struct LeafRef { uint32_t mesh, island; };
@@ -360,6 +353,36 @@ Skeleton build(const std::vector<MeshIn>& meshes) {
         }
     }
 
+    // Trunk radius: median radial distance in the lowest 12%, over the wood that
+    // stands on the ground. Low hanging foliage is not trunk; counting it made
+    // the radius of a skirted conifer hit the cap, and no branch was found.
+    {
+        std::vector<float> standing, all;
+        const float band = lo.y + 0.12f * H;
+        for (size_t m = 0; m < meshes.size(); ++m) {
+            for (size_t v = 0; v < P[m].size(); ++v) {
+                const F3& q = P[m][v];
+                if (q.y > band || (assetOrigin && q.y < 0.f)) continue;
+                const Island& is = isl[m][islandOf[m][v]];
+                const float r = radial(q, s.base);
+                all.push_back(r);
+                if (!is.leaf && !is.anchored && is.lo.y <= lo.y + 0.04f * H &&
+                    is.hi.y - is.lo.y > 0.4f * H) {
+                    standing.push_back(r);
+                }
+            }
+        }
+        std::vector<float>& rs = standing.size() >= 3 ? standing : all;
+        float med = 0.02f * H;
+        if (!rs.empty()) {
+            std::nth_element(rs.begin(), rs.begin() + rs.size() / 2, rs.end());
+            med = rs[rs.size() / 2];
+        }
+        s.trunkRadius = (std::min)(0.12f * H, (std::max)(0.01f * H, med * 1.25f));
+    }
+    const float coreR = 1.6f * s.trunkRadius;
+    const float outerMinY = lo.y + 0.08f * H;
+
     // ---- wood branches: connected components outside the trunk core -------
     struct Comp { uint32_t mesh; std::vector<uint32_t> verts; };
     std::vector<Comp> comps;
@@ -373,7 +396,11 @@ Skeleton build(const std::vector<MeshIn>& meshes) {
             if (island.leaf || island.anchored) {
                 continue;
             }
-            if (radial(pm[v], s.base) > coreR && pm[v].y > outerMinY) { outer[v] = 1; any = true; }
+            if (detachedLimb(island, lo.y, H) ||
+                (radial(pm[v], s.base) > coreR && pm[v].y > outerMinY)) {
+                outer[v] = 1;
+                any = true;
+            }
         }
         if (!any) continue;
         UnionFind uf(pm.size());
@@ -549,6 +576,16 @@ std::vector<uint32_t> encodeNearest(const Skeleton& skel, const MeshIn& mesh) {
         if (is.diag() < 0.18f * H) {
             const uint32_t bi = nearestBranch(skel.branches, is.centroid, nullptr);
             encodeLeafIsland(is, static_cast<uint32_t>(i) * 104729u, p, skel.branches, bi, words);
+            continue;
+        }
+        if (detachedLimb(is, skel.base.y, H)) {
+            // One shell, one branch: per-vertex picks would tear it.
+            const uint32_t bi = nearestBranch(skel.branches, is.centroid, nullptr);
+            for (uint32_t v : is.verts) {
+                float t = 0.0f;
+                segDist(p[v], skel.branches[bi], &t);
+                words[v] = packVertex(1u, bi, t, 0.0f, 0u);
+            }
             continue;
         }
         for (uint32_t v : is.verts) {

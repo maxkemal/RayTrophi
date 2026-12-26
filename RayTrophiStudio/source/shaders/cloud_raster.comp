@@ -32,6 +32,10 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #define CLOUD_SEPARATE_FLASH_HISTORY
 #define CLOUD_FOG_TERRAIN
 #define CLOUD_STABLE_SKY
+// Opt-in A/B build. Only this pass uses fixed light midpoints on sky rays.
+#if defined(RT_TEST_CLOUD_FAR_SUN) && RT_TEST_CLOUD_FAR_SUN
+#define CLOUD_REUSE_FAR_SUN
+#endif
 #include "cloud_rt.glsl"
 #include "cloud_interleave.glsl"
 

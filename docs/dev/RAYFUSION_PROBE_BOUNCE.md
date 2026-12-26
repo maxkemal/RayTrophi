@@ -263,6 +263,9 @@ değiştirmek o ölçüm zeminini kaldırır. Yapılacaksa bilerek yapılmalı v
 
 ## Açık kapsam ve kabul sınırı
 
+> 2026-12-25: aşağıdaki "analitik Physical Sky güneşi yok" ifadesi eski; güneş directional ışık
+> üzerinden giriyor. Ölçüm ve alan sıfırlama hatası: [HYBRID_RASTER_COST_ROADVALLEY.md](HYBRID_RASTER_COST_ROADVALLEY.md).
+
 Dokusuz opak diffuse/emission, geometric normal, ortam ve en fazla 64 görünür
 point/directional ışık. Desteklenmeyen malzemeler **opaque occluder** kalır,
 uydurma albedo ile bounce üretmez. Sayılar CPU malzeme/ışık tablosuna aittir;

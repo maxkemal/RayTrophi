@@ -223,7 +223,9 @@ void main() {
 
     // Missing previous model data also occurs on static draws. Reproject
     // them by camera and test depth below instead of bypassing TAA.
-    if ((pc.historyFlags & TAA_COLOR_HISTORY) == 0u) {
+    // Untracked fauna has no corresponding surface in the previous frame.
+    // This half-float marker is distinct from sky and static camera reprojection.
+    if (objectMotion.x == -32768.0 || (pc.historyFlags & TAA_COLOR_HISTORY) == 0u) {
         imageStore(outResolved, p, vec4(current, writeSkyHistory(currentDepth, 1.0, 0.0)));
         return;
     }

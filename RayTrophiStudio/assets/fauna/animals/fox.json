@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "animal.fox",
+  "name": "Red Fox",
+  "enabled": true,
+  "variation": {
+    "scale_jitter": 0.06,
+    "tint_value_jitter": 0.09,
+    "tint_hue_shift": 0.04,
+    "female_ratio": 0.5
+  },
+  "model": {
+    "path": "../models/fox.glb",
+    "forward": "+z",
+    "scale": 1.0,
+    "lod_distances_m": [12, 35]
+  },
+  "shoulder_m": 0.38,
+  "length_m": 0.72,
+  "mass_kg": 6.8,
+  "density_per_km2": 2.0,
+  "herd_min": 1,
+  "herd_max": 2,
+  "max_slope_deg": 45,
+  "walk_mps": 1.1,
+  "trot_mps": 3.8,
+  "flee_mps": 11.5,
+  "max_turn_rad_per_s": 3.6,
+  "stride_length_m": 0.78,
+  "flee_distance_m": 24.0,
+  "daily_intake_kg": 0.65,
+  "food": "pasture",
+  "diurnal": false,
+  "predator": true,
+  "attack_player": false,
+  "look": {
+    "coat": [0.58, 0.22, 0.08],
+    "belly": [0.78, 0.74, 0.68],
+    "legs": [0.10, 0.08, 0.07],
+    "chest_m": 0.20,
+    "neck_m": 0.15,
+    "head_m": 0.18,
+    "ear_m": 0.11,
+    "tail_m": 0.38,
+    "antler_m": 0.0,
+    "bounds": false
+  }
+}

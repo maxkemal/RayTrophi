@@ -8,6 +8,7 @@ layout(location = 0) out vec4 outColor;
 //   ikisi ayri kopyalardi ve biri degistiginde oteki sessizce geride kalirdi.
 #include "post_chain.glsl"
 #include "sky_sun_corona.glsl"
+#include "night_sky.glsl"
 
 layout(set = 0, binding = 6, std430) readonly buffer PreviewSceneGlobalsBuffer {
     uint sceneLightCount;
@@ -55,16 +56,20 @@ layout(std140, set = 0, binding = 28) uniform RayFusionFrameUniform {
 } rayFusionFrame;
 
 layout(push_constant) uniform MaterialPreviewPushConstants {
-    mat4 viewProj;
+    mat4 viewProj;        // sky pass: night block, see nightBlock()
 
     vec4 cameraPos;       // w = viewport aspect for the sky pass
     vec4 lightDir0;       // w = tan(vertical fov / 2) for the sky pass
-    vec4 lightDir1;
+    vec4 lightDir1;       // sky pass: night block
 
     uvec4 materialMeta;
 } pc;
 
 const float PI = 3.14159265359;
+
+NightSkyData nightBlock() {
+    return NightSkyData(pc.viewProj[0], pc.viewProj[1], pc.viewProj[2], pc.viewProj[3], pc.lightDir1);
+}
 
 vec2 environmentUV(vec3 d, float rotation) {
     float phi = atan(d.z, d.x) - rotation;
@@ -131,8 +136,20 @@ vec3 nishitaSky(vec3 d) {
     }
     // Sharp Mie core the LUT's phase clamp cuts off -- same term and gates as
     // miss.rmiss (sun on, LUT present). Without it only the broad halo showed.
+    NightSkyData night = nightBlock();
+    bool nightOn = night.moon.w > 0.0;
     if (lutReady && worldSun.w > 0.0)
-        sky += skyMieCorona(mu, atmosphereA.z, atmosphereA.w, worldParams.z, transSun);
+        sky += skyMieCorona(mu, atmosphereA.z, atmosphereA.w, worldParams.z, transSun) *
+               (nightOn ? night.sun.w : 1.0);
+    if (nightOn) {
+        if (lutReady && night.disc.w > 0.0) {
+            float u = clamp((max(0.01, night.moon.y) + 0.2) / 1.2, 0.0, 1.0);
+            vec3 transMoon = texture(atmosphereTransmittance, vec2(u, 0.0)).rgb;
+            sky += skyMieCorona(dot(d, night.moon.xyz), atmosphereA.z, atmosphereA.w, worldParams.z, transMoon) *
+                   (night.disc.w * smoothstep(-0.05, 0.02, night.moon.y));
+        }
+        sky += nightSharpSky(night, d, 2.0 * pc.lightDir0.w / max(postC.y, 1.0));
+    }
     if ((sceneFlags & 4u) != 0u)
         sky = blendOverlay(sky, texture(worldEnvironment, environmentUV(d, worldParams.x)).rgb);
     return sky;

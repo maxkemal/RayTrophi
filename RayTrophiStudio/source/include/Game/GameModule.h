@@ -53,6 +53,7 @@ struct InteractionCandidate {
     Vec3 position{0.0f};
     float radius = 0.0f;         // reach is measured to the surface
     std::uint64_t revision = 0;  // provider data revision (stale target guard)
+    Vec3 half_extent{0.0f};      // world box half size: the target's own collider never hides it
 };
 
 // A kind of interactable ("door", "balloon"). The core never names a kind; the

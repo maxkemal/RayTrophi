@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "insect.ladybug",
+  "name": "Ladybug",
+  "enabled": true,
+  "model": {
+    "path": "../models/ladybug.glb",
+    "lods": ["ladybug_lod1.glb", "ladybug_lod2.glb"]
+  },
+  "density": 0.8,
+  "group_size": [1, 1],
+  "flight": {
+    "speed_mps": [0.6, 1.2],
+    "height_m": [0.15, 0.9],
+    "wing_hz": [10.0, 15.0],
+    "wing_stroke_rad": 0.8,
+    "wing_rest_rad": 0.05,
+    "perch_wing_hz": [0.0, 0.0],
+    "perch_wing_stroke_rad": 0.0,
+    "perch_wing_rest_rad": 0.0,
+    "jitter_amp_m": 0.12,
+    "jitter_hz": 1.2,
+    "hover_probability": 0.0,
+    "perch_seconds": [8.0, 30.0]
+  },
+  "activity": {
+    "hour": [[0.28, 0.36, 0.72, 0.82]],
+    "season": [[0.24, 0.34, 0.72, 0.82]],
+    "temperature_k": [284.15, 292.15, 308.15, 314.15],
+    "rain_max_mm_per_h": 0.4,
+    "wind_max_mps": 4.0
+  },
+  "attraction": {
+    "kinds": ["flower", "shrub"],
+    "weights": [0.8, 0.6],
+    "absent_factor": 0.4,
+    "max_distance_m": 12.0,
+    "revisit_penalty": 0.6
+  },
+  "water": { "required": false, "max_distance_m": 0.0 },
+  "escape": {
+    "distance_m": 0.8,
+    "speed_multiplier": 1.6,
+    "cooldown_seconds": [3.0, 6.0],
+    "hide_recovery_seconds": [12.0, 30.0]
+  },
+  "behaviors": {
+    "wander": true, "perch": true, "swarm": false,
+    "seek_light": false, "flee": true, "hide": true
+  },
+  "look": {
+    "body_color": [0.78, 0.08, 0.05],
+    "wing_color": [0.72, 0.06, 0.04],
+    "wing_edge_color": [0.05, 0.04, 0.04],
+    "glow_color": [0.0, 0.0, 0.0],
+    "glow_pulse_hz": 0.0,
+    "body_length_m": 0.008, "body_width_m": 0.006,
+    "wing_length_m": 0.008, "wing_width_m": 0.005,
+    "wing_pairs": 1,
+    "scale_range": [0.85, 1.15]
+  }
+}

@@ -70,7 +70,8 @@ public:
     CompactionReport compact(VulkanRT::VulkanDevice& device,
                              std::unordered_map<int64_t, VulkanRT::ImageHandle>& images,
                              const SamplerFactory& makeSampler,
-                             const std::function<bool(int64_t)>& keepStandalone = {});
+                             const std::function<bool(int64_t)>& keepStandalone = {},
+                             bool reclaim = false);
 
     bool uploadPaintLayer(VulkanRT::VulkanDevice& device, const VulkanRT::BufferHandle& staging,
                           uint32_t width, uint32_t height, int64_t slot,

@@ -23,7 +23,7 @@ STATUS_FIELDS = (
     "wind_angle", "temperature_c", "coverage", "cloud_base_m", "cloud_thickness_m",
     "cloud_type", "low_enabled", "low_base_m", "low_thickness_m", "low_coverage",
     "valley_enabled", "valley_fog", "valley_lift", "valley_strength", "storm_enabled",
-    "storm_column", "storm_x", "storm_z", "storm_radius_m", "storm_intensity",
+    "storm_column", "storm_x", "storm_z", "storm_radius_m", "storm_intensity", "storm_rain",
     "lightning_intensity", "ground_fraction", "rain_mm_h", "form", "lightning_per_minute",
     "fog_density", "surface", "amount", "auto_surface", "shelter_material_id", "elapsed_s",
     "timeline", "preview", "preview_seconds",

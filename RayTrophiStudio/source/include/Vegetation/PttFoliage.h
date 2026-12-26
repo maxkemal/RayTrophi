@@ -19,6 +19,7 @@ struct LeafMesh {
     std::vector<float> position, normal, color, uv;
     std::vector<uint32_t> indices;
     std::vector<StreamUse> streams;
+    std::vector<uint32_t> leafOwners;
     uint32_t leaves = 0;
 };
 

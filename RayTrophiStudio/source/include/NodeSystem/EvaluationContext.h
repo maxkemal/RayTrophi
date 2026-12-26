@@ -177,6 +177,7 @@ namespace NodeSystem {
             progress_.store(0.0f);
             currentNodeId_.store(0);
             activeNodeStack_.clear();
+            nodeTimers_.clear();
             std::lock_guard<std::mutex> lock(nodeStatesMutex_);
             nodeStates_.clear();
         }
@@ -187,6 +188,7 @@ namespace NodeSystem {
          */
         void beginNode(uint32_t nodeId) {
             activeNodeStack_.push_back(nodeId);
+            nodeTimers_.push_back({std::chrono::steady_clock::now(), 0.0});
             currentNodeId_.store(nodeId);
             std::lock_guard<std::mutex> lock(nodeStatesMutex_);
             nodeStates_[nodeId] = NodeEvaluationState::Running;
@@ -201,6 +203,17 @@ namespace NodeSystem {
             if (!activeNodeStack_.empty()) {
                 finishedNode = activeNodeStack_.back();
                 activeNodeStack_.pop_back();
+            }
+            if (!nodeTimers_.empty()) {
+                // Own time only: inputs are pulled inside compute(), so their share is
+                // subtracted. This is what recomputing the node alone would cost.
+                const NodeTimer timer = nodeTimers_.back();
+                nodeTimers_.pop_back();
+                const double total = std::chrono::duration<double, std::milli>(
+                    std::chrono::steady_clock::now() - timer.start).count();
+                if (!nodeTimers_.empty()) nodeTimers_.back().inputMs += total;
+                double& cost = nodeCostMs_[finishedNode];
+                cost = (std::max)(cost, total - timer.inputMs);
             }
             if (finishedNode != 0) {
                 std::lock_guard<std::mutex> lock(nodeStatesMutex_);
@@ -230,24 +243,56 @@ namespace NodeSystem {
             return bytes;
         }
 
-        // Budgeted persistent preview cache. Evicts least-recently-used image
-        // outputs but keeps the selected node's payload pinned. Scalar values are
-        // tiny and remain cached.
-        void enforceImageCacheBudget(size_t maxBytes, uint32_t protectedNodeId = 0) {
+        // Budgeted persistent cache. Drops the nodes that are cheapest to recompute per
+        // byte first (oldest use breaks ties) and keeps the selected node's payload
+        // pinned. Plain LRU dropped erosion before the masks read from it, so one colour
+        // edit on a 4K terrain ran the whole graph again. A node goes as a whole: losing
+        // one output already forces a full recompute of it. Scalars remain cached.
+        // With `releasable`, only those nodes may go, even if the budget is still exceeded.
+        void enforceImageCacheBudget(size_t maxBytes, uint32_t protectedNodeId = 0,
+                                     const std::unordered_set<uint32_t>* releasable = nullptr) {
             while (approximateImageCacheBytes() > maxBytes) {
+                struct NodeShare { double bytes = 0.0; uint64_t lastUse = 0; };
+                std::unordered_map<uint32_t, NodeShare> shares;
+                for (const auto& [key, value] : cache_) {
+                    const uint32_t owner = static_cast<uint32_t>(key >> 32);
+                    if (protectedNodeId != 0 && owner == protectedNodeId) continue;
+                    if (releasable && !releasable->count(owner)) continue;
+                    const auto* image = std::get_if<Image2DData>(&value);
+                    if (!image || !image->data) continue;
+                    NodeShare& share = shares[owner];
+                    share.bytes += static_cast<double>(image->data->size() * sizeof(float));
+                    const auto useIt = cacheLastUse_.find(key);
+                    if (useIt != cacheLastUse_.end()) share.lastUse = (std::max)(share.lastUse, useIt->second);
+                }
+                if (!shares.empty()) {
+                    uint32_t cheapest = 0;
+                    double lowestValue = (std::numeric_limits<double>::max)();
+                    uint64_t cheapestUse = (std::numeric_limits<uint64_t>::max)();
+                    for (const auto& [owner, share] : shares) {
+                        const auto costIt = nodeCostMs_.find(owner);
+                        const double value = (costIt != nodeCostMs_.end() ? costIt->second : 0.0) /
+                                             (std::max)(share.bytes, 1.0);
+                        if (value < lowestValue || (value == lowestValue && share.lastUse < cheapestUse)) {
+                            lowestValue = value;
+                            cheapestUse = share.lastUse;
+                            cheapest = owner;
+                        }
+                    }
+                    for (auto it = cache_.begin(); it != cache_.end(); ) {
+                        const auto* image = std::get_if<Image2DData>(&it->second);
+                        if (static_cast<uint32_t>(it->first >> 32) == cheapest && image && image->data) {
+                            cacheLastUse_.erase(it->first);
+                            it = cache_.erase(it);
+                        } else {
+                            ++it;
+                        }
+                    }
+                    continue;
+                }
+                if (releasable) break;
                 auto victim = cache_.end();
                 uint64_t oldestUse = (std::numeric_limits<uint64_t>::max)();
-                for (auto it = cache_.begin(); it != cache_.end(); ++it) {
-                    if ((it->first >> 32) == protectedNodeId) continue;
-                    const auto* image = std::get_if<Image2DData>(&it->second);
-                    if (!image || !image->data) continue;
-                    const auto useIt = cacheLastUse_.find(it->first);
-                    const uint64_t use = useIt != cacheLastUse_.end() ? useIt->second : 0;
-                    if (use < oldestUse) {
-                        oldestUse = use;
-                        victim = it;
-                    }
-                }
                 // A selected RGBA payload can exceed the whole budget by itself
                 // (for example an 8K erosion map). Prefer keeping it, but never
                 // let the protected entry turn the budget into an unbounded pin.
@@ -383,6 +428,9 @@ namespace NodeSystem {
         std::atomic<int> totalNodes_{0};
         std::atomic<int> completedNodes_{0};
         std::vector<uint32_t> activeNodeStack_;
+        struct NodeTimer { std::chrono::steady_clock::time_point start; double inputMs = 0.0; };
+        std::vector<NodeTimer> nodeTimers_;                 // parallel to activeNodeStack_
+        std::unordered_map<uint32_t, double> nodeCostMs_;   // own compute time, survives passes
         mutable std::mutex nodeStatesMutex_;
         std::unordered_map<uint32_t, NodeEvaluationState> nodeStates_;
         

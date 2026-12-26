@@ -16,10 +16,22 @@
 #include "Api/RtApiScatter.h"
 #include "Api/RtApiWorld.h"
 #include "../Atmosphere/StudioAtmosphere.h"
+#include "../Fauna/FaunaSceneFeed.h"
+#include "UI/InventoryUI.h"
+#include "../LiveWorld/Calendar.h"
+#include "Camera.h"
+#include "UI/WorldMemoryUI.h"
 #include "json.hpp"
+#include "AnimalsUI.h"
+#include "WorldTimeUI.h"
+#include "WorldNightUI.h"
+#include "VolumetricLightUI.h"
 #include <algorithm>
 #include <cstdio>
+#include <array>
 #include <cmath>
+
+#include "LivingWorldPanel.inl"
 
 namespace {
 bool timelineHasAnimatedWorldSun(const TimelineManager& timeline) {
@@ -70,6 +82,10 @@ void SceneUI::drawWorldContent(UIContext& ctx) {
         prev_world_focused = world_focused;
     }
     
+    if (ImGui::Button("Open Living World", ImVec2(-1, 0))) {
+        active_properties_tab = LivingWorldUI::tab;
+        focus_properties_panel_next_frame = true;
+    }
     UIWidgets::ColoredHeader("Environment Settings", ImVec4(0.3f, 0.7f, 1.0f, 1.0f));
     UIWidgets::Divider();
     
@@ -664,12 +680,12 @@ void SceneUI::drawWorldContent(UIContext& ctx) {
         if (UIWidgets::BeginSection(sunPosTitle, ImVec4(1.0f, 0.7f, 0.3f, 1.0f))) {
             // Elevation
             bool sunKeyed = isWorldKeyed(WorldProp::SunElevation);
-            if (SceneUI::DrawSmartFloat("ssel", "Elevation", &params.sun_elevation, -10.0f, 90.0f, "%.1f deg", sunKeyed, [&]{ insertWorldKey("Sun Elev", WorldProp::SunElevation); }, 16)) {
+            if (SceneUI::DrawSmartFloat("ssel", "Elevation", &params.sun_elevation, -90.0f, 90.0f, "%.1f deg", sunKeyed, [&]{ insertWorldKey("Sun Elev", WorldProp::SunElevation); }, 16)) {
                 changed = true;
             }
             ImGui::SameLine(); UIWidgets::HelpMarker(sync_sun_with_light ? 
                 "Sun/Light height above horizon - controls both sky sun and directional light" :
-                "Sun height above horizon (0 = horizon, 90 = zenith)");
+                "Sun height above horizon (0 = horizon, 90 = zenith, below -6 = night)");
             
             // Azimuth
             bool azKeyed = isWorldKeyed(WorldProp::SunAzimuth);
@@ -898,8 +914,12 @@ void SceneUI::drawWorldContent(UIContext& ctx) {
             ImGui::Separator();
             ImGui::Spacing();
             
-            // --- GOD RAYS ---
-            ImGui::TextColored(ImVec4(1.0f, 0.9f, 0.5f, 1.0f), "Volumetric Light Rays:");
+            // --- LIGHT VOLUME (raster viewport and Player) ---
+            AppRuntime::drawVolumetricLightUI();
+            ImGui::Spacing();
+
+            // --- GOD RAYS (path tracer) ---
+            ImGui::TextColored(ImVec4(1.0f, 0.9f, 0.5f, 1.0f), "Volumetric Light Rays (Rendered view):");
             
             bool godraysEnabled = params.godrays_enabled != 0;
             cloud_ui::beginLegacyShaftControls(ctx, world.getClouds());
@@ -1461,7 +1481,8 @@ void SceneUI::processSunSync(UIContext& ctx) {
     World& world = ctx.renderer.world;
     if (world.getMode() != WORLD_MODE_NISHITA) return;
 
-    if (timelineHasAnimatedWorldSun(ctx.scene.timeline)) {
+    // Timeline or calendar drives the sky: the light follows, never the reverse.
+    if (timelineHasAnimatedWorldSun(ctx.scene.timeline) || LiveWorld::calendarView().drive) {
         const NishitaSkyParams params = world.getNishitaParams();
         const Vec3 lightDirection(
             -params.sun_direction.x,

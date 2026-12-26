@@ -9,6 +9,7 @@
 * =========================================================================
 */
 #pragma once
+#include "AssetContentId.h"
 #include <vector>
 #include <string>
 #include <unordered_map>
@@ -247,6 +248,17 @@ public:
     }
 
     uint64_t m_uid;
+    // Immutable decoded image. A mutable image uses its lifetime UID instead.
+    uint64_t source_content_id = 0;
+
+    // RTP indexes embedded blobs by name, including previous-save reuse.
+    // Version the image only. Material names and IDs remain editable.
+    void versionEmbeddedImport() {
+        if (source_content_id) {
+            name = "generated_tex_" + name + "_rtimg_" +
+                std::to_string(source_content_id) + ".png";
+        }
+    }
 
     // ★ Texture(const aiTexture*, ...) WAS HERE, together with decode_raw() and
     // decode_compressed() below — the two decoders for images EMBEDDED inside a
@@ -291,6 +303,7 @@ public:
 
                 free(rgba);
                 m_is_loaded = true;
+                source_content_id = AssetContent::pixels(*this);
 
                 SCENE_LOG_INFO("[EXR LOAD] Loaded EXR texture: " + filename + " | " +
                     std::to_string(width) + "x" + std::to_string(height));
@@ -321,6 +334,7 @@ public:
 
                 stbi_image_free(data);
                 m_is_loaded = true;
+                source_content_id = AssetContent::pixels(*this);
 
                 SCENE_LOG_INFO("[HDR LOAD] Loaded HDR texture: " + filename + " | " +
                     std::to_string(width) + "x" + std::to_string(height));
@@ -345,6 +359,9 @@ public:
             // ===== CACHE HIT - Paralel yükleme (senin kodu) =====
             SDL_Surface* surface = IMG_Load(filename.c_str());  // ← img_load_fast kullan
             if (surface) {
+                // A replacement can preserve the timestamp even after a resize.
+                width = surface->w;
+                height = surface->h;
                 int pixel_count = width * height;
                 pixels.resize(pixel_count);
                 if (SDL_LockSurface(surface) != 0) {
@@ -397,6 +414,7 @@ public:
                 SDL_UnlockSurface(surface);
                 SDL_FreeSurface(surface);
                 m_is_loaded = true;
+                source_content_id = AssetContent::pixels(*this);
 
                 auto end_time = std::chrono::high_resolution_clock::now();
                 auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
@@ -490,6 +508,7 @@ public:
         SDL_UnlockSurface(surface);
         SDL_FreeSurface(surface); // Free converted surface
         m_is_loaded = true;
+        source_content_id = AssetContent::pixels(*this);
 
         // Cache update with correct data
         std::time_t mod_time = 0;
@@ -624,6 +643,7 @@ public:
             SDL_FreeSurface(surface);
         }
         
+        source_content_id = AssetContent::pixels(*this);
        /* auto perf_end = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(perf_end - perf_start);
         SCENE_LOG_INFO("[Perf] Texture::Texture(memory) " + textureName +
@@ -668,6 +688,7 @@ public:
              }
              is_gray_scale = true;
         }
+        source_content_id = AssetContent::pixels(*this);
     }
     
     Vec3 get_color(float u, float v) const {
@@ -969,6 +990,7 @@ public:
     // Pixels changed: the GPU copy AND the saved copy are stale.
     void markVulkanDirtyFull() {
         markVulkanUploadPending();
+        source_content_id = 0;
         save_dirty = true;
     }
     // Only the GPU copy is missing; the pixels are what was loaded.
@@ -989,6 +1011,7 @@ public:
     void markVulkanDirtyRegion(int x, int y, int w, int h) {
         if (w <= 0 || h <= 0) return;
         vulkan_dirty = true;
+        source_content_id = 0;
         save_dirty = true;
         if (vulkan_dirty_full) return;
         const int x1 = x + w - 1;
@@ -1007,6 +1030,7 @@ public:
         }
     }
     void markSaveDirty() {
+        source_content_id = 0;
         save_dirty = true;
     }
     void clearSaveDirty() {

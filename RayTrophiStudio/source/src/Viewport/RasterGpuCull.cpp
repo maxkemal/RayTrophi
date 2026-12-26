@@ -116,6 +116,11 @@ struct RasterGpuCull::Impl {
     VulkanRT::BufferHandle meshParams;                        // CPU_TO_GPU
     VulkanRT::BufferHandle dstMatrices;                       // GPU_ONLY  (STORAGE | VERTEX)
     VulkanRT::BufferHandle dstPrevious;
+    VulkanRT::BufferHandle seen;       // GPU_ONLY, uvec2 per source instance
+    std::vector<uint8_t> feedbackMeshes;
+    uint32_t feedbackPeriod = 0;
+    uint32_t feedbackFrame = 1;
+    uint32_t layoutGeneration = 0;
     VulkanRT::BufferHandle counters;                          // GPU_ONLY  (STORAGE | TRANSFER_DST)
     VulkanRT::BufferHandle cmds;                              // GPU_ONLY  (STORAGE | INDIRECT)
     std::array<VulkanRT::BufferHandle, kSlotCount> globals{}; // CPU_TO_GPU
@@ -352,6 +357,7 @@ struct RasterGpuCull::Impl {
         drop(state, stateMapped);
         drop(dstMatrices, none);
         drop(dstPrevious, none);
+        drop(seen, none);
         drop(counters, none);
         drop(cmds, none);
         regionCommands = false;
@@ -407,7 +413,7 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
         }
 
         VkDescriptorPoolSize ps[2] = {
-            { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 14 * kSlotCount },
+            { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 15 * kSlotCount },
             { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kSlotCount },
         };
         VkDescriptorPoolCreateInfo pi{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
@@ -417,7 +423,7 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
             return false;
         }
 
-        VkDescriptorSetLayoutBinding b[15]{};
+        VkDescriptorSetLayoutBinding b[16]{};
         for (uint32_t i = 0; i < 10; ++i) {
             b[i].binding = i;
             b[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
@@ -433,14 +439,15 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
         b[11].descriptorCount = 1;
         b[11].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
         // 12-14: hierarchical foliage wind (plant state, static tables, groups).
-        for (uint32_t i = 12; i < 15; ++i) {
+        // 15: visibility feedback.
+        for (uint32_t i = 12; i < 16; ++i) {
             b[i].binding = i;
             b[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
             b[i].descriptorCount = 1;
             b[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
         }
         VkDescriptorSetLayoutCreateInfo li{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
-        li.bindingCount = 15; li.pBindings = b;
+        li.bindingCount = 16; li.pBindings = b;
         if (vkCreateDescriptorSetLayout(vk, &li, nullptr, &impl_->descLayout) != VK_SUCCESS) {
             destroy(); return false;
         }
@@ -464,7 +471,7 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
         }
         impl_->dummyHiZReady = false;
 
-        VkPushConstantRange pcr{ VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(uint32_t) * 2 };
+        VkPushConstantRange pcr{ VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(uint32_t) * 4 };
         VkPipelineLayoutCreateInfo pli{ VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
         pli.setLayoutCount = 1; pli.pSetLayouts = &impl_->descLayout;
         pli.pushConstantRangeCount = 1; pli.pPushConstantRanges = &pcr;
@@ -592,6 +599,7 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
         }
         impl_->dstMatrices = make(uint64_t(newOut)   * 64, U::STORAGE | U::VERTEX, M::GPU_ONLY);
         impl_->dstPrevious = make(uint64_t(newOut) * 64, U::STORAGE | U::VERTEX, M::GPU_ONLY);
+        impl_->seen = make(uint64_t(newInst) * 8, U::STORAGE | U::TRANSFER_DST, M::GPU_ONLY);
         // ★ Mesh basina kCounterStride uint (bkz. kCounterStride);
         //   raster_cull.comp ayni adimla indeksliyor, kucultursen sinir
         //   disina yazar.
@@ -638,7 +646,7 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
         }
         if (!slotBuffersOk || !impl_->meshParams.buffer ||
             !impl_->state.buffer || !impl_->dstMatrices.buffer || !impl_->dstPrevious.buffer ||
-            !impl_->counters.buffer ||
+            !impl_->counters.buffer || !impl_->seen.buffer ||
             !impl_->cmds.buffer) {
             SCENE_LOG_WARN("[RasterCull] buffer ayirma basarisiz; GPU culling kapali.");
             impl_->destroyBuffers();
@@ -747,8 +755,22 @@ void RasterGpuCull::setGlobals(const float planes[24],
     impl_->globalsShadowValid = true;
 }
 
+void RasterGpuCull::setFeedback(const std::vector<uint8_t>& meshes, uint32_t generation,
+                                uint32_t period) {
+    const bool current = generation == impl_->layoutGeneration;
+    impl_->feedbackMeshes = current ? meshes : std::vector<uint8_t>{};
+    impl_->feedbackPeriod = current ? period : 0u;
+}
+uint32_t RasterGpuCull::layoutGeneration() const { return impl_->layoutGeneration; }
+uint32_t RasterGpuCull::feedbackFrame() const { return impl_->feedbackFrame; }
+void* RasterGpuCull::seenBuffer() const { return impl_->seen.buffer; }
+
 void RasterGpuCull::setMeshBindings(const std::vector<MeshBinding>& bindings,
         const std::vector<const ScatterCutData*>& cuts) {
+    // Source indices may name other instances now: age every stamp out.
+    ++impl_->layoutGeneration;
+    impl_->feedbackFrame += 1000u;
+    impl_->feedbackMeshes.clear();
     impl_->clearRegions();
     impl_->cutJobs.clear();
     impl_->cutTick = 0;
@@ -1041,9 +1063,9 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
             impl_->counters.buffer, impl_->cmds.buffer, impl_->globals[s].buffer, impl_->state.buffer,
             previous, impl_->dstPrevious.buffer, impl_->chunkBounds[s].buffer
         };
-        VkDescriptorBufferInfo bi[14]{};
+        VkDescriptorBufferInfo bi[15]{};
         VkDescriptorImageInfo hiZInfo{ hiZSamp, hiZView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
-        VkWriteDescriptorSet w[15]{};
+        VkWriteDescriptorSet w[16]{};
         for (uint32_t i = 0; i < 10; ++i) {
             bi[i].buffer = bufs[i]; bi[i].offset = 0; bi[i].range = VK_WHOLE_SIZE;
             w[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -1060,9 +1082,9 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
         w[11].dstSet = impl_->descSet[s]; w[11].dstBinding = 11; w[11].descriptorCount = 1;
         w[11].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         w[11].pBufferInfo = &bi[10];
-        const VkBuffer windBufs[3] = { impl_->windState.buffer, impl_->windStatic.buffer,
-                                       impl_->windGroups[s].buffer };
-        for (uint32_t i = 0; i < 3; ++i) {
+        const VkBuffer windBufs[4] = { impl_->windState.buffer, impl_->windStatic.buffer,
+                                       impl_->windGroups[s].buffer, impl_->seen.buffer };
+        for (uint32_t i = 0; i < 4; ++i) {
             bi[11 + i].buffer = windBufs[i]; bi[11 + i].offset = 0; bi[11 + i].range = VK_WHOLE_SIZE;
             w[12 + i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             w[12 + i].dstSet = impl_->descSet[s]; w[12 + i].dstBinding = 12 + i;
@@ -1070,7 +1092,7 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
             w[12 + i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
             w[12 + i].pBufferInfo = &bi[11 + i];
         }
-        vkUpdateDescriptorSets(vk, 15, w, 0, nullptr);
+        vkUpdateDescriptorSets(vk, 16, w, 0, nullptr);
         impl_->boundWindState[s] = impl_->windState.buffer;
         impl_->boundWindStatic[s] = impl_->windStatic.buffer;
         impl_->boundWindGroups[s] = impl_->windGroups[s].buffer;
@@ -1090,7 +1112,10 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
 
     // The compacted vertex streams and indirect commands are shared between slots.
     // Order prior draw reads before reusing them, and carry LOD state across dispatches.
+    // The last shading pass stamped seen[] in its fragment stage.
+    ++impl_->feedbackFrame;
     barrier(VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_VERTEX_INPUT_BIT |
+                VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
                 VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
             VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
             VK_ACCESS_SHADER_WRITE_BIT,
@@ -1199,7 +1224,9 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, next);
             bound = next;
         }
-        const uint32_t push[2] = { table ? 4u+table : 0u, i };
+        const uint32_t period = i < impl_->feedbackMeshes.size() && impl_->feedbackMeshes[i]
+            ? impl_->feedbackPeriod : 0u;
+        const uint32_t push[4] = { table ? 4u+table : 0u, i, period, impl_->feedbackFrame };
         vkCmdPushConstants(cmd, impl_->pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT,
                            0, sizeof(push), push);
         vkCmdDispatch(cmd, (n + kLocalSize - 1) / kLocalSize, 1, 1);

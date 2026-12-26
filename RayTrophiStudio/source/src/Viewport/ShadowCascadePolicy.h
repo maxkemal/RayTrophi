@@ -33,10 +33,21 @@ struct ShadowCascadePolicy {
     // a late one. Content lag is bounded by the period.
     template<class Parts>
     static bool reuse(History& tile, Counts* counts, unsigned period,
-                      std::uint64_t frame, bool exact, const Parts& parts) {
+                      std::uint64_t frame, bool exact, const Parts& parts, unsigned phase = 0) {
         if (!counts) {
-            tile = {};
-            return exact;
+            // Local-light face. Lamps are lit together (dusk, storm), so each
+            // keeps its own phase: the redraws spread over the period.
+            if (exact) {
+                return true;
+            }
+            const std::uint64_t key = guardOf(parts);
+            if (period > 1 && tile.lastDraw && tile.poseGuard == key &&
+                frame - tile.lastDraw < period && (frame + phase) % period != 0) {
+                return true;
+            }
+            tile.lastDraw = period > 1 ? frame : 0;
+            tile.poseGuard = key;
+            return false;
         }
         ++counts->views;
         if (exact) {
@@ -44,11 +55,7 @@ struct ShadowCascadePolicy {
             return true;
         }
         if (period > 1) {
-            std::uint64_t guard = 1469598103934665603ull;
-            for (auto input : {parts.view, parts.base, parts.casterSet}) {
-                guard ^= input + 0x9e3779b97f4a7c15ull + (guard << 6) + (guard >> 2);
-            }
-            if (defer(tile, period, frame, guard)) {
+            if (defer(tile, period, frame, guardOf(parts))) {
                 ++counts->deferred;
                 return true;
             }
@@ -56,6 +63,22 @@ struct ShadowCascadePolicy {
             tile.lastDraw = 0;
         }
         return false;
+    }
+
+    template<class Parts>
+    static std::uint64_t guardOf(const Parts& parts) {
+        std::uint64_t guard = 1469598103934665603ull;
+        for (auto input : {parts.view, parts.base, parts.casterSet}) {
+            guard ^= input + 0x9e3779b97f4a7c15ull + (guard << 6) + (guard >> 2);
+        }
+        return guard;
+    }
+
+    // Redraw period of a local light by its distance to the camera. A person
+    // walks 2-5 cm in one or two frames: beyond 12 m that is under a pixel.
+    static constexpr unsigned localInterval(float distance, int farInterval) {
+        if (farInterval <= 1 || distance < 12.0f) return 1u;
+        return distance < 45.0f ? 2u : 4u;
     }
 
     static void draw(Counts* counts, bool dynamic, std::uint64_t triangles) {
@@ -310,6 +333,12 @@ static_assert(ShadowCascadePolicy::interval(0, 0, 4) == 1 &&
               ShadowCascadePolicy::interval(2, 2, 1) == 1 &&
               ShadowCascadePolicy::interval(2, 2, 8) == 16,
               "The nearest cascade must never be deferred");
+
+static_assert(ShadowCascadePolicy::localInterval(5.0f, 2) == 1 &&
+              ShadowCascadePolicy::localInterval(20.0f, 2) == 2 &&
+              ShadowCascadePolicy::localInterval(90.0f, 2) == 4 &&
+              ShadowCascadePolicy::localInterval(90.0f, 1) == 1,
+              "Lamps next to the camera must follow every pose");
 
 static_assert(!ShadowCascadePolicy::smallCaster(0.5f, 0.05f, 2.0f) &&
                ShadowCascadePolicy::smallCaster(0.5f, 0.4f, 2.0f) &&

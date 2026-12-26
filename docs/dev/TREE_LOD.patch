@@ -1,0 +1,711 @@
+diff --git a/RayTrophiStudio/source/include/Vegetation/PttFoliage.h b/RayTrophiStudio/source/include/Vegetation/PttFoliage.h
+--- a/RayTrophiStudio/source/include/Vegetation/PttFoliage.h
++++ b/RayTrophiStudio/source/include/Vegetation/PttFoliage.h
+@@ -19,6 +19,7 @@
+     std::vector<float> position, normal, color, uv;
+     std::vector<uint32_t> indices;
+     std::vector<StreamUse> streams;
++    std::vector<uint32_t> leafOwners;
+     uint32_t leaves = 0;
+ };
+ 
+diff --git a/RayTrophiStudio/source/src/Vegetation/PttLeaves.cpp b/RayTrophiStudio/source/src/Vegetation/PttLeaves.cpp
+--- a/RayTrophiStudio/source/src/Vegetation/PttLeaves.cpp
++++ b/RayTrophiStudio/source/src/Vegetation/PttLeaves.cpp
+@@ -62,6 +62,7 @@
+ };
+ 
+ class LeafMesher {
++    int owner_ = -1;
+ public:
+     LeafMesher(const Recipe& p, const GrowthTopology& tree, LeafMesh& out)
+         : p_(p), tree_(tree), out_(out), main_(p.seed + 893.0), rand_(&main_), width_(leafProfile(p).width),
+@@ -72,6 +73,7 @@
+         for (size_t i = 0; i < tree_.shoots.size(); ++i) {
+             if (cancel && i % 64u == 0u && cancel->load(std::memory_order_relaxed)) return false;
+             const ShootSite& site = tree_.shoots[i];
++            owner_ = site.limb;
+             discard_ = site.limb < 0;
+             if (!site.ownStream) {
+                 spray(site);
+@@ -265,6 +267,7 @@
+         }
+     for (uint32_t i = b; i < b + 2u; ++i)
+         for (const uint32_t id : {i, i + 1u, i + 4u, i, i + 4u, i + 3u}) out_.indices.push_back(id);
++    out_.leafOwners.push_back(static_cast<uint32_t>(owner_));
+     ++out_.leaves;
+ }
+ 
+diff --git a/RayTrophiStudio/source/include/Vegetation/PttGrow.h b/RayTrophiStudio/source/include/Vegetation/PttGrow.h
+--- a/RayTrophiStudio/source/include/Vegetation/PttGrow.h
++++ b/RayTrophiStudio/source/include/Vegetation/PttGrow.h
+@@ -80,6 +80,7 @@
+ struct WoodMesh {
+     std::vector<float> position, normal, color, uv, joint, youngSkin;
+     std::vector<uint32_t> indices;
++    std::vector<uint32_t> firstGrid;
+     std::vector<WoodGrid> grids;
+     std::vector<uint32_t> limbFirstVertex, limbVertices, limbDraws; // per GrowthLimb
+     std::vector<StreamUse> streams;
+diff --git a/RayTrophiStudio/source/src/Vegetation/PttWood.cpp b/RayTrophiStudio/source/src/Vegetation/PttWood.cpp
+--- a/RayTrophiStudio/source/src/Vegetation/PttWood.cpp
++++ b/RayTrophiStudio/source/src/Vegetation/PttWood.cpp
+@@ -684,6 +684,7 @@
+         const GrowthLimb& grown = tree_.limbs[i];
+         const uint32_t first = wood_.count();
+         const uint64_t before = rootDraws();
++        mesh_.firstGrid.push_back(static_cast<uint32_t>(mesh_.grids.size()));
+         gridOf[i] = static_cast<int>(mesh_.grids.size());
+         if (grown.kind == LimbKind::Root && p_.species != "Mountain Cabbage Tree") {
+             root(grown);
+diff --git a/RayTrophiStudio/source/include/Vegetation/VegetationBuild.h b/RayTrophiStudio/source/include/Vegetation/VegetationBuild.h
+--- a/RayTrophiStudio/source/include/Vegetation/VegetationBuild.h
++++ b/RayTrophiStudio/source/include/Vegetation/VegetationBuild.h
+@@ -69,6 +69,7 @@
+     std::vector<Part> parts;
+     std::vector<Material> materials;
+     std::vector<LimbInfo> limbs;
++    std::vector<uint32_t> treeLod; // portable grid and shoot ranges, revision 1
+     uint32_t leaves = 0;
+     std::string recipeJson;
+     std::string generatorVersion;
+diff --git a/RayTrophiStudio/source/src/Vegetation/VegetationBuild.cpp b/RayTrophiStudio/source/src/Vegetation/VegetationBuild.cpp
+--- a/RayTrophiStudio/source/src/Vegetation/VegetationBuild.cpp
++++ b/RayTrophiStudio/source/src/Vegetation/VegetationBuild.cpp
+@@ -151,6 +151,37 @@
+                                 wood.limbFirstVertex[i], wood.limbVertices[i]});
+     }
+     result.leaves = leaves.leaves;
++    // ProcThreeTree's grid LOD concept. Keep ownership with the flat mesh so
++    // neither the Player nor an RTP reload needs the procedural generator.
++    if (leaves.leaves && leaves.leafOwners.size() == leaves.leaves) {
++        auto& plan = result.treeLod;
++        plan = {1u, static_cast<uint32_t>(wood.position.size() / 3),
++                static_cast<uint32_t>(tree.limbs.size())};
++        for (size_t i = 0; i < tree.limbs.size(); ++i) {
++            const auto& limb = tree.limbs[i];
++            const auto first = wood.firstGrid[i];
++            const auto end = i + 1 < tree.limbs.size() ? wood.firstGrid[i + 1] :
++                static_cast<uint32_t>(wood.grids.size());
++            plan.insert(plan.end(), {static_cast<uint32_t>(limb.parent + 1),
++                                     static_cast<uint32_t>(limb.level),
++                                     static_cast<uint32_t>(limb.radius * 1000000.0),
++                                     wood.limbFirstVertex[i], end - first});
++            for (auto j = first; j < end; ++j) {
++                const auto& grid = wood.grids[j];
++                plan.push_back(static_cast<uint32_t>(grid.segments + grid.extra));
++                plan.push_back(static_cast<uint32_t>(grid.sides));
++            }
++        }
++        for (size_t i = 0; i < leaves.leafOwners.size();) {
++            const auto owner = leaves.leafOwners[i];
++            size_t end = i + 1;
++            while (end < leaves.leafOwners.size() && leaves.leafOwners[end] == owner) {
++                ++end;
++            }
++            plan.insert(plan.end(), {owner, static_cast<uint32_t>(end - i)});
++            i = end;
++        }
++    }
+ 
+     const auto add = [&result, &recipe](Slot slot, auto& mesh) -> Part& {
+         Part& part = result.parts.emplace_back();
+diff --git a/RayTrophiStudio/source/src/Vegetation/VegetationScene.cpp b/RayTrophiStudio/source/src/Vegetation/VegetationScene.cpp
+--- a/RayTrophiStudio/source/src/Vegetation/VegetationScene.cpp
++++ b/RayTrophiStudio/source/src/Vegetation/VegetationScene.cpp
+@@ -335,6 +335,9 @@
+     json data = {{"schema", 1}, {"source_id", newId()}, {"revision", 1},
+                  {"generator", cache.plant.generatorVersion}, {"species", prepared.at("species")},
+                  {"parameters", std::move(parameters)}, {"materials", std::move(keys)}};
++    if (!cache.plant.treeLod.empty()) {
++        data["tree_lod"] = cache.plant.treeLod;
++    }
+     attachCard(cache, data);
+     attach(mesh, data);
+     return mesh;
+@@ -535,6 +538,9 @@
+                  {"generator", cache.plant.generatorVersion}, {"species", out["species"]},
+                  {"parameters", out["recipe"]}, {"materials", out["materials"]}};
+     data["parameters"].erase("species");
++    if (!cache.plant.treeLod.empty()) {
++        data["tree_lod"] = cache.plant.treeLod;
++    }
+     attachCard(cache, data);
+     if (edit) {
+         g_history->executeAndRecord(*g_ctx, std::make_unique<EditPlant>(target, mesh, data));
+diff --git a/RayTrophiStudio/source/include/Vegetation/PlantCard.h b/RayTrophiStudio/source/include/Vegetation/PlantCard.h
+--- a/RayTrophiStudio/source/include/Vegetation/PlantCard.h
++++ b/RayTrophiStudio/source/include/Vegetation/PlantCard.h
+@@ -48,7 +48,42 @@
+     return out;
+ }
+ 
++using Plan = std::shared_ptr<const std::vector<uint32_t>>;
++inline std::map<Weak, Plan, std::owner_less<Weak>> plans;
++
++inline Plan plan(const Mesh& mesh) {
++    std::lock_guard lock(mutex);
++    const auto it = plans.find(mesh);
++    return it == plans.end() ? nullptr : it->second;
++}
++
++inline void setPlan(const Mesh& mesh, Plan value) {
++    std::lock_guard lock(mutex);
++    std::erase_if(plans, [](const auto& item) { return item.first.expired(); });
++    if (value) {
++        plans[mesh] = std::move(value);
++    } else {
++        plans.erase(mesh);
++    }
++}
++
+ inline void restore(const Mesh& mesh, const nlohmann::json& plant) {
++    const auto lod = plant.find("tree_lod");
++    Plan value;
++    if (lod != plant.end() && lod->is_array() && lod->size() <= 4000000) {
++        auto words = std::make_shared<std::vector<uint32_t>>();
++        for (const auto& word : *lod) {
++            if (!word.is_number_unsigned() || word.get<uint64_t>() > UINT32_MAX) {
++                words->clear();
++                break;
++            }
++            words->push_back(word.get<uint32_t>());
++        }
++        if (!words->empty()) {
++            value = std::move(words);
++        }
++    }
++    setPlan(mesh, std::move(value));
+     const auto it = plant.find("card_material");
+     bindName(mesh, it != plant.end() && it->is_string() ? it->get<std::string>() : "");
+ }
+diff --git a/RayTrophiStudio/source/include/Vegetation/PlantSourceIO.h b/RayTrophiStudio/source/include/Vegetation/PlantSourceIO.h
+--- a/RayTrophiStudio/source/include/Vegetation/PlantSourceIO.h
++++ b/RayTrophiStudio/source/include/Vegetation/PlantSourceIO.h
+@@ -73,6 +73,7 @@
+     Vegetation::copyBinding(source, mesh);
+ #else
+     PlantCard::bindName(mesh, PlantCard::lookup(source));
++    PlantCard::setPlan(mesh, PlantCard::plan(source));
+     if (flowers(source)) {
+         markFlower(mesh);
+     }
+diff --git a/RayTrophiStudio/source/include/Viewport/ScatterLodCache.h b/RayTrophiStudio/source/include/Viewport/ScatterLodCache.h
+--- a/RayTrophiStudio/source/include/Viewport/ScatterLodCache.h
++++ b/RayTrophiStudio/source/include/Viewport/ScatterLodCache.h
+@@ -15,7 +15,7 @@
+ 
+ namespace ScatterLodCache {
+ 
+-inline constexpr std::uint32_t kCacheFormatVersion = 4u;
++inline constexpr std::uint32_t kCacheFormatVersion = 5u;
+ 
+ // Both levels share the same immutable geometry and selection seed.
+ std::uint64_t sourceKey(const ScatterLodBuilder::Input& in, std::uint32_t seed);
+diff --git a/RayTrophiStudio/source/src/Viewport/TreeLod.h b/RayTrophiStudio/source/src/Viewport/TreeLod.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Viewport/TreeLod.h
+@@ -0,0 +1,129 @@
++#pragma once
++
++#include "Viewport/ScatterLodBuilder.h"
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++
++// Grid resampling and projected leaf area compensation follow the approach
++// in SamG-Coder/ProcThreeTree src/lod.js (MIT). No generator dependency here.
++namespace TreeLod {
++using namespace ScatterLodBuilder;
++
++inline bool generate(const Input& in, const std::vector<uint32_t>& p,
++                     float keep, Output& out) {
++    if (p.size() < 8 || p[0] != 1 || !in.indices || !in.positions ||
++        p[1] >= in.vertexCount || p[2] > p.size() / 5 || !(keep > 0 && keep < 1)) {
++        return false;
++    }
++    out = {};
++    out.sourceTriangles = in.indexCount / 3;
++    const float factor = std::clamp(keep * 0.5f, 0.10f, 0.95f);
++    const float step = std::sqrt(factor);
++    const auto vertex = [&](size_t i, size_t pivot, float scale) {
++        for (size_t k = 0; k < 3; ++k) {
++            const float b = in.positions[3 * pivot + k];
++            out.positions.push_back(b + (in.positions[3 * i + k] - b) * scale);
++            out.normals.push_back(in.normals ? in.normals[3 * i + k] : float(k == 1));
++        }
++        if (in.uvs) {
++            out.uvs.insert(out.uvs.end(), in.uvs + i * 2, in.uvs + i * 2 + 2);
++        }
++        if (in.matIds) {
++            out.matIds.push_back(in.matIds[i]);
++        }
++    };
++    std::vector<bool> alive(p[2]);
++    size_t cursor = 3;
++    size_t previousEnd = 0;
++    for (size_t i = 0; i < alive.size(); ++i) {
++        if (cursor + 5 > p.size()) {
++            return false;
++        }
++        const auto parent = p[cursor++];
++        const auto level = p[cursor++];
++        const auto radius = p[cursor++];
++        size_t base = p[cursor++];
++        const auto count = p[cursor++];
++        if (parent > i || base < previousEnd || base > p[1]) {
++            return false;
++        }
++        // Parents precede children. The radius cutoff is monotone across levels.
++        alive[i] = (!parent || alive[parent - 1]) &&
++                   (level < 3 || factor >= 0.12f || radius >= p[5] * 0.015f ||
++                    std::fmod(i * 0.754877666, 1.0) >= 0.06);
++        out.keptComponents += alive[i];
++        for (size_t g = 0; g < count; ++g) {
++            if (cursor + 2 > p.size()) {
++                return false;
++            }
++            const size_t rows = p[cursor++];
++            const size_t cols = p[cursor++];
++            if (!rows || !cols || rows >= p[1] || cols >= p[1] ||
++                rows + 1 > (p[1] - base) / (cols + 1)) {
++                return false;
++            }
++            if (alive[i]) {
++                const size_t h = (std::min)(rows, std::max<size_t>(2, std::lround(rows * step)));
++                const size_t w = (std::min)(cols, std::max<size_t>(3, std::lround(cols * step)));
++                for (size_t r = 0; r <= h; ++r) {
++                    const size_t row = (r * rows + h / 2) / h;
++                    for (size_t c = 0; c <= w; ++c) {
++                        const size_t col = (c * cols + w / 2) / w;
++                        const size_t v = base + row * (cols + 1) + col;
++                        vertex(v, v, 1.f);
++                        if (r && c) {
++                            const uint32_t d = uint32_t(out.positions.size() / 3 - 1);
++                            const uint32_t a = d - uint32_t(w) - 2;
++                            out.indices.insert(out.indices.end(), {a, a + 1, d, a, d, d - 1});
++                        }
++                    }
++                }
++            }
++            base += (rows + 1) * (cols + 1);
++        }
++        previousEnd = base;
++    }
++    const size_t blades = (in.vertexCount - p[1]) / 6;
++    if (!blades || p[1] + blades * 6 != in.vertexCount || blades > in.indexCount / 12) {
++        return false;
++    }
++    std::vector<size_t> selected;
++    size_t blade = 0;
++    const double share = (std::min)(1.0, 1.3 * std::pow(double(factor), 0.65));
++    while (cursor < p.size()) {
++        if (cursor + 2 > p.size()) {
++            return false;
++        }
++        const auto owner = p[cursor++];
++        const auto count = p[cursor++];
++        if (owner >= alive.size() || count > blades - blade) {
++            return false;
++        }
++        for (size_t j = 0; j < count; ++j, ++blade) {
++            // Independent of the atlas quadrant. Lower levels keep a subset.
++            if (alive[owner] && std::fmod(blade * 0.61803398875, 1.0) < share) {
++                selected.push_back(blade);
++            }
++        }
++    }
++    if (blade != blades || selected.empty()) {
++        return false;
++    }
++    out.components = alive.size() + blades;
++    out.keptComponents += selected.size();
++    out.keptAreaShare = float(selected.size()) / float(blades);
++    out.widen = (std::min)(1.6f, std::pow(1.f / out.keptAreaShare, 0.4f));
++    for (const size_t i : selected) {
++        const size_t base = p[1] + 6 * i;
++        const auto a = uint32_t(out.positions.size() / 3);
++        // Preserve the petiole at the centre of the first row.
++        for (size_t k : {0u, 2u, 5u, 3u}) {
++            vertex(base + k, base + 1, out.widen);
++        }
++        out.indices.insert(out.indices.end(), {a, a + 1, a + 2, a, a + 2, a + 3});
++    }
++    out.triangles = out.indices.size() / 3;
++    return out.triangles > 0 && out.triangles < out.sourceTriangles;
++}
++} // namespace TreeLod
+diff --git a/RayTrophiStudio/source/include/Viewport/ScatterLodBuilder.h b/RayTrophiStudio/source/include/Viewport/ScatterLodBuilder.h
+--- a/RayTrophiStudio/source/include/Viewport/ScatterLodBuilder.h
++++ b/RayTrophiStudio/source/include/Viewport/ScatterLodBuilder.h
+@@ -52,6 +52,7 @@
+     // Only authored vegetation may drop disconnected pieces. A rigid mesh
+     // with multiple islands (e.g. windows or gravel) keeps them all.
+     bool foliage = false;
++    bool tree = false; // explicit tree staging only, never a grass/flower heuristic
+ };
+ 
+ struct Output {
+diff --git a/RayTrophiStudio/source/src/Viewport/ScatterLodCache.cpp b/RayTrophiStudio/source/src/Viewport/ScatterLodCache.cpp
+--- a/RayTrophiStudio/source/src/Viewport/ScatterLodCache.cpp
++++ b/RayTrophiStudio/source/src/Viewport/ScatterLodCache.cpp
+@@ -89,6 +89,7 @@
+     std::uint64_t h = 1469598103934665603ull;
+     h = fnvMixPod(h, kCacheFormatVersion);
+     h = fnvMixPod(h, static_cast<std::uint8_t>(in.foliage));
++    h = fnvMixPod(h, static_cast<std::uint8_t>(in.tree));
+     h = fnvMixPod(h, seed);
+     h = fnvMixPod(h, static_cast<std::uint64_t>(in.vertexCount));
+     h = fnvMixPod(h, static_cast<std::uint64_t>(in.indexCount));
+diff --git a/RayTrophiStudio/source/src/Viewport/ScatterLodBuilder.cpp b/RayTrophiStudio/source/src/Viewport/ScatterLodBuilder.cpp
+--- a/RayTrophiStudio/source/src/Viewport/ScatterLodBuilder.cpp
++++ b/RayTrophiStudio/source/src/Viewport/ScatterLodBuilder.cpp
+@@ -40,6 +40,74 @@
+     return false;
+ }
+ 
++// Run QEM independently on each substantial support. A failed collapse
++// keeps that entire island. Never hand a collection of twigs to global QEM.
++template<class Components>
++void simplifyTreeIslands(Output& out, const Components& comps,
++                         const std::vector<uint32_t>& triComp, float keep) {
++    std::vector<std::vector<uint32_t>> islands(comps.size());
++    size_t offset = 0;
++    for (auto id : triComp) {
++        if (comps[id].kept) {
++            islands[id].insert(islands[id].end(), out.indices.begin() + offset,
++                               out.indices.begin() + offset + 3);
++            offset += 3;
++        }
++    }
++    Output merged;
++    std::vector<uint32_t> local(out.positions.size() / 3, UINT32_MAX);
++    for (const auto& ids : islands) {
++        if (ids.empty()) {
++            continue;
++        }
++        Output part;
++        for (auto i : ids) {
++            if (local[i] == UINT32_MAX) {
++                local[i] = uint32_t(part.positions.size() / 3);
++                const auto copy = [i](auto& dst, const auto& src, size_t stride) {
++                    if (!src.empty()) {
++                        const auto it = src.begin() + i * stride;
++                        dst.insert(dst.end(), it, it + stride);
++                    }
++                };
++                copy(part.positions, out.positions, 3);
++                copy(part.normals, out.normals, 3);
++                copy(part.uvs, out.uvs, 2);
++                copy(part.matIds, out.matIds, 1);
++            }
++            part.indices.push_back(local[i]);
++        }
++        if (ids.size() >= kMinSourceTriangles * 3) {
++            Input wood{part.positions.data(), part.normals.data(),
++                       part.uvs.empty() ? nullptr : part.uvs.data(),
++                       part.matIds.empty() ? nullptr : part.matIds.data(),
++                       part.positions.size() / 3, part.indices.data(), part.indices.size()};
++            Output reduced;
++            float error = 0;
++            if (ScatterLodSimplifier::simplify(wood, std::max(keep, 0.4f), reduced,
++                                               nullptr, &error) && reduced.triangles >= 4) {
++                part = std::move(reduced);
++            }
++        }
++        const auto base = uint32_t(merged.positions.size() / 3);
++        for (auto i : part.indices) {
++            merged.indices.push_back(base + i);
++        }
++        const auto append = [](auto& dst, const auto& src) {
++            dst.insert(dst.end(), src.begin(), src.end());
++        };
++        append(merged.positions, part.positions);
++        append(merged.normals, part.normals);
++        append(merged.uvs, part.uvs);
++        append(merged.matIds, part.matIds);
++    }
++    out.positions.swap(merged.positions);
++    out.normals.swap(merged.normals);
++    out.uvs.swap(merged.uvs);
++    out.matIds.swap(merged.matIds);
++    out.indices.swap(merged.indices);
++    out.triangles = out.indices.size() / 3;
++}
+ } // namespace
+ 
+ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::string* why) {
+@@ -98,6 +166,7 @@
+     std::vector<std::uint32_t> compOfRoot(weldCount, UINT32_MAX);
+     std::vector<std::uint32_t> triComp(triCount);
+     struct Comp {
++        size_t faces = 0;
+         double area = 0.0;
+         double cx = 0.0, cy = 0.0, cz = 0.0;
+         float scale = 1.0f;
+@@ -127,6 +196,7 @@
+         Comp& c = comps[ci];
+         c.bottom = (std::min)({c.bottom, p0[1], p1[1], p2[1]});
+         c.top = (std::max)({c.top, p0[1], p1[1], p2[1]});
++        ++c.faces;
+         c.area += area;
+         c.cx += area * (p0[0] + p1[0] + p2[0]) / 3.0;
+         c.cy += area * (p0[1] + p1[1] + p2[1]) / 3.0;
+@@ -136,6 +206,9 @@
+     out.components = comps.size();
+     if (!in.foliage && comps.size() != 1)
+         return fail(why, "rigid_islands");
++    if (in.tree && comps.size() < kMinComponents) {
++        return fail(why, "tree_no_cards");
++    }
+     if (comps.size() < kMinComponents) {
+         if (ScatterLodSimplifier::simplify(in, keep, out, why)) {
+             out.components = comps.size();
+@@ -158,7 +231,10 @@
+         const float height = hi[1]-lo[1];
+         const bool structural = triCount >= 8000 && height > cell &&
+             (comps[i].bottom <= lo[1]+cell || comps[i].top-comps[i].bottom >= height*0.25f);
+-        comps[i].anchor = structural || comps[i].area >= kAnchorAreaShare * totalArea;
++        // Only simple cards can be dropped. Closed tubes and complex islands
++        // are retained even if the bark shares a material with the leaves.
++        comps[i].anchor = (in.tree && comps[i].faces > 4) ||
++            structural || comps[i].area >= kAnchorAreaShare * totalArea;
+         if (comps[i].anchor) {
+             comps[i].kept = true;
+         } else {
+@@ -166,7 +242,10 @@
+             order.push_back(i);
+         }
+     }
+-    if (order.size() < kMinComponents || thinnableArea < 0.3 * totalArea) {
++    if (in.tree && (order.empty() || thinnableArea <= 0)) {
++        return fail(why, "tree_no_cards");
++    }
++    if (!in.tree && (order.size() < kMinComponents || thinnableArea < 0.3 * totalArea)) {
+         if (ScatterLodSimplifier::simplify(in, keep, out, why)) {
+             out.components = comps.size();
+             out.usedSimplifier = true;
+@@ -179,7 +258,8 @@
+         return ha != hb ? ha < hb : a < b;
+     });
+     double keptArea = 0.0;
+-    const double targetArea = static_cast<double>(keep) * thinnableArea;
++    const double targetArea = (in.tree ? std::max(0.32, double(keep)) : double(keep)) *
++                              thinnableArea;
+     for (std::uint32_t i : order) {
+         if (keptArea >= targetArea && keptArea > 0.0) break;
+         comps[i].kept = true;
+@@ -188,11 +268,14 @@
+     out.keptAreaShare = static_cast<float>(keptArea / thinnableArea);
+     out.widen = (std::min)(kMaxWiden,
+                            std::pow(1.0f / (std::max)(out.keptAreaShare, 1e-3f), kWidenExponent));
++    if (in.tree) {
++        out.widen = std::sqrt(1.f / out.keptAreaShare);
++    }
+     if (out.widen < 1.0f) out.widen = 1.0f;
+ 
+     std::size_t keptTris = 0;
+     for (std::size_t t = 0; t < triCount; ++t) keptTris += comps[triComp[t]].kept ? 1u : 0u;
+-    if (keptTris > static_cast<std::size_t>(kMaxTriangleRatio * static_cast<float>(triCount)))
++    if (!in.tree && keptTris > static_cast<std::size_t>(kMaxTriangleRatio * float(triCount)))
+         return fail(why, "no_saving");
+     for (const Comp& c : comps) out.keptComponents += c.kept ? 1u : 0u;
+ 
+@@ -292,6 +375,12 @@
+         }
+     }
+     out.triangles = keptTris;
++    if (in.tree) {
++        simplifyTreeIslands(out, comps, triComp, keep);
++        if (out.triangles > kMaxTriangleRatio * triCount) {
++            return fail(why, "no_saving");
++        }
++    }
+     return true;
+ }
+ 
+diff --git a/RayTrophiStudio/source/include/Viewport/ScatterLodReport.h b/RayTrophiStudio/source/include/Viewport/ScatterLodReport.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/include/Viewport/ScatterLodReport.h
+@@ -0,0 +1,33 @@
++#pragma once
++#include "json.hpp"
++#include <array>
++#include <map>
++#include <mutex>
++#include <string>
++
++namespace ScatterLodReport {
++struct Entry {
++    size_t source;
++    std::array<size_t, 2> levels;
++    std::string kind;
++};
++inline std::mutex mutex;
++inline std::map<int, std::map<std::string, Entry>> entries;
++
++inline void publish(int group, const std::string& key, const Entry& entry) {
++    std::lock_guard lock(mutex);
++    entries[group][key] = entry;
++}
++
++inline nlohmann::json read(int group) {
++    std::lock_guard lock(mutex);
++    auto result = nlohmann::json::array();
++    if (const auto it = entries.find(group); it != entries.end()) {
++        for (const auto& [key, e] : it->second) {
++            result.push_back({{"mesh", key}, {"source", e.kind}, {"lod0", e.source},
++                              {"lod1", e.levels[0]}, {"lod2", e.levels[1]}});
++        }
++    }
++    return result;
++}
++} // namespace ScatterLodReport
+diff --git a/RayTrophiStudio/source/src/Backend/VulkanBackend_ScatterLod.cpp b/RayTrophiStudio/source/src/Backend/VulkanBackend_ScatterLod.cpp
+--- a/RayTrophiStudio/source/src/Backend/VulkanBackend_ScatterLod.cpp
++++ b/RayTrophiStudio/source/src/Backend/VulkanBackend_ScatterLod.cpp
+@@ -12,6 +12,8 @@
+ 
+ #include "Backend/VulkanBackend.h"
+ #include "TriangleMesh.h"
++#include "../Viewport/TreeLod.h"
++#include "Viewport/ScatterLodReport.h"
+ #include "../Viewport/PlantVertexTint.h"
+ #include "../Viewport/ScatterLodBounds.h"
+ #include "Viewport/ScatterLodSource.h"
+@@ -183,7 +185,38 @@
+     if (!tinted.empty()) {
+         in.matIds = tinted.data();
+     }
+-    const auto sourceKey = ScatterLodCache::sourceKey(in, seed);
++    PlantCard::Plan plan;
++    PlantCard::Mesh identity;
++    if (in.foliage && indices) {
++        for (const auto& source : group.sources) {
++            for (const auto& mesh : source.flat_meshes) {
++                if (!mesh || !mesh->geometry) {
++                    continue;
++                }
++                if (mesh->geometry->indices.data() == indices) {
++                    identity = mesh;
++                    plan = PlantCard::plan(mesh);
++                    const bool tall = source.has_local_bbox &&
++                        source.local_bbox.max.y - source.local_bbox.min.y >= 3.f;
++                    const bool imported = !source.asset_relative_path.empty() ||
++                        !source.asset_id.starts_with("plant:");
++                    in.tree = plan || (tall && imported &&
++                                       sourceTris >= ScatterLod::kAutoTreeMinTriangles);
++                }
++            }
++        }
++    }
++    if (in.foliage && indices && !identity && sourceTris >= ScatterLod::kAutoTreeMinTriangles) {
++        // TreeCardBake joins library bark and leaf primitives for raster only.
++        in.tree = true;
++    }
++    auto sourceKey = ScatterLodCache::sourceKey(in, seed);
++    if (plan) {
++        for (auto word : *plan) {
++            sourceKey = (sourceKey ^ word) * 1099511628211ull;
++        }
++    }
++    ScatterLodReport::Entry entry{sourceTris, {}, plan ? "generator" : "components"};
+     for (int level = 1; level <= 2; ++level) {
+         if (level == 2 && lod.lod2_keep == lod.lod1_keep) {
+             break;
+@@ -194,7 +227,12 @@
+         const auto cacheKey = ScatterLodCache::levelKey(sourceKey, keep);
+         bool cacheHit = ScatterLodCache::load(cacheKey, out);
+         if (!cacheHit) {
+-            if (!ScatterLodBuilder::build(in, keep, seed, out, &why)) {
++            const bool ok = plan ? TreeLod::generate(in, *plan, keep, out) :
++                                   ScatterLodBuilder::build(in, keep, seed, out, &why);
++            if (!ok) {
++                if (plan) {
++                    why = "invalid_tree_plan";
++                }
+                 report += " | lod" + std::to_string(level) + " none (" + why + ", " +
+                           std::to_string(out.components) + " comps)";
+                 if (why != "no_saving" && why != "qem_no_saving") break;
+@@ -314,6 +352,7 @@
+         if (group.wind_settings.enabled)
+             m_foliageWindLodGeometry[key] = FoliageWindLodGeometry{out.positions, out.indices};
+         builtKeys[level - 1] = key;
++        entry.levels[level - 1] = out.triangles;
+         previousTris = out.triangles;
+ 
+         char buf[192];
+@@ -331,6 +370,7 @@
+         if (!in.foliage && builtKeys[0].empty() && builtKeys[1].empty())
+             ownerIt->second.scatterCut = {};
+     }
++    ScatterLodReport::publish(group.id, sourceMeshKey, entry);
+     SCENE_LOG_INFO(report);
+ }
+ 
+diff --git a/RayTrophiStudio/source/include/Api/RtApiScatter.h b/RayTrophiStudio/source/include/Api/RtApiScatter.h
+--- a/RayTrophiStudio/source/include/Api/RtApiScatter.h
++++ b/RayTrophiStudio/source/include/Api/RtApiScatter.h
+@@ -264,6 +264,7 @@
+ // are what the GPU applies. Keep fractions are baked into the LOD meshes:
+ // changing them rebuilds the raster geometry.
+ struct ScatterLodInfo {
++    std::string built_meshes_json = "[]";
+     std::string mode = "auto";      // stored mode
+     bool foliage = false;           // wind-animated, non-transient (proxy card allowed in auto)
+     float lod1_px = 0.0f, lod2_px = 0.0f, proxy_px = 0.0f, cull_px = 0.0f;  // authored (custom)
+diff --git a/RayTrophiStudio/source/src/Api/RtApiScatterLod.cpp b/RayTrophiStudio/source/src/Api/RtApiScatterLod.cpp
+--- a/RayTrophiStudio/source/src/Api/RtApiScatterLod.cpp
++++ b/RayTrophiStudio/source/src/Api/RtApiScatterLod.cpp
+@@ -11,6 +11,7 @@
+ #include "InstanceManager.h"
+ #include "ProjectManager.h"
+ #include "Viewport/ScatterLod.h"
++#include "Viewport/ScatterLodReport.h"
+ #include "Viewport/ScatterLodSource.h"
+ #include "Api/RtApiScatter.h"
+ #include "Api/RtApiRender.h"
+@@ -46,6 +47,7 @@
+     const ScatterLod::Resolved r =
+         ScatterLod::resolve(s, isFoliage(*group), maxSourceTris, maxSourceRadius);
+     out = ScatterLodInfo{};
++    out.built_meshes_json = ScatterLodReport::read(group->id).dump();
+     out.mode = ScatterLod::modeName(ScatterLod::modeOf(s));
+     out.foliage = isFoliage(*group);
+     out.lod1_px = s.lod1_px;
+diff --git a/RayTrophiStudio/source/src/Api/RtIpc.cpp b/RayTrophiStudio/source/src/Api/RtIpc.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpc.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpc.cpp
+@@ -3656,6 +3656,7 @@
+             rtapi::Result r = rtapi::getScatterLod(group, l);
+             if (!r.ok) return json{{"__error", r.error}};
+             return json{{"mode", l.mode}, {"foliage", l.foliage},
++                        {"built_meshes", json::parse(l.built_meshes_json)},
+                         {"lod1_px", l.lod1_px}, {"lod2_px", l.lod2_px},
+                         {"proxy_px", l.proxy_px}, {"cull_px", l.cull_px},
+                         {"lod1_keep", l.lod1_keep}, {"lod2_keep", l.lod2_keep},
+diff --git a/RayTrophiStudio/source/src/Api/RtPython.cpp b/RayTrophiStudio/source/src/Api/RtPython.cpp
+--- a/RayTrophiStudio/source/src/Api/RtPython.cpp
++++ b/RayTrophiStudio/source/src/Api/RtPython.cpp
+@@ -1453,6 +1453,7 @@
+         py::dict d;
+         d["mode"] = l.mode;
+         d["foliage"] = l.foliage;
++        d["built_meshes"] = py::module_::import("json").attr("loads")(l.built_meshes_json);
+         d["lod1_px"] = l.lod1_px;
+         d["lod2_px"] = l.lod2_px;
+         d["proxy_px"] = l.proxy_px;
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+@@ -12345,7 +12345,7 @@
+ static const MethodDescriptor desc_scatter_get_lod = {
+     "scatter.get_lod", "scatter",
+     "Return a scatter group's LOD chain settings (authored and effective thresholds, keep fractions)",
+-    "Thresholds are projected bounding-sphere DIAMETERS in pixels of the viewport height: below lod1_px an instance draws the component-thinned LOD1, below lod2_px LOD2, below proxy_px the cross-ribbon card. effective_* is what the GPU applies (mode auto = defaults, proxy card only for wind foliage; off = source mesh everywhere). Independent of viewport.set_quality, which only drives the triangle-target budget. Which sources actually got LOD meshes (and why not) is in the log lines tagged [ScatterLod]; the visible result is viewport.frame_telemetry lod_triangles/lod_instances.",
++    "Thresholds are projected bounding-sphere DIAMETERS in pixels of the viewport height: below lod1_px an instance draws the component-thinned LOD1, below lod2_px LOD2, below proxy_px the cross-ribbon card. effective_* is what the GPU applies (mode auto = defaults, proxy card only for wind foliage; off = source mesh everywhere). Independent of viewport.set_quality, which only drives the triangle-target budget. built_meshes lists the last raster build per mesh with source (generator/components) and lod0/lod1/lod2 triangle counts (0 means unavailable); the visible result is viewport.frame_telemetry lod_triangles/lod_instances.",
+     "read", "Read", false, "any",
+     "scatter|get|lod|foliage|performance",
+     "scatter.set_lod|viewport.frame_telemetry|viewport.frame_timings",

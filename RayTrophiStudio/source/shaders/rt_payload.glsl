@@ -164,6 +164,10 @@ const uint BOUNCE_GLASS_REFLECT = 6u;
 // lying in fog starved its paths of budget and rendered black (2026-09-28).
 // The photon pass treats it like SPECULAR/TRANSPARENT: keep walking.
 const uint BOUNCE_MEDIUM_PASS = 7u;
+// Written by raygen BEFORE the trace, for a segment that is still sharp (only
+// clear glass, water or a medium since the camera): the miss shader then draws
+// the stars and the moon disc (night_sky.glsl).
+const uint BOUNCE_SHARP_SEGMENT = 8u;
 
 // Shared classification before/after a finite atmosphere segment is added.
 bool plIsTransparentPass(RayPayload p, vec3 direction) {

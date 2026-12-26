@@ -1,0 +1,816 @@
+diff --git a/RayTrophiStudio/source/include/Backend/TerrainRasterDraw.h b/RayTrophiStudio/source/include/Backend/TerrainRasterDraw.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/include/Backend/TerrainRasterDraw.h
+@@ -0,0 +1,48 @@
++#pragma once
++#include "TerrainRasterLod.h"
++#include <mutex>
++
++namespace TerrainRaster {
++struct Settings {
++    bool enabled = true;
++    float pixels = 0.75f;
++    uint64_t revision = 1;
++};
++struct State {
++    Settings settings;
++    std::array<Counts, 3> passes{};
++};
++inline std::mutex guard;
++inline State state;
++
++inline Settings settings() {
++    std::lock_guard lock(guard);
++    return state.settings;
++}
++
++template<class Mesh, class Instances>
++bool active(const Mesh& mesh, const Instances& instances, const Settings& options) {
++    return options.enabled && mesh.terrainGrid && !mesh.shadowGeometryRevision &&
++           mesh.instanceCount == 1 && mesh.instanceIndices.size() == 1 &&
++           mesh.instanceIndices.front() < instances.size() &&
++           instances[mesh.instanceIndices.front()].mask && mesh.indexBuffer.buffer;
++}
++
++template<class Mesh, class Instances, class Matrix, class Draw>
++Counts submit(const Mesh& mesh, const Instances& instances, const Matrix& vp,
++              unsigned width, unsigned height, int pass, Settings options, Draw draw) {
++    const auto model = vp * instances[mesh.instanceIndices.front()].transform;
++    Counts result = select(*mesh.terrainGrid, model.m, width, height, options.pixels, draw);
++    std::lock_guard lock(guard);
++    if (state.settings.revision == options.revision) {
++        auto& total = state.passes[pass];
++        total.draws += result.draws;
++        total.triangles += result.triangles;
++        total.culled += result.culled;
++        for (int i = 0; i < 4; ++i) {
++            total.levels[i] += result.levels[i];
++        }
++    }
++    return result;
++}
++} // namespace TerrainRaster
+diff --git a/RayTrophiStudio/source/include/Backend/TerrainRasterLod.h b/RayTrophiStudio/source/include/Backend/TerrainRasterLod.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/include/Backend/TerrainRasterLod.h
+@@ -0,0 +1,210 @@
++#pragma once
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <cstdint>
++#include <map>
++#include <memory>
++#include <vector>
++
++namespace TerrainRaster {
++struct Range {
++    uint32_t first = 0, count = 0;
++    float error = 0;
++};
++struct Tile {
++    int base = 0;
++    float lo[3]{}, hi[3]{};
++    std::array<Range, 4> levels{};
++};
++struct Grid {
++    std::vector<Tile> tiles;
++};
++struct Counts {
++    uint64_t culled = 0, draws = 0, triangles = 0;
++    std::array<uint64_t, 4> levels{};
++};
++
++namespace detail {
++struct Point {
++    int x, z;
++};
++
++// Split every boundary edge down to the original unit segments. A corner
++// triangle can have two such edges, so process both resulting children.
++inline void emit(std::vector<uint32_t>& indices, int stride, int w, int h,
++                 Point a, Point b, Point c) {
++    for (int i = 0; i < 3; ++i) {
++        if ((a.x == b.x && (a.x == 0 || a.x == w) && std::abs(a.z-b.z) > 1) ||
++            (a.z == b.z && (a.z == 0 || a.z == h) && std::abs(a.x-b.x) > 1)) {
++            Point mid{(a.x+b.x)/2, (a.z+b.z)/2};
++            emit(indices, stride, w, h, a, mid, c);
++            emit(indices, stride, w, h, mid, b, c);
++            return;
++        }
++        Point next = a;
++        a = b;
++        b = c;
++        c = next;
++    }
++    for (Point p : {a,b,c}) {
++        indices.push_back(uint32_t(p.z*stride+p.x));
++    }
++}
++
++inline auto patterns(std::vector<uint32_t>& indices, int stride, int w, int h) {
++    std::array<Range, 4> result{};
++    for (int k = 0; k < 4; ++k) {
++        int step = 1 << k;
++        if (w%step || h%step) {
++            break;
++        }
++        auto& range = result[k];
++        range.first = uint32_t(indices.size());
++        for (int z = 0; z < h; z += step) {
++            for (int x = 0; x < w; x += step) {
++                Point a{x,z}, b{x+step,z}, c{x+step,z+step}, d{x,z+step};
++                emit(indices, stride, w, h, a, c, b);
++                emit(indices, stride, w, h, a, d, c);
++            }
++        }
++        range.count = uint32_t(indices.size()) - range.first;
++    }
++    return result;
++}
++} // namespace detail
++
++// Only accept the exact welded TerrainManager grid. Prefix remains the canonical
++// index stream for picking, RT and unsupported draw paths. Templates use baseVertex.
++inline std::shared_ptr<Grid> build(const std::vector<float>& p, std::vector<uint32_t>& idx) {
++    if (idx.size() < 6 || idx[1] < 3 || p.size()/3 > INT32_MAX) {
++        return {};
++    }
++    int stride = int(idx[1]-1);
++    if (stride < 2 || size_t(stride) > p.size()/3) {
++        return {};
++    }
++    int rows = int(p.size()/3/stride);
++    if (rows < 2 || size_t(rows)*stride*3 != p.size() ||
++        size_t(rows-1)*(stride-1)*6 != idx.size() || idx.size() > UINT32_MAX-200000) {
++        return {};
++    }
++    for (int z = 0; z < rows-1; ++z) {
++        for (int x = 0; x < stride-1; ++x) {
++            unsigned i = z*stride+x;
++            unsigned j = i+stride;
++            const auto* q = idx.data()+6ull*(z*(stride-1)+x);
++            if (q[0]!=i || q[1]!=j+1 || q[2]!=i+1 || q[3]!=i || q[4]!=j || q[5]!=j+1) {
++                return {};
++            }
++        }
++    }
++    auto grid = std::make_shared<Grid>();
++    std::map<std::pair<int,int>, std::array<Range,4>> cache;
++    // Most terrains are 2^N vertices. Use a thin full-resolution tail so the
++    // 63-cell remainder does not force a full-detail strip around the world.
++    auto span = [](int left) {
++        return left >= 8 ? std::min(64, left-left%8) : left;
++    };
++    for (int z = 0; z < rows-1; z += span(rows-1-z)) {
++        int h = span(rows-1-z);
++        for (int x = 0; x < stride-1; x += span(stride-1-x)) {
++            int w = span(stride-1-x);
++            auto& tile = grid->tiles.emplace_back();
++            tile.base = z*stride+x;
++            auto& pattern = cache[{w,h}];
++            if (!pattern[0].count) {
++                pattern = detail::patterns(idx, stride, w, h);
++            }
++            tile.levels = pattern;
++            auto y = [&](int a, int b) {
++                return p[size_t(tile.base + b*stride + a)*3+1];
++            };
++            for (int b = 0; b <= h; ++b) {
++                for (int a = 0; a <= w; ++a) {
++                    auto point = p.data()+size_t(tile.base+b*stride+a)*3;
++                    for (int axis = 0; axis < 3; ++axis) {
++                        auto v = point[axis];
++                        if (!(a || b)) {
++                            tile.lo[axis] = tile.hi[axis] = v;
++                        }
++                        tile.lo[axis] = std::min(tile.lo[axis], v);
++                        tile.hi[axis] = std::max(tile.hi[axis], v);
++                    }
++                }
++            }
++            // A coarse diagonal coincides with fine diagonals. Before stitching,
++            // the extrema of the difference occur at original vertices. Stitch
++            // corrections are bounded separately by the largest border residual.
++            for (int k = 1; k < 4 && pattern[k].count; ++k) {
++                int d = 1 << k;
++                float residual = 0, border = 0;
++                for (int b = 0; b <= h; ++b) {
++                    for (int a = 0; a <= w; ++a) {
++                        int i = std::min(w-d, a/d*d), j = std::min(h-d, b/d*d);
++                        float u = float(a-i)/d, v = float(b-j)/d;
++                        float coarse = (1-std::max(u,v))*y(i,j) + std::min(u,v)*y(i+d,j+d)
++                                     + (u > v ? (u-v)*y(i+d,j) : (v-u)*y(i,j+d));
++                        float error = std::abs(y(a,b)-coarse);
++                        residual = std::max(residual, error);
++                        if (!a || !b || a == w || b == h) {
++                            border = std::max(border, error);
++                        }
++                    }
++                }
++                tile.levels[k].error = residual+border;
++            }
++        }
++    }
++    return grid;
++}
++
++// Homogeneous clip planes, padded for temporal jitter. Near-plane intersections
++// use full resolution. A half-budget per surface bounds a direct LOD-to-LOD jump.
++template<class Draw>
++Counts select(const Grid& grid, const float (&m)[4][4], unsigned width, unsigned height,
++              float pixels, Draw draw) {
++    Counts stats;
++    for (const auto& tile : grid.tiles) {
++        unsigned outside = 63;
++        float minW = 1e30f;
++        for (int mask = 0; mask < 8; ++mask) {
++            float clip[4]{};
++            for (int r = 0; r < 4; ++r) {
++                clip[r] = m[r][3];
++                for (int j = 0; j < 3; ++j) {
++                    clip[r] += m[r][j] * ((mask & (1<<j)) ? tile.hi[j] : tile.lo[j]);
++                }
++            }
++            float w = clip[3];
++            minW = std::min(minW, w);
++            float pad = w + std::abs(w)*4.f/std::max(1u, std::min(width, height));
++            outside &= (clip[0] < -pad) | ((clip[0] > pad)<<1) | ((clip[1] < -pad)<<2) |
++                       ((clip[1] > pad)<<3) | ((clip[2] < -pad)<<4) | ((clip[2] > pad)<<5);
++        }
++        if (outside) {
++            ++stats.culled;
++            continue;
++        }
++        int chosen = 0;
++        if (minW > 0.0001f) {
++            float sx = width*(std::abs(m[0][1])+1.01f*std::abs(m[3][1]));
++            float sy = height*(std::abs(m[1][1])+1.01f*std::abs(m[3][1]));
++            float scale = std::hypot(sx, sy)/minW;
++            for (int k = 3; k > 0; --k) {
++                auto& r = tile.levels[k];
++                if (r.count && r.error*scale <= pixels) {
++                    chosen = k;
++                    break;
++                }
++            }
++        }
++        const auto& range = tile.levels[chosen];
++        draw(range, tile.base);
++        ++stats.draws;
++        ++stats.levels[chosen];
++        stats.triangles += range.count/3;
++    }
++    return stats;
++}
++} // namespace TerrainRaster
+diff --git a/RayTrophiStudio/source/include/Backend/TerrainRasterVulkan.h b/RayTrophiStudio/source/include/Backend/TerrainRasterVulkan.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/include/Backend/TerrainRasterVulkan.h
+@@ -0,0 +1,33 @@
++#pragma once
++#include "TerrainRasterDraw.h"
++#include <vulkan/vulkan.h>
++
++namespace TerrainRaster {
++template<class Mesh, class Instances, class Matrix>
++uint64_t cameraDraw(VkCommandBuffer cmd, const Mesh& mesh, const Instances& instances,
++                    const Matrix& vp, unsigned width, unsigned height, bool depth,
++                    Settings options, uint32_t first) {
++    return submit(mesh, instances, vp, width, height, depth ? 1 : 0, options,
++        [&](const Range& range, int base) {
++            vkCmdDrawIndexed(cmd, range.count, 1, range.first, base, first);
++        }).triangles;
++}
++
++template<class Mesh, class Instances, class Matrix, class Stats, class Light, class Record>
++void shadowDraw(VkCommandBuffer cmd, const Mesh& mesh, const Instances& instances,
++                const Matrix& vp, unsigned size, Settings options, uint32_t first,
++                Stats& stats, Light* light, Record record) {
++    vkCmdBindIndexBuffer(cmd, mesh.indexBuffer.buffer, 0, VK_INDEX_TYPE_UINT32);
++    const auto counts = submit(mesh, instances, vp, size, size, 2, options,
++        [&](const Range& range, int base) {
++            vkCmdDrawIndexed(cmd, range.count, 1, range.first, base, first);
++            record(range.count/3);
++        });
++    stats.totalTriangles += counts.triangles;
++    stats.totalDrawCalls += uint32_t(counts.draws);
++    if (light) {
++        light->triangles += counts.triangles;
++        light->drawCalls += uint32_t(counts.draws);
++    }
++}
++} // namespace TerrainRaster
+diff --git a/RayTrophiStudio/source/include/Backend/VulkanBackend.h b/RayTrophiStudio/source/include/Backend/VulkanBackend.h
+--- a/RayTrophiStudio/source/include/Backend/VulkanBackend.h
++++ b/RayTrophiStudio/source/include/Backend/VulkanBackend.h
+@@ -79,6 +79,7 @@
+ #include <array>
+ #include <chrono>
+ 
++namespace TerrainRaster { struct Grid; }
+ namespace Backend::MaterialTextureStorage { class Storage; }
+ 
+ namespace VulkanRT {
+@@ -3731,6 +3732,7 @@
+         bool shadowSkinBoundsValid = false;
+         uint64_t shadowGeometryRevision = 0;
+         std::shared_ptr<const ShadowGroupPlan> shadowGroups;
++        std::shared_ptr<const TerrainRaster::Grid> terrainGrid;
+         bool shadowSkinWorldBounds(const Matrix4x4& transform, AABB& out) const;
+         VulkanRT::BufferHandle normalBuffer;   // float3 normals  (GPU_ONLY)
+         VulkanRT::BufferHandle uvBuffer;       // float2 UVs (GPU_ONLY) — for MaterialPreview
+diff --git a/RayTrophiStudio/source/src/Api/RtIpc.cpp b/RayTrophiStudio/source/src/Api/RtIpc.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpc.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpc.cpp
+@@ -1,4 +1,5 @@
+ #include "RtPlayerIpcPolicy.h"
++#include "TerrainLodApi.h"
+ #include "Core/RuntimeProjectHost.h"
+ #include "Api/RtApiVdbVolume.h"
+ #include "Fluid/MixedGpuStageDiagnostics.h"
+@@ -5445,6 +5446,14 @@
+                         "flow", "wetness", "ice", "hardness"})},
+                     {"has_node_graph", info.has_node_graph}, {"dirty", info.dirty}};
+     };
++    if (method == "terrain.get_lod") {
++        return rtapi::terrainRasterLod();
++    }
++    if (method == "terrain.set_lod") {
++        return enqueueQuery([settings = params.value("settings", json(nullptr))](UIContext&) {
++            return rtapi::setTerrainRasterLodIpc(settings);
++        });
++    }
+     if (method == "terrain.list") {
+         return enqueueQuery([terrainInfoJson](UIContext&) {
+             std::vector<rtapi::TerrainInfo> terrains;
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+@@ -14663,6 +14663,19 @@
+ };
+ static const MethodRegistration reg_terrain_get(desc_terrain_get);
+ 
++static const MethodDescriptor desc_terrain_get_lod = {
++    "terrain.get_lod", "terrain",
++    "Read terrain raster LOD and cumulative main, depth and shadow tile counters.",
++    "Counts tiled submissions since set_lod, excluding fallback draws and cached shadows. Levels use strides 1,2,4,8.",
++    "read", "Read", false, "any",
++    "terrain|get|lod",
++    "terrain.set_lod",
++    nullptr, nullptr, nullptr, nullptr,
++    nullptr, 0,
++    true
++};
++static const MethodRegistration reg_terrain_get_lod(desc_terrain_get_lod);
++
+ static const MethodParam params_terrain_import_heightmap[] = {
+     {"filepath", "string", true, "", nullptr, nullptr, "string", false},
+     {"height_scale", "float", false, "", "100.0", nullptr, "number", false},
+@@ -15093,6 +15106,22 @@
+     true
+ };
+ static const MethodRegistration reg_terrain_set_layer(desc_terrain_set_layer);
++
++static const MethodParam params_terrain_set_lod[] = {
++    {"settings", "object", true, "enabled boolean or pixels 0.1 to 1.0, default true and 0.75. No effect on collision or RT.", nullptr, nullptr, nullptr, false},
++};
++static const MethodDescriptor desc_terrain_set_lod = {
++    "terrain.set_lod", "terrain",
++    "Configure runtime terrain raster LOD and reset counters.",
++    nullptr,
++    "write", "SceneWrite", false, "any",
++    "terrain|set|lod",
++    "terrain.get_lod",
++    nullptr, nullptr, nullptr, nullptr,
++    params_terrain_set_lod, 1,
++    true
++};
++static const MethodRegistration reg_terrain_set_lod(desc_terrain_set_lod);
+ 
+ static const MethodParam params_terrain_set_mesh_resolution[] = {
+     {"name", "string", true, "Terrain name", nullptr, nullptr, "string", false},
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcSecurity.cpp b/RayTrophiStudio/source/src/Api/RtIpcSecurity.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcSecurity.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcSecurity.cpp
+@@ -319,6 +319,8 @@
+     if (method == "vegetation.repair") return SceneWrite | FilesRead | FilesWrite;
+     if (method == "vegetation.add_to_scene") return SceneWrite | FilesRead;
+     if (method == "vegetation.scene_apply") return SceneWrite;
++    if (method == "terrain.get_lod") return Read;
++    if (method == "terrain.set_lod") return SceneWrite;
+     if (method == "vegetation.scatter") return SceneWrite;
+     if (method == "vegetation.draft") return SceneWrite;
+     if (method == "vegetation.catalog_preferences") return FilesRead | FilesWrite;
+diff --git a/RayTrophiStudio/source/src/Api/RtPlayerIpcPolicy.h b/RayTrophiStudio/source/src/Api/RtPlayerIpcPolicy.h
+--- a/RayTrophiStudio/source/src/Api/RtPlayerIpcPolicy.h
++++ b/RayTrophiStudio/source/src/Api/RtPlayerIpcPolicy.h
+@@ -140,6 +140,7 @@
+          // intensity of 0 really removes a light from the frame.
+          // viewport.set_shading stays out: Solid/Matcap are not built here.
+          method == "viewport.quality" || method == "viewport.set_quality" ||
++         method == "terrain.get_lod" || method == "terrain.set_lod" ||
+          method == "scatter.get_lod" || method == "scatter.set_lod" ||
+          method == "scatter.get_shadow" || method == "scatter.set_shadow" ||
+          method == "scatter.wind_hierarchy" || method == "scatter.wind_probe" ||
+diff --git a/RayTrophiStudio/source/src/Api/RtPython.cpp b/RayTrophiStudio/source/src/Api/RtPython.cpp
+--- a/RayTrophiStudio/source/src/Api/RtPython.cpp
++++ b/RayTrophiStudio/source/src/Api/RtPython.cpp
+@@ -1,4 +1,5 @@
+ #include "Fluid/MixedGpuStageDiagnostics.h"
++#include "TerrainLodApi.h"
+ #include "Api/RtApiVdbVolume.h"
+ #include "RtPythonLiquidEmission.h"
+ #include "RtPythonDomainWalls.h"
+@@ -4633,6 +4634,14 @@
+         d["dirty"] = info.dirty;
+         return d;
+     };
++    terrain.def("get_lod", []() {
++        return py::module_::import("json").attr("loads")(rtapi::terrainRasterLod().dump());
++    });
++    terrain.def("set_lod", [](py::dict settings) {
++        auto codec = py::module_::import("json");
++        auto text = py::cast<std::string>(codec.attr("dumps")(settings));
++        return codec.attr("loads")(rtapi::terrainRasterLod(nlohmann::json::parse(text)).dump());
++    }, py::arg("settings"), "Set enabled or pixels (0.1-1.0), resetting terrain counters.");
+     terrain.def("list", [terrain_info_to_dict]() -> py::list {
+         std::vector<rtapi::TerrainInfo> terrains;
+         requireResult(rtapi::listTerrains(terrains));
+diff --git a/RayTrophiStudio/source/src/Api/TerrainLodApi.h b/RayTrophiStudio/source/src/Api/TerrainLodApi.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Api/TerrainLodApi.h
+@@ -0,0 +1,48 @@
++#pragma once
++#include "Backend/TerrainRasterDraw.h"
++#include "json.hpp"
++
++namespace rtapi {
++inline nlohmann::json terrainRasterLod(const nlohmann::json& patch = nullptr) {
++    using namespace TerrainRaster;
++    std::lock_guard lock(guard);
++    auto& options = state.settings;
++    if (!patch.is_null()) {
++        if (!patch.is_object() || patch.empty()) {
++            throw std::invalid_argument("Provide enabled or pixels.");
++        }
++        Settings next = options;
++        for (const auto& [key, value] : patch.items()) {
++            if (key == "enabled" && value.is_boolean()) {
++                next.enabled = value.get<bool>();
++            } else if (key == "pixels" && value.is_number() && value >= 0.1 && value <= 1.0) {
++                next.pixels = value.get<float>();
++            } else {
++                throw std::invalid_argument("Use enabled (bool) and pixels (0.1 to 1.0).");
++            }
++        }
++        ++next.revision;
++        options = next;
++        state.passes = {};
++    }
++    nlohmann::json out = {{"enabled", options.enabled}, {"pixels", options.pixels},
++                          {"revision", options.revision}};
++    int i = 0;
++    for (auto key : {"main", "depth", "shadow"}) {
++        const auto& c = state.passes[i++];
++        out[key] = {{"culled", c.culled}, {"draws", c.draws},
++                    {"triangles", c.triangles}, {"levels", c.levels}};
++    }
++    return out;
++}
++inline nlohmann::json setTerrainRasterLodIpc(const nlohmann::json& params) {
++    try {
++        if (!params.is_object()) {
++            throw std::invalid_argument("Expected a settings object.");
++        }
++        return terrainRasterLod(params);
++    } catch (const std::exception& e) {
++        return {{"__error", e.what()}, {"code", "invalid_parameter"}, {"field", "settings"}};
++    }
++}
++} // namespace rtapi
+diff --git a/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp b/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp
+--- a/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp
++++ b/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp
+@@ -1,4 +1,5 @@
+ #include "Backend/VulkanStartupDiagnostics.h"
++#include "Backend/TerrainRasterVulkan.h"
+ #include "../Viewport/RayFusionScatterRevision.h"
+ #include "../Viewport/ScatterProxyUV.h"
+ #include "../Viewport/PlantCardMesh.h"
+@@ -5214,6 +5215,7 @@
+     //   yerde yasar. Bu dongunun bir KOPYASINI cikarmak, bu dosyada bugun
+     //   duzeltilen hatanin ta kendisiydi (kopyalanan kuyruk bir cagriyi
+     //   dusurmustu, bkz. RASTER_GPU_CULLING_NEVER_ENABLED.md).
++    const auto terrainOptions = TerrainRaster::settings();
+     for (int rasterPass = (depthPrepassActive ? 0 : 1); rasterPass <= 1;
+          ++rasterPass) {
+       const bool depthOnlyPass = (rasterPass == 0);
+@@ -5247,7 +5249,8 @@
+         }
+         // GPU culling acikken cizim, compute'un URETTIGI sikistirilmis
+         // matris buffer'indan ve indirect komuttan surulur.
+-        const bool cullDriven = m_rasterGpuCullActive && m_rasterGpuCull &&
++        const bool tiled = TerrainRaster::active(rmb, m_rasterInstances, terrainOptions);
++        const bool cullDriven = !tiled && m_rasterGpuCullActive && m_rasterGpuCull &&
+                                 rmb.cullDrawSlot != UINT32_MAX;
+         const bool useGlobalInstances =
+             m_rasterUseGlobalInstBuffer && m_rasterGlobalInstBuf;
+@@ -5286,6 +5289,8 @@
+         //   ve sonuc "makul ama yanlis" olurdu: kimse bug diye raporlamaz.
+         if (depthOnlyPass) {
+           // sayim yok
++        } else if (tiled) {
++            ++visibleFullInstanceTotal;
+         } else if (cullDriven) {
+           // Previous completed use of this slot. Proxy counts belong to the owner.
+           if (rmb.cullMeshIndex != UINT32_MAX) {
+@@ -5581,8 +5586,17 @@
+           if (rmb.indexBuffer.buffer && rmb.indexCount > 0) {
+             vkCmdBindIndexBuffer(cmd, rmb.indexBuffer.buffer, 0,
+                                  VK_INDEX_TYPE_UINT32);
+-            vkCmdDrawIndexed(cmd, rmb.indexCount, rmb.instanceCount, 0, 0,
+-                             firstInst);
++            if (tiled) {
++                const auto tris = TerrainRaster::cameraDraw(cmd, rmb, m_rasterInstances,
++                    viewProjUnjittered, sceneWidth, sceneHeight, depthOnlyPass,
++                    terrainOptions, firstInst);
++                if (!depthOnlyPass) {
++                    visibleTriangleTotal += tris;
++                    visibleFullTriangleTotal += tris;
++                }
++            } else {
++                vkCmdDrawIndexed(cmd, rmb.indexCount, rmb.instanceCount, 0, 0, firstInst);
++            }
+           } else {
+             vkCmdDraw(cmd, rmb.vertexCount, rmb.instanceCount, 0, firstInst);
+           }
+@@ -7554,6 +7568,7 @@
+     *old[i] = fresh[i];
+   }
+   rmb.vertexCount = static_cast<uint32_t>(count);
++  rmb.terrainGrid.reset();
+   rmb.indexCount = static_cast<uint32_t>(corners.size());
+   rmb.cpuPositions = std::move(positions);
+   rmb.cpuNormals = std::move(normals);
+@@ -9379,6 +9394,7 @@
+   };
+ 
+   struct RasterTriGroup {
++    bool terrain = false;
+     PlantWind::Profile wind;
+     std::string meshKey;
+     std::string nodeName;
+@@ -9551,6 +9567,7 @@
+         // TriangleMesh objects with the same nodeName don't collide and
+         // overwrite each other in m_rasterMeshes.
+         g.meshKey = "[Raster-Solo]-" + groupKey;
++        g.terrain = mesh->terrain_id >= 0;
+         g.wind = PlantWind::lookup(mesh);
+         g.nodeName = nodeName;
+         g.transform = mesh->transform ? mesh->transform->getFinal()
+@@ -9603,7 +9620,7 @@
+         grp.normals.reserve(grp.normals.size() + vertexCount * 3);
+         grp.uvs.reserve(grp.uvs.size() + vertexCount * 2);
+         grp.matIds.reserve(grp.matIds.size() + vertexCount);
+-        grp.indices.reserve(grp.indices.size() + idx.size());
++        grp.indices.reserve(grp.indices.size() + idx.size() + (grp.terrain ? 400000 : 0));
+         for (size_t v = 0; v < vertexCount; ++v) {
+           const Vec3 &p = Po[v];
+           const Vec3 n = No ? No[v] : Vec3(0.0f, 1.0f, 0.0f);
+@@ -9768,6 +9785,10 @@
+     // automatically whenever indexCount > 0 (see the raster passes).
+     if (!grp.indices.empty()) {
+       VulkanRT::BufferCreateInfo ici{};
++      const auto originalCount = grp.indices.size();
++      if (grp.terrain) {
++          rmb.terrainGrid = TerrainRaster::build(grp.positions, grp.indices);
++      }
+       ici.size = grp.indices.size() * sizeof(uint32_t);
+       // ACCELERATION: the RayFusion BLAS builds from THIS allocation, and
+       // the shadow/probe shaders read it back by device address. Without
+@@ -9783,8 +9804,9 @@
+       rmb.indexBuffer = m_device->createBuffer(ici);
+       if (rmb.indexBuffer.buffer) {
+         rasterUploads.upload(rmb.indexBuffer, grp.indices.data(), ici.size);
+-        rmb.indexCount = static_cast<uint32_t>(grp.indices.size());
+-      }
++        rmb.indexCount = static_cast<uint32_t>(originalCount);
++      }
++      grp.indices.resize(originalCount);
+     }
+ 
+     if (rmb.vertexBuffer.buffer) {
+diff --git a/RayTrophiStudio/source/src/Viewport/MaterialPreviewShadow.cpp b/RayTrophiStudio/source/src/Viewport/MaterialPreviewShadow.cpp
+--- a/RayTrophiStudio/source/src/Viewport/MaterialPreviewShadow.cpp
++++ b/RayTrophiStudio/source/src/Viewport/MaterialPreviewShadow.cpp
+@@ -1,4 +1,5 @@
+ #include "Backend/VulkanMaterialTextureBinding.h"
++#include "Backend/TerrainRasterVulkan.h"
+ #include "Viewport/RayFusionViewportPasses.h"
+ #include "../Fauna/Render/FaunaShadow.h"
+ #include "Backend/VulkanBackend.h"
+@@ -2116,6 +2117,7 @@
+     if (state->motion.size() > 2 * m_rasterMeshes.size()) {
+         state->motion.clear();
+     }
++    const auto terrainOptions = TerrainRaster::settings();
+     RTPERF_SCOPE("shadow.atlas.record");
+     for (const auto& [meshKey, mesh] : m_rasterMeshes) {
+         if (!mesh.vertexBuffer.buffer || mesh.vertexCount == 0u) continue;
+@@ -2151,6 +2153,9 @@
+         meshHash = shadowHashMix(meshHash, mesh.firstInstance);
+         meshHash = shadowHashMix(meshHash, mesh.matIdsHash);
+         meshHash = shadowHashMix(meshHash, mesh.shadowGeometryRevision);
++        if (mesh.terrainGrid) {
++            meshHash = shadowHashMix(meshHash, terrainOptions.revision);
++        }
+         if (mesh.hasSkinning) {
+             const uint64_t generation = mesh.rasterSkinPaletteGeneration
+                 ? mesh.rasterSkinPaletteGeneration : m_rasterSkinGeneration;
+@@ -2953,6 +2958,16 @@
+                 vkCmdBindVertexBuffers(cmd, 0, 1, &drawMesh.vertexBuffer.buffer, &zeroOffset);
+                 vkCmdBindVertexBuffers(cmd, 3, 1, &instanceBuffer, &instanceOffset);
+             }
++            if (!direct && !cullDriven &&
++                TerrainRaster::active(mesh, m_rasterInstances, terrainOptions)) {
++                TerrainRaster::shadowDraw(cmd, mesh, m_rasterInstances, shadowView.viewProj,
++                    state->frameTileSize, terrainOptions, m_rasterUseGlobalInstBuffer ?
++                    mesh.firstInstance : 0u, state->lastFrameStats, lightStats,
++                    [&](uint32_t tris) {
++                        ShadowCascadePolicy::draw(shadowView.cascade, casterDynamic, tris);
++                    });
++                continue;
++            }
+             if (direct) {
+                 const uint64_t drawTrisPerInstance =
+                     (drawMesh.indexBuffer.buffer && drawMesh.indexCount > 0u)
+diff --git a/scripts/audit_ipc_capabilities.py b/scripts/audit_ipc_capabilities.py
+--- a/scripts/audit_ipc_capabilities.py
++++ b/scripts/audit_ipc_capabilities.py
+@@ -62,6 +62,10 @@
+ 
+ def required(method, namespaces):
+     """Mirror of RtIpcSecurity.cpp::requiredCapabilities (name-level only)."""
++    if method == "terrain.get_lod":
++        return "Read"
++    if method == "terrain.set_lod":
++        return "SceneWrite"
+     if method == "player.operator":
+         return "Admin|SceneWrite|FilesRead|FilesWrite"
+     if method == "game.android_release":
+diff --git a/scripts/ipc_descriptor_overlay.json b/scripts/ipc_descriptor_overlay.json
+--- a/scripts/ipc_descriptor_overlay.json
++++ b/scripts/ipc_descriptor_overlay.json
+@@ -3752,6 +3752,22 @@
+     "tags": "particles|timeline|keyframe",
+     "notes": "Target a system with system_id (stable id from particle.list_systems) or system (panel index or name); neither = the ACTIVE system, i.e. the particle panel's selection. An explicit reference that does not resolve fails; it never falls back to the active system."
+   },
++  "terrain.get_lod": {
++    "summary": "Read terrain raster LOD and cumulative main, depth and shadow tile counters.",
++    "notes": "Counts tiled submissions since set_lod, excluding fallback draws and cached shadows. Levels use strides 1,2,4,8.",
++    "related": "terrain.set_lod"
++  },
++  "terrain.set_lod": {
++    "summary": "Configure runtime terrain raster LOD and reset counters.",
++    "params": {
++      "settings": {
++        "type": "object",
++        "required": true,
++        "description": "enabled boolean or pixels 0.1 to 1.0, default true and 0.75. No effect on collision or RT."
++      }
++    },
++    "related": "terrain.get_lod"
++  },
+   "terrain.list": {
+     "summary": "List the terrain objects",
+     "tags": "landscape|inventory"
+diff --git a/scripts/test/test_terrain_raster_lod.cpp b/scripts/test/test_terrain_raster_lod.cpp
+new file mode 100644
+--- /dev/null
++++ b/scripts/test/test_terrain_raster_lod.cpp
+@@ -0,0 +1,120 @@
++// Standalone C++20. Include RayTrophiStudio/source/include, leave assertions enabled.
++#include "../../RayTrophiStudio/source/src/Api/TerrainLodApi.h"
++#include <cassert>
++#include <iostream>
++#include <set>
++
++using namespace TerrainRaster;
++struct Fixture {
++    int n;
++    std::vector<float> p;
++    std::vector<uint32_t> indices;
++    std::shared_ptr<Grid> grid;
++
++    explicit Fixture(int side, bool flat = false) : n(side) {
++        for (int z = 0; z < n; ++z) {
++            for (int x = 0; x < n; ++x) {
++                float y = flat ? 0.f : 3.f*std::sin(x*.2f)*std::cos(z*.1f);
++                p.insert(p.end(), {float(x), y, float(z)});
++                if (x+1 < n && z+1 < n) {
++                    unsigned a = z*n+x, b = a+n;
++                    indices.insert(indices.end(), {a,b+1,a+1,a,b,b+1});
++                }
++            }
++        }
++        auto original = indices;
++        grid = build(p, indices);
++        assert(grid && std::equal(original.begin(), original.end(), indices.begin()));
++    }
++
++    void check(const Tile& tile, const Range& range) {
++        int w = int(tile.hi[0]-tile.lo[0]), h = int(tile.hi[2]-tile.lo[2]);
++        using Edge = std::pair<int,int>;
++        std::map<Edge, int> edges;
++        int area = 0;
++        for (unsigned k = range.first; k < range.first+range.count; k += 3) {
++            int x[3], z[3];
++            for (int j = 0; j < 3; ++j) {
++                int id = indices.at(k+j);
++                int next = indices.at(k+(j+1)%3);
++                assert(size_t(tile.base+id)*3 < p.size());
++                x[j] = id%n;
++                z[j] = id/n;
++                assert(x[j] <= w && z[j] <= h);
++                ++edges[std::minmax(id,next)];
++            }
++            int twice = (z[1]-z[0])*(x[2]-x[0]) - (x[1]-x[0])*(z[2]-z[0]);
++            assert(twice > 0);
++            area += twice;
++        }
++        assert(area == 2*w*h);
++        int boundary = 0;
++        for (auto [edge, count] : edges) {
++            auto [a,b] = edge;
++            if (count == 1) {
++                assert((b-a == 1 && (a/n == 0 || a/n == h)) ||
++                       (b-a == n && (a%n == 0 || a%n == w)));
++                ++boundary;
++            } else {
++                assert(count == 2);
++            }
++        }
++        assert(boundary == 2*(w+h));
++    }
++};
++
++int main() {
++    Fixture f(136);
++    int tests = 0;
++    for (auto& tile : f.grid->tiles) {
++        for (auto& range : tile.levels) {
++            if (range.count) {
++                f.check(tile, range);
++                ++tests;
++            }
++        }
++    }
++    float vp[4][4] = {{.01f,0,0,-.7f}, {0,0,.01f,-.7f}, {}, {0,0,0,1}};
++    auto noop = [](const Range&, int) {};
++    unsigned changes = 0;
++    std::map<int,Range> previous;
++    float worst = 0;
++    for (int frame = 0; frame < 200; ++frame) {
++        vp[1][1] = .00001f * std::pow(1.05f, float(frame));
++        auto a = TerrainRaster::select(*f.grid, vp, 1080, 1080, .75f,
++            [&](const Range& r, int base) {
++                if (previous.count(base) && r.first != previous[base].first) {
++                    ++changes;
++                    float bound = (previous[base].error+r.error)*540*vp[1][1];
++                    worst = std::max(worst, bound);
++                    assert(bound < .75f);
++                }
++                previous[base] = r;
++            });
++        auto b = TerrainRaster::select(*f.grid, vp, 1080, 1080, .75f,
++            [&](const Range& r, int base) { assert(previous.at(base).first == r.first); });
++        assert(a.levels == b.levels && a.triangles == b.triangles);
++    }
++    assert(changes > 0);
++    vp[0][3] = 2;
++    assert(TerrainRaster::select(*f.grid, vp, 1080, 1080, .75f, noop).draws == 0);
++    Fixture big(2048, true);
++    vp[0][0] = vp[1][2] = .0009f;
++    vp[1][1] = 0;
++    vp[0][3] = vp[1][3] = -.9f;
++    auto flat = TerrainRaster::select(*big.grid, vp, 1920, 1080, .75f, noop);
++    assert(flat.triangles < 8380418/4);
++    auto stride2 = *big.grid;
++    for (auto& t : stride2.tiles) {
++        t.levels[2].count = t.levels[3].count = 0;
++    }
++    auto medium = TerrainRaster::select(stride2, vp, 1920, 1080, .75f, noop);
++    auto before = rtapi::terrainRasterLod();
++    assert(rtapi::setTerrainRasterLodIpc({{"pixels", 4}}).contains("__error"));
++    assert(rtapi::terrainRasterLod() == before);
++    assert(rtapi::terrainRasterLod({{"enabled", false}})["enabled"] == false);
++    std::cout << "patterns " << tests << " changes " << changes << " worst_px_bound " << worst
++              << " stride2 " << medium.triangles << " flat " << flat.triangles
++              << " draws " << flat.draws << " extra_indices " << big.indices.size()-8380418*3
++              << std::endl;
++}

@@ -1,0 +1,71 @@
+diff --git a/RayTrophiStudio/source/src/Scene/FoliageAssetLibrary.cpp b/RayTrophiStudio/source/src/Scene/FoliageAssetLibrary.cpp
+--- a/RayTrophiStudio/source/src/Scene/FoliageAssetLibrary.cpp
++++ b/RayTrophiStudio/source/src/Scene/FoliageAssetLibrary.cpp
+@@ -61,6 +61,7 @@
+     uint64_t material_generation = 0;
+     std::vector<std::shared_ptr<TriangleMesh>> meshes;
+     PlantCard::Plan plan;
++    bool asset_origin = false;
+ };
+ 
+ AssetRegistry g_catalog;
+@@ -145,7 +146,9 @@
+ }
+ 
+ const std::filesystem::path& libraryRoot() {
+-    catalog(false);
++    if (g_root.empty()) {
++        g_root = AssetRegistry::resolveDefaultRoot();
++    }
+     return g_root;
+ }
+ 
+@@ -295,6 +298,7 @@
+                 geometry.plan.reset();
+             }
+         }
++        geometry.asset_origin = usesAssetOrigin(fullPath);
+         cached = g_geometryCache.insert_or_assign(key, std::move(geometry)).first;
+     }
+ 
+@@ -315,7 +319,7 @@
+     }
+     outSource = ScatterSource(displayName.empty() ? fullPath.stem().string() : displayName,
+                               prototypes);
+-    outSource.asset_origin = usesAssetOrigin(fullPath);
++    outSource.asset_origin = cached->second.asset_origin;
+     if (outSource.asset_origin) outSource.computeCenter(); // pivot and base reach from the origin
+     outSource.weight = (std::max)(0.0f, weight);
+     outSource.asset_relative_path = std::filesystem::path(relativeEntryPath).generic_string();
+diff --git a/RayTrophiStudio/source/src/Physics/TerrainManager.cpp b/RayTrophiStudio/source/src/Physics/TerrainManager.cpp
+--- a/RayTrophiStudio/source/src/Physics/TerrainManager.cpp
++++ b/RayTrophiStudio/source/src/Physics/TerrainManager.cpp
+@@ -4001,6 +4001,7 @@
+             }
+ 
+             bool loadedAuthoredSource = false;
++#ifndef RT_PLAYER
+             if (hm.contains("source_binary_file")) {
+                 const std::string sourcePath = (std::filesystem::path(terrainDir) /
+                     hm["source_binary_file"].get<std::string>()).string();
+@@ -4016,6 +4017,7 @@
+                     SCENE_LOG_WARN("Terrain source heightmap missing or invalid: " + sourcePath);
+                 }
+             }
++#endif
+             if (!loadedAuthoredSource) {
+                 // Legacy project: at least freeze the loaded terrain so repeated
+                 // Evaluate calls stop compounding from this point onward.
+@@ -4094,11 +4096,7 @@
+                     saved.splat = w == tJson.value("splatmap_width", w) &&
+                                   h == tJson.value("splatmap_height", h);
+                     
+-                    // Force re-allocation on GPU to match internal size
+-                    ptr->splatMap->cleanup_gpu();
+-                    ptr->splatMap->upload_to_gpu();
+-                    
+-                    // Rebuild SBT to pick up new texture handle
++                    // GPU upload runs once below after resizeSplatMap().
+                     if (g_hasOptix) {
+                         g_optix_rebuild_pending = true;
+                     }

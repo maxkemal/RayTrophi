@@ -17,6 +17,7 @@
 #include "MaterialManager.h"
 #include <memory>
 class HittableInstance; // Forward decl
+struct EmbreeTerrainGrid;
 #include <vector>
 #include "AABB.h"
 #include <cstdint>
@@ -128,6 +129,11 @@ public:
     // entry in cached_triangles, so the refit size-equality guard must add this count or it would
     // forever mismatch (cached_triangles.size() != triangle_data.size()) and bail to full rebuild.
     size_t facadeless_tri_count = 0;
+
+    // Terrains: boxes over grid blocks, not triangles (EmbreeTerrainGrid.h). They have no
+    // entries in triangle_data; a hit reports the mesh face index as its primitive.
+    std::vector<std::shared_ptr<EmbreeTerrainGrid>> terrain_grids;
+    const EmbreeTerrainGrid* terrainGrid(unsigned geom_id) const;
 
     // VDB Volume Support (User Geometry)
     unsigned vdb_geom_id = 0xFFFFFFFF;

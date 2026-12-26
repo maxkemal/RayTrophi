@@ -648,6 +648,7 @@ void SceneUI::drawScatterBrushPanel(UIContext& ctx) {
                 for (auto& inst : active_group->instances) {
                     inst.position.y += global_y_offset;
                 }
+                active_group->markTransformsDirty();
 
                 // Sync group to scene
                 syncInstancesToScene(ctx, *active_group, false);
@@ -931,6 +932,7 @@ void SceneUI::syncInstancesToScene(UIContext& ctx, InstanceGroup& group, bool cl
                         mat, 
                         std::string(name_buf)
                     );
+                    hit_inst->visible = InstanceManager::getInstance().isScatterVisible(group, i);
                     // FIXED: Do NOT overwrite node_name with source name. 
                     // We must keep name_buf (_inst_Group_ID) for deletion logic to work!
                     // hit_inst->node_name = source.name + "_" + std::to_string(i); 
@@ -1023,6 +1025,7 @@ void SceneUI::appendInstancesToScene(UIContext& ctx, InstanceGroup& group, size_
                         transform, 
                         std::string(name_buf)
                     );
+                    hit_inst->visible = InstanceManager::getInstance().isScatterVisible(group, i);
                     
                     size_t write_idx = write_start + (i - inst_start);
                     objects[write_idx] = hit_inst;

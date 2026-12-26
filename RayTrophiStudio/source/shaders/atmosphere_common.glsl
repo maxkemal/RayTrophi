@@ -14,9 +14,11 @@
 //   sunDir_intensity  = sun direction xyz, sun intensity
 //   density_intensity = air density, dust density, ozone density, atmosphere intensity
 //   physical          = planet radius, atmosphere height, altitude offset, Mie g
-//   weather           = hygroscopic Mie scale, surface temperature (C), ozone scale, -
+//   weather           = hygroscopic Mie scale, surface temperature (C), ozone scale, 1 = moon and night valid
 //   rayleigh          = Rayleigh scattering rgb, Rayleigh scale height
 //   mie               = Mie scattering rgb, Mie scale height
+//   moon              = moon direction xyz, irradiance relative to the sun (0 = day)
+//   night             = airglow and starlight rgb, in units of atmosphere intensity
 
 #ifndef ATMOSPHERE_COMMON_GLSL
 #define ATMOSPHERE_COMMON_GLSL
@@ -32,6 +34,8 @@ layout(std430, binding = ATMOSPHERE_PARAMS_BINDING) readonly buffer AtmospherePa
     vec4 weather;
     vec4 rayleigh;
     vec4 mie;
+    vec4 moon;
+    vec4 night;
 } params;
 
 const float PI = 3.14159265359;
@@ -53,6 +57,13 @@ float phaseHenyeyGreenstein(float g, float cosTheta) {
 
 float phaseMie(float cosTheta) {
     return phaseHenyeyGreenstein(params.physical.w, cosTheta);
+}
+
+// The moon stands alone in a dark sky, where the hard clamp of the sun's Mie
+// phase (2.0) would show as a disc with an edge.
+float phaseMieMoon(float cosTheta) {
+    float p = phaseMie(cosTheta);
+    return p / (1.0 + 0.5 * p);
 }
 
 float raySphereExitDistance(vec3 pos, vec3 dir, float radius) {

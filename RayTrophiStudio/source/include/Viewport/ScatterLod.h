@@ -49,11 +49,13 @@ inline constexpr float kAutoCullMaxRadius = 2.0f; // m, small foliage only in Au
 // Large / dense meshes (e.g. trees, hero rocks): a 10 m spruce with 68k tris
 // at 160 px stays full-detail out to ~30 m. Higher thresholds switch it to
 // LOD1 around ~13 m (still >2x sub-pixel density) and LOD2 around ~35 m.
+// Measured in a 2.5 M plant forest at 1080p: triangles, not shading, are the
+// frame (64 M drawn twice). 900 / 300 / 120 px looks the same as 360 / 140 / 90.
 inline constexpr std::uint32_t kAutoTreeMinTriangles = 8000u;
 inline constexpr float kAutoTreeMinRadius  = 2.5f;   // m
-inline constexpr float kAutoTreeLod1Px     = 360.0f;
-inline constexpr float kAutoTreeLod2Px     = 140.0f;
-inline constexpr float kAutoTreeProxyPx    = 24.0f;
+inline constexpr float kAutoTreeLod1Px     = 900.0f;
+inline constexpr float kAutoTreeLod2Px     = 300.0f;
+inline constexpr float kAutoTreeProxyPx    = 120.0f;
 
 // Fraction of the thinnable components' AREA (or QEM triangles) kept. The
 // kept components are widened to give back part of the lost coverage.
@@ -137,12 +139,12 @@ inline Resolved resolve(const Settings& s,
     default: {
         const bool largeOrDense = (sourceTriangles >= kAutoTreeMinTriangles) ||
                                   (boundingRadius >= kAutoTreeMinRadius);
-        const bool smallFoliage = foliage && !largeOrDense &&
+        const bool smallFoliage = foliage &&
                                   (boundingRadius <= 0.0f || boundingRadius <= kAutoCullMaxRadius);
         r.enabled = true;
         r.lod1_px = largeOrDense ? kAutoTreeLod1Px : kAutoLod1Px;
         r.lod2_px = largeOrDense ? kAutoTreeLod2Px : kAutoLod2Px;
-        r.proxy_px = foliage ? (largeOrDense ? kAutoTreeProxyPx : kAutoProxyPx) : 0.0f;
+        r.proxy_px = foliage && !smallFoliage ? kAutoTreeProxyPx : 0.0f;
         r.cull_px = smallFoliage ? kAutoCullPx : 0.0f;
         return r;
     }

@@ -70,7 +70,21 @@ checkpoints, not proof that a later build/listening/physics gate passed.
 
 | Document | Area |
 |---|---|
-| [LIVING_WORLD_PLAN.md](LIVING_WORLD_PLAN.md) | **AKTİF 2026-12-22:** Yaşayan Dünya ana planı: kararlar, aşamalar A0–A5, Claude/Codex/Antigravity iş bölümü. Kod yok |
+| [LIVING_WORLD_WORK_PACKAGES.md](LIVING_WORLD_WORK_PACKAGES.md) | **AKTİF 2026-12-22:** Yaşayan Dünya iş paketleri: dosya sahipliği, sözleşmeler, dalgalar, birleştirme kapıları |
+| [FAUNA_MODEL_SOURCES.md](FAUNA_MODEL_SOURCES.md) | **TASLAK 2026-12-23:** Yaşayan Dünya A1/A2 — hayvan, kuş ve balık türleri için CC0/CC-BY rig'li model kaynak listesi (indirme yok) |
+| [FAUNA_MODEL_ACCEPTANCE.md](FAUNA_MODEL_ACCEPTANCE.md) | **AKTİF 2026-12-23:** Yaşayan Dünya M5 — gerçek fauna modelleri ilk canlı kabul listesi (12 madde, ucuzdan pahalıya) |
+| [NIGHT_SKY.md](NIGHT_SKY.md) | **AKTİF 2026-12-23:** Ay, yıldızlar ve güneş–ay ışık devri; derleme ve canlı test bekliyor |
+| [HANDOFF_ISLAND_ADVENTURE.md](HANDOFF_ISLAND_ADVENTURE.md) | **AKTİF 2026-12-23:** Ada macerası devir notu: yol, aşamalar, önce denenecekler |
+| [ISLAND_WORK_PACKAGES.md](ISLAND_WORK_PACKAGES.md) | Ada macerası: Codex ve Antigravity iş paketleri |
+| [ISLAND_CHARACTERS.md](ISLAND_CHARACTERS.md) | **REFERANS 2026-12-23:** Ada karakter dökümü — RoadValley oyuncu, NPC, rig, animasyon, ses ve lisans envanteri (A11) |
+| [C21_RESULTS.md](C21_RESULTS.md) | **REFERANS 2026-12-24:** ağaç LOD için kaynak projenin üçgen ve siluet sayıları |
+| [C22_RESULTS.md](C22_RESULTS.md) | **REFERANS 2026-12-24:** Blue Spruce, Norway Spruce, White Poplar, European Aspen devri |
+| [HYBRID_RASTER_COST_ROADVALLEY.md](HYBRID_RASTER_COST_ROADVALLEY.md) | **REFERANS 2026-12-25:** hibrit raster maliyeti (RT gölge, prob, ekran GI) ve sıçrama açıkken prob alanının sürekli sıfırlanması |
+| [HANDOFF_HYBRID_ANTIGRAVITY.md](HANDOFF_HYBRID_ANTIGRAVITY.md) | **AKTİF 2026-12-25:** hibrit raster işlerinin Antigravity'ye devri |
+| [HANDOFF_REALTIME_RT_RESEARCH.md](HANDOFF_REALTIME_RT_RESEARCH.md) | **AKTİF 2026-12-25:** hibrit + tam RT'yi oyuna taşıma araştırması, OIDN kararı ve yol haritası görevi (Antigravity) |
+| [HANDOFF_LIVING_WORLD.md](HANDOFF_LIVING_WORLD.md) | **AKTİF 2026-12-22:** Yaşayan Dünya devir notu: ne bitti, sırada W3 |
+| [wildlife_audition/index.html](wildlife_audition/index.html) | Hayvan sesi klipleri dinleme sayfası (42 klip, kaynak ve lisans; veri `assets/audio/wildlife/SOURCES.json`) |
+| [LIVING_WORLD_PLAN.md](LIVING_WORLD_PLAN.md) | **AKTİF 2026-12-22:** Yaşayan Dünya ana planı: kararlar, aşamalar A0–A5, Claude/Codex/Antigravity iş bölümü. Yalnız sözleşme başlıkları yazıldı |
 | [WATER_V4_ARCHITECTURE_PLAN.md](WATER_V4_ARCHITECTURE_PLAN.md) | **AKTİF 2026-12-20:** Birleşik su sistemi; kod denetimiyle doğrulanmış durum, engelleyici hatalar B1–B11 ve W0–W8 yol haritası. W0 kodda (dış saat, fiziksel spektrum, dalga ölçümü, GPU süreleri), derleme ve canlı kabul bekliyor. |
 | [VEGETATION_STUDIO_ROADMAP.md](VEGETATION_STUDIO_ROADMAP.md) | **AKTİF 2026-12-20:** ProcThreeTree üretim sisteminin atıflı tam portu, parite testleri, VEG1–VEG9. VEG0 ve 1a bitti, 1b testi geçti, sırada 1c. |
 | [VEG_PORT_LEDGER.md](VEG_PORT_LEDGER.md) | **CANLI 2026-12-20:** ProcThreeTree → C++ port defteri, referans düzeneği komutları, meşe için çalışan satırlar. |
@@ -119,6 +133,7 @@ checkpoints, not proof that a later build/listening/physics gate passed.
 | [SCENE_AUDIO_STAGE1_API.md](SCENE_AUDIO_STAGE1_API.md) | **IMPLEMENTED.** Miniaudio assets/sources and shared rt.audio/audio.* contracts; core live acceptance recorded. Current extensions and remaining checks are in SCENE_AUDIO_RUNTIME_PLAN_2026_10_11.md. |
 | [DEM_UYUYAN_TANELER.md](DEM_UYUYAN_TANELER.md) | **ACTIVE 2026-10-09 (written, not built; shader revision 21).** Dry DEM grains: a grain slower than an absolute speed for a set time sleeps (no contacts, no integration) until a faster grain touches it (WAKE bit in its history block). Off with moving colliders, MPM contact, the shared clock; never under liquid drag or a force field. Scriptable (`sleep`, `sleep_speed_m_s`, `sleep_time_s`); `sleep=false` is the A/B reference. |
 | [DEM_VERLET_LISTESI.md](DEM_VERLET_LISTESI.md) | **ACTIVE 2026-10-08 (written, not built).** Dry DEM grains: per-grain Verlet neighbour list with a GPU-side rebuild trigger replaces the three rotating hash tables; cost counters, memory targets, next steps (history compaction, sleeping). |
+| [VOLUMETRIC_LIGHT.md](VOLUMETRIC_LIGHT.md) | **AKTİF 2026-12-25:** raster ve Player için ışık hacmi: gölge gören sis, toz, tanrı ışınları. V1 derleme bekliyor; V2 sırt gölgesi ve yerel sis, V3 lambalar. |
 | [ATMOSPHERE_LOCAL_WINDS_FOG.md](ATMOSPHERE_LOCAL_WINDS_FOG.md) | **ACTIVE 2026-10-13 (batch 17 written, not built: §2-4).** Phase 5b + 7. Written: terrain-weighted storm births (orographic, ridge, heating, lee; 128² terrain copy), recent rain from 8 past cell evaluations, local fog = layer slot 4 of the cloud field (CPU envelope map in cell-map sheet 3, shaped by the cloud noise, lit and shadowed by the cloud march; the first froxel version was removed); IPC `world.sample_weather_local`, `world.local_weather_stats`. Still open: §1 storm winds (skipped by the user), gust-front dust, advection fog, fog drift. |
 | [ATMOSPHERE_CELL_CLOUDS.md](ATMOSPHERE_CELL_CLOUDS.md) | **ACTIVE 2026-10-12 (storm shell = the batch-14 surface model; batches 15, 15b and 16 looked worse live and were reverted in 16b, section 8.1; optics later).** Atmosphere Phase 6: storm cells as full columns (a 'storm shell' from LCL to the tropopause: towers, overshooting top, anvil, wall cloud, mammatus, shelf cloud) instead of floors painted into each layer; density- and phase-dependent optics (water/ice by temperature, effective radius from LWC, darker precipitation cores). Decisions in section 6. |
 | [ATMOSPHERE_WEATHER.md](ATMOSPHERE_WEATHER.md) | **ACTIVE 2026-10-01 (decisions approved, 4a written).** Atmosphere Phase 4: weather derived from climate (LCL cloud base, type from instability, precipitation in weather-map B), precipitation in both modes (volumetric shafts inside `cloudMarch` + near-field GPU particles + surface wetness/snow map), lightning (seeded events, in-cloud illumination, transient light), force fields -> cloud drift field (vortex spirals, funnel). Removes the RT-only screen-space weather overlay. Decisions in section 8. |
@@ -269,6 +284,7 @@ Volume shadow implementation: [REALTIME_VOLUME_SHADOWS.md](REALTIME_VOLUME_SHADO
 | Document | Area |
 |---|---|
 | [SEMANTIC_GEOMETRY_COMPILER.md](SEMANTIC_GEOMETRY_COMPILER.md) | **AKTİF 2026-12-22:** ajanın kısa metinle model tarif ettiği, motorun mesh ürettiği derleyici. Kaynak envanteri, dil, IPC yüzeyi, F0–F4 fazları. F0 geçti, F1 (`model.*`) canlı. İki token ölçümü: motorda %17 ucuz, sandalyede kazanç yok (§17). Konik boru ve yay (§18) ile sahne nesneleri için Mesh Boolean aracı (§19) derleme bekliyor. |
+| [VISIBILITY_RENDER_PLAN.md](VISIBILITY_RENDER_PLAN.md) | **AKTİF 2026-12-25:** Tek geçişli raster yazıldı ve varsayılan; Vadi 48,6 → 33,2 ms, kod haritası ve sıradakiler |
 | [LIVING_WORLD_ROADMAP.md](LIVING_WORLD_ROADMAP.md) | **TASLAK 2026-12-22:** Yaşayan Dünya ekosistem tasarımı: ortak sorgu, biyom, habitat, coğrafya. Sıra için LIVING_WORLD_PLAN.md |
 | [LIVING_WORLD_INSECTS.md](LIVING_WORLD_INSECTS.md) | **TASLAK 2026-12-22:** Yalnız yakında yaşayan ucuz böcekler (`fauna.*`), Antigravity görev tarifi |
 | [OYUN_KATMANI_FIZIK_EFEKT_PLANI.md](OYUN_KATMANI_FIZIK_EFEKT_PLANI.md) | **TASLAK 2026-12-10:** Studio fizik/patlama/yangın yeteneklerini oyunda bütçeli kullanma — efekt hazır ayarı, isabet noktasında itme, kural ile kırma, varlık havuzu, yangın=veri, pişmiş hacim, sim bütçesi; ölçülmüş maliyetler tarihli. |

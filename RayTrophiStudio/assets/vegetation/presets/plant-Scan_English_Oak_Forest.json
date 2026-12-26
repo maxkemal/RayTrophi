@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "English Oak",
+  "parameters": {
+    "branches": 21,
+    "start": 0.21033,
+    "tipRadius": 0.29741,
+    "height": 14.70163,
+    "spread": 0.09712,
+    "leafSize": 0.07989,
+    "bend": 2
+  }
+}

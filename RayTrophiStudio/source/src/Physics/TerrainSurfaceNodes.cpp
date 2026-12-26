@@ -78,6 +78,35 @@ float fbm(float x, float y, int seed, int bands = 4) {
     return weight > 1.0e-8f ? sum / weight : 0.0f;
 }
 
+// Downhill-stretched noise. Rotating the sample position by each cell's own
+// downhill angle shifts the pattern by (distance to the origin) * (angle change),
+// which printed ribs across every wall far from the corner. A few fixed directions,
+// blended between the two nearest, stay continuous anywhere on the map.
+template <typename Sample>
+float alongSlopeNoise(float dirX, float dirY, float worldX, float worldY,
+                      bool keepVariance, Sample&& sample) {
+    constexpr int kDirections = 8;
+    constexpr float kPi = 3.14159265358979f;
+    float angle = std::atan2(dirY, dirX);
+    if (angle < 0.0f) angle += kPi;  // uphill and downhill share one axis
+    const float bin = angle / kPi * static_cast<float>(kDirections);
+    const int first = static_cast<int>(std::floor(bin));
+    const float blend = smoothstep(0.0f, 1.0f, bin - static_cast<float>(first));
+    float sum = 0.0f;
+    for (int i = 0; i < 2; ++i) {
+        const float weight = i == 0 ? 1.0f - blend : blend;
+        if (weight <= 0.0f) continue;
+        const int direction = (first + i) % kDirections;
+        const float a = static_cast<float>(direction) * kPi / static_cast<float>(kDirections);
+        const float c = std::cos(a), s = std::sin(a);
+        sum += weight * sample(worldX * c + worldY * s, worldY * c - worldX * s,
+                               direction * 7919);
+    }
+    // Two unrelated patterns averaged together would flatten the relief half way.
+    return keepVariance
+        ? sum / std::sqrt((1.0f - blend) * (1.0f - blend) + blend * blend) : sum;
+}
+
 struct HardnessSettings {
     float base = 0.28f;
     float slopeStartDegrees = 22.0f;
@@ -425,19 +454,25 @@ NodeSystem::PinValue SurfaceReliefNode::compute(
                 flowDirection[0] /= directionLength;
                 flowDirection[1] /= directionLength;
             }
-            const float acrossX = -flowDirection[1];
-            const float acrossY = flowDirection[0];
-            const float along = worldX * flowDirection[0] + worldY * flowDirection[1];
-            const float across = worldX * acrossX + worldY * acrossY;
-
-            const float rockNoise = fbm(along / (feature * stretch), across / feature,
-                                        seed + 101, 4);
+            const float rockNoise = alongSlopeNoise(
+                flowDirection[0], flowDirection[1], worldX, worldY, true,
+                [&](float along, float across, int salt) {
+                    const float n = fbm(along / (feature * stretch), across / feature,
+                                        seed + 101 + salt, 4);
+                    // Broken rock: sharp crests and flat faces instead of soft swells.
+                    const float ridge = 1.0f - 4.0f * std::abs(n);
+                    return n + (ridge * 0.6f - n) * raggedness;
+                });
             const float soilNoise = fbm(worldX / (feature * 1.8f),
                                         worldY / (feature * 1.8f), seed + 809, 3);
-            const float rillCarrier = valueNoise(
-                along / (feature * stretch * 0.75f),
-                across / (feature * 0.34f), seed + 1877);
-            const float rillLine = std::pow(clamp01(1.0f - std::abs(rillCarrier)), 5.0f);
+            const float rillLine = alongSlopeNoise(
+                flowDirection[0], flowDirection[1], worldX, worldY, false,
+                [&](float along, float across, int salt) {
+                    const float carrier = valueNoise(
+                        along / (feature * stretch * 0.75f),
+                        across / (feature * 0.34f), seed + 1877 + salt);
+                    return std::pow(clamp01(1.0f - std::abs(carrier)), 5.0f);
+                });
 
             const float rockClaim = clamp01(hard * (0.22f + slopeClaim * 0.78f) *
                 (1.0f - soilValue * 0.55f) * authoredMask);
@@ -470,6 +505,7 @@ void SurfaceReliefNode::drawContent() {
     edited |= ImGui::DragFloat("Soil Relief", &soilAmplitudeMeters, 0.02f, 0.0f, 50.0f, "%.2f m");
     edited |= ImGui::DragFloat("Rill Depth", &rillDepthMeters, 0.02f, 0.0f, 50.0f, "%.2f m");
     edited |= ImGui::SliderFloat("Direction Stretch", &directionStretch, 1.0f, 16.0f);
+    edited |= ImGui::SliderFloat("Raggedness", &raggedness, 0.0f, 1.0f);
     edited |= ImGui::SliderFloat("Flow Influence", &flowInfluence, 0.0f, 2.0f);
     edited |= ImGui::SliderFloat("Slope Starts", &slopeStartDegrees, 0.0f, 75.0f, "%.0f deg");
     edited |= ImGui::SliderFloat("Slope Full", &slopeFullDegrees, 5.0f, 89.0f, "%.0f deg");
@@ -492,6 +528,7 @@ void SurfaceReliefNode::serializeToJson(nlohmann::json& j) const {
     j["soilAmplitudeMeters"] = soilAmplitudeMeters;
     j["rillDepthMeters"] = rillDepthMeters;
     j["directionStretch"] = directionStretch;
+    j["raggedness"] = raggedness;
     j["flowInfluence"] = flowInfluence;
     j["slopeStartDegrees"] = slopeStartDegrees;
     j["slopeFullDegrees"] = slopeFullDegrees;
@@ -507,6 +544,7 @@ void SurfaceReliefNode::deserializeFromJson(const nlohmann::json& j) {
     soilAmplitudeMeters = clampValue(j.value("soilAmplitudeMeters", soilAmplitudeMeters), 0.0f, 50.0f);
     rillDepthMeters = clampValue(j.value("rillDepthMeters", rillDepthMeters), 0.0f, 50.0f);
     directionStretch = clampValue(j.value("directionStretch", directionStretch), 1.0f, 16.0f);
+    raggedness = clampValue(j.value("raggedness", raggedness), 0.0f, 1.0f);
     flowInfluence = clampValue(j.value("flowInfluence", flowInfluence), 0.0f, 2.0f);
     slopeStartDegrees = clampValue(j.value("slopeStartDegrees", slopeStartDegrees), 0.0f, 75.0f);
     slopeFullDegrees = clampValue(j.value("slopeFullDegrees", slopeFullDegrees), slopeStartDegrees + 1.0f, 89.0f);

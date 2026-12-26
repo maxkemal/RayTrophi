@@ -1,4 +1,11 @@
+#ifndef RT_PLAYER
+#ifndef RT_PLAYER
+#include "Import/StudioUsdExport.h"
+#endif
+#include "Import/StudioUsd.h"
+#endif
 #include "Fluid/MixedGpuStageDiagnostics.h"
+#include "TerrainLodApi.h"
 #include "Api/RtApiVdbVolume.h"
 #include "RtPythonLiquidEmission.h"
 #include "RtPythonDomainWalls.h"
@@ -97,6 +104,13 @@
 #include "RtPythonVegetation.h"
 #include "RtPythonModelGen.h"
 #include "RtPythonWear.h"
+#include "RtPythonWorldEntities.h"
+#include "RtPythonWorldTime.h"
+#include "RtPythonWorldNight.h"
+#include "RtPythonVolumetricLight.h"
+#include "RtPythonFauna.h"
+#include "RtPythonInventory.h"
+#include "RtPythonEcosystem.h"
 #include "RtPythonPropertyKeys.h"
 #include "RtPythonWater.h"
 #include "RtPythonExternalBody.h"
@@ -518,6 +532,11 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     scene.def("clear_solo", []() {
         requireResult(rtapi::clearSolo());
     });
+#ifndef RT_PLAYER
+    scene.def("usd_status", []() {
+        return py::module_::import("json").attr("loads")(StudioUsd::status());
+    });
+#endif
     scene.def("import_model", [](const std::string& path) { requireResult(rtapi::importModel(path)); });
     scene.def("import_vdb", [](const std::string& path, int orientation) {
         rtapi::VdbImportInfo info;
@@ -530,6 +549,17 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         out["scene_vdb_count"] = info.scene_vdb_count;
         return out;
     }, py::arg("path"), py::arg("orientation") = 0);
+#ifndef RT_PLAYER
+    scene.def("export_usd", [](const std::string& path, bool overwrite) {
+        auto* ctx = rtapi::boundContext();
+        if (!ctx) {
+            throw std::runtime_error("No Studio scene bound");
+        }
+        std::string out;
+        requireResult(StudioUsd::exportScene(*ctx, path, overwrite, out));
+        return py::module_::import("json").attr("loads")(out);
+    }, py::arg("path"), py::arg("overwrite") = false);
+#endif
     scene.def("export_gltf", [](const std::string& path, bool geometry, bool materials,
                                 bool cameras, bool lights, bool animations, bool skinning,
                                 bool selected_only, bool bake_terrain_materials,
@@ -1245,9 +1275,11 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         return result;
     });
 
-    scatter.def("add_library_source", [](const std::string& group, const std::string& relative_path) {
-        requireResult(rtapi::addLibraryScatterSource(group, relative_path));
-    }, py::arg("group"), py::arg("relative_path"));
+    scatter.def("add_library_source", [](const std::string& group, const std::string& relative_path,
+                                          float height_m, float height_variation, float ground_tilt) {
+        requireResult(rtapi::addLibraryScatterSource(group, relative_path, height_m, height_variation, ground_tilt));
+    }, py::arg("group"), py::arg("relative_path"), py::arg("height_m") = -1.0f, py::arg("height_variation") = 0.15f,
+       py::arg("ground_tilt") = 0.0f);
 
     scatter.def("set_settings", [](const std::string& group, const py::kwargs& kwargs) {
         rtapi::ScatterGroupSettingsPatch patch;
@@ -1423,6 +1455,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         py::dict d;
         d["mode"] = l.mode;
         d["foliage"] = l.foliage;
+        d["built_meshes"] = py::module_::import("json").attr("loads")(l.built_meshes_json);
         d["lod1_px"] = l.lod1_px;
         d["lod2_px"] = l.lod2_px;
         d["proxy_px"] = l.proxy_px;
@@ -4627,6 +4660,14 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["dirty"] = info.dirty;
         return d;
     };
+    terrain.def("get_lod", []() {
+        return py::module_::import("json").attr("loads")(rtapi::terrainRasterLod().dump());
+    });
+    terrain.def("set_lod", [](py::dict settings) {
+        auto codec = py::module_::import("json");
+        auto text = py::cast<std::string>(codec.attr("dumps")(settings));
+        return codec.attr("loads")(rtapi::terrainRasterLod(nlohmann::json::parse(text)).dump());
+    }, py::arg("settings"), "Set enabled or pixels (0.1-1.0), resetting terrain counters.");
     terrain.def("list", [terrain_info_to_dict]() -> py::list {
         std::vector<rtapi::TerrainInfo> terrains;
         requireResult(rtapi::listTerrains(terrains));
@@ -4693,6 +4734,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["progress"] = info.progress;
         d["current_node_id"] = info.current_node_id;
         d["error"] = info.error;
+        d["path"] = info.path;
         return d;
     };
     terrain.def("evaluate", [terrain_eval_to_dict](const std::string& name) -> py::dict {
@@ -4705,6 +4747,34 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         requireResult(rtapi::getTerrainEvaluationStatus(name, info));
         return terrain_eval_to_dict(info);
     }, py::arg("name"));
+    auto frozen_node_to_dict = [](const rtapi::TerrainFrozenNodeInfo& info) -> py::dict {
+        py::dict d;
+        d["node_id"] = info.node_id;
+        d["node_name"] = info.node_name;
+        d["type_id"] = info.type_id;
+        d["state"] = info.state;
+        d["settings_changed"] = info.settings_changed;
+        d["width"] = info.width;
+        d["height"] = info.height;
+        d["bytes"] = info.bytes;
+        d["file"] = info.file;
+        return d;
+    };
+    terrain.def("list_frozen_nodes", [frozen_node_to_dict](const std::string& name) {
+        std::vector<rtapi::TerrainFrozenNodeInfo> nodes;
+        requireResult(rtapi::listTerrainFrozenNodes(name, nodes));
+        py::list out;
+        for (const auto& node : nodes) out.append(frozen_node_to_dict(node));
+        return out;
+    }, py::arg("name"));
+    terrain.def("set_node_frozen", [frozen_node_to_dict](const std::string& name,
+                                                         unsigned int node_id, bool frozen) {
+        rtapi::TerrainFrozenNodeInfo info;
+        requireResult(rtapi::setTerrainNodeFrozen(name, node_id, frozen, info));
+        return frozen_node_to_dict(info);
+    }, py::arg("name"), py::arg("node_id"), py::arg("frozen") = true,
+       "Keep an erosion node's result with the project. Freezing it again captures a "
+       "new run. Call evaluate() afterwards.");
     terrain.def("cancel_evaluation", [](const std::string& name) {
         requireResult(rtapi::cancelTerrainEvaluation(name));
     }, py::arg("name"));
@@ -4885,6 +4955,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
             d["overlay_strength"] = l.overlay_strength;
             // Overlays render UNDER the snow the splat map placed; this
             // exempts a slot from that burial.
+            d["terrain_blend"] = l.terrain_blend;
             d["overlay_ignore_cover"] = l.overlay_ignore_cover;
             // channel_coverage 0 on a bound overlay = the graph never fills
             // that channel; the material cannot appear at any strength.
@@ -4906,7 +4977,13 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     terrain.def("set_layer", [](const std::string& name, int slot,
                                 py::object material, py::object uv_scale,
                                 py::object overlay_strength,
-                                py::object overlay_ignore_cover) {
+                                py::object overlay_ignore_cover, py::object terrain_blend) {
+        const bool setBlend = !terrain_blend.is_none();
+        if (setBlend && (!py::isinstance<py::int_>(terrain_blend) ||
+                         py::isinstance<py::bool_>(terrain_blend))) {
+            throw py::value_error("terrain_blend requires an integer from 0 to 7");
+        }
+        int blend = setBlend ? terrain_blend.cast<int>() : 0;
         // None means "leave alone"; an empty string clears the slot. Merging
         // the two would leave no way to unbind a material.
         std::string materialName;
@@ -4925,10 +5002,12 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
                                              hasMaterial ? &materialName : nullptr,
                                              hasUvScale ? &uvScale : nullptr,
                                              hasStrength ? &strength : nullptr,
-                                             hasIgnoreCover ? &ignoreCover : nullptr));
+                                             hasIgnoreCover ? &ignoreCover : nullptr,
+                                             setBlend ? &blend : nullptr));
     }, py::arg("name"), py::arg("slot"), py::arg("material") = py::none(),
        py::arg("uv_scale") = py::none(), py::arg("overlay_strength") = py::none(),
-       py::arg("overlay_ignore_cover") = py::none(),
+       py::arg("overlay_ignore_cover") = py::none(), py::arg("terrain_blend") = py::none(),
+       "Terrain-wide terrain_blend bits: 1 height, 2 distant macro, 4 triplanar. "
        "Bind or edit one terrain layer slot. material=\"\" clears the slot; "
        "clearing a semantic overlay restores the built-in shading for that "
        "channel. overlay_strength applies to slots 4-7 only. "
@@ -5980,6 +6059,19 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
        "Frame the selection (numpad '.'); also locks the pivot to it by default.");
 
     py::module_ world = module.def_submodule("world", "World/environment: background + Nishita sun (Faz 5.1c)");
+    rtpy::registerWorldEntityBindings(world);
+    py::module_ time = world.def_submodule("time", "World calendar: hour, day of year, latitude, sun drive");
+    rtpy::registerWorldTimeBindings(time);
+    py::module_ night = world.def_submodule("night", "Moon and stars of the physical sky");
+    rtpy::registerWorldNightBindings(night);
+    py::module_ light_volume = world.def_submodule("light_volume", "Realtime light shafts, shadowed fog and dust");
+    rtpy::registerVolumetricLightBindings(light_volume);
+    py::module_ fauna = module.def_submodule("fauna", "Living World fauna: settings, status, suitability");
+    rtpy::registerFaunaBindings(fauna);
+    auto inventory = module.def_submodule("inventory");
+    rtpy::registerInventoryBindings(inventory);
+    py::module_ ecosystem = module.def_submodule("ecosystem", "Living World vegetation suitability and fill density");
+    rtpy::registerEcosystemBindings(ecosystem);
     world.def("get", [] {
         rtapi::WorldState s;
         requireResult(rtapi::getWorld(s));
@@ -8026,6 +8118,17 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
        "the frame was fragment shading multiplied by 18.4 triangles per pixel. "
        "Kept switchable because a fix that cannot be turned off also destroys "
        "the measurement that would judge it.");
+
+    viewport.def("set_raster_path", [](const std::string& mode, py::object skip_hidden) {
+        requireResult(rtapi::setRasterPath(
+            mode, skip_hidden.is_none() ? -1 : (skip_hidden.cast<bool>() ? 1 : 0)));
+    }, py::arg("mode"), py::arg("skip_hidden") = py::none(),
+       "'forward' draws every triangle twice (prepass + main pass); 'visibility' draws "
+       "covered meshes once into ids and shades each pixel in one fullscreen pass.");
+
+    viewport.def("raster_path", []() {
+        return rasterPathDictionary<py::dict>();
+    }, "Requested path and what the last recorded frame really used.");
 
     viewport.def("raster_depth_prepass", []() {
         return rasterDepthPrepassDictionary<py::dict>();

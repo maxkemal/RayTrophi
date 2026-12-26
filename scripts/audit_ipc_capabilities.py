@@ -62,6 +62,10 @@ def namespace_table(source):
 
 def required(method, namespaces):
     """Mirror of RtIpcSecurity.cpp::requiredCapabilities (name-level only)."""
+    if method == "terrain.get_lod":
+        return "Read"
+    if method == "terrain.set_lod":
+        return "SceneWrite"
     if method == "player.operator":
         return "Admin|SceneWrite|FilesRead|FilesWrite"
     if method == "game.android_release":
@@ -166,7 +170,7 @@ def required(method, namespaces):
     # mirror it as SceneWrite and disagree with RtIpcSecurity.cpp.
     if method in ("project.save", "project.autosave_now", "project.autosave_set",
                   "terrain.export_heightmap",
-                  "paint.export_channel", "scene.export_gltf"):
+                  "paint.export_channel", "scene.export_gltf", "scene.export_usd"):
         return "FilesWrite"
     # Read-only RT pipeline compile state; mirrors the explicit line ahead of
     # the render. namespace in RtIpcSecurity.cpp.
@@ -206,7 +210,7 @@ def required(method, namespaces):
         return "Read"
     # Measures what is under a ray, mutates nothing. Without this the "scene."
     # namespace below would call it SceneWrite.
-    if method in ("scene.raycast", "blueprint.patch", "blueprint.export", "blueprint.from_yaml",
+    if method in ("scene.usd_status", "scene.raycast", "blueprint.patch", "blueprint.export", "blueprint.from_yaml",
                   "prefab.list"):
         return "Read"
     # Secim teshisi: kamera isinini kurar, iki secim yolunu ayri ayri sorar ve
@@ -230,7 +234,7 @@ def required(method, namespaces):
         return "Read"
     # Selecting the probe producer changes what the viewport renders.
     # ... and so does moving the window that decides WHERE it is measured.
-    if method in ("rayfusion.set_probe_producer", "rayfusion.set_probe_bounce",
+    if method in ("rayfusion.set_probe_producer", "rayfusion.set_probe_bounce", "rayfusion.set_probe_shadow_fill",
                   "rayfusion.set_probe_overlay", "rayfusion.set_probe_follow_camera",
                   "rayfusion.set_probe_grid", "rayfusion.set_screen_gi",
                   "rayfusion.set_reflections", "rayfusion.set_raster_controls"):
@@ -316,7 +320,9 @@ def required(method, namespaces):
                   "templates.prepare",
                   "world.atmosphere_stats", "world.sample_climate",
                   "world.cloud_stats", "world.sample_clouds",
-                  "world.sample_weather_local", "world.local_weather_stats",
+                  "world.sample_weather_local", "world.local_weather_stats", "world.spawned", "world.changes", "world.plants",
+                  "fauna.species", "fauna.sample", "fauna.animals.around", "fauna.birds.around", "fauna.fish.around", "fauna.around",
+                  "ecosystem.preview", "ecosystem.why",
                   "observe.spatial", "observe.check_invariants"):
         return "Read"
     if method == "observe.snapshot":

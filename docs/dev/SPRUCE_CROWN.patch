@@ -1,0 +1,87 @@
+diff --git a/RayTrophiStudio/source/src/Vegetation/PttPineCandidates.inl b/RayTrophiStudio/source/src/Vegetation/PttPineCandidates.inl
+index acd438b7..051f218f 100644
+--- a/RayTrophiStudio/source/src/Vegetation/PttPineCandidates.inl
++++ b/RayTrophiStudio/source/src/Vegetation/PttPineCandidates.inl
+@@ -156,7 +156,7 @@ inline constexpr TreeProfile turkish_pine{
+ inline constexpr SpruceShootProfile sitka_spruce_shoot{
+     15, 25, 0.74, 0.52, 0.81, 0.81, 4.065934065934066, 0.25, 13, 1};
+ inline constexpr CrownForm sitka_spruce_crown{
+-    1, {0.89, 0.96, 0.66, 0.35, 0.052},
++    1, {0.89, 0.94, 0.60, 0.27, 0.022},
+     -0.21, std::nullopt, 1.14, true, 0, 0};
+ inline constexpr TreeProfile sitka_spruce{
+     "Sitka Spruce", GrowthForm::Conifer, "needle", "scaly",
+@@ -166,7 +166,7 @@ inline constexpr TreeProfile sitka_spruce{
+ inline constexpr SpruceShootProfile white_spruce_shoot{
+     15, 20, 0.59, 0.58, 1, 0.81, 2.5652173913043477, 0.24108000000000002, 16, 1};
+ inline constexpr CrownForm white_spruce_crown{
+-    1, {0.9646363636363636, 1.035909090909091, 0.71, 0.3952772727272727, 0.05569090909090909},
++    1, {0.9646363636363636, 1.00, 0.64, 0.28, 0.024},
+     -0.03, std::nullopt, 0.33, true, 15, 0};
+ inline constexpr TreeProfile white_spruce{
+     "White Spruce", GrowthForm::Conifer, "needle", "scaly",
+@@ -176,7 +176,7 @@ inline constexpr TreeProfile white_spruce{
+ inline constexpr SpruceShootProfile blue_spruce_shoot{
+     16, 30, 0.54, 0.39, 1, 0.81, 1.8620689655172415, 0.22, 15, 1};
+ inline constexpr CrownForm blue_spruce_crown{
+-    1, {0.95, 1, 0.78, 0.42, 0.06},
++    1, {0.95, 0.96, 0.62, 0.26, 0.020},
+     -0.08, std::nullopt, 0.32, true, 12, 0};
+ inline constexpr TreeProfile blue_spruce{
+     "Blue Spruce", GrowthForm::Conifer, "needle", "scaly",
+@@ -186,7 +186,7 @@ inline constexpr TreeProfile blue_spruce{
+ inline constexpr SpruceShootProfile norway_spruce_shoot{
+     10, 25, 0.59, 0.54, 1, 0.81, 3.1052631578947367, 0.27, 16, 1};
+ inline constexpr CrownForm norway_spruce_crown{
+-    1, {0.96, 1, 0.76, 0.4, 0.05},
++    1, {0.96, 0.96, 0.62, 0.26, 0.020},
+     -0.18, std::nullopt, 0.27, true, 10, 0.11};
+ inline constexpr TreeProfile norway_spruce{
+     "Norway Spruce", GrowthForm::Conifer, "needle", "scaly",
+diff --git a/RayTrophiStudio/source/src/Vegetation/PttRecipePresets.inl b/RayTrophiStudio/source/src/Vegetation/PttRecipePresets.inl
+index 41141eb2..9e735d7a 100644
+--- a/RayTrophiStudio/source/src/Vegetation/PttRecipePresets.inl
++++ b/RayTrophiStudio/source/src/Vegetation/PttRecipePresets.inl
+@@ -23000,8 +23000,8 @@ VEG_PRESET_BEGIN("Blue Spruce")
+     r.leafSize = 0.29;
+     r.droop = 0.32;
+     r.shape = "needle";
+-    r.leaf = "#508678";
+-    r.tips = "#b2d1bc";
++    r.leaf = "#4d6d6e";
++    r.tips = "#8ea7a4";
+     r.bark = "#736c70";
+     r.ridges = 1.0;
+     r.barkScale = 1.0;
+diff --git a/RayTrophiStudio/source/src/Viewport/TreeCardBake.h b/RayTrophiStudio/source/src/Viewport/TreeCardBake.h
+index fdeedbf1..11514806 100644
+--- a/RayTrophiStudio/source/src/Viewport/TreeCardBake.h
++++ b/RayTrophiStudio/source/src/Viewport/TreeCardBake.h
+@@ -121,8 +121,14 @@ inline bool resolve(const Bytes& samples, Image& image) {
+                 auto dst = 4*(base+(y+8)*384+x+8);
+                 image.color[dst+3] = uint8_t((covered*255+2)/4);
+                 if (covered) {
++                    // Outer-shell bake drops inner canopy self-shadowing and brightens tips.
++                    // Apply gentle radial/lower-crown AO (linear) so distant cards match close trees.
++                    const float rx = (float(x) - 39.5f) / 39.5f;
++                    const float vy = float(y) / 79.0f;
++                    const float radial = std::min(1.0f, rx * rx);
++                    const float crownAo = 0.72f + 0.16f * radial + 0.12f * (1.0f - vy);
+                     for (int k = 0; k < 3; ++k) {
+-                        image.color[dst+k] = encode(color[k] / covered);
++                        image.color[dst+k] = encode((color[k] / covered) * crownAo);
+                         image.normal[dst+k] = uint8_t(normal[k] / covered);
+                     }
+                     seen[local] = true;
+@@ -243,6 +249,11 @@ inline Map appendMaterial(uint16_t id, Bytes& palette) {
+                 return t->pixels[size_t(y*t->height/h)*t->width+x*t->width/w];
+             };
+             auto value = color ? sample(color) : solid;
++            if (color) {
++                value.r = uint8_t(std::clamp(float(value.r) * std::clamp(c.x, 0.f, 1.f), 0.f, 255.f) + 0.5f);
++                value.g = uint8_t(std::clamp(float(value.g) * std::clamp(c.y, 0.f, 1.f), 0.f, 255.f) + 0.5f);
++                value.b = uint8_t(std::clamp(float(value.b) * std::clamp(c.z, 0.f, 1.f), 0.f, 255.f) + 0.5f);
++            }
+             if (opacity && opacity != color) {
+                 auto mask = sample(opacity);
+                 value.a = opacity->has_alpha ? mask.a : mask.r;

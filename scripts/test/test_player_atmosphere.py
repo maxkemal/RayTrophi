@@ -38,6 +38,7 @@ WEATHER_FIELDS = {
     "storm_z": (float, -1e6, 1e6),
     "storm_radius_m": (float, 200, 30000),
     "storm_intensity": (float, 0, 1),
+    "storm_rain": (float, 0, 1),
     "storm_column": (bool,),
     "lightning_intensity": (float, 0, 10000),
     "ground_fraction": (float, 0, 1),

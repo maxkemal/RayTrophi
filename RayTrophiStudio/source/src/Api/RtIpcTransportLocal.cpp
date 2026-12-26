@@ -33,6 +33,8 @@
 #include <mutex>
 #include <thread>
 #include <utility>
+#include <cctype>
+#include <cstdlib>
 #include <vector>
 
 #ifdef _WIN32
@@ -57,7 +59,20 @@ using json = nlohmann::json;
 namespace rtipc_transport {
 namespace {
 
-constexpr const wchar_t* kPipeName = rtipc_product::pipeName;
+// RAYTROPHI_IPC_INSTANCE gives a second copy of the app its own pipe, so a test
+// run can never drive the window the user is working in.
+const wchar_t* pipeName() {
+    static const std::wstring name = [] {
+        std::wstring value = rtipc_product::pipeName;
+        if (const char* instance = std::getenv("RAYTROPHI_IPC_INSTANCE")) {
+            if (*instance) value += L'_';
+            for (; *instance; ++instance)
+                if (std::isalnum(static_cast<unsigned char>(*instance))) value += static_cast<wchar_t>(*instance);
+        }
+        return value;
+    }();
+    return name.c_str();
+}
 constexpr DWORD kBufferSize = 65536;
 // One for the agent runtime, one for a PowerShell/pytest session driving the
 // app, and headroom for a second agent and an ad-hoc probe.
@@ -125,7 +140,7 @@ HANDLE createInstance(bool first, std::string& error) {
     DWORD open_mode = PIPE_ACCESS_DUPLEX;
     if (first) open_mode |= FILE_FLAG_FIRST_PIPE_INSTANCE;
     HANDLE pipe = CreateNamedPipeW(
-        kPipeName, open_mode,
+        pipeName(), open_mode,
         PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
         kInstanceCount, kBufferSize, kBufferSize, 0, &security);
     LocalFree(descriptor);
@@ -240,7 +255,7 @@ void stopLocal() noexcept {
             CancelSynchronousIo(instance.thread.native_handle());
     }
     for (size_t index = 0; index < g_instances.size(); ++index) {
-        HANDLE dummy = CreateFileW(kPipeName, GENERIC_READ | GENERIC_WRITE,
+        HANDLE dummy = CreateFileW(pipeName(), GENERIC_READ | GENERIC_WRITE,
                                    0, nullptr, OPEN_EXISTING, 0, nullptr);
         if (dummy != INVALID_HANDLE_VALUE) CloseHandle(dummy);
     }

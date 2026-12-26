@@ -55,6 +55,12 @@ void recordRoofUpload(VkCommandBuffer cmd, VkBuffer buffer, const CloudShelter& 
     }
 }
 
+// The last 20 vec4s of the scene frame are the local snow lamps.
+constexpr uint64_t kCloudSceneFrameBytes = sizeof(Backend::CloudRasterFrameGPU) +
+    sizeof(atmosphere::surface::Packet) + sizeof(atmosphere::surface::ObjectSnow) +
+    sizeof(Backend::SnowLocalLights);
+static_assert(kCloudSceneFrameBytes % 16 == 0, "Cloud scene packet alignment");
+
 struct CloudDeviceOptState {
     Backend::CloudSceneBuild::Job sceneBuild;
     std::weak_ptr<const Texture> roofTexture;
@@ -1376,8 +1382,7 @@ bool VulkanDevice::createCloudRasterPipeline(const std::vector<uint32_t>& spv) {
     ok = ok && makeComputePipeline(m_device, spv, m_cloudRasterLayout, m_cloudRasterPipeline);
     if (ok) {
         BufferCreateInfo ci{};
-        ci.size = sizeof(Backend::CloudRasterFrameGPU) + sizeof(atmosphere::surface::Packet)
-            + sizeof(atmosphere::surface::ObjectSnow) + sizeof(Backend::SnowLocalLights);
+        ci.size = kCloudSceneFrameBytes;
         ci.usage = BufferUsage::STORAGE | BufferUsage::TRANSFER_DST;
         ci.location = MemoryLocation::GPU_ONLY;
         m_cloudRasterFrameBuf = createBuffer(ci);
@@ -1411,7 +1416,7 @@ bool VulkanDevice::createCloudScenePipeline(const std::vector<uint32_t>& spv) {
                                 &m_cloudWeather, nullptr, &m_cloudMajorant};
     VkDescriptorImageInfo images[6]{};
     VkDescriptorBufferInfo params{m_cloudRtParamsBuffer.buffer, 0, kCloudDrawBytes};
-    VkDescriptorBufferInfo frame{m_cloudRasterFrameBuf.buffer, 0, VK_WHOLE_SIZE};
+    VkDescriptorBufferInfo frame{m_cloudRasterFrameBuf.buffer, 0, kCloudSceneFrameBytes};
     VkDescriptorImageInfo cellMap{m_cloudCellMap.sampler, m_cloudCellMap.view, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo volumeAtlas{m_cloudVolumeAtlas.sampler, m_cloudVolumeAtlas.view, VK_IMAGE_LAYOUT_GENERAL};
     VkWriteDescriptorSet writes[9]{};
@@ -1638,7 +1643,8 @@ bool VulkanDevice::ensureCloudRasterTargets(uint32_t w, uint32_t h, uint32_t int
         VkDescriptorImageInfo ti[6]{};
         VkDescriptorImageInfo prev{}, cur{}, out{}, fresh{}, freshAux{}, cellMap{}, volumeAtlas{};
         VkDescriptorBufferInfo params{m_cloudRtParamsBuffer.buffer, 0, sizeof(Backend::CloudParamsGPU)};
-        VkDescriptorBufferInfo frame{m_cloudRasterFrameBuf.buffer, 0, sizeof(Backend::CloudRasterFrameGPU)};
+        VkDescriptorBufferInfo frame{m_cloudRasterFrameBuf.buffer, 0,
+                                     sizeof(Backend::CloudRasterFrameGPU)};
         std::vector<VkWriteDescriptorSet> ws;
         auto add = [&](uint32_t binding, VkDescriptorType type, const VkDescriptorImageInfo* ii,
                        const VkDescriptorBufferInfo* bi) {
@@ -1937,6 +1943,9 @@ bool reloadCloudShaders(const std::vector<IBackend*>& backends, const std::strin
             }
             vkDestroyPipeline(d->getDevice(), *slot.pipeline, nullptr);
             *slot.pipeline = fresh;
+            if (names[i] == "cloud_raster" || names[i] == "cloud_volume_gen") {
+                VulkanRT::invalidateCloudShadowCache(d);
+            }
             out.reloaded.push_back(names[i]);
         }
     }

@@ -68,11 +68,18 @@ void registerRayFusionBindings(pybind11::module_& root) {
         out["probe_invalidations"] = c.probe_invalidations.load();
         out["probe_reconfigures"] = c.probe_reconfigures.load();
         out["probe_soft_refreshes"] = c.probe_soft_refreshes.load();
+        out["probe_light_changes"] = c.probe_light_changes.load();
+        out["probe_light_marked"] = c.probe_light_marked.load();
         out["trace_deferred"] = c.trace_deferred.load();
         out["cause_sky"] = c.cause_sky.load();
         out["cause_geometry"] = c.cause_geometry.load();
         out["cause_instances"] = c.cause_instances.load();
         out["cause_bounce"] = c.cause_bounce.load();
+        out["cause_bounce_hits"] = c.cause_bounce_hits.load();
+        out["cause_bounce_materials"] = c.cause_bounce_materials.load();
+        out["cause_bounce_lights"] = c.cause_bounce_lights.load();
+        out["cause_bounce_emissives"] = c.cause_bounce_emissives.load();
+        out["cause_bounce_sun"] = c.cause_bounce_sun.load();
         out["cause_producer_switch"] = c.cause_producer_switch.load();
         out["last_traced"] = c.last_traced.load();
         return out;
@@ -160,6 +167,7 @@ void registerRayFusionBindings(pybind11::module_& root) {
         out["bounce_requested"] = p.bounce.requested;
         out["bounce_ready"] = p.bounce.ready;
         out["bounce_active"] = p.bounce.active;
+        out["shadow_fill"] = rtapi::rayFusionProbeShadowFill();
         out["bounce_reason"] = p.bounce.reason;
         out["bounce_signature"] = p.bounce.signature;
         out["bounce_instances"] = p.bounce.instances;
@@ -300,6 +308,11 @@ void registerRayFusionBindings(pybind11::module_& root) {
         out["reason"] = p.bounce.reason;
         return out;
     }, py::arg("enabled").noconvert());
+    module.def("set_probe_shadow_fill", [](float fill) {
+        if (!rtapi::setRayFusionProbeShadowFill(fill))
+            throw py::value_error("fill must be between 0 and 1");
+        return rtapi::rayFusionProbeShadowFill();
+    }, py::arg("fill"));
     module.def("set_probe_producer", [](bool traced) {
         const bool applied = rtapi::setRayFusionProbeProducer(traced);
         const auto p = rtapi::rayFusionProbeFieldStatus();

@@ -1264,7 +1264,7 @@ void VulkanBackendAdapter::buildRasterGeometryImpl(const std::vector<std::shared
                     const bool zeroScale = inst.scale.x == 0.0f &&
                         inst.scale.y == 0.0f &&
                         inst.scale.z == 0.0f;
-                    ri.mask = zeroScale ? 0 : 0xFF;
+                    ri.mask = zeroScale || !InstanceManager::getInstance().isScatterVisible(group, i) ? 0 : 0xFF;
                     ri.simPoolSlot = group.transient;
                     ri.shadowWind = !group.transient && group.wind_settings.enabled;
                     ri.localShadowPolicy =
@@ -1670,6 +1670,10 @@ bool VulkanBackendAdapter::updateRasterMeshFromTrianglesImpl(const std::string& 
     if (meshIt == m_rasterMeshes.end()) return false;
 
     auto& rmb = meshIt->second;
+    if (rasterMeshHasOtherNodes(rmb, nodeName)) { // a copy shows this mesh too
+        invalidateRasterGeometryCache("edit_of_shared_mesh");
+        return false;
+    }
     if (rmb.scatterCut.drawable()) rmb.scatterCut = {};
     const size_t vertCount = triangles.size() * 3;
     const size_t floatCount = vertCount * 3;
@@ -1855,6 +1859,10 @@ bool VulkanBackendAdapter::patchRasterMeshTrianglesImpl(
     if (meshIt == m_rasterMeshes.end()) return false;
 
     auto& rmb = meshIt->second;
+    if (rasterMeshHasOtherNodes(rmb, nodeName)) { // a copy shows this mesh too
+        invalidateRasterGeometryCache("edit_of_shared_mesh");
+        return false;
+    }
     if (rmb.scatterCut.drawable()) rmb.scatterCut = {};
     const size_t expectedVertCount = meshEntries.size() * 3;
     const size_t expectedFloatCount = expectedVertCount * 3;
@@ -1910,57 +1918,46 @@ bool VulkanBackendAdapter::patchRasterMeshTrianglesImpl(
     return true;
 }
 
-bool VulkanBackendAdapter::cloneRasterObjectByNodeName(
-    const std::string& sourceNodeName,
-    const std::string& newNodeName,
-    const Matrix4x4& transform) {
-    if (!m_device || !m_device->isInitialized() || sourceNodeName.empty() || newNodeName.empty()) {
-        return false;
-    }
+bool VulkanBackendAdapter::cloneRasterObjects(const std::vector<RasterObjectClone>& clones) {
+    if (!m_device || !m_device->isInitialized() || clones.empty()) return false;
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
 
-    std::vector<uint32_t> sourceIndices;
-    for (uint32_t i = 0; i < static_cast<uint32_t>(m_rasterInstances.size()); ++i) {
-        const auto& ri = m_rasterInstances[i];
-        if (matchesNodeNameForInstance(ri.nodeName, sourceNodeName) ||
-            matchesNodeNameForInstance(sourceNodeName, ri.nodeName)) {
-            sourceIndices.push_back(i);
+    bool all = true;
+    bool grown = false;
+    for (const RasterObjectClone& request : clones) {
+        bool shown = false;
+        const size_t rows = request.name.empty() ? 0 : m_rasterInstances.size();
+        for (size_t i = 0; i < rows; ++i) {
+            if (!matchesNodeNameForInstance(m_rasterInstances[i].nodeName, request.source) &&
+                !matchesNodeNameForInstance(request.source, m_rasterInstances[i].nodeName)) continue;
+            const auto mesh = m_rasterMeshes.find(m_rasterInstances[i].meshKey);
+            if (mesh == m_rasterMeshes.end()) continue;
+
+            RasterInstance clone = m_rasterInstances[i];
+            clone.nodeName = request.name;
+            clone.transform = request.transform;
+            clone.scatterGroupId = -1;
+            clone.scatterInstanceIndex = UINT32_MAX;
+            updateRasterInstanceWorldBBox(clone);
+
+            mesh->second.instanceIndices.push_back(static_cast<uint32_t>(m_rasterInstances.size()));
+            mesh->second.spawnShared = true;
+            m_rasterInstances.push_back(std::move(clone));
+            shown = true;
         }
+        grown |= shown;
+        all &= shown;
     }
-    if (sourceIndices.empty()) {
-        return false;
-    }
+    if (!grown) return false;
 
-    std::unordered_set<std::string> dirtyMeshKeys;
-    for (uint32_t sourceIndex : sourceIndices) {
-        if (sourceIndex >= m_rasterInstances.size()) continue;
-
-        RasterInstance clone = m_rasterInstances[sourceIndex];
-        clone.nodeName = newNodeName;
-        clone.transform = transform;
-        clone.scatterGroupId = -1;
-        clone.scatterInstanceIndex = UINT32_MAX;
-        updateRasterInstanceWorldBBox(clone);
-
-        const uint32_t newIndex = static_cast<uint32_t>(m_rasterInstances.size());
-        m_rasterInstances.push_back(std::move(clone));
-
-        auto meshIt = m_rasterMeshes.find(m_rasterInstances.back().meshKey);
-        if (meshIt != m_rasterMeshes.end()) {
-            meshIt->second.instanceIndices.push_back(newIndex);
-            dirtyMeshKeys.insert(meshIt->first);
-        }
-    }
-
-    for (const auto& meshKey : dirtyMeshKeys) {
-        auto meshIt = m_rasterMeshes.find(meshKey);
-        if (meshIt != m_rasterMeshes.end()) {
-            uploadRasterInstanceBuffer(meshIt->second);
-        }
-    }
-
+    // The meshes lie side by side in the instance buffer. Uploading a mesh that grew without
+    // a new layout writes its last row over the first row of the next mesh.
+    refreshRasterInstanceLayout();
+    markRasterShadowCacheDirty();
+    invalidateTargetedTransformIndex();
     m_interactiveViewport.dirty = true;
-    return !dirtyMeshKeys.empty();
+    m_lastCameraHash = 0;
+    return all;
 }
 } // namespace Backend
 

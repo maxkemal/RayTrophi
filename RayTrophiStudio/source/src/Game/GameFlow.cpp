@@ -1,4 +1,5 @@
 #include "Game/GameFlow.h"
+#include "Game/InventoryHost.h"
 
 #include "Api/RtApiProject.h"
 #include "Core/RuntimeProjectHost.h"
@@ -7,6 +8,7 @@
 #include "Game/GameEvents.h"
 #include "Game/GameIdentity.h"
 #include "Game/HudCanvas.h"
+#include "../LiveWorld/LedgerIO.h"
 #include "Vec3.h"
 
 #include <SDL.h>
@@ -296,6 +298,7 @@ void PlaytestTrace::endFrame(double time_s, double dt, const Vec3 *player_feet,
 
 static bool queueSceneLoad(const std::string &path, const nlohmann::json &spawn,
                            const nlohmann::json &progress, bool replaceProgress,
+                           const nlohmann::json &world,
                            nlohmann::json &output,
                            std::string &error) {
     if (path.empty() || path.size() > 1024) {
@@ -340,6 +343,7 @@ static bool queueSceneLoad(const std::string &path, const nlohmann::json &spawn,
     request.spawn = spawn;
     request.progress = progress;
     request.replace_progress = replaceProgress;
+    request.world = world;
     bool replaced = false;
     {
         auto &state = flow();
@@ -355,7 +359,7 @@ static bool queueSceneLoad(const std::string &path, const nlohmann::json &spawn,
 
 bool requestSceneLoad(const std::string &path, const nlohmann::json &spawn,
                       nlohmann::json &output, std::string &error) {
-    return queueSceneLoad(path, spawn, nullptr, false, output, error);
+    return queueSceneLoad(path, spawn, nullptr, false, nullptr, output, error);
 }
 
 std::optional<SceneLoadRequest> takeSceneLoadRequest() {
@@ -393,6 +397,12 @@ void finishSceneLoad(const SceneLoadRequest &request, bool loaded) {
     }
     if (request.progress.is_object()) {
         std::string error;
+        if (request.world.is_object() &&
+            ((request.world.contains("living_world") && !LiveWorld::decodeLedger(request.world, error)) ||
+             !restoreInventoryProgress(request.world, gameDesignPending(), error))) {
+            trace().recordNote("progress_world_restore_failed: " + error);
+            hudCanvas().pushToast(error, 3.0f);
+        }
         if (!restorePersistent(request.progress, request.replace_progress, error)) {
             trace().recordNote("progress_restore_failed: " + error);
             hudCanvas().pushToast(error, 3.0f);
@@ -585,6 +595,8 @@ bool saveProgress(const std::string &slot, nlohmann::json &output, std::string &
     }
     document["saved_at"] = utcTimestamp();
     document["persistent"] = persistent;
+    LiveWorld::encodeLedger(document);
+    document["inventory"] = inventoryHost().save();
 
     const fs::path target = dir / fromUtf8(slot + ".json");
     if (!publishProgress(target, document.dump(2), error)) {
@@ -618,12 +630,18 @@ bool loadProgress(const std::string &slot, nlohmann::json &output, std::string &
         return false;
     }
     const auto &values = document["persistent"];
+    // A save from before the living world leaves the world as the project has it.
+    json world = nullptr;
+    if (document.contains("living_world")) world = {{"living_world", document["living_world"]}};
+    if (document.contains("inventory")) world["inventory"] = document.at("inventory");
     json sceneLoad = nullptr;
     if (!scene.empty() && !sameFile(scene, rtapi::currentProjectPath())) {
-        if (!queueSceneLoad(scene, nullptr, values, document["version"] == 2, sceneLoad, error)) {
+        if (!queueSceneLoad(scene, nullptr, values, document["version"] == 2, world, sceneLoad, error)) {
             return false;
         }
-    } else if (!restorePersistent(values, document["version"] == 2, error)) {
+    } else if ((world.contains("living_world") && !LiveWorld::decodeLedger(world, error)) ||
+               !restoreInventoryProgress(world, false, error) ||
+               !restorePersistent(values, document["version"] == 2, error)) {
         return false;
     }
     output = {{"slot", slot}, {"variables", values.size()},

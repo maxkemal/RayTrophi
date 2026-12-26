@@ -152,6 +152,11 @@ bool traceWaterSsr(vec2 screenUV, float waterLinDepth, vec3 normal, float zNear,
 #endif
 
 void main() {
+    // Take derivatives before any discard. At grazing angles the long axis
+    // of a pixel covers many metres even when the horizontal pitch is small.
+    vec2 seaDx = dFdx(inWorldPos.xz);
+    vec2 seaDy = dFdy(inWorldPos.xz);
+    float seaFootprint = sqrt(max(dot(seaDx, seaDx), dot(seaDy, seaDy)));
     // Scene occlusion, tested HERE: the pass's depth attachment is the water's
     // own (cleared each frame), so water occludes water. With only the scene
     // depth (read-only, no writes) every wave behind a crest was drawn too and
@@ -201,6 +206,15 @@ void main() {
 
     vec3 toCam = pc.cameraPosTime.xyz - inWorldPos;
     float viewDist = length(toCam);
+    vec3 absorption = pc.absorptionDensity.rgb;
+    vec3 scattering = pc.scatteringAniso.rgb;
+    if (pc.lakeBoundsMin.w > 0.0) {
+        float path = inCameraBelowSurface > 0.5 ? -viewDist : waterThickness;
+        vec3 mid = inWorldPos - toCam / max(viewDist, 1e-4) * clamp(path, -32.0, 32.0) * 0.5;
+        waterSediment(mid, uShoreField, pc.shoreMeta.x > 0.5 ? pc.shoreRegion : vec4(0),
+                      pc.shoreWave, pc.lakeBoundsMin.w, pc.lakeBoundsMax.w, pc.shoreMeta.w,
+                      pc.temporal.zw, pc.cameraPosTime.w, absorption, scattering);
+    }
     vec3 viewDir = toCam / max(viewDist, 1e-4);
     float sunLen2 = dot(pc.sunDirIntensity.xyz, pc.sunDirIntensity.xyz);
     vec3 sunDir = (sunLen2 > 1e-6)
@@ -255,12 +269,12 @@ void main() {
         vec3 skyWindow = waterSkyRadiance(vec3(viewDir.x, max(-viewDir.y, 0.06), viewDir.z), 0.08) * 1.45;
         // Outside the cone: Total Internal Reflection of deep underwater scatter + lively caustics.
         float rippleShimmer = waterProjectCaustics(inWorldPos.xz, timeSec, 1.6, 1.25) * 0.65 * sunShare;
-        vec3 tirColor = pc.scatteringAniso.rgb * upLight * (0.72 + rippleShimmer);
+        vec3 tirColor = scattering * upLight * (0.72 + rippleShimmer);
 
         float windowRim = smoothstep(0.60, 0.92, 1.0 - tirReflect);
         vec3 underSurf = mix(tirColor, skyWindow, windowRim * 0.92);
-        vec3 attn = waterBeerLambert(pc.absorptionDensity.rgb, pc.absorptionDensity.w, viewDist * 0.55);
-        underSurf = mix(pc.scatteringAniso.rgb * upLight * 0.46, underSurf, attn);
+        vec3 attn = waterBeerLambert(absorption, pc.absorptionDensity.w, viewDist * 0.55);
+        underSurf = mix(scattering * upLight * 0.46, underSurf, attn);
         float nearFade = smoothstep(0.0, 0.20, waterThickness);
         outColor = vec4(waterSanitizeRgb(underSurf), 0.96 * nearFade);
         waterWriteTemporal(inWorldPos, inPrevWorldPos, nearFade, WATER_REACTIVE_BASE);
@@ -291,10 +305,10 @@ void main() {
 
     // Physical Beer-Lambert absorption + deep scattering.
     vec3 transmittance = waterBeerLambert(
-        pc.absorptionDensity.rgb, pc.absorptionDensity.w, waterThickness);
+        absorption, pc.absorptionDensity.w, waterThickness);
     // Inscatter of the water column = its albedo-like colour x the light that
     // reaches it (was a constant 0.32 floor: a lit sea at night).
-    vec3 deepScatter = pc.scatteringAniso.rgb * upLight;
+    vec3 deepScatter = scattering * upLight;
     // Attenuate the bed ONCE: bed * T + inscatter * (1 - T). The old
     // mix(deep, bed * T, T) applied T twice (bed * T^2), so clear shallow water
     // looked like murky deep water (B8).
@@ -303,7 +317,7 @@ void main() {
     // Crest subsurface scattering.
     float waveSigma = max(pc.clipMeta.z, 1e-3);
     vec3 sss = waterSubsurfaceScattering(
-        viewDir, sunDir, normal, pc.scatteringAniso.rgb, pc.scatteringAniso.w,
+        viewDir, sunDir, normal, scattering, pc.scatteringAniso.w,
         inWaveHeight / waveSigma) * sunRad * (1.0 / WATER_V4_PI);
 
     // Schlick Fresnel + live SSR blended into physical sky gradient + dual-lobe GGX glitter.
@@ -321,6 +335,12 @@ void main() {
     // with abs(y) to the brightest horizon: flat white facets. Let it see the
     // water body instead (what the neighbouring wave mostly shows at that angle).
     float downReflect = smoothstep(0.0, 0.12, -reflDir.y);
+    // Only attenuate unresolved sea facets. Preserve lake reflections,
+    // resolved swells, the near field and the independent specular lobe.
+    if (pc.clipMeta.y < 0.5 && viewDist > 200.0) {
+        downReflect *= 1.0 - smoothstep(200.0, 500.0, viewDist) *
+                             smoothstep(2.0, 20.0, seaFootprint);
+    }
     envReflect = mix(envReflect, deepScatter * 0.8 + envReflect * 0.2, downReflect);
 #ifndef WATER_MOBILE_TIER
     vec3 ssrColor;
@@ -365,6 +385,13 @@ void main() {
     // carries the swash level), and the pixel footprint for anti-aliasing.
     float shoreColumn = (inWorldPos.y - pc.shoreMeta.y) - shoreField.ground;
     float shoreAa = max(fwidth(shoreField.sdf), fwidth(shoreColumn));
+    // Where the field ends its values jump by 1e4 inside one pixel quad. That jump
+    // is no shoreline: it opened a see-through line along the terrain border.
+    if (fwidth(shoreField.valid) > 0.0) {
+        shoreField = waterSampleShore(uShoreField, vec4(0.0), restXZ);
+        shoreAa = 0.0;
+        shoreColumn = 1e4;
+    }
     float shoreWaveDamping;
     float rawShoreEnergy = waterShoreFoamEnergy(shoreField, surf, pc.shoreWave, restXZ, timeSec,
                                                 shoreColumn, shoreAa,

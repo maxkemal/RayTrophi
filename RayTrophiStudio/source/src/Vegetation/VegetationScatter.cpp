@@ -18,6 +18,7 @@
 #include "scene_ui.h"
 
 #include <unordered_set>
+#include "BiomePopulation.inl"
 
 namespace Vegetation {
 namespace {
@@ -456,6 +457,8 @@ public:
     ScatterGroupSettingsPatch after;
     std::vector<InstanceTransform> live;
     std::vector<InstanceTransform> rest;
+    std::string scatterId;
+    std::vector<LiveWorld::EntityKey> keys;
     std::vector<std::string> identities;
 
     void apply(UIContext& ctx, bool forward) {
@@ -471,10 +474,8 @@ public:
             }
         }
         if (refill) {
-            group->instances.swap(live);
-            group->initial_instances.swap(rest);
-            group->tlas_instance_ids.clear();
-            group->markTransformsDirty();
+            if (group->scatter.id != scatterId) return;
+            group->swapPlacements(live, rest, keys);
             SceneUI::syncInstancesToScene(ctx, *group, false);
             scheduleSceneMutationRebuilds(ctx, true);
             ctx.renderer.resetCPUAccumulation();
@@ -616,13 +617,14 @@ Result plantDistribution(InstanceGroup& group, const DistributionJson& request,
             return Result::fail("Bind the plant to a terrain foliage group first.");
         }
         InstanceGroup trial;
+        trial.scatter.id = group.scatter.id;
         trial.brush_settings = group.brush_settings;
         trial.sources = group.sources;
         if (trial.scatterFillTerrain(surface) <= 0) {
             return Result::fail("No placements found. Check masks, spacing and height limits.");
         }
-        cmd->live.swap(trial.instances);
-        cmd->rest.swap(trial.initial_instances);
+        cmd->scatterId = group.scatter.id;
+        trial.swapPlacements(cmd->live, cmd->rest, cmd->keys);
     } else {
         cmd->before = distributionPatch(state.at("rules"), rules);
         cmd->after = distributionPatch(rules, state.at("rules"));
@@ -647,6 +649,10 @@ Result vegetationScatter(const nlohmann::json& request, nlohmann::json& out) {
     };
     if (!request.is_object() || !request.contains("group") || !request["group"].is_string()) {
         return invalid("group", "Supply a group name or ID as text.");
+    }
+    if (request.contains("action") && (request["action"] == "populate_plan" ||
+        request["action"] == "populate_apply")) {
+        return populateTerrain(request, out);
     }
     if (request.contains("action") && (request["action"] == "wind_play" ||
         request["action"] == "wind_stop" ||

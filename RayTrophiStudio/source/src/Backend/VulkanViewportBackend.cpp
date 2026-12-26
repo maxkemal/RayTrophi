@@ -1,8 +1,11 @@
 #include "Backend/VulkanStartupDiagnostics.h"
+#include "Viewport/TreeCardBake.h"
+#include "Backend/TerrainRasterVulkan.h"
 #include "../Viewport/RayFusionScatterRevision.h"
-#include "../Viewport/ScatterProxyUV.h"
 #include "../Viewport/PlantCardMesh.h"
 #include "../Viewport/PlantVertexTint.h"
+#include "../Viewport/RasterMeshKeep.h"
+#include "LiveWorld/SceneSpawns.h"
 #include "../Viewport/RayFusionShadowGroups.h"
 #if defined(RT_PLAYER) && (defined(_WIN32) || defined(__ANDROID__))
 #include "Viewport/PlayerSwapchainPresenter.h"
@@ -10,12 +13,15 @@
 #include "Backend/VulkanFailureReporting.h"
 #include "Backend/VulkanMaterialTextureBinding.h"
 #include "Backend/VulkanViewportBackend.h"
+#include "../Fauna/Render/InsectRender.h"
+#include "../Fauna/Render/CreatureModelSweep.h"
 #include "Backend/MeshTopologyEdits.h"
 #include "Backend/TransientVfxRaster.h"
 #include "Input/BodyProxy.h"
 #include "Viewport/BodyCapsuleShadows.h"
 #include "Viewport/RayFusionSphereImpostor.h"
 #include "Viewport/ScatterLod.h"
+#include "Viewport/ScatterLodSource.h"
 #include "Core/ResidencyManager.h"
 #include "FoliageWindSystem.h"
 #include "Vegetation/PlantWind.h"
@@ -26,6 +32,7 @@
 #include "ViewportStartupJobs.h"
 #include "CloudSceneBuild.h"
 #include "Viewport/ViewportPipelineCache.h"
+#include "Viewport/VolumetricLight.h"
 
 #include <stdexcept>
 #ifdef RT_PLAYER
@@ -51,8 +58,11 @@
 #include "Water/WaterVulkanRenderer.h"
 #include "Water/WaterWorld.h"
 #include "Viewport/RasterViewportFrameRing.h"
+#include "../Viewport/RasterStartupTrace.h"
 #include "Viewport/SphereImpostorAvailability.h"
 #include <algorithm>
+#include <tuple>
+#include <utility>
 #include <chrono>
 #include <cmath>
 
@@ -134,7 +144,8 @@ struct RasterPostPush {
   uint32_t maxTaps;
 
   uint32_t
-      aerialEnabled; // binding 3 holds a froxel built for this frame's camera
+      aerialEnabled; // bit 0: binding 3 holds a froxel built for this frame's
+                     // camera, bit 1: binding 4 holds this frame's light volume
   float fogDistance; // m, sky pixels read the fog-only blocks out to here
 };
 static_assert(sizeof(RasterPostPush) == 80u, "raster_post push ABI changed");
@@ -342,6 +353,7 @@ static std::vector<float> bakeEnvMap(bool outdoor) {
 } // namespace
 
 VulkanViewportBackend::~VulkanViewportBackend() {
+  collectRetiredSpawns(true);
 #if defined(RT_PLAYER) && defined(_WIN32)
   if (m_device && m_device->isInitialized()) {
     drainInFlightTraces();
@@ -411,7 +423,7 @@ void VulkanViewportBackend::uploadTerrainLayerMaterials(
     const std::vector<TerrainLayerData> &layers) {
   // Viewport-only implementation: does NOT call the RT base class path.
   // No RT descriptor sets are touched — this backend has no RT pipeline.
-  if (!m_device || !m_device->isInitialized() || layers.empty())
+  if (!m_device || !m_device->isInitialized())
     return;
   drainInteractiveViewportInFlight();
   std::lock_guard<std::recursive_mutex> lock(m_mutex);
@@ -503,10 +515,12 @@ void VulkanViewportBackend::uploadTerrainLayerMaterials(
       }
     }
 
+    // Bare uids collide with the (uid << 2) | flags keys of material textures.
+    constexpr uint64_t kTerrainMapKey = 1ull << 63;
     gld.macro_color_tex = 0;
     if (ld.macroColorTexture) {
       Texture *macroTex = reinterpret_cast<Texture *>(ld.macroColorTexture);
-      const uint64_t cacheKey = (uint64_t)macroTex->m_uid;
+      const uint64_t cacheKey = kTerrainMapKey | (uint64_t)macroTex->m_uid;
 
       TextureHandle sceneHandle{};
       if (m_sceneTextureManager) {
@@ -544,7 +558,7 @@ void VulkanViewportBackend::uploadTerrainLayerMaterials(
       const auto *semanticTexture =
           reinterpret_cast<const Texture *>(ld.semanticMapTexture);
       const uint64_t semanticKey =
-          static_cast<uint64_t>(semanticTexture->m_uid);
+          kTerrainMapKey | static_cast<uint64_t>(semanticTexture->m_uid);
       auto semanticIt = m_uploadedImageIDs.find(semanticKey);
       if (semanticIt != m_uploadedImageIDs.end()) {
         gld.semantic_map_tex = static_cast<uint32_t>(semanticIt->second);
@@ -571,16 +585,12 @@ void VulkanViewportBackend::uploadTerrainLayerMaterials(
     gpuLayers.push_back(gld);
   }
 
-  // Publish newly uploaded masks in the raster shader's slot-to-page table.
-  if (m_nextTextureID != nextTextureIdBeforeTerrain) {
-    compactMaterialTexturesLocked();
-  }
-
   // Upload terrain layer SSBO to this backend's device (no RT descriptor
   // touched).
   m_device->updateTerrainLayerBuffer(
       gpuLayers.data(), gpuLayers.size() * sizeof(VulkanRT::VkTerrainLayerData),
       static_cast<uint32_t>(gpuLayers.size()));
+  publishTerrainMapsLocked(gpuLayers, m_nextTextureID != nextTextureIdBeforeTerrain);
 
   // Update material preview descriptor binding 3.
   const VkDescriptorSet ds = m_interactiveViewport.materialPreviewDescSet;
@@ -879,10 +889,12 @@ void VulkanViewportBackend::destroyInteractiveViewportResourcesImpl(
 }
 
 void VulkanViewportBackend::releaseRasterTargets(bool keepPipeline, bool preserveScene) {
+  collectRetiredSpawns(true);
   if (!m_device)
     return;
   if (!keepPipeline) {
     Water::WaterVulkanRenderer::global().shutdown();
+    VolumetricLight::global().shutdown(*m_device);
   }
 #if defined(RT_PLAYER) && defined(_WIN32)
   if (!keepPipeline && m_device->isInitialized()) {
@@ -930,6 +942,7 @@ void VulkanViewportBackend::releaseRasterTargets(bool keepPipeline, bool preserv
   //   baglidir). Burada birakmak, eski boyutta bir framebuffer'a cizmek
   //   demekti -- surucude tanimsiz, ekranda "yeniden boyutlandirinca
   //   bozuluyor".
+  destroyVisibilityRaster(keepPipeline);
   if (m_interactiveViewport.hdrFramebuffer != VK_NULL_HANDLE) {
     vkDestroyFramebuffer(vkDevice, m_interactiveViewport.hdrFramebuffer,
                          nullptr);
@@ -1117,6 +1130,7 @@ void VulkanViewportBackend::releaseRasterTargets(bool keepPipeline, bool preserv
   }
   destroyParticleBillboardResources(keepPipeline);
   TransientVfxRaster::release(this, keepPipeline);
+  Fauna::Render::release(this, keepPipeline);
   // Edit overlay buffers are framebuffer-size independent: keep them alive
   // across viewport resizes (keepPipeline=true), otherwise the UI-side sync
   // state still believes they are uploaded and the overlay silently
@@ -1187,9 +1201,6 @@ void VulkanViewportBackend::releaseRasterTargets(bool keepPipeline, bool preserv
   }
   if (!keepPipeline && m_meshletMegaBuffer) {
     m_meshletMegaBuffer->destroy();
-  }
-  if (!keepPipeline && m_meshletVisBuffer) {
-    m_meshletVisBuffer->destroy();
   }
   m_rasterHiZHasPrev = false;
   m_rasterHiZActive = false;
@@ -1729,7 +1740,7 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
                                          &postModule)) == VK_SUCCESS;
 
       if (ok) {
-        VkDescriptorSetLayoutBinding binds[4]{};
+        VkDescriptorSetLayoutBinding binds[5]{};
         binds[0].binding = 0; // HDR scene colour (sampled)
         binds[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         binds[0].descriptorCount = 1;
@@ -1741,10 +1752,12 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
         binds[2].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
         binds[3] = binds[0];
         binds[3].binding = 3; // aerial froxel atlas (sampled, own sampler)
+        binds[4] = binds[0];
+        binds[4].binding = 4; // light volume (sampler3D)
 
         VkDescriptorSetLayoutCreateInfo dslci{};
         dslci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        dslci.bindingCount = 4;
+        dslci.bindingCount = 5;
         dslci.pBindings = binds;
         ok = Backend::vulkanStartupResult(
                  "raster_post.spv / vkCreateDescriptorSetLayout",
@@ -1755,7 +1768,7 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
       if (ok) {
         VkDescriptorPoolSize sizes[2]{};
         sizes[0].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        sizes[0].descriptorCount = 3;
+        sizes[0].descriptorCount = 4;
         sizes[1].type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
         sizes[1].descriptorCount = 1;
         VkDescriptorPoolCreateInfo dpci{};
@@ -2135,7 +2148,9 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
               mpDslBindings[binding].binding = binding;
               mpDslBindings[binding].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
               mpDslBindings[binding].descriptorCount = 1;
-              mpDslBindings[binding].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+              // FRAGMENT: visibility shading re-evaluates the wind per pixel.
+              mpDslBindings[binding].stageFlags =
+                  VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
           }
           // 32: W4a-3 wet sand -- the water shore field (WaterVulkanRenderer),
           // read by the FRAGMENT stage (water/water_shore_field.glsl).
@@ -4058,6 +4073,9 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   }
 
   ++m_rasterFrameSequence;
+  collectRetiredSpawns(false);
+  Fauna::Render::collectModels(m_device->getDevice(), m_device->getComputeQueue(),
+                               m_device->getComputeQueueFamily(), false);
   if (m_rasterFrameRingUnavailable &&
       m_rasterFrameSequence >= m_rasterFrameRingRetryFrame) {
     m_rasterFrameRingUnavailable = false;
@@ -4330,7 +4348,8 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   // when the wave buffer is stale (or a wave probe waits for retired frames).
   const bool waterWantsMoreFrames = Water::WaterVulkanRenderer::global().wantsFrame();
   const bool taaWantsMoreFrames =
-      rasterTaaPending() || !vfxFrame.empty() || waterWantsMoreFrames;
+      rasterTaaPending() || !vfxFrame.empty() || waterWantsMoreFrames ||
+      Fauna::Render::wantsFrame();
   // A new wind pose needs a draw, not a camera cut or a TAA history reset.
   if (!m_interactiveViewport.dirty && !taaWantsMoreFrames &&
       (m_foliageWindGroupIds.empty() || !FoliageWindSystem::isRasterGpuWindEnabled() ||
@@ -4873,6 +4892,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   // instance buffer'ini ve indirect komutlari uretir. record() sonundaki
   // bariyer COMPUTE -> (DRAW_INDIRECT | VERTEX_INPUT) gecisini kurar.
   if (m_rasterGpuCullActive && m_rasterGpuCull) {
+    applyVisibilityFeedback();
     m_rasterGpuCull->record(
         cmd, m_rasterGlobalInstBuf->vkBuffer(), m_rasterCullMeshCount,
         m_rasterGlobalInstBuf->previousBuffer(),
@@ -4984,7 +5004,12 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   //   (postPipeline null) HDR gecisi ACILMAZ, yoksa ekranda ham scene-linear
   //   goruntu kalirdi -- "viewport asiri parlak" diye raporlanan, sebebi
   //   goruntude yazmayan bir ariza.
-  const bool hdrNeedObjectMotion =
+  const bool drawFauna = hdrPassActive && Fauna::Render::hasLife();
+  m_faunaMotionActive = drawFauna && m_taaEnabled && m_rasterPreviousClipStored;
+  if (!m_faunaMotionActive) {
+    Fauna::Render::resetMotion(this);
+  }
+  const bool hdrNeedObjectMotion = m_faunaMotionActive ||
       useRasterFsr || (m_taaEnabled && (!m_rasterGlobalInstBuf ||
                                         m_rasterGlobalInstBuf->hasMotion()));
   const VkRenderPass activeHdrPass =
@@ -5198,12 +5223,23 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     markRasterStage(cmd, RasterStage::ScreenGiFilter, false);
   }
 
+  RayFusionDrawPush visibilityPush{};
+  uint64_t visibilityTerrainTriangles = 0;
+  prepareVisibilityRaster(
+      shaderDir, viewProjUnjittered, sceneWidth, sceneHeight,
+      acquiredFrameSlot, usingFrameRing,
+      depthPrepassActive && hdrPassActive && !isTiledGpu &&
+          !m_rasterInstances.empty() &&
+          !(m_meshletMegaBuffer && m_meshletMegaBuffer->isLiveDrawEnabled() &&
+            m_meshletMegaBuffer->stats().resident_meshlets > 0u),
+      visibilityTerrainTriangles);
   if (!m_rasterInstances.empty() || hasRfSpheres) {
     // ★★★ pass 0 = derinlik on gecisi, pass 1 = asil cizim. AYNI GOVDE iki
     //   kez kosar -- kapilar, buffer cozumlemesi ve instance ofsetleri tek
     //   yerde yasar. Bu dongunun bir KOPYASINI cikarmak, bu dosyada bugun
     //   duzeltilen hatanin ta kendisiydi (kopyalanan kuyruk bir cagriyi
     //   dusurmustu, bkz. RASTER_GPU_CULLING_NEVER_ENABLED.md).
+    const auto terrainOptions = TerrainRaster::settings();
     for (int rasterPass = (depthPrepassActive ? 0 : 1); rasterPass <= 1;
          ++rasterPass) {
       const bool depthOnlyPass = (rasterPass == 0);
@@ -5237,7 +5273,8 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
         }
         // GPU culling acikken cizim, compute'un URETTIGI sikistirilmis
         // matris buffer'indan ve indirect komuttan surulur.
-        const bool cullDriven = m_rasterGpuCullActive && m_rasterGpuCull &&
+        const bool tiled = TerrainRaster::active(rmb, m_rasterInstances, terrainOptions);
+        const bool cullDriven = !tiled && m_rasterGpuCullActive && m_rasterGpuCull &&
                                 rmb.cullDrawSlot != UINT32_MAX;
         const bool useGlobalInstances =
             m_rasterUseGlobalInstBuffer && m_rasterGlobalInstBuf;
@@ -5276,6 +5313,8 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
         //   ve sonuc "makul ama yanlis" olurdu: kimse bug diye raporlamaz.
         if (depthOnlyPass) {
           // sayim yok
+        } else if (tiled) {
+            ++visibleFullInstanceTotal;
         } else if (cullDriven) {
           // Previous completed use of this slot. Proxy counts belong to the owner.
           if (rmb.cullMeshIndex != UINT32_MAX) {
@@ -5361,6 +5400,13 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
         //   tasimayanlar iki buffer kontrolunde zaten eleniyor.
         const bool drawWithGBuffer =
             useMaterialPreview && rmb.matIdBuffer.buffer && rmb.uvBuffer.buffer;
+
+        // Drawn once through ids; both forward passes leave it alone.
+        if (drawWithGBuffer && visibilityOwns(rmb)) {
+          if (!depthOnlyPass)
+            ++rasterDrawCalls;
+          continue;
+        }
 
         const RasterGpuCull::RegionDraw* region = nullptr;
         if (drawWithGBuffer && cullDriven && rmb.scatterCut.drawable() &&
@@ -5571,20 +5617,23 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
           if (rmb.indexBuffer.buffer && rmb.indexCount > 0) {
             vkCmdBindIndexBuffer(cmd, rmb.indexBuffer.buffer, 0,
                                  VK_INDEX_TYPE_UINT32);
-            vkCmdDrawIndexed(cmd, rmb.indexCount, rmb.instanceCount, 0, 0,
-                             firstInst);
+            if (tiled) {
+                const auto tris = TerrainRaster::cameraDraw(cmd, rmb, m_rasterInstances,
+                    viewProjUnjittered, sceneWidth, sceneHeight, depthOnlyPass,
+                    terrainOptions, firstInst);
+                if (!depthOnlyPass) {
+                    visibleTriangleTotal += tris;
+                    visibleFullTriangleTotal += tris;
+                }
+            } else {
+                vkCmdDrawIndexed(cmd, rmb.indexCount, rmb.instanceCount, 0, 0, firstInst);
+            }
           } else {
             vkCmdDraw(cmd, rmb.vertexCount, rmb.instanceCount, 0, firstInst);
           }
         }
       }
       if (megaBufferLive) {
-        const bool visHandlesMainShade =
-            !depthOnlyPass && m_meshletVisBuffer && m_meshletVisBuffer->isEnabled() &&
-            hdrPassActive;
-        if (visHandlesMainShade) {
-          m_meshletMegaBuffer->noteLiveFrameStats(megaBufferSkippedLegacy, true);
-        } else {
         static const RasterMeshBuffer kStaticOpaqueMegaMesh{};
         VkPipeline megaPipe =
             depthOnlyPass
@@ -5633,7 +5682,6 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
             m_meshletMegaBuffer->noteLiveFrameStats(megaBufferSkippedLegacy,
                                                     true);
           }
-        }
         }
       } else if (!depthOnlyPass && m_meshletMegaBuffer) {
         m_meshletMegaBuffer->noteLiveFrameStats(0u, false);
@@ -5720,6 +5768,40 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
         }
       }
       if (depthOnlyPass) {
+        if (visibilityActive()) {
+          matrixToGL(viewProj, visibilityPush.viewProj);
+          visibilityPush.cameraPos[0] = m_camera.origin.x;
+          visibilityPush.cameraPos[1] = m_camera.origin.y;
+          visibilityPush.cameraPos[2] = m_camera.origin.z;
+          visibilityPush.cameraPos[3] = 1.0f;
+          const float key[4] = {0.45f, 0.8f, 0.35f, 2.5f};
+          const float fill[4] = {-0.6f, 0.3f, 0.4f, 0.8f};
+          std::copy(key, key + 4, visibilityPush.lightDir0);
+          std::copy(fill, fill + 4, visibilityPush.lightDir1);
+          const auto preset = ::render_settings.raster_viewport_quality_preset;
+          visibilityPush.materialMeta[0] =
+              m_externalMaterialBuffer ? m_externalMaterialCount
+                                       : m_device->m_materialCount;
+          visibilityPush.materialMeta[1] =
+              (preset == ::RasterViewportQualityPreset::Performance ? 1u
+               : preset == ::RasterViewportQualityPreset::Quality ||
+                       preset == ::RasterViewportQualityPreset::Full
+                   ? 3u
+                   : 2u) |
+              (m_materialPreviewTransmission ? (1u << 8u) : 0u);
+          visibilityPush.materialMeta[2] = static_cast<uint32_t>(
+              ::render_settings.material_preview_lighting_preset);
+          visibilityPush.materialMeta[3] =
+              m_interactiveViewport.materialPreviewTextureArrayLen;
+          vkCmdEndRenderPass(cmd);
+          recordVisibilityIds(cmd, visibilityPush);
+          // Reopened with LOAD, exactly as the RT shadow resume does it.
+          VkRenderPassBeginInfo resume = renderPassInfo;
+          resume.renderPass = m_interactiveViewport.hdrRenderPassLoad;
+          resume.clearValueCount = 0;
+          resume.pClearValues = nullptr;
+          vkCmdBeginRenderPass(cmd, &resume, VK_SUBPASS_CONTENTS_INLINE);
+        }
         // The prepass is closed BEFORE the ray dispatch that consumes its
         // depth buffer, so the two never share a boundary. Both marks are
         // written even when the prepass did not run, otherwise a frame
@@ -5735,6 +5817,11 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
           markRasterStage(cmd, RasterStage::RtShadow, false);
           markRasterStage(cmd, RasterStage::ScreenGiTrace, false);
           markRasterStage(cmd, RasterStage::ScreenGiFilter, false);
+        }
+        if (visibilityActive()) {
+          recordVisibilityShading(cmd, visibilityPush);
+          visibleTriangleTotal += visibilityTerrainTriangles;
+          visibleFullTriangleTotal += visibilityTerrainTriangles;
         }
       }
     } // rasterPass
@@ -5843,32 +5930,6 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   if (hdrPassActive) {
     vkCmdEndRenderPass(cmd);
 
-    // Faz 4B: 64-bit Visibility Buffer + zero-overdraw screen-space resolve pass.
-    const bool runVisBuffer =
-        useMaterialPreview && m_meshletVisBuffer && m_meshletVisBuffer->isEnabled() &&
-        m_meshletMegaBuffer && m_meshletMegaBuffer->isLiveDrawEnabled() &&
-        m_meshletMegaBuffer->stats().resident_meshlets > 0u &&
-        m_interactiveViewport.hdrColorImage.image &&
-        m_interactiveViewport.hdrColorImage.view &&
-        m_interactiveViewport.depthImage.view;
-    if (runVisBuffer &&
-        m_meshletVisBuffer->ensure(
-            *m_device, shaderDir, static_cast<uint32_t>(sceneWidth),
-            static_cast<uint32_t>(sceneHeight),
-            static_cast<uint32_t>(VK_FORMAT_D32_SFLOAT),
-            m_interactiveViewport.depthImage.view)) {
-      float visVp[16];
-      matrixToGL(viewProj, visVp);
-      const float visCam[3] = {m_camera.origin.x, m_camera.origin.y, m_camera.origin.z};
-      m_meshletVisBuffer->recordPass(cmd, *m_meshletMegaBuffer,
-                                     m_interactiveViewport.hdrColorImage.image,
-                                     m_interactiveViewport.hdrColorImage.view,
-                                     visVp, visCam);
-      ++rasterDrawCalls;
-    } else if (m_meshletVisBuffer) {
-      m_meshletVisBuffer->noteInactive();
-    }
-
     // ★★★★★ Yansima TAM BURADA: ana gecis kapandi (G-buffer yazildi) ve
     //   transmission replay henuz kosmadi. Ikisinin arasi zorunlu:
     //   - ONCESI olamaz, cunku G-buffer'i yazan gecis henuz bitmemistir.
@@ -5970,6 +6031,25 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
       return sky;
     };
 
+    // Living World R1: before the water, so that water covers and refracts insects.
+    if (drawFauna) {
+      Fauna::Render::Target insects;
+      insects.color = m_interactiveViewport.hdrColorImage.view;
+      insects.motion = m_interactiveViewport.objectPreviousClipImage.view;
+      if (m_faunaMotionActive) {
+        insects.current = &viewProjUnjittered;
+        if (m_taaHasPrevViewProj && m_taaPrevDValid) {
+          insects.previous = &m_taaPrevViewProj;
+        }
+      }
+      insects.coverageFrame = m_taaEnabled ? m_taaFrameIndex : 0;
+      insects.depth = m_interactiveViewport.depthImage.view;
+      insects.image = {static_cast<uint32_t>(width), static_cast<uint32_t>(height)};
+      insects.scene = {sceneWidth, sceneHeight};
+      Fauna::Render::record(this, m_device->getDevice(), m_device->getPhysicalDevice(), cmd,
+                            shaderDir, insects, viewProj, m_camera.origin, resolveWaterSky());
+    }
+
     // One draw for every path (W2b): with the frame's jittered matrix, before
     // TAA / FSR, so water edges are anti-aliased and its motion is known.
     m_waterTemporalWritten = false;
@@ -5988,9 +6068,10 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
       temporal.motionView = m_interactiveViewport.objectPreviousClipImage.view;
       temporal.reactiveView = m_interactiveViewport.waterReactiveImage.view;
       // The condition under which TAA and FSR trust the scene's motion vectors.
-      temporal.motionHoldsScene = m_rasterPreviousClipStored && hdrNeedObjectMotion &&
-          m_rasterUseGlobalInstBuffer &&
-          (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion());
+      temporal.motionHoldsScene = m_faunaMotionActive ||
+          (m_rasterPreviousClipStored && hdrNeedObjectMotion &&
+           m_rasterUseGlobalInstBuffer &&
+           (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion()));
       temporal.viewProjUnjittered = motionViewProj;
       temporal.prevViewProjUnjittered =
           (m_taaHasPrevViewProj && m_taaPrevDValid) ? prevViewProj : nullptr;
@@ -6083,12 +6164,23 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     // formula (AerialFroxelParams.h), recorded here so the post pass below
     // reads this frame's atlas and the previous frame's reads are fenced.
     m_aerialFroxelActive = false;
+    bool lightVolume = false;
     if (!m_camera.orthographic && !LowPowerGpuPolicy::instance().isCompatActive()) {
       const CameraImagePlane plane =
           makeCameraImagePlane(m_camera, (float)width / (float)height, 1.0f);
       if (syncAerialFroxel(plane, /*world_buffer_reads_flag=*/false))
         m_device->recordAerialFroxelPass(cmd);
+      // Sun-shadowed near part of the same medium (docs/dev/VOLUMETRIC_LIGHT.md).
+      // Same light, cascades and cloud shadow as the water: one resolver.
+      if (m_aerialFroxelActive) {
+        const bool lutLit = m_cachedWorld.mode == WORLD_MODE_NISHITA && m_atmosphereLutReady;
+        VolumetricLight::global().record(
+            cmd, *m_device, shaderDir, makeAerialFroxelParamsGPU(m_cachedWorld, plane, lutLit),
+            resolveWaterSky(), m_cloudDrift);
+        lightVolume = true;
+      }
     }
+    if (!lightVolume) VolumetricLight::global().skip("no_aerial_froxel");
     markRasterStage(cmd, RasterStage::AerialFroxel, m_aerialFroxelActive);
     if (particlesCompacted) {
       makeParticleBillboardCompactionVisible(cmd);
@@ -6689,6 +6781,20 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
         m_interactiveViewport.colorImage.view, m_interactiveViewport.depthImage.image,
         m_interactiveViewport.depthImage.view, {sceneWidth, sceneHeight},
         VK_FORMAT_R8G8B8A8_UNORM, viewProj, m_camera.origin, vfxFrame, m_cachedLights);
+    if (Fauna::Render::hasLife()) {
+      Fauna::Render::Target insects;
+      insects.color = m_interactiveViewport.colorImage.view;
+      insects.depth = m_interactiveViewport.depthImage.view;
+      insects.format = VK_FORMAT_R8G8B8A8_UNORM;
+      insects.image = {static_cast<uint32_t>(width), static_cast<uint32_t>(height)};
+      insects.scene = {sceneWidth, sceneHeight};
+      insects.encoded = true;
+      Water::WaterSkyLighting studio; // the plain modes have no scene light
+      studio.sunRadiance = Vec3(2.0f);
+      studio.fallbackSky = Vec3(0.45f);
+      Fauna::Render::record(this, m_device->getDevice(), m_device->getPhysicalDevice(), cmd,
+                            shaderDir, insects, viewProj, m_camera.origin, studio);
+    }
   }
 
 #ifndef RT_PLAYER
@@ -6767,6 +6873,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     prepareRasterSkinnedMotionHistory();
     recordRasterSkinnedMotionHistory(cmd);
   }
+  RasterStartupTrace startupTrace(m_rasterGpuTimers);
   publishRasterStageTimings(cmd, cpuRecordMs, visibleTriangleTotal,
                             rasterDrawCalls);
 
@@ -6784,7 +6891,9 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     // only queues work; it never waits for the current frame.
     const bool submitted = m_rasterFrameRing->submitFrame(
         m_interactiveViewport.colorImage, &submitMs, captureReadback);
+    startupTrace.finish(m_rasterGpuTimers, *m_device, m_rasterFrameRing.get(), submitted);
     if (!submitted) {
+      Fauna::Render::resetMotion(this);
       if (useRasterFsr) {
         invalidateRasterFsrHistory();
       }
@@ -6876,6 +6985,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     commitRasterSkinnedMotionHistory(false);
     const auto submitStart = std::chrono::steady_clock::now();
     m_device->endSingleTimeCommands(cmd);
+    startupTrace.finish(m_rasterGpuTimers, *m_device, nullptr, true);
     const auto submitEnd = std::chrono::steady_clock::now();
     submitMs =
         std::chrono::duration<double, std::milli>(submitEnd - submitStart)
@@ -7039,6 +7149,12 @@ bool VulkanViewportBackend::updateRasterMeshFromTriangles(
     return false;
 
   auto &rmb = meshIt->second;
+  if (rasterMeshHasOtherNodes(rmb, nodeName)) {
+    // A copy shows this mesh too: the full build gives each its own. A birth does not raise the
+    // scene generation far enough for that build to start by itself.
+    invalidateRasterGeometryCache("edit_of_shared_mesh");
+    return false;
+  }
   if (rmb.scatterCut.drawable()) rmb.scatterCut = {};
   const size_t vertCount = triangles.size() * 3;
   const size_t floatCount = vertCount * 3;
@@ -7428,6 +7544,110 @@ bool VulkanViewportBackend::updateRasterMeshFromMeshSoA(
   return refitRasterMeshSoA(nodeName, mesh, dirtyVertices, nullptr);
 }
 
+// Buffers and CPU copies of one flat mesh, in the welded layout buildRasterGeometry uses. Replaces
+// what `rmb` holds: the caller drained the frames that may still read it.
+bool VulkanViewportBackend::uploadFlatRasterMesh(
+    RasterMeshBuffer &rmb, const DNA::GeometryDetail &geometry,
+    const Matrix4x4 &transform, AABB &box) {
+  const Vec3 *P = geometry.get_attribute_data<Vec3>("P_orig");
+  if (!P)
+    P = geometry.get_attribute_data<Vec3>("P");
+  const Vec3 *N = geometry.get_attribute_data<Vec3>("N_orig");
+  if (!N)
+    N = geometry.get_attribute_data<Vec3>("N");
+  const Vec2 *UV = geometry.get_attribute_data<Vec2>("uv");
+  const uint16_t *M = geometry.get_attribute_data<uint16_t>("materialID");
+  const size_t count = geometry.get_vertex_count();
+  if (!P || count < 3 || geometry.indices.size() < 3)
+    return false;
+
+  std::vector<float> positions(count * 3), normals(count * 3), uvs(count * 2);
+  std::vector<uint32_t> materials(count);
+  const std::vector<uint32_t> corners(geometry.indices.begin(),
+                                      geometry.indices.end());
+  Vec3 lo(1e18f, 1e18f, 1e18f), hi(-1e18f, -1e18f, -1e18f);
+  for (size_t v = 0; v < count; ++v) {
+    const Vec3 p = P[v];
+    const Vec3 n = N ? N[v] : Vec3(0.0f, 1.0f, 0.0f);
+    const Vec2 uv = UV ? UV[v] : Vec2(0.0f, 0.0f);
+    positions[v * 3] = p.x;
+    positions[v * 3 + 1] = p.y;
+    positions[v * 3 + 2] = p.z;
+    normals[v * 3] = n.x;
+    normals[v * 3 + 1] = n.y;
+    normals[v * 3 + 2] = n.z;
+    uvs[v * 2] = uv.x;
+    uvs[v * 2 + 1] = uv.y;
+    materials[v] = M ? static_cast<uint32_t>(M[v]) : 0u;
+    lo = Vec3((std::min)(lo.x, p.x), (std::min)(lo.y, p.y), (std::min)(lo.z, p.z));
+    hi = Vec3((std::max)(hi.x, p.x), (std::max)(hi.y, p.y), (std::max)(hi.z, p.z));
+  }
+
+  // Same usage flags as buildRasterGeometry: the RayFusion BLAS and the shadow
+  // shaders read these buffers by address.
+  using Usage = VulkanRT::BufferUsage;
+  const auto create = [&](size_t bytes, Usage usage) {
+    VulkanRT::BufferCreateInfo info{};
+    info.size = bytes;
+    info.usage = usage | Usage::TRANSFER_DST;
+    info.location = VulkanRT::MemoryLocation::GPU_ONLY;
+    info.category = VulkanRT::VramCategory::Geometry;
+    return m_device->createBuffer(info);
+  };
+  std::array<VulkanRT::BufferHandle, 5> fresh{
+      create(positions.size() * sizeof(float),
+             Usage::VERTEX | Usage::STORAGE | Usage::TRANSFER_SRC),
+      create(normals.size() * sizeof(float), Usage::VERTEX | Usage::STORAGE),
+      create(uvs.size() * sizeof(float), Usage::VERTEX),
+      create(materials.size() * sizeof(uint32_t), Usage::VERTEX),
+      create(corners.size() * sizeof(uint32_t),
+             Usage::INDEX | Usage::ACCELERATION)};
+  for (const auto &buffer : fresh) {
+    if (buffer.buffer)
+      continue;
+    for (auto &made : fresh)
+      if (made.buffer)
+        m_device->destroyBuffer(made);
+    return false;
+  }
+  VulkanRT::RasterUploadBatch batch(*m_device);
+  batch.upload(fresh[0], positions.data(), positions.size() * sizeof(float));
+  batch.upload(fresh[1], normals.data(), normals.size() * sizeof(float));
+  batch.upload(fresh[2], uvs.data(), uvs.size() * sizeof(float));
+  batch.upload(fresh[3], materials.data(), materials.size() * sizeof(uint32_t));
+  batch.upload(fresh[4], corners.data(), corners.size() * sizeof(uint32_t));
+  batch.flush();
+
+  // In-flight frames were drained above.
+  VulkanRT::BufferHandle *const old[] = {&rmb.vertexBuffer, &rmb.normalBuffer,
+                                         &rmb.uvBuffer, &rmb.matIdBuffer,
+                                         &rmb.indexBuffer};
+  for (size_t i = 0; i < fresh.size(); ++i) {
+    if (old[i]->buffer)
+      m_device->destroyBuffer(*old[i]);
+    *old[i] = fresh[i];
+  }
+  rmb.vertexCount = static_cast<uint32_t>(count);
+  rmb.terrainGrid.reset();
+  rmb.indexCount = static_cast<uint32_t>(corners.size());
+  rmb.cpuPositions = std::move(positions);
+  rmb.cpuNormals = std::move(normals);
+  rmb.cpuUVs = std::move(uvs);
+  rmb.cpuMatIds = std::move(materials);
+  rmb.materialUsage.invalidate();
+  rmb.matIdsHashValid = false; // RayFusion bounce signature cache
+  rmb.scatterCut = {};
+  rmb.shadowSkinBoundsValid = false;
+  // Shadow groups exist only for a mesh that was never refit (revision 0).
+  const uint64_t revision = rmb.shadowGeometryRevision + 1;
+  rmb.shadowGeometryRevision = 0;
+  rmb.shadowGroups = Backend::ShadowGroupPlan::make(rmb, corners, transform);
+  if (!rmb.shadowGroups)
+    rmb.shadowGeometryRevision = revision;
+  box = AABB(lo, hi);
+  return true;
+}
+
 bool VulkanViewportBackend::refitRasterMeshSoA(
     const std::string &nodeName, const TriangleMesh *mesh,
     const std::vector<uint32_t> *dirtyVertices, RasterRefitUploads *uploads) {
@@ -7466,112 +7686,19 @@ bool VulkanViewportBackend::refitRasterMeshSoA(
         rmb.packedPlantIds || rmb.scatterGroupId >= 0 ||
         !rmb.proxyMeshKey.empty() || !rmb.lodMeshKeys[0].empty() ||
         !rmb.indexBuffer.buffer || rmb.instanceIndices.empty() ||
+        rasterMeshHasOtherNodes(rmb, nodeName) ||
         (m_meshletMegaBuffer && m_meshletMegaBuffer->hasMesh(key)))
       return false;
 
-    const DNA::GeometryDetail &geometry = *mesh->geometry;
-    const Vec3 *P = geometry.get_attribute_data<Vec3>("P_orig");
-    if (!P)
-      P = geometry.get_attribute_data<Vec3>("P");
-    const Vec3 *N = geometry.get_attribute_data<Vec3>("N_orig");
-    if (!N)
-      N = geometry.get_attribute_data<Vec3>("N");
-    const Vec2 *UV = geometry.get_attribute_data<Vec2>("uv");
-    const uint16_t *M = geometry.get_attribute_data<uint16_t>("materialID");
-    const size_t count = geometry.get_vertex_count();
-    if (!P || count < 3 || geometry.indices.size() < 3)
-      return false;
-
-    std::vector<float> positions(count * 3), normals(count * 3), uvs(count * 2);
-    std::vector<uint32_t> materials(count);
-    const std::vector<uint32_t> corners(geometry.indices.begin(),
-                                        geometry.indices.end());
-    Vec3 lo(1e18f, 1e18f, 1e18f), hi(-1e18f, -1e18f, -1e18f);
-    for (size_t v = 0; v < count; ++v) {
-      const Vec3 p = P[v];
-      const Vec3 n = N ? N[v] : Vec3(0.0f, 1.0f, 0.0f);
-      const Vec2 uv = UV ? UV[v] : Vec2(0.0f, 0.0f);
-      positions[v * 3] = p.x;
-      positions[v * 3 + 1] = p.y;
-      positions[v * 3 + 2] = p.z;
-      normals[v * 3] = n.x;
-      normals[v * 3 + 1] = n.y;
-      normals[v * 3 + 2] = n.z;
-      uvs[v * 2] = uv.x;
-      uvs[v * 2 + 1] = uv.y;
-      materials[v] = M ? static_cast<uint32_t>(M[v]) : 0u;
-      lo = Vec3((std::min)(lo.x, p.x), (std::min)(lo.y, p.y), (std::min)(lo.z, p.z));
-      hi = Vec3((std::max)(hi.x, p.x), (std::max)(hi.y, p.y), (std::max)(hi.z, p.z));
-    }
-
-    // Same usage flags as buildRasterGeometry: the RayFusion BLAS and the shadow
-    // shaders read these buffers by address.
-    using Usage = VulkanRT::BufferUsage;
-    const auto create = [&](size_t bytes, Usage usage) {
-      VulkanRT::BufferCreateInfo info{};
-      info.size = bytes;
-      info.usage = usage | Usage::TRANSFER_DST;
-      info.location = VulkanRT::MemoryLocation::GPU_ONLY;
-      info.category = VulkanRT::VramCategory::Geometry;
-      return m_device->createBuffer(info);
-    };
-    std::array<VulkanRT::BufferHandle, 5> fresh{
-        create(positions.size() * sizeof(float),
-               Usage::VERTEX | Usage::STORAGE | Usage::TRANSFER_SRC),
-        create(normals.size() * sizeof(float), Usage::VERTEX | Usage::STORAGE),
-        create(uvs.size() * sizeof(float), Usage::VERTEX),
-        create(materials.size() * sizeof(uint32_t), Usage::VERTEX),
-        create(corners.size() * sizeof(uint32_t),
-               Usage::INDEX | Usage::ACCELERATION)};
-    for (const auto &buffer : fresh) {
-      if (buffer.buffer)
-        continue;
-      for (auto &made : fresh)
-        if (made.buffer)
-          m_device->destroyBuffer(made);
-      return false;
-    }
-    VulkanRT::RasterUploadBatch batch(*m_device);
-    batch.upload(fresh[0], positions.data(), positions.size() * sizeof(float));
-    batch.upload(fresh[1], normals.data(), normals.size() * sizeof(float));
-    batch.upload(fresh[2], uvs.data(), uvs.size() * sizeof(float));
-    batch.upload(fresh[3], materials.data(), materials.size() * sizeof(uint32_t));
-    batch.upload(fresh[4], corners.data(), corners.size() * sizeof(uint32_t));
-    batch.flush();
-
-    // In-flight frames were drained above.
-    VulkanRT::BufferHandle *const old[] = {&rmb.vertexBuffer, &rmb.normalBuffer,
-                                           &rmb.uvBuffer, &rmb.matIdBuffer,
-                                           &rmb.indexBuffer};
-    for (size_t i = 0; i < fresh.size(); ++i) {
-      if (old[i]->buffer)
-        m_device->destroyBuffer(*old[i]);
-      *old[i] = fresh[i];
-    }
-    rmb.vertexCount = static_cast<uint32_t>(count);
-    rmb.indexCount = static_cast<uint32_t>(corners.size());
-    rmb.cpuPositions = std::move(positions);
-    rmb.cpuNormals = std::move(normals);
-    rmb.cpuUVs = std::move(uvs);
-    rmb.cpuMatIds = std::move(materials);
-    rmb.materialUsage.invalidate();
-    rmb.matIdsHashValid = false; // RayFusion bounce signature cache
-    rmb.scatterCut = {};
-    rmb.shadowSkinBoundsValid = false;
-    // Shadow groups exist only for a mesh that was never refit (revision 0).
-    const uint64_t revision = rmb.shadowGeometryRevision + 1;
-    rmb.shadowGeometryRevision = 0;
     const uint32_t first = rmb.instanceIndices.front();
-    rmb.shadowGroups = Backend::ShadowGroupPlan::make(
-        rmb, corners,
-        first < m_rasterInstances.size()
-            ? m_rasterInstances[first].transform
-            : (mesh->transform ? mesh->transform->getFinal()
-                               : Matrix4x4::identity()));
-    if (!rmb.shadowGroups)
-      rmb.shadowGeometryRevision = revision;
-
-    const AABB box(lo, hi);
+    AABB box;
+    if (!uploadFlatRasterMesh(rmb, *mesh->geometry,
+                              first < m_rasterInstances.size()
+                                  ? m_rasterInstances[first].transform
+                                  : (mesh->transform ? mesh->transform->getFinal()
+                                                     : Matrix4x4::identity()),
+                              box))
+      return false;
     m_rasterMeshBBoxes[key] = box;
     for (const uint32_t index : rmb.instanceIndices) {
       if (index >= m_rasterInstances.size())
@@ -7589,6 +7716,8 @@ bool VulkanViewportBackend::refitRasterMeshSoA(
     m_interactiveViewport.dirty = true;
     MeshTopologyEdits::sceneAs.insert(key);
     MeshTopologyEdits::raster.erase(nodeName);
+    if (m_rasterKeep)
+      m_rasterKeep->stamps.erase(key); // other corners now
     return true;
   };
   if (newTopology)
@@ -7641,6 +7770,12 @@ bool VulkanViewportBackend::refitRasterMeshSoA(
   // through a full buildRasterGeometry.
   if (vertCount != rmb.vertexCount)
     return false;
+  // Spawned copies show this mesh too. A body that only moved has the same local
+  // vertices; one that changed its shape needs its own mesh from the full build.
+  if (rasterMeshHasOtherNodes(rmb, nodeName) && !flatRasterMeshMatches(rmb, *g)) {
+    invalidateRasterGeometryCache("edit_of_shared_mesh"); // the caller's full build must not be skipped
+    return false;
+  }
 
   const Vec3 *Porig = g->get_attribute_data<Vec3>("P_orig");
   if (!Porig)
@@ -8059,6 +8194,12 @@ bool VulkanViewportBackend::patchRasterMeshTriangles(
     return false;
 
   auto &rmb = meshIt->second;
+  if (rasterMeshHasOtherNodes(rmb, nodeName)) {
+    // A copy shows this mesh too: the full build gives each its own. A birth does not raise the
+    // scene generation far enough for that build to start by itself.
+    invalidateRasterGeometryCache("edit_of_shared_mesh");
+    return false;
+  }
   if (rmb.scatterCut.drawable()) rmb.scatterCut = {};
   const size_t expectedVertCount = meshEntries.size() * 3;
   const size_t expectedFloatCount = expectedVertCount * 3;
@@ -8265,63 +8406,6 @@ bool VulkanViewportBackend::patchRasterMeshTriangles(
   return true;
 }
 
-bool VulkanViewportBackend::cloneRasterObjectByNodeName(
-    const std::string &sourceNodeName, const std::string &newNodeName,
-    const Matrix4x4 &transform) {
-  if (!m_device || !m_device->isInitialized() || sourceNodeName.empty() ||
-      newNodeName.empty()) {
-    return false;
-  }
-  drainInteractiveViewportInFlight();
-  std::lock_guard<std::recursive_mutex> lock(m_mutex);
-
-  std::vector<uint32_t> sourceIndices;
-  for (uint32_t i = 0; i < static_cast<uint32_t>(m_rasterInstances.size());
-       ++i) {
-    const auto &ri = m_rasterInstances[i];
-    if (ri.nodeName == sourceNodeName ||
-        viewportMatchesNodeNameForInstance(ri.nodeName, sourceNodeName) ||
-        viewportMatchesNodeNameForInstance(sourceNodeName, ri.nodeName)) {
-      sourceIndices.push_back(i);
-    }
-  }
-  if (sourceIndices.empty()) {
-    return false;
-  }
-
-  std::unordered_set<std::string> dirtyMeshKeys;
-  for (uint32_t sourceIndex : sourceIndices) {
-    if (sourceIndex >= m_rasterInstances.size())
-      continue;
-
-    RasterInstance clone = m_rasterInstances[sourceIndex];
-    clone.nodeName = newNodeName;
-    clone.transform = transform;
-    clone.scatterGroupId = -1;
-    clone.scatterInstanceIndex = UINT32_MAX;
-    updateRasterInstanceWorldBBox(clone);
-
-    const uint32_t newIndex = static_cast<uint32_t>(m_rasterInstances.size());
-    m_rasterInstances.push_back(std::move(clone));
-
-    auto meshIt = m_rasterMeshes.find(m_rasterInstances.back().meshKey);
-    if (meshIt != m_rasterMeshes.end()) {
-      meshIt->second.instanceIndices.push_back(newIndex);
-      dirtyMeshKeys.insert(meshIt->first);
-    }
-  }
-
-  for (const auto &meshKey : dirtyMeshKeys) {
-    auto meshIt = m_rasterMeshes.find(meshKey);
-    if (meshIt != m_rasterMeshes.end()) {
-      uploadRasterInstanceBuffer(meshIt->second);
-    }
-  }
-
-  m_interactiveViewport.dirty = true;
-  return !dirtyMeshKeys.empty();
-}
-
 void VulkanViewportBackend::buildRasterGeometry(
     const std::vector<std::shared_ptr<Hittable>> &objects) {
   RTPERF_SCOPE("accel.vulkan_solid.raster_geometry");
@@ -8365,6 +8449,28 @@ void VulkanViewportBackend::buildRasterGeometry(
   std::lock_guard<std::recursive_mutex> lock(m_mutex);
   m_device->waitIdle();
 
+  // Unchanged meshes of the build before this one stay (RasterMeshKeep.h).
+  RTPERF_FRAME_SCOPE("raster.build");
+  if (!m_rasterKeep)
+    m_rasterKeep = std::make_shared<RasterKeep::State>();
+  RasterKeep::State &keep = *m_rasterKeep;
+  const RasterKeep::State keptBefore = std::exchange(keep, {});
+  const bool keepMeshes = RasterKeep::enabled() && !m_rasterMeshes.empty();
+  decltype(m_rasterMeshes) meshesBefore;
+  decltype(m_foliageWindRecords) windBefore;
+  decltype(m_foliageWindSourceStats) windStatsBefore;
+  if (keepMeshes) {
+    meshesBefore.swap(m_rasterMeshes);
+    windBefore.swap(m_foliageWindRecords);
+    windStatsBefore.swap(m_foliageWindSourceStats);
+  }
+  RasterKeep::Previous previous(std::move(meshesBefore));
+  for (auto &entry : previous.left()) {
+    if (entry.second.instanceBuffer.buffer)
+      m_device->destroyBuffer(entry.second.instanceBuffer);
+    entry.second.instanceBuffer = {};
+    RasterKeep::detach(entry.second);
+  }
   destroyAllRasterMeshes();
 
   auto hasInstancePrefix = [](const std::string &nodeName) -> bool {
@@ -8429,6 +8535,22 @@ void VulkanViewportBackend::buildRasterGeometry(
           for (auto &f : futures)
             f.get();
         }
+      };
+
+  // Triangle-list sources of old scenes: the same content stays.
+  const auto keepTriangleMesh =
+      [&](const std::string &key, const std::vector<const Triangle *> &valid,
+          const std::vector<float> &positions, const std::vector<float> &normals,
+          const std::vector<float> &uvs, const std::vector<uint32_t> &matIds) {
+        const auto *old = previous.candidate(key);
+        return old && !old->hasSkinning && !old->indexCount &&
+               RasterKeep::same(old->cpuPositions, positions) &&
+               RasterKeep::same(old->cpuNormals, normals) &&
+               RasterKeep::same(old->cpuUVs, uvs) &&
+               RasterKeep::same(old->cpuMatIds, matIds) &&
+               std::none_of(valid.begin(), valid.end(),
+                            [](const Triangle *t) { return t->hasSkinData(); }) &&
+               previous.take(key, m_rasterMeshes);
       };
 
   auto ensureRasterMeshForTriangles =
@@ -8563,6 +8685,8 @@ void VulkanViewportBackend::buildRasterGeometry(
 
         // Cache the local bounding box for this mesh key
         m_rasterMeshBBoxes[meshKey] = AABB(bMin, bMax);
+        if (keepTriangleMesh(meshKey, valid, positions, normals, uvs, matIds))
+          return;
 
         RasterMeshBuffer rmb;
         rmb.vertexCount = static_cast<uint32_t>(positions.size() / 3);
@@ -8796,6 +8920,8 @@ void VulkanViewportBackend::buildRasterGeometry(
 
         // Cache bbox and upload buffers (same as shared_ptr variant)
         m_rasterMeshBBoxes[meshKey] = AABB(bMin, bMax);
+        if (keepTriangleMesh(meshKey, valid, positions, normals, uvs, matIds))
+          return;
 
         RasterMeshBuffer rmb;
         rmb.vertexCount = static_cast<uint32_t>(positions.size() / 3);
@@ -8934,6 +9060,7 @@ void VulkanViewportBackend::buildRasterGeometry(
   //   cpuPositions ayni veriyi tasir: ensureRasterMeshForTriangles onu da
   //   getOriginalVertexPosition'dan dolduruyor, yani facade yolu icin sonuc
   //   BIREBIR ayni.
+  VulkanRT::RasterUploadBatch cardUploads(*m_device);
   auto ensureScatterProxyMesh = [&](const std::string &sourceMeshKey,
                                     const PlantCard::Mesh &plant = {}) {
     const std::string proxyMeshKey = sourceMeshKey + "::proxy";
@@ -8959,307 +9086,13 @@ void VulkanViewportBackend::buildRasterGeometry(
     const float centerX = (minX + maxX) * 0.5f;
     const float centerZ = (minZ + maxZ) * 0.5f;
     const float height = (std::max)(maxY - minY, 1e-4f);
-    const float fallbackRadius =
-        (std::max)({maxX - minX, maxZ - minZ, 1e-3f}) * 0.5f;
-
-    // 4 duzlem x 6 dilim x cift yuzlu serit (4 ucgen) = 96 ucgen, 288 vertex.
-    std::vector<float> positions;
-    std::vector<float> normals;
-    positions.reserve(288 * 3);
-    normals.reserve(288 * 3);
-
-    // UV ve materyal AYRI dizilerde, ve YALNIZCA profil dalinda doldurulur.
-    // Yedek (fallback) hac proxy'sinde kaynak hakkinda hicbir sey
-    // bilinmiyor; oraya materyal 0 yazmak SESSIZ bir yalan olurdu -- 0
-    // gecerli bir materyal ID'sidir, yani proxy rastgele bir malzemeyle
-    // cizilir ve kimse bunu bug diye raporlamaz. Bos birakildiginda
-    // uv/matId buffer'lari hic olusturulmaz ve cizim eski matcap yoluna
-    // duser; bu, GORULEBILIR bir bozulmadir.
-    std::vector<float> uvs;
+    std::vector<float> positions, normals, uvs;
     std::vector<uint32_t> matIds;
-
-    auto addTri = [&](const Vec3 &a, const Vec3 &b, const Vec3 &c,
-                      const Vec3 &n) {
-      positions.insert(positions.end(),
-                       {a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z});
-      normals.insert(normals.end(),
-                     {n.x, n.y, n.z, n.x, n.y, n.z, n.x, n.y, n.z});
-    };
-
-    // ★★★ Bit 31 = IMPOSTOR. material_preview_frag bunu maskeleyip opaklik
-    //   testini atlar; bkz. oradaki "Impostor OPAKTIR" notu. Bayrak burada,
-    //   TEK yerde basilir -- cagri yerlerine dagitilirsa biri unutulur ve o
-    //   proxy alfa-test'e takilip gorunmez olur.
-    constexpr uint32_t kImpostorMatBit = 0x80000000u;
-    auto addTriUV = [&](const float ua[2], const float ub[2], const float uc[2],
-                        uint32_t mat) {
-      const uint32_t tagged = (mat & 0x7FFFFFFFu) | kImpostorMatBit;
-      uvs.insert(uvs.end(), {ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]});
-      matIds.insert(matIds.end(), {tagged, tagged, tagged});
-    };
-
-    auto buildFallbackCross = [&]() {
-      const Vec3 x0(centerX, minY, minZ);
-      const Vec3 x1(centerX, maxY, minZ);
-      const Vec3 x2(centerX, maxY, maxZ);
-      const Vec3 x3(centerX, minY, maxZ);
-      addTri(x0, x1, x2, Vec3(1.0f, 0.0f, 0.0f));
-      addTri(x0, x2, x3, Vec3(1.0f, 0.0f, 0.0f));
-      addTri(x3, x2, x1, Vec3(-1.0f, 0.0f, 0.0f));
-      addTri(x3, x1, x0, Vec3(-1.0f, 0.0f, 0.0f));
-
-      const Vec3 z0(minX, minY, centerZ);
-      const Vec3 z1(minX, maxY, centerZ);
-      const Vec3 z2(maxX, maxY, centerZ);
-      const Vec3 z3(maxX, minY, centerZ);
-      addTri(z0, z1, z2, Vec3(0.0f, 0.0f, 1.0f));
-      addTri(z0, z2, z3, Vec3(0.0f, 0.0f, 1.0f));
-      addTri(z3, z2, z1, Vec3(0.0f, 0.0f, -1.0f));
-      addTri(z3, z1, z0, Vec3(0.0f, 0.0f, -1.0f));
-    };
-
-    const std::vector<float> *srcPositions = nullptr;
-    const std::vector<float> *srcUVs = nullptr;
-    const std::vector<uint32_t> *srcMatIds = nullptr;
-    {
-      auto srcIt = m_rasterMeshes.find(sourceMeshKey);
-      if (srcIt != m_rasterMeshes.end() &&
-          !srcIt->second.cpuPositions.empty()) {
-        srcPositions = &srcIt->second.cpuPositions;
-        // Boyutlar vertex sayisiyla DOGRULANIR. Kisa bir dizi sessizce
-        // sinir disi okunur ve proxy rastgele UV/materyal alir.
-        const size_t vcount = srcPositions->size() / 3u;
-        if (srcIt->second.cpuUVs.size() >= vcount * 2u)
-          srcUVs = &srcIt->second.cpuUVs;
-        if (srcIt->second.cpuMatIds.size() >= vcount)
-          srcMatIds = &srcIt->second.cpuMatIds;
-      }
-    }
-    // Ikisi birden yoksa proxy materyale ULASAMAZ; bu bir tercih degil,
-    // kaynakta veri olmamasidir.
-    const bool proxyCanShade = (srcUVs != nullptr && srcMatIds != nullptr);
-
-    bool builtProfileProxy = proxyCanShade && PlantCard::build(
-        plant, srcPositions, centerX, (minY + maxY) * 0.5f, centerZ, height,
-        positions, normals, uvs, matIds);
-    if (srcPositions && !builtProfileProxy) {
-      static constexpr int kSliceCount = 7;
-      struct ProxyPlaneProfile {
-        Vec3 axis;
-        Vec3 normal;
-        float extents[kSliceCount]{};
-        bool touched[kSliceCount]{};
-      };
-
-      // ★★★ UV ve materyal DILIM duzeyinde, duzlem duzeyinde DEGIL: bir
-      //   dilim yatay bir banttir ve dort duzlemin hepsi ayni banti
-      //   kesir, yani dordune ayri UV tutmanin bir karsiligi yok.
-      //
-      // ★★★★ UV, dilimin SILUET vertex'inden DEGIL ORTALAMASINDAN alinir.
-      //   Ilk yazimda siluet vertex'i secilmisti ("proxy'nin tam olarak
-      //   temsil ettigi nokta" diye) ve bu ALFA-TEST EDILEN YAPRAKTA
-      //   TERS TEPERDI: yaprak kartinin geometrik silueti kartin kose
-      //   noktasidir, ve atlasta o kose neredeyse her zaman SEFFAF
-      //   marjdadir. material_preview_frag opacity < 0.1 oldugunda
-      //   discard ediyor, yani proxy'nin tamami yok olurdu -- sahnenin
-      //   uzak yarisinin BOSALMASI, "kaba gorunmesi" degil.
-      //   Ortalama UV atlasin kullanilan bolgesinin ortasina duser.
-      //   Yine de garanti degildir; garantiyi shader tarafindaki
-      //   impostor bayragi verir (bkz. RayFusionDrawPush).
-      double sliceUVSum[kSliceCount][2]{};
-      uint32_t sliceUVCount[kSliceCount]{};
-      struct MatTally {
-        uint32_t id;
-        uint32_t n;
-      };
-      std::vector<MatTally> sliceMatTally[kSliceCount];
-
-      const float invSqrt2 = 0.70710678f;
-      ProxyPlaneProfile planes[] = {
-          {Vec3(1.0f, 0.0f, 0.0f), Vec3(0.0f, 0.0f, 1.0f)},
-          {Vec3(0.0f, 0.0f, 1.0f), Vec3(-1.0f, 0.0f, 0.0f)},
-          {Vec3(invSqrt2, 0.0f, invSqrt2), Vec3(-invSqrt2, 0.0f, invSqrt2)},
-          {Vec3(invSqrt2, 0.0f, -invSqrt2), Vec3(invSqrt2, 0.0f, invSqrt2)},
-      };
-
-      const std::vector<float> &sp = *srcPositions;
-      for (size_t i = 0; i + 2 < sp.size(); i += 3) {
-        const Vec3 p(sp[i], sp[i + 1], sp[i + 2]);
-        const float t = std::clamp((p.y - minY) / height, 0.0f, 1.0f);
-        const int slice = static_cast<int>(
-            std::round(t * static_cast<float>(kSliceCount - 1)));
-        const float dx = p.x - centerX;
-        const float dz = p.z - centerZ;
-        const size_t vi = i / 3u;
-        if (srcUVs) {
-          sliceUVSum[slice][0] += (*srcUVs)[vi * 2u + 0u];
-          sliceUVSum[slice][1] += (*srcUVs)[vi * 2u + 1u];
-          ++sliceUVCount[slice];
-        }
-        if (srcMatIds) {
-          const uint32_t mid = (*srcMatIds)[vi];
-          auto &tally = sliceMatTally[slice];
-          bool found = false;
-          for (auto &t : tally) {
-            if (t.id == mid) {
-              ++t.n;
-              found = true;
-              break;
-            }
-          }
-          if (!found)
-            tally.push_back({mid, 1u});
-        }
-        for (auto &plane : planes) {
-          const float extent = std::abs(dx * plane.axis.x + dz * plane.axis.z);
-          plane.extents[slice] = (std::max)(plane.extents[slice], extent);
-          plane.touched[slice] = true;
-        }
-      }
-
-      for (auto &plane : planes) {
-        int firstTouched = -1;
-        for (int i = 0; i < kSliceCount; ++i) {
-          if (plane.touched[i]) {
-            firstTouched = i;
-            break;
-          }
-        }
-        if (firstTouched < 0) {
-          continue;
-        }
-
-        for (int i = firstTouched - 1; i >= 0; --i) {
-          plane.extents[i] = plane.extents[firstTouched];
-        }
-
-        int lastTouched = firstTouched;
-        for (int i = firstTouched + 1; i < kSliceCount; ++i) {
-          if (plane.touched[i]) {
-            const int gap = i - lastTouched;
-            if (gap > 1) {
-              const float start = plane.extents[lastTouched];
-              const float end = plane.extents[i];
-              for (int fill = 1; fill < gap; ++fill) {
-                const float alpha =
-                    static_cast<float>(fill) / static_cast<float>(gap);
-                plane.extents[lastTouched + fill] =
-                    start + (end - start) * alpha;
-              }
-            }
-            lastTouched = i;
-          }
-        }
-        for (int i = lastTouched + 1; i < kSliceCount; ++i) {
-          plane.extents[i] = plane.extents[lastTouched];
-        }
-
-        for (int i = 0; i < kSliceCount; ++i) {
-          const float minExtent = fallbackRadius * 0.06f;
-          plane.extents[i] = (std::max)(plane.extents[i] * 0.96f, minExtent);
-        }
-      }
-
-      // Dilim UV/materyalini cozumle. Bos dilim (o yukseklikte hic
-      // vertex yok) SONRAKI dolu dilimden devralir; en sondaki bosluklar
-      // sondan bir onceki dolu dilimden. UV (0,0) ile birakmak, atlasin
-      // kosesinden tek texel demek olurdu -- serit yine cizilir, makul
-      // gorunur, YANLIS renktedir.
-      float sliceUV[kSliceCount][2]{};
-      uint32_t sliceMat[kSliceCount]{};
-      {
-        int lastFilled = -1;
-        for (int s = 0; s < kSliceCount; ++s) {
-          if (sliceUVCount[s] > 0u) {
-            sliceUV[s][0] =
-                static_cast<float>(sliceUVSum[s][0] / sliceUVCount[s]);
-            sliceUV[s][1] =
-                static_cast<float>(sliceUVSum[s][1] / sliceUVCount[s]);
-          }
-          // Dilimin baskin materyali. Bu bir YAKLASIKLIKTIR ve
-          // gorunur sonucu vardir: govde ile yapragin ayni banda
-          // dustugu bir dilim yalnizca birini gosterir. Proxy zaten
-          // siluet yaklasikligidir, ama karisimi "olctum" diye
-          // raporlamiyoruz -- bu satir onu soyluyor.
-          uint32_t best = 0u, bestN = 0u;
-          for (const auto &t : sliceMatTally[s]) {
-            if (t.n > bestN) {
-              bestN = t.n;
-              best = t.id;
-            }
-          }
-          sliceMat[s] = best;
-          if (sliceUVCount[s] > 0u || bestN > 0u) {
-            for (int b = lastFilled + 1; b < s; ++b) {
-              sliceUV[b][0] = sliceUV[s][0];
-              sliceUV[b][1] = sliceUV[s][1];
-              sliceMat[b] = sliceMat[s];
-            }
-            lastFilled = s;
-          }
-        }
-        for (int s = lastFilled + 1; s < kSliceCount && lastFilled >= 0; ++s) {
-          sliceUV[s][0] = sliceUV[lastFilled][0];
-          sliceUV[s][1] = sliceUV[lastFilled][1];
-          sliceMat[s] = sliceMat[lastFilled];
-        }
-      }
-
-      // ua = alt kenarin (a0, a1) UV'si, ub = ust kenarin (b0, b1) UV'si.
-      // UV'ler kose basina degil KENAR basina: serit dikey bir dilim
-      // oldugu icin yatay ekseninde kaynakta bir karsilik yok. Dikeyde
-      // ise dilim profili tam olarak o yuksekligin siluetidir.
-      auto addDoubleSidedRibbonQuad =
-          [&](const Vec3 &a0, const Vec3 &a1, const Vec3 &b0, const Vec3 &b1,
-              const Vec3 &n, const float ua[2], const float ub[2], uint32_t mat,
-              bool withAttrs) {
-            addTri(a0, a1, b1, n);
-            addTri(a0, b1, b0, n);
-            addTri(b0, b1, a1, n * -1.0f);
-            addTri(b0, a1, a0, n * -1.0f);
-            if (!withAttrs)
-              return;
-            // Sira addTri cagrilariyla BIREBIR ayni olmak zorunda; bir
-            // ucgen atlanirsa UV dizisi kayar ve butun proxy yanlis
-            // texel'den boyanir. Asagidaki boyut kontrolu bunu yakalar.
-            addTriUV(ua, ua, ub, mat);
-            addTriUV(ua, ub, ub, mat);
-            addTriUV(ub, ub, ua, mat);
-            addTriUV(ub, ua, ua, mat);
-          };
-
-      for (const auto &plane : planes) {
-        for (int slice = 0; slice < kSliceCount - 1; ++slice) {
-          const float y0 =
-              minY + height * (static_cast<float>(slice) /
-                               static_cast<float>(kSliceCount - 1));
-          const float y1 =
-              minY + height * (static_cast<float>(slice + 1) /
-                               static_cast<float>(kSliceCount - 1));
-          const float e0 = plane.extents[slice];
-          const float e1 = plane.extents[slice + 1];
-
-          const Vec3 p0(centerX - plane.axis.x * e0, y0,
-                        centerZ - plane.axis.z * e0);
-          const Vec3 p1(centerX + plane.axis.x * e0, y0,
-                        centerZ + plane.axis.z * e0);
-          const Vec3 p2(centerX + plane.axis.x * e1, y1,
-                        centerZ + plane.axis.z * e1);
-          const Vec3 p3(centerX - plane.axis.x * e1, y1,
-                        centerZ - plane.axis.z * e1);
-          addDoubleSidedRibbonQuad(p0, p1, p3, p2, plane.normal, sliceUV[slice],
-                                   sliceUV[slice + 1], sliceMat[slice],
-                                   proxyCanShade);
-        }
-      }
-
-      ScatterProxy::resolveUVs<kSliceCount>(srcPositions, srcUVs, srcMatIds, minY, height,
-                                            positions, matIds, uvs);
-      builtProfileProxy = !positions.empty();
-    }
-
-    if (!builtProfileProxy) {
-      buildFallbackCross();
+    auto source = m_rasterMeshes.find(sourceMeshKey);
+    if (source == m_rasterMeshes.end() ||
+        !PlantCard::build(plant, &source->second.cpuPositions, centerX, (minY+maxY)*0.5f,
+                          centerZ, height, positions, normals, uvs, matIds)) {
+        return;
     }
 
     Vec3 proxyMin(1e18f, 1e18f, 1e18f);
@@ -9280,35 +9113,6 @@ void VulkanViewportBackend::buildRasterGeometry(
     proxyMesh.scatterLodLevel = 3;
     proxyMesh.scatterLodOwnerKey = sourceMeshKey;
 
-    // Pozisyon/UV/matId sayilari birebir tutmali. Tutmuyorsa attribute'lari
-    // ATIYORUZ: yanlis hizalanmis bir UV dizisi, proxy'yi makul gorunen ama
-    // yanlis bir dokuyla boyar -- kimsenin bug diye raporlamayacagi tur.
-    const size_t proxyVerts = positions.size() / 3u;
-    bool proxyShaded = proxyCanShade && builtProfileProxy &&
-                       (uvs.size() == proxyVerts * 2u) &&
-                       (matIds.size() == proxyVerts);
-    if (proxyCanShade && builtProfileProxy && !proxyShaded) {
-      SCENE_LOG_WARN("[RasterProxy] '" + sourceMeshKey +
-                     "' proxy attribute sayisi tutmadi (verts=" +
-                     std::to_string(proxyVerts) +
-                     " uv=" + std::to_string(uvs.size() / 2u) +
-                     " mat=" + std::to_string(matIds.size()) +
-                     "); proxy materyalsiz cizilecek.");
-    }
-    if (!proxyCanShade) {
-      // Bir kez: kaynakta UV veya materyal yok, yani proxy matcap ile
-      // cizilecek. Bunu bilmeden "proxy cok kaba" teshisi yanlis yere
-      // (geometriye) gider.
-      static bool loggedProxyNoMaterial = false;
-      if (!loggedProxyNoMaterial) {
-        loggedProxyNoMaterial = true;
-        SCENE_LOG_WARN("[RasterProxy] Kaynak mesh'te CPU UV/materyal yok; "
-                       "scatter proxy'leri materyalsiz (matcap) cizilecek. "
-                       "Ilk gorulen: " +
-                       sourceMeshKey);
-      }
-    }
-
     VulkanRT::BufferCreateInfo vci{};
     vci.size = positions.size() * sizeof(float);
     vci.usage = VulkanRT::BufferUsage::VERTEX |
@@ -9326,15 +9130,13 @@ void VulkanViewportBackend::buildRasterGeometry(
     proxyMesh.normalBuffer = m_device->createBuffer(nci);
 
     if (proxyMesh.vertexBuffer.buffer) {
-      m_device->uploadBuffer(proxyMesh.vertexBuffer, positions.data(), vci.size,
-                             0);
+      cardUploads.upload(proxyMesh.vertexBuffer, positions.data(), vci.size);
     }
     if (proxyMesh.normalBuffer.buffer) {
-      m_device->uploadBuffer(proxyMesh.normalBuffer, normals.data(), nci.size,
-                             0);
+      cardUploads.upload(proxyMesh.normalBuffer, normals.data(), nci.size);
     }
 
-    if (proxyShaded) {
+    {
       VulkanRT::BufferCreateInfo uci{};
       uci.size = uvs.size() * sizeof(float);
       uci.usage =
@@ -9350,10 +9152,9 @@ void VulkanViewportBackend::buildRasterGeometry(
       proxyMesh.matIdBuffer = m_device->createBuffer(mci);
 
       if (proxyMesh.uvBuffer.buffer)
-        m_device->uploadBuffer(proxyMesh.uvBuffer, uvs.data(), uci.size, 0);
+        cardUploads.upload(proxyMesh.uvBuffer, uvs.data(), uci.size);
       if (proxyMesh.matIdBuffer.buffer)
-        m_device->uploadBuffer(proxyMesh.matIdBuffer, matIds.data(), mci.size,
-                               0);
+        cardUploads.upload(proxyMesh.matIdBuffer, matIds.data(), mci.size);
       // Keep CPU material IDs in sync with the GPU buffer so feature-spec
       // coverage and transmission gating inspect the proxy's real materials
       // instead of conservatively enabling kAllMatBits / transmission replay.
@@ -9372,6 +9173,7 @@ void VulkanViewportBackend::buildRasterGeometry(
   };
 
   struct RasterTriGroup {
+    bool terrain = false;
     PlantWind::Profile wind;
     std::string meshKey;
     std::string nodeName;
@@ -9390,6 +9192,20 @@ void VulkanViewportBackend::buildRasterGeometry(
     Matrix4x4 transform;
     uint8_t mask = 0xFF;
     bool visible = true;
+    bool spawned = false;
+    RasterKeep::Stamp stamp;
+    bool kept = false; // nothing staged: the mesh of the last build stays
+    const DNA::GeometryDetail *source = nullptr; // its corners outlive a kept group
+  };
+
+  const auto keepWindStats = [&](int group, int source) {
+    const auto stats = std::find_if(
+        windStatsBefore.begin(), windStatsBefore.end(),
+        [&](const auto &s) { return s.group_id == group && s.source == source; });
+    if (stats == windStatsBefore.end())
+      return;
+    m_foliageWindSourceStats.push_back(*stats);
+    m_foliageWindSourceStats.back().cached = true;
   };
 
   std::vector<RasterTriGroup> groups;
@@ -9543,15 +9359,30 @@ void VulkanViewportBackend::buildRasterGeometry(
         // TriangleMesh objects with the same nodeName don't collide and
         // overwrite each other in m_rasterMeshes.
         g.meshKey = "[Raster-Solo]-" + groupKey;
+        g.terrain = mesh->terrain_id >= 0;
         g.wind = PlantWind::lookup(mesh);
         g.nodeName = nodeName;
         g.transform = mesh->transform ? mesh->transform->getFinal()
                                       : Matrix4x4::identity();
         g.visible = mesh->visible;
+        g.spawned = LiveWorld::sceneSpawns().owns(nodeName);
+        g.source = geom;
+        g.stamp.terrain = g.terrain;
+        if (!mesh->hasSkinWeights()) {
+          g.stamp.indices = RasterKeep::hash(geom->indices);
+          g.stamp.tint = PlantVertexTint::stamp(mesh, *geom);
+          // Spawned copies are staged: they may share the mesh of another object.
+          const auto *old = g.spawned ? nullptr : previous.candidate(g.meshKey);
+          const auto stamp = keptBefore.stamps.find(g.meshKey);
+          g.kept = old && stamp != keptBefore.stamps.end() &&
+                   stamp->second == g.stamp && flatRasterMeshMatches(*old, *geom);
+        }
         groups.push_back(std::move(g));
         found = groupByKey.emplace(groupKey, groups.size() - 1).first;
       }
       auto &grp = groups[found->second];
+      if (grp.kept)
+        return;
       const auto &idx = geom->indices;
       const size_t triCount = idx.size() / 3;
       const bool meshHasSkinning = mesh->hasSkinWeights();
@@ -9594,7 +9425,7 @@ void VulkanViewportBackend::buildRasterGeometry(
         grp.normals.reserve(grp.normals.size() + vertexCount * 3);
         grp.uvs.reserve(grp.uvs.size() + vertexCount * 2);
         grp.matIds.reserve(grp.matIds.size() + vertexCount);
-        grp.indices.reserve(grp.indices.size() + idx.size());
+        grp.indices.reserve(grp.indices.size() + idx.size() + (grp.terrain ? 400000 : 0));
         for (size_t v = 0; v < vertexCount; ++v) {
           const Vec3 &p = Po[v];
           const Vec3 n = No ? No[v] : Vec3(0.0f, 1.0f, 0.0f);
@@ -9655,198 +9486,280 @@ void VulkanViewportBackend::buildRasterGeometry(
     }
   };
 
-  for (size_t i = 0; i < baseObjectCount; ++i) {
-    processObj(objects[i]);
+  {
+    RTPERF_FRAME_SCOPE("raster.build.collect");
+    for (size_t i = 0; i < baseObjectCount; ++i) {
+      processObj(objects[i]);
+    }
   }
 
+  TreeCard::prepareGroups();
 #include "../Viewport/ScatterLibraryRaster.inl"
   VulkanRT::RasterUploadBatch rasterUploads(*m_device);
+  std::unordered_map<uint64_t, std::vector<size_t>> groupsBySize;
+  {
+  RTPERF_FRAME_SCOPE("raster.build.upload");
   for (auto &grp : groups) {
-    if (grp.positions.empty())
+    if (grp.positions.empty() && !grp.kept)
       continue;
 
-    // Compute local-space AABB from collected positions
-    Vec3 bMin(1e18f, 1e18f, 1e18f), bMax(-1e18f, -1e18f, -1e18f);
-    for (size_t pi = 0; pi + 2 < grp.positions.size(); pi += 3) {
-      float px = grp.positions[pi], py = grp.positions[pi + 1],
-            pz = grp.positions[pi + 2];
-      bMin.x = (std::min)(bMin.x, px);
-      bMin.y = (std::min)(bMin.y, py);
-      bMin.z = (std::min)(bMin.z, pz);
-      bMax.x = (std::max)(bMax.x, px);
-      bMax.y = (std::max)(bMax.y, py);
-      bMax.z = (std::max)(bMax.z, pz);
-    }
-    m_rasterMeshBBoxes[grp.meshKey] = AABB(bMin, bMax);
-
-    RasterMeshBuffer rmb;
-    rmb.vertexCount = static_cast<uint32_t>(grp.positions.size() / 3);
-
-    VulkanRT::BufferCreateInfo vci{};
-    vci.size = grp.positions.size() * sizeof(float);
-    vci.usage =
-        VulkanRT::BufferUsage::VERTEX | VulkanRT::BufferUsage::TRANSFER_DST |
-        VulkanRT::BufferUsage::STORAGE | VulkanRT::BufferUsage::TRANSFER_SRC;
-    vci.location = VulkanRT::MemoryLocation::GPU_ONLY;
-    vci.initialData = nullptr;
-    vci.category = VulkanRT::VramCategory::Geometry;
-    rmb.vertexBuffer = m_device->createBuffer(vci);
-
-    VulkanRT::BufferCreateInfo nci{};
-    nci.size = grp.normals.size() * sizeof(float);
-    nci.usage = VulkanRT::BufferUsage::VERTEX |
-                VulkanRT::BufferUsage::TRANSFER_DST |
-                VulkanRT::BufferUsage::STORAGE;
-    nci.location = VulkanRT::MemoryLocation::GPU_ONLY;
-    nci.initialData = nullptr;
-    nci.category = VulkanRT::VramCategory::Geometry;
-    rmb.normalBuffer = m_device->createBuffer(nci);
-
-    if (!grp.uvs.empty()) {
-      VulkanRT::BufferCreateInfo uci{};
-      uci.size = grp.uvs.size() * sizeof(float);
-      uci.usage =
-          VulkanRT::BufferUsage::VERTEX | VulkanRT::BufferUsage::TRANSFER_DST;
-      uci.location = VulkanRT::MemoryLocation::GPU_ONLY;
-      uci.initialData = nullptr;
-      uci.category = VulkanRT::VramCategory::Geometry;
-      rmb.uvBuffer = m_device->createBuffer(uci);
+    // 500 spawned rocks own 500 equal geometries on the CPU; draw and trace one.
+    const size_t groupIndex = static_cast<size_t>(&grp - groups.data());
+    if (grp.kept) {
+      const auto *old = previous.candidate(grp.meshKey);
+      if (groupIndex < worldGroupCount && old->indexCount)
+        groupsBySize[(uint64_t(old->cpuPositions.size()) << 32) ^ old->indexCount]
+            .push_back(groupIndex);
+      previous.take(grp.meshKey, m_rasterMeshes);
+    } else if (groupIndex < worldGroupCount && !grp.indices.empty() &&
+        grp.boneIndices.empty() && grp.triangles.empty()) {
+      auto &alike = groupsBySize[(uint64_t(grp.positions.size()) << 32) ^
+                                 grp.indices.size()];
+      const auto same = std::find_if(
+          alike.begin(), alike.end(), [&](size_t other) {
+            if (!grp.spawned) return false;
+            const auto &mesh = m_rasterMeshes.at(groups[other].meshKey);
+            return groups[other].stamp == grp.stamp &&
+                   mesh.cpuPositions == grp.positions &&
+                   mesh.cpuNormals == grp.normals && mesh.cpuUVs == grp.uvs &&
+                   mesh.cpuMatIds == grp.matIds;
+          });
+      if (same != alike.end()) {
+        auto &mesh = m_rasterMeshes.at(groups[*same].meshKey);
+        mesh.spawnShared = true;
+        RasterInstance copy;
+        copy.meshKey = groups[*same].meshKey;
+        copy.nodeName = grp.nodeName;
+        copy.transform = grp.transform;
+        copy.mask = grp.visible ? RayVisibility::maskForNode(copy.nodeName) : 0;
+        copy.shadowWind = mesh.scatterGroupId < -1; // the plant's own wind
+        m_rasterInstances.push_back(std::move(copy));
+        continue;
+      }
+      alike.push_back(groupIndex);
     }
 
-    if (!grp.matIds.empty()) {
-      VulkanRT::BufferCreateInfo mci{};
-      mci.size = grp.matIds.size() * sizeof(uint32_t);
-      mci.usage =
-          VulkanRT::BufferUsage::VERTEX | VulkanRT::BufferUsage::TRANSFER_DST;
-      mci.location = VulkanRT::MemoryLocation::GPU_ONLY;
-      mci.initialData = nullptr;
-      mci.category = VulkanRT::VramCategory::Geometry;
-      rmb.matIdBuffer = m_device->createBuffer(mci);
+    // The same content under the same key: skinned meshes, facades, spawned objects.
+    const bool triangleSkin =
+        std::any_of(grp.triangles.begin(), grp.triangles.end(),
+                    [](const auto &tri) { return tri && tri->hasSkinData(); });
+    if (!grp.boneIndices.empty())
+      grp.stamp.skin = RasterKeep::mix(RasterKeep::hash(grp.boneIndices),
+                                       RasterKeep::hash(grp.boneWeights));
+    if (!grp.kept && !triangleSkin) {
+      const auto *old = previous.candidate(grp.meshKey);
+      const auto stamp = keptBefore.stamps.find(grp.meshKey);
+      grp.kept = old && stamp != keptBefore.stamps.end() && stamp->second == grp.stamp &&
+                 old->hasSkinning == !grp.boneIndices.empty() &&
+                 old->indexCount == grp.indices.size() &&
+                 RasterKeep::same(old->cpuPositions, grp.positions) &&
+                 RasterKeep::same(old->cpuNormals, grp.normals) &&
+                 RasterKeep::same(old->cpuUVs, grp.uvs) &&
+                 RasterKeep::same(old->cpuMatIds, grp.matIds) &&
+                 previous.take(grp.meshKey, m_rasterMeshes);
     }
+    if (!triangleSkin)
+      keep.stamps[grp.meshKey] = grp.stamp;
 
-    // Welded groups carry an index buffer; the draw path picks vkCmdDrawIndexed
-    // automatically whenever indexCount > 0 (see the raster passes).
-    if (!grp.indices.empty()) {
-      VulkanRT::BufferCreateInfo ici{};
-      ici.size = grp.indices.size() * sizeof(uint32_t);
-      // ACCELERATION: the RayFusion BLAS builds from THIS allocation, and
-      // the shadow/probe shaders read it back by device address. Without
-      // the flag the same buffer is a valid draw source and an invalid
-      // AS input -- which is the shape of failure that only shows up as a
-      // wrong image on some drivers and a validation error on others.
-      ici.usage = VulkanRT::BufferUsage::INDEX |
+    if (!grp.kept) {
+      // Compute local-space AABB from collected positions
+      Vec3 bMin(1e18f, 1e18f, 1e18f), bMax(-1e18f, -1e18f, -1e18f);
+      for (size_t pi = 0; pi + 2 < grp.positions.size(); pi += 3) {
+        float px = grp.positions[pi], py = grp.positions[pi + 1],
+              pz = grp.positions[pi + 2];
+        bMin.x = (std::min)(bMin.x, px);
+        bMin.y = (std::min)(bMin.y, py);
+        bMin.z = (std::min)(bMin.z, pz);
+        bMax.x = (std::max)(bMax.x, px);
+        bMax.y = (std::max)(bMax.y, py);
+        bMax.z = (std::max)(bMax.z, pz);
+      }
+      m_rasterMeshBBoxes[grp.meshKey] = AABB(bMin, bMax);
+
+      RasterMeshBuffer rmb;
+      rmb.vertexCount = static_cast<uint32_t>(grp.positions.size() / 3);
+
+      VulkanRT::BufferCreateInfo vci{};
+      vci.size = grp.positions.size() * sizeof(float);
+      vci.usage =
+          VulkanRT::BufferUsage::VERTEX | VulkanRT::BufferUsage::TRANSFER_DST |
+          VulkanRT::BufferUsage::STORAGE | VulkanRT::BufferUsage::TRANSFER_SRC;
+      vci.location = VulkanRT::MemoryLocation::GPU_ONLY;
+      vci.initialData = nullptr;
+      vci.category = VulkanRT::VramCategory::Geometry;
+      rmb.vertexBuffer = m_device->createBuffer(vci);
+
+      VulkanRT::BufferCreateInfo nci{};
+      nci.size = grp.normals.size() * sizeof(float);
+      nci.usage = VulkanRT::BufferUsage::VERTEX |
                   VulkanRT::BufferUsage::TRANSFER_DST |
-                  VulkanRT::BufferUsage::ACCELERATION;
-      ici.location = VulkanRT::MemoryLocation::GPU_ONLY;
-      ici.initialData = nullptr;
-      ici.category = VulkanRT::VramCategory::Geometry;
-      rmb.indexBuffer = m_device->createBuffer(ici);
-      if (rmb.indexBuffer.buffer) {
-        rasterUploads.upload(rmb.indexBuffer, grp.indices.data(), ici.size);
-        rmb.indexCount = static_cast<uint32_t>(grp.indices.size());
-      }
-    }
+                  VulkanRT::BufferUsage::STORAGE;
+      nci.location = VulkanRT::MemoryLocation::GPU_ONLY;
+      nci.initialData = nullptr;
+      nci.category = VulkanRT::VramCategory::Geometry;
+      rmb.normalBuffer = m_device->createBuffer(nci);
 
-    if (rmb.vertexBuffer.buffer) {
-      rasterUploads.upload(rmb.vertexBuffer, grp.positions.data(),
-                           grp.positions.size() * sizeof(float));
-    }
-    if (rmb.normalBuffer.buffer) {
-      rasterUploads.upload(rmb.normalBuffer, grp.normals.data(),
-                           grp.normals.size() * sizeof(float));
-    }
-    if (rmb.uvBuffer.buffer && !grp.uvs.empty()) {
-      rasterUploads.upload(rmb.uvBuffer, grp.uvs.data(), grp.uvs.size() * sizeof(float));
-    }
-    if (rmb.matIdBuffer.buffer && !grp.matIds.empty()) {
-      rmb.packedPlantIds = grp.plantTintIds.size() == grp.matIds.size();
-      const auto& gpuIds = rmb.packedPlantIds ? grp.plantTintIds : grp.matIds;
-      rasterUploads.upload(rmb.matIdBuffer, gpuIds.data(), gpuIds.size() * sizeof(uint32_t));
-    }
-
-    bool hasSkinning = !grp.boneIndices.empty();
-    for (const auto &tri : grp.triangles) {
-      if (tri && tri->hasSkinData()) {
-        hasSkinning = true;
-        break;
+      if (!grp.uvs.empty()) {
+        VulkanRT::BufferCreateInfo uci{};
+        uci.size = grp.uvs.size() * sizeof(float);
+        uci.usage =
+            VulkanRT::BufferUsage::VERTEX | VulkanRT::BufferUsage::TRANSFER_DST;
+        uci.location = VulkanRT::MemoryLocation::GPU_ONLY;
+        uci.initialData = nullptr;
+        uci.category = VulkanRT::VramCategory::Geometry;
+        rmb.uvBuffer = m_device->createBuffer(uci);
       }
-    }
-    if (hasSkinning) {
-      std::vector<int32_t> boneIndices = std::move(grp.boneIndices);
-      std::vector<float> boneWeights = std::move(grp.boneWeights);
-      if (boneIndices.empty()) {
-        std::vector<const Triangle *> validSkinTriangles;
-        validSkinTriangles.reserve(grp.triangles.size());
-        for (const auto &tri : grp.triangles) {
-          if (tri)
-            validSkinTriangles.push_back(tri.get());
+
+      if (!grp.matIds.empty()) {
+        VulkanRT::BufferCreateInfo mci{};
+        mci.size = grp.matIds.size() * sizeof(uint32_t);
+        mci.usage =
+            VulkanRT::BufferUsage::VERTEX | VulkanRT::BufferUsage::TRANSFER_DST;
+        mci.location = VulkanRT::MemoryLocation::GPU_ONLY;
+        mci.initialData = nullptr;
+        mci.category = VulkanRT::VramCategory::Geometry;
+        rmb.matIdBuffer = m_device->createBuffer(mci);
+      }
+
+      // Welded groups carry an index buffer; the draw path picks vkCmdDrawIndexed
+      // automatically whenever indexCount > 0 (see the raster passes).
+      if (!grp.indices.empty()) {
+        VulkanRT::BufferCreateInfo ici{};
+        const auto originalCount = grp.indices.size();
+        if (grp.terrain) {
+            rmb.terrainGrid = TerrainRaster::build(grp.positions, grp.indices);
         }
-        buildSkinBuffersForTrianglePtrs(validSkinTriangles, rmb.vertexCount,
-                                        boneIndices, boneWeights);
+        ici.size = grp.indices.size() * sizeof(uint32_t);
+        // ACCELERATION: the RayFusion BLAS builds from THIS allocation, and
+        // the shadow/probe shaders read it back by device address. Without
+        // the flag the same buffer is a valid draw source and an invalid
+        // AS input -- which is the shape of failure that only shows up as a
+        // wrong image on some drivers and a validation error on others.
+        ici.usage = VulkanRT::BufferUsage::INDEX |
+                    VulkanRT::BufferUsage::TRANSFER_DST |
+                    VulkanRT::BufferUsage::ACCELERATION;
+        ici.location = VulkanRT::MemoryLocation::GPU_ONLY;
+        ici.initialData = nullptr;
+        ici.category = VulkanRT::VramCategory::Geometry;
+        rmb.indexBuffer = m_device->createBuffer(ici);
+        if (rmb.indexBuffer.buffer) {
+          rasterUploads.upload(rmb.indexBuffer, grp.indices.data(), ici.size);
+          rmb.indexCount = static_cast<uint32_t>(originalCount);
+        }
+        grp.indices.resize(originalCount);
       }
 
-      VulkanRT::BufferCreateInfo sci{};
-      sci.usage =
-          VulkanRT::BufferUsage::STORAGE | VulkanRT::BufferUsage::TRANSFER_DST;
-      sci.location = VulkanRT::MemoryLocation::GPU_ONLY;
-
-      sci.size = grp.positions.size() * sizeof(float);
-      sci.category = VulkanRT::VramCategory::Geometry;
-      rmb.baseVertexBuffer = m_device->createBuffer(sci);
-      if (rmb.baseVertexBuffer.buffer) {
-        m_device->uploadBuffer(rmb.baseVertexBuffer, grp.positions.data(),
-                               sci.size, 0);
+      if (rmb.vertexBuffer.buffer) {
+        rasterUploads.upload(rmb.vertexBuffer, grp.positions.data(),
+                             grp.positions.size() * sizeof(float));
+      }
+      if (rmb.normalBuffer.buffer) {
+        rasterUploads.upload(rmb.normalBuffer, grp.normals.data(),
+                             grp.normals.size() * sizeof(float));
+      }
+      if (rmb.uvBuffer.buffer && !grp.uvs.empty()) {
+        rasterUploads.upload(rmb.uvBuffer, grp.uvs.data(), grp.uvs.size() * sizeof(float));
+      }
+      if (rmb.matIdBuffer.buffer && !grp.matIds.empty()) {
+        rmb.packedPlantIds = grp.plantTintIds.size() == grp.matIds.size();
+        const auto& gpuIds = rmb.packedPlantIds ? grp.plantTintIds : grp.matIds;
+        rasterUploads.upload(rmb.matIdBuffer, gpuIds.data(), gpuIds.size() * sizeof(uint32_t));
       }
 
-      sci.size = grp.normals.size() * sizeof(float);
-      sci.category = VulkanRT::VramCategory::Geometry;
-      rmb.baseNormalBuffer = m_device->createBuffer(sci);
-      if (rmb.baseNormalBuffer.buffer) {
-        m_device->uploadBuffer(rmb.baseNormalBuffer, grp.normals.data(),
-                               sci.size, 0);
+      bool hasSkinning = !grp.boneIndices.empty();
+      for (const auto &tri : grp.triangles) {
+        if (tri && tri->hasSkinData()) {
+          hasSkinning = true;
+          break;
+        }
+      }
+      if (hasSkinning) {
+        std::vector<int32_t> boneIndices = std::move(grp.boneIndices);
+        std::vector<float> boneWeights = std::move(grp.boneWeights);
+        if (boneIndices.empty()) {
+          std::vector<const Triangle *> validSkinTriangles;
+          validSkinTriangles.reserve(grp.triangles.size());
+          for (const auto &tri : grp.triangles) {
+            if (tri)
+              validSkinTriangles.push_back(tri.get());
+          }
+          buildSkinBuffersForTrianglePtrs(validSkinTriangles, rmb.vertexCount,
+                                          boneIndices, boneWeights);
+        }
+
+        VulkanRT::BufferCreateInfo sci{};
+        sci.usage =
+            VulkanRT::BufferUsage::STORAGE | VulkanRT::BufferUsage::TRANSFER_DST;
+        sci.location = VulkanRT::MemoryLocation::GPU_ONLY;
+
+        sci.size = grp.positions.size() * sizeof(float);
+        sci.category = VulkanRT::VramCategory::Geometry;
+        rmb.baseVertexBuffer = m_device->createBuffer(sci);
+        if (rmb.baseVertexBuffer.buffer) {
+          m_device->uploadBuffer(rmb.baseVertexBuffer, grp.positions.data(),
+                                 sci.size, 0);
+        }
+
+        sci.size = grp.normals.size() * sizeof(float);
+        sci.category = VulkanRT::VramCategory::Geometry;
+        rmb.baseNormalBuffer = m_device->createBuffer(sci);
+        if (rmb.baseNormalBuffer.buffer) {
+          m_device->uploadBuffer(rmb.baseNormalBuffer, grp.normals.data(),
+                                 sci.size, 0);
+        }
+
+        sci.size = boneIndices.size() * sizeof(int32_t);
+        sci.category = VulkanRT::VramCategory::Geometry;
+        rmb.boneIndexBuffer = m_device->createBuffer(sci);
+        if (rmb.boneIndexBuffer.buffer) {
+          m_device->uploadBuffer(rmb.boneIndexBuffer, boneIndices.data(),
+                                 sci.size, 0);
+        }
+
+        sci.size = boneWeights.size() * sizeof(float);
+        sci.category = VulkanRT::VramCategory::Geometry;
+        rmb.boneWeightBuffer = m_device->createBuffer(sci);
+        if (rmb.boneWeightBuffer.buffer) {
+          m_device->uploadBuffer(rmb.boneWeightBuffer, boneWeights.data(),
+                                 sci.size, 0);
+        }
+
+        rmb.hasSkinning =
+            rmb.baseVertexBuffer.buffer && rmb.baseNormalBuffer.buffer &&
+            rmb.boneIndexBuffer.buffer && rmb.boneWeightBuffer.buffer;
+        rmb.rasterSkinPositionCopySource = rmb.hasSkinning;
+        if (rmb.hasSkinning)
+          collectRasterSkinPalette(rmb, boneIndices, boneWeights);
       }
 
-      sci.size = boneIndices.size() * sizeof(int32_t);
-      sci.category = VulkanRT::VramCategory::Geometry;
-      rmb.boneIndexBuffer = m_device->createBuffer(sci);
-      if (rmb.boneIndexBuffer.buffer) {
-        m_device->uploadBuffer(rmb.boneIndexBuffer, boneIndices.data(),
-                               sci.size, 0);
-      }
-
-      sci.size = boneWeights.size() * sizeof(float);
-      sci.category = VulkanRT::VramCategory::Geometry;
-      rmb.boneWeightBuffer = m_device->createBuffer(sci);
-      if (rmb.boneWeightBuffer.buffer) {
-        m_device->uploadBuffer(rmb.boneWeightBuffer, boneWeights.data(),
-                               sci.size, 0);
-      }
-
-      rmb.hasSkinning =
-          rmb.baseVertexBuffer.buffer && rmb.baseNormalBuffer.buffer &&
-          rmb.boneIndexBuffer.buffer && rmb.boneWeightBuffer.buffer;
-      rmb.rasterSkinPositionCopySource = rmb.hasSkinning;
-      if (rmb.hasSkinning)
-        collectRasterSkinPalette(rmb, boneIndices, boneWeights);
+      rmb.cpuPositions = std::move(grp.positions);
+      rmb.cpuNormals = std::move(grp.normals);
+      rmb.cpuMatIds = std::move(grp.matIds);
+      rmb.materialUsage.invalidate();
+      rmb.matIdsHashValid = false; // RayFusion bounce signature cache
+      rmb.cpuUVs = std::move(grp.uvs);
+      rmb.shadowGroups = Backend::ShadowGroupPlan::make(rmb, grp.indices, grp.transform);
+      m_rasterMeshes[grp.meshKey] = std::move(rmb);
     }
-
-    rmb.cpuPositions = std::move(grp.positions);
-    rmb.cpuNormals = std::move(grp.normals);
-    rmb.cpuMatIds = std::move(grp.matIds);
-    rmb.materialUsage.invalidate();
-    rmb.matIdsHashValid = false; // RayFusion bounce signature cache
-    rmb.cpuUVs = std::move(grp.uvs);
-    rmb.shadowGroups = Backend::ShadowGroupPlan::make(rmb, grp.indices, grp.transform);
-
-    m_rasterMeshes[grp.meshKey] = std::move(rmb);
+    m_rasterMeshes.at(grp.meshKey).spawnOwned = grp.spawned;
     if (static_cast<size_t>(&grp - groups.data()) >= worldGroupCount) continue;
 
     RasterInstance ri;
     if (grp.wind && grp.wind->wind_settings.enabled) {
       m_rasterMeshes.at(grp.meshKey).scatterGroupId = grp.wind->id;
       ri.shadowWind = true;
-      bakeFoliageWindSource(*grp.wind, 0, {{grp.meshKey, Matrix4x4::identity(),
-                                           grp.indices.data(), grp.indices.size()}});
+      const auto record = windBefore.find(grp.meshKey);
+      if (grp.kept && record != windBefore.end()) {
+        m_foliageWindRecords[grp.meshKey] = record->second;
+        keepWindStats(grp.wind->id, 0);
+      } else {
+        const bool fromSource = grp.kept && grp.indices.empty() && grp.source;
+        bakeFoliageWindSource(
+            *grp.wind, 0,
+            {{grp.meshKey, Matrix4x4::identity(),
+              fromSource ? grp.source->indices.data() : grp.indices.data(),
+              fromSource ? grp.source->indices.size() : grp.indices.size()}});
+      }
     }
     ri.meshKey = grp.meshKey;
     ri.nodeName = grp.nodeName;
@@ -9855,6 +9768,7 @@ void VulkanViewportBackend::buildRasterGeometry(
     m_rasterInstances.push_back(ri);
   }
   rasterUploads.flush();
+  }
 
   const auto &instanceGroups = InstanceManager::getInstance().getGroups();
 
@@ -9879,7 +9793,51 @@ void VulkanViewportBackend::buildRasterGeometry(
   };
   std::vector<GroupSrcMeta> groupMeta(instanceGroups.size());
 
+  // The thinned levels of a source that stayed, unless something they are made
+  // from changed. Another group may have built or kept them in this very build.
+  const char *lodProbe = std::getenv("RAYTROPHI_SCATTER_DAG_PROBE");
+  const bool keepLodMeshes = RasterKeep::enabled() && !(lodProbe && *lodProbe);
+  const auto lodInputs = [&](const RasterMeshBuffer &src, const InstanceGroup &group,
+                             const std::shared_ptr<TriangleMesh> &mesh) {
+    RasterKeep::LodInputs in;
+    in.materials = RasterKeep::hash(src.cpuMatIds);
+    in.uvs = RasterKeep::hash(src.cpuUVs);
+    if (mesh->geometry)
+      in.tint = PlantVertexTint::stamp(mesh, *mesh->geometry);
+    in.foliage = ScatterLod::foliageSource(group);
+    const auto lod = ScatterLod::resolve(group.lod, in.foliage);
+    in.keep1 = lod.lod1_keep;
+    in.keep2 = lod.lod2_keep;
+    if (!in.foliage && !src.cpuMatIds.empty() &&
+        src.cpuMatIds.front() < m_cachedGpuMaterials.size()) {
+      const auto &mat = m_cachedGpuMaterials[src.cpuMatIds.front()];
+      in.solidMaterial = !(mat.flags & MATERIAL_FLAGS_PREVIEW_CUTOUT) &&
+                         !mat.opacity_tex && mat.opacity >= 1.f &&
+                         !mat.transmission_tex && mat.transmission == 0.f;
+    }
+    return in;
+  };
+  const auto keptLods = [&](const std::string &key,
+                            const RasterKeep::LodInputs &in) -> const RasterKeep::Lods * {
+    if (!keepLodMeshes)
+      return nullptr;
+    const RasterKeep::Lods *lods = nullptr;
+    if (const auto now = keep.lods.find(key); now != keep.lods.end())
+      lods = &now->second;
+    else if (const auto old = keptBefore.lods.find(key);
+             old != keptBefore.lods.end() && previous.taken(key))
+      lods = &old->second;
+    if (!lods || !(lods->inputs == in))
+      return nullptr;
+    for (const auto &level : lods->keys)
+      if (!level.empty() && !m_rasterMeshes.count(level) && !previous.has(level))
+        return nullptr;
+    return lods;
+  };
+
   size_t totalValidScatterInstances = 0;
+  {
+  RTPERF_FRAME_SCOPE("raster.build.scatter_lod");
   for (size_t gi = 0; gi < instanceGroups.size(); ++gi) {
     const auto &group = instanceGroups[gi];
     if (group.raster_sphere_active ||
@@ -9894,14 +9852,48 @@ void VulkanViewportBackend::buildRasterGeometry(
       const auto &source = group.sources[si];
       if (!source.flat_meshes.empty()) {
         std::vector<FoliageWindSourceMesh> windMeshes;
-        for (const auto &mesh : source.flat_meshes) {
+        const auto parts = TreeCard::rasterParts(source, group);
+        const auto partKey = [](const TriangleMesh &mesh) {
+          return "[Raster-Solo]-" +
+                 (mesh.nodeName.empty() ? "flat_scatter_source" : mesh.nodeName) +
+                 "#mesh=" + std::to_string(reinterpret_cast<uintptr_t>(&mesh));
+        };
+        const auto partToPlant = [&](const TriangleMesh &mesh) {
+          return Matrix4x4::translation(-source.mesh_center) *
+                 (mesh.transform ? mesh.transform->getFinal() : Matrix4x4::identity());
+        };
+        // The wind bake reads all parts and all their levels at once: they stay
+        // together or are made anew together.
+        const bool windy = !group.transient && group.wind_settings.enabled;
+        bool windKept = windy;
+        std::string windKey = std::to_string(group.id) + "/" + std::to_string(si) +
+                              (source.asset_origin ? "|origin" : "");
+        std::vector<RasterKeep::LodInputs> partInputs(parts.size());
+        for (size_t part = 0; part < parts.size() && !group.transient; ++part) {
+          if (!parts[part])
+            continue;
+          const std::string key = partKey(*parts[part]);
+          const auto shown = m_rasterMeshes.find(key);
+          if (shown == m_rasterMeshes.end())
+            continue;
+          partInputs[part] = lodInputs(shown->second, group, parts[part]);
+          if (!windy)
+            continue;
+          const Matrix4x4 toPlant = partToPlant(*parts[part]);
+          windKey += "|" + key + "|";
+          windKey.append(reinterpret_cast<const char *>(&toPlant.m), sizeof(toPlant.m));
+          windKept = windKept && previous.taken(key) && windBefore.count(key) &&
+                     keptLods(key, partInputs[part]);
+        }
+        windKept = windKept && keptBefore.winds.count(windKey);
+        if (windy)
+          keep.winds.insert(windKey);
+
+        for (size_t part = 0; part < parts.size(); ++part) {
+          const auto &mesh = parts[part];
           if (!mesh)
             continue;
-          const std::string nodeName =
-              mesh->nodeName.empty() ? "flat_scatter_source" : mesh->nodeName;
-          const std::string meshKey =
-              "[Raster-Solo]-" + nodeName + "#mesh=" +
-              std::to_string(reinterpret_cast<uintptr_t>(mesh.get()));
+          const std::string meshKey = partKey(*mesh);
           auto rasterMeshIt = m_rasterMeshes.find(meshKey);
           if (rasterMeshIt == m_rasterMeshes.end())
             continue;
@@ -9922,20 +9914,37 @@ void VulkanViewportBackend::buildRasterGeometry(
           if (group.transient) {
             rasterMeshIt->second.scatterLodExempt = true;
           } else {
-            ensureScatterProxyMesh(meshKey, mesh);
+            const float scale = group.brush_settings.use_global_settings ?
+                group.brush_settings.scale_min : source.settings.scale_min;
+            const auto box = m_rasterMeshBBoxes.find(meshKey);
+            if (box != m_rasterMeshBBoxes.end() &&
+                (box->second.max.y - box->second.min.y)*scale >= 3.f) {
+                ensureScatterProxyMesh(meshKey, mesh);
+            }
             // The flat raster mesh is welded in geometry order (one mesh per
             // group key), so its CPU index list IS geometry->indices.
             // rasterMeshIt may be stale after the inserts above: not used.
             const auto *geomIdx = mesh->geometry ? &mesh->geometry->indices : nullptr;
-            ensureScatterLodMeshes(meshKey, group,
-                                   geomIdx ? geomIdx->data() : nullptr,
-                                   geomIdx ? geomIdx->size() : 0u);
+            const auto *stay = !windy || windKept ? keptLods(meshKey, partInputs[part])
+                                                  : nullptr;
+            if (stay) {
+              const RasterKeep::Lods lods = *stay;
+              for (const auto &level : lods.keys)
+                if (!level.empty() && !m_rasterMeshes.count(level))
+                  previous.take(level, m_rasterMeshes);
+              auto &owner = m_rasterMeshes.at(meshKey);
+              owner.scatterGroupId = group.id;
+              owner.lodMeshKeys = lods.keys;
+              keep.lods[meshKey] = lods;
+            } else {
+              ensureScatterLodMeshes(meshKey, group,
+                                     geomIdx ? geomIdx->data() : nullptr,
+                                     geomIdx ? geomIdx->size() : 0u);
+              keep.lods[meshKey] = {partInputs[part],
+                                    m_rasterMeshes.at(meshKey).lodMeshKeys};
+            }
           }
-          const Matrix4x4 sourceWorld = mesh->transform
-                                            ? mesh->transform->getFinal()
-                                            : Matrix4x4::identity();
-          const Matrix4x4 toPlant =
-              Matrix4x4::translation(-source.mesh_center) * sourceWorld;
+          const Matrix4x4 toPlant = partToPlant(*mesh);
           if (!group.transient) {
             FoliageWindSourceMesh wm;
             wm.meshKey = meshKey;
@@ -9950,7 +9959,20 @@ void VulkanViewportBackend::buildRasterGeometry(
         }
         // Hierarchical wind skeleton of the whole source (bark + leaf meshes
         // together), after its LOD meshes exist. No-op unless wind foliage.
-        bakeFoliageWindSource(group, si, windMeshes);
+        if (windKept) {
+          for (const auto &wm : windMeshes) {
+            const auto &owner = m_rasterMeshes.at(wm.meshKey);
+            for (const std::string *key : {&wm.meshKey, &owner.lodMeshKeys[0],
+                                           &owner.lodMeshKeys[1], &owner.proxyMeshKey}) {
+              const auto record = windBefore.find(*key);
+              if (record != windBefore.end())
+                m_foliageWindRecords[*key] = record->second;
+            }
+          }
+          keepWindStats(group.id, static_cast<int>(si));
+        } else {
+          bakeFoliageWindSource(group, si, windMeshes);
+        }
         continue;
       }
       const auto *triSource = source.centered_triangles_ptr
@@ -9981,8 +10003,7 @@ void VulkanViewportBackend::buildRasterGeometry(
         // foliage card proxy -- see RasterMeshBuffer::scatterLodExempt.
         if (group.transient)
           rasterMeshIt->second.scatterLodExempt = true;
-        else
-          ensureScatterProxyMesh(meshKey);
+        // Legacy triangle lists have no flat source for an atlas.
       }
       meta.entriesBySrc[si].push_back(
           {std::move(meshKey), Matrix4x4::identity()});
@@ -10012,6 +10033,29 @@ void VulkanViewportBackend::buildRasterGeometry(
     }
   }
 
+  cardUploads.flush();
+  }
+
+  // What nobody took left the scene or has other content now. RayFusion follows by name: a
+  // recycled buffer handle must not pass for the old mesh.
+  const size_t keptMeshes = previous.takenCount();
+  for (auto &[key, mesh] : previous.left()) {
+    if (!mesh.isScatterProxy)
+      MeshTopologyEdits::sceneAs.insert(key);
+    destroyRasterMesh(mesh);
+  }
+  previous.left().clear();
+  if (keepMeshes) {
+    for (const auto &[key, mesh] : m_rasterMeshes)
+      if (!mesh.isScatterProxy && !previous.taken(key))
+        MeshTopologyEdits::sceneAs.insert(key);
+  } else {
+    MeshTopologyEdits::sceneAs = {MeshTopologyEdits::kEveryMesh};
+  }
+  std::erase_if(m_rasterMeshBBoxes, [this](const auto &entry) {
+    return !m_rasterMeshes.count(entry.first);
+  });
+
   m_rasterInstances.reserve(m_rasterInstances.size() +
                             totalValidScatterInstances);
 
@@ -10020,6 +10064,8 @@ void VulkanViewportBackend::buildRasterGeometry(
     num_threads = 4;
   const size_t kParallelThreshold = 1024;
 
+  {
+  RTPERF_FRAME_SCOPE("raster.build.rows");
   for (size_t gi = 0; gi < instanceGroups.size(); ++gi) {
     const auto &group = instanceGroups[gi];
     if (group.raster_sphere_active ||
@@ -10102,7 +10148,8 @@ void VulkanViewportBackend::buildRasterGeometry(
             ri.nodeName =
                 nodePrefix + std::to_string(i) + "_c" + std::to_string(child);
             ri.transform = visualTransform.toMatrix() * entry.sourceToScatter;
-            ri.mask = zeroScale ? 0 : sourceMasks[srcIdx];
+            ri.shownMask = sourceMasks[srcIdx];
+            ri.mask = zeroScale || !InstanceManager::getInstance().isScatterVisible(group, i) ? 0 : ri.shownMask;
             ri.simPoolSlot = keepAllSlots;
             ri.shadowWind = !group.transient && group.wind_settings.enabled;
             ri.localShadowPolicy =
@@ -10142,16 +10189,40 @@ void VulkanViewportBackend::buildRasterGeometry(
     // Spatially cluster large non-transient scatter groups (16 m cells) so every
     // 256-instance GPU workgroup in raster_cull.comp has a tight chunk sphere.
     if (!group.transient && localInstances.size() >= 512u) {
-      std::sort(localInstances.begin(), localInstances.end(),
-                [](const RasterInstance &a, const RasterInstance &b) {
-                  if (a.meshKey != b.meshKey) return a.meshKey < b.meshKey;
-                  const int32_t ax = static_cast<int32_t>(std::floor(a.transform.m[0][3] * 0.0625f));
-                  const int32_t az = static_cast<int32_t>(std::floor(a.transform.m[2][3] * 0.0625f));
-                  const int32_t bx = static_cast<int32_t>(std::floor(b.transform.m[0][3] * 0.0625f));
-                  const int32_t bz = static_cast<int32_t>(std::floor(b.transform.m[2][3] * 0.0625f));
-                  if (ax != bx) return ax < bx;
-                  return az < bz;
-                });
+      // Small keys are sorted, not the rows: a row is large and its name is a string.
+      struct Cell {
+        uint32_t mesh;
+        int32_t x, z;
+        uint32_t row;
+      };
+      std::vector<std::string> names;
+      for (const auto &entries : entriesBySrc)
+        for (const auto &entry : entries)
+          names.push_back(entry.meshKey);
+      std::sort(names.begin(), names.end());
+      std::unordered_map<std::string, uint32_t> rank;
+      for (const auto &name : names)
+        rank.emplace(name, static_cast<uint32_t>(rank.size()));
+      std::vector<Cell> cells;
+      cells.reserve(localInstances.size());
+      for (size_t i = 0; i < localInstances.size(); ++i) {
+        const auto &row = localInstances[i];
+        const auto mesh = rank.find(row.meshKey);
+        if (mesh == rank.end())
+          continue; // an invalid slot, dropped below as well
+        cells.push_back({mesh->second,
+                         static_cast<int32_t>(std::floor(row.transform.m[0][3] * 0.0625f)),
+                         static_cast<int32_t>(std::floor(row.transform.m[2][3] * 0.0625f)),
+                         static_cast<uint32_t>(i)});
+      }
+      std::sort(cells.begin(), cells.end(), [](const Cell &a, const Cell &b) {
+        return std::tie(a.mesh, a.x, a.z, a.row) < std::tie(b.mesh, b.x, b.z, b.row);
+      });
+      std::vector<RasterInstance> sorted;
+      sorted.reserve(cells.size());
+      for (const Cell &cell : cells)
+        sorted.push_back(std::move(localInstances[cell.row]));
+      localInstances = std::move(sorted);
     }
 
     // Serial compact — skip invalid slots.
@@ -10160,6 +10231,7 @@ void VulkanViewportBackend::buildRasterGeometry(
         continue;
       m_rasterInstances.push_back(std::move(ri));
     }
+  }
   }
 
   syncRayFusionSpheresFromGroups(instanceGroups);
@@ -10218,7 +10290,10 @@ void VulkanViewportBackend::buildRasterGeometry(
   //        0.98 full frame-ring drains PER FRAME: no CPU/GPU overlap at all.
   //   Shared with the base class rather than copied, because copying this
   //   tail is exactly how the call went missing in the first place.
-  refreshRasterInstanceLayout();
+  {
+    RTPERF_FRAME_SCOPE("raster.build.layout");
+    refreshRasterInstanceLayout();
+  }
 
   m_rasterGeometryDirty = false;
   m_interactiveViewport.dirty = true;
@@ -10240,6 +10315,7 @@ void VulkanViewportBackend::buildRasterGeometry(
     SCENE_LOG_INFO("[ViewportRaster] buildRasterGeometry done: gen=" +
                    std::to_string(m_rasterBuiltGeometryGeneration) +
                    " meshes=" + std::to_string(m_rasterMeshes.size()) +
+                   " (kept " + std::to_string(keptMeshes) + ")" +
                    " instances=" + std::to_string(m_rasterInstances.size()) +
                    " (" + std::to_string(rasterBuildMs) + " ms)");
   }
@@ -10309,10 +10385,67 @@ void VulkanViewportBackend::syncRasterInstanceTransforms(
   const auto &instanceGroups = InstanceManager::getInstance().getGroups();
   std::unordered_map<int, const InstanceGroup *> scatterGroupsById;
   scatterGroupsById.reserve(instanceGroups.size());
+  // Rows of a group that did not move on since the last sync are already right.
+  // Simulation bridges (transient) rewrite their pools without a revision.
+  std::unordered_map<int, ScatterSyncState> scatterNow;
+  std::unordered_set<int> cleanScatterGroups;
+  const bool sameRows = m_rasterScatterSyncedRows == m_rasterInstances.data() &&
+                        m_rasterScatterSyncedRowCount == m_rasterInstances.size();
   for (const auto &group : instanceGroups) {
     if (!group.instances.empty()) {
       scatterGroupsById.emplace(group.id, &group);
+      if (!group.transient) {
+        const ScatterSyncState now{
+            group.transform_revision, group.instances.size(),
+            static_cast<uint8_t>(group.localShadowInvalidation()),
+            group.wind_settings.enabled};
+        const auto seen = m_rasterScatterSynced.find(group.id);
+        if (sameRows && seen != m_rasterScatterSynced.end() && seen->second == now)
+          cleanScatterGroups.insert(group.id);
+        scatterNow.emplace(group.id, now);
+      }
     }
+  }
+  m_rasterScatterSynced = std::move(scatterNow);
+  m_rasterScatterSyncedRows = m_rasterInstances.data();
+  m_rasterScatterSyncedRowCount = m_rasterInstances.size();
+
+  RTPERF_SCOPE("raster.sync.rows");
+  // Valley: one walking NPC made this pass read 1M+ rows (9 ms of CPU) only to
+  // find that every plant group was clean. The run list skips them unread.
+  auto rowGroup = [](const RasterInstance &row) {
+    return row.scatterGroupId >= 0 && row.scatterInstanceIndex != UINT32_MAX
+               ? row.scatterGroupId
+               : -1;
+  };
+  bool runsCurrent = sameRows && !m_rasterRowRuns.empty() &&
+                     m_rasterRowRuns.back().end == m_rasterInstances.size();
+  for (size_t r = 0; runsCurrent && r < m_rasterRowRuns.size(); ++r) {
+    const RasterRowRun &run = m_rasterRowRuns[r];
+    const auto &first = m_rasterInstances[run.begin];
+    const auto &last = m_rasterInstances[run.end - 1];
+    runsCurrent = rowGroup(first) == run.group && rowGroup(last) == run.group &&
+                  first.scatterInstanceIndex == run.firstSlot &&
+                  last.scatterInstanceIndex == run.lastSlot;
+  }
+  if (!runsCurrent) {
+    m_rasterRowRuns.clear();
+    for (size_t i = 0; i < m_rasterInstances.size(); ++i) {
+      const auto &row = m_rasterInstances[i];
+      const int group = rowGroup(row);
+      if (m_rasterRowRuns.empty() || m_rasterRowRuns.back().group != group)
+        m_rasterRowRuns.push_back({i, i, group, row.scatterInstanceIndex, 0u});
+      m_rasterRowRuns.back().end = i + 1;
+      m_rasterRowRuns.back().lastSlot = row.scatterInstanceIndex;
+    }
+  }
+  std::vector<std::pair<size_t, size_t>> work;
+  size_t workRows = 0;
+  for (const RasterRowRun &run : m_rasterRowRuns) {
+    if (run.group >= 0 && cleanScatterGroups.count(run.group) != 0)
+      continue;
+    work.emplace_back(run.begin, run.end);
+    workRows += run.end - run.begin;
   }
 
   bool changed = false;
@@ -10322,8 +10455,8 @@ void VulkanViewportBackend::syncRasterInstanceTransforms(
   if (numThreads == 0)
     numThreads = 4;
 
-  auto syncRange = [this, &transformMap, &visibilityMap,
-                    &scatterGroupsById](size_t start, size_t end) {
+  auto syncRange = [this, &transformMap, &visibilityMap, &scatterGroupsById
+                    ](size_t start, size_t end) {
     std::unordered_set<std::string> localDirty;
     for (size_t i = start; i < end; ++i) {
       auto &ri = m_rasterInstances[i];
@@ -10405,19 +10538,39 @@ void VulkanViewportBackend::syncRasterInstanceTransforms(
     return localDirty;
   };
 
-  if (m_rasterInstances.size() < kParallelThreshold || numThreads < 2) {
-    dirtyMeshKeys = syncRange(0, m_rasterInstances.size());
+  if (workRows < kParallelThreshold || numThreads < 2) {
+    for (const auto &[begin, end] : work) {
+      auto localDirty = syncRange(begin, end);
+      dirtyMeshKeys.insert(localDirty.begin(), localDirty.end());
+    }
   } else {
-    const size_t chunk =
-        (m_rasterInstances.size() + numThreads - 1) / numThreads;
+    // Equal shares of rows; a share may span several runs.
+    const size_t chunk = (workRows + numThreads - 1) / numThreads;
+    std::vector<std::vector<std::pair<size_t, size_t>>> shares(1);
+    size_t filled = 0;
+    for (auto [begin, end] : work) {
+      while (begin < end) {
+        if (filled == chunk) {
+          shares.emplace_back();
+          filled = 0;
+        }
+        const size_t take = (std::min)(end - begin, chunk - filled);
+        shares.back().emplace_back(begin, begin + take);
+        begin += take;
+        filled += take;
+      }
+    }
     std::vector<std::future<std::unordered_set<std::string>>> futures;
-    futures.reserve(numThreads);
-    for (unsigned t = 0; t < numThreads; ++t) {
-      const size_t s = t * chunk;
-      const size_t e = (std::min)(s + chunk, m_rasterInstances.size());
-      if (s >= e)
-        break;
-      futures.push_back(std::async(std::launch::async, syncRange, s, e));
+    futures.reserve(shares.size());
+    for (const auto &share : shares) {
+      futures.push_back(std::async(std::launch::async, [&syncRange, &share] {
+        std::unordered_set<std::string> dirty;
+        for (const auto &[begin, end] : share) {
+          auto localDirty = syncRange(begin, end);
+          dirty.insert(localDirty.begin(), localDirty.end());
+        }
+        return dirty;
+      }));
     }
     for (auto &f : futures) {
       auto localDirty = f.get();
@@ -11478,6 +11631,17 @@ bool VulkanViewportBackend::updateRasterPostDescriptors() {
   updateRasterPostFastDescriptor(vkDevice, m_postFast,
                                  m_interactiveViewport.postSampler,
                                  m_interactiveViewport.hdrColorImage.view);
+  // Light volume. Left unwritten only if its memory could not be had: the push
+  // bit then stays clear and the shader never reads the binding.
+  if (VolumetricLight::global().ensureImages(*m_device)) {
+    VkDescriptorImageInfo volumeInfo{VolumetricLight::global().sampler(),
+                                     VolumetricLight::global().integratedView(),
+                                     VK_IMAGE_LAYOUT_GENERAL};
+    VkWriteDescriptorSet volumeWrite = writes[3];
+    volumeWrite.dstBinding = 4;
+    volumeWrite.pImageInfo = &volumeInfo;
+    vkUpdateDescriptorSets(vkDevice, 1, &volumeWrite, 0, nullptr);
+  }
   m_interactiveViewport.postFroxelBound = haveFroxel;
   return true;
 }
@@ -11521,7 +11685,7 @@ bool VulkanViewportBackend::recordRasterPostPass(VkCommandBuffer cmd,
   pc.aerialEnabled =
       (m_aerialFroxelActive && m_interactiveViewport.postFroxelBound &&
        !m_camera.orthographic)
-          ? 1u
+          ? (VolumetricLight::global().status().drawn ? 3u : 1u)
           : 0u;
   pc.fogDistance = m_cachedWorld.nishita.fog_distance;
 

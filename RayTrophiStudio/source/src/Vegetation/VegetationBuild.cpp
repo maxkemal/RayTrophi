@@ -151,6 +151,37 @@ BuildResult build(const Recipe& authored, const std::atomic<bool>* cancel) {
                                 wood.limbFirstVertex[i], wood.limbVertices[i]});
     }
     result.leaves = leaves.leaves;
+    // ProcThreeTree's grid LOD concept. Keep ownership with the flat mesh so
+    // neither the Player nor an RTP reload needs the procedural generator.
+    if (leaves.leaves && leaves.leafOwners.size() == leaves.leaves) {
+        auto& plan = result.treeLod;
+        plan = {1u, static_cast<uint32_t>(wood.position.size() / 3),
+                static_cast<uint32_t>(tree.limbs.size())};
+        for (size_t i = 0; i < tree.limbs.size(); ++i) {
+            const auto& limb = tree.limbs[i];
+            const auto first = wood.firstGrid[i];
+            const auto end = i + 1 < tree.limbs.size() ? wood.firstGrid[i + 1] :
+                static_cast<uint32_t>(wood.grids.size());
+            plan.insert(plan.end(), {static_cast<uint32_t>(limb.parent + 1),
+                                     static_cast<uint32_t>(limb.level),
+                                     static_cast<uint32_t>(limb.radius * 1000000.0),
+                                     wood.limbFirstVertex[i], end - first});
+            for (auto j = first; j < end; ++j) {
+                const auto& grid = wood.grids[j];
+                plan.push_back(static_cast<uint32_t>(grid.segments + grid.extra));
+                plan.push_back(static_cast<uint32_t>(grid.sides));
+            }
+        }
+        for (size_t i = 0; i < leaves.leafOwners.size();) {
+            const auto owner = leaves.leafOwners[i];
+            size_t end = i + 1;
+            while (end < leaves.leafOwners.size() && leaves.leafOwners[end] == owner) {
+                ++end;
+            }
+            plan.insert(plan.end(), {owner, static_cast<uint32_t>(end - i)});
+            i = end;
+        }
+    }
 
     const auto add = [&result, &recipe](Slot slot, auto& mesh) -> Part& {
         Part& part = result.parts.emplace_back();

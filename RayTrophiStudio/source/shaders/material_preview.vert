@@ -40,8 +40,9 @@ layout(location = 6) flat out vec3 vWorldToObject0;
 layout(location = 7) flat out vec3 vWorldToObject1;
 layout(location = 8) flat out vec3 vWorldToObject2;
 layout(location = 9) flat out float vObjectRandom;
-layout(location = 10) out vec4 vPreviousClip;
-layout(location = 11) out vec4 vCurrentClip;
+// Where the vertex was last frame, relative to vWorldPos. The fragment stage projects
+// both; two clip positions per vertex cost 12 ms over a forest.
+layout(location = 10) out vec3 vPreviousOffset;
 layout(location = 12) out vec3 vPlantTint;
 
 layout(std140, set = 0, binding = 28) uniform RayFusionFrameUniform {
@@ -104,8 +105,7 @@ void main() {
     if (inModelCol1.w > 0.5) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);  // outside the clip volume: dropped
     }
-    vPreviousClip = vec4(0.0);
-    vCurrentClip = vec4(0.0);
+    vPreviousOffset = vec3(0.0);
     if (pc.cameraPos.w > 0.5 && rayFusionFrame.motionMeta.x > 0.5) {
         vec4 previous0 = inPreviousModel0;
         previous0.w = 0.0;
@@ -138,12 +138,14 @@ void main() {
         } else {
             prevWindPos = applyFoliageWind(previousPosition, prevPackedWind);
         }
-        if (hierarchical && !card) {
+        // Past 60 m one frame of sway is below a pixel: reuse this frame's pose.
+        if (hierarchical && !card && gl_Position.w > 60.0) {
+            prevWindPos = windPos;
+        } else if (hierarchical && !card) {
             vec3 unusedNormal = inNormal;
             prevWindPos = evalWindRecord(prevWindPos, record, mat3(previousModel), true, unusedNormal);
         }
-        vPreviousClip = rayFusionFrame.prevViewProj * (previousModel * vec4(prevWindPos, 1.0));
-        vCurrentClip = rayFusionFrame.curViewProj * worldPos;
+        vPreviousOffset = (previousModel * vec4(prevWindPos, 1.0)).xyz - worldPos.xyz;
     }
 
     mat3 worldToObject = inverse(mat3(model));

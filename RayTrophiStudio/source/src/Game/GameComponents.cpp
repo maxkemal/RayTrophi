@@ -101,7 +101,8 @@ nlohmann::json vec3ToJson(const Vec3 &v) {
     return arr;
 }
 
-bool computeFlatMeshCenter(const TriangleMesh *mesh, Vec3 &out_world_center) {
+bool computeFlatMeshCenter(const TriangleMesh *mesh, Vec3 &out_world_center,
+                           Vec3 *out_world_half_extent = nullptr) {
     if (!mesh || !mesh->transform) {
         return false;
     }
@@ -121,6 +122,17 @@ bool computeFlatMeshCenter(const TriangleMesh *mesh, Vec3 &out_world_center) {
                 hi.z = (std::max)(hi.z, verts[i].z);
             }
             out_world_center = world.transform_point((lo + hi) * 0.5f);
+            if (out_world_half_extent) {
+                Vec3 half(0.0f);
+                for (int corner = 0; corner < 4; ++corner) { // the other four mirror these
+                    const Vec3 p(corner & 1 ? hi.x : lo.x, corner & 2 ? hi.y : lo.y, hi.z);
+                    const Vec3 d = world.transform_point(p) - out_world_center;
+                    half.x = (std::max)(half.x, std::abs(d.x));
+                    half.y = (std::max)(half.y, std::abs(d.y));
+                    half.z = (std::max)(half.z, std::abs(d.z));
+                }
+                *out_world_half_extent = half;
+            }
             return true;
         }
     }
@@ -1208,10 +1220,10 @@ void EntityComponentRegistry::visitInteractables(
             continue;
         }
         Vec3 center;
-        if (!computeFlatMeshCenter(mesh, center)) {
+        InteractionCandidate cand;
+        if (!computeFlatMeshCenter(mesh, center, &cand.half_extent)) {
             continue;
         }
-        InteractionCandidate cand;
         cand.index = static_cast<int>(i);
         cand.position = center;
         cand.radius = 0.0f;

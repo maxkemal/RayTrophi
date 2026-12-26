@@ -415,7 +415,9 @@ std::shared_ptr<Material> MaterialManager::getMaterialShared(uint16_t id) const 
     return materials[id];
 }
 
-uint16_t MaterialManager::getOrCreateMaterialID(const std::string& name, std::shared_ptr<Material> mat) {
+uint16_t MaterialManager::getOrCreateMaterialID(const std::string& name,
+                                                std::shared_ptr<Material> mat,
+                                                bool refreshImportedMaps) {
     std::lock_guard<std::mutex> lock(mutex);
     
     auto it = nameToID.find(name);
@@ -431,43 +433,62 @@ uint16_t MaterialManager::getOrCreateMaterialID(const std::string& name, std::sh
                 PrincipledBSDF* existingPbsdf = dynamic_cast<PrincipledBSDF*>(existingMat.get());
                 
                 if (newPbsdf && existingPbsdf) {
-                    // Update texture references if new material has them and existing doesn't
+                    // Keep the registered object, scalar overrides and GPU allocation.
+                    auto& dst = *existingPbsdf;
+                    const auto& src = *newPbsdf;
                     bool updated = false;
-                    if (newPbsdf->albedoProperty.texture && !existingPbsdf->albedoProperty.texture) {
-                        existingPbsdf->albedoProperty.texture = newPbsdf->albedoProperty.texture;
+                    // RTP can decode the same image separately for each usage.
+                    const auto& alpha = dst.opacityProperty.texture;
+                    const auto& base = dst.albedoProperty.texture;
+                    const bool linkedAlpha = alpha && base &&
+                        (alpha == base || (!alpha->name.empty() && alpha->name == base->name));
+                    auto merge = [&](auto& slot, const auto& incoming) {
+                        const auto& image = incoming.texture;
+                        if (!image || slot.texture == image) {
+                            return;
+                        }
+                        if (slot.texture) {
+                            if (!refreshImportedMaps || !image->is_loaded()) {
+                                return;
+                            }
+                            const auto& old = *slot.texture;
+                            if (image->source_content_id &&
+                                image->source_content_id == old.source_content_id &&
+                                old.is_srgb == image->is_srgb && old.is_aces == image->is_aces &&
+                                old.is_hdr == image->is_hdr && old.type == image->type) {
+                                return;
+                            }
+                            // An external file can retain the previous RTP blob key.
+                            if (old.name == image->name) {
+                                image->save_dirty = true;
+                            }
+                        }
+                        slot.texture = image;
                         updated = true;
+                    };
+                    merge(dst.albedoProperty, src.albedoProperty);
+                    merge(dst.specularProperty, src.specularProperty);
+                    merge(dst.normalProperty, src.normalProperty);
+                    merge(dst.roughnessProperty, src.roughnessProperty);
+                    merge(dst.metallicProperty, src.metallicProperty);
+                    merge(dst.emissionProperty, src.emissionProperty);
+                    merge(dst.heightProperty, src.heightProperty);
+                    merge(dst.opacityProperty, src.opacityProperty);
+                    merge(dst.transmissionProperty, src.transmissionProperty);
+                    if (refreshImportedMaps && src.albedoProperty.texture &&
+                        src.albedoProperty.texture->is_loaded()) {
+                        if (src.opacityProperty.texture == src.albedoProperty.texture &&
+                            alpha != base) {
+                            dst.opacityProperty.texture = base;
+                            updated = true;
+                        } else if (linkedAlpha && !src.opacityProperty.texture) {
+                            dst.opacityProperty.texture.reset();
+                            updated = true;
+                        }
                     }
-                    if (newPbsdf->normalProperty.texture && !existingPbsdf->normalProperty.texture) {
-                        existingPbsdf->normalProperty.texture = newPbsdf->normalProperty.texture;
-                        updated = true;
-                    }
-                    if (newPbsdf->roughnessProperty.texture && !existingPbsdf->roughnessProperty.texture) {
-                        existingPbsdf->roughnessProperty.texture = newPbsdf->roughnessProperty.texture;
-                        updated = true;
-                    }
-                    if (newPbsdf->metallicProperty.texture && !existingPbsdf->metallicProperty.texture) {
-                        existingPbsdf->metallicProperty.texture = newPbsdf->metallicProperty.texture;
-                        updated = true;
-                    }
-                    if (newPbsdf->emissionProperty.texture && !existingPbsdf->emissionProperty.texture) {
-                        existingPbsdf->emissionProperty.texture = newPbsdf->emissionProperty.texture;
-                        updated = true;
-                    }
-                    if (newPbsdf->heightProperty.texture && !existingPbsdf->heightProperty.texture) {
-                        existingPbsdf->heightProperty.texture = newPbsdf->heightProperty.texture;
-                        updated = true;
-                    }
-                    if (newPbsdf->opacityProperty.texture && !existingPbsdf->opacityProperty.texture) {
-                        existingPbsdf->opacityProperty.texture = newPbsdf->opacityProperty.texture;
-                        updated = true;
-                    }
-                    if (newPbsdf->transmissionProperty.texture && !existingPbsdf->transmissionProperty.texture) {
-                        existingPbsdf->transmissionProperty.texture = newPbsdf->transmissionProperty.texture;
-                        updated = true;
-                    }
-                    
-                    if (updated) {
-                       // SCENE_LOG_INFO("[MaterialManager] Updated texture refs for existing material: " + name);
+                    if (updated && existingMat->gpuMaterial) {
+                        applyPBRMaterialSnapshotToGpuMaterial(
+                            capturePBRMaterialSnapshot(dst), *existingMat->gpuMaterial);
                     }
                 }
             }
@@ -501,6 +522,36 @@ uint16_t MaterialManager::getOrCreateMaterialID(const std::string& name, std::sh
 bool MaterialManager::hasMaterial(const std::string& name) const {
     std::lock_guard<std::mutex> lock(mutex);
     return nameToID.find(name) != nameToID.end();
+}
+
+bool MaterialManager::retireUnused(const std::vector<uint16_t>& ids,
+                                   uint64_t expectedGeneration) {
+    if (ids.empty()) {
+        return true;
+    }
+    std::vector<std::shared_ptr<Material>> replacements;
+    for (auto id : ids) {
+        auto empty = std::make_shared<PrincipledBSDF>();
+        empty->materialName = "__retired_material_" + std::to_string(id);
+        replacements.push_back(std::move(empty));
+    }
+    std::lock_guard<std::mutex> lock(mutex);
+    if (registry_generation != expectedGeneration) {
+        return false;
+    }
+    for (auto id : ids) {
+        if (!id || id >= materials.size() || materials[id].use_count() != 1) {
+            return false;
+        }
+    }
+    for (size_t i = 0; i < ids.size(); ++i) {
+        materials[ids[i]].swap(replacements[i]);
+    }
+    std::erase_if(nameToID, [&](const auto& entry) {
+        return std::binary_search(ids.begin(), ids.end(), entry.second);
+    });
+    ++registry_generation;
+    return true;
 }
 
 void MaterialManager::clear() {
@@ -545,6 +596,10 @@ json MaterialManager::serialize(const std::string& sceneDir) const {
         }
         
         matJson["id"] = i;
+        if (matName.empty() && mat->materialName.starts_with("__retired_material_")) {
+            matName = mat->materialName;
+            matJson["retired"] = true;
+        }
         matJson["name"] = matName;
         matJson["type"] = static_cast<int>(mat->type());
         
@@ -887,7 +942,9 @@ void MaterialManager::deserialize(const json& data, const std::string& sceneDir)
             mat->materialName = name;
             uint16_t id = static_cast<uint16_t>(materials.size());
             materials.push_back(mat);
-            nameToID[name] = id;
+            if (!matJson.value("retired", false)) {
+                nameToID[name] = id;
+            }
         }
     }
     

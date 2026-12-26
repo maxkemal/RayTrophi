@@ -312,7 +312,8 @@ void VulkanBackendAdapter::buildFoliageWindTables(std::vector<RasterGpuCull::Mes
                            M.m[2][0] * upL.x + M.m[2][1] * upL.y + M.m[2][2] * upL.z);
             const float Hw = upW.length() * Hl;
             if (!(Hw >= minHierHeight)) { ++m_foliageWindGrassInstances; continue; }
-            const uint32_t instance = direct ? 0u : ri.scatterInstanceIndex;
+            // Copies of one directly placed plant (spawned objects) sway on their own.
+            const uint32_t instance = direct ? static_cast<uint32_t>(i) : ri.scatterInstanceIndex;
             const uint64_t pkey = instance != UINT32_MAX
                 ? ((uint64_t(uint32_t(group->id)) << 32) | instance)
                 : ((1ull << 63) | src);

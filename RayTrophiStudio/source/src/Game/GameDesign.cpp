@@ -14,6 +14,7 @@
 #include "Game/HudCanvas.h"
 #include "Game/HudMenuDefaults.h"
 #include "Game/InputMap.h"
+#include "TerrainManager.h"
 #include "globals.h"
 #include "scene_data.h"
 
@@ -691,7 +692,9 @@ bool setAuthoredCharacterController(SceneData &scene, const json &config,
         }
       }
       for (const auto &collider : profile.colliders) {
-        if (!scene.getFlatNodeMesh(collider)) {
+        // The controller binds a terrain by its own name (height field).
+        if (!scene.getFlatNodeMesh(collider) &&
+            !TerrainManager::getInstance().getTerrainByName(collider)) {
           throw std::invalid_argument("flat collider not found: " + collider);
         }
         if (std::any_of(authored_interaction_targets.begin(),

@@ -84,7 +84,12 @@ struct FoliageAssetInfo {
 };
 
 Result listFoliageAssets(std::vector<FoliageAssetInfo>& out_assets);
-Result addLibraryScatterSource(const std::string& group_id_or_name, const std::string& relative_path);
+/// height_m: mean plant height in metres, 0 = the size the asset was authored at,
+/// negative = guess from the group name (forest 8 m, grass 0.35 m, otherwise 1 m).
+/// ground_tilt: 0 = stands upright (trees), 1 = lies on the slope (logs, rocks).
+Result addLibraryScatterSource(const std::string& group_id_or_name, const std::string& relative_path,
+                               float height_m = -1.0f, float height_variation = 0.15f,
+                               float ground_tilt = 0.0f);
 
 Result listScatterGroups(std::vector<ScatterGroupInfo>& out_groups);
 Result createScatterGroup(const std::string& name, const std::string& target_node_name,
@@ -261,6 +266,7 @@ Result probeScatterWind(const std::string& group_id_or_name, int instance, int p
 // are what the GPU applies. Keep fractions are baked into the LOD meshes:
 // changing them rebuilds the raster geometry.
 struct ScatterLodInfo {
+    std::string built_meshes_json = "[]";
     std::string mode = "auto";      // stored mode
     bool foliage = false;           // wind-animated, non-transient (proxy card allowed in auto)
     float lod1_px = 0.0f, lod2_px = 0.0f, proxy_px = 0.0f, cull_px = 0.0f;  // authored (custom)

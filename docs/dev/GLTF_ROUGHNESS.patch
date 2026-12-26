@@ -1,0 +1,66 @@
+diff --git a/RayTrophiStudio/source/src/Import/GltfDirectReader.cpp b/RayTrophiStudio/source/src/Import/GltfDirectReader.cpp
+--- a/RayTrophiStudio/source/src/Import/GltfDirectReader.cpp
++++ b/RayTrophiStudio/source/src/Import/GltfDirectReader.cpp
+@@ -650,7 +650,10 @@
+             // texture's A channel — glTF has no separate opacity slot. The
+             // writer composites it the same way; see GltfDirectWriter.cpp.
+             pbr->opacityProperty.alpha = mr.base_color_factor[3];
+-            pbr->roughnessProperty.intensity = mr.roughness_factor;
++            // The untextured path multiplies color by intensity. Keep intensity
++            // neutral for subsequent scalar edits and apply the glTF factor once.
++            pbr->roughnessProperty.color = Vec3(mr.roughness_factor);
++            pbr->roughnessProperty.intensity = 1.0f;
+             pbr->metallicProperty.intensity = mr.metallic_factor;
+ 
+             if (auto t = textureFor(mr.base_color_texture.texture, TextureType::Albedo)) {
+@@ -663,6 +666,9 @@
+             // they need. Splitting it into two decoded copies would double the
+             // texture memory for no gain.
+             if (auto t = textureFor(mr.metallic_roughness_texture.texture, TextureType::Roughness)) {
++                // The ORM path multiplies the green channel by intensity only.
++                pbr->roughnessProperty.color = Vec3(1.0f);
++                pbr->roughnessProperty.intensity = mr.roughness_factor;
+                 pbr->roughnessProperty.texture = t;
+                 pbr->metallicProperty.texture = t;
+             }
+diff --git a/scripts/test/check_glb_roughness.py b/scripts/test/check_glb_roughness.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/test/check_glb_roughness.py
+@@ -0,0 +1,36 @@
++"""Compare an already loaded fresh scatter library material with its GLB.
++    python scripts/test/check_glb_roughness.py path/to/alder_a.glb foliage_..._alder_leaves
++No scene changes. Use a fresh project to avoid intentional saved overrides.
++"""
++import argparse
++import json
++import math
++from pathlib import Path
++from rt_ipc import RtIpc
++
++
++def roughness(path, registered):
++    with path.open("rb") as f:
++        if f.read(4) != b"glTF":
++            raise ValueError("expected GLB")
++        f.seek(12)
++        size = int.from_bytes(f.read(4), "little")
++        if f.read(4) != b"JSON":
++            raise ValueError("missing GLB JSON chunk")
++        data = json.loads(f.read(size))
++    matches = [m for m in data["materials"] if m.get("name") and
++               registered.endswith("_" + m["name"])]
++    if len(matches) != 1:
++        raise ValueError("choose a uniquely suffixed material from material.list")
++    return matches[0]["pbrMetallicRoughness"].get("roughnessFactor", 1.0)
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser()
++    parser.add_argument("path", type=Path)
++    parser.add_argument("material")
++    args = parser.parse_args()
++    expected = roughness(args.path, args.material)
++    actual = RtIpc().call("material.get_param", material_name=args.material, param="roughness")
++    assert math.isclose(actual, expected, abs_tol=1e-5), (expected, actual)
++    print(args.material, actual)

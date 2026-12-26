@@ -1024,6 +1024,7 @@ void VulkanDevice::shutdown() {
 
         destroyLensWeather();
         // Destroy tonemap compute resources (persistent across frames).
+        releaseFaunaOverlay();
         if (m_tonemapPipeline)       { vkDestroyPipeline(m_device, m_tonemapPipeline, nullptr); m_tonemapPipeline = VK_NULL_HANDLE; }
         if (m_tonemapPipelineLayout) { vkDestroyPipelineLayout(m_device, m_tonemapPipelineLayout, nullptr); m_tonemapPipelineLayout = VK_NULL_HANDLE; }
         if (m_tonemapDescLayout)     { vkDestroyDescriptorSetLayout(m_device, m_tonemapDescLayout, nullptr); m_tonemapDescLayout = VK_NULL_HANDLE; }
@@ -7993,6 +7994,8 @@ bool VulkanDevice::submitTraceTonemapAsync(uint32_t slot, uint32_t w, uint32_t h
     const uint32_t gy = (h + 7) / 8;
     vkCmdDispatch(cmd, gx, gy, 1);
 
+    static_assert(offsetof(TonemapPush, postExposure) == 40);
+    recordFaunaOverlay(cmd, w, h, slot);
     if (afterTonemap) afterTonemap(cmd);
     recordAcousticSurface(cmd, slot, w, h, ldrImage.view);
 
@@ -8371,19 +8374,20 @@ static uint64_t estimateSceneTextureBytes(const Texture* tex, uint32_t uploadCha
     return pixelCount * static_cast<uint64_t>((std::max)(1u, uploadChannels));
 }
 
-static std::string buildSceneTextureKey(const Texture* tex,
+std::string buildSceneTextureKey(const Texture* tex,
                                         TextureType textureType,
                                         bool forceLinear,
                                         bool preferSingleChannel) {
     if (!tex) return {};
 
     std::ostringstream oss;
-    if (!tex->name.empty()) {
-        oss << "tex:" << tex->name;
+    if (tex->source_content_id) {
+        oss << "pixels=" << tex->source_content_id;
     } else {
-        oss << "tex_ptr:" << reinterpret_cast<uintptr_t>(tex);
+        oss << "tex_uid:" << tex->m_uid;
     }
-    oss << "|type=" << static_cast<uint32_t>(textureType)
+    oss << "|srgb=" << tex->is_srgb << "|aces=" << tex->is_aces
+        << "|type=" << static_cast<uint32_t>(textureType)
         << "|forceLinear=" << (forceLinear ? 1 : 0)
         << "|preferSingle=" << (preferSingleChannel ? 1 : 0)
         << "|hdr=" << (tex->is_hdr ? 1 : 0);
@@ -8611,7 +8615,7 @@ bool VulkanBackendAdapter::initialize() {
 
     if (ok && !m_cachedLights.empty()) {
         VK_INFO() << "[VulkanBackendAdapter] Uploading cached lights after device init (" << m_cachedLights.size() << ")" << std::endl;
-        setLights(m_cachedLights);
+        setLights(std::vector<std::shared_ptr<Light>>(m_authoredLights));
         // Keep the canonical CPU snapshot: Material Preview shadow view
         // generation uses the same visible-light ordering as setLights().
     }
@@ -8667,6 +8671,7 @@ void VulkanBackendAdapter::purgeUploadedTextureCacheLocked() {
     m_textureIdToCacheKey.clear();
     m_cacheKeyOwner.clear();
     m_nextTextureID = 1;
+    m_terrainDescriptorFallback = 0;
     ++m_textureCacheGeneration;
 
     // ★★★★★ DUNYA ORTAM DOKUSU DA BU HAVUZDA YASIYOR. Purge onu yok eder ama
@@ -8865,6 +8870,7 @@ void VulkanBackendAdapter::shutdown() {
     m_rawGuard.destroy(*m_device);
     m_volumeInstrumentation.destroy(*m_device);
     releaseWaterRtResources();
+    releaseFaunaRtResources();
     if (m_volumeLightCache.buffer) m_device->destroyBuffer(m_volumeLightCache);
     m_volumeLightCache = {};
     m_volumeLightCacheStatus = {};
@@ -9510,6 +9516,8 @@ bool VulkanBackendAdapter::refitIndexedSoloBLAS(uint32_t blasIndex, bool refresh
         SCENE_LOG_WARN("[refitIndexedSoloBLAS] Not found in m_soloBlasIndexedMesh");
         return false;
     }
+    // Another object is traced from the same buffers: only a full build gives each its own.
+    if (rtBlasServesOthers(blasIndex)) return false;
     const SoloIndexedMeshInfo info = idxIt->second;
     if (!info.mesh || !info.mesh->geometry) {
         SCENE_LOG_WARN("[refitIndexedSoloBLAS] Mesh or geometry is null");
@@ -11013,6 +11021,9 @@ void VulkanBackendAdapter::rebuildAccelerationStructure() {
     m_vkInstances.clear();
     m_instanceSources.clear();
     m_instance_sync_cache.clear();
+    m_rtSharedBlas.clear();
+    m_rtSpawnedBlas.clear();
+    m_rtFreeBlas.clear();
     m_hairVkInstances.clear();
     m_hairGroomRegistry.clear();
     // The whole BLAS list dies below — force the next hair upload down the full path.
@@ -11264,6 +11275,12 @@ void VulkanBackendAdapter::updateInstanceMaterialBinding(const std::string& node
 
         auto& mesh = meshIt->second;
         if (!mesh.matIdBuffer.buffer || mesh.cpuMatIds.empty()) continue;
+        if (rasterMeshHasOtherNodes(mesh, nodeName)) {
+            // Spawned copies show this mesh as well and keep their material.
+            invalidateRasterGeometryCache("material_of_shared_spawn_mesh");
+            ::g_viewport_raster_rebuild_pending = true;
+            continue;
+        }
 
         bool meshChanged = false;
         for (auto& matId : mesh.cpuMatIds) {
@@ -11585,6 +11602,7 @@ void VulkanBackendAdapter::updateGeometry(const std::vector<std::shared_ptr<Hitt
     m_soloBlasBuildTriangles.clear();
     m_soloBlasBuildTriangleSlots.clear();
     m_soloBlasIndexedMesh.clear();
+    m_rtSharedBlas.clear(); // each object gets its own BLAS below
 
     struct SoloTriangleGroup {
         std::string nodeName;
@@ -12168,7 +12186,8 @@ void VulkanBackendAdapter::updateGeometry(const std::vector<std::shared_ptr<Hitt
                     if (registryIt != m_meshRegistry.end()) {
                         entry.blas = registryIt->second;
                     } else if (!source.asset_relative_path.empty() ||
-                               source.asset_id.rfind("plant:", 0) == 0) {
+                               source.asset_id.rfind("plant:", 0) == 0 ||
+                               source.asset_id.rfind("usd:", 0) == 0) {
                         entry.blas = uploadTriangleMeshIndexed(mesh.get(), meshKey, true);
                         if (entry.blas == UINT32_MAX) {
                             SCENE_LOG_ERROR("[ScatterLibrary] BLAS failed: " + source.asset_relative_path);
@@ -12287,7 +12306,8 @@ void VulkanBackendAdapter::updateGeometry(const std::vector<std::shared_ptr<Hitt
                     // of sparks/debris inside gas as solid blockers multiplied
                     // every volume hit into several nested RT probes and could
                     // exceed the Windows watchdog.
-                    vi.mask = group.transient ? 0x04 : 0xFF;
+                    vi.mask = !InstanceManager::getInstance().isScatterVisible(group, i) ? 0
+                            : group.transient ? 0x04 : 0xFF;
                 } else {
                     vi.transform = parkedTLASInstanceTransform();
                     vi.mask = 0;
@@ -12342,6 +12362,7 @@ void VulkanBackendAdapter::updateGeometry(const std::vector<std::shared_ptr<Hitt
     appendProceduralSphereCloud(vkInstances, instanceSources);
     // Water V4 RT grids (W3a): after every BLAS release, one per ocean/lake.
     appendWaterRtSurfaces(vkInstances, instanceSources);
+    appendFaunaRtSurface(vkInstances, instanceSources);
 
     VulkanRT::applyRayVisibilityMasks(vkInstances, instanceSources);
     m_vkInstances = vkInstances; // Store for updates
@@ -12447,7 +12468,7 @@ void VulkanBackendAdapter::updateGeometry(const std::vector<std::shared_ptr<Hitt
             if(vi.blasIndex>=m_device->m_blasList.size()){valid=false;break;}
             for(uint32_t r=0;r<3;++r)for(uint32_t c=0;c<4;++c)out.data[r*4+c]=vi.transform.m[r][c];
             uint32_t mask=vi.mask;
-            if(vi.scatterGroupId>=0&&vi.scatterInstanceIndex!=UINT32_MAX){auto it=groupsById.find(vi.scatterGroupId);if(it!=groupsById.end()&&vi.scatterInstanceIndex<it->second->instances.size()){const auto& tr=it->second->instances[vi.scatterInstanceIndex];const Matrix4x4 composed=tr.toMatrix()*vi.scatterSourceTransform;for(uint32_t r=0;r<3;++r)for(uint32_t c=0;c<4;++c)out.data[r*4+c]=composed.m[r][c];out.mode=0;mask=it->second->transient?0x04u:0xffu;}}
+            if(vi.scatterGroupId>=0&&vi.scatterInstanceIndex!=UINT32_MAX){auto it=groupsById.find(vi.scatterGroupId);if(it!=groupsById.end()&&vi.scatterInstanceIndex<it->second->instances.size()){const auto& tr=it->second->instances[vi.scatterInstanceIndex];const Matrix4x4 composed=tr.toMatrix()*vi.scatterSourceTransform;for(uint32_t r=0;r<3;++r)for(uint32_t c=0;c<4;++c)out.data[r*4+c]=composed.m[r][c];out.mode=0;mask=!InstanceManager::getInstance().isScatterVisible(*it->second,vi.scatterInstanceIndex)?0u:it->second->transient?0x04u:0xffu;}}
             uint32_t flags=vi.frontFaceCCW?VK_GEOMETRY_INSTANCE_TRIANGLE_FRONT_COUNTERCLOCKWISE_BIT_KHR:0u;if(vi.msfForceNoOpaque||vi.opacityOverride==2)flags|=VK_GEOMETRY_INSTANCE_FORCE_NO_OPAQUE_BIT_KHR;else if(vi.opacityOverride==1)flags|=VK_GEOMETRY_INSTANCE_FORCE_OPAQUE_BIT_KHR;
             out.metadata[0]=vi.customIndex;out.metadata[1]=mask;out.metadata[2]=m_device->getVolumeRoutedSbtOffset(mask, vi.sbtRecordOffset);out.metadata[3]=flags;const uint64_t address=m_device->m_blasList[vi.blasIndex].deviceAddress;out.blasAddressLo=static_cast<uint32_t>(address);out.blasAddressHi=static_cast<uint32_t>(address>>32u);if(!address)valid=false;
         }
@@ -12863,7 +12884,7 @@ uint32_t VulkanBackendAdapter::resolveTextureHandle(int64_t key, int textureType
             // The recorded owner is a pointer kept ONLY for identity comparison
             // plus a copy of its name — never dereferenced, because a Texture can
             // be freed and a later one can collide from a different address.
-            if (texCheck) {
+            if (texCheck && !texCheck->source_content_id) {
                 auto owner = m_cacheKeyOwner.find(cacheKey);
                 if (owner == m_cacheKeyOwner.end()) {
                     m_cacheKeyOwner.emplace(cacheKey,
@@ -12879,7 +12900,7 @@ uint32_t VulkanBackendAdapter::resolveTextureHandle(int64_t key, int textureType
                                                    texCheck->name);
                 }
             }
-            const bool needsDirtyRefresh = (texCheck && texCheck->vulkan_dirty);
+            const bool needsDirtyRefresh = texCheck && texCheck->vulkan_dirty && !texCheck->source_content_id;
             TextureHandle sceneHandle{};
             if (texCheck && texCheck->is_loaded() && m_sceneTextureManager && !needsDirtyRefresh) {
                 sceneHandle = registerSceneTexture(
@@ -13216,8 +13237,11 @@ void VulkanBackendAdapter::uploadMaterials(const std::vector<MaterialData>& mate
     // causes a Vulkan validation __debugbreak when the sampler is still bound to a slot.
     // DDS-backed textures registered with createdByPool=true have no destroyFn and are
     // only cleaned up by purge's fallback loop, so the full purge path is required.
-    // g_texture_pool_dirty is cleared by Main.cpp after BOTH backends have purged.
+    // Renderer::updateBackendMaterials(scene) clears g_texture_pool_dirty after BOTH backends have purged.
     if (g_texture_pool_dirty) {
+        RTPERF_FRAME_SCOPE("material.texture_pool.purge");
+        SCENE_LOG_INFO("[Vulkan] Texture pool emptied on request | owner=" + std::string(sceneTextureOwnerScope()) +
+                       " | textures=" + std::to_string(m_uploadedImages.size()));
         purgeUploadedTextureCacheLocked(); // waitIdle + clearDescriptors + destroy + clear containers
     }
 
@@ -13286,7 +13310,7 @@ void VulkanBackendAdapter::uploadMaterials(const std::vector<MaterialData>& mate
             if (!key) return;
             if (key > 0 && static_cast<uint64_t>(key) < (1ull << 32)) return;
             Texture* t = reinterpret_cast<Texture*>(key);
-            if (!t || !t->is_loaded() || t->vulkan_dirty) return;
+            if (!t || !t->is_loaded() || (t->vulkan_dirty && !t->source_content_id)) return;
             const auto ck = VulkanBcMip::key(t, tt, fl, psc);
             if (m_uploadedImageIDs.count(ck) || seen.count(ck)) return;
             TextureHandle sceneHandle{};
@@ -13331,7 +13355,9 @@ void VulkanBackendAdapter::uploadMaterials(const std::vector<MaterialData>& mate
             maybeQueue(m.specularTexture,     TextureType::Specular,     true,  true);
             maybeQueue(m.emissionTexture,     TextureType::Emission,     false, false);
             maybeQueue(m.transmissionTexture, TextureType::Transmission, true,  true);
-            maybeQueue(m.opacityTexture,      TextureType::Opacity,      true,  true);
+            if (!MaterialImageIdentity::sharedAlpha(m.albedoTexture, m.opacityTexture)) {
+                maybeQueue(m.opacityTexture, TextureType::Opacity, true, true);
+            }
             maybeQueue(m.heightTexture,       TextureType::Unknown,      true,  false);
             maybeQueue(m.paintBaseTexture,    TextureType::Albedo,       false, false);
         }
@@ -13666,7 +13692,8 @@ void VulkanBackendAdapter::uploadMaterials(const std::vector<MaterialData>& mate
         gm.specular_tex = getTexID(m.specularTexture, TextureType::Specular, true, true);
         gm.emission_tex = getTexID(m.emissionTexture, TextureType::Emission, false);
         gm.transmission_tex = getTexID(m.transmissionTexture, TextureType::Transmission, true, true);
-        gm.opacity_tex = getTexID(m.opacityTexture, TextureType::Opacity, true, true);
+        gm.opacity_tex = MaterialImageIdentity::sharedAlpha(m.albedoTexture, m.opacityTexture)
+            ? gm.albedo_tex : getTexID(m.opacityTexture, TextureType::Opacity, true, true);
         const auto* opacity = resolveHostTexture(m.opacityTexture);
         VulkanBcMip::setChannelFlags(gm, m_uploadedImages, opacity && opacity->has_alpha);
         gm.flags |= static_cast<uint32_t>(std::clamp(m.metallicTexChannel, 0, 3)) << 12;
@@ -13838,7 +13865,7 @@ bool VulkanBackendAdapter::updateMaterial(uint32_t materialIndex, const Material
                                     forceLinear, preferSingleChannel, gpuTextureId);
         }
 
-        if (!tex->vulkan_dirty) {
+        if (!tex->vulkan_dirty || tex->source_content_id) {
             return true;
         }
 
@@ -14076,7 +14103,8 @@ bool VulkanBackendAdapter::updateMaterial(uint32_t materialIndex, const Material
         !syncExistingTexture(m.specularTexture, gm.specular_tex, TextureType::Specular, true, true) ||
         !syncExistingTexture(m.emissionTexture, gm.emission_tex, TextureType::Emission, false) ||
         !syncExistingTexture(m.transmissionTexture, gm.transmission_tex, TextureType::Transmission, true, true) ||
-        !syncExistingTexture(m.opacityTexture, gm.opacity_tex, TextureType::Opacity, true, true) ||
+        (!MaterialImageIdentity::sharedAlpha(m.albedoTexture, m.opacityTexture) &&
+         !syncExistingTexture(m.opacityTexture, gm.opacity_tex, TextureType::Opacity, true, true)) ||
         !syncExistingTexture(m.heightTexture, gm.height_tex, TextureType::Unknown, true) ||
         !syncExistingTexture(m.paintBaseTexture, gm.paint_base_tex, TextureType::Albedo, false);
     if (bindings.count) {
@@ -14086,6 +14114,9 @@ bool VulkanBackendAdapter::updateMaterial(uint32_t materialIndex, const Material
         return false;
     }
 
+    if (MaterialImageIdentity::sharedAlpha(m.albedoTexture, m.opacityTexture)) {
+        gm.opacity_tex = gm.albedo_tex;
+    }
     const auto* opacity = resolveHostTexture(m.opacityTexture);
     VulkanBcMip::setChannelFlags(gm, m_uploadedImages, opacity && opacity->has_alpha);
     gm.flags |= static_cast<uint32_t>(std::clamp(m.metallicTexChannel, 0, 3)) << 12;
@@ -14192,8 +14223,6 @@ void VulkanBackendAdapter::uploadHairMaterials(const std::vector<HairMaterialDat
 
 void VulkanBackendAdapter::uploadTerrainLayerMaterials(const std::vector<TerrainLayerData>& layers) {
     if (!m_device || !m_device->isInitialized()) return;
-    if (layers.empty()) return;
-
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
     // [FIX] Wait for in-flight GPU work before potentially destroying/reallocating
     // the terrain layer SSBO (updateTerrainLayerBuffer frees it when resizing).
@@ -14205,6 +14234,7 @@ void VulkanBackendAdapter::uploadTerrainLayerMaterials(const std::vector<Terrain
         purgeUploadedTextureCacheLocked();
     }
 
+    const auto beforeTerrain = m_nextTextureID;
     // Convert to GPU structs
     std::vector<VulkanRT::VkTerrainLayerData> gpuLayers;
     gpuLayers.reserve(layers.size());
@@ -14329,10 +14359,13 @@ void VulkanBackendAdapter::uploadTerrainLayerMaterials(const std::vector<Terrain
             }
         }
 
+        // Material textures are keyed (uid << 2) | flags in the same map. A bare uid ran into
+        // them after a few evaluations and the terrain wore an unrelated texture.
+        constexpr uint64_t kTerrainMapKey = 1ull << 63;
         gld.macro_color_tex = 0;
         if (ld.macroColorTexture) {
             const auto* macroTex = reinterpret_cast<const Texture*>(ld.macroColorTexture);
-            const uint64_t cacheKey = (uint64_t)macroTex->m_uid;
+            const uint64_t cacheKey = kTerrainMapKey | (uint64_t)macroTex->m_uid;
             auto it = m_uploadedImageIDs.find(cacheKey);
             if (it != m_uploadedImageIDs.end()) {
                 gld.macro_color_tex = (uint32_t)it->second;
@@ -14359,7 +14392,7 @@ void VulkanBackendAdapter::uploadTerrainLayerMaterials(const std::vector<Terrain
         gld.semantic_map_tex = 0;
         if (ld.semanticMapTexture) {
             const auto* semanticTexture = reinterpret_cast<const Texture*>(ld.semanticMapTexture);
-            const uint64_t semanticKey = static_cast<uint64_t>(semanticTexture->m_uid);
+            const uint64_t semanticKey = kTerrainMapKey | static_cast<uint64_t>(semanticTexture->m_uid);
             auto semanticIt = m_uploadedImageIDs.find(semanticKey);
             if (semanticIt != m_uploadedImageIDs.end()) {
                 gld.semantic_map_tex = static_cast<uint32_t>(semanticIt->second);
@@ -14390,6 +14423,7 @@ void VulkanBackendAdapter::uploadTerrainLayerMaterials(const std::vector<Terrain
         gpuLayers.data(),
         gpuLayers.size() * sizeof(VulkanRT::VkTerrainLayerData),
         (uint32_t)gpuLayers.size());
+    publishTerrainMapsLocked(gpuLayers, beforeTerrain != m_nextTextureID);
 
 }
 
@@ -15372,19 +15406,22 @@ bool uploadLightsAsyncImpl(VulkanRT::VulkanDevice& dev, const void* data,
 }
 } // namespace
 
-void VulkanBackendAdapter::setLights(const std::vector<std::shared_ptr<Light>>& lights) {
+void VulkanBackendAdapter::setLights(const std::vector<std::shared_ptr<Light>>& authored) {
+    std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    m_authoredLights = authored;
+    const std::vector<std::shared_ptr<Light>> lights = effectiveLights();
     if (!m_device || !m_device->isInitialized()) {
         m_cachedLights = lights;
         return;
     }
     
-    std::lock_guard<std::recursive_mutex> lock(m_mutex);
     // No waitIdle here: the upload below orders itself against in-flight frames
     // with a barrier and only waits when the buffer has to be re-created. The
     // waitIdle stalled the CPU for the whole GPU frame on every light change
     // (Player, muzzle flashes: 7-9 ms per call, longer with storm clouds).
 
     if (lights.empty()) {
+        m_device->setFaunaSun({});
         m_device->waitIdle();  // rare: clear path keeps the old behaviour
         // Upload zero-sized light buffer / set light count to 0 to clear GPU lights
         VK_INFO() << "[VulkanBackendAdapter] Clearing GPU lights (no lights in scene)" << std::endl;
@@ -15476,6 +15513,7 @@ void VulkanBackendAdapter::setLights(const std::vector<std::shared_ptr<Light>>& 
     }
 
     m_cachedLights = lights;
+    m_device->setFaunaSun(gpuLights);
 
     if (!gpuLights.empty()) {
         const uint64_t bytes = gpuLights.size() * sizeof(::VulkanRT::VkGpuLight);
@@ -15719,7 +15757,8 @@ bool VulkanBackendAdapter::queueGpuScatterInstanceUpdate(const std::unordered_se
                 const Matrix4x4 composed = tr.toMatrix() * vi.scatterSourceTransform;
                 for(uint32_t r=0;r<3;++r) for(uint32_t c=0;c<4;++c) out.data[r*4+c]=composed.m[r][c];
                 out.mode=0;
-                desiredMask=it->second->transient?0x04u:0xffu;
+                desiredMask=!InstanceManager::getInstance().isScatterVisible(*it->second,vi.scatterInstanceIndex)?0u
+                    :it->second->transient?0x04u:0xffu;
             }
         }
         uint32_t flags=vi.frontFaceCCW?VK_GEOMETRY_INSTANCE_TRIANGLE_FRONT_COUNTERCLOCKWISE_BIT_KHR:0u;
@@ -15863,7 +15902,8 @@ void VulkanBackendAdapter::updateInstanceTransforms(const std::vector<std::share
                 if (vi.scatterInstanceIndex >= group->instances.size()) continue;
                 vi.transform = group->instances[vi.scatterInstanceIndex].toMatrix() * vi.scatterSourceTransform;
                 if (isUsableTLASInstanceTransform(vi.transform)) {
-                    vi.mask = group->transient ? 0x04 : 0xFF;
+                    vi.mask = !InstanceManager::getInstance().isScatterVisible(*group, vi.scatterInstanceIndex) ? 0
+                            : group->transient ? 0x04 : 0xFF;
                 } else {
                     // Preserve the TLAS slot/index without ever feeding Vulkan a
                     // non-invertible transform. Pause/cache restore commonly
@@ -16457,7 +16497,8 @@ bool VulkanBackendAdapter::refreshRasterScatterInstances() {
                     const bool zeroScale = transform.scale.x == 0.0f &&
                         transform.scale.y == 0.0f &&
                         transform.scale.z == 0.0f;
-                    instance.mask = zeroScale ? 0 : 0xFF;
+                    instance.mask = zeroScale || !InstanceManager::getInstance().isScatterVisible(group, instanceIndex)
+                        ? 0 : 0xFF;
                     instance.simPoolSlot = group.transient;
                     instance.scatterGroupId = group.id;
                     if (group.point_sphere_mode || !group.point_sphere_ids.empty()) {
@@ -16602,7 +16643,8 @@ bool VulkanBackendAdapter::refreshRtScatterInstances() {
                 instance.blasIndex = entry.blas;
                 instance.transform = transform.toMatrix() * entry.sourceToScatter;
                 instance.materialIndex = entry.material;
-                instance.mask = group.transient ? 0x04 : 0xFF;
+                instance.mask = !InstanceManager::getInstance().isScatterVisible(group, instanceIndex) ? 0
+                              : group.transient ? 0x04 : 0xFF;
                 instance.frontFaceCCW = true;
                 instance.scatterGroupId = group.id;
                 instance.scatterInstanceIndex = static_cast<uint32_t>(instanceIndex);
@@ -16632,7 +16674,9 @@ bool VulkanBackendAdapter::refreshRtScatterInstances() {
         if (!group.instances.empty()) m_scatterTransformRevisions[group.id] = group.transform_revision;
     }
     m_gpuInstanceCpuMirrorStale = false;
-    m_topology_dirty = false;
+    m_gpuInstanceUpdatePending = false;
+    // Objects behind the scatter rows moved up.
+    rebuildInstanceSyncCache();
     m_instancePreparationStats.gpuPathAvailable = m_device->instancePrepareReady();
     m_instancePreparationStats.gpuPathUsedLastFrame = true;
     m_instancePreparationStats.lastPath = 1;
@@ -17283,8 +17327,8 @@ void VulkanBackendAdapter::recordCloudRasterPass(VkCommandBuffer cmd, uint32_t w
     f.weatherEffects = Backend::makeWeatherRenderGPU(m_cachedWorld.weather);
     f.weatherEffects.flags[1] = static_cast<float>(m_cachedClouds.shelter_material_id + 1);
     const auto& n = m_cachedWorld.nishita;
-    f.sunDir[0] = n.sun_direction.x; f.sunDir[1] = n.sun_direction.y; f.sunDir[2] = n.sun_direction.z;
-    f.sunIntensity = n.sun_intensity;
+    const Vec3 media = mediaSun(f.sunIntensity);
+    f.sunDir[0] = media.x; f.sunDir[1] = media.y; f.sunDir[2] = media.z;
     f.atmosphereHeight = n.atmosphere_height;
     f.lutReady = (m_atmosphereLutReady && m_device->m_lutImages[0].view && m_device->m_lutImages[1].view) ? 1 : 0;
     {
@@ -17355,8 +17399,8 @@ Backend::CloudParamsGPU VulkanBackendAdapter::cloudParamsGPU() const {
     p.nearState.camera[0] = m_camera.origin.x;
     p.nearState.camera[1] = m_camera.origin.y;
     p.nearState.camera[2] = m_camera.origin.z;
-    Vec3 sun(m_cachedWorld.nishita.sun_direction.x, m_cachedWorld.nishita.sun_direction.y,
-             m_cachedWorld.nishita.sun_direction.z);
+    float unusedIrradiance = 0.0f;
+    Vec3 sun = mediaSun(unusedIrradiance);
     sun = sun.length_squared() > 1e-12 ? sun.normalize() : Vec3(0.0f, 1.0f, 0.0f);
     p.nearState.sun[0] = sun.x;
     p.nearState.sun[1] = sun.y;
@@ -19172,6 +19216,7 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
         }
     }
 
+    if (faunaRtMoved()) resetAccumulation();
     if (this->m_currentSamples >= this->m_targetSamples) {
         if (wantsDirectRtPresentation()) {
             if (!m_tonemapRefreshPending) {
@@ -19641,6 +19686,12 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
         if (std::filesystem::exists(shaderDir + "/tonemap.spv")) {
             std::vector<std::uint32_t> tonemapSPV = loadSPV(shaderDir + "/tonemap.spv");
             if (m_device->createTonemapPipeline(tonemapSPV)) {
+                if (std::filesystem::exists(shaderDir + "/fauna_rt.spv"))
+                    m_device->m_faunaShader = loadSPV(shaderDir + "/fauna_rt.spv");
+                if (m_device->getCapabilities().supportsRayQuery &&
+                    std::filesystem::exists(shaderDir + "/fauna_rt_sun.spv")) {
+                    m_device->m_faunaSunShader = loadSPV(shaderDir + "/fauna_rt_sun.spv");
+                }
                 // Bind the persistent tonemap descriptor set to the current HDR+LDR
                 // images. The resize block already created them; we couldn't write the
                 // set there because the pipeline wasn't ready yet.
@@ -20058,6 +20109,7 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
         // pick live or fallback wave views; a changed set of RT bodies
         // rebuilds the TLAS here, out of band, before anything is recorded.
         syncWaterRtFrame(shaderDir);
+        syncFaunaRtFrame(shaderDir);
 
         m_device->bindRTDescriptors(
             m_outputImage,
@@ -20221,6 +20273,13 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
             framebuffer->resize(width * height);
         }
 
+        // Last of the prepasses: the TLAS rebuild reads the instance array the
+        // others may just have rewritten. Both record nothing when not due.
+        const auto recordMovingSurfaces = [this](VkCommandBuffer cmd) {
+            const bool creatures = recordFaunaRtPrepass(cmd);
+            if (recordWaterRtPrepass(cmd) || !creatures) return;
+            if (!m_device->recordTLASRebuildInPlace(cmd)) retryFaunaRt();
+        };
         if (useGpuTonemap) {
             // Hair GPU prepass: expand guides + rebuild/refit hair BLAS INSIDE the
             // trace command buffer (see recordHairPrepass), so those updates ride the
@@ -20229,6 +20288,7 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
             const bool needsHairPrepass=hairGpuPrepassPending();
             const bool needsInstancePrepass=m_gpuInstanceUpdatePending;
             const bool needsWaterPrepass=waterRtPrepassDue();
+            const bool needsFaunaPrepass=faunaRtPrepassDue();
             if (needsHairPrepass) {
                 // The hair BLAS is single-copy, so the OTHER slot's in-flight trace must
                 // finish before we overwrite it this frame. Waiting the consume slot
@@ -20237,13 +20297,11 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
                 // work) is untouched, and static frames keep full ping-pong.
                 if (m_tonemappedSlotInFlight[consumeSlot]) m_device->waitFrameSlot(consumeSlot);
             }
-            if(needsHairPrepass||needsInstancePrepass||needsWaterPrepass){
-                hairPrepass=[this,submitSlot,needsHairPrepass,needsInstancePrepass,needsWaterPrepass](VkCommandBuffer cmd){
+            if(needsHairPrepass||needsInstancePrepass||needsWaterPrepass||needsFaunaPrepass){
+                hairPrepass=[this,submitSlot,needsHairPrepass,needsInstancePrepass,recordMovingSurfaces](VkCommandBuffer cmd){
                     if(needsHairPrepass) recordHairPrepass(cmd);
                     if(needsInstancePrepass) recordGpuInstancePrepass(cmd,submitSlot);
-                    // Last: its TLAS rebuild reads the instance array the
-                    // passes above may just have rewritten.
-                    if(needsWaterPrepass) recordWaterRtPrepass(cmd);
+                    recordMovingSurfaces(cmd);
                 };
             }
 
@@ -20324,9 +20382,9 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
         // is unavailable (shader load failed, alloc failed, etc).
         const bool traceOK = m_device->traceRaysAndReadback(
             width, height, m_outputImage, m_stagingBuffer,
-            [this](VkCommandBuffer cmd) {
+            [this, &recordMovingSurfaces](VkCommandBuffer cmd) {
                 m_motionHistory.recordSkinnedPositions(cmd);
-                recordWaterRtPrepass(cmd);
+                recordMovingSurfaces(cmd);
             });
         if (!traceOK) {
             rePresentCachedFrame();
@@ -20743,7 +20801,7 @@ bool VulkanBackendAdapter::isAccumulationComplete() const {
     if (m_tonemapRefreshPending) {
         return false;
     }
-    return this->m_currentSamples >= this->m_targetSamples;
+    return this->m_currentSamples >= this->m_targetSamples && !faunaRtMoved();
 }
 
 // Environment stubs
@@ -20948,6 +21006,8 @@ void VulkanBackendAdapter::setWorldData(const void* w) {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
     const WorldData* wd = static_cast<const WorldData*>(w);
     m_cachedWorld = *wd; // Always update cache
+    updateNight();
+    refreshCelestialLight();
     if (m_cloudStateSet) {
         setCloudState(m_cachedClouds, m_cloudTime, m_cloudDrift, m_cloudWind);
     }
@@ -20989,9 +21049,13 @@ void VulkanBackendAdapter::setWorldData(const void* w) {
     // ═════════════════════════════════════════════════════════════════
     // CORE MODE & SUN TINT
     // ═════════════════════════════════════════════════════════════════
-    gw.sunDir[0] = wd->nishita.sun_direction.x;
-    gw.sunDir[1] = wd->nishita.sun_direction.y;
-    gw.sunDir[2] = wd->nishita.sun_direction.z;
+    // Clouds, volumes and god rays follow the active body; the sky shader
+    // takes the true sun from gw.night.
+    const Vec3 media = mediaSun(gw.sunIntensity);
+    gw.sunDir[0] = media.x;
+    gw.sunDir[1] = media.y;
+    gw.sunDir[2] = media.z;
+    gw.night = Backend::makeNightSkyGPU(*wd, m_night, m_nightInputs);
     gw.mode = wd->mode;
     
     // Prefer top-level world color for tint (Color mode), otherwise use a warm default
@@ -21004,7 +21068,6 @@ void VulkanBackendAdapter::setWorldData(const void* w) {
         gw.sunColor[1] = 0.95f;
         gw.sunColor[2] = 0.9f;
     }
-    gw.sunIntensity = wd->nishita.sun_intensity;
     gw.atmosphereIntensity = wd->nishita.atmosphere_intensity;
 
     // ═════════════════════════════════════════════════════════════════
@@ -21046,7 +21109,7 @@ void VulkanBackendAdapter::setWorldData(const void* w) {
     gw.fogAlbedo[0] = wd->nishita.fog_albedo.x;
     gw.fogAlbedo[1] = wd->nishita.fog_albedo.y;
     gw.fogAlbedo[2] = wd->nishita.fog_albedo.z;
-    gw._pad4 = 0.0f;
+    gw._pad4 = gw.night.moon[3] > 0.0f ? 1.0f : 0.0f; // night block valid
 
     // ═════════════════════════════════════════════════════════════════
     // VOLUMETRIC GOD RAYS

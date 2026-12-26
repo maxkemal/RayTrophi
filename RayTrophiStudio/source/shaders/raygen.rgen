@@ -918,6 +918,7 @@ void main() {
     vec3 primaryRayDir    = rayDir;
     vec3 primaryAlbedo    = vec3(0.0);
     vec3 primaryNormal    = vec3(0.0);
+    bool sharpPath = true; // only clear glass and media so far: stars and the moon disc stay sharp
     uint primaryMaterialId = PL_MATID_MASK;   // 16-bit id space; 0xFFFF = none
     uint primaryShadingMeta = 0u;
     uint primaryInst = 0xFFFFFFFFu;           // TLAS instance of the primary surface
@@ -990,7 +991,12 @@ void main() {
         payload.primaryInst   = 0xFFFFFFFFu;
         payload.primaryMeta   = plMetaReset(payload.primaryMeta); // keeps dispersion bits
         if (bounce == 0) payload.primaryMeta |= PL_CAMERA_SEGMENT;
-        payload.bounceType = BOUNCE_SPECULAR;
+        if (bounce > 0) {
+            sharpPath = sharpPath && (payload.bounceType == BOUNCE_TRANSMISSION ||
+                payload.bounceType == BOUNCE_GLASS_REFLECT || payload.bounceType == BOUNCE_TRANSPARENT ||
+                payload.bounceType == BOUNCE_MEDIUM_PASS);
+        }
+        payload.bounceType = sharpPath && bounce > 0 ? BOUNCE_SHARP_SEGMENT : BOUNCE_SPECULAR;
 
         // When the previous bounce was a volume that detected a solid surface
         // inside, remove that volume from the re-trace so the solid is hit
@@ -1020,6 +1026,8 @@ void main() {
         );
 
         volumeFinishForegroundDispatch(rayOrigin, solidHandoffTMin, rayDir, T_MAX);
+        // Hit shaders that leave the type alone mean "specular".
+        if (payload.bounceType == BOUNCE_SHARP_SEGMENT) payload.bounceType = BOUNCE_SPECULAR;
         seed = payload.seed;
         bool currentBounceIsVolume =
             (payload.primaryMeta & PL_PRIMARY_VOLUME) != 0u;
@@ -1068,7 +1076,7 @@ void main() {
             float segT = segHit ? length(payload.scatterOrigin - rayOrigin) : 2000.0;
             vec3 segTransmittance;
             vec3 segInscatter;
-            waterV4MediumSegment(waterV4MediumSlot, rayDir, segT, segTransmittance, segInscatter);
+            waterV4MediumSegment(waterV4MediumSlot, rayOrigin, rayDir, segT, segTransmittance, segInscatter);
             radiance += sanitizeRadiance(throughput * segInscatter);
             throughput *= segTransmittance;
         }

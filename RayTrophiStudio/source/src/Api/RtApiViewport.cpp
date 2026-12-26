@@ -3,6 +3,7 @@
 #include "Viewport/PlayerSwapchainPresenter.h"
 #endif
 #include "Api/RtApiRasterDiagnostics.h"
+#include "Viewport/VisibilityRaster.h"
 #include "Api/ViewportCaptureState.h"
 /*
  * =========================================================================
@@ -779,6 +780,23 @@ bool rasterHiZOcclusion() {
         enabled = b.rasterHiZOcclusionAllowed() || enabled;
     });
     return enabled;
+}
+
+Result setRasterPath(const std::string& mode, int skipHidden) {
+    if (mode != "forward" && mode != "visibility")
+        return Result::fail("mode must be 'forward' or 'visibility'");
+    if (skipHidden >= 0) VisibilityRaster::setSkipHidden(skipHidden != 0);
+    VisibilityRaster::request(mode == "visibility");
+    // An idle Studio viewport does not redraw by itself.
+    forEachViewportBackend([](Backend::IBackend& b) { b.resetAccumulation(); });
+    return Result::success();
+}
+
+RasterPathState rasterPath() {
+    const auto& state = VisibilityRaster::state();
+    return {state.requested ? "visibility" : "forward", state.active, state.meshes, state.cutoutMeshes,
+            state.forwardMeshes, state.draws, state.buildMs, state.reason,
+            state.skipHidden};
 }
 
 RasterDepthPrepassInfo rasterDepthPrepassStatus() {

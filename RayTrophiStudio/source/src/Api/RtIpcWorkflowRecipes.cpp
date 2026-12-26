@@ -19,6 +19,33 @@ WorkflowRecipeRegistry& WorkflowRecipeRegistry::instance() {
 WorkflowRecipeRegistry::WorkflowRecipeRegistry() {
     m_recipes = {
         {
+            "studio_usd_export",
+            "Export a USD scene",
+            "Export scatter, motion, hair, clouds, cameras and lights.",
+            {"usd", "usda", "usdc", "usdz", "export"},
+            {
+                {"scatter.list_groups", "inspect instance groups", "", "check counts", ""},
+                {"scene.export_usd", "write to a new absolute path", "Studio idle",
+                 "verify meshes, instances, skeletons and clips", "describe scene.export_usd"}
+            },
+            {"scatter.list_groups", "scene.export_usd"}
+        },
+        {
+            "studio_usd_import",
+            "Import a USD stage",
+            "Import geometry, materials, rigs, hair, volumes, cameras and lights.",
+            {"usd", "usdc", "usda", "usdz", "prototype"},
+            {
+                {"scene.import_model", "submit an absolute USD path", "Studio idle",
+                 "request accepted", "describe scene.import_model"},
+                {"scene.usd_status", "poll on later frames", "import queued",
+                 "done with counts or error", "inspect composition errors and budgets"},
+                {"scatter.list_groups", "check prototype groups", "state done",
+                 "one group per mesh", "check the original stage"}
+            },
+            {"scene.import_model", "scene.usd_status", "scatter.list_groups"}
+        },
+        {
             "combustion_setup",
             "Combustible Surface Setup",
             "Set up a scene object as a combustible surface that ignites, chars, and loses mass when exposed to heat.",

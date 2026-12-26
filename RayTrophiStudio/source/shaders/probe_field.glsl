@@ -20,7 +20,7 @@ layout(std430, set = 0, binding = 21) readonly buffer RayFusionProbeField {
 
 layout(std430, set = 0, binding = 22) readonly buffer RayFusionProbeGrid {
     ivec4 rfGridCounts;   // xyz = hücre sayısı, w = yayınlanmış probe sayısı
-    ivec4 rfGridMinimum;  // xyz = pencerenin en küçük hücresi, w = alan etkin mi
+    ivec4 rfGridMinimum;  // xyz = pencerenin en küçük hücresi, w: 0 = kapali, 1 + 1000 * golge dolgusu
     vec4  rfGridSpacing;  // x = spacing, y = traced horizon (0 = sky bake), zw reserved
 };
 
@@ -202,4 +202,291 @@ bool rfSampleProbeField(vec3 worldPos, vec3 normal, out vec3 irradiance) {
     // restore a lone occluded probe to full brightness at the grid boundary.
     irradiance /= baseWeightSum;
     return true;
+}
+
+
+// Smooth bilinear octahedral lookup for distance moments: reads 4x8 B from
+// the same L1-cached 2 KiB probe packet and eliminates hard 45-degree texel
+// edges on recessed architectural walls and pillars.
+vec2 rfProbeMomentsBilinear(uint slot, vec3 direction) {
+    vec2 p = (rfOctEncode(direction) * 0.5 + 0.5) * float(RF_PROBE_SIDE) - 0.5;
+    ivec2 base = ivec2(floor(p));
+    vec2 f = p - vec2(base);
+    vec2 mSum = vec2(0.0);
+    for (int j = 0; j < 2; ++j)
+    for (int i = 0; i < 2; ++i) {
+        ivec2 t = rfOctWrap(base + ivec2(i, j));
+        float w = (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y);
+        mSum += rfProbeTexels[slot * RF_PROBE_TEXELS +
+                              uint(t.y) * RF_PROBE_SIDE + uint(t.x)].distance.xy * w;
+    }
+    return mSum;
+}
+
+vec2 rfProbeMomentsNearest(uint slot, vec3 direction) {
+    vec2 p = (rfOctEncode(direction) * 0.5 + 0.5) * float(RF_PROBE_SIDE);
+    ivec2 t = clamp(ivec2(floor(p)), ivec2(0), ivec2(int(RF_PROBE_SIDE) - 1));
+    return rfProbeTexels[slot * RF_PROBE_TEXELS + uint(t.y) * RF_PROBE_SIDE + uint(t.x)].distance.xy;
+}
+
+bool rfProbeSlotValid(uint slot) {
+    return rfProbeTexels[slot * RF_PROBE_TEXELS].irradiance.a >= 0.5;
+}
+
+// Single-loop fused 4-neighbour Freudenthal simplex probe evaluation.
+// Shares grid lookup, slot validity, facing weight, and probe-to-surface
+// Chebyshev visibility across diffuse irradiance, diffuse sky visibility,
+// and specular sky visibility. Zero local arrays to keep register count flat.
+// Shadow fill: the share of the unoccluded sky a fully dark probe gets back.
+// Fades to nothing as the probe reaches the sky level, so lit areas keep the
+// traced result and a value of 0 is the pure measurement.
+vec3 rfApplyShadowFill(vec3 probe, vec3 sky) {
+    const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+    float fill = clamp(float(rfGridMinimum.w - 1) * 0.001, 0.0, 1.0);
+    float ratio = dot(probe, luma) / max(dot(sky, luma), 1e-6);
+    return probe + sky * (fill * clamp(1.0 - ratio, 0.0, 1.0));
+}
+
+struct RfProbeCombined {
+    vec3  irradiance;
+    float diffuseSkyVis;
+    float specularSkyVis;
+    float coverage;
+    bool  probeLit;
+};
+
+// Standard DDGI Chebyshev visibility (v^2) with mild grazing tolerance so thin
+// foliage and uneven terrain slopes do not self-occlude probes in open air,
+// while real walls still crush light leakage cleanly.
+float rfMomentVisibilityDdgi(vec2 moments, float distanceToSurface, float bias) {
+    if (any(isnan(moments)) || any(isinf(moments)) ||
+        any(lessThan(moments, vec2(0.0)))) return 0.0;
+    float meanSquared = moments.x * moments.x;
+    if (moments.y + 1e-5 * max(meanSquared, 1.0) < meanSquared) return 0.0;
+    float biasedMean = moments.x + bias;
+    if (distanceToSurface <= biasedMean) return 1.0;
+    float variance = max(moments.y - meanSquared, 0.0);
+    float delta = distanceToSurface - biasedMean;
+    float visibility = variance / (variance + delta * delta);
+    return visibility * visibility;
+}
+
+RfProbeCombined rfSampleProbeCombined(vec3 worldPos, vec3 normal, vec3 viewDir,
+                                      vec3 reflection,
+                                      bool needDiffuse, bool needDiffSkyVis,
+                                      bool needSpecSkyVis, float roughness) {
+    RfProbeCombined outVal;
+    outVal.irradiance = vec3(0.0);
+    outVal.diffuseSkyVis = 1.0;
+    outVal.specularSkyVis = 1.0;
+    outVal.coverage = 0.0;
+    outVal.probeLit = false;
+
+    if (rfGridMinimum.w == 0 || rfGridCounts.w <= 0) return outVal;
+    const float spacing = rfGridSpacing.x;
+    const float horizon = rfGridSpacing.y;
+    const bool hasTraced = horizon > 0.0;
+    const bool wantDiffVis = needDiffSkyVis && hasTraced;
+    const bool wantSpecVis = needSpecSkyVis && hasTraced;
+    if (!needDiffuse && !wantDiffVis && !wantSpecVis) return outVal;
+
+    if (!(spacing > 0.0) || isinf(spacing) ||
+        any(lessThanEqual(rfGridCounts.xyz, ivec3(0))) ||
+        any(isnan(worldPos)) || any(isinf(worldPos)) ||
+        any(isnan(normal)) || any(isinf(normal)) ||
+        dot(normal, normal) < 1e-12) return outVal;
+
+    const vec3 n = normalize(normal);
+    const vec3 v = (any(isnan(viewDir)) || any(isinf(viewDir)) || dot(viewDir, viewDir) < 1e-12)
+        ? n : normalize(viewDir);
+    // Standard DDGI surface bias: lifts the query off the ground/wall/foliage
+    // without pushing recessed wall pixels across narrow pillars or thin walls.
+    const vec3 biasedPos = hasTraced
+        ? (worldPos + (n * 0.14 + v * 0.05) * spacing)
+        : worldPos;
+
+    const ivec3 lo = rfGridMinimum.xyz;
+    const ivec3 hi = lo + rfGridCounts.xyz;
+    const ivec3 cell = ivec3(floor(biasedPos / spacing));
+    if (any(lessThan(cell, lo - ivec3(1))) || any(greaterThan(cell, hi))) return outVal;
+
+    const bool specDirOk = wantSpecVis && !any(isnan(reflection)) && !any(isinf(reflection)) &&
+                           dot(reflection, reflection) >= 1e-12;
+    const vec3 r = specDirOk ? normalize(reflection) : n;
+    const bool glossySpec = specDirOk && roughness < 0.35;
+
+    const vec3 gridPosition = biasedPos / spacing - vec3(0.5);
+    const ivec3 base = ivec3(floor(gridPosition));
+    const vec3 blend = fract(gridPosition);
+
+    // Branchless Freudenthal tetrahedral simplex step axes (s1, s2, s3).
+    // Corners: base -> +s1 -> +s2 -> +s3 = base+(1,1,1), C0 continuous across
+    // all cell faces and diagonals with barycentric weights summing to 1.
+    bvec3 cmp = greaterThanEqual(blend.xyz, blend.yzx);
+    ivec3 s1 = ivec3(cmp.x && !cmp.z, cmp.y && !cmp.x, cmp.z && !cmp.y);
+    if (s1 == ivec3(0)) s1 = ivec3(1, 0, 0);
+    ivec3 s3 = ivec3(!cmp.x && cmp.z, !cmp.y && cmp.x, !cmp.z && cmp.y);
+    if (s3 == ivec3(0)) s3 = ivec3(0, 0, 1);
+    ivec3 s2 = ivec3(1) - s1 - s3;
+    float b1 = dot(blend, vec3(s1));
+    float b2 = dot(blend, vec3(s2));
+    float b3 = dot(blend, vec3(s3));
+
+    float baseWeightSum = 0.0;
+    float visWeightSum = 0.0;
+    float maxFrontVis = 0.0;
+    vec3  frontFallbackIrr = vec3(0.0);
+    float frontFallbackWeight = 0.0;
+    float frontSpecSkySum = 0.0;
+    float diffSkySum = 0.0;
+    float specSkySum = 0.0;
+    // Matches the 6.0 m local DDGI moment clamp in rayfusion_probe_trace_beta.comp.
+    const float skyHorizonTest = min(horizon, 6.0) * 0.96;
+    const float momentBias = 0.05 * spacing;
+
+    ivec3 neighbour = base;
+    for (int k = 0; k < 4; ++k) {
+        float weight = (k == 0) ? (1.0 - b1)
+                     : (k == 1) ? (b1 - b2)
+                     : (k == 2) ? (b2 - b3)
+                                : b3;
+        if (k == 1) neighbour += s1;
+        else if (k == 2) neighbour += s2;
+        else if (k == 3) neighbour += s3;
+        if (weight <= 1e-5) continue;
+        if (any(lessThan(neighbour, lo)) || any(greaterThanEqual(neighbour, hi))) continue;
+        uint slot = rfSlotFor(neighbour);
+        if (slot >= uint(rfGridCounts.w)) continue;
+        if (!rfProbeSlotValid(slot)) continue;
+
+        vec3 probePos = (vec3(neighbour) + vec3(0.5)) * spacing;
+        vec3 probeToSurface = biasedPos - probePos;
+        float distanceToSurface = length(probeToSurface);
+        vec3 direction = distanceToSurface > 1e-6 ? probeToSurface / distanceToSurface : n;
+        // Backface weight uses un-biased direction; cubic falloff behind the
+        // surface strongly rejects dark indoor probes behind exterior walls.
+        vec3 rawToSurface = worldPos - probePos;
+        float rawLen = length(rawToSurface);
+        vec3 rawDir = rawLen > 1e-6 ? rawToSurface / rawLen : n;
+        float frontDot = rawLen > 1e-6 ? dot(n, -rawDir) : 1.0;
+        float facing = clamp(0.5 * frontDot + 0.5, 0.0, 1.0);
+        float dirWeight = (frontDot < 0.0)
+            ? max(facing * facing * facing, 0.001)
+            : max(facing * facing, 0.01);
+        weight *= dirWeight;
+
+        float surfaceVisibility = 1.0;
+        if (hasTraced) {
+            vec2 conn = rfProbeMomentsBilinear(slot, direction);
+            surfaceVisibility = rfMomentVisibilityDdgi(conn, distanceToSurface, momentBias);
+        }
+        baseWeightSum += weight;
+
+        float sSkySample = 1.0;
+        if (specDirOk) {
+            vec2 rMom = glossySpec ? rfProbeMomentsBilinear(slot, r)
+                                   : rfProbeMomentsNearest(slot, r);
+            sSkySample = rfMomentVisibility(rMom, skyHorizonTest);
+        }
+
+        if (frontDot > 0.05) {
+            maxFrontVis = max(maxFrontVis, surfaceVisibility);
+            if (needDiffuse) {
+                RfProbeSample packet = rfProbeDirectional(slot, n);
+                if (packet.valid >= 0.5) {
+                    frontFallbackIrr += packet.irradiance * weight;
+                    frontFallbackWeight += weight;
+                    if (specDirOk) frontSpecSkySum += weight * sSkySample;
+                    if (surfaceVisibility > 1e-4) {
+                        float wv = weight * surfaceVisibility;
+                        outVal.irradiance += packet.irradiance * wv;
+                        visWeightSum += wv;
+                        if (wantDiffVis) {
+                            float dSky = rfMomentVisibility(packet.moments, skyHorizonTest);
+                            diffSkySum += wv * dSky;
+                        }
+                        if (specDirOk) specSkySum += wv * sSkySample;
+                    }
+                }
+            } else if (surfaceVisibility > 1e-4) {
+                float wv = weight * surfaceVisibility;
+                visWeightSum += wv;
+                if (wantDiffVis) {
+                    vec2 nMom = rfProbeMomentsNearest(slot, n);
+                    diffSkySum += wv * rfMomentVisibility(nMom, skyHorizonTest);
+                }
+                if (specDirOk) specSkySum += wv * sSkySample;
+            }
+            continue;
+        }
+
+        if (surfaceVisibility <= 1e-4) continue;
+        float wv = weight * surfaceVisibility;
+
+        if (needDiffuse) {
+            RfProbeSample packet = rfProbeDirectional(slot, n);
+            if (packet.valid >= 0.5) {
+                outVal.irradiance += packet.irradiance * wv;
+                visWeightSum += wv;
+                if (wantDiffVis) {
+                    float dSky = rfMomentVisibility(packet.moments, skyHorizonTest);
+                    diffSkySum += wv * dSky;
+                }
+                if (specDirOk) specSkySum += wv * sSkySample;
+            }
+        } else {
+            visWeightSum += wv;
+            if (wantDiffVis) {
+                vec2 nMom = rfProbeMomentsNearest(slot, n);
+                float dSky = rfMomentVisibility(nMom, skyHorizonTest);
+                diffSkySum += wv * dSky;
+            }
+            if (specDirOk) specSkySum += wv * sSkySample;
+        }
+    }
+
+    if (baseWeightSum > 0.0 && (visWeightSum > 1e-5 || frontFallbackWeight > 1e-5)) {
+        float edgeCoverage = 1.0;
+        const float fadeCells = rfGridSpacing.z;
+        if (fadeCells > 0.0) {
+            vec3 gridMinW = (vec3(lo) + vec3(0.5)) * spacing;
+            vec3 gridMaxW = (vec3(hi) - vec3(0.5)) * spacing;
+            vec3 distFromEdge = min(worldPos - gridMinW, gridMaxW - worldPos);
+            float minDist = min(distFromEdge.x, min(distFromEdge.y, distFromEdge.z));
+            edgeCoverage = smoothstep(0.0, fadeCells * spacing, minDist);
+        }
+        outVal.coverage = edgeCoverage;
+        if (visWeightSum > 1e-5) {
+            // Standard DDGI normalization when a front-side probe has clean
+            // visibility so blocked/indoor neighbours never darken daylight
+            // walls; ramp in a mild anti-leak guard only when visibility is
+            // near-zero across every front neighbour.
+            float trust = clamp(maxFrontVis / 0.05, 0.0, 1.0);
+            float normDenom = mix(max(visWeightSum, 0.04 * baseWeightSum), visWeightSum, trust);
+            if (needDiffuse) {
+                outVal.irradiance /= normDenom;
+                outVal.probeLit = edgeCoverage > 0.0;
+            }
+            if (wantDiffVis) {
+                outVal.diffuseSkyVis = mix(1.0, clamp(diffSkySum / normDenom, 0.0, 1.0), edgeCoverage);
+            }
+            if (specDirOk) {
+                outVal.specularSkyVis = mix(1.0, clamp(specSkySum / normDenom, 0.0, 1.0), edgeCoverage);
+            }
+        } else {
+            // All simplex Chebyshev tests clipped nearby protruding geometry
+            // (e.g. a narrow concrete pillar recess), but at least one valid
+            // front-side probe sits right outside: use its irradiance with
+            // gentle crevice attenuation instead of outputting #000000 black.
+            if (needDiffuse) {
+                outVal.irradiance = (frontFallbackIrr / frontFallbackWeight) * 0.78;
+                outVal.probeLit = edgeCoverage > 0.0;
+            }
+            if (specDirOk) {
+                outVal.specularSkyVis = mix(
+                    1.0, clamp(frontSpecSkySum / frontFallbackWeight, 0.0, 1.0), edgeCoverage);
+            }
+        }
+    }
+    return outVal;
 }

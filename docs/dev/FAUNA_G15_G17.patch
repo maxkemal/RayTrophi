@@ -1,0 +1,1619 @@
+diff --git a/docs/dev/FAUNA_RUNTIME_MODELS.md b/docs/dev/FAUNA_RUNTIME_MODELS.md
+--- a/docs/dev/FAUNA_RUNTIME_MODELS.md
++++ b/docs/dev/FAUNA_RUNTIME_MODELS.md
+@@ -93,3 +93,58 @@
+ 30 ölçümde medyan 0,109 ms ve p95 0,112 ms. Kelebeğin tüm tablosu 28.632.208 bayttır.
+ Bu süre yalnız raster çizimidir. RoadValley'de raster ve RT modlarında kamera yaklaşırken
+ çift görüntü, kanat fazı, ayak teması ve gün batımında arkadan ışık ayrıca kontrol edilir.
++
++## Kuş modelleri ve kemik pozları (G15–G17)
++
++Büyük modellerde poz bütçesi 8.000.000 bayttır. Köşe tablosu bu bütçeyi aşarsa
++ortak faunaModel yolu her köşeyi en fazla dört kemikle büker. Her kare ve kemik
++için 3×4 float matris (48 bayt), her köşe için bağlama pozisyonu, normal,
++dört 16 bit indeks ve dört float ağırlık (48 bayt) tutulur. Büyük pişirmelerde
++sınırlar hesaplanırken ilk kare dışındaki köşe pozları bellekte birikmez.
++Küçük modellerde önceki sıkıştırma sürer. Hazır kuş kademeleri saniyede 24
++örnek alır ve kemik gösterimi daha küçükse onu seçer. Poz ofsetinin en yüksek
++iki biti 11 ise kemik, 10 ise sıkıştırılmış köşe tablosudur. Disk önbelleği
++sürüm 4 ile yeniden oluşur. İki gösterim de bütçeyi aşarsa model hata verir,
++eski gövde çizimi kalır.
++
++Serçede 365 kare × 56 kemik × 48 bayt + 11.719 × 48 bayt + 8 bayt başlık
++LOD0 için 1.543.640 bayttır. Üç kademenin pose_bytes toplamı 2.784.516 bayt.
++Dokular ve üçgenler bu poz bütçesine dahil değildir. Kızıl geyikte otomatik
++kademeler aynı 2.436.200 baytlık kemik tablosunu paylaşır.
++
++Kuşlar kendi dört LOD0 hakkını kullanır. Eşikler 90, 20 ve 5 piksel, geçiş payı
++yüzde 15'tir. Daha uzakta raster iki üçgenli damga, RT LOD2 kullanır. 1,5 piksel
++ve altında çizim durur. Kamera dışı kuşlar yansımalar için RT seçiminde kalır.
++Kabuklar yalnız LOD0'da, tüy boyu ekranda en az bir piksel olunca ve fur_nearest
++izin verdiğinde çizilir. Serçede iki kabuk vardır. Gözün uzunluğu sıfırdır.
++
++Serçe JSON'unda model.walk_stride_m ve model.run_stride_m metre cinsinden bir
++sekmenin mesafesidir (0,062 ve 0,105). Uçuşta bir fly çevrimi bir çırpıştır.
++Gövde 10 Hz güncellenirken kanat fazı alt adımlarda 12 Hz'i korur. Tüneme ve
++yerde beslenmede temas noktası modelin ayak kökenidir. Tehdit sırasında kısa
++tetikte bekleyişi yerde kaçış sekmeleri ve kalkış izler. Tünekten kaçarken
++yerde sekme yoktur. Kuş kayıt biçimi v3, v2 kayıtları okunur.
++
++Python rt.fauna.birds.around(at=[0,10,0], radius=250) ve IPC fauna.birds.around
++aynı satırlarda speed_mps ve action döndürür. Mevcut state değerleri korunur.
++Action 0 olağan davranış, 1 tetikte, 2 kaçış, 3 dinlenme, 4 konma yaklaşmasıdır.
++Model durumu ve poz boyutu rt.fauna.status() veya fauna.status ile okunur.
++
++### Tekrar ölçüm
++
++İlgili SPV'ler güncellendikten sonra komut satırında sırayla çalıştırılır.
++
++```bat
++scripts\test\build_bird_test.bat
++scripts\test\build_creature_model_gpu_test.bat
++scripts\test\build_creature_model_rt_probe.bat "%TEMP%\rt_creature_model_gpu"
++scripts\test\build_creature_model_raster_probe.bat "%TEMP%\rt_creature_model_gpu\deer.bin"
++scripts\test\build_creature_model_raster_probe.bat "%TEMP%\rt_creature_model_gpu\sparrow.bin"
++```
++
++RTX 3060, 1280×720 bağımsız gövde geçişi, 5 ısınma ve 30 ölçüm. Tek geyik
++LOD0 15.960 üçgen, medyan 0,278 ms. Dört yakın ve 296 uzak serçe 75.024 üçgen,
++medyan 0,146 ms, p95 0,165 ms. Bu ölçümde tüy boyu bir pikselin altındadır.
++RT hesaplama shaderında sekiz karede 354.240 köşenin CPU referansından en
++büyük farkı 0,0000167 mm. Canlı RoadValley kontrolünde dal ve yer teması,
++kamera yaklaşırken kademe ve tüy geçişi, kaçış, RT yansıma ve gözler izlenir.
+diff --git a/RayTrophiStudio/assets/fauna/birds/sparrow.json b/RayTrophiStudio/assets/fauna/birds/sparrow.json
+--- a/RayTrophiStudio/assets/fauna/birds/sparrow.json
++++ b/RayTrophiStudio/assets/fauna/birds/sparrow.json
+@@ -2,6 +2,12 @@
+   "id": "bird.sparrow",
+   "name": "House Sparrow",
+   "enabled": true,
++  "model": {
++    "path": "../models/sparrow.glb",
++    "lods": ["sparrow_lod1.glb", "sparrow_lod2.glb"],
++    "walk_stride_m": 0.062,
++    "run_stride_m": 0.105
++  },
+   "solitary": false,
+   "gliders": false,
+   "cruise_mps": 9.0,
+diff --git a/RayTrophiStudio/source/include/Fauna/BirdWorld.h b/RayTrophiStudio/source/include/Fauna/BirdWorld.h
+--- a/RayTrophiStudio/source/include/Fauna/BirdWorld.h
++++ b/RayTrophiStudio/source/include/Fauna/BirdWorld.h
+@@ -70,6 +70,8 @@
+     float moon_light = -1.0f; // < 0 unknown (no effect), 0 no moon, 1 full moon overhead
+ };
+ 
++enum class BirdAction : uint8_t { Default, Alert, Escape, Rest, Touchdown };
++
+ struct BirdPose {
+     LiveWorld::EntityKey key;
+     uint64_t flock = 0;
+@@ -82,6 +84,7 @@
+     float speed_mps = 0.0f;
+     uint16_t species = 0;
+     BirdState state = BirdState::Perched;
++    BirdAction action = BirdAction::Default;
+ };
+ 
+ struct BirdStats {
+diff --git a/RayTrophiStudio/source/include/Fauna/CreatureModel.h b/RayTrophiStudio/source/include/Fauna/CreatureModel.h
+--- a/RayTrophiStudio/source/include/Fauna/CreatureModel.h
++++ b/RayTrophiStudio/source/include/Fauna/CreatureModel.h
+@@ -14,8 +14,11 @@
+ };
+ 
+ struct BakeSettings {
++    // Optional render bake output. Standalone importers still receive the full reference poses.
++    std::vector<uint32_t>* skinWords = nullptr;
+     unsigned fps = 30;
+     bool authoredLod = false;
++    bool preferCompactSkin = false;
+     bool insect = false;
+     float scale = 1.f; // source units to metres
+     std::array<std::string, clipCount> source{}; // empty = canonical name
+@@ -67,12 +70,14 @@
+ }
+ enum class AnimalAct : uint8_t;
+ enum class BirdState : uint8_t;
++enum class BirdAction : uint8_t;
+ enum class FishState : uint8_t;
+ 
+ struct CreatureMotion {
+     Render::CreatureKind kind{};
+     AnimalAct animal{};
+     BirdState bird{};
++    BirdAction birdAction{};
+     FishState fish{};
+     Clip insect = Clip::Fly;
+     float wingCycles = 0;
+diff --git a/RayTrophiStudio/source/shaders/fauna_animal.vert b/RayTrophiStudio/source/shaders/fauna_animal.vert
+--- a/RayTrophiStudio/source/shaders/fauna_animal.vert
++++ b/RayTrophiStudio/source/shaders/fauna_animal.vert
+@@ -68,6 +68,21 @@
+         ground(look);
+         return;
+     }
++    if (detail.rings == 0u) {
++        // Two camera-facing wing triangles below five pixels. Keep depth and lighting.
++        mat3 axes = transpose(mat3(frame.viewProj));
++        float side = gl_VertexIndex < 3 ? -1.0 : 1.0;
++        int point = gl_VertexIndex % 3;
++        vec2 q = point == 0 ? vec2(0,-0.18) : point == 1 ? vec2(side*0.5,0.16) : vec2(0,0.10);
++        vec3 at = inPlace.xyz + inUp.w * (normalize(axes[0])*q.x + normalize(axes[1])*q.y);
++        vNormal = vec3(0,1,0);
++        vAlbedo = inMood.rgb;
++        vLocal = vec3(q,0);
++        vSun = frame.sunRadiance.rgb * smoothstep(0.0,0.12,frame.sunDir.y);
++        vKind = vec2(0);
++        gl_Position = frame.viewProj * vec4(at,1);
++        return;
++    }
+     FaunaPoint p = faunaShape(gl_VertexIndex, int(detail.rings), int(detail.sides), inPlace, inGait, inUp, inMood, look);
+     if (inMood.w < 0.5) vSkyDown += 0.06 * frame.sunRadiance.rgb * max(frame.sunDir.y, 0.0);
+     vNormal = p.normal;
+diff --git a/RayTrophiStudio/source/shaders/fauna_fur.vert b/RayTrophiStudio/source/shaders/fauna_fur.vert
+--- a/RayTrophiStudio/source/shaders/fauna_fur.vert
++++ b/RayTrophiStudio/source/shaders/fauna_fur.vert
+@@ -35,7 +35,8 @@
+     uint layer = uint(gl_VertexIndex) / shell.corners;
+     uint corner = uint(gl_VertexIndex) % shell.corners;
+     // Heights never move when the last layer fades across a distance boundary.
+-    float h = (float(layer) + 0.5) / 16.0;
++    bool plume = shell.legHeight < 0.0;
++    float h = (float(layer) + 0.5) / (plume ? 2.0 : 16.0);
+     float fade = layer + 1u == shell.layers ? shell.lastOpacity : 1.0;
+     uint block;
+     uint vertex = coatVertex(corner, ref, blend, block, vUv);
+@@ -51,7 +52,8 @@
+     grain -= p.normal * dot(grain,p.normal);
+     grain *= inversesqrt(max(1e-10,dot(grain,grain)));
+     p.world += lengthM * (p.normal*h*(1.0-0.45*h) + grain*h*h*0.8);
+-    vShell = vec3(h, fade * shell.rankFade, lengthM);
++    // Short feather lengths have a different coverage ramp. Zero (eye) stays zero.
++    vShell = vec3(h, fade * shell.rankFade, plume ? lengthM * 3.0 : lengthM);
+     vTint = coatTint(blend.w);
+     vNormal = p.normal;
+     vAlbedo = p.albedo;
+diff --git a/RayTrophiStudio/source/shaders/fauna_model.glsl b/RayTrophiStudio/source/shaders/fauna_model.glsl
+--- a/RayTrophiStudio/source/shaders/fauna_model.glsl
++++ b/RayTrophiStudio/source/shaders/fauna_model.glsl
+@@ -90,13 +90,27 @@
+     return uintBitsToFloat(table.data[table.colors + vertex * 6u + 3u]);
+ }
+ 
++#include "fauna_skin.glsl"
++
+ FaunaPoint faunaModel(uint corner, vec4 place, vec4 rotation, uvec4 ref, vec4 blend) {
+     FaunaTable table = FaunaTable(ref.xy);
+     uint vertex = table.data[table.lod[uint(blend.w)] + corner];
+     uint at = table.poses + vertex * 6u;
+     FaunaPoint p;
+-    p.local = faunaBlend(table, ref.zw, at, blend.xyz) * place.w;
+-    vec3 n = faunaBlend(table, ref.zw, at + 3u, blend.xyz);
++    vec3 n;
++    if ((table.poses & 0xc0000000u) == 0xc0000000u) {
++        skinPair(table, vertex, ref.w, blend.y, p.local, n);
++        if (blend.z < 1.0) {
++            vec3 oldPoint, oldNormal;
++            skinPair(table, vertex, ref.z, blend.x, oldPoint, oldNormal);
++            p.local = mix(oldPoint, p.local, blend.z);
++            n = mix(oldNormal, n, blend.z);
++        }
++    } else {
++        p.local = faunaBlend(table, ref.zw, at, blend.xyz);
++        n = faunaBlend(table, ref.zw, at + 3u, blend.xyz);
++    }
++    p.local *= place.w;
+     vec3 up = rotation.xyz;
+     vec3 forward = vec3(sin(rotation.w), 0.0, cos(rotation.w));
+     vec3 right = normalize(cross(up, forward));
+diff --git a/RayTrophiStudio/source/shaders/fauna_skin.glsl b/RayTrophiStudio/source/shaders/fauna_skin.glsl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/shaders/fauna_skin.glsl
+@@ -0,0 +1,39 @@
++// Three affine rows per joint. Positions and bind normals share the same four reads.
++mat3x4 faunaBone(FaunaTable t, uint at) {
++    return mat3x4(uintBitsToFloat(uvec4(t.data[at], t.data[at+1], t.data[at+2], t.data[at+3])),
++                  uintBitsToFloat(uvec4(t.data[at+4], t.data[at+5], t.data[at+6], t.data[at+7])),
++                  uintBitsToFloat(uvec4(t.data[at+8], t.data[at+9], t.data[at+10], t.data[at+11])));
++}
++
++void skinKey(FaunaTable t, uint first, uint frame, uvec4 ids, vec4 weights,
++             vec4 point, vec3 normal, out vec3 p, out vec3 n) {
++    p = vec3(0);
++    n = vec3(0);
++    for (int j = 0; j < 4; ++j) {
++        if (weights[j] == 0.0) break;
++        mat3x4 rows = faunaBone(t, first + (frame + ids[j]) * 12u);
++        p += (point * rows) * weights[j];
++        mat3 linear = mat3(rows);
++        n += (inverse(linear) * normal) * weights[j];
++    }
++    n = normalize(n);
++}
++
++void skinPair(FaunaTable t, uint vertex, uint frames, float fraction, out vec3 p, out vec3 n) {
++    uint base = t.poses & 0x3fffffffu;
++    uint joints = t.data[base];
++    uint first = base + 2u + t.vertices * 12u;
++    uint at = base + 2u + vertex * 12u;
++    vec4 point = vec4(faunaRead3(t, at), 1);
++    vec3 normal = faunaRead3(t, at+3);
++    uint a = t.data[at+6], b = t.data[at+7];
++    uvec4 ids = uvec4(a & 65535u, a >> 16, b & 65535u, b >> 16);
++    vec4 w = uintBitsToFloat(uvec4(t.data[at+8], t.data[at+9], t.data[at+10], t.data[at+11]));
++    skinKey(t, first, (frames & 65535u) * joints, ids, w, point, normal, p, n);
++    if (fraction > 0.0) {
++        vec3 q, m;
++        skinKey(t, first, (frames >> 16) * joints, ids, w, point, normal, q, m);
++        p = mix(p, q, fraction);
++        n = mix(n, m, fraction);
++    }
++}
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+@@ -1858,7 +1858,7 @@
+ 
+ static const MethodDescriptor desc_fauna_birds_around = {
+     "fauna.birds.around", "fauna",
+-    "Read birds nearest to at [x,y,z] within radius, limit 1..32.",
++    "Read birds nearest to at [x,y,z] within radius, limit 1..32. Each row has species, state, at, wing_phase, speed_mps and action (0 default, 1 alert, 2 escape, 3 rest, 4 touchdown).",
+     nullptr,
+     "read", "Read", false, "any",
+     "fauna|birds|around",
+diff --git a/RayTrophiStudio/source/src/Backend/VulkanBackend_FaunaRt.cpp b/RayTrophiStudio/source/src/Backend/VulkanBackend_FaunaRt.cpp
+--- a/RayTrophiStudio/source/src/Backend/VulkanBackend_FaunaRt.cpp
++++ b/RayTrophiStudio/source/src/Backend/VulkanBackend_FaunaRt.cpp
+@@ -10,6 +10,7 @@
+ // nothing recorded.
+ 
+ #include "Backend/VulkanBackend.h"
++#include "../Fauna/Render/BirdDetail.h"
+ #include "Backend/ObjectRayVisibility.h"
+ #include "../Fauna/Render/CreatureModelPass.h"
+ #include "../Fauna/Render/InsectModelPass.h"
+@@ -94,6 +95,7 @@
+     VkPipeline pipeline = VK_NULL_HANDLE;
+     VkPipeline modelPipeline = VK_NULL_HANDLE;
+     InsectDetail detail;
++    BirdDetail birds;
+     float builtFov = 0;
+     int builtHeight = 0;
+     bool triedModel = false;
+@@ -255,7 +257,11 @@
+     };
+     std::vector<Selected> models;
+     std::vector<Seen> seen;
++    st.birds.select(Fauna::birdPoses(), Fauna::birdSpecies(), a.m_camera.origin, pixels,
++                    [](Vec3, float) { return true; });
+     for (const CreatureInstance& c : creatureInstances()) {
++        if (c.kind == CreatureKind::Bird && c.modelPose != UINT32_MAX &&
++            st.birds.levels[c.modelPose] == InsectDetail::hidden) continue;
+         const float px = pixels * c.size_m / (std::max)((c.at - a.m_camera.origin).length(), 0.1f);
+         if (px >= 1.0f && std::isfinite(c.at.x + c.at.y + c.at.z)) seen.push_back({&c, px});
+     }
+@@ -299,7 +305,10 @@
+                 }
+                 if (!st.modelPipeline) draw = {};
+             }
+-            BudgetItem item{metres, i, {}, draw.level(metres, level),
++            // RT keeps the last real geometry for sub-five-pixel birds.
++            const unsigned desired = c.kind == CreatureKind::Bird && c.modelPose != UINT32_MAX
++                ? (std::min)(2u, st.birds.levels[c.modelPose]) : draw.level(metres, level);
++            BudgetItem item{metres, i, {}, desired,
+                             creatureVertices(c.kind, 2) / 3u};
+             for (unsigned lod = 0; lod < 3; ++lod) {
+                 const auto n = draw.corners[lod];
+diff --git a/RayTrophiStudio/source/src/Fauna/Birds/BirdWorldImpl.cpp b/RayTrophiStudio/source/src/Fauna/Birds/BirdWorldImpl.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Birds/BirdWorldImpl.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Birds/BirdWorldImpl.cpp
+@@ -4,6 +4,7 @@
+ #include "json.hpp"
+ 
+ #include <algorithm>
++#include <array>
+ #include <cmath>
+ #include <cstring>
+ #include <string>
+@@ -18,7 +19,7 @@
+ constexpr float kStepHz = 10.0f;
+ constexpr float kDt = 1.0f / kStepHz;
+ constexpr uint32_t kBirdSnapMagic = 0x44524942u; // "BIRD"
+-constexpr uint32_t kBirdSnapVersion = 2u;
++constexpr uint32_t kBirdSnapVersion = 3u;
+ constexpr uint32_t kFlockSize = 12u;
+ 
+ template <typename T>
+@@ -350,6 +351,8 @@
+             writePod(buf, b.timer);
+             writePod(buf, b.home);
+             writePod(buf, b.vel);
++            writePod(buf, b.escapeTicks);
++            writePod(buf, b.pose.action);
+         }
+         return buf;
+     }
+@@ -359,7 +362,7 @@
+         uint32_t magic = 0;
+         uint32_t ver = 0;
+         if (!readPod(state, off, magic) || !readPod(state, off, ver) ||
+-            magic != kBirdSnapMagic || ver != kBirdSnapVersion) {
++            magic != kBirdSnapMagic || (ver != 2u && ver != kBirdSnapVersion)) {
+             return false;
+         }
+         BirdSettings ns;
+@@ -411,6 +414,10 @@
+             if (b.pose.species >= species_.size() || st >= static_cast<uint8_t>(BirdState::Count)) {
+                 return false;
+             }
++            if (ver >= 3 && (!readPod(state, off, b.escapeTicks) || b.escapeTicks > 10 ||
++                !readPod(state, off, b.pose.action) || b.pose.action > BirdAction::Touchdown)) {
++                return false;
++            }
+             b.pose.state = static_cast<BirdState>(st);
+         }
+         if (off != state.size()) {
+@@ -432,6 +439,7 @@
+   private:
+     struct Bird {
+         BirdPose pose;
++        uint8_t escapeTicks = 0;
+         int32_t perch_index = -1; // -1 = none
+         float timer = 0.0f;       // the flock's, on every member: until it lands or leaves
+         Vec3 home{0.0f, 12.0f, 0.0f}; // centre of the flock's circle; y = height above ground
+@@ -464,10 +472,16 @@
+ 
+     // Sunflower places: no two members closer than about one and a half wingspans.
+     static Vec3 slotOf(const Bird& b, const BirdSpecies& sp) {
+-        const float i = static_cast<float>(b.pose.key.candidate % kFlockSize);
+-        const float d = 1.6f * std::max(0.2f, sp.look.wingspan_m) * std::sqrt(i + 0.5f);
+-        const float a = i * 2.39996f;
+-        return Vec3(std::cos(a) * d, 0.0f, std::sin(a) * d);
++        static const auto unit = [] {
++            std::array<Vec3, kFlockSize> slots{};
++            for (unsigned i = 0; i < kFlockSize; ++i) {
++                const float a = float(i) * 2.39996f;
++                const float d = std::sqrt(float(i) + 0.5f);
++                slots[i] = Vec3(std::cos(a) * d, 0.f, std::sin(a) * d);
++            }
++            return slots;
++        }();
++        return unit[b.pose.key.candidate % kFlockSize] * (1.6f * std::max(.2f, sp.look.wingspan_m));
+     }
+ 
+     // A new circle for the flock around the viewer, over trees when there are any.
+@@ -518,6 +532,8 @@
+                 b.vel = Vec3(0.0f, 2.0f, 0.0f);
+             }
+             b.perch_index = -1;
++            b.escapeTicks = 0;
++            b.pose.action = BirdAction::Default;
+             b.home = home;
+             b.timer = seconds;
+         }
+@@ -564,7 +580,7 @@
+         }
+         out = b.home + slotOf(b, sp);
+         const LiveWorld::Reading ground = groundAt(input, out);
+-        out.y = ground.value + 0.35f * sp.look.body_length_m;
++        out.y = ground.value + (sp.model_spec.present ? 0.f : 0.35f * sp.look.body_length_m);
+         return ground.known;
+     }
+ 
+@@ -690,17 +706,38 @@
+             const float away = std::hypot(birds_[first].pose.at.x - input.viewer.at.x,
+                                           birds_[first].pose.at.z - input.viewer.at.z);
+             bool startled = false;
++            Vec3 danger(0.f);
+             for (const Threat& t : input.threats) {
+                 const float reach = sp.flee_dist_m + t.radius;
+-                for (size_t i = first; down && !startled && i < end; ++i)
++                for (size_t i = first; down && !startled && i < end; ++i) {
+                     startled = grounded(birds_[i]) && (birds_[i].pose.at - t.at).length() < reach;
++                    if (startled) danger = t.at;
++                }
++            }
++            // Keep the flock together. A ground threat triggers a short look, two
++            // escape hops, then takeoff, even if the threat is no longer sampled.
++            if (startled && sp.model_spec.runStride > 0 && !birds_[first].escapeTicks) {
++                for (size_t i = first; i < end; ++i) {
++                    auto& b = birds_[i];
++                    b.escapeTicks = 10;
++                    const auto delta = b.pose.at - danger;
++                    if (b.pose.state == BirdState::GroundFeed) {
++                        b.pose.yaw = std::atan2(delta.x, delta.z);
++                    }
++                }
++            }
++            const bool departing = birds_[first].escapeTicks == 1;
++            if (birds_[first].escapeTicks > 1) {
++                startled = false;
++                for (size_t i = first; i < end; ++i) --birds_[i].escapeTicks;
+             }
+             if (away > std::max(80.0f, settings_.active_radius_m)) {
+                 // The viewer moved on: follow, or start again near it when too far to be seen.
+                 takeOff(first, end, pickHome(input, flock, sp, step), flightTime(flock, step));
+                 if (away > 1.5f * std::max(80.0f, settings_.active_radius_m))
+                     for (size_t i = first; i < end; ++i) place(input, birds_[i], sp, step);
+-            } else if (startled || (down && !roost && birds_[first].timer <= 0.0f)) {
++            } else if (startled || departing ||
++                       (down && !roost && !birds_[first].escapeTicks && birds_[first].timer <= 0.0f)) {
+                 takeOff(first, end, pickHome(input, flock, sp, step), flightTime(flock, step));
+             } else if (!down && birds_[first].timer <= 0.0f && !(lands(sp) && land(input, first, end, step))) {
+                 takeOff(first, end, pickHome(input, flock, sp, step), flightTime(flock, step));
+@@ -714,13 +751,44 @@
+         });
+     }
+ 
++    void forage(const BirdInput& input, Bird& b, const BirdSpecies& sp) {
++        auto& p = b.pose;
++        p.speed_mps = 0;
++        const bool perched = p.state == BirdState::Perched;
++        if (b.escapeTicks && (perched || b.escapeTicks > 6)) {
++            p.action = BirdAction::Alert;
++            return;
++        }
++        if (roosts(sp, input.clock) && !b.escapeTicks) {
++            p.action = BirdAction::Rest;
++            return;
++        }
++        if (perched) return;
++        const auto& model = sp.model_spec;
++        const float cycle = std::fmod(std::abs(b.timer), 5.f);
++        if (!b.escapeTicks && cycle > 1.2f) return;
++        const float stride = b.escapeTicks ? model.runStride : model.walkStride;
++        if (stride <= 0) return;
++        const float speed = stride / .3f;
++        const auto next = p.at + Vec3(std::sin(p.yaw), 0, std::cos(p.yaw)) * (speed * kDt);
++        const auto ground = groundAt(input, next);
++        if (!ground.known || std::abs(ground.value - p.at.y) > .1f) return;
++        p.at = Vec3(next.x, ground.value, next.z);
++        p.speed_mps = speed;
++        if (b.escapeTicks) p.action = BirdAction::Escape;
++    }
++
+     void stepBird(const BirdInput& input, Bird& b, const BirdSpecies& sp, const Vec3& guide, const Vec3& drift) {
++        b.pose.action = BirdAction::Default;
+         if (b.pose.state == BirdState::Perched || b.pose.state == BirdState::GroundFeed) {
+             const bool gone = b.pose.state == BirdState::Perched &&
+                 (b.perch_index < 0 || size_t(b.perch_index) >= input.perches.size() ||
+                  !input.perches[b.perch_index].active ||
+                  (input.perches[b.perch_index].at - b.pose.at).length() > 0.1f);
+-            if (!gone) return;
++            if (!gone) {
++                if (sp.model_spec.present) forage(input, b, sp);
++                return;
++            }
+             b.perch_index = -1;
+             b.pose.state = BirdState::Takeoff;
+             b.pose.wing_spread = 1.0f;
+@@ -734,6 +802,7 @@
+         if (b.pose.state == BirdState::Landing) {
+             const Vec3 to = spot - b.pose.at;
+             const float d = to.length();
++            if (sp.model_spec.present && d < 0.55f) b.pose.action = BirdAction::Touchdown;
+             const float speed = std::clamp(d * 0.8f, 1.5f, sp.cruise_mps);
+             if (d <= speed * kDt + 0.05f) {
+                 settle(b, spot);
+@@ -751,7 +820,11 @@
+             want.y = std::clamp(rise * 0.6f, -0.35f * sp.cruise_mps, 0.5f * sp.cruise_mps);
+             b.vel = b.vel + (want - b.vel) * 0.25f;
+             b.pose.at = b.pose.at + b.vel * kDt;
+-            if (ground.known) b.pose.at.y = std::max(b.pose.at.y, ground.value + 1.5f);
++            if (ground.known) {
++                const float clearance = sp.model_spec.present && b.pose.state == BirdState::Takeoff
++                    ? 0.f : 1.5f;
++                b.pose.at.y = std::max(b.pose.at.y, ground.value + clearance);
++            }
+             b.pose.state = rise > 4.0f ? BirdState::Takeoff
+                          : (sp.gliders ? BirdState::Glide : BirdState::FlockFlight);
+         }
+@@ -760,7 +833,9 @@
+         b.pose.speed_mps = b.vel.length();
+         if (flat > 0.2f) {
+             const float yaw = std::atan2(b.vel.x, b.vel.z);
+-            const float turn = std::remainder(yaw - b.pose.yaw, kTwoPi);
++            float turn = yaw - b.pose.yaw;
++            if (turn > .5f * kTwoPi) turn -= kTwoPi;
++            if (turn < -.5f * kTwoPi) turn += kTwoPi;
+             b.pose.yaw = yaw;
+             b.pose.roll = std::clamp(-turn / kDt * 0.5f, -0.6f, 0.6f);
+         }
+@@ -777,8 +852,21 @@
+             BirdPose& p = poses_[i];
+             p = b.pose;
+             if (alpha_ >= 1.0f) continue;
++            if (alpha_ <= 1e-6f) {
++                p.at = b.prev_at;
++                p.yaw = b.prev_yaw;
++                p.wing_phase = b.prev_phase;
++                continue;
++            }
+             p.at = b.prev_at + (b.pose.at - b.prev_at) * alpha_;
+             p.yaw = b.prev_yaw + std::remainder(b.pose.yaw - b.prev_yaw, kTwoPi) * alpha_;
++            const auto& sp = species_[p.species];
++            if (sp.model_spec.present && b.pose.wing_spread > 0 && p.state != BirdState::Glide) {
++                // Preserve complete cycles even when flap_hz exceeds the 10 Hz simulation.
++                const float advance = kTwoPi * sp.flap_hz * kDt * alpha_;
++                p.wing_phase = std::fmod(b.prev_phase + advance, kTwoPi);
++                continue;
++            }
+             const float beat = b.pose.wing_phase - b.prev_phase;
+             p.wing_phase = std::fmod(b.prev_phase + (beat < 0.0f ? beat + kTwoPi : beat) * alpha_, kTwoPi);
+         }
+diff --git a/RayTrophiStudio/source/src/Fauna/BirdSceneFeed.cpp b/RayTrophiStudio/source/src/Fauna/BirdSceneFeed.cpp
+--- a/RayTrophiStudio/source/src/Fauna/BirdSceneFeed.cpp
++++ b/RayTrophiStudio/source/src/Fauna/BirdSceneFeed.cpp
+@@ -176,6 +176,7 @@
+     for (auto b : nearBirds) {
+         if (rows.size() == limit) break;
+         rows.push_back({{"species", feed.species[b->species].id}, {"state", int(b->state)},
++                        {"action", int(b->action)}, {"speed_mps", b->speed_mps},
+                         {"at", {b->at.x, b->at.y, b->at.z}}, {"wing_phase", b->wing_phase}});
+     }
+     out = {{"birds", std::move(rows)}, {"total", nearBirds.size()}};
+diff --git a/RayTrophiStudio/source/src/Fauna/Models/CreatureModel.cpp b/RayTrophiStudio/source/src/Fauna/Models/CreatureModel.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Models/CreatureModel.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Models/CreatureModel.cpp
+@@ -150,7 +150,9 @@
+         // Reserve [2,3] in the packed roughness channel for insect wings only.
+         // Existing animal assets also carry UV1.y, with unrelated semantics.
+         if (insect && length[1] >= 0.5f) model.roughness.back() += 2.f;
+-        model.furMetres.push_back((std::max)(0.f, length[0]));
++        const std::string_view name = p.material && p.material->name ? p.material->name : "";
++        const bool eye = name.substr(0, name.find('.')) == "eye";
++        model.furMetres.push_back(eye ? 0.f : (std::max)(0.f, length[0]));
+         model.materialOffsets.push_back(materialOffset);
+         model.surface.push_back(surface);
+     }
+@@ -170,7 +172,7 @@
+ 
+ void sample(const rtimport::ImportedModel& rig, const std::shared_ptr<AnimationData>& clip,
+             const std::vector<Vertex>& vertices, float scale, ClipRange range,
+-            CreatureModel& model) {
++            CreatureModel& model, std::vector<uint32_t>* skin, bool stream) {
+     std::map<std::string, std::shared_ptr<AnimationData>> channels;
+     bool drivesSkin = false;
+     for (const auto& node : rig.hierarchy.nodes) {
+@@ -197,6 +199,17 @@
+         RayTrophi::computeAnimatedGlobalTransforms(rig.hierarchy, channels, time, globals);
+         require(Animation::publishCharacterSkinPalette(*rig.bones, rig.importName, globals,
+                                                         palette), "missing bone matrix");
++        if (skin) {
++            require(palette.size() == skin->front(), "inconsistent joint count");
++            for (const auto& bone : palette) {
++                for (unsigned row = 0; row < 3; ++row) {
++                    for (float value : bone.m[row]) {
++                        require(std::isfinite(value), "non-finite joint matrix");
++                        skin->push_back(std::bit_cast<uint32_t>(value * scale));
++                    }
++                }
++            }
++        }
+         normals.clear();
+         for (const auto& bone : palette) {
+             normals.push_back(bone.inverse().transpose());
+@@ -218,7 +231,9 @@
+                 model.low[k] = (std::min)(model.low[k], x);
+                 model.high[k] = (std::max)(model.high[k], x);
+             }
+-            model.poses.push_back(value);
++            // Automatic reduction needs only the first pose. Stream the remaining
++            // frames through the bounds calculation when the vertex table cannot fit.
++            if (!stream || (range.firstFrame == 0 && frame == 0)) model.poses.push_back(value);
+         }
+     }
+ }
+@@ -281,7 +296,7 @@
+             const auto frames = (std::max)(2u, static_cast<uint32_t>(std::ceil(seconds * fps)));
+             model.clips[i] = {static_cast<uint32_t>(total), frames, float(seconds), stride, kind};
+             total += frames;
+-            require(total <= (512ull << 20) / sizeof(PoseVertex) / vertices.size(), "pose budget");
++            require(total <= 65536, "frame budget");
+         }
+         for (size_t i = 0; i < clipCount; ++i) {
+             if (clips[i]) continue;
+@@ -290,14 +305,50 @@
+                     std::string("missing direct fallback for ") + clipNames[i]);
+             model.clips[i] = model.clips[it - clipNames.begin()];
+         }
+-        model.poses.reserve(total * vertices.size());
++        constexpr size_t budget = 8000000;
++        const size_t joints = src.model.bones->boneNameToIndex.size();
++        const size_t skinBytes = 8 + 48 * (vertices.size() + joints * total);
++        const size_t denseBytes = total * vertices.size() * 8;
++        auto* skin = settings.skinWords;
++        if (skin) skin->clear();
++        if ((!settings.preferCompactSkin && denseBytes <= budget) ||
++            !joints || joints > 65535 || skinBytes > budget) {
++            skin = nullptr;
++        }
++        const bool stream = skin && denseBytes / 3 > budget;
++        require(stream || total <= (512ull << 20) / sizeof(PoseVertex) / vertices.size(),
++                "pose budget");
++        if (skin) {
++            skin->reserve(skinBytes / 4);
++            skin->push_back(uint32_t(joints));
++            skin->push_back(uint32_t(total));
++            for (const auto& v : vertices) {
++                const size_t start = skin->size();
++                skin->resize(start + 12);
++                const float data[] = {v.point.x, v.point.y, v.point.z,
++                                      v.normal.x, v.normal.y, v.normal.z};
++                for (unsigned k = 0; k < 6; ++k) {
++                    (*skin)[start + k] = std::bit_cast<uint32_t>(data[k]);
++                }
++                require(v.weights.size() <= 4, "influence count");
++                unsigned k = 0;
++                for (const auto& [id, weight] : v.weights) {
++                    require(size_t(id) < joints, "joint outside palette");
++                    (*skin)[start + 6 + k / 2] |= uint32_t(id) << ((k % 2) * 16);
++                    (*skin)[start + 8 + k] = std::bit_cast<uint32_t>(weight);
++                    ++k;
++                }
++            }
++        }
++        model.poses.reserve((stream ? 1 : total) * vertices.size());
+         for (int k = 0; k < 3; ++k) {
+             model.low[k] = std::numeric_limits<float>::max();
+             model.high[k] = -model.low[k];
+         }
+         for (size_t i = 0; i < clipCount; ++i) {
+             if (clips[i]) {
+-                sample(src.model, clips[i], vertices, settings.scale, model.clips[i], model);
++                sample(src.model, clips[i], vertices, settings.scale, model.clips[i], model,
++                       skin, stream);
+             }
+         }
+         if (!settings.authoredLod) {
+diff --git a/RayTrophiStudio/source/src/Fauna/Models/CreaturePose.cpp b/RayTrophiStudio/source/src/Fauna/Models/CreaturePose.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Models/CreaturePose.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Models/CreaturePose.cpp
+@@ -34,6 +34,10 @@
+             return Clip::Count;
+         }
+     case CreatureKind::Bird:
++        if (m.birdAction == BirdAction::Alert) return Clip::Alert;
++        if (m.birdAction == BirdAction::Rest) return Clip::Rest;
++        if (m.birdAction == BirdAction::Escape) return Clip::Run;
++        if (m.birdAction == BirdAction::Touchdown) return Clip::Idle;
+         switch (m.bird) {
+         case BirdState::Perched:
+             return Clip::Idle;
+@@ -63,7 +67,8 @@
+ }
+ 
+ float advance(const ClipRange& clip, float phase, const CreatureMotion& motion) {
+-    if (motion.kind == Render::CreatureKind::Insect && clip.resolved == Clip::Fly) {
++    if ((motion.kind == Render::CreatureKind::Insect || motion.kind == Render::CreatureKind::Bird) &&
++        clip.resolved == Clip::Fly) {
+         return wrap(motion.wingCycles);
+     }
+     const bool gait = clip.resolved == Clip::Walk || clip.resolved == Clip::Run;
+diff --git a/RayTrophiStudio/source/src/Fauna/ModelSpec.h b/RayTrophiStudio/source/src/Fauna/ModelSpec.h
+--- a/RayTrophiStudio/source/src/Fauna/ModelSpec.h
++++ b/RayTrophiStudio/source/src/Fauna/ModelSpec.h
+@@ -27,6 +27,7 @@
+     bool present = false;
+     std::string path;
+     float scale = 1.0f;
++    float walkStride = 0, runStride = 0;
+     std::string forward = "+z";
+     std::unordered_map<std::string, std::string> clips;
+     std::vector<float> lod_distances_m;
+@@ -107,6 +108,13 @@
+                 return false;
+             }
+             spec.scale = static_cast<float>(d);
++        } else if (key == "walk_stride_m" || key == "run_stride_m") {
++            const double stride = val.is_number() ? val.get<double>() : 0;
++            if (!(stride >= 0.001 && stride <= 100.0)) {
++                error = "model." + key + ": expected metres in [0.001,100]";
++                return false;
++            }
++            (key == "walk_stride_m" ? spec.walkStride : spec.runStride) = float(stride);
+         } else if (key == "forward") {
+             if (!val.is_string() || !isValidForwardAxis(val.get<std::string>())) {
+                 error = "model.forward: expected one of +z,-z,+x,-x,+y,-y";
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/BirdDetail.h b/RayTrophiStudio/source/src/Fauna/Render/BirdDetail.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Fauna/Render/BirdDetail.h
+@@ -0,0 +1,29 @@
++#pragma once
++#include "InsectDetail.h"
++#include "Fauna/BirdWorld.h"
++
++namespace Fauna::Render {
++// Use the same pixel thresholds as insects, with an independent four-bird quota.
++// Results are indexed by pose, history by persistent key (flocks can reorder).
++struct BirdDetail {
++    InsectDetail history;
++    std::vector<unsigned> levels;
++
++    template<class Visible>
++    void select(std::span<const BirdPose> poses, std::span<const BirdSpeciesInfo> species,
++                Vec3 eye, float pixels, Visible visible) {
++        levels.assign(poses.size(), InsectDetail::hidden);
++        history.visible.clear();
++        for (unsigned i = 0; i < poses.size(); ++i) {
++            const auto& p = poses[i];
++            if (p.species >= species.size() || !species[p.species].modelSpec) continue;
++            const float span = species[p.species].look.wingspan_m;
++            if (!visible(p.at, span)) continue;
++            const float distance = (std::max)((p.at - eye).length(), .001f);
++            history.add(LiveWorld::hashKey(p.key), i, pixels * span / distance);
++        }
++        history.finish();
++        for (const auto& item : history.visible) levels[item.index] = item.level;
++    }
++};
++} // namespace Fauna::Render
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureBakeCache.cpp b/RayTrophiStudio/source/src/Fauna/Render/CreatureBakeCache.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureBakeCache.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureBakeCache.cpp
+@@ -21,7 +21,7 @@
+ namespace fs = std::filesystem;
+ namespace {
+ using Hash = rtutil::Sha256;
+-constexpr uint32_t version = 1;
++constexpr uint32_t version = 4;
+ constexpr uint64_t limit = 1024ull << 20;
+ 
+ fs::path directory() {
+@@ -96,6 +96,7 @@
+ template<class Stream, class Asset>
+ void transfer(Stream& io, Asset& a) {
+     auto field = [&](auto& x) { io.bytes(&x, sizeof(x)); };
++    field(a.skeletal);
+     field(a.radius);
+     field(a.maxFur);
+     field(a.sourcePoseBytes);
+@@ -128,9 +129,22 @@
+     const auto n = m.surface.size();
+     require(n && n <= 1000000 && m.roughness.size() == n && m.furMetres.size() == n &&
+             m.materialOffsets.size() == n && a.radius > 0 && std::isfinite(a.radius));
++    require(a.poseWords.size() <= 2000000);
++    if (a.skeletal) {
++        const auto& w = a.poseWords;
++        require(w.size() >= 2 && w[0] && w[0] <= 65535 && w[1] && w[1] <= 65536);
++        require(w.size() == 2 + 12 * (n + uint64_t(w[0]) * w[1]));
++        for (size_t v = 0; v < n; ++v) {
++            for (unsigned j = 0; j < 2; ++j) {
++                const auto pair = w[2 + v * 12 + 6 + j];
++                require((pair & 65535) < w[0] && (pair >> 16) < w[0]);
++            }
++        }
++    }
+     for (const auto& c : m.clips) {
+         require(c.frames && c.resolved < Clip::Count && c.seconds > 0 &&
+-                (uint64_t(c.firstFrame) + c.frames) * 5 <= a.poseWords.size());
++                uint64_t(c.firstFrame) + c.frames <=
++                (a.skeletal ? a.poseWords[1] : a.poseWords.size() / 5));
+     }
+     require(!m.detail[0].indices.empty());
+     for (const auto& level : m.detail) {
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureFur.h b/RayTrophiStudio/source/src/Fauna/Render/CreatureFur.h
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureFur.h
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureFur.h
+@@ -35,7 +35,8 @@
+ }
+ 
+ inline ShellPush shellPush(const FurCandidate& item, uint32_t corners, float cutoff) {
+-    const float layers = 16.f * furRamp((20.f - item.metres) / 16.f);
++    // Negative leg height selects short plumage rather than mammal fur.
++    const float layers = (item.legHeight < 0 ? 2.f : 16.f) * furRamp((20.f - item.metres) / 16.f);
+     const auto count = static_cast<uint32_t>(std::ceil(layers));
+     const float alpha = count ? layers - float(count - 1) : 0;
+     return {corners, count, alpha, furRamp((cutoff - item.metres) / 0.5f), item.legHeight};
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.cpp b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.cpp
+@@ -4,6 +4,7 @@
+ #include "../ModelSpec.h"
+ 
+ #include <algorithm>
++#include <bit>
+ #include <cmath>
+ #include <cstring>
+ #include <filesystem>
+@@ -47,7 +48,13 @@
+     ModelBake result;
+     try {
+         BakeSettings settings;
++        std::vector<uint32_t> skin;
++        settings.skinWords = &skin;
+         settings.scale = spec.scale;
++        if (kind == CreatureKind::Bird && !spec.lods.empty()) {
++            settings.fps = 24;
++            settings.preferCompactSkin = true;
++        }
+         settings.insect = kind == CreatureKind::Insect;
+         settings.authoredLod = !spec.lods.empty();
+         const char* base = kind == CreatureKind::Animal ? "idle" :
+@@ -83,12 +90,44 @@
+             const auto* p = v.position;
+             radius2 = (std::max)(radius2, p[0]*p[0] + p[1]*p[1] + p[2]*p[2]);
+         }
++        const bool streamed = !skin.empty() && model.poses.size() == model.surface.size();
++        if (streamed) {
++            radius2 = 0;
++            for (unsigned k = 0; k < 3; ++k) {
++                const float extent = (std::max)(std::abs(model.low[k]), std::abs(model.high[k]));
++                radius2 += extent * extent;
++            }
++        }
+         result.radius = std::sqrt(radius2);
+         if (!(result.radius > 0 && std::isfinite(result.radius))) {
+             throw std::runtime_error("invalid model bounds");
+         }
+         result.maxFur = *std::max_element(model.furMetres.begin(), model.furMetres.end());
+-        Packing::compress(result);
++        if (!streamed) Packing::compress(result);
++        const bool smaller = settings.preferCompactSkin && !skin.empty() &&
++                             skin.size() < result.poseWords.size();
++        if (streamed || smaller || result.poseWords.size() > 2000000) {
++            if (skin.empty()) throw std::runtime_error("pose and skin exceed 8 MB budget");
++            // Rotate each affine column once, just as for precomputed vertex samples.
++            const size_t first = 2 + 12 * model.surface.size();
++            for (size_t at = first; at < skin.size(); at += 12) {
++                for (unsigned k = 0; k < 4; ++k) {
++                    float column[3];
++                    for (unsigned j = 0; j < 3; ++j) {
++                        column[j] = std::bit_cast<float>(skin[at + j * 4 + k]);
++                    }
++                    orient(column, spec.forward);
++                    for (unsigned j = 0; j < 3; ++j) {
++                        skin[at + j * 4 + k] = std::bit_cast<uint32_t>(column[j]);
++                    }
++                }
++            }
++            result.sourcePoseBytes = uint64_t(skin[1]) * model.surface.size() * sizeof(PoseVertex);
++            result.skeletal = true;
++            result.poseWords = std::move(skin);
++            result.maxErrorM = result.footErrorM = 0;
++            std::vector<PoseVertex>().swap(model.poses);
++        }
+         if (!file.empty() && file == BakeCache::entry(source, spec, kind)) {
+             result.cache = BakeCache::save(file, result) ? "written" : "bypass";
+         }
+@@ -196,7 +235,7 @@
+         append(2, model.furMetres);
+     }
+     append(2, poseWords);
+-    words[2] |= 0x80000000u;
++    words[2] |= skeletal ? 0xc0000000u : 0x80000000u;
+     for (unsigned i = 0; i < 3; ++i) {
+         append(3 + i, model.detail[i].indices);
+     }
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.h b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.h
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.h
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.h
+@@ -10,6 +10,7 @@
+     CreatureModel model;
+     std::string error;
+     std::string cache = "bypass";
++    bool skeletal = false;
+     float radius = 0;
+     float maxFur = 0;
+     std::vector<uint32_t> poseWords;
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBinding.h b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBinding.h
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBinding.h
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBinding.h
+@@ -35,6 +35,9 @@
+         if constexpr (std::is_same_v<Pose, BirdPose>) {
+             motion.kind = CreatureKind::Bird;
+             motion.bird = p.state;
++            motion.birdAction = p.action;
++            motion.wingCycles = p.wing_phase / 6.2831853f;
++            strideM = p.action == BirdAction::Escape ? spec->runStride : spec->walkStride;
+             motion.initialPhase = p.wing_phase / 6.2831853f;
+         } else {
+             motion.kind = CreatureKind::Fish;
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.cpp b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.cpp
+@@ -444,7 +444,9 @@
+         if (clock.jumped || clock.seconds < state.seconds) state = {};
+         if (state.seconds >= 0) {
+             motion.dt = float(clock.seconds - state.seconds);
+-            motion.travelledM = (at - state.last).length() / scale;
++            const auto delta = at - state.last;
++            motion.travelledM = motion.kind == CreatureKind::Bird
++                ? std::hypot(delta.x, delta.z) : delta.length() / scale;
+         }
+         if (strideM > 0 && std::isfinite(strideM)) {
+             motion.strideM = strideM / scale;
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/FaunaShadow.cpp b/RayTrophiStudio/source/src/Fauna/Render/FaunaShadow.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Render/FaunaShadow.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Render/FaunaShadow.cpp
+@@ -83,7 +83,7 @@
+     count = 0;
+     if (failed) return 0;
+     modelCorners.fill(0);
+-    const auto useModel = [&](const auto& species, const auto& pose) {
++    const auto useModel = [&](const auto& species, const auto& pose, unsigned selected) {
+         if (!species.modelSpec) return;
+         ModelDraw draw;
+         if (!selectModel(device, species.modelSpec, pose, draw)) return;
+@@ -93,7 +93,8 @@
+         }
+         if (!modelPipeline || !bindModel(device, draw)) return;
+         const float distance = (pose.at - eye).length();
+-        const auto lod = draw.level(distance, distance < 8.f ? 0u : distance < 24.f ? 1u : 2u);
++        const auto lod = selected < 3 ? selected :
++            draw.level(distance, distance < 8.f ? 0u : distance < 24.f ? 1u : 2u);
+         const auto row = draw.at(lod);
+         std::memcpy(&rows[count - 1], &row, sizeof(row));
+         modelCorners[count - 1] = draw.corners[lod];
+@@ -109,19 +110,22 @@
+                          a.look.neck_m * p.scale, a.look.head_m * p.scale,
+                          rest ? 1.f : (p.act == AnimalAct::Graze ? -1.f : 0.f), 0,
+                          p.up.x, p.up.y, p.up.z, 0};
+-        useModel(a, p);
++        useModel(a, p, 3);
+     }
+     const auto birds = birdSpecies();
++    birdDetail.select(birdPoses(), birds, eye, pixels, [](Vec3, float) { return true; });
+     unsigned nearby = 0;
+     for (const auto& p : birdPoses()) {
+         if (nearby == 16) break;
+         if (p.species >= birds.size() || (p.at - eye).length() > 24.f) continue;
++        const auto lod = birdDetail.levels[&p - birdPoses().data()];
++        if (birds[p.species].modelSpec && lod >= InsectDetail::stamp) continue;
+         const auto& b = birds[p.species].look;
+         const bool glide = p.state == BirdState::Glide;
+         rows[count++] = {p.at.x, p.at.y, p.at.z, p.yaw, b.body_length_m, p.pitch,
+                          b.wingspan_m, glide || p.wing_spread == 0 ? 0.f : p.wing_phase,
+                          0, 0, p.wing_spread, 1, 0, 1, 0, glide ? 1.f : 0.f};
+-        useModel(birds[p.species], p);
++        useModel(birds[p.species], p, lod);
+         ++nearby;
+     }
+     // Keep the four largest nearby insect shadows within the existing atlas budget.
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/FaunaShadow.h b/RayTrophiStudio/source/src/Fauna/Render/FaunaShadow.h
+--- a/RayTrophiStudio/source/src/Fauna/Render/FaunaShadow.h
++++ b/RayTrophiStudio/source/src/Fauna/Render/FaunaShadow.h
+@@ -2,6 +2,7 @@
+ #include <vulkan/vulkan.h>
+ #include <array>
+ #include "InsectDetail.h"
++#include "BirdDetail.h"
+ #include <cstdint>
+ #include <string>
+ class Vec3;
+@@ -16,6 +17,7 @@
+     };
+     static_assert(sizeof(Pose) == 64);
+     InsectDetail insects;
++    BirdDetail birdDetail;
+     std::array<Pose, 28> rows{};
+     std::array<uint32_t, 28> modelCorners{};
+     VkPipeline modelPipeline = VK_NULL_HANDLE;
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/InsectRender.cpp b/RayTrophiStudio/source/src/Fauna/Render/InsectRender.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Render/InsectRender.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Render/InsectRender.cpp
+@@ -1,4 +1,5 @@
+ #include "InsectRender.h"
++#include "BirdDetail.h"
+ #include "CreatureInstances.h"
+ #include "CreatureModelPass.h"
+ #include "InsectModelPass.h"
+@@ -81,6 +82,7 @@
+ 
+ struct Resources {
+     InsectDetail detail;
++    BirdDetail birds;
+     VkDevice device{};
+     VkFormat format{};
+     bool failed = false;
+@@ -134,7 +136,7 @@
+ std::vector<GpuInsect> g_glowing;
+ std::vector<GpuInsect> g_upload;
+ std::vector<GpuBeast> g_herd[kLevels];
+-std::vector<GpuBeast> g_flock[kLevels];
++std::vector<GpuBeast> g_flock[kLevels], g_birdStamps;
+ std::vector<GpuBeast> g_beastUpload;
+ std::vector<ModelBatch> g_models;
+ std::vector<FurCandidate> g_fur;
+@@ -535,12 +537,27 @@
+                               const Vec3& eye, float pixels) {
+     bool prepared = false;
+     g_models.clear();
++    g_birdStamps.clear();
++    r.birds.select(birdPoses(), birdSpecies(), eye, pixels,
++                   [&](Vec3 at, float span) { return inView(vp, at, span); });
+     g_fur.clear();
+     for (auto& level : g_herd) level.clear();
+     for (auto& level : g_flock) level.clear();
+     lastFrame().animals_alive = static_cast<uint32_t>(animalPoses().size());
+     CreatureCount count;
+     for (const CreatureInstance& c : creatureInstances()) {
++        const bool birdModel = c.kind == CreatureKind::Bird && c.modelPose != UINT32_MAX;
++        const auto birdLevel = birdModel ? r.birds.levels[c.modelPose] : 0u;
++        if (birdModel && birdLevel == InsectDetail::hidden) continue;
++        if (birdModel && birdLevel == InsectDetail::stamp) {
++            if (count.birds < kMaxBirds) {
++                g_birdStamps.push_back(c.body);
++                ++count.birds;
++            } else {
++                ++lastFrame().dropped;
++            }
++            continue;
++        }
+         if (!prepared && c.modelPose != UINT32_MAX) {
+             prepareModels(r.device, physical);
+             prepared = true;
+@@ -563,11 +580,13 @@
+         const uint32_t level = creatureLevel(c.kind, px);
+         if (ready && r.model && bindModel(r.device, model)) {
+             const float metres = (c.at - eye).length();
+-            const auto batch = appendModelBatch(g_models, model, model.level(metres, level));
+-            if (animal && r.fur && detail::settings.furNearest && metres < 20.0f &&
++            const auto lod = birdModel ? birdLevel : model.level(metres, level);
++            const auto batch = appendModelBatch(g_models, model, lod);
++            const bool plumage = bird && lod == 0 && model.maxFur * pixels >= metres;
++            if ((animal || plumage) && r.fur && detail::settings.furNearest && metres < 20.0f &&
+                 model.maxFur > 0.0015f) {
+                 const auto row = static_cast<uint32_t>(g_models[batch].rows.size() - 1);
+-                g_fur.push_back({c.id, metres, 0.42f * model.radius, batch, row});
++                g_fur.push_back({c.id, metres, bird ? -1.f : 0.42f * model.radius, batch, row});
+             }
+         } else {
+             (animal ? g_herd : g_flock)[level].push_back(c.body);
+@@ -753,6 +772,7 @@
+     for (const auto& level : g_flock)
+         g_beastUpload.insert(g_beastUpload.end(), level.begin(), level.end());
+ 
++    g_beastUpload.insert(g_beastUpload.end(), g_birdStamps.begin(), g_birdStamps.end());
+     for (auto& batch : g_models) {
+         batch.first = static_cast<uint32_t>(g_beastUpload.size());
+         g_beastUpload.insert(g_beastUpload.end(), batch.rows.begin(), batch.rows.end());
+@@ -820,6 +840,7 @@
+         };
+         bodies(CreatureKind::Animal, g_herd);
+         bodies(CreatureKind::Bird, g_flock); // fish have as many parts as birds
++        draw({}, 6, g_birdStamps.size());
+         if (!g_models.empty()) {
+             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r.model);
+             for (const auto& batch : g_models) draw({}, batch.corners, batch.rows.size());
+diff --git a/scripts/ipc_descriptor_overlay.json b/scripts/ipc_descriptor_overlay.json
+--- a/scripts/ipc_descriptor_overlay.json
++++ b/scripts/ipc_descriptor_overlay.json
+@@ -10547,7 +10547,7 @@
+     "summary": "Count perched, grounded, flying and gliding birds, the known tree tops (perches) and the last simulation steps."
+   },
+   "fauna.birds.around": {
+-    "summary": "Read birds nearest to at [x,y,z] within radius, limit 1..32."
++    "summary": "Read birds nearest to at [x,y,z] within radius, limit 1..32. Each row has species, state, at, wing_phase, speed_mps and action (0 default, 1 alert, 2 escape, 3 rest, 4 touchdown)."
+   },
+   "fauna.fish.get": {
+     "summary": "Read fish settings."
+diff --git a/scripts/test/build_creature_model_rt_probe.bat b/scripts/test/build_creature_model_rt_probe.bat
+--- a/scripts/test/build_creature_model_rt_probe.bat
++++ b/scripts/test/build_creature_model_rt_probe.bat
+@@ -5,4 +5,4 @@
+ set "OUT=%TEMP%\rt_creature_model_rt_probe"
+ if not exist "%OUT%" mkdir "%OUT%"
+ cl /nologo /std:c++20 /utf-8 /O2 /EHsc /MD /DNOMINMAX /I"%VULKAN_SDK%\Include" /Fo"%OUT%\\" /Fe"%OUT%\creature_model_rt_probe.exe" "%ROOT%\tests\creature_model_rt_probe.cpp" "%VULKAN_SDK%\Lib\vulkan-1.lib" || exit /b 1
+-"%OUT%\creature_model_rt_probe.exe" "%ROOT%\RayTrophiStudio\source\shaders\fauna_model_rt.spv"
++"%OUT%\creature_model_rt_probe.exe" "%ROOT%\RayTrophiStudio\source\shaders\fauna_model_rt.spv" %1
+diff --git a/scripts/test/rt_birds_ipc.py b/scripts/test/rt_birds_ipc.py
+--- a/scripts/test/rt_birds_ipc.py
++++ b/scripts/test/rt_birds_ipc.py
+@@ -42,7 +42,8 @@
+         birds = around["birds"]
+         check("birds_around_shape", isinstance(birds, list)
+               and len(birds) == min(32, around["total"])
+-              and all(len(row["at"]) == 3 and row["species"] for row in birds),
++              and all(len(row["at"]) == 3 and row["species"] and row["speed_mps"] >= 0
++                      and row["action"] in range(5) for row in birds),
+               f"count={len(birds)}")
+ 
+         ipc.call("fauna.birds.set", seed=321)
+diff --git a/tests/creature_model_gpu.cpp b/tests/creature_model_gpu.cpp
+--- a/tests/creature_model_gpu.cpp
++++ b/tests/creature_model_gpu.cpp
+@@ -1,5 +1,6 @@
+ #include "Fauna/Render/CreatureModelBake.h"
+ #include "Fauna/Render/InsectDetail.h"
++#include "Fauna/Render/BirdDetail.h"
+ #include "Fauna/Render/CreatureBakeCache.h"
+ #include "Fauna/Render/CreatureResidency.h"
+ #include "Fauna/Render/CreatureModelStatus.h"
+@@ -12,6 +13,7 @@
+ #include "stb_image.h"
+ 
+ #include <cassert>
++#include <bit>
+ #include <chrono>
+ #include <iostream>
+ #include <fstream>
+@@ -65,8 +67,135 @@
+     assert(thin && veins);
+ }
+ 
++void dumpRaster(const ModelBake& asset, const std::filesystem::path& path) {
++    std::vector<uint32_t> data(asset.byteSize() / 4);
++    asset.pack(data.data());
++    std::ofstream file(path, std::ios::binary);
++    const uint64_t offset = asset.offset(2);
++    file.write(reinterpret_cast<const char*>(&offset), sizeof(offset));
++    file.write(reinterpret_cast<const char*>(data.data()), asset.byteSize());
++    assert(file);
++}
++
++void checkBird(const std::filesystem::path& out) {
++    ModelSpec spec;
++    spec.path = "RayTrophiStudio/assets/fauna/models/sparrow.glb";
++    spec.lods = {"sparrow_lod1.glb", "sparrow_lod2.glb"};
++    spec.present = true;
++    const auto asset = bakeModelAsset(spec, CreatureKind::Bird);
++    if (!asset.error.empty()) throw std::runtime_error(asset.error);
++    const auto& w = asset.poseWords;
++    assert(asset.skeletal && w.at(0) == 56 && asset.levels.size() == 2);
++    size_t bytes = w.size() * 4;
++    for (const auto& child : asset.levels) bytes += child.poseWords.size() * 4;
++    std::cout << "sparrow bytes=" << bytes << " L0=" << w.size() * 4
++              << " frames=" << w[1] << " joints=" << w[0] << std::endl;
++    dumpRaster(asset, out / "sparrow.bin");
++    BakeSettings settings;
++    settings.fps = 24;
++    settings.authoredLod = true;
++    settings.fallback.fill("fly");
++    settings.strideM.fill(1);
++    CreatureModel exact;
++    std::string error;
++    assert(bakeCreature(spec.path, settings, exact, error));
++    const size_t count = exact.surface.size();
++    std::ofstream reference(out / "sparrow.ref", std::ios::binary);
++    for (size_t frame : {0u, 32u, 96u, 153u, 201u, 270u, 303u, 330u}) {
++        for (auto v : exact.detail[0].indices) {
++            reference.write(reinterpret_cast<const char*>(exact.poses.at(frame * count + v).position),
++                            3 * sizeof(float));
++        }
++    }
++    assert(reference);
++    assert(asset.maxFur > .0015f);
++    const auto& eye = asset.model.detail[0].slices.at(1);
++    for (uint32_t j = 0; j < eye.count; ++j) {
++        assert(asset.model.furMetres[asset.model.detail[0].indices.at(eye.first + j)] == 0);
++    }
++    for (auto action : {BirdAction::Alert, BirdAction::Rest, BirdAction::Escape}) {
++        CreatureMotion motion;
++        motion.kind = CreatureKind::Bird;
++        motion.bird = BirdState::GroundFeed;
++        motion.birdAction = action;
++        motion.strideM = .105f;
++        motion.travelledM = .0525f;
++        PoseCursor cursor;
++        PoseSelection pose;
++        assert(selectPose(asset.model, motion, cursor, pose));
++        if (action == BirdAction::Escape) assert(cursor.to == Clip::Run && cursor.phase == .5f);
++        if (action == BirdAction::Alert) assert(cursor.to == Clip::Alert);
++        if (action == BirdAction::Rest) assert(cursor.to == Clip::Rest);
++    }
++    CreatureMotion walk;
++    walk.kind = CreatureKind::Bird;
++    walk.bird = BirdState::GroundFeed;
++    walk.speedMps = .2f;
++    walk.strideM = .062f;
++    walk.travelledM = .031f;
++    PoseCursor cursor;
++    PoseSelection pose;
++    assert(selectPose(asset.model, walk, cursor, pose) && cursor.to == Clip::Walk && cursor.phase == .5f);
++    walk.bird = BirdState::Takeoff;
++    walk.wingCycles = 3.25f;
++    walk.dt = .15f;
++    assert(selectPose(asset.model, walk, cursor, pose) && cursor.to == Clip::Fly &&
++           cursor.phase == .25f && pose.blend > 0 && pose.blend < 1);
++    assert(exact.poses.size() == count * w[1]);
++    const auto f = [&](size_t i) { return std::bit_cast<float>(w.at(i)); };
++    float peak = 0;
++    for (size_t i = 0; i < exact.poses.size(); ++i) {
++        const size_t v = 2 + 12 * (i % count);
++        float pos[3]{};
++        for (unsigned j = 0; j < 4; ++j) {
++            const auto joint = (w[v + 6 + j / 2] >> (16 * (j % 2))) & 65535u;
++            const auto weight = f(v + 8 + j);
++            if (weight == 0) continue;
++            const auto row = 2 + 12 * (count + i / count * w[0] + joint);
++            for (unsigned k = 0; k < 3; ++k) {
++                const auto q = row + 4 * k;
++                pos[k] += weight * (f(q) * f(v) + f(q+1) * f(v+1) + f(q+2) * f(v+2) + f(q+3));
++            }
++        }
++        float square = 0;
++        for (unsigned k = 0; k < 3; ++k) {
++            float delta = pos[k] - exact.poses[i].position[k];
++            square += delta * delta;
++        }
++        assert(std::isfinite(square));
++        peak = (std::max)(peak, std::sqrt(square));
++    }
++    std::cout << "checked=" << exact.poses.size() << " peak_mm=" << peak * 1000 << std::endl;
++    assert(peak <= .00005f && bytes <= 3000000);
++}
++
+ int main(int argc, char** argv) {
+     assert(argc == 2);
++    checkBird(argv[1]);
++    {
++        BirdDetail detail;
++        std::vector<BirdPose> flock(300);
++        BirdSpeciesInfo species;
++        species.modelSpec = std::make_shared<ModelSpec>();
++        species.look.wingspan_m = .25f;
++        for (unsigned j = 0; j < flock.size(); ++j) {
++            flock[j].key.candidate = j;
++            flock[j].at = Vec3(0, 0, j < 5 ? 1.f : j == 5 ? 5.f : j == 6 ? 25.f : 20.f);
++        }
++        auto select = [&] {
++            detail.select(flock, {&species, 1}, Vec3(0.f), 400.f, [](Vec3, float) { return true; });
++        };
++        select();
++        const auto& lod = detail.levels;
++        assert(std::count(lod.begin(), lod.end(), 0u) == 4);
++        assert(lod[5] == 1 && lod[6] == 3 && lod[7] == 2);
++        flock[5].at.z = 5.5f;
++        flock[6].at.z = 19.f;
++        flock[7].at.z = 22.f;
++        std::swap(flock[5], flock[6]);
++        select();
++        assert(lod[5] == 3 && lod[6] == 1 && lod[7] == 2);
++    }
+     InsectDetail detail;
+     for (unsigned n = 0; n < 500; ++n) {
+         detail.add(n, n, n < 5 ? 90.f : n == 5 ? 20.f : n == 6 ? 4.f : 5.f);
+@@ -229,6 +358,8 @@
+                   << " error_mm=" << asset.maxErrorM * 1000
+                   << " foot_mm=" << asset.footErrorM * 1000
+                   << " texture_bytes=" << atlas.size() * 4 << std::endl;
++        if (std::string(animal) == "red_deer") dumpRaster(asset, std::filesystem::path(argv[1]) / "deer.bin");
++        assert(asset.skeletal && asset.poseWords.size() * 4 <= 8000000);
+         assert(model.poses.empty() && asset.maxErrorM <= 0.002f);
+         assert(asset.footErrorM < 0.00011f && asset.poseWords.size() * 4 <= 35000000);
+     }
+diff --git a/tests/creature_model_raster_probe.cpp b/tests/creature_model_raster_probe.cpp
+--- a/tests/creature_model_raster_probe.cpp
++++ b/tests/creature_model_raster_probe.cpp
+@@ -146,11 +146,16 @@
+ } // namespace
+ 
+ int main(int argc, char **argv) try {
+-    const bool insects = argc == 4;
+-    const unsigned kCreatures = insects ? 500 : 60;
+-    if (!insects && argc != 3)
++    const bool fixture = argc == 4;
++    const std::string path = fixture ? argv[3] : "";
++    const bool bird = path.ends_with("sparrow.bin");
++    const bool deer = path.ends_with("deer.bin");
++    const unsigned kCreatures = deer ? 1 : bird ? 300 : fixture ? 500 : 60;
++    const unsigned nearCount = deer ? 1 : 4;
++    unsigned nearCorners = 0, farCorners = 0;
++    if (!fixture && argc != 3)
+         throw std::runtime_error("usage: creature_model_raster_probe.exe "
+-                                 "fauna_model.spv fauna_model_frag.spv [butterfly.bin]");
++                                 "fauna_model.spv fauna_model_frag.spv [butterfly.bin|deer.bin|sparrow.bin]");
+     auto vs = readSpv(argv[1]), fs = readSpv(argv[2]);
+     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
+     app.pApplicationName = "RayTrophi fauna raster probe";
+@@ -202,7 +207,7 @@
+     uint32_t words = 6 + kVerticesPerCreature * 13;
+     uint64_t low = 0;
+     std::ifstream input;
+-    if (insects) {
++    if (fixture) {
+         input.open(argv[3], std::ios::binary | std::ios::ate);
+         const auto size = std::streamoff(input.tellg());
+         if (size < 32 || size > 128 * 1024 * 1024 || size % 4)
+@@ -215,7 +220,7 @@
+     Buffer table = buffer(
+         gpu, device, words * 4,
+         VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, true);
+-    if (insects) {
++    if (fixture) {
+         if (!input.read(static_cast<char*>(table.mapped), words * 4))
+             throw std::runtime_error("Incomplete butterfly fixture");
+     } else {
+@@ -258,6 +263,15 @@
+                 throw std::runtime_error("fauna BDA stream out of bounds");
+         }
+     }
++    if (fixture) {
++        const auto* header = static_cast<const uint32_t*>(table.mapped);
++        const auto* distant = header + low / 4;
++        if (low % 4 || low / 4 + 6 > words) throw std::runtime_error("Invalid LOD header");
++        nearCorners = header[4] - header[3];
++        farCorners = distant[4] - distant[3];
++        if (uint64_t(header[4]) + 6 > words || uint64_t(distant[4]) + low / 4 + 6 > words ||
++            !nearCorners || !farCorners) throw std::runtime_error("Invalid fixture index range");
++    }
+     Buffer verts =
+         buffer(gpu, device, sizeof(Vertex) * kCreatures, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, true);
+     auto *vv = static_cast<Vertex *>(verts.mapped);
+@@ -273,7 +287,7 @@
+         one.ref[0] = uint32_t(table.address);
+         one.ref[1] = uint32_t(table.address >> 32);
+         one.blend[2] = 1;
+-        if (insects) {
++        if (fixture) {
+             const bool close = i < 4;
+             const auto address = table.address + (close ? 0 : low);
+             one.ref[0] = uint32_t(address);
+@@ -283,6 +297,19 @@
+             one.place[3] = (close ? 110.f : 10.f) / (.0524f * kWidth * .5f);
+             one.rotation[1] = .6f;
+             one.rotation[2] = .8f;
++            if (bird || deer) {
++                one.ref[3] = 1u << 16;
++                one.blend[1] = .5f;
++                one.place[3] *= .0524f / .23f;
++            }
++            if (deer) {
++                one.place[0] = 0;
++                one.place[1] = -.5f;
++                one.place[3] = .42f;
++                one.rotation[1] = 1;
++                one.rotation[2] = 0;
++                one.rotation[3] = 1.5707963f;
++            }
+         }
+         vv[i] = one;
+     }
+@@ -290,7 +317,7 @@
+     Frame frame{};
+     for (int i = 0; i < 16; i += 5)
+         frame.viewProj[i] = 1;
+-    if (insects) frame.eye[2] = 3;
++    if (fixture) frame.eye[2] = 3;
+     frame.sunDir[1] = .8f;
+     frame.sunDir[3] = 0;
+     frame.sunRadiance[0] = frame.sunRadiance[1] = frame.sunRadiance[2] = 1;
+@@ -518,10 +545,10 @@
+     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 1, &set, 0, nullptr);
+     VkDeviceSize zero = 0;
+-    if (insects) {
++    if (fixture) {
+         vkCmdBindVertexBuffers(cmd, 0, 1, &verts.b, &zero);
+-        vkCmdDraw(cmd, 8004 * 3, 4, 0, 0);
+-        vkCmdDraw(cmd, 28 * 3, 496, 0, 4);
++        vkCmdDraw(cmd, nearCorners, nearCount, 0, 0);
++        if (kCreatures > nearCount) vkCmdDraw(cmd, farCorners, kCreatures - nearCount, 0, nearCount);
+     } else for (uint32_t i = 0; i < kCreatures; ++i) {
+         VkDeviceSize off = VkDeviceSize(i) * sizeof(Vertex);
+         vkCmdBindVertexBuffers(cmd, 0, 1, &verts.b, &off);
+@@ -549,7 +576,8 @@
+     std::cout << std::fixed << std::setprecision(3)
+               << "fauna_model_raster: PASS instances=" << kCreatures
+               << " device=" << props.deviceName
+-              << " triangles=" << (insects ? 45904 : kCreatures * kVerticesPerCreature / 3)
++              << " triangles=" << (fixture ? (nearCorners * nearCount + farCorners * (kCreatures - nearCount)) / 3
++                                      : kCreatures * kVerticesPerCreature / 3)
+               << " gpu_raster_us=" << samples[15] << " p95_us=" << samples[28]
+               << " offscreen=" << kWidth << "x" << kHeight << "\n";
+     vkDestroyCommandPool(device, cp, nullptr);
+diff --git a/tests/creature_model_rt_probe.cpp b/tests/creature_model_rt_probe.cpp
+--- a/tests/creature_model_rt_probe.cpp
++++ b/tests/creature_model_rt_probe.cpp
+@@ -15,9 +15,6 @@
+ 
+ namespace {
+ 
+-constexpr uint32_t kCreatures = 60;
+-constexpr uint32_t kVerticesPerCreature = 3000;
+-constexpr uint32_t kVertices = kCreatures * kVerticesPerCreature;
+ constexpr uint32_t kWordsPerVertex = 6;
+ 
+ struct Pose {
+@@ -110,8 +107,24 @@
+ } // namespace
+ 
+ int main(int argc, char **argv) try {
+-    if (argc != 2)
+-        throw std::runtime_error("usage: creature_model_rt_probe.exe fauna_model_rt.spv");
++    if (argc != 2 && argc != 3)
++        throw std::runtime_error("usage: creature_model_rt_probe.exe fauna_model_rt.spv [fixture directory]");
++    const bool bird = argc == 3;
++    constexpr unsigned frames[] = {0, 32, 96, 153, 201, 270, 303, 330};
++    const uint32_t kCreatures = bird ? 8 : 60;
++    const uint32_t kVerticesPerCreature = bird ? 14760 * 3 : 3000;
++    const uint32_t kVertices = kCreatures * kVerticesPerCreature;
++    std::ifstream fixture;
++    std::vector<float> reference;
++    if (bird) {
++        const auto folder = std::string(argv[2]) + "/";
++        fixture.open(folder + "sparrow.bin", std::ios::binary | std::ios::ate);
++        std::ifstream exact(folder + "sparrow.ref", std::ios::binary);
++        reference.resize(kVertices * 3);
++        if (!fixture || !exact.read(reinterpret_cast<char*>(reference.data()),
++                                   reference.size() * sizeof(float)))
++            throw std::runtime_error("Run build_creature_model_gpu_test.bat first");
++    }
+     std::ifstream shaderFile(argv[1], std::ios::binary | std::ios::ate);
+     if (!shaderFile || shaderFile.tellg() <= 0 || (shaderFile.tellg() % 4) != 0) {
+         throw std::runtime_error("invalid fauna_model_rt.spv");
+@@ -188,9 +201,11 @@
+     VkQueue queue = VK_NULL_HANDLE;
+     vkGetDeviceQueue(device, family, 0, &queue);
+ 
+-    constexpr uint32_t stream = kVerticesPerCreature * kWordsPerVertex;
+-    constexpr uint32_t words = 6u + 2u * stream + kVerticesPerCreature;
+-    const VkDeviceSize tableBytes = words * sizeof(uint32_t);
++    const uint32_t stream = kVerticesPerCreature * kWordsPerVertex;
++    const uint32_t words = 6u + 2u * stream + kVerticesPerCreature;
++    const VkDeviceSize tableBytes = bird ? std::streamoff(fixture.tellg()) - 8 : words * 4;
++    if (tableBytes < 24 || tableBytes > 128 * 1024 * 1024)
++        throw std::runtime_error("Invalid table size");
+     Buffer table = makeBuffer(gpu, device, tableBytes);
+     Buffer models = makeBuffer(gpu, device, 32u * 80u + kCreatures * sizeof(Row));
+     Buffer positions =
+@@ -202,37 +217,45 @@
+         makeBuffer(gpu, device, static_cast<VkDeviceSize>(kVertices) * 2u * 4u * sizeof(float));
+ 
+     auto *tableWords = static_cast<uint32_t *>(table.mapped);
+-    tableWords[0] = kVerticesPerCreature;
+-    tableWords[1] = kVerticesPerCreature * kWordsPerVertex;      // colors, relative to data[]
+-    tableWords[2] = 0;                                           // poses, relative to data[]
+-    tableWords[3] = tableWords[4] = tableWords[5] = 2u * stream; // LOD offsets
+-    auto floatBits = [](float value) {
+-        uint32_t bits;
+-        std::memcpy(&bits, &value, sizeof(bits));
+-        return bits;
+-    };
+-    for (uint32_t v = 0; v < kVerticesPerCreature; ++v) {
+-        const uint32_t p = 6u + v * 6u;
+-        tableWords[p + 0] = floatBits(static_cast<float>(v) * 0.001f);
+-        tableWords[p + 1] = floatBits(v % 3 == 1 ? 0.15f : 0.1f);
+-        tableWords[p + 2] = floatBits(0.2f);
+-        tableWords[p + 3] = floatBits(0.0f);
+-        tableWords[p + 4] = floatBits(1.0f);
+-        tableWords[p + 5] = floatBits(0.0f);
+-        const uint32_t c = p + stream;
+-        const uint32_t index = 6u + tableWords[3] + v;
+-        if (index >= words || c + 5 >= index || p + 5 >= c) {
+-            throw std::runtime_error("invalid probe buffer offsets");
+-        }
+-        tableWords[index] = v;
+-        tableWords[c + 0] = floatBits(0.2f);
+-        tableWords[c + 1] = floatBits(0.4f);
+-        tableWords[c + 2] = floatBits(0.6f);
+-        tableWords[c + 3] = floatBits(0.48f);
+-    }
+-    for (uint32_t i = 0; i < kVerticesPerCreature; ++i) {
+-        if (tableWords[6u + tableWords[3] + i] >= tableWords[0]) {
+-            throw std::runtime_error("invalid probe vertex index");
++    if (bird) {
++        fixture.seekg(8);
++        if (!fixture.read(reinterpret_cast<char*>(tableWords), tableBytes) ||
++            tableWords[4] - tableWords[3] != kVerticesPerCreature ||
++            (tableWords[2] & 0xc0000000u) != 0xc0000000u)
++            throw std::runtime_error("Invalid bird fixture");
++    } else {
++        tableWords[0] = kVerticesPerCreature;
++        tableWords[1] = kVerticesPerCreature * kWordsPerVertex;      // colors, relative to data[]
++        tableWords[2] = 0;                                           // poses, relative to data[]
++        tableWords[3] = tableWords[4] = tableWords[5] = 2u * stream; // LOD offsets
++        auto floatBits = [](float value) {
++            uint32_t bits;
++            std::memcpy(&bits, &value, sizeof(bits));
++            return bits;
++        };
++        for (uint32_t v = 0; v < kVerticesPerCreature; ++v) {
++            const uint32_t p = 6u + v * 6u;
++            tableWords[p + 0] = floatBits(static_cast<float>(v) * 0.001f);
++            tableWords[p + 1] = floatBits(v % 3 == 1 ? 0.15f : 0.1f);
++            tableWords[p + 2] = floatBits(0.2f);
++            tableWords[p + 3] = floatBits(0.0f);
++            tableWords[p + 4] = floatBits(1.0f);
++            tableWords[p + 5] = floatBits(0.0f);
++            const uint32_t c = p + stream;
++            const uint32_t index = 6u + tableWords[3] + v;
++            if (index >= words || c + 5 >= index || p + 5 >= c) {
++                throw std::runtime_error("invalid probe buffer offsets");
++            }
++            tableWords[index] = v;
++            tableWords[c + 0] = floatBits(0.2f);
++            tableWords[c + 1] = floatBits(0.4f);
++            tableWords[c + 2] = floatBits(0.6f);
++            tableWords[c + 3] = floatBits(0.48f);
++        }
++        for (uint32_t i = 0; i < kVerticesPerCreature; ++i) {
++            if (tableWords[6u + tableWords[3] + i] >= tableWords[0]) {
++                throw std::runtime_error("invalid probe vertex index");
++            }
+         }
+     }
+     auto *rowBytes = static_cast<unsigned char *>(models.mapped) + 32u * 80u;
+@@ -248,6 +271,10 @@
+         row.now.ref[1] = static_cast<uint32_t>(table.address >> 32);
+         row.now.ref[2] = 0;
+         row.now.ref[3] = 0;
++        if (bird) {
++            row.now.ref[3] = frames[i] | (frames[i] << 16);
++            row.now.place[0] = row.now.place[1] = row.now.place[2] = 0;
++        }
+         row.now.blend[2] = 1.0f;
+         row.was = row.now;
+         row.was.place[0] -= 0.1f;
+@@ -397,9 +424,20 @@
+     std::memcpy(outNormals.data(), normals.mapped, normals.size);
+     std::memcpy(outRecords.data(), records.mapped, records.size);
+     uint32_t failures = 0;
++    float peak = 0;
+     for (uint32_t i = 0; i < kCreatures; ++i) {
+         for (uint32_t v = 0; v < kVerticesPerCreature; ++v) {
+             const uint32_t at = i * kVerticesPerCreature + v;
++            if (bird) {
++                float squared = 0;
++                for (unsigned j = 0; j < 3; ++j) {
++                    const float d = outPositions[at * 3 + j] - reference[at * 3 + j];
++                    squared += d * d;
++                }
++                if (!std::isfinite(squared) || squared > .00005f * .00005f) ++failures;
++                peak = (std::max)(peak, std::sqrt(squared));
++                continue;
++            }
+             const float expectedX = static_cast<float>(i) + static_cast<float>(v) * 0.001f;
+             const float expectedZ = static_cast<float>(i) * 0.5f + 0.2f;
+             const bool ok =
+@@ -417,6 +455,7 @@
+             failures += ok ? 0u : 1u;
+         }
+     }
++    if (bird) std::cout << "GPU skin peak_mm=" << peak * 1000 << std::endl;
+     std::cout << std::fixed << std::setprecision(3)
+               << "fauna_model_rt: " << (failures ? "FAIL" : "PASS") << " checked=" << kVertices
+               << " dispatch_us=" << dispatch[15] << " with_BLAS_median_us=" << times[15]
+diff --git a/tests/fauna_bird_test.cpp b/tests/fauna_bird_test.cpp
+--- a/tests/fauna_bird_test.cpp
++++ b/tests/fauna_bird_test.cpp
+@@ -49,6 +49,45 @@
+     in.clock.day_fraction = 0.5f;
+     w->advance(in);
+     require(w->poses().empty(), "B1#4 disabled zero birds");
++
++    {
++        auto flock = Fauna::makeBirdWorld();
++        require(flock->setSpecies(readText(dir + "/sparrow.json"), err), err.c_str());
++        require(bool(flock->species()[0].modelSpec), "model binding");
++        flock->configure({true, 42, 1.f, 250.f, 12});
++        auto input = in;
++        input.clock.seconds = .2;
++        flock->advance(input);
++        require(!flock->poses().empty(), "test flock");
++        const auto phase = flock->poses().front().wing_phase;
++        input.clock.seconds += .025;
++        flock->advance(input);
++        const float delta = flock->poses().front().wing_phase - phase;
++        require(std::abs(std::remainder(delta - 6.2831853f * .3f, 6.2831853f)) < .001f,
++                "12 Hz flap between ticks");
++        input.clock.day_fraction = .0f;
++        input.clock.jumped = true;
++        input.clock.seconds = 100;
++        flock->advance(input);
++        input.clock.jumped = false;
++        const auto& first = flock->poses().front();
++        require(first.state == Fauna::BirdState::GroundFeed && std::abs(first.at.y) < .0001f,
++                "feet on ground");
++        Fauna::Threat threat;
++        threat.at = first.at + Vec3(0.f, 0.f, 1.f);
++        bool alert = false, ran = false, flew = false;
++        for (int i = 1; i <= 15; ++i) {
++            input.clock.seconds = 100 + i * .1;
++            if (i == 1) input.threats = {&threat, 1};
++            else input.threats = {};
++            flock->advance(input);
++            const auto& pose = flock->poses().front();
++            alert |= pose.action == Fauna::BirdAction::Alert;
++            ran |= pose.action == Fauna::BirdAction::Escape && pose.speed_mps > .3f;
++            flew |= pose.state == Fauna::BirdState::Takeoff;
++        }
++        require(alert && ran && flew, "alert, escape hops, takeoff");
++    }
+ 
+     // 2. Gliding hawk pauses wing_phase; sparrow flaps.
+     w->configure({true, 42, 1.0f, 250.0f, 64});

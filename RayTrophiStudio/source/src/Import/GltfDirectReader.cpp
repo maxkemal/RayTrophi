@@ -50,8 +50,14 @@ double gltfJsonNumber(const char* text) {
 #undef CGLTF_ATOF
 
 #include "Import/GltfDirectReader.h"
+#include "Import/GltfRigSource.h"
+#ifdef RT_GLTF_RIG_ONLY
+#include <cstdio>
+#define SCENE_LOG_WARN(msg) std::fprintf(stderr, "%s\n", std::string(msg).c_str())
+#endif
 
 #include "Animation/AnimationData.h"   // AnimationData, BoneData
+#ifndef RT_GLTF_RIG_ONLY
 #include "Triangle.h"
 #include "TriangleMesh.h"
 #include "Transform.h"
@@ -67,6 +73,7 @@ double gltfJsonNumber(const char* text) {
 #include "SpotLight.h"
 #include "globals.h"
 
+#endif
 #include <atomic>
 #include <thread>
 
@@ -79,8 +86,10 @@ double gltfJsonNumber(const char* text) {
 #include <functional>
 #include <unordered_map>
 #include <unordered_set>
+#ifndef RT_GLTF_RIG_ONLY
 #include "GltfPrimitiveBatch.h"
 
+#endif
 namespace rtimport {
 
 namespace {
@@ -286,6 +295,18 @@ public:
     }
 
     bool run(std::string& error);
+    bool loadDocument(std::string& error, bool strict);
+    bool rig(GltfRigSource& source, std::string& error) {
+        if (!loadDocument(error, true)) return false;
+        buildHierarchy();
+        buildSkins();
+        buildAnimations();
+        source.names = std::move(meshNodeNames_);
+        cgltf_data* doc = data_;
+        data_ = nullptr;
+        source.document.reset(doc, cgltf_free);
+        return true;
+    }
 
 private:
     std::string prefixed(const std::string& name) const {
@@ -305,6 +326,7 @@ private:
     }
 
     void buildHierarchy();
+#ifndef RT_GLTF_RIG_ONLY
     void buildMaterials();
     void buildMeshes();
     // Every TriangleMesh emitted for a given glTF mesh, so an EXT_mesh_gpu_instancing
@@ -314,13 +336,17 @@ private:
     bool readInstancePlacements(const cgltf_node* node,
                                 std::vector<ImportedInstancePlacement>& out) const;
     bool primitiveIsSkinned(const cgltf_node* node, const cgltf_primitive& prim) const;
+#endif
     std::string resolveUniqueMeshNodeName(const std::string& baseName);
     std::string meshNodeName(const cgltf_node* node);
+#ifndef RT_GLTF_RIG_ONLY
     bool usesLegacyRayTrophiSkinSpace(const cgltf_node* node, const Matrix4x4& world) const;
+#endif
     void buildSkins();
     void buildAnimations();
     void buildCamerasAndLights();
 
+#ifndef RT_GLTF_RIG_ONLY
     std::shared_ptr<Texture> decodeImage(const cgltf_image* image, TextureType type);
     void prefetchTextures();
     std::shared_ptr<Texture> textureFor(const cgltf_texture* tex, TextureType type);
@@ -331,12 +357,14 @@ private:
                        const std::shared_ptr<Transform>& transform,
                        GltfPrimitiveBatch* batch);
 
+#endif
     std::string path_;
     const ImportOptions& opts_;
     ImportedModel& out_;
     cgltf_data* data_ = nullptr;
     std::string baseDir_;
 
+#ifndef RT_GLTF_RIG_ONLY
     std::unordered_map<const cgltf_material*, uint16_t> materialIds_;
     // Keyed by (image, type): the SAME image used as albedo and as emissive needs
     // two Texture objects because is_srgb / is_aces differ. ★ Do NOT fold the two
@@ -356,6 +384,7 @@ private:
     };
     std::unordered_map<ImageKey, std::shared_ptr<Texture>, ImageKeyHash> textureCache_;
 
+#endif
     // One resolved identity per source node, shared by geometry, joints and channels.
     std::unordered_map<const cgltf_node*, std::string> meshNodeNames_;
     std::unordered_map<std::string, int> nodeNameUsage_;
@@ -453,6 +482,7 @@ void GltfReader::buildHierarchy() {
 // Pure decode: no cache, no stats, no member mutation — so it is safe to run on
 // a worker thread. Everything it touches (data_, baseDir_, the import prefix) is
 // read-only for the duration of the import.
+#ifndef RT_GLTF_RIG_ONLY
 std::shared_ptr<Texture> GltfReader::decodeImage(const cgltf_image* image, TextureType type) {
     if (!image) return nullptr;
 
@@ -464,7 +494,9 @@ std::shared_ptr<Texture> GltfReader::decodeImage(const cgltf_image* image, Textu
         const std::string name = prefixed(
             image->name && image->name[0] ? image->name
                                           : ("image_" + std::to_string(image - data_->images)));
-        return std::make_shared<Texture>(bytes, type, name);
+        auto texture = std::make_shared<Texture>(bytes, type, name);
+        texture->versionEmbeddedImport();
+        return texture;
     }
 
     if (image->uri && image->uri[0]) {
@@ -620,7 +652,10 @@ uint16_t GltfReader::materialIdFor(const cgltf_material* mat) {
             // texture's A channel — glTF has no separate opacity slot. The
             // writer composites it the same way; see GltfDirectWriter.cpp.
             pbr->opacityProperty.alpha = mr.base_color_factor[3];
-            pbr->roughnessProperty.intensity = mr.roughness_factor;
+            // The untextured path multiplies color by intensity. Keep intensity
+            // neutral for subsequent scalar edits and apply the glTF factor once.
+            pbr->roughnessProperty.color = Vec3(mr.roughness_factor);
+            pbr->roughnessProperty.intensity = 1.0f;
             pbr->metallicProperty.intensity = mr.metallic_factor;
 
             if (auto t = textureFor(mr.base_color_texture.texture, TextureType::Albedo)) {
@@ -633,6 +668,9 @@ uint16_t GltfReader::materialIdFor(const cgltf_material* mat) {
             // they need. Splitting it into two decoded copies would double the
             // texture memory for no gain.
             if (auto t = textureFor(mr.metallic_roughness_texture.texture, TextureType::Roughness)) {
+                // The ORM path multiplies the green channel by intensity only.
+                pbr->roughnessProperty.color = Vec3(1.0f);
+                pbr->roughnessProperty.intensity = mr.roughness_factor;
                 pbr->roughnessProperty.texture = t;
                 pbr->metallicProperty.texture = t;
             }
@@ -689,7 +727,8 @@ uint16_t GltfReader::materialIdFor(const cgltf_material* mat) {
     if (!pbr->gpuMaterial) pbr->gpuMaterial = std::make_shared<GpuMaterial>();
     applyPBRMaterialSnapshotToGpuMaterial(capturePBRMaterialSnapshot(*pbr), *pbr->gpuMaterial);
 
-    const uint16_t id = MaterialManager::getInstance().getOrCreateMaterialID(name, pbr);
+    const uint16_t id = MaterialManager::getInstance().getOrCreateMaterialID(
+        name, pbr, opts_.loadMaterials);
     materialIds_[mat] = id;
     ++out_.stats.material_count;
     return id;
@@ -1215,6 +1254,7 @@ void GltfReader::buildMeshes() {
 // ---------------------------------------------------------------------------
 // Skins → BoneData
 // ---------------------------------------------------------------------------
+#endif
 void GltfReader::buildSkins() {
     if (!opts_.loadSkinning) return;
     BoneData& bones = *out_.bones;
@@ -1452,6 +1492,7 @@ void GltfReader::buildAnimations() {
 // ---------------------------------------------------------------------------
 // Cameras and KHR_lights_punctual
 // ---------------------------------------------------------------------------
+#ifndef RT_GLTF_RIG_ONLY
 void GltfReader::buildCamerasAndLights() {
     for (cgltf_size i = 0; i < data_->nodes_count; ++i) {
         cgltf_node* node = &data_->nodes[i];
@@ -1556,8 +1597,64 @@ void GltfReader::buildCamerasAndLights() {
 }
 
 // ---------------------------------------------------------------------------
-bool GltfReader::run(std::string& error) {
-    const auto tTotal = Clock::now();
+#endif
+// Reject invalid ranges before cgltf_validate inspects index buffers.
+// Cap recursion for the hierarchy and bound allocations in the offline rig path.
+bool checkRigRanges(const cgltf_data& data, std::string& error) {
+    error = "Invalid or excessive glTF rig data";
+    size_t remaining = 256u << 20;
+    for (size_t i = 0; i < data.buffers_count; ++i) {
+        const auto& b = data.buffers[i];
+        if (b.size > remaining) return false;
+        remaining -= b.size;
+        if (b.uri && std::strncmp(b.uri, "data:", 5) == 0) {
+            const char* comma = std::strchr(b.uri, ',');
+            if (!comma || std::strlen(comma + 1) < (b.size * 8 + 5) / 6) return false;
+        }
+    }
+    for (size_t i = 0; i < data.buffer_views_count; ++i) {
+        const auto& v = data.buffer_views[i];
+        if (!v.buffer || v.offset > v.buffer->size || v.size > v.buffer->size - v.offset ||
+            v.has_meshopt_compression) return false;
+    }
+    for (size_t i = 0; i < data.accessors_count; ++i) {
+        const auto& a = data.accessors[i];
+        const size_t elem = cgltf_calc_size(a.type, a.component_type);
+        if (!a.buffer_view || !elem || !a.count || a.is_sparse || a.stride < elem ||
+            a.offset > a.buffer_view->size) return false;
+        const auto unit = cgltf_component_size(a.component_type);
+        if (!unit || a.stride % unit || (a.buffer_view->offset + a.offset) % unit) return false;
+        const size_t bytes = a.buffer_view->size - a.offset;
+        if (bytes < elem || a.count - 1 > (bytes - elem) / a.stride) return false;
+    }
+    for (size_t i = 0; i < data.nodes_count; ++i) {
+        size_t depth = 0;
+        for (auto* n = &data.nodes[i]; n; n = n->parent) {
+            if (++depth > 128) return false;
+        }
+    }
+    for (size_t i = 0; i < data.skins_count; ++i) {
+        const auto& skin = data.skins[i];
+        const auto* m = skin.inverse_bind_matrices;
+        if (m && (m->type != cgltf_type_mat4 || m->count != skin.joints_count)) return false;
+    }
+    for (size_t i = 0; i < data.animations_count; ++i) {
+        const auto& clip = data.animations[i];
+        for (size_t j = 0; j < clip.channels_count; ++j) {
+            const auto& ch = clip.channels[j];
+            const auto* s = ch.sampler;
+            if (!ch.target_node || !s || !s->input || !s->output ||
+                s->input->type != cgltf_type_scalar || s->input->count > 1000000 ||
+                ch.target_path == cgltf_animation_path_type_weights) return false;
+            const bool rotation = ch.target_path == cgltf_animation_path_type_rotation;
+            if (s->output->type != (rotation ? cgltf_type_vec4 : cgltf_type_vec3)) return false;
+        }
+    }
+    error.clear();
+    return true;
+}
+
+bool GltfReader::loadDocument(std::string& error, bool strict) {
     out_.stats.reader = "cgltf";
     out_.importName = opts_.importPrefix;
     if (!out_.bones) out_.bones = std::make_shared<BoneData>();
@@ -1588,6 +1685,7 @@ bool GltfReader::run(std::string& error) {
     for (cgltf_size i = 0; i < data_->cameras_count; ++i) decode_name(data_->cameras[i].name);
     for (cgltf_size i = 0; i < data_->lights_count; ++i) decode_name(data_->lights[i].name);
     for (cgltf_size i = 0; i < data_->images_count; ++i) decode_name(data_->images[i].name);
+    if (strict && !checkRigRanges(*data_, error)) return false;
     r = cgltf_load_buffers(&options, data_, path_.c_str());
     if (r != cgltf_result_success) {
         error = "cgltf_load_buffers failed (" + std::to_string(static_cast<int>(r)) + ")";
@@ -1596,6 +1694,10 @@ bool GltfReader::run(std::string& error) {
     }
     const cgltf_result vr = cgltf_validate(data_);
     if (vr != cgltf_result_success) {
+        if (strict) {
+            error = "Invalid glTF rig or animation layout";
+            return false;
+        }
         std::string why;
         if (!validateReadSafety(data_, why)) {
             error = "cgltf_validate rejected the file (result " +
@@ -1614,6 +1716,13 @@ bool GltfReader::run(std::string& error) {
             " of " + std::to_string(totalPrimitives) + ".");
     }
     out_.stats.seconds_parse = secondsSince(tParse);
+    return true;
+}
+
+#ifndef RT_GLTF_RIG_ONLY
+bool GltfReader::run(std::string& error) {
+    const auto tTotal = Clock::now();
+    if (!loadDocument(error, false)) return false;
 
     buildHierarchy();
 
@@ -1643,8 +1752,21 @@ bool GltfReader::run(std::string& error) {
     return true;
 }
 
+#endif
 } // namespace
 
+bool readGltfRig(const std::string& path, GltfRigSource& out, std::string& error) {
+    error.clear();
+    ImportOptions options;
+    options.importPrefix = "Rig";
+    GltfRigSource source;
+    GltfReader reader(path, options, source.model);
+    if (!reader.rig(source, error)) return false;
+    out = std::move(source);
+    return true;
+}
+
+#ifndef RT_GLTF_RIG_ONLY
 namespace {
 
 // Transforms the eight corners of [mn,mx] and grows the accumulator. A rotated
@@ -1813,4 +1935,5 @@ bool readGltf(const std::string& filepath,
     return false;
 }
 
+#endif
 } // namespace rtimport

@@ -54,8 +54,8 @@ float rfSpecularSkyVisibility(vec3 worldPos, vec3 normal, vec3 reflection) {
         vec2 connection = rfProbeDirectional(slot, direction).moments;
         float surfaceVisibility = rfMomentVisibility(connection, distanceToSurface);
         // Small tolerance avoids treating float accumulation error on an all-
-        // miss packet as an occluder. This does not shorten the trace itself.
-        float skyVisibility = rfMomentVisibility(packet.moments, horizon * 0.999);
+        // miss packet as an occluder. Matches the 6 m DDGI moment clamp.
+        float skyVisibility = rfMomentVisibility(packet.moments, min(horizon, 6.0) * 0.96);
         total += weight;
         visible += weight * surfaceVisibility * skyVisibility;
     }

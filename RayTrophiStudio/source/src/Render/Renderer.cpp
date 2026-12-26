@@ -1,4 +1,5 @@
 #include <sstream>
+#include "Viewport/TreeCardBake.h"
 #include "Backend/LensWeatherGpu.h"
 #include "Game/DynamicTextures.h"
 #include "Game/TransientVfxPose.h"
@@ -8,6 +9,7 @@
 #include "renderer.h"
 #include "Animation/RigPoseView.h"
 #include "Animation/PhysicalAnimation.h"
+#include "../Game/NpcAnimationGate.h"
 #include "Animation/CharacterSkinPalette.h"
 #include "Input/ExternalBodyRig.h"
 #include <SDL_image.h>
@@ -78,6 +80,7 @@
 #include "unified_light_sampling.h"
 #include "unified_converters.h"
 #include "MaterialManager.h"
+#include "RenderMaterialEdit.h"
 #include "PBRMaterialSnapshot.h"
 #include "CameraPresets.h"
 #include "TerrainManager.h"
@@ -828,6 +831,8 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
     // Update each model context independently
     for (size_t index = 0; index < scene.importedModelContexts.size(); ++index) {
         auto& ctx = scene.importedModelContexts[index];
+        float poseDelta = deltaTime;
+        if (Game::deferNpcPose(ctx.importName, deltaTime, poseDelta)) continue;
         // Per model: runtime.step.animation (0.77 ms per frame on RoadValley)
         // had no breakdown. RAII because the body leaves through continue.
         struct ModelTimer {
@@ -869,7 +874,7 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
         const bool physicalHold = PhysicalAnimation::holdsMovement(ctx.importName);
         auto activeGraph = ctx.runtimeGraph ? ctx.runtimeGraph : ctx.graph;
         if (ctx.useAnimGraph && activeGraph) {
-            float graphDeltaTime = deltaTime;
+            float graphDeltaTime = poseDelta;
             if (!ctx.animGraphFollowTimeline && graphDeltaTime == 0.0f) {
                 graphDeltaTime = 1.0f / 60.0f;
             }
@@ -1097,7 +1102,7 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
                 }
             }
 
-            bool changed = ctx.animator->update(physicalHold ? 0.f : deltaTime, scene.boneData);
+            bool changed = ctx.animator->update(physicalHold ? 0.f : poseDelta, scene.boneData);
 
             if (!usedOzzRuntime) {
                 if (!ctx.loggedOzzRuntimeUsage) {
@@ -7846,9 +7851,13 @@ void Renderer::updateBackendMaterials(SceneData& scene) {
         }
         updateBackendMaterials(scene, g_viewport_backend.get());
     }
+    // Both backends have emptied their pools now. Left set, every later upload would empty
+    // them again and read all the textures of the scene back from disk.
+    g_texture_pool_dirty = false;
 }
 
 void Renderer::updateBackendMaterials(SceneData& scene, Backend::IBackend* targetBackend) {
+    RTPERF_FRAME_SCOPE("material.table.collect");
     Backend::IBackend* backend = targetBackend ? targetBackend : m_backend;
     if (!backend) return;
 
@@ -7999,6 +8008,7 @@ void Renderer::updateBackendMaterials(SceneData& scene, Backend::IBackend* targe
 
     // Generic backend path (Vulkan, CPU backends etc.)
     try {
+        TreeCard::prepareGroups();
         auto& mgr = MaterialManager::getInstance();
         const auto& all_materials = mgr.getAllMaterials();
         if (all_materials.empty()) return;
@@ -8049,6 +8059,11 @@ void Renderer::updateBackendMaterials(SceneData& scene, Backend::IBackend* targe
                     t.layer_overlay_ignore_cover[slot]) {
                     ld.overlayMask |= (1u << (8 + s));
                 }
+            }
+            // Bits 4..6: sampling policy. Upper 16: terrain span in metres (rounded up).
+            if (t.terrain_blend) {
+                ld.overlayMask |= uint32_t(t.terrain_blend & 7) << 4;
+                ld.overlayMask |= uint32_t(std::clamp(t.heightmap.scale_xz + 0.5f, 1.f, 65535.f)) << 16;
             }
             ld.splatMapTexture = reinterpret_cast<int64_t>(t.splatMap.get());
             ld.layer_count = activeCount;
@@ -8194,8 +8209,14 @@ void Renderer::updateBackendMaterials(SceneData& scene, Backend::IBackend* targe
                 const uint64_t texGenBefore = backend->textureCacheGeneration();
                 backend->uploadTerrainLayerMaterials(terrainLayers);
                 if (backend->textureCacheGeneration() != texGenBefore) {
-                    SCENE_LOG_WARN("[Renderer] Texture cache purged during terrain layer upload; re-uploading material tables.");
+                    SCENE_LOG_WARN("[Renderer] Texture cache changed during terrain layer upload; re-uploading material tables.");
+                    // The first upload already serviced a pending pool eviction. Seeing the
+                    // flag again would evict the terrain masks uploaded just above, and
+                    // nothing uploads them a second time. The caller still clears the flag
+                    // after the other backend has serviced it.
+                    const bool poolDirty = std::exchange(g_texture_pool_dirty, false);
                     uploadMaterialTables();
+                    g_texture_pool_dirty = poolDirty;
                 }
             }
             WorldData wd = world.getGPUData();
@@ -8372,6 +8393,10 @@ void Renderer::updateBackendMaterial(SceneData& scene, uint16_t material_id, Bac
     }
 
     if (!backend->updateMaterial(material_id, data)) {
+        if (RenderMaterialEdit::rejectFallback()) {
+            RTPERF_FRAME_SCOPE("renderer.material_slot_refused");
+            return;
+        }
         // A single-slot update the backend refused re-uploads EVERY material.
         // Counted so a per-tick fallback (e.g. a dynamic texture that is not
         // resident yet) cannot hide inside its caller's time.

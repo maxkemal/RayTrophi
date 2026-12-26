@@ -350,6 +350,15 @@ bool TerrainNodeGraphV2::applySatMapPresetRecipe(
         fields["mud"] = surfaceMasks->outputs[1].id;
         fields["moss"] = surfaceMasks->outputs[2].id;
     }
+    // Any mask the graph publishes is a recipe field under its own name, so a new kind of
+    // variation needs nodes and a recipe line, not a new entry in this function.
+    for (const auto& node : nodes) {
+        const auto* published = dynamic_cast<PublishFieldNode*>(node.get());
+        if (!published || published->inputs.empty() || published->name.rfind(managedPrefix, 0) == 0) continue;
+        const uint32_t source = sourceForInput(published->inputs[0].id);
+        const std::string field = published->effectiveFieldName();  // the name readers see: "earth" is "mask.earth"
+        if (source && !field.empty() && !fields[field]) fields[field] = source;
+    }
     const uint32_t snowSource = snow && snow->outputs.size() > 1 ? snow->outputs[1].id : 0;
 
     auto* base = dynamic_cast<TerrainSatMapColorRampNode*>(addTerrainNode(NodeType::SatMapColorRamp, x, y));

@@ -1,0 +1,22 @@
+{
+  "id": "bird.duck",
+  "name": "Mallard Duck",
+  "enabled": true,
+  "solitary": false,
+  "gliders": false,
+  "waterfowl": true,
+  "cruise_mps": 12.0,
+  "flap_hz": 8.5,
+  "flight_alt_m": 8.0,
+  "flee_dist_m": 14.0,
+  "look": {
+    "body_color": [0.36, 0.32, 0.28],
+    "wing_color": [0.28, 0.24, 0.20],
+    "belly_color": [0.68, 0.65, 0.60],
+    "body_length_m": 0.56,
+    "wingspan_m": 0.90,
+    "wing_width_m": 0.16,
+    "tail_length_m": 0.11,
+    "beak_length_m": 0.055
+  }
+}

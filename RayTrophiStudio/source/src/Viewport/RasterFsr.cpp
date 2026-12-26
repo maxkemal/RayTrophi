@@ -518,8 +518,9 @@ bool VulkanViewportBackend::recordRasterFsr(VkCommandBuffer cmd, bool frameRing,
         m_taaCurViewD[2][2] * m_taaPrevViewD[2][2];
     const bool cameraHistory =
         m_taaHasPrevViewProj && m_taaPrevDValid && forwardDot >= 0.7 &&
-        m_taaPrevProjD[3][3] < 0.5 && m_rasterFsrGeometryGeneration == m_rasterBuiltGeometryGeneration;
-    const bool objectHistory = m_waterTemporalWritten || (m_rasterUseGlobalInstBuffer &&
+        m_taaPrevProjD[3][3] < 0.5 && m_rasterFsrGeometryGeneration == rasterHistoryGeneration();
+    const bool objectHistory = m_faunaMotionActive || m_waterTemporalWritten ||
+        (m_rasterUseGlobalInstBuffer &&
         (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion()));
     push.historyFlags = (cameraHistory ? 1u : 0u) | (objectHistory ? 2u : 0u) |
                         (m_waterTemporalWritten ? 4u : 0u);
@@ -567,7 +568,7 @@ bool VulkanViewportBackend::recordRasterFsr(VkCommandBuffer cmd, bool frameRing,
     if (!dispatched) {
         return true;
     }
-    m_rasterFsrGeometryGeneration = m_rasterBuiltGeometryGeneration;
+    m_rasterFsrGeometryGeneration = rasterHistoryGeneration();
     if (m_rasterFsrSamples < m_taaTargetSamples) {
         ++m_rasterFsrSamples;
     }

@@ -75,7 +75,7 @@ bool rtScreenShadow(uint light, out float visibility) {
     // (rtShadowCoverage.y stays 0, kept so the buffer layout does not move).
     bool covered = light < 32u && (rtShadowCoverage.x & (1u << light)) != 0u;
     if (!covered) return false;
-    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    ivec2 pixel = ivec2(MP_FRAG_COORD.xy);
     if (any(lessThan(pixel, ivec2(0))) ||
         any(greaterThanEqual(pixel, ivec2(rtShadowMeta.yz)))) return false;
     uvec2 sampleValue = rtShadowPixels[uint(pixel.y)*rtShadowMeta.y+uint(pixel.x)];
@@ -86,7 +86,7 @@ bool rtScreenShadow(uint light, out float visibility) {
     //   otekini birakmak bu satiri sessizce her fragman icin false yapar ve
     //   cascade'i devretmis bir isik tamamen aydinlik kalir.
     float sampleDepth = uintBitsToFloat(sampleValue.y);
-    if (sampleDepth >= 1.0 || abs(sampleDepth-gl_FragCoord.z) > 2e-7) return false;
+    if (sampleDepth >= 1.0 || abs(sampleDepth-MP_FRAG_COORD.z) > 2e-7) return false;
     float center = (sampleValue.x & (1u << light)) != 0u ? 0.0 : 1.0;
     visibility = rtReceiverVisibility(pixel, 1u << light, sampleDepth, center);
     return true;

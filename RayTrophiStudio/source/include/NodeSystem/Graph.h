@@ -375,7 +375,9 @@ namespace NodeSystem {
                     for (auto& link : links) {
                         if (link.startPinId == outPin.id) {
                             NodeBase* consumer = getPinOwner(link.endPinId);
-                            if (consumer && !visited.count(consumer->id)) {
+                            // A stored result does not change with its inputs.
+                            if (consumer && !visited.count(consumer->id) &&
+                                !consumer->holdsStoredOutput()) {
                                 toProcess.push(consumer->id);
                             }
                         }

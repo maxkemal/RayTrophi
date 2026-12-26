@@ -397,7 +397,8 @@ bool VulkanBackendAdapter::packPreviewWorldUniforms(
     worldSun[0] = m_cachedWorld.nishita.sun_direction.x;
     worldSun[1] = m_cachedWorld.nishita.sun_direction.y;
     worldSun[2] = m_cachedWorld.nishita.sun_direction.z;
-    worldSun[3] = m_cachedWorld.nishita.sun_intensity;
+    // No sun disc once the sun is down (it would show below the horizon).
+    worldSun[3] = m_cachedWorld.nishita.sun_intensity * (1.0f - m_night.night);
     atmosphereA[0] = static_cast<float>(m_cachedWorld.advanced.multi_scatter_enabled);
     atmosphereA[1] = m_cachedWorld.advanced.multi_scatter_factor;
     atmosphereA[2] = m_cachedWorld.nishita.mie_anisotropy;
@@ -522,6 +523,9 @@ bool VulkanBackendAdapter::refreshWorldSkyCapture(uint64_t& signature) {
     const bool overlay = packPreviewWorldUniforms(
         push.worldColor, push.worldParams, push.worldSun,
         push.atmosphereA, push.atmosphereB);
+    // The disc is not baked, so the sun matters only through the LUT, whose
+    // signature is in the stamp below (it also covers moonlight and airglow).
+    std::fill(std::begin(push.worldSun), std::end(push.worldSun), 0.0f);
 
     std::array<VulkanRT::ImageHandle, 3> luts{};
     bool hasLuts = true;
@@ -555,6 +559,7 @@ bool VulkanBackendAdapter::refreshWorldSkyCapture(uint64_t& signature) {
     uint64_t stamp = hashBytes(&push, sizeof(push));
     const VkImageView views[3] = {skyView->view, transmittance->view, env->view};
     stamp = hashBytes(views, sizeof(views), stamp);
+    stamp = hashBytes(&m_atmosphereLutSignature, sizeof(m_atmosphereLutSignature), stamp);
     signature = stamp;
     if (state->skyCaptured && state->skySignature == stamp) return true;
 

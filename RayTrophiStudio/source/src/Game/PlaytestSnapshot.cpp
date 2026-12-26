@@ -5,6 +5,7 @@
 #include "Api/RtApiPhysics.h"
 #include "Api/RtApiWorld.h"
 #include "Light.h"
+#include "LiveWorld/SceneSpawns.h"
 #include "RigidBodySystem.h"
 #include "TriangleMesh.h"
 #include "globals.h"
@@ -110,6 +111,8 @@ void PlaytestSnapshot::capture(SceneData &scene, const Vec3 *override_player_pos
         player_yaw_rad_ = ctrl.config().spawn_yaw;
     }
     report_ = Report{};
+    spawn_mark_ = LiveWorld::sceneSpawns().registry().mark();
+    world_ = LiveWorld::worldState();
     impl_ = std::make_shared<Impl>();
 
     // Flat meshes, first mesh per nodeName wins: that is the mesh getFlatNodeMesh() (and so
@@ -175,6 +178,12 @@ void PlaytestSnapshot::restore(SceneData &scene, bool keep_snapshot) {
     }
     Report report;
     bool refit = false;
+
+    // 0. Objects born during the session, while nothing else has looked at the scene yet.
+    report.spawned_removed = LiveWorld::despawnSince(scene, spawn_mark_);
+    // What happened to generated plants during the session did not happen.
+    LiveWorld::worldState() = world_;
+    LiveWorld::jumpWorldTo(world_.clock.seconds);
 
     // 1. Physics first. Rigid bodies write their motion into mesh VERTICES (rigid baker),
     // not into the transform, so the transform snapshot below cannot undo it. resetRuntime
@@ -371,6 +380,7 @@ nlohmann::json PlaytestSnapshot::status() const {
             {"last_restore",
              {{"objects_restored", report_.objects_restored},
               {"objects_missing", report_.objects_missing},
+              {"spawned_removed", report_.spawned_removed},
               {"lights_restored", report_.lights_restored},
               {"force_fields_restored", report_.force_fields_restored},
               {"constraints_restored", report_.constraints_restored},

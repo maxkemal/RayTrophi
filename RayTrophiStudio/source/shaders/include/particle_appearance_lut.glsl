@@ -106,7 +106,9 @@ void particleLighting(int row, vec3 center, out vec4 shade, out vec3 l1, out vec
         amb = vec3(0.4);
         return;
     }
-    float bright = clamp(sqrt(e_total / e_ref), 0.55, 1.6);
+    vec2 s26 = lutZW(base, 26);
+    float brightFloor = (s26.y > 0.5) ? clamp(s26.x, 0.0, 0.55) : 0.55;
+    float bright = clamp(sqrt(e_total / e_ref), brightFloor, 1.6);
     float k = bright / e_total;
     c1 = r1 * k;
     c2 = max(e2, 0.0) > 0.0 ? r2 * k : vec3(0.0);

@@ -4,6 +4,7 @@
 #endif
 #include <sstream>
 #include "Core/RuntimeSceneViewer.h"
+#include "MeshEdit/SplineObject.h"
 #include "PlayerExitAudio.h"
 #include "Api/ViewportCaptureState.h"
 #include "Core/PlayerAtmosphere.h"
@@ -19,6 +20,8 @@
 #include "Animation/RigPoseView.h"
 
 #include "Core/VulkanSceneSync.h"
+#include "LiveWorld/SceneSpawns.h"
+#include "LiveWorld/WorldState.h"
 #include "Core/RuntimeSimulationClock.h"
 #include "PostProcess/PostService.h"
 #include "Game/GameModule.h"
@@ -112,6 +115,25 @@ rtapi::Result validateProjectSlice(const std::string& path) {
 // project saved with geometry off) cannot be re-cut here, and the rigid bodies bound
 // to those missing shards would still count as group members (dragging the group
 // centre toward the origin), so they are dropped.
+// True once after any scatter group's authored state moved on (placement, wind
+// switch, shadow policy). Dozens of groups, so this is free per frame.
+bool scatterRevisionsChanged() {
+    static std::uint64_t seen = 0;
+    std::uint64_t key = 1469598103934665603ull;
+    const auto mix = [&key](std::uint64_t v) { key = (key ^ v) * 1099511628211ull; };
+    for (const auto& group : InstanceManager::getInstance().getGroups()) {
+        if (group.transient) continue; // simulation bridges raise g_gpu_refit_pending
+        mix(static_cast<std::uint64_t>(group.id));
+        mix(group.transform_revision);
+        mix(group.instances.size());
+        mix(group.wind_settings.enabled ? 1u : 0u);
+        mix(static_cast<std::uint64_t>(group.localShadowInvalidation()));
+    }
+    if (key == seen) return false;
+    seen = key;
+    return true;
+}
+
 void reconcileFractureShards(SceneData& scene) {
     if (scene.fracture_recipes.empty()) {
         return;
@@ -357,6 +379,8 @@ rtapi::Result RuntimeSceneViewer::prepareScene() {
             std::dynamic_pointer_cast<GasVolume>(object)) {
             continue;
         }
+        // A spline is authoring data (trails, roads, guides); it draws nothing itself.
+        if (std::dynamic_pointer_cast<MeshEdit::SplineObject>(object)) continue;
         const auto mesh = flatMesh(object);
         if (!mesh) {
             return rtapi::Result::fail(
@@ -931,9 +955,35 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
                    step.interaction_hint || step.foliage_updated;
     const bool transformsChanged = g_gpu_refit_pending;
     const bool rendered = backend_->getViewportMode() == Backend::ViewportMode::Rendered;
-    direct_rt_geometry_dirty_ |= g_viewport_raster_rebuild_pending;
+    const bool spawned = !LiveWorld::sceneSpawns().changes().empty();
+    direct_rt_geometry_dirty_ |= g_viewport_raster_rebuild_pending || (spawned && !rendered);
     bool rt_refit = false;
 
+    // Before the refit below: a body may be born and move in the same frame.
+    // Full RT has no raster copy to update; restoreRaster() builds the current scene.
+    if (spawned) {
+        changed = true;
+        if (rendered) {
+            auto* vulkan = dynamic_cast<Backend::VulkanBackendAdapter*>(backend_);
+            direct_rt_geometry_dirty_ |=
+                !applyRtSpawnChanges(direct_rt_geometry_dirty_ ? nullptr : vulkan, scene, nullptr);
+        } else {
+            g_viewport_raster_rebuild_pending |= !applySpawnChanges(backend_);
+        }
+    }
+    // Plants the world's ledger hid or gave back: only their masks change. One copy exists at a
+    // time here, and building either reads the ledger.
+    if (LiveWorld::plantsStale(rendered ? LiveWorld::SceneCopy::RayTraced : LiveWorld::SceneCopy::Raster)) {
+        LiveWorld::clearPlantsStale(LiveWorld::SceneCopy::Raster);
+        LiveWorld::clearPlantsStale(LiveWorld::SceneCopy::RayTraced);
+        changed = true;
+        auto* vulkan = dynamic_cast<Backend::VulkanBackendAdapter*>(backend_);
+        if (rendered) {
+            direct_rt_geometry_dirty_ |= !vulkan || !vulkan->applyRtScatterVisibility();
+        } else if (!g_viewport_raster_rebuild_pending && !g_viewport_raster_scatter_update_pending) {
+            g_viewport_raster_scatter_update_pending = !vulkan || !vulkan->applyRasterScatterVisibility();
+        }
+    }
     if (g_geometry_deform_pending) {
         RTPERF_FRAME_SCOPE("player.advance.deform_refit");
         g_geometry_deform_pending = false;
@@ -982,8 +1032,10 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         g_gpu_refit_pending = false;  // a full build carries the current transforms
         ++raster_rebuilds_;
         changed = true;
-    } else if (g_gpu_refit_pending || step.foliage_updated) {
-        // Wind changes the scatter group revision without setting the global refit flag.
+    } else if (g_gpu_refit_pending || step.foliage_transforms_changed || scatterRevisionsChanged()) {
+        // CPU wind and trampled plants change the scatter group revision without setting
+        // the global refit flag. GPU wind moves no matrix: with 650k plants an
+        // unconditional sync cost 12 ms of CPU every frame.
         // Coalesce both requests so a moving actor never causes a second upload.
         RTPERF_FRAME_SCOPE("player.advance.raster_transform_sync");
         backend_->syncRasterInstanceTransforms(scene.world.objects);

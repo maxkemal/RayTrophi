@@ -1,0 +1,73 @@
+[
+  {
+    "species": "Weeping Willow",
+    "layer": "tree",
+    "temperature": [
+      9,
+      40
+    ],
+    "moisture": [
+      0.65,
+      1
+    ],
+    "slope_max": 18,
+    "probability": 0.65,
+    "shore_m": 12
+  },
+  {
+    "species": "English Oak",
+    "layer": "tree",
+    "temperature": [
+      8,
+      40
+    ],
+    "moisture": [
+      0.4,
+      1
+    ],
+    "slope_max": 30,
+    "probability": 0.28
+  },
+  {
+    "species": "Scots Pine",
+    "layer": "tree",
+    "temperature": [
+      -20,
+      16
+    ],
+    "moisture": [
+      0.12,
+      0.68
+    ],
+    "slope_max": 38,
+    "probability": 0.36
+  },
+  {
+    "species": "Compact Boxwood",
+    "layer": "shade",
+    "temperature": [
+      6,
+      35
+    ],
+    "moisture": [
+      0.35,
+      1
+    ],
+    "slope_max": 32,
+    "probability": 0.42
+  },
+  {
+    "species": "Spreading Juniper",
+    "layer": "dwarf",
+    "temperature": [
+      -25,
+      10
+    ],
+    "moisture": [
+      0.05,
+      0.7
+    ],
+    "slope_max": 40,
+    "probability": 0.3
+  }
+]

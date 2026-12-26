@@ -708,6 +708,7 @@ json renderStatusSnapshot(const State &s) {
         {"probe_producer_actual", probe.producer},
         {"probe_follow_camera", probe.follow_camera},
         {"probe_bounce", probe.bounce.requested},
+        {"probe_shadow_fill", rtapi::rayFusionProbeShadowFill()},
         {"upscale", s.preferences["render"].value("upscale", std::string("auto"))},
         {"upscale_quality",
          s.preferences["render"].value("upscale_quality", std::string("auto"))},
@@ -733,7 +734,7 @@ bool oneOf(const std::string &value, std::initializer_list<const char *> options
 void validateRenderConfig(const json &config) {
     keys(config, {"quality", "preview_lighting", "taa", "taa_samples", "dof",
                   "rt_shadow", "depth_prepass", "surface_normal_maps", "probe_enabled",
-                  "probe_producer", "probe_follow_camera", "probe_bounce",
+                  "probe_producer", "probe_follow_camera", "probe_bounce", "probe_shadow_fill",
                   "presentation_tier", "upscale", "upscale_quality", "denoiser"});
     if (config.contains("presentation_tier")) {
         require(config["presentation_tier"].is_string() &&
@@ -808,6 +809,11 @@ void validateRenderConfig(const json &config) {
     if (config.contains("probe_bounce")) {
         require(config["probe_bounce"].is_boolean(), "probe_bounce must be a boolean");
     }
+    if (config.contains("probe_shadow_fill")) {
+        const json &fill = config["probe_shadow_fill"];
+        require(fill.is_number() && fill.get<double>() >= 0.0 && fill.get<double>() <= 1.0,
+                "probe_shadow_fill must be a number between 0 and 1");
+    }
 }
 
 void applyRenderSettings(State &s, const json &patch) {
@@ -846,7 +852,14 @@ void applyRenderSettings(State &s, const json &patch) {
         require(res.ok, res.error);
     }
     if (patch.contains("depth_prepass")) {
-        const auto res = rtapi::setRasterDepthPrepass(patch["depth_prepass"].get<bool>());
+#ifdef __ANDROID__
+        const bool prepass = patch["depth_prepass"].get<bool>();
+#else
+        // A saved "off" would disable single-pass raster for good, and the
+        // desktop settings page no longer offers a way back.
+        const bool prepass = true;
+#endif
+        const auto res = rtapi::setRasterDepthPrepass(prepass);
         require(res.ok, res.error);
     }
     if (patch.contains("surface_normal_maps")) {
@@ -864,6 +877,9 @@ void applyRenderSettings(State &s, const json &patch) {
     }
     if (patch.contains("probe_bounce")) {
         rtapi::setRayFusionProbeBounce(patch["probe_bounce"].get<bool>());
+    }
+    if (patch.contains("probe_shadow_fill")) {
+        rtapi::setRayFusionProbeShadowFill(patch["probe_shadow_fill"].get<float>());
     }
     // upscale / upscale_quality / denoiser are applied by applySmartRender,
     // which needs the whole saved preference plus the live device state.
@@ -1728,6 +1744,7 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
                 {"probe_enabled", false},
                 {"probe_follow_camera", false},
                 {"probe_bounce", false},
+                {"probe_shadow_fill", 0.7},
                 {"presentation_tier", "fast_raster"},
             };
             applyRenderSettings(s, resetDefaults);

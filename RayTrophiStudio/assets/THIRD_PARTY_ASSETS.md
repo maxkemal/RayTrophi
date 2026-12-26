@@ -127,6 +127,47 @@ remains in the authoring library for audition.
 
 ---
 
+## Wildlife clips
+
+**Affected path:** `assets/audio/wildlife/` (mono 48 kHz PCM16). Per-file source page,
+author, licence, cut times and processing are in `assets/audio/wildlife/SOURCES.json`.
+
+| Kinds | Source | Licence |
+|---|---|---|
+| `cricket`, `bee`, `deer` (elk bugle), `owl` (spotted owl), `wolf`, `crow_1`/`crow_2` (common raven) | US National Park Service [Sound Gallery](https://www.nps.gov/subjects/sound/gallery.htm) and [Yellowstone Sound Library](https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm) | Public domain |
+| `crow_3`/`crow_4` | [American Crow](https://commons.wikimedia.org/wiki/File:American_Crow.ogg), G McGrane | Public domain |
+| `sparrow` | [House Sparrow](https://commons.wikimedia.org/wiki/File:House_Sparrow.ogg), Gypsypkd | Public domain |
+| `hawk` | Freesound [1888software #575524](https://freesound.org/people/1888software/sounds/575524/), [loganzsound #875513](https://freesound.org/people/loganzsound/sounds/875513/) (public preview MP3s) | CC0 1.0 |
+| `step_snow` | [42 Snow and Gravel Footsteps](https://opengameart.org/content/42-snow-and-gravel-footsteps), Corsica_S, extracted by Iwan Gabovitch | CC0 1.0 |
+| `step_grass`, `step_stone` | [Fantozzi's Footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) (`step_grass` is the pack's grass-like "Sand" set) | CC0 1.0 |
+| `hare_rustle` | [Different steps on wood, stone, leaves...](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud), TinyWorlds | CC0 1.0 |
+| `gnat` | Synthesized by `scripts/dev/gen_wildlife_audio.py` | Project code output (MIT) |
+
+Governing statements, quoted from the NPS pages:
+
+> The files available here were recorded in the park and are in the public domain. They may be
+> downloaded and used without limitation; however, please credit the "National Park Service"
+> where appropriate.
+
+> The files are in the public domain and may be downloaded. Enjoy, and please give the
+> appropriate credit.
+
+Nothing here restricts selling or redistribution. Credit the National Park Service (some
+Yellowstone recordings: NPS & MSU Acoustic Atlas / Jennifer Jerrett) where credits are shown.
+
+---
+
+## Fauna models (`assets/fauna/models/`)
+
+| File | Source | Licence |
+|---|---|---|
+| `red_deer.glb` | "Realistic Deer 3D Model 2.0 (Demo Free Download)" by WildMesh 3D (Sketchfab), modified | CC-BY-4.0, **credit required** |
+| `wolf.glb`, `fox.glb`, deer motions | archive FBX files that match the Quaternius animated animal pack, modified | CC0 by match, download page not confirmed |
+
+**Status: test scenes only. Git-ignored, not distributed.** Details: `assets/fauna/animals/SOURCES.md`.
+
+---
+
 ## Vegetation — ProcThreeTree (MIT)
 
 `assets/vegetation/trees/ProcThreeTree/` holds local exports made with

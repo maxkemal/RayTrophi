@@ -675,6 +675,7 @@ vec3 safeNormalize(vec3 v, vec3 fallback);
 
 // Water V4 W3a: the RT ocean/lake grid (WaterRtSurface.h).
 #include "water/water_rt_surface.glsl"
+#include "fauna_rt_surface.glsl"
 
 // ============================================================
 // Ambient Occlusion tracer (material VM's AO op — see MP_HAS_AO above)
@@ -945,6 +946,9 @@ void writePrimarySkinnedMotion(uint blas, uvec3 indices, vec3 bary) {
 // ============================================================
 // Main — Closest Hit Entry Point
 // ============================================================
+#define TERRAIN_RAY
+#include "terrain_layer_sampling.glsl"
+
 void shadeSceneHit() {
     payload.skipGasVolumes = false;
     // ----------------------------------------------------------
@@ -1040,6 +1044,16 @@ void shadeSceneHit() {
         shadeWaterV4Surface(hitPos, rayDir, geomNormalRaw, restXZ, matIndex);
         return;
     }
+    if (!foamSphereHit && faunaIsRtHit() && geo.waterAddr != 0ul) {
+        WaterVertexBuffer record = WaterVertexBuffer(geo.waterAddr); // colour, previous position
+        vec3 coat = record.w[i0 * 2].rgb * bary.x + record.w[i1 * 2].rgb * bary.y
+                  + record.w[i2 * 2].rgb * bary.z;
+        vec3 previous = record.w[i0 * 2 + 1].xyz * bary.x + record.w[i1 * 2 + 1].xyz * bary.y
+                      + record.w[i2 * 2 + 1].xyz * bary.z;
+        shadeFaunaSurface(coat, previous, hitPos, rayDir, geomNormalRaw, worldNormal,
+                          record, bary, objV1 - objV0, objV2 - objV0);
+        return;
+    }
 
     // Geometry-node Pointiness: same barycentric blend of the same per-vertex attribute the
     // CPU render interpolates (MeshPointiness.h). 0.5 (flat) whenever the block is absent —
@@ -1115,6 +1129,12 @@ void shadeSceneHit() {
     }
     if (!surfaceFrontFace) {
         geomNormal = -geomNormalRaw;
+    }
+    // Foliage normals are bent toward the crown and may still face away from the ray.
+    // Lit like that, a leaf's Fresnel saturates and it mirrors the sky.
+    // Same rule as material_preview_frag.frag.
+    if (dot(worldNormal, rayDir) > 0.0) {
+        worldNormal = -worldNormal;
     }
 
     // Closed triangle-mesh volume boundary.  Do not shade the shell as a
@@ -1334,6 +1354,8 @@ void shadeSceneHit() {
             for (int k = 0; k < 4; k++) weights[k] /= totalW;
 
             vec3  blendAlbedo    = vec3(0.0);
+            vec3  meanAlbedo     = vec3(0.0);
+            bool  tinted = tl.macro_color_tex > 0u && tl.macro_color_strength > 0.0;
             float blendRoughness = 0.0;
             float blendMetallic  = 0.0;
             float blendTransmission = 0.0;
@@ -1343,6 +1365,26 @@ void shadeSceneHit() {
             bool  anyNormalTex   = false;
 
             uint activeCount = min(tl.layer_count, 4u);
+            TerrainProjection tp = terrainProject(tl.overlay_mask, hitUV, hitPos, worldNormal,
+                vec3(0), vec3(0), gl_HitTEXT);
+            bool relief = (tl.overlay_mask & 16u) != 0u;
+            float surfaceHeight = 0.5;
+            if (relief) {
+                float sum = 0.0;
+                float moment = 0.0;
+                for (uint j = 0u; j < activeCount; ++j) {
+                    if (weights[j] <= 0.0) continue;
+                    Material layer = materials.m[tl.layer_mat_id[j]];
+                    float h = terrainRelief(layer, tp, tl.layer_uv_scale[j]);
+                    weights[j] = terrainScore(weights[j], h);
+                    sum += weights[j];
+                    moment += weights[j] * h;
+                }
+                if (sum > 0.0) {
+                    surfaceHeight = moment / sum;
+                    for (uint j = 0u; j < activeCount; ++j) weights[j] /= sum;
+                }
+            }
             for (uint k = 0u; k < activeCount; k++) {
                 if (weights[k] < 0.001) continue;
                 Material lm = materials.m[tl.layer_mat_id[k]];
@@ -1352,16 +1394,17 @@ void shadeSceneHit() {
                 // Layer albedo
                 vec3 lAlbedo = max(vec3(lm.albedo_r, lm.albedo_g, lm.albedo_b), vec3(0.0));
                 if (int(lm.albedo_tex) > 0) {
-                    lAlbedo = texture(materialTextures[nonuniformEXT(int(lm.albedo_tex))], layerUV).rgb;
+                    lAlbedo = terrainRead(lm.albedo_tex, lm, tp, tl.layer_uv_scale[k], layerUV, vec2(0), vec2(0)).rgb;
                 }
                 blendAlbedo += weights[k] * lAlbedo;
+                meanAlbedo += weights[k] * (tinted && int(lm.albedo_tex) > 0 ? terrainTone(lm.albedo_tex) : lAlbedo);
 
                 // Layer roughness — terrain layers use the same per-material flag bits
                 // as the parent terrain material; channel selection follows pbr_texture_policy.
                 float lRough = clamp(lm.roughness, 0.0, 1.0);
                 if (int(lm.roughness_tex) > 0) {
                     lRough = samplePackedRoughness(
-                        texture(materialTextures[nonuniformEXT(int(lm.roughness_tex))], layerUV),
+                        terrainRead(lm.roughness_tex, lm, tp, tl.layer_uv_scale[k], layerUV, vec2(0), vec2(0)),
                         0.0, lm.flags);
                 }
                 blendRoughness += weights[k] * lRough;
@@ -1370,14 +1413,14 @@ void shadeSceneHit() {
                 float lMetal = clamp(lm.metallic, 0.0, 1.0);
                 if (int(lm.metallic_tex) > 0) {
                     lMetal = samplePackedMetallic(
-                        texture(materialTextures[nonuniformEXT(int(lm.metallic_tex))], layerUV),
+                        terrainRead(lm.metallic_tex, lm, tp, tl.layer_uv_scale[k], layerUV, vec2(0), vec2(0)),
                         lm.flags);
                 }
                 blendMetallic += weights[k] * lMetal;
 
                 float lTransmission = clamp(lm.transmission, 0.0, 1.0);
                 if (int(lm.transmission_tex) > 0) {
-                    lTransmission = texture(materialTextures[nonuniformEXT(int(lm.transmission_tex))], layerUV).r;
+                    lTransmission = terrainRead(lm.transmission_tex, lm, tp, tl.layer_uv_scale[k], layerUV, vec2(0), vec2(0)).r;
                 }
                 blendTransmission += weights[k] * lTransmission;
                 blendIor += weights[k] * max(lm.ior, 1.0);
@@ -1387,7 +1430,7 @@ void shadeSceneHit() {
                 // Layers without a normal map contribute a flat (0,0,1) tangent-space vector.
                 if (int(lm.normal_tex) > 0) {
                     vec3 ns = decodeNormalMapSample(
-                        texture(materialTextures[nonuniformEXT(int(lm.normal_tex))], layerUV).rgb,
+                        terrainRead(lm.normal_tex, lm, tp, tl.layer_uv_scale[k], layerUV, vec2(0), vec2(0)).rgb,
                         lm.flags);
                     ns.x *= lm.normal_strength;
                     ns.y *= lm.normal_strength;
@@ -1399,9 +1442,10 @@ void shadeSceneHit() {
             }
 
             // Macro Color Map (SatMap) blending
-            if (tl.macro_color_tex > 0u && tl.macro_color_strength > 0.0) {
+            if (tinted) {
                 vec4 mColor = texture(materialTextures[nonuniformEXT(int(tl.macro_color_tex))], hitUV);
-                blendAlbedo = mix(blendAlbedo, mColor.rgb, clamp(tl.macro_color_strength * mColor.a, 0.0, 1.0));
+                blendAlbedo = terrainTint(blendAlbedo, meanAlbedo, mColor.rgb,
+                    clamp(tl.macro_color_strength * mColor.a, 0.0, 1.0));
             }
 
             // Independent semantic controls: R=Flow, G=Wetness, B=Ice,
@@ -1468,16 +1512,23 @@ void shadeSceneHit() {
                     vec2 overlayUV = hitUV * tl.layer_uv_scale[4u + s];
                     overlayUV = applyMaterialUVTransform(om, overlayUV);
 
+                    if (relief) {
+                        float h = terrainRelief(om, tp, tl.layer_uv_scale[4u + s]);
+                        float top = terrainScore(coverage, h);
+                        float under = terrainScore(1.0 - coverage, surfaceHeight);
+                        coverage = top / max(top + under, 1e-8);
+                        surfaceHeight = mix(surfaceHeight, h, coverage);
+                    }
                     vec3 oAlbedo = max(vec3(om.albedo_r, om.albedo_g, om.albedo_b), vec3(0.0));
                     if (int(om.albedo_tex) > 0) {
-                        oAlbedo = texture(materialTextures[nonuniformEXT(int(om.albedo_tex))], overlayUV).rgb;
+                        oAlbedo = terrainRead(om.albedo_tex, om, tp, tl.layer_uv_scale[4u + s], overlayUV, vec2(0), vec2(0)).rgb;
                     }
                     blendAlbedo = mix(blendAlbedo, oAlbedo, coverage);
 
                     float oRough = clamp(om.roughness, 0.0, 1.0);
                     if (int(om.roughness_tex) > 0) {
                         oRough = samplePackedRoughness(
-                            texture(materialTextures[nonuniformEXT(int(om.roughness_tex))], overlayUV),
+                            terrainRead(om.roughness_tex, om, tp, tl.layer_uv_scale[4u + s], overlayUV, vec2(0), vec2(0)),
                             0.0, om.flags);
                     }
                     blendRoughness = mix(blendRoughness, oRough, coverage);
@@ -1485,21 +1536,21 @@ void shadeSceneHit() {
                     float oMetal = clamp(om.metallic, 0.0, 1.0);
                     if (int(om.metallic_tex) > 0) {
                         oMetal = samplePackedMetallic(
-                            texture(materialTextures[nonuniformEXT(int(om.metallic_tex))], overlayUV),
+                            terrainRead(om.metallic_tex, om, tp, tl.layer_uv_scale[4u + s], overlayUV, vec2(0), vec2(0)),
                             om.flags);
                     }
                     blendMetallic = mix(blendMetallic, oMetal, coverage);
 
                     float oTransmission = clamp(om.transmission, 0.0, 1.0);
                     if (int(om.transmission_tex) > 0) {
-                        oTransmission = texture(materialTextures[nonuniformEXT(int(om.transmission_tex))], overlayUV).r;
+                        oTransmission = terrainRead(om.transmission_tex, om, tp, tl.layer_uv_scale[4u + s], overlayUV, vec2(0), vec2(0)).r;
                     }
                     blendTransmission = mix(blendTransmission, oTransmission, coverage);
                     blendIor = mix(blendIor, max(om.ior, 1.0), coverage);
 
                     if (int(om.normal_tex) > 0) {
                         vec3 ons = decodeNormalMapSample(
-                            texture(materialTextures[nonuniformEXT(int(om.normal_tex))], overlayUV).rgb,
+                            terrainRead(om.normal_tex, om, tp, tl.layer_uv_scale[4u + s], overlayUV, vec2(0), vec2(0)).rgb,
                             om.flags);
                         ons.x *= om.normal_strength;
                         ons.y *= om.normal_strength;
@@ -2440,6 +2491,14 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
         ? clamp(mat.translucent, 0.0, 1.0) : 0.0;
     if (thinShare > 0.0 && (mat.flags & MATERIAL_FLAG_ALPHA_CUTOUT) != 0u &&
         transmission == 0.0 && mat.clearcoat <= 0.001 && mat.subsurface_amount == 0.0 && matx.sheen <= 0.001) {
+        // Underside: paler, cooler and more matte. material_preview_frag.frag uses the same values.
+        // The base colour factor is not a tint here: textured materials ignore it in front.
+        if (!surfaceFrontFace) {
+            float luma = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
+            albedo = clamp(mix(albedo, vec3(luma * 1.16) * vec3(0.95, 1.03, 0.90), 0.22),
+                           vec3(0.0), vec3(1.0));
+            roughness = clamp(roughness + 0.16, 0.04, 1.0);
+        }
         // Filter the same grazing lobe for direct evaluation, MIS and scattering.
         float grazing = 1.0 - clamp(dot(worldNormal, -rayDir), 0.0, 1.0);
         float a = roughness * roughness;

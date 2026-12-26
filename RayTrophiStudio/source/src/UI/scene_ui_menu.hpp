@@ -1,4 +1,11 @@
+#ifndef RT_PLAYER
+#ifndef RT_PLAYER
+#include "Import/StudioUsdExport.h"
+#endif
+#include "Import/StudioUsd.h"
+#endif
 #include "UI/GrainGeneratorUI.h"
+#include "MaterialPurgeMenu.h"
 #include "UI/GameToolsUI.h"
 #include "UI/PlayTransportBar.h"
 #include "UI/UvEditorUI.h"
@@ -591,11 +598,16 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
             // ================================================================
             if (ImGui::MenuItem("Import Model...", "Ctrl+I")) {
 #ifdef _WIN32
-                std::string file = openFileDialogW(L"3D Files\0*.gltf;*.glb;*.fbx;*.obj\0All Files\0*.*\0");
-                if (!file.empty()) {
+                std::string file = openFileDialogW(L"3D Files\0*.gltf;*.glb;*.fbx;*.obj;*.usd;*.usda;*.usdc;*.usdz\0USD\0*.usd;*.usda;*.usdc;*.usdz\0All Files\0*.*\0");
+                if (StudioUsd::accepts(file)) {
+                    std::string error;
+                    if (!StudioUsd::begin(*this, file, error)) {
+                        SCENE_LOG_ERROR(error);
+                    }
+                } else if (!file.empty()) {
                     rendering_stopped_cpu = true;
                     rendering_stopped_gpu = true;
-                    
+
                     scene_loading = true;
                     scene_loading_done = false;
                     pending_project_ui_restore = false;
@@ -653,6 +665,9 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
 #endif
             }
 
+#ifndef RT_PLAYER
+            StudioUsd::exportMenu(ctx);
+#endif
             if (ImGui::MenuItem("Export Scene (.glb/.gltf)...", nullptr)) {
                  SceneExporter::getInstance().show_export_popup = true;
             }
@@ -696,6 +711,7 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
         }
 
         if (ImGui::BeginMenu("Edit")) {
+            MaterialPurgeMenu::item();
              const bool block_history_actions =
                  g_scene_loading_in_progress.load() ||
                  scene_loading.load() ||
@@ -1258,6 +1274,8 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
     }
     ImGui::PopStyleVar(8);
     ImGui::PopStyleColor(8);
+
+    MaterialPurgeMenu::dialog();
 
     // Bake progress — HUD message updated in-place each frame (no new entries, no flickering).
     {

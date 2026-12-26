@@ -119,7 +119,8 @@ std::uint64_t systemAvailableMemoryBytes() {
 #ifdef _WIN32
     MEMORYSTATUSEX status{};
     status.dwLength = sizeof(status);
-    return GlobalMemoryStatusEx(&status) ? static_cast<std::uint64_t>(status.ullAvailPhys) : 0;
+    // Allocations fail when the commit limit is reached, even with free RAM left.
+    return GlobalMemoryStatusEx(&status) ? static_cast<std::uint64_t>((std::min)(status.ullAvailPhys, status.ullAvailPageFile)) : 0;
 #else
     const long pages = sysconf(_SC_AVPHYS_PAGES);
     const long page_size = sysconf(_SC_PAGESIZE);

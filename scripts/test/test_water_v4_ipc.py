@@ -41,6 +41,19 @@ class WaterV4IpcTest(unittest.TestCase):
         self.assertIn("culled_slices", cascade)
         self.assertIn("slices", cascade)
 
+    def test_turbidity(self) -> None:
+        from rt_ipc import RtIpcError
+        body = self.ipc.call("water.create", kind="ocean", preset="calm_ocean")["body"]
+        key = int(body["id"])
+        self.created_ids.append(key)
+        self.assertEqual(body["material"]["turbidity"], 0.0)
+        self.ipc.call("water.update", id=key, patch={"material": {"turbidity": 0.37}})
+        for invalid in (-0.1, 1.01, "mud"):
+            with self.assertRaises(RtIpcError):
+                self.ipc.call("water.update", id=key, patch={"material": {"turbidity": invalid}})
+        saved = self.ipc.call("water.get", id=key)["body"]
+        self.assertAlmostEqual(saved["material"]["turbidity"], 0.37, places=5)
+
     def test_create_query_clip_and_remove(self) -> None:
         ocean = self.ipc.call(
             "water.create",

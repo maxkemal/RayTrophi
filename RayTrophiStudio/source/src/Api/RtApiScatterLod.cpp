@@ -11,6 +11,7 @@
 #include "InstanceManager.h"
 #include "ProjectManager.h"
 #include "Viewport/ScatterLod.h"
+#include "Viewport/ScatterLodReport.h"
 #include "Viewport/ScatterLodSource.h"
 #include "Api/RtApiScatter.h"
 #include "Api/RtApiRender.h"
@@ -46,6 +47,7 @@ Result getScatterLod(const std::string& group_id_or_name, ScatterLodInfo& out) {
     const ScatterLod::Resolved r =
         ScatterLod::resolve(s, isFoliage(*group), maxSourceTris, maxSourceRadius);
     out = ScatterLodInfo{};
+    out.built_meshes_json = ScatterLodReport::read(group->id).dump();
     out.mode = ScatterLod::modeName(ScatterLod::modeOf(s));
     out.foliage = isFoliage(*group);
     out.lod1_px = s.lod1_px;

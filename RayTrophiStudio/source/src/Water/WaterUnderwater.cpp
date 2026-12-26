@@ -31,6 +31,7 @@ UnderwaterCameraState evaluateUnderwaterCameraState(const WaterWorld& world,
 
     state.bodyId = sample.bodyId;
     state.waterHeight = sample.height;
+    state.meanHeight = sample.surfaceElevation;
     state.optics = body->underwater;
 
     const float halfBand = (std::max)(nearPlaneMeters, body->underwater.meniscusThickness);
@@ -86,6 +87,8 @@ GpuWaterUnderwaterPush packUnderwaterPushConstants(const UnderwaterCameraState& 
     pc.meniscusParams[1] = state.optics.meniscusThickness;
     pc.meniscusParams[2] = state.optics.causticProjection;
     pc.meniscusParams[3] = state.isIntersectingMeniscus ? 1.0f : 0.0f;
+    pc.surface[0] = state.meanHeight;
+    pc.surface[1] = state.waterHeight;
     return pc;
 }
 

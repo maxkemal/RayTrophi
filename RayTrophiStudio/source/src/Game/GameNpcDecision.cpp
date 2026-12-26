@@ -134,7 +134,7 @@ void updateNpcDecision(const std::string& id, const std::vector<std::string>& ta
         release(id, d);
         d.group = group;
     }
-    if (npc.role == "idle" || npc.role == "flee") {
+    if (npc.role == "idle" || npc.role == "flee" || npc.role == "friend") {
         return;
     }
     auto* member = npcDutyTeam().find(id);

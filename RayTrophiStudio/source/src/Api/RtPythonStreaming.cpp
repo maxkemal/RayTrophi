@@ -263,36 +263,6 @@ void registerStreamingBindings(py::module_& module, py::module_& viewport) {
        py::arg("impact_pool_budget_mb") = py::none(),
        "Configure Faz 4A texture mip streaming and impact paint LRU pool.");
 
-    viewport.def("vis_buffer_stats", []() {
-        rtapi::VisBufferStatsInfo s;
-        requireResult(rtapi::getVisBufferStats(s));
-        py::dict d;
-        d["ready"] = s.ready;
-        d["active"] = s.active;
-        d["mode"] = s.mode;
-        d["width"] = s.width;
-        d["height"] = s.height;
-        d["pixels_shaded"] = s.pixels_shaded;
-        d["lod0_pixels"] = s.lod0_pixels;
-        d["lod1_pixels"] = s.lod1_pixels;
-        d["lod2_plus_pixels"] = s.lod2_plus_pixels;
-        d["coverage_pct"] = s.coverage_pct;
-        return d;
-    }, "Return Faz 4B 64-bit Visibility Buffer status and telemetry.");
-
-    viewport.def("set_vis_buffer", [](const std::string& mode) {
-        rtapi::VisBufferStatsInfo s;
-        requireResult(rtapi::setVisBufferMode(mode, s));
-        py::dict d;
-        d["ready"] = s.ready;
-        d["active"] = s.active;
-        d["mode"] = s.mode;
-        d["pixels_shaded"] = s.pixels_shaded;
-        d["coverage_pct"] = s.coverage_pct;
-        return d;
-    }, py::arg("mode") = "shaded",
-       "Set Faz 4B Visibility Buffer mode (off|shaded|meshlets|triangles|lod).");
-
     viewport.def("low_power_compat", []() {
         rtapi::LowPowerCompatInfo s;
         requireResult(rtapi::getLowPowerCompatStatus(s));

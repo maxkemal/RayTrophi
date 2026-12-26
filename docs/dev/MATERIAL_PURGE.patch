@@ -1,0 +1,1027 @@
+diff --git a/docs/dev/MATERIAL_PURGE.md b/docs/dev/MATERIAL_PURGE.md
+new file mode 100644
+--- /dev/null
++++ b/docs/dev/MATERIAL_PURGE.md
+@@ -0,0 +1,42 @@
++# C18 · Malzeme belleği ve temizlik
++
++ASSET_CONTENT_REFRESH.patch üzerine uygulanır. Studio’da Edit → Purge unused
++materials... önizleme açar. Ad ve Vulkan baytlarını inceleyin. Cancel veya Esc
++işlem yapmadan kapatır. Purge geri alınamaz. Liste onaydan önce değişirse
++işlem reddedilir. Dar ve geniş pencere, klavye, fare ve farklı DPI değerleri
++canlı kabul kapsamındadır.
++
++IPC ve Python aynı material.memory() ve material.purge_unused(dry_run=True)
++işlemlerini kullanır. IPC yöntem adlarında parantez yoktur. false ile uygulama
++malzeme kimliklerini kaydırmaz. Boşalan yerler RTP içinde işaretli kalır.
++Yalnız Principled malzemeler adaydır. İlk yuva, dışarıdan sahiplenilen varlıklar,
++düz DNA, kart, scatter, bağlı prefab adları, arazi katmanları, su, nehir, akışkan,
++saç, bulut ve malzeme grafiği bağları korunur. Düz verisi olmayan eski scatter
++kaynaklarında tarama hata verir. Yükleme veya son render sırasında temizlik kilitlidir.
++GPU havuzu güvenli kare sınırında bir defa yenilenir. Dosya silinmez.
++
++memory içindeki textures dizisinde names, örnek uid, material_ids, shares
++(farklı malzeme sayısı), bindings (yuva sayısı) ve gpu_bytes bulunur.
++Bayt değeri kayıtlı Vulkan görüntülerinin format ve mip boyutlarından gelir.
++OptiX, sürücü ek yükü, sistem belleği ve kayıtsız kaynaklar dahil değildir.
++Kayıt yoksa sıfırdır. Paylaşılan bir görüntü adayların her birinde görülebilir.
++Aday satırlarını toplamak serbest kalacak bellek miktarını vermez.
++
++C17 piksel kimliği, rol, renk uzayı ve kanal yorumu aynı olan görüntüler
++Vulkan cihazı başına tek kopya kullanır. Alfa mevcut ve aynı görüntüyse
++renk görünümünün A kanalı kullanılır. İlk piksel değişikliğinde özel anahtara
++geçilir. Bir yuvanın reddedilmesi daha önce renderer.material_update_fallback_all
++üzerinden tüm tabloyu gönderiyor, uploadMaterials cihazın boşalmasını bekliyordu.
++Tek doku yolunda artık bu geri dönüş yoktur. Kullanılan malzemenin güncellemesi
++reddedilirse eski bağ geri alınır. material.texture_edit, material.texture_edit.backends
++ve renderer.material_slot_refused ölçümlerini kontrol edin. 15 sn canlıda ayrıştırılmadı.
++
++scripts/test/rt_material_purge.py Island a–d dosyalarını çevrimdışı karşılaştırır.
++31 GLB, 93 renk/alfa yuvası, 10 ayrı RGBA görüntüsü. RTX 3060 üzerinde ayrı
++Vulkan sorgusunda 1024 ve 2048 kare RGBA8 sRGB/UNORM tam mip zincirleri için
++vkGetImageMemoryRequirements sırasıyla 5594112 ve 22371328 bayt verdi.
++Bu varsayımla 1560439808 → 190158848 bayt. BC sıkıştırma, ölçek sınırı ve aktif
++yuvalar gerçek sonucu değiştirir. Canlı doğrulama için aynı boş sahnede aynı
++GLB’leri yükleyip material.memory kayıtlarını ve sürücü belleğini karşılaştırın.
++--scratch ile docs/dev/.captures altında açık, gözden çıkarılabilir bir RTP
++kopyasında IPC testi çalışır. Kopyadaki tüm kullanılmayan malzemeleri temizler.
+diff --git a/RayTrophiStudio/source/include/Api/RtApiMaterial.h b/RayTrophiStudio/source/include/Api/RtApiMaterial.h
+--- a/RayTrophiStudio/source/include/Api/RtApiMaterial.h
++++ b/RayTrophiStudio/source/include/Api/RtApiMaterial.h
+@@ -7,12 +7,17 @@
+ */
+ #include "Api/RtApiResult.h"
+ #include "Vec3.h"
++#include "json.hpp"
+ 
+ #include <cstdint>
+ #include <string>
+ #include <vector>
+ 
+ namespace rtapi {
++
++Result materialMemory(nlohmann::json& out);
++Result purgeUnusedMaterials(bool dryRun, nlohmann::json& out,
++                            const nlohmann::json* expected = nullptr);
+ 
+ // ---------------------------------------------------------------------------
+ // Material parameters (undoable). An object may use more than one material;
+diff --git a/RayTrophiStudio/source/include/MaterialImageIdentity.h b/RayTrophiStudio/source/include/MaterialImageIdentity.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/include/MaterialImageIdentity.h
+@@ -0,0 +1,37 @@
++#pragma once
++#include "Texture.h"
++#include <map>
++#include <tuple>
++
++namespace MaterialImageIdentity {
++// Immutable pixels may share a descriptor across imports. The first edit
++// clears source_content_id and gets the object's private key instead.
++inline uint64_t key(const Texture* t, TextureType type, bool linear, bool single) {
++    using Identity = std::tuple<uint64_t, TextureType, bool, bool, bool, bool, bool>;
++    static std::mutex mutex;
++    static std::map<Identity, uint64_t> identities;
++    const Identity id{t->source_content_id, type, linear, single,
++                      t->is_hdr, t->is_srgb, t->is_aces};
++    std::lock_guard lock(mutex);
++    auto [entry, added] = identities.try_emplace(id);
++    if (added) {
++        entry->second = Texture::nextUid();
++    }
++    return entry->second << 2;
++}
++
++inline bool sharedAlpha(const Texture* base, const Texture* opacity) {
++    // Sampling alpha on an sRGB view does not apply its RGB transfer function.
++    return base && opacity && opacity->has_alpha && base->has_alpha &&
++           (base == opacity || (base->source_content_id &&
++            base->source_content_id == opacity->source_content_id &&
++            base->is_hdr == opacity->is_hdr));
++}
++
++inline bool sharedAlpha(int64_t base, int64_t opacity) {
++    // Small integers are already device handles.
++    return base >= (1ll << 32) && opacity >= (1ll << 32) &&
++           sharedAlpha(reinterpret_cast<const Texture*>(base),
++                       reinterpret_cast<const Texture*>(opacity));
++}
++} // namespace MaterialImageIdentity
+diff --git a/RayTrophiStudio/source/include/MaterialManager.h b/RayTrophiStudio/source/include/MaterialManager.h
+--- a/RayTrophiStudio/source/include/MaterialManager.h
++++ b/RayTrophiStudio/source/include/MaterialManager.h
+@@ -105,6 +105,8 @@
+      * @brief Clear all materials (use with caution)
+      */
+     void clear();
++    // Replace retired slots in place. Never renumber IDs stored in scene DNA.
++    bool retireUnused(const std::vector<uint16_t>& ids, uint64_t expectedGeneration);
+ 
+     /**
+      * @brief Monotonic id of the current registry population.
+diff --git a/RayTrophiStudio/source/include/RenderMaterialEdit.h b/RayTrophiStudio/source/include/RenderMaterialEdit.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/include/RenderMaterialEdit.h
+@@ -0,0 +1,20 @@
++#pragma once
++
++// Strict scope for synchronous texture edits only. A rejected slot should
++// never turn a single property edit into an upload of the entire library.
++struct RenderMaterialEdit {
++    inline static thread_local RenderMaterialEdit* current = nullptr;
++    RenderMaterialEdit* previous = current;
++    bool rejected = false;
++
++    RenderMaterialEdit() { current = this; }
++    ~RenderMaterialEdit() { current = previous; }
++
++    static bool rejectFallback() {
++        if (!current) {
++            return false;
++        }
++        current->rejected = true;
++        return true;
++    }
++};
+diff --git a/RayTrophiStudio/source/src/Api/MaterialPurge.inl b/RayTrophiStudio/source/src/Api/MaterialPurge.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Api/MaterialPurge.inl
+@@ -0,0 +1,277 @@
++#pragma once
++#include "Backend/SceneTextureManager.h"
++#include "InstanceManager.h"
++#include "Prefab/LinkedPrefab.h"
++#include "TerrainManager.h"
++#include "WaterSystem.h"
++#include "RiverSpline.h"
++#include "Vegetation/PlantCard.h"
++#include "globals.h"
++#include "MaterialImageIdentity.h"
++#include <bitset>
++#include <set>
++#include <map>
++
++#if defined(_WIN32)
++std::string buildSceneTextureKey(const Texture*, TextureType, bool, bool);
++#endif
++
++namespace MaterialAudit {
++using Json = nlohmann::json;
++
++struct Roots {
++    std::bitset<65536> live;
++    std::unordered_set<const TriangleMesh*> visited;
++    bool complete = true;
++
++    void keep(int id) {
++        if (id >= 0 && id < 65535) {
++            live.set(id);
++        }
++    }
++
++    void named(const std::string& name) {
++        if (!name.empty()) {
++            keep(MaterialManager::getInstance().getMaterialID(name));
++        }
++    }
++
++    void prefab(const Json& j) {
++        if (j.is_string()) {
++            named(j.get_ref<const std::string&>());
++        } else if (j.is_structured()) {
++            for (const auto& value : j) {
++                prefab(value);
++            }
++        }
++    }
++
++    void mesh(const std::shared_ptr<TriangleMesh>& m) {
++        if (!m || !visited.insert(m.get()).second) {
++            return;
++        }
++        named(PlantCard::lookup(m));
++        if (m->geometry) {
++            const auto& g = *m->geometry;
++            if (const auto* ids = g.get_material_ids()) {
++                for (size_t i = 0; i < g.get_vertex_count(); ++i) {
++                    keep(ids[i]);
++                }
++            }
++        }
++    }
++
++    explicit Roots(UIContext& context) {
++        keep(0);
++        auto& scene = context.scene;
++        for (const auto& object : scene.world.objects) {
++            mesh(std::dynamic_pointer_cast<TriangleMesh>(object));
++        }
++        for (const auto& group : InstanceManager::getInstance().getGroups()) {
++            if (group.sources.empty() && !group.source_triangles.empty()) {
++                complete = false;
++            }
++            for (const auto& source : group.sources) {
++                if (source.flat_meshes.empty() && !source.triangles.empty()) {
++                    complete = false;
++                }
++                for (const auto& item : source.flat_meshes) {
++                    mesh(item);
++                }
++            }
++        }
++        for (const auto& terrain : TerrainManager::getInstance().getTerrains()) {
++            keep(terrain.material_id);
++            for (const auto& layer : terrain.layers) {
++                if (layer) {
++                    named(layer->materialName);
++                }
++            }
++        }
++        for (const auto& surface : WaterManager::getInstance().getWaterSurfaces()) {
++            keep(surface.material_id);
++        }
++        for (const auto& river : RiverManager::getInstance().getRivers()) {
++            keep(river.material_id);
++        }
++        for (const auto& system : scene.particle_systems) {
++            if (!system.runtime) {
++                continue;
++            }
++            for (const auto& domain : system.runtime->gridDomains()) {
++                keep(domain.fluid_surface_material_id);
++                keep(domain.fluid_particle_material_id);
++                keep(domain.fluid_foam_params.foam_material_id);
++                keep(domain.fluid_foam_params.spray_material_id);
++                keep(domain.fluid_foam_params.bubble_material_id);
++                for (const auto& binding : domain.fluid_substance_materials) {
++                    keep(binding.material_id);
++                }
++            }
++        }
++        auto& hair = context.renderer.getHairSystem();
++        for (const auto& name : hair.getGroomNames()) {
++            if (const auto* groom = hair.getGroom(name)) {
++                named(groom->materialName);
++                keep(groom->params.defaultMaterialID);
++                for (const auto* strands : {&groom->guides, &groom->interpolated}) {
++                    for (const auto& strand : *strands) {
++                        keep(strand.materialID);
++                        keep(strand.meshMaterialID);
++                    }
++                }
++            }
++        }
++        keep(context.renderer.world.getClouds().shelter_material_id);
++        for (const auto& item : scene.material_node_graphs) {
++            named(item.first);
++        }
++        prefab(Prefab::saveLinkedSources());
++        const auto& table = MaterialManager::getInstance().getAllMaterials();
++        for (size_t i = 0; i < table.size(); ++i) {
++            // Includes owners outside the scene such as terrain layers and undo records.
++            if (table[i].use_count() > 1) {
++                keep(int(i));
++            }
++        }
++    }
++};
++
++inline bool isLive(UIContext& context, uint16_t id) {
++    const Roots roots(context);
++    return !roots.complete || roots.live.test(id);
++}
++
++struct Image {
++    const Texture* representative = nullptr;
++    std::set<std::string> names;
++    std::set<uint16_t> users;
++    size_t bindings = 0;
++    uint64_t bytes = 0;
++    std::set<std::pair<std::string, int64_t>> seen;
++};
++
++using Images = std::map<std::pair<bool, uint64_t>, Image>;
++
++inline Images inventory() {
++    Images images;
++    const auto pool = getSharedSceneTextureManager();
++    const auto& table = MaterialManager::getInstance().getAllMaterials();
++    for (size_t id = 0; id < table.size(); ++id) {
++        const auto* m = dynamic_cast<const PrincipledBSDF*>(table[id].get());
++        if (!m) {
++            continue;
++        }
++        auto add = [&](const std::shared_ptr<Texture>& t, TextureType type,
++                       bool linear, bool single = false) {
++            if (!t) {
++                return;
++            }
++            const auto digest = t->source_content_id;
++            auto& record = images[{digest != 0, digest ? digest : t->m_uid}];
++            record.representative = t.get();
++            record.names.insert(t->name);
++            record.users.insert(uint16_t(id));
++            ++record.bindings;
++#if defined(_WIN32)
++            Backend::TextureRecord found;
++            if (pool && pool->tryGetTexture(buildSceneTextureKey(t.get(), type, linear, single),
++                                             found)) {
++                for (const auto& [owner, backing] : found.vulkanBackingsByOwner) {
++                    if (backing.isValid() && record.seen.emplace(owner, backing.textureId).second) {
++                        record.bytes += backing.allocatedBytes;
++                    }
++                }
++            }
++#endif
++        };
++        add(m->albedoProperty.texture, TextureType::Albedo, false);
++        add(m->paintBaseTexture, TextureType::Albedo, false);
++        add(m->normalProperty.texture, TextureType::Normal, true);
++        add(m->roughnessProperty.texture, m->roughness_tex_channel ? TextureType::Unknown : TextureType::Roughness, true);
++        add(m->metallicProperty.texture, m->metallic_tex_channel ? TextureType::Unknown : TextureType::Metallic, true);
++        add(m->emissionProperty.texture, TextureType::Emission, false);
++        add(m->specularProperty.texture, TextureType::Specular, true, true);
++        add(m->transmissionProperty.texture, TextureType::Transmission, true, true);
++        if (MaterialImageIdentity::sharedAlpha(m->albedoProperty.texture.get(),
++                                                m->opacityProperty.texture.get())) {
++            add(m->albedoProperty.texture, TextureType::Albedo, false);
++        } else {
++            add(m->opacityProperty.texture, TextureType::Opacity, true, true);
++        }
++        add(m->heightProperty.texture, TextureType::Unknown, true);
++    }
++    return images;
++}
++} // namespace MaterialAudit
++
++namespace rtapi {
++Result materialMemory(nlohmann::json& out) {
++    if (!g_ctx) {
++        return notBound();
++    }
++    out = {{"textures", nlohmann::json::array()}, {"scope", "registered_vulkan_backings"}};
++    for (const auto& [tex, image] : MaterialAudit::inventory()) {
++        out["textures"].push_back({
++            {"names", image.names}, {"name", image.representative->name},
++            {"uid", image.representative->m_uid}, {"gpu_bytes", image.bytes},
++            {"shares", image.users.size()}, {"bindings", image.bindings},
++            {"material_ids", image.users}
++        });
++    }
++    return Result::success();
++}
++
++Result purgeUnusedMaterials(bool dryRun, nlohmann::json& out, const nlohmann::json* expected) {
++    if (!g_ctx) {
++        return notBound();
++    }
++    if (renderJobActive() || g_scene_loading_in_progress.load()) {
++        return Result::fail("Wait for the render or scene load to finish.");
++    }
++    auto& manager = MaterialManager::getInstance();
++    const auto generation = manager.generation();
++    const auto& table = manager.getAllMaterials();
++    const MaterialAudit::Roots roots(*g_ctx);
++    if (!roots.complete) {
++        return Result::fail("Legacy scatter geometry has no flat mesh. Convert before cleanup.");
++    }
++    std::vector<uint16_t> ids;
++    std::vector<uint64_t> bytes(table.size());
++    for (const auto& [tex, image] : MaterialAudit::inventory()) {
++        for (auto id : image.users) {
++            bytes[id] += image.bytes;
++        }
++    }
++    out = {{"dry_run", dryRun}, {"materials", nlohmann::json::array()},
++           {"generation", generation}};
++    for (size_t id = 1; id < table.size(); ++id) {
++        if (roots.live.test(id) || !dynamic_cast<PrincipledBSDF*>(table[id].get())) {
++            continue;
++        }
++        const auto name = manager.getMaterialName(uint16_t(id));
++        if (name.empty() || name.starts_with("__unused_plant_")) {
++            continue;
++        }
++        ids.push_back(uint16_t(id));
++        out["materials"].push_back({{"id", id}, {"name", name}, {"gpu_bytes", bytes[id]}});
++    }
++    out["count"] = ids.size();
++    if (expected && (expected->at("generation") != generation ||
++                     expected->at("materials") != out["materials"])) {
++        return Result::fail("Materials changed. Review the list again.");
++    }
++    if (!dryRun && !ids.empty()) {
++        if (!manager.retireUnused(ids, generation)) {
++            return Result::fail("Material ownership changed. Review the list again.");
++        }
++        // Main consumes this once on both backends. Vulkan waits for in-flight
++        // work and unbinds descriptors before freeing pooled images.
++        g_texture_pool_dirty = true;
++        g_materials_dirty = true;
++        g_ctx->start_render = true;
++        ProjectManager::getInstance().markModified();
++    }
++    return Result::success();
++}
++} // namespace rtapi
+diff --git a/RayTrophiStudio/source/src/Api/RtApiMaterial.cpp b/RayTrophiStudio/source/src/Api/RtApiMaterial.cpp
+--- a/RayTrophiStudio/source/src/Api/RtApiMaterial.cpp
++++ b/RayTrophiStudio/source/src/Api/RtApiMaterial.cpp
+@@ -44,6 +44,9 @@
+ #include "Api/RtApiMaterial.h"
+ #include "Api/RtApiRender.h"
+ #include "Api/RtApiScene.h"
++#include "RenderMaterialEdit.h"
++#include "PerfProfile.h"
++#include "MaterialPurge.inl"
+ 
+ namespace rtapi {
+ namespace {
+@@ -127,7 +130,7 @@
+     out.reserve(materials.size());
+     for (size_t i = 0; i < materials.size(); ++i) {
+         const Material* material = materials[i].get();
+-        if (!material) continue;
++        if (!material || material->materialName.starts_with("__retired_material_")) continue;
+         MaterialInfo info;
+         info.id = static_cast<uint16_t>(i);
+         info.name = manager.getMaterialName(static_cast<uint16_t>(i));
+@@ -272,6 +275,28 @@
+     return Result::success();
+ }
+ 
++static Result editTextureSlot(uint16_t id, PrincipledBSDF& material, MaterialProperty& slot,
++                              std::shared_ptr<Texture> image) {
++    if (slot.texture == image) {
++        return Result::success();
++    }
++    RTPERF_FRAME_SCOPE("material.texture_edit");
++    auto previous = std::exchange(slot.texture, std::move(image));
++    syncGpuMaterial(material);
++    RenderMaterialEdit edit;
++    {
++        RTPERF_FRAME_SCOPE("material.texture_edit.backends");
++        resyncMaterial(id);
++    }
++    if (edit.rejected && MaterialAudit::isLive(*g_ctx, id)) {
++        slot.texture = std::move(previous);
++        syncGpuMaterial(material);
++        resyncMaterial(id);
++        return Result::fail("Backend rejected the material slot. Retry after scene upload.");
++    }
++    return Result::success();
++}
++
+ Result setMaterialTexture(const std::string& material_name, const std::string& slot,
+                           const std::string& filepath) {
+     if (!g_ctx) return notBound();
+@@ -292,10 +317,7 @@
+         return Result::fail("failed to load texture: " + filepath);
+     texture->upload_to_gpu();
+ 
+-    target.property->texture = std::move(texture);
+-    syncGpuMaterial(*pbsdf);
+-    resyncMaterial(id);
+-    return Result::success();
++    return editTextureSlot(id, *pbsdf, *target.property, std::move(texture));
+ }
+ 
+ Result clearMaterialTexture(const std::string& material_name, const std::string& slot) {
+@@ -312,10 +334,7 @@
+     if (!resolveTextureSlot(*pbsdf, slot, target))
+         return Result::fail("unknown texture slot: " + slot + " (" + kTextureSlotList + ")");
+ 
+-    target.property->texture.reset();
+-    syncGpuMaterial(*pbsdf);
+-    resyncMaterial(id);
+-    return Result::success();
++    return editTextureSlot(id, *pbsdf, *target.property, nullptr);
+ }
+ 
+ std::vector<MaterialTextureBinding> materialTextureSlots(const std::string& material_name) {
+diff --git a/RayTrophiStudio/source/src/Api/RtIpc.cpp b/RayTrophiStudio/source/src/Api/RtIpc.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpc.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpc.cpp
+@@ -2518,6 +2518,21 @@
+             return rtapi::clearMaterialTexture(mat, slot);
+         });
+     }
++    if (method == "material.memory") {
++        return enqueueQuery([](UIContext&) -> json {
++            json out;
++            auto result = rtapi::materialMemory(out);
++            return result ? out : json{{"__error", result.error}};
++        });
++    }
++    if (method == "material.purge_unused") {
++        const bool dry = optionalBool(params, "dry_run", true);
++        return enqueueQuery([dry](UIContext&) -> json {
++            json out;
++            auto result = rtapi::purgeUnusedMaterials(dry, out);
++            return result ? out : json{{"__error", result.error}};
++        });
++    }
+     if (method == "material.textures") {
+         std::string mat = requireString(params, "material_name");
+         return enqueueQuery([mat](UIContext&) {
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+@@ -5742,6 +5742,19 @@
+ };
+ static const MethodRegistration reg_material_list(desc_material_list);
+ 
++static const MethodDescriptor desc_material_memory = {
++    "material.memory", "material",
++    "List material textures, slot references and resident Vulkan bytes",
++    nullptr,
++    "write", "SceneWrite", false, "any",
++    "material|memory|texture",
++    "material.purge_unused",
++    nullptr, nullptr, nullptr, nullptr,
++    nullptr, 0,
++    true
++};
++static const MethodRegistration reg_material_memory(desc_material_memory);
++
+ static const MethodParam params_material_of_object[] = {
+     {"object_name", "string", true, "", nullptr, nullptr, "string", false},
+ };
+@@ -5757,6 +5770,22 @@
+     true
+ };
+ static const MethodRegistration reg_material_of_object(desc_material_of_object);
++
++static const MethodParam params_material_purge_unused[] = {
++    {"dry_run", "bool", false, "", "true", nullptr, "bool", false},
++};
++static const MethodDescriptor desc_material_purge_unused = {
++    "material.purge_unused", "material",
++    "Preview unused material IDs, names and bytes or retire them in place",
++    "Defaults to a dry run. Passing dry_run=false permanently removes unused materials and queues one texture pool refresh. Active IDs are stable.",
++    "write", "SceneWrite", false, "any",
++    "material|purge|unused|texture|cleanup",
++    "material.memory",
++    nullptr, nullptr, nullptr, nullptr,
++    params_material_purge_unused, 1,
++    true
++};
++static const MethodRegistration reg_material_purge_unused(desc_material_purge_unused);
+ 
+ static const MethodParam params_material_set[] = {
+     {"param", "string", true, "Which Principled BSDF property to set. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcSecurity.cpp b/RayTrophiStudio/source/src/Api/RtIpcSecurity.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcSecurity.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcSecurity.cpp
+@@ -545,7 +545,7 @@
+     // Read-only methods whose names miss the substring heuristics below.
+     if (method == "material.info" || method == "material.of_object" ||
+         method == "anim.preview_clip_binding" || method == "anim.sample_clip_binding" ||
+-        method == "material.textures" || method == "nodes.graphs" ||
++        method == "material.memory" || method == "material.textures" || method == "nodes.graphs" ||
+         // Attribute measurement (rt.attr.stats): "stats" does not match the
+         // ".status" substring heuristic below, so it needs an explicit entry
+         // the same way particle.stats does.
+diff --git a/RayTrophiStudio/source/src/Api/RtPyScene.cpp b/RayTrophiStudio/source/src/Api/RtPyScene.cpp
+--- a/RayTrophiStudio/source/src/Api/RtPyScene.cpp
++++ b/RayTrophiStudio/source/src/Api/RtPyScene.cpp
+@@ -222,6 +222,16 @@
+         requireResult(rtapi::clearMaterialTexture(material_name, slot));
+     }, py::arg("material_name"), py::arg("slot"));
+ 
++    materials.def("memory", []() {
++        nlohmann::json output;
++        requireResult(rtapi::materialMemory(output));
++        return py::module_::import("json").attr("loads")(output.dump());
++    });
++    materials.def("purge_unused", [](bool dry_run) {
++        nlohmann::json output;
++        requireResult(rtapi::purgeUnusedMaterials(dry_run, output));
++        return py::module_::import("json").attr("loads")(output.dump());
++    }, py::arg("dry_run") = true);
+     materials.def("textures", [](const std::string& material_name) {
+         py::list result;
+         for (const auto& binding : rtapi::materialTextureSlots(material_name)) {
+diff --git a/RayTrophiStudio/source/src/Backend/VulkanBackend.cpp b/RayTrophiStudio/source/src/Backend/VulkanBackend.cpp
+--- a/RayTrophiStudio/source/src/Backend/VulkanBackend.cpp
++++ b/RayTrophiStudio/source/src/Backend/VulkanBackend.cpp
+@@ -8374,7 +8374,7 @@
+     return pixelCount * static_cast<uint64_t>((std::max)(1u, uploadChannels));
+ }
+ 
+-static std::string buildSceneTextureKey(const Texture* tex,
++std::string buildSceneTextureKey(const Texture* tex,
+                                         TextureType textureType,
+                                         bool forceLinear,
+                                         bool preferSingleChannel) {
+@@ -8382,7 +8382,7 @@
+ 
+     std::ostringstream oss;
+     if (tex->source_content_id) {
+-        oss << "tex:" << tex->name << "|pixels=" << tex->source_content_id;
++        oss << "pixels=" << tex->source_content_id;
+     } else {
+         oss << "tex_uid:" << tex->m_uid;
+     }
+@@ -12883,7 +12883,7 @@
+             // The recorded owner is a pointer kept ONLY for identity comparison
+             // plus a copy of its name — never dereferenced, because a Texture can
+             // be freed and a later one can collide from a different address.
+-            if (texCheck) {
++            if (texCheck && !texCheck->source_content_id) {
+                 auto owner = m_cacheKeyOwner.find(cacheKey);
+                 if (owner == m_cacheKeyOwner.end()) {
+                     m_cacheKeyOwner.emplace(cacheKey,
+@@ -12899,7 +12899,7 @@
+                                                    texCheck->name);
+                 }
+             }
+-            const bool needsDirtyRefresh = (texCheck && texCheck->vulkan_dirty);
++            const bool needsDirtyRefresh = texCheck && texCheck->vulkan_dirty && !texCheck->source_content_id;
+             TextureHandle sceneHandle{};
+             if (texCheck && texCheck->is_loaded() && m_sceneTextureManager && !needsDirtyRefresh) {
+                 sceneHandle = registerSceneTexture(
+@@ -13306,7 +13306,7 @@
+             if (!key) return;
+             if (key > 0 && static_cast<uint64_t>(key) < (1ull << 32)) return;
+             Texture* t = reinterpret_cast<Texture*>(key);
+-            if (!t || !t->is_loaded() || t->vulkan_dirty) return;
++            if (!t || !t->is_loaded() || (t->vulkan_dirty && !t->source_content_id)) return;
+             const auto ck = VulkanBcMip::key(t, tt, fl, psc);
+             if (m_uploadedImageIDs.count(ck) || seen.count(ck)) return;
+             TextureHandle sceneHandle{};
+@@ -13351,7 +13351,9 @@
+             maybeQueue(m.specularTexture,     TextureType::Specular,     true,  true);
+             maybeQueue(m.emissionTexture,     TextureType::Emission,     false, false);
+             maybeQueue(m.transmissionTexture, TextureType::Transmission, true,  true);
+-            maybeQueue(m.opacityTexture,      TextureType::Opacity,      true,  true);
++            if (!MaterialImageIdentity::sharedAlpha(m.albedoTexture, m.opacityTexture)) {
++                maybeQueue(m.opacityTexture, TextureType::Opacity, true, true);
++            }
+             maybeQueue(m.heightTexture,       TextureType::Unknown,      true,  false);
+             maybeQueue(m.paintBaseTexture,    TextureType::Albedo,       false, false);
+         }
+@@ -13686,7 +13688,8 @@
+         gm.specular_tex = getTexID(m.specularTexture, TextureType::Specular, true, true);
+         gm.emission_tex = getTexID(m.emissionTexture, TextureType::Emission, false);
+         gm.transmission_tex = getTexID(m.transmissionTexture, TextureType::Transmission, true, true);
+-        gm.opacity_tex = getTexID(m.opacityTexture, TextureType::Opacity, true, true);
++        gm.opacity_tex = MaterialImageIdentity::sharedAlpha(m.albedoTexture, m.opacityTexture)
++            ? gm.albedo_tex : getTexID(m.opacityTexture, TextureType::Opacity, true, true);
+         const auto* opacity = resolveHostTexture(m.opacityTexture);
+         VulkanBcMip::setChannelFlags(gm, m_uploadedImages, opacity && opacity->has_alpha);
+         gm.flags |= static_cast<uint32_t>(std::clamp(m.metallicTexChannel, 0, 3)) << 12;
+@@ -13858,7 +13861,7 @@
+                                     forceLinear, preferSingleChannel, gpuTextureId);
+         }
+ 
+-        if (!tex->vulkan_dirty) {
++        if (!tex->vulkan_dirty || tex->source_content_id) {
+             return true;
+         }
+ 
+@@ -14096,7 +14099,8 @@
+         !syncExistingTexture(m.specularTexture, gm.specular_tex, TextureType::Specular, true, true) ||
+         !syncExistingTexture(m.emissionTexture, gm.emission_tex, TextureType::Emission, false) ||
+         !syncExistingTexture(m.transmissionTexture, gm.transmission_tex, TextureType::Transmission, true, true) ||
+-        !syncExistingTexture(m.opacityTexture, gm.opacity_tex, TextureType::Opacity, true, true) ||
++        (!MaterialImageIdentity::sharedAlpha(m.albedoTexture, m.opacityTexture) &&
++         !syncExistingTexture(m.opacityTexture, gm.opacity_tex, TextureType::Opacity, true, true)) ||
+         !syncExistingTexture(m.heightTexture, gm.height_tex, TextureType::Unknown, true) ||
+         !syncExistingTexture(m.paintBaseTexture, gm.paint_base_tex, TextureType::Albedo, false);
+     if (bindings.count) {
+@@ -14106,6 +14110,9 @@
+         return false;
+     }
+ 
++    if (MaterialImageIdentity::sharedAlpha(m.albedoTexture, m.opacityTexture)) {
++        gm.opacity_tex = gm.albedo_tex;
++    }
+     const auto* opacity = resolveHostTexture(m.opacityTexture);
+     VulkanBcMip::setChannelFlags(gm, m_uploadedImages, opacity && opacity->has_alpha);
+     gm.flags |= static_cast<uint32_t>(std::clamp(m.metallicTexChannel, 0, 3)) << 12;
+diff --git a/RayTrophiStudio/source/src/Backend/VulkanBcMipUpload.h b/RayTrophiStudio/source/src/Backend/VulkanBcMipUpload.h
+--- a/RayTrophiStudio/source/src/Backend/VulkanBcMipUpload.h
++++ b/RayTrophiStudio/source/src/Backend/VulkanBcMipUpload.h
+@@ -1,4 +1,5 @@
+ #pragma once
++#include "MaterialImageIdentity.h"
+ 
+ #include "Backend/VulkanBackend.h"
+ #include "Backend/WetPaintTexturePolicy.h"
+@@ -67,6 +68,9 @@
+ 
+ // Keep the existing colour keys. Linear packed channels can become independent BC images.
+ inline uint64_t key(const Texture* texture, TextureType type, bool linear, bool single) {
++    if (texture && texture->source_content_id) {
++        return MaterialImageIdentity::key(texture, type, linear, single);
++    }
+     const uint64_t uid = texture ? texture->m_uid : 0;
+     const uint64_t semantic = linear && Backend::allowCompactPaintTexture(texture)
+         ? static_cast<uint64_t>(type) : 0;
+diff --git a/RayTrophiStudio/source/src/Render/Renderer.cpp b/RayTrophiStudio/source/src/Render/Renderer.cpp
+--- a/RayTrophiStudio/source/src/Render/Renderer.cpp
++++ b/RayTrophiStudio/source/src/Render/Renderer.cpp
+@@ -80,6 +80,7 @@
+ #include "unified_light_sampling.h"
+ #include "unified_converters.h"
+ #include "MaterialManager.h"
++#include "RenderMaterialEdit.h"
+ #include "PBRMaterialSnapshot.h"
+ #include "CameraPresets.h"
+ #include "TerrainManager.h"
+@@ -8382,6 +8383,10 @@
+     }
+ 
+     if (!backend->updateMaterial(material_id, data)) {
++        if (RenderMaterialEdit::rejectFallback()) {
++            RTPERF_FRAME_SCOPE("renderer.material_slot_refused");
++            return;
++        }
+         // A single-slot update the backend refused re-uploads EVERY material.
+         // Counted so a per-tick fallback (e.g. a dynamic texture that is not
+         // resident yet) cannot hide inside its caller's time.
+diff --git a/RayTrophiStudio/source/src/Scene/MaterialManager.cpp b/RayTrophiStudio/source/src/Scene/MaterialManager.cpp
+--- a/RayTrophiStudio/source/src/Scene/MaterialManager.cpp
++++ b/RayTrophiStudio/source/src/Scene/MaterialManager.cpp
+@@ -524,6 +524,36 @@
+     return nameToID.find(name) != nameToID.end();
+ }
+ 
++bool MaterialManager::retireUnused(const std::vector<uint16_t>& ids,
++                                   uint64_t expectedGeneration) {
++    if (ids.empty()) {
++        return true;
++    }
++    std::vector<std::shared_ptr<Material>> replacements;
++    for (auto id : ids) {
++        auto empty = std::make_shared<PrincipledBSDF>();
++        empty->materialName = "__retired_material_" + std::to_string(id);
++        replacements.push_back(std::move(empty));
++    }
++    std::lock_guard<std::mutex> lock(mutex);
++    if (registry_generation != expectedGeneration) {
++        return false;
++    }
++    for (auto id : ids) {
++        if (!id || id >= materials.size() || materials[id].use_count() != 1) {
++            return false;
++        }
++    }
++    for (size_t i = 0; i < ids.size(); ++i) {
++        materials[ids[i]].swap(replacements[i]);
++    }
++    std::erase_if(nameToID, [&](const auto& entry) {
++        return std::binary_search(ids.begin(), ids.end(), entry.second);
++    });
++    ++registry_generation;
++    return true;
++}
++
+ void MaterialManager::clear() {
+     std::lock_guard<std::mutex> lock(mutex);
+     materials.clear();
+@@ -566,6 +596,10 @@
+         }
+         
+         matJson["id"] = i;
++        if (matName.empty() && mat->materialName.starts_with("__retired_material_")) {
++            matName = mat->materialName;
++            matJson["retired"] = true;
++        }
+         matJson["name"] = matName;
+         matJson["type"] = static_cast<int>(mat->type());
+         
+@@ -908,7 +942,9 @@
+             mat->materialName = name;
+             uint16_t id = static_cast<uint16_t>(materials.size());
+             materials.push_back(mat);
+-            nameToID[name] = id;
++            if (!matJson.value("retired", false)) {
++                nameToID[name] = id;
++            }
+         }
+     }
+     
+diff --git a/RayTrophiStudio/source/src/UI/MaterialPurgeMenu.h b/RayTrophiStudio/source/src/UI/MaterialPurgeMenu.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/UI/MaterialPurgeMenu.h
+@@ -0,0 +1,62 @@
++#pragma once
++#include "Api/RtApiMaterial.h"
++#include "imgui.h"
++
++namespace MaterialPurgeMenu {
++inline bool requested = false;
++inline nlohmann::json report;
++inline std::string error;
++
++inline void item() {
++    if (ImGui::MenuItem("Purge unused materials...")) {
++        requested = true;
++    }
++}
++
++inline void dialog() {
++    constexpr auto title = "Unused materials";
++    if (requested) {
++        requested = false;
++        report.clear();
++        error = rtapi::purgeUnusedMaterials(true, report).error;
++        ImGui::OpenPopup(title);
++    }
++    const auto screen = ImGui::GetIO().DisplaySize;
++    const float em = ImGui::GetFontSize();
++    ImGui::SetNextWindowSize(ImVec2(std::min(screen.x * .9f, em * 36),
++                                   std::min(screen.y * .9f, em * 23)), ImGuiCond_Appearing);
++    if (!ImGui::BeginPopupModal(title, nullptr)) {
++        return;
++    }
++    if (error.empty()) {
++        ImGui::TextWrapped("Permanently remove %d unused materials? Shared GPU bytes "
++                           "may appear on multiple rows. This cannot be undone.",
++                           int(report["materials"].size()));
++        if (ImGui::BeginChild("Candidates", ImVec2(0, -ImGui::GetFrameHeightWithSpacing()*1.3f))) {
++            for (const auto& row : report["materials"]) {
++                ImGui::TextWrapped("%s  (%.2f MiB)",
++                    row.at("name").get_ref<const std::string&>().c_str(),
++                    row.at("gpu_bytes").get<double>() / 1048576.);
++            }
++        }
++        ImGui::EndChild();
++    } else {
++        ImGui::TextWrapped("%s", error.c_str());
++    }
++    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
++        ImGui::CloseCurrentPopup();
++    }
++    ImGui::SetItemDefaultFocus();
++    if (error.empty() && !report["materials"].empty()) {
++        ImGui::SameLine();
++        if (ImGui::Button("Purge")) {
++            nlohmann::json result;
++            error = rtapi::purgeUnusedMaterials(false, result, &report).error;
++            if (error.empty()) {
++                ImGui::CloseCurrentPopup();
++            }
++        }
++    }
++    ImGui::EndPopup();
++}
++} // namespace MaterialPurgeMenu
+diff --git a/RayTrophiStudio/source/src/UI/scene_ui_menu.hpp b/RayTrophiStudio/source/src/UI/scene_ui_menu.hpp
+--- a/RayTrophiStudio/source/src/UI/scene_ui_menu.hpp
++++ b/RayTrophiStudio/source/src/UI/scene_ui_menu.hpp
+@@ -5,6 +5,7 @@
+ #include "Import/StudioUsd.h"
+ #endif
+ #include "UI/GrainGeneratorUI.h"
++#include "MaterialPurgeMenu.h"
+ #include "UI/GameToolsUI.h"
+ #include "UI/PlayTransportBar.h"
+ #include "UI/UvEditorUI.h"
+@@ -710,6 +711,7 @@
+         }
+ 
+         if (ImGui::BeginMenu("Edit")) {
++            MaterialPurgeMenu::item();
+              const bool block_history_actions =
+                  g_scene_loading_in_progress.load() ||
+                  scene_loading.load() ||
+@@ -1273,6 +1275,8 @@
+     ImGui::PopStyleVar(8);
+     ImGui::PopStyleColor(8);
+ 
++    MaterialPurgeMenu::dialog();
++
+     // Bake progress — HUD message updated in-place each frame (no new entries, no flickering).
+     {
+         static bool s_bakeWasRunning = false;
+diff --git a/scripts/ipc_descriptor_overlay.json b/scripts/ipc_descriptor_overlay.json
+--- a/scripts/ipc_descriptor_overlay.json
++++ b/scripts/ipc_descriptor_overlay.json
+@@ -2912,6 +2912,17 @@
+   "material.clear_texture": {
+     "summary": "Clear one material texture slot",
+     "tags": "shading|texture"
++  },
++  "material.memory": {
++    "summary": "List material textures, slot references and resident Vulkan bytes",
++    "tags": "material|texture|memory",
++    "related": "material.purge_unused"
++  },
++  "material.purge_unused": {
++    "summary": "Preview unused material IDs, names and bytes or retire them in place",
++    "notes": "Defaults to a dry run. Passing dry_run=false permanently removes unused materials and queues one texture pool refresh. Active IDs are stable.",
++    "tags": "material|texture|cleanup",
++    "related": "material.memory"
+   },
+   "material.textures": {
+     "summary": "List a material's populated texture slots with the identity of each bound texture",
+diff --git a/scripts/test/rt_material_purge.py b/scripts/test/rt_material_purge.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/test/rt_material_purge.py
+@@ -0,0 +1,98 @@
++"""No arguments: inventory GLB base-color images in the Island asset directory.
++--scratch: destructive IPC test on an open disposable RTP copy under docs/dev/.captures/.
++"""
++import argparse
++import hashlib
++import io
++import json
++from pathlib import Path
++import struct
++import time
++import uuid
++
++from PIL import Image
++
++ROOT = Path(__file__).resolve().parents[2]
++
++
++def atlas_budget(folder):
++    before = 0
++    unique = {}
++    slots = 0
++    files = sorted(folder.glob("*_[abcd].glb"))
++    for path in files:
++        data = path.read_bytes()
++        size = struct.unpack_from("<I", data, 12)[0]
++        doc = json.loads(data[20:20+size])
++        seen = set()
++        for material in doc["materials"]:
++            ref = material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
++            if not ref:
++                continue
++            source = doc["textures"][ref["index"]]["source"]
++            image = doc["images"][source]
++            view = doc["bufferViews"][image["bufferView"]]
++            start = 28 + size + view.get("byteOffset", 0)
++            with Image.open(io.BytesIO(data[start:start+view["byteLength"]])) as im:
++                rgba = im.convert("RGBA")
++            digest = (rgba.size, hashlib.sha256(rgba.tobytes()).digest())
++            byte_count = rgba.width * rgba.height * 4
++            unique[digest] = byte_count
++            roles = ["base"]
++            if material.get("alphaMode", "OPAQUE") != "OPAQUE" and rgba.getextrema()[3][0] < 255:
++                roles.append("alpha")
++            for role in roles:
++                if (source, role) not in seen:
++                    before += byte_count
++                    slots += 1
++                    seen.add((source, role))
++    assert files and 0 < sum(unique.values()) <= before
++    print(len(files), "GLBs,", slots, "views ->", len(unique), "images")
++    print("RGBA8 base-level model only, bytes:", before, "->", sum(unique.values()))
++
++
++def live(path):
++    from rt_ipc import RtIpc
++    path = path.resolve(strict=True)
++    assert path.is_relative_to((ROOT / "docs/dev/.captures").resolve())
++    ipc = RtIpc()
++    call = ipc.call
++    if path.suffix != ".rtp" or Path(call("project.path")).resolve() != path:
++        raise ValueError("Open the specified disposable project copy")
++    prefix = "test_" + uuid.uuid4().hex[:12]
++    names = [call("material.create", type="principled", name=prefix+str(i)) for i in range(3)]
++    for name in names[1:]:
++        file = path.parent / (name+".png")
++        with file.open("xb") as f:
++            Image.new("RGBA", (16, 16), (13, 44, 201, 145)).save(f, "PNG")
++        for slot in ["base_color", "opacity"]:
++            call("material.set_texture", material_name=name, slot=slot, path=str(file))
++    rows = call("material.memory")["textures"]
++    row = next(r for r in rows if any(names[1] in x for x in r["names"]))
++    assert row["shares"] >= 2 and row["bindings"] >= 4
++    print("Shared GPU bytes before purge:", row["gpu_bytes"])
++    preview = call("material.purge_unused")
++    assert preview["dry_run"] and set(names[1:]) <= {x["name"] for x in preview["materials"]}
++    before = time.perf_counter()
++    call("material.clear_texture", material_name=names[1], slot="opacity")
++    print("clear_texture seconds", time.perf_counter()-before)
++    assert call("material.purge_unused", dry_run=True)["count"] == preview["count"]
++    removed = {r["id"] for r in preview["materials"]}
++    retained = {r["name"]: r["id"] for r in call("material.list") if r["id"] not in removed}
++    call("material.purge_unused", dry_run=False)
++    assert {r["name"]: r["id"] for r in call("material.list")} == retained
++    assert not call("material.purge_unused")["count"]
++    rows = call("material.memory")["textures"]
++    assert not any(names[1] in x for row in rows for x in row["names"])
++    print("PASS purge and shared bindings")
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--scratch", type=Path)
++    parser.add_argument("--assets", type=Path, default=ROOT/"x64/Release/assets/vegetation/island")
++    args = parser.parse_args()
++    if args.scratch:
++        live(args.scratch)
++    else:
++        atlas_budget(args.assets)

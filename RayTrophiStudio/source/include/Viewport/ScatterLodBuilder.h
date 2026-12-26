@@ -52,6 +52,7 @@ struct Input {
     // Only authored vegetation may drop disconnected pieces. A rigid mesh
     // with multiple islands (e.g. windows or gravel) keeps them all.
     bool foliage = false;
+    bool tree = false; // explicit tree staging only, never a grass/flower heuristic
 };
 
 struct Output {

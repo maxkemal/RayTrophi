@@ -1,0 +1,498 @@
+diff --git a/docs/dev/FOREST_SHADOWS.md b/docs/dev/FOREST_SHADOWS.md
+new file mode 100644
+--- /dev/null
++++ b/docs/dev/FOREST_SHADOWS.md
+@@ -0,0 +1,39 @@
++# C19 · Uzak orman gölgeleri
++
++Otomatik gölge ayarındaki büyük rüzgâr bitkileri için yakın güneş kademesi
++mevcut davranışı korur. İkinci kademede LOD2, üçüncüde hazırsa dokulu C7
++kartı, yoksa LOD2 kullanılır. Elle seçili Near, None ve All ile yerel
++ışıkların LOD tercihleri korunur. Sıradan opak çapraz kart seçilmez.
++
++Eski seyrek aralık yolu %25’ten fazla örnek kalırsa kamera listesini kullanır.
++Yeni yol 64 dilim içinde görünür örnek aralıklarını birleştirir. Maskeli
++örnekler aralığı keser. 64 aralık aşılırsa, sınır kutusu geçersizse veya
++hedef geometri hazır değilse mevcut yol geçerlidir. Global tampon kullanılmayan
++cihazlarda ve RT_SHADOW_SCATTER_RANGES=0 ile eski yol kullanılır.
++
++Uzak doğrudan çizimlerde kamera sıkıştırma listesi imzaya katılmaz.
++Önceki ışık yönünden fark 1 / karo çözünürlüğü içinde kalırken kademenin
++matrisi korunur. Kamera sınırı mevcut recenter_fraction ayarıdır. Yakın
++ve orta rüzgâr animasyonu korunur. Üçüncü kademedeki doğrudan ağaçlar
++rüzgârsız pozda çizilir, yeniden çizimde rastgele bir rüzgâr anına sıçramaz.
++Gölge vertex shaderında materialMeta.z=5 bu pozu belirtir. Yeni bağ veya
++push constant boyutu gerekmez. Eski shader bu işareti tanımaz.
++material_preview_shadow.vert ve material_preview_depth_prepass birlikte derlenir.
++
++## Kabul
++
++scripts/test/forest_shadow_policy.cpp bağımsız C++20 testidir. Vulkan SDK,
++source/include ve source/src/Viewport başlık dizinleri gerekir. 10000 örnek,
++gizli yuvalar, taşma, kart seçimi, elle seçilen LOD ve güneş eşiği sınanır.
++
++Player 1920×1080 Island vadisinde aynı kamera, ışık, rüzgâr ve grafik ayarlarını
++kullanın. Isınmadan sonra dış terminalde aşağıdaki komutu sabit kamera ve
++yürüyüş için ayrı ayrı çalıştırın.
++
++    python scripts/test/probe_shadow_cascades.py --player --seconds 12
++
++Önce ve sonra atlas_gpu_ms içindeki medyan, p95 ve kademe başına triangles,
++cached, recentered farklarını kaydedin. Başlangıç 7–13 ms ve 34–53 milyon
++üçgen, hedef medyan 4 ms altı. Rüzgâr açıkken yakın yaprak hareketini,
++kademe geçişinde gölge yoğunluğunu, yavaş dönüşte titremeyi ve ışık yönü
++değiştiğinde güncellemeyi gözle kontrol edin. Canlı ölçüm henüz yapılmadı.
+diff --git a/docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md b/docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md
+--- a/docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md
++++ b/docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md
+@@ -12,6 +12,13 @@
+ height, spread ve leafSize ayarlarını ölçülere göre seçiyor. Taranmış varlıkların
+ ölçüleri ile Studio profil biçimi projeye özel. Karşılaştırma özgün bir üst proje
+ hatası göstermedi. Üst projeye yama veya dış yayın yapılmadı.
++
++## 24 Aralık · C19 orman gölgesi
++
++[ProcThreeTree impostor.js](https://github.com/SamG-Coder/ProcThreeTree/blob/main/src/impostor.js)
++(f596a22e) bitki görünümlerini ve eğimli atlas yakalamayı zaten destekliyor.
++C19 yalnız yerel Vulkan gölge kademelerini, örnek aralıklarını ve matris
++önbelleğini değiştiriyor. Aktarılacak bağımsız bir üst proje düzeltmesi yok.
+ 
+ ## 23 Aralık · C7 ağaç kartı
+ 
+diff --git a/RayTrophiStudio/source/include/Viewport/ScatterShadowPolicy.h b/RayTrophiStudio/source/include/Viewport/ScatterShadowPolicy.h
+--- a/RayTrophiStudio/source/include/Viewport/ScatterShadowPolicy.h
++++ b/RayTrophiStudio/source/include/Viewport/ScatterShadowPolicy.h
+@@ -42,6 +42,7 @@
+     Mode effective_mode = Mode::All;
+     float distance_m = 0.0f;
+     int lod_bias = 0;
++    bool autoTree = false;
+ };
+ 
+ inline Mode modeOf(const Settings& s) {
+@@ -92,6 +93,7 @@
+             r.distance_m = kAutoSmallFoliageDistanceM;
+             r.lod_bias = kAutoFoliageLodBias;
+         } else if (foliage) {
++            r.autoTree = true;
+             // Large wind foliage (trees): cast in all cascades, using LOD1+ in shadows.
+             r.effective_mode = Mode::All;
+             r.distance_m = 0.0f;
+@@ -134,18 +136,16 @@
+     auto mix = [&h](std::uint32_t v) { h = (h ^ v) * 1099511628211ull; };
+     mix(static_cast<std::uint32_t>(r.effective_mode));
+     mix(floatBits(r.distance_m));
++    mix(r.autoTree ? 1u : 0u);
+     mix(static_cast<std::uint32_t>(r.lod_bias));
+     return h;
+ }
+ 
+ // Target LOD level (0 = full, 1 = LOD1, 2 = LOD2) for shadow depth rendering.
+-// ★ The same for EVERY view of a caster -- no per-cascade step. A step (LOD1
+-//   in the nearest sun cascade, LOD2 beyond) made a tree's canopy denser
+-//   inside the ~5 m nearest cascade of an FPS camera: sun gaps on the ground
+-//   closed as the player walked up to them (RoadValley fir, 2026-12-15).
+-//   Cheaper distant shadows come from lod_bias, which applies everywhere.
+-inline int targetShadowLodLevel(const Resolved& r, bool /*perspective*/, unsigned /*cascadeOrdinal*/) {
+-    return clampBias(r.lod_bias);
++// Only automatically classified trees shift to LOD2 behind the first sun
++// cascade. Keep explicit group bias and all local-light choices intact.
++inline int targetShadowLodLevel(const Resolved& r, bool perspective, unsigned ordinal) {
++    return r.autoTree && !perspective && ordinal > 0 ? 2 : clampBias(r.lod_bias);
+ }
+ 
+ // True when a scatter caster should be skipped for this shadow view.
+diff --git a/RayTrophiStudio/source/shaders/material_preview_shadow.vert b/RayTrophiStudio/source/shaders/material_preview_shadow.vert
+--- a/RayTrophiStudio/source/shaders/material_preview_shadow.vert
++++ b/RayTrophiStudio/source/shaders/material_preview_shadow.vert
+@@ -70,7 +70,11 @@
+     // the payload is rebuilt from the global slot, which is what the cull
+     // packs too (src * 4 + level). Grass (no plant) is left unswayed.
+     uint existingPayload;
+-    if (pc.materialMeta.z != 0u && !unpackHierWind(packedWind, existingPayload)) {
++    // 5 is the stable rest pose of a distant direct forest batch. Zero
++    // clears both legacy and hierarchical wind, even on a tile redraw.
++    if (pc.materialMeta.z == 5u) {
++        packedWind = 0.0;
++    } else if (pc.materialMeta.z != 0u && !unpackHierWind(packedWind, existingPayload)) {
+         packedWind = packHierWind(uint(gl_InstanceIndex) * 4u + (pc.materialMeta.z - 1u));
+     }
+ #endif
+diff --git a/RayTrophiStudio/source/src/Viewport/ForestShadow.h b/RayTrophiStudio/source/src/Viewport/ForestShadow.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Viewport/ForestShadow.h
+@@ -0,0 +1,150 @@
++#pragma once
++#include <cstdint>
++#include <cstdlib>
++#include <map>
++#include <utility>
++
++namespace ForestShadow {
++// Keep the view and its sampling matrix together. A small direction change
++// moves a point one radius away by at most half a texel. Compare against the
++// last *accepted* direction so slow solar motion still accumulates.
++template<class Vector>
++Vector stableLight(Vector desired, Vector previous, unsigned resolution, bool eligible) {
++    if (eligible && resolution) {
++        const auto d = desired - previous;
++        const float limit = 1.0f / float(resolution);
++        if (d.x*d.x + d.y*d.y + d.z*d.z <= limit * limit) {
++            return previous;
++        }
++    }
++    return desired;
++}
++
++// Dense forests frequently exceed the sparse path's 25% survivor limit.
++// Keep at most 64 spatial runs. A bin may conservatively include rejected
++// neighbours, never a hidden instance. Fragmented masks fall back atomically.
++template<class Ranges, class Mesh, class Instances, class Frustum>
++bool dense(Ranges& result, const Mesh& mesh, const Instances& instances,
++           const Frustum& frustum, unsigned capacity) {
++    const unsigned count = mesh.allocatedInstanceSlots;
++    if (!count || mesh.hasSkinning || mesh.scatterLodExempt || mesh.isScatterProxy ||
++        !mesh.isScatterGroup || count != mesh.instanceIndices.size() ||
++        mesh.firstInstance > capacity || count > capacity - mesh.firstInstance) {
++        return false;
++    }
++    Ranges selected{};
++    const unsigned span = 1u + (count - 1u) / 64u;
++    unsigned first = count;
++    unsigned last = 0;
++    auto flush = [&]() {
++        if (first != count) {
++            for (unsigned j = first; j <= last; ++j) {
++                if (!selected.append(mesh.firstInstance + j)) {
++                    return false;
++                }
++            }
++            first = count;
++        }
++        return true;
++    };
++    for (unsigned i = 0; i < count; ++i) {
++        const auto index = mesh.instanceIndices[i];
++        if (index >= instances.size()) {
++            return false;
++        }
++        const auto& instance = instances[index];
++        if ((!instance.mask || i % span == 0) && !flush()) {
++            return false;
++        }
++        if (!instance.mask) {
++            continue;
++        }
++        if (!instance.worldBBox.is_valid()) {
++            return false;
++        }
++        if (!frustum.rejects(instance.worldBBox)) {
++            if (first == count) {
++                first = i;
++            }
++            last = i;
++        }
++    }
++    if (!flush()) {
++        return false;
++    }
++    result = selected;
++    return true;
++}
++
++// Only the textured C7 card carries an alpha silhouette. Never substitute
++// the generic opaque cross-ribbon for a canopy.
++template<class Mesh, class Library>
++const Mesh* distantMesh(const Mesh& owner, unsigned ordinal, const Library& library) {
++    auto find = [&](const auto& name) -> const Mesh* {
++        if (name.empty()) {
++            return nullptr;
++        }
++        auto it = library.find(name);
++        return it != library.end() && it->second.vertexBuffer.buffer && it->second.vertexCount
++            ? &it->second : nullptr;
++    };
++    if (ordinal >= 2) {
++        const auto* card = find(owner.proxyMeshKey);
++        if (card && card->packedPlantIds && card->uvBuffer.buffer && card->matIdBuffer.buffer) {
++            return card;
++        }
++    }
++    return find(owner.lodMeshKeys[1]);
++}
++
++// One decision for signature and draw. Derived camera LODs are skipped by
++// directOwners, so their camera list and wind clock must not dirty this tile.
++template<class Ranges>
++class Plan {
++    using Key = std::pair<unsigned, uintptr_t>;
++    std::map<Key, Ranges> batches;
++
++    template<class Caster, class View>
++    static Key key(const Caster& c, const View& v) {
++        return {v.tile, reinterpret_cast<uintptr_t>(c.lodOwner ? c.lodOwner : c.mesh)};
++    }
++
++public:
++    template<class Caster, class View, class Instances, class Frustum, class Library>
++    bool prepare(const Caster& c, const View& v, const Instances& instances,
++                 const Frustum& frustum, unsigned capacity, const Library& library) {
++        static const bool enabled = [] {
++            const char* env = std::getenv("RT_SHADOW_SCATTER_RANGES");
++            return !env || env[0] != '0';
++        }();
++        if (!enabled || !capacity || !v.cascade || !v.ordinal || !c.shadowPolicy.autoTree) {
++            return false;
++        }
++        if (c.lodOwner) {
++            return batches.contains(key(c, v));
++        }
++        Ranges ranges{};
++        if (!c.cameraCulled || !distantMesh(*c.mesh, v.ordinal, library) ||
++            !dense(ranges, *c.mesh, instances, frustum, capacity)) {
++            return false;
++        }
++        batches.emplace(key(c, v), ranges);
++        return true;
++    }
++
++    template<class Caster, class View>
++    bool select(const Caster& c, const View& v, Ranges& ranges) const {
++        const auto it = batches.find(key(c, v));
++        if (c.lodOwner || it == batches.end()) {
++            return false;
++        }
++        ranges = it->second;
++        return true;
++    }
++
++    template<class View>
++    static bool restPose(bool planned, const View& v) {
++        return planned && v.ordinal >= 2;
++    }
++};
++} // namespace ForestShadow
+diff --git a/RayTrophiStudio/source/src/Viewport/MaterialPreviewShadow.cpp b/RayTrophiStudio/source/src/Viewport/MaterialPreviewShadow.cpp
+--- a/RayTrophiStudio/source/src/Viewport/MaterialPreviewShadow.cpp
++++ b/RayTrophiStudio/source/src/Viewport/MaterialPreviewShadow.cpp
+@@ -21,6 +21,7 @@
+ #include "LightInfluence.h"
+ #include "RasterShadowDepthCache.h"
+ #include "ShadowCascadePolicy.h"
++#include "ForestShadow.h"
+ #include "SunCasterRange.h"
+ #include "Core/RuntimeFrameStep.h"
+ #include "PerfProfile.h"
+@@ -1042,13 +1043,7 @@
+ 
+     auto addDirectionalViews = [&](ShadowRecordGPU& record, Vec3 toLight,
+                                    uint32_t cascadeCount, uint32_t lightStatsIndex) {
+-        toLight = safeDirection(toLight, Vec3(0.0f, 1.0f, 0.0f));
+-        Vec3 up(0.0f, 1.0f, 0.0f);
+-        const Vec3 forward = toLight * -1.0f;
+-        if (std::abs(Vec3::dot(forward, up)) > 0.98f)
+-            up = Vec3(0.0f, 0.0f, 1.0f);
+-        const Vec3 side = Vec3::cross(forward, up).normalize();
+-        const Vec3 cameraUp = Vec3::cross(side, forward).normalize();
++        const Vec3 sunDirection = safeDirection(toLight, Vec3(0.0f, 1.0f, 0.0f));
+         const Vec3 camForward = safeDirection(
+             m_camera.lookAt - m_camera.origin, Vec3(0.0f, 0.0f, -1.0f));
+         static constexpr float radiusFactors[3] = {0.20f, 0.48f, 1.35f};
+@@ -1107,6 +1102,16 @@
+             const uint32_t anchorKey = gpuLightIndex * 4u + profile;
+             auto& anchor = state->cascadeAnchors[anchorKey];
+             const float recenter = cascade > 0u ? g_shadowCascadeTuning.recenter_fraction : 0.0f;
++            toLight = ForestShadow::stableLight(sunDirection, anchor.toLight,
++                state->frameTileSize, recenter > 0.0f && anchor.radius == radius &&
++                anchor.tileSize == state->frameTileSize);
++            Vec3 up(0.0f, 1.0f, 0.0f);
++            const Vec3 forward = toLight * -1.0f;
++            if (std::abs(Vec3::dot(forward, up)) > 0.98f) {
++                up = Vec3(0.0f, 0.0f, 1.0f);
++            }
++            const Vec3 side = Vec3::cross(forward, up).normalize();
++            const Vec3 cameraUp = Vec3::cross(side, forward).normalize();
+             const bool anchorComparable = anchor.radius == radius &&
+                 anchor.tileSize == state->frameTileSize &&
+                 anchor.toLight.x == toLight.x && anchor.toLight.y == toLight.y &&
+@@ -2426,6 +2431,7 @@
+         state->renderPass, m_interactiveViewport.materialPreviewPipelineLayout, state->shaderDir,
+         m_device->getPhysicalDevice(), 0.5f * m_interactiveViewport.height /
+         std::tan(std::clamp(m_camera.fov, 1.f, 179.f) * 0.00872664626f));
++    ForestShadow::Plan<ShadowCascadePolicy::Ranges> forest;
+     std::vector<DirtyShadowView> dirtyViews;
+     std::vector<VkBufferImageCopy> stores;
+     std::vector<VkBufferImageCopy> restores;
+@@ -2568,7 +2574,11 @@
+                 parts.casterContent = shadowHashMix(parts.casterContent, casterHash);
+                 ShadowCascadePolicy::changed(view.cascade, *caster.mesh, caster.contentChanged);
+                 tileSignature = shadowHashMix(tileSignature, casterHash);
+-                if (caster.windSway) {
++                const bool planned = forest.prepare(caster, view, m_rasterInstances, frustum,
++                    globalInstances && m_rasterGlobalInstBuf->isReady()
++                        ? m_rasterGlobalInstBuf->capacity() : 0u, m_rasterMeshes);
++                tileSignature = shadowHashMix(tileSignature, planned ? 1u : 0u);
++                if (caster.windSway && !forest.restPose(planned, view)) {
+                     // The sway is evaluated on the GPU from the wind clock: a
+                     // tile holding swaying foliage is stale once it advances.
+                     // Middle/far cascades still keep it for their period
+@@ -2585,7 +2595,7 @@
+                 }
+                 // The per-instance subset is drawn from the global buffer: no
+                 // camera-culled list, so the face does not follow the camera.
+-                if (caster.cameraCulled && !instanced) {
++                if (caster.cameraCulled && !instanced && !planned) {
+                     viewCameraDependent = true;
+                     tileSignature = shadowHashMix(tileSignature, caster.mesh->cullDrawSlot);
+                     tileSignature = shadowHashMix(tileSignature, caster.mesh->cullOutBase);
+@@ -2878,16 +2888,18 @@
+             //   (1.59 -> 4.70 ms, RoadValley 2026-12-14). The owner's direct
+             //   runs are exact; its LOD levels are skipped in this cascade
+             //   (directOwners) while Ranges binds the policy's shadow LOD.
+-            const bool direct = shadowView.cascade && caster.cameraCulled && globalInstances &&
++            const bool planned = forest.select(caster, shadowView, ranges);
++            const bool direct = planned || (shadowView.cascade && caster.cameraCulled && globalInstances &&
+                 m_rasterGlobalInstBuf->isReady() &&
+                 ranges.select(mesh, m_rasterInstances, frustum, m_rasterGlobalInstBuf->capacity(),
+-                              caster.trianglesPerInstance);
++                              caster.trianglesPerInstance));
+             if (direct) directOwners.insert(caster.mesh);
+             if (direct && !ranges.size) {
+                 continue;
+             }
+             const bool cullDriven = caster.cameraCulled && !direct;
+             const RasterMeshBuffer& drawMesh =
++                planned ? *ForestShadow::distantMesh(mesh, shadowView.ordinal, m_rasterMeshes) :
+                 direct ? resolveShadowDrawMesh(mesh, caster, shadowView) : mesh;
+             VkBuffer instanceBuffer = cullDriven
+                 ? static_cast<VkBuffer>(m_rasterGpuCull->compactedInstanceBuffer())
+@@ -2902,7 +2914,7 @@
+             // Wind foliage always takes the alpha pipeline: only its vertex
+             // shader (material_preview_shadow.vert) applies foliage wind and
+             // has the wind tables bound; the opaque one draws the rest pose.
+-            const bool alpha = caster.alpha || caster.windSway;
++            const bool alpha = caster.alpha || caster.windSway || planned;
+             // materialMeta.z = hierarchical wind LOD level + 1 for a direct
+             // draw from the global instance buffer, whose matrices carry no
+             // wind payload (raster_cull.comp packs it into the compacted copy
+@@ -2920,7 +2932,7 @@
+                         if (it != m_rasterMeshes.end() && &it->second == &drawMesh) level = lv;
+                     }
+                 }
+-                windLevel = level + 1u;
++                windLevel = forest.restPose(planned, shadowView) ? 5u : level + 1u;
+             }
+             if (push.materialMeta[2] != windLevel) {
+                 push.materialMeta[2] = windLevel;
+diff --git a/scripts/test/forest_shadow_policy.cpp b/scripts/test/forest_shadow_policy.cpp
+new file mode 100644
+--- /dev/null
++++ b/scripts/test/forest_shadow_policy.cpp
+@@ -0,0 +1,106 @@
++// Standalone CPU policy test. Include source/include and source/src/Viewport.
++#include "ForestShadow.h"
++#include "ShadowCascadePolicy.h"
++#include "Viewport/ScatterShadowPolicy.h"
++#include <array>
++#include <cassert>
++#include <iostream>
++#include <numeric>
++
++struct Box {
++    bool outside = false;
++    bool valid = true;
++    bool is_valid() const { return valid; }
++};
++struct Instance {
++    unsigned mask = 1;
++    Box worldBBox;
++};
++struct Frustum {
++    bool rejects(const Box& box) const { return box.outside; }
++};
++struct Mesh {
++    unsigned firstInstance = 7;
++    unsigned allocatedInstanceSlots = 0;
++    bool hasSkinning = false;
++    bool scatterLodExempt = false;
++    bool isScatterProxy = false;
++    bool isScatterGroup = true;
++    std::vector<unsigned> instanceIndices;
++    struct Buffer { unsigned buffer = 1; };
++    Buffer vertexBuffer, matIdBuffer, uvBuffer;
++    unsigned vertexCount = 3;
++    bool packedPlantIds = false;
++    std::string proxyMeshKey = "card";
++    std::array<std::string, 2> lodMeshKeys{"lod1", "lod2"};
++};
++struct Direction {
++    float x, y, z;
++    Direction operator-(Direction b) const { return {x-b.x, y-b.y, z-b.z}; }
++};
++struct View {
++    unsigned tile = 2;
++    bool cascade = true;
++    unsigned ordinal = 2;
++};
++struct Caster {
++    Mesh* mesh;
++    Mesh* lodOwner = nullptr;
++    bool cameraCulled = true;
++    ScatterShadowPolicy::Resolved shadowPolicy = ScatterShadowPolicy::resolve({}, true, 5);
++};
++
++int main() {
++    using namespace ScatterShadowPolicy;
++    using Ranges = Backend::ShadowCascadePolicy::Ranges;
++    Mesh mesh;
++    Caster caster{&mesh};
++    assert(targetShadowLodLevel(caster.shadowPolicy, false, 0) == 1);
++    assert(targetShadowLodLevel(caster.shadowPolicy, false, 1) == 2);
++    assert(targetShadowLodLevel(caster.shadowPolicy, true, 2) == 1);
++    Settings manual;
++    manual.mode = uint8_t(Mode::All);
++    assert(targetShadowLodLevel(resolve(manual, true, 5), false, 2) == 0);
++    assert(rejectsView(resolve({}, true, 1), false, 2));
++    std::map<std::string, Mesh> library;
++    assert(!ForestShadow::distantMesh(mesh, 2, library));
++    auto& lod = library["lod2"];
++    auto& card = library["card"];
++    assert(ForestShadow::distantMesh(mesh, 2, library) == &lod);
++    card.packedPlantIds = true;
++    assert(ForestShadow::distantMesh(mesh, 2, library) == &card);
++    assert(ForestShadow::distantMesh(mesh, 1, library) == &lod);
++    std::vector<Instance> trees(10000);
++    mesh.allocatedInstanceSlots = unsigned(trees.size());
++    mesh.instanceIndices.resize(trees.size());
++    std::iota(mesh.instanceIndices.begin(), mesh.instanceIndices.end(), 0u);
++    trees[90].mask = 0;
++    for (size_t i = 8000; i < trees.size(); ++i) {
++        trees[i].worldBBox.outside = true;
++    }
++    Frustum f;
++    View v;
++    ForestShadow::Plan<Ranges> plan;
++    assert(plan.prepare(caster, v, trees, f, 10007, library));
++    Ranges r{};
++    assert(plan.select(caster, v, r) && r.kept == 7999 && r.size == 2);
++    assert(r.runs[0].count == 90 && r.runs[1].first == 98);
++    assert(plan.restPose(true, v) && !plan.restPose(false, v));
++    Caster derived{&card, &mesh};
++    assert(plan.prepare(derived, v, trees, f, 10007, library));
++    assert(!plan.select(derived, v, r));
++    assert(!ForestShadow::dense(r, mesh, trees, f, 10006));
++    trees[1].worldBBox.valid = false;
++    assert(!ForestShadow::dense(r, mesh, trees, f, 10007));
++    trees[1].worldBBox.valid = true;
++    for (size_t i = 0; i < 500; i += 2) {
++        trees[i].mask = 0;
++    }
++    assert(!ForestShadow::dense(r, mesh, trees, f, 10007));
++    assert(r.kept == 7999);
++    Direction old{0,1,0};
++    assert(ForestShadow::stableLight(Direction{.0001f,1,0}, old, 1024, true).x == 0);
++    assert(ForestShadow::stableLight(Direction{.002f,1,0}, old, 1024, true).x > 0);
++    assert(ForestShadow::stableLight(Direction{.0001f,1,0}, old, 1024, false).x > 0);
++    std::cout << "PASS dense forest, masks, cascade LOD, stable light and fallback";
++}

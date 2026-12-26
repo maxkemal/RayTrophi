@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "id": "insect.dragonfly",
+  "name": "Dragonfly",
+  "enabled": true,
+  "model": {
+    "path": "../models/dragonfly.glb",
+    "lods": ["dragonfly_lod1.glb", "dragonfly_lod2.glb"]
+  },
+  "density": 0.9,
+  "group_size": [1, 1],
+  "flight": {
+    "speed_mps": [3.0, 6.0],
+    "height_m": [0.5, 2.0],
+    "wing_hz": [24.0, 36.0],
+    "wing_stroke_rad": 0.65,
+    "wing_rest_rad": 0.02,
+    "perch_wing_hz": [0.0, 0.0],
+    "perch_wing_stroke_rad": 0.0,
+    "perch_wing_rest_rad": 0.0,
+    "jitter_amp_m": 0.08,
+    "jitter_hz": 2.2,
+    "hover_probability": 0.45,
+    "perch_seconds": [3.0, 15.0]
+  },
+  "activity": {
+    "hour": [[0.28, 0.35, 0.72, 0.80]],
+    "season": [[0.28, 0.38, 0.72, 0.82]],
+    "temperature_k": [287.15, 293.15, 310.15, 318.15],
+    "rain_max_mm_per_h": 0.4,
+    "wind_max_mps": 8.0
+  },
+  "attraction": {
+    "kinds": ["shore"],
+    "weights": [1.0],
+    "absent_factor": 0.0,
+    "max_distance_m": 20.0,
+    "revisit_penalty": 0.3
+  },
+  "water": {
+    "required": true,
+    "max_distance_m": 20.0
+  },
+  "escape": {
+    "distance_m": 2.5,
+    "speed_multiplier": 1.6,
+    "cooldown_seconds": [2.0, 4.0],
+    "hide_recovery_seconds": [10.0, 25.0]
+  },
+  "behaviors": {
+    "wander": true,
+    "perch": true,
+    "swarm": false,
+    "seek_light": false,
+    "flee": true,
+    "hide": true
+  },
+  "look": {
+    "body_color": [0.08, 0.45, 0.62],
+    "wing_color": [0.75, 0.88, 0.92],
+    "wing_edge_color": [0.10, 0.14, 0.18],
+    "glow_color": [0.0, 0.0, 0.0],
+    "glow_pulse_hz": 0.0,
+    "body_length_m": 0.065,
+    "body_width_m": 0.006,
+    "wing_length_m": 0.048,
+    "wing_width_m": 0.011,
+    "wing_pairs": 2,
+    "scale_range": [0.85, 1.15]
+  }
+}

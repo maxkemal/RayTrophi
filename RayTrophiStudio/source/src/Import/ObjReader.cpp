@@ -495,7 +495,8 @@ uint16_t ObjMaterials::bind(const std::string& name) {
 
     pbr->gpuMaterial = std::make_shared<GpuMaterial>();
     applyPBRMaterialSnapshotToGpuMaterial(capturePBRMaterialSnapshot(*pbr), *pbr->gpuMaterial);
-    const uint16_t assigned = MaterialManager::getInstance().getOrCreateMaterialID(id, pbr);
+    const uint16_t assigned = MaterialManager::getInstance().getOrCreateMaterialID(
+        id, pbr, options_.loadMaterials);
     if (assigned == MaterialManager::INVALID_MATERIAL_ID)
         throw std::runtime_error("OBJ material capacity exhausted");
     bound_[name] = assigned;

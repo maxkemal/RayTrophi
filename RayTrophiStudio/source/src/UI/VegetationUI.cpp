@@ -36,6 +36,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "BiomePopulationPanel.h"
 
 extern SDL_Renderer* renderer;
 
@@ -1809,6 +1810,7 @@ static void drawInspector() {
         }
         ImGui::BeginDisabled(running.valid());
         if (!state.draft.meshView) {
+            drawPopulation();
             drawPlantWind();
         }
         drawDistribution();

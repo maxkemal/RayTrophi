@@ -3,6 +3,7 @@
 #endif
 
 #include "Audio/AudioService.h"
+#include "GeneratedAudio.h"
 #include "Audio/AudioEmitterSchema.h"
 #include "Audio/AudioAcousticSettings.h"
 #include "Audio/AudioRequestValidation.h"
@@ -135,6 +136,7 @@ struct AudioService::Impl {
     // Transient positional voices: thunder strikes and play_at one-shots (an
     // event carrying "source_id"). Each plays once at its own position.
     std::vector<ThunderVoice> thunderVoices;
+    GeneratedAudio generated;
     AudioWaterVoices waterVoices;
     bool waterStopped = false;   // by stop_all, until automatic audio resumes
     std::chrono::steady_clock::time_point waterTick{};
@@ -298,6 +300,7 @@ struct AudioService::Impl {
         routedBuses.clear();
         transportHeld.clear();
         stopThunder();
+        generated.stop();
         waterVoices.stop();
         waterStopped = false;
         thunder.reset(true);
@@ -532,7 +535,7 @@ const std::vector<std::string>& AudioService::operations() {
         "design_destination", "design_catalogue", "design_analyze", "design_waveform",
         "design_effect_visual", "design_undo", "design_redo", "design_reuse",
         "workspace_get", "workspace_update", "synth_presets", "synth_generate",
-        "telemetry_get", "telemetry_update", "cue_prepare", "cue_play", "cue_status"};
+        "telemetry_get", "telemetry_update", "cue_prepare", "cue_ensure", "cue_play", "cue_status"};
     return names;
 }
 
@@ -752,6 +755,9 @@ std::vector<std::string> AudioService::parameters(const std::string& op) {
     }
     if (op == "cue_prepare") {
         return {"cues"};
+    }
+    if (op == "cue_ensure") {
+        return {"id", "recipe"};
     }
     if (op == "cue_status") {
         return {};
@@ -2101,6 +2107,22 @@ void AudioService::tickThunder() {
         s.status = std::string("Audio capture stopped: ") + error.what();
     }
 }
+bool AudioService::generatedBusy(unsigned slot) const {
+    return impl_->generated.busy(slot);
+}
+void AudioService::stopGenerated() { impl_->generated.stop(); }
+bool AudioService::playGenerated(std::vector<float> mono48k, unsigned slot) {
+    auto& s = *impl_;
+    if (!s.initialized) {
+        try {
+            s.ensureDevice();
+        } catch (const std::exception&) {
+            return false;
+        }
+    }
+    return s.generated.play(s.engine, s.mixer.group("Ambience"), std::move(mono48k), slot);
+}
+
 void AudioService::tickWater(const std::vector<WaterVoiceTarget>& targets) {
     auto& s = *impl_;
     const bool silent = s.waterStopped || s.transport.paused() || s.preview ||

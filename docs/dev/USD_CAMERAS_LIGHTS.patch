@@ -1,0 +1,1416 @@
+diff --git a/docs/dev/USD_EXPORT.md b/docs/dev/USD_EXPORT.md
+--- a/docs/dev/USD_EXPORT.md
++++ b/docs/dev/USD_EXPORT.md
+@@ -49,7 +49,7 @@
+ the quath orientation array. The float orientation array is also authored for
+ readers with higher precision. The reader follows Blender's explicit prototype
+ references beneath untyped over prims without making other over prims visible.
+-Cameras, lights, procedural material graphs and terrain layer baking are
++Procedural material graphs and terrain layer baking are
+ outside this snapshot. The Player has no USD dependency.
+ 
+ The material path emits UsdPreviewSurface, face subsets, first UV set, vertex
+@@ -139,3 +139,29 @@
+ VDB sequence playback and procedural simulation domains are excluded.
+ An unpackaged layer needs its sibling asset folder. Some tools do not resolve
+ embedded VDBs in USDZ. Use USDA or USDC plus its folder in those tools.
++
++## C16-USD cameras and lights
++
++The same Studio menu, scene.export_usd and rt.scene.export_usd include visible
++cameras and lights, including stages containing only these objects. Results
++add cameras, lights and camera_light_samples (individual object samples).
++
++The metre, Y-up stage uses local -Z forward and +Y up. Perspective projection
++uses the current vertical FOV and image aspect to derive the film gate at the
++stored focal length. The focal length and film gate are written in tenths of a
++stage unit. Orthographic aperture encodes the world extent. F-stop zero disables
++depth of field. Studio extras preserve target distance independently of focus,
++the stored disabled f-number, aperture blade count and active camera marker.
++
++Point and spot sources are SphereLight, with ShapingAPI for the spot. The spot
++angle is the half cone in degrees. A rectangular light uses RectLight with its
++local Y reversed relative to the Studio V axis to preserve emission direction.
++A sun uses DistantLight. Its full angle is twice the arctangent of Studio disk
++radius divided by 1000. ShadowAPI carries the shadow switch. Studio intensity
++is mapped to normalized USD intensity with zero exposure. This preserves the
++numeric setting, but rendering engines can disagree on photometric brightness.
++
++Studio timeline keys are sampled at the project frame rate including both
++endpoints, with unkeyed channels inherited from the object. Camera and light
++sample counts together are limited to 100000. The export does not run a game,
++camera rig controller or procedural sky simulation.
+diff --git a/docs/dev/USD_IMPORT.md b/docs/dev/USD_IMPORT.md
+--- a/docs/dev/USD_IMPORT.md
++++ b/docs/dev/USD_IMPORT.md
+@@ -85,7 +85,7 @@
+   at the stage rate. A final frame hold protects the loop endpoint.
+ * Scope is linear blend skinning with usable bind and rest matrices, a single
+   placement per animated mesh and TRS animation. PointInstancer motion, blend
+-  shapes, cameras, lights, procedural shader graphs,
++  shapes, procedural shader graphs,
+   UDIM, UV transform networks and HDR precision are outside this path.
+   Static geometry uses the stage start for sampled points and UVs. Topology
+   changes are not animated. Unsupported skin bindings can fail the import.
+@@ -144,3 +144,46 @@
+   Export visible and hidden child hair, a cloudy Vulkan scene and a non-Vulkan
+   scene. Compare counts and cloud status through Python and IPC. Test both an
+   empty sky and an already active sky. Verify previous grooms survive append.
++
++## C16-USD cameras and lights
++
++The Studio build links and deploys usd_usdLux from the same SDK. Use the usual
++Import Model command or scene.import_model and poll scene.usd_status. In
++addition to cameras, lights and camera_light_samples, unsupported_lights counts
++unsupported visible UsdLux light prims in the scene. Existing cameras retain the
++active shot on append. Without a previous camera, use the marked camera or the
++first imported one. Names are prefixed for unique scene and timeline ownership.
++
++The reader composes parent transforms, stage up axis and metres per unit.
++It reads perspective and orthographic cameras, point and spot spheres, distant
++and rectangular lights. A disk becomes an equal-area rectangle. Dome, cylinder
++and mesh emission schemas, light link collections, texture projections, lens
++shift and PointInstancer camera/light prototypes are outside this path.
++Color temperature is baked into RGB and exposure multiplies intensity by
++2 raised to the exposure. Non-normalized lights also include the emitting
++area or distant solid-angle factor. Ellipsoidal sources use mean radius.
++Only distant angles below 180 degrees are supported.
++
++Camera position, target, FOV, focus and aperture keys and light position,
++direction, intensity and color keys use Studio timeline channels. USD time
++codes are rounded to Studio frames. Later samples landing on a shared frame
++win. Animated roll, continuous aperture playback, animated light dimensions,
++panel orientation and cone parameters are limited by the Studio evaluator.
++RTP adds optional camera aspect, projection, orthographic height, clipping
++and area axes. Old projects retain their previous defaults.
++
++Run the native C15 test with usd_usdLux.lib and usd_usdLux.dll as in the
++Studio targets. Run Blender in background with --factory-startup
++--disable-autoexec --python-exit-code 1 --python scripts/test/check_usd_cameras_lights.py
++-- and the generated directory. Then run the native test with --views and
++the absolute path to blender-views.usda. The test matches the 3:2 render
++aspect before Blender re-export. Blender 5.3 reads the 12 by 8 metre USD
++orthographic gate as ortho_scale 120 and omitted the orthographic camera
++on re-export in this test. Check the actual USD frustum in OpenUSD.
++For this landscape test only, set Blender ortho_scale to 12 for matching framing.
++
++Live acceptance: append views.usdz to a project copy. Expect two additional
++cameras and four lights, original shot still selected. Switch cameras, inspect
++frame 0 and 24, check a rolled rectangular light, shadows, focus and clipping.
++Save and reopen the RTP. Repeat via Python and IPC including a camera-only
++scene. Compare numeric controls before checking renderer-specific brightness.
+diff --git a/RayTrophiStudio/OpenUsdStudio.targets b/RayTrophiStudio/OpenUsdStudio.targets
+--- a/RayTrophiStudio/OpenUsdStudio.targets
++++ b/RayTrophiStudio/OpenUsdStudio.targets
+@@ -30,13 +30,13 @@
+     <ClInclude Include="source\include\Import\StudioUsdExport.h" />
+     <ClInclude Include="source\src\Import\OpenUsdReader.h" />
+     <ClInclude Include="source\include\Import\StudioUsd.h" />
+-    <UsdLibrary Include="$(RayUsdRoot)\bin\usd_ar.dll;$(RayUsdRoot)\bin\usd_arch.dll;$(RayUsdRoot)\bin\usd_gf.dll;$(RayUsdRoot)\bin\usd_js.dll;$(RayUsdRoot)\bin\usd_kind.dll;$(RayUsdRoot)\bin\usd_pcp.dll;$(RayUsdRoot)\bin\usd_plug.dll;$(RayUsdRoot)\bin\usd_python.dll;$(RayUsdRoot)\bin\usd_sdf.dll;$(RayUsdRoot)\bin\usd_sdr.dll;$(RayUsdRoot)\bin\usd_tf.dll;$(RayUsdRoot)\bin\usd_trace.dll;$(RayUsdRoot)\bin\usd_ts.dll;$(RayUsdRoot)\bin\usd_usd.dll;$(RayUsdRoot)\bin\usd_usdVol.dll;$(RayUsdRoot)\bin\usd_usdSkel.dll;$(RayUsdRoot)\bin\usd_usdGeom.dll;$(RayUsdRoot)\bin\usd_usdShade.dll;$(RayUsdRoot)\bin\usd_vt.dll;$(RayUsdRoot)\bin\usd_work.dll" />
++    <UsdLibrary Include="$(RayUsdRoot)\bin\usd_ar.dll;$(RayUsdRoot)\bin\usd_arch.dll;$(RayUsdRoot)\bin\usd_gf.dll;$(RayUsdRoot)\bin\usd_js.dll;$(RayUsdRoot)\bin\usd_kind.dll;$(RayUsdRoot)\bin\usd_pcp.dll;$(RayUsdRoot)\bin\usd_plug.dll;$(RayUsdRoot)\bin\usd_python.dll;$(RayUsdRoot)\bin\usd_sdf.dll;$(RayUsdRoot)\bin\usd_sdr.dll;$(RayUsdRoot)\bin\usd_tf.dll;$(RayUsdRoot)\bin\usd_trace.dll;$(RayUsdRoot)\bin\usd_ts.dll;$(RayUsdRoot)\bin\usd_usd.dll;$(RayUsdRoot)\bin\usd_usdLux.dll;$(RayUsdRoot)\bin\usd_usdVol.dll;$(RayUsdRoot)\bin\usd_usdSkel.dll;$(RayUsdRoot)\bin\usd_usdGeom.dll;$(RayUsdRoot)\bin\usd_usdShade.dll;$(RayUsdRoot)\bin\usd_vt.dll;$(RayUsdRoot)\bin\usd_work.dll" />
+     <UsdResource Include="$(RayUsdRoot)\bin\usd\**\*" />
+   </ItemGroup>
+   <ItemDefinitionGroup>
+     <Link>
+       <AdditionalLibraryDirectories>$(RayUsdRoot)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+-      <AdditionalDependencies>usd_usdVol.lib;usd_usdSkel.lib;usd_usdGeom.lib;usd_usdShade.lib;usd_usd.lib;usd_sdf.lib;usd_tf.lib;usd_vt.lib;usd_gf.lib;usd_ar.lib;usd_pcp.lib;usd_work.lib;usd_arch.lib;usd_boost.lib;usd_python.lib;usd_trace.lib;usd_plug.lib;usd_kind.lib;usd_js.lib;usd_ts.lib;usd_pegtl.lib;%(AdditionalDependencies)</AdditionalDependencies>
++      <AdditionalDependencies>usd_usdLux.lib;usd_usdVol.lib;usd_usdSkel.lib;usd_usdGeom.lib;usd_usdShade.lib;usd_usd.lib;usd_sdf.lib;usd_tf.lib;usd_vt.lib;usd_gf.lib;usd_ar.lib;usd_pcp.lib;usd_work.lib;usd_arch.lib;usd_boost.lib;usd_python.lib;usd_trace.lib;usd_plug.lib;usd_kind.lib;usd_js.lib;usd_ts.lib;usd_pegtl.lib;%(AdditionalDependencies)</AdditionalDependencies>
+     </Link>
+   </ItemDefinitionGroup>
+   <Target Name="CheckStudioUsd" BeforeTargets="PrepareForBuild">
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+@@ -12668,8 +12668,8 @@
+ };
+ static const MethodDescriptor desc_scene_export_usd = {
+     "scene.export_usd", "scene",
+-    "Export Studio meshes, scatter, rigs, motion, hair and clouds to USD, USDA, USDC or USDZ",
+-    "Absolute output path. Overwrite defaults to false. USDZ embeds PNG and VDB assets. Other formats use a sibling directory. Check hair_strands, volumes and clouds for snapshot availability.",
++    "Export meshes, scatter, motion, hair, clouds, cameras and lights to USD, USDA, USDC or USDZ",
++    "Absolute output path. Overwrite defaults to false. USDZ embeds PNG and VDB assets. Other formats use a sibling directory. Check cameras, lights and camera_light_samples for shot data.",
+     "write", "FilesWrite", false, "any",
+     "scene|export|usd|usda|usdc|usdz|instancing|skeleton|animation",
+     "scene.import_model|scene.usd_status",
+@@ -13082,7 +13082,7 @@
+ 
+ static const MethodDescriptor desc_scene_usd_status = {
+     "scene.usd_status", "scene",
+-    "Inspect USD import state, geometry, textures, rigs, clips, hair, clouds, volumes and errors",
++    "Inspect USD import state, geometry, materials, rigs, hair, clouds, cameras, lights and errors",
+     nullptr,
+     "read", "Read", false, "any",
+     "scene|usd|status|import",
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp b/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp
+@@ -21,7 +21,7 @@
+         {
+             "studio_usd_export",
+             "Export a USD scene",
+-            "Keep scatter instanced and export motion, hair, cloud settings and available density fields.",
++            "Export scatter, motion, hair, clouds, cameras and lights.",
+             {"usd", "usda", "usdc", "usdz", "export"},
+             {
+                 {"scatter.list_groups", "inspect instance groups", "", "check counts", ""},
+@@ -33,7 +33,7 @@
+         {
+             "studio_usd_import",
+             "Import a USD stage",
+-            "Import meshes, scatter, materials, skeletons, motion, hair and USD density fields.",
++            "Import geometry, materials, rigs, hair, volumes, cameras and lights.",
+             {"usd", "usdc", "usda", "usdz", "prototype"},
+             {
+                 {"scene.import_model", "submit an absolute USD path", "Studio idle",
+diff --git a/RayTrophiStudio/source/src/Core/ProjectManager.cpp b/RayTrophiStudio/source/src/Core/ProjectManager.cpp
+--- a/RayTrophiStudio/source/src/Core/ProjectManager.cpp
++++ b/RayTrophiStudio/source/src/Core/ProjectManager.cpp
+@@ -25,6 +25,7 @@
+ #include "Animation/RigIKTimeline.h"
+ #include "Animation/RigSerialization.h"
+ #include "AreaLight.h"
++#include "ProjectViewFields.h"
+ #include "AshDebrisSerialization.h"
+ #include "Atmosphere/LensWeatherState.h"
+ #include "Backend/IBackend.h"
+@@ -5368,6 +5369,7 @@
+       if (auto al = std::dynamic_pointer_cast<AreaLight>(light)) {
+         l["width"] = al->getWidth();
+         l["height"] = al->getHeight();
++        ProjectViewFields::save(l, *al);
+       }
+     }
+ 
+@@ -5421,6 +5423,7 @@
+       Vec3 v_vec(0, 0, 1);
+       auto al = std::make_shared<AreaLight>(position, u_vec, v_vec, width,
+                                             height, color * intensity);
++      ProjectViewFields::restore(l, *al);
+       light = al;
+       break;
+     }
+@@ -5487,6 +5490,7 @@
+     c["focus_dist"] = cam->focus_dist;
+ 
+     c["is_active"] = (i == active_index);
++    ProjectViewFields::save(c, *cam);
+ 
+     // Extended Camera Parameters
+     c["iso"] = cam->iso_preset_index;
+@@ -5571,6 +5575,7 @@
+         c.value("body_preset_index", 1); // Default to Full Frame (index 1)
+     cam->iso = c.value("iso_val", 100);
+     cam->sensor_height_mm = c.value("sensor_height_mm", 24.0f);
++    ProjectViewFields::restore(c, *cam);
+ 
+     scene.cameras.push_back(cam);
+ 
+diff --git a/RayTrophiStudio/source/src/Core/ProjectViewFields.h b/RayTrophiStudio/source/src/Core/ProjectViewFields.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Core/ProjectViewFields.h
+@@ -0,0 +1,70 @@
++#pragma once
++#include "AreaLight.h"
++#include "Camera.h"
++#include "json.hpp"
++#include <cmath>
++
++// Optional fields keep a shot intact through an RTP save/reopen. Absent values
++// retain the legacy constructor defaults, including the old area orientation.
++namespace ProjectViewFields {
++inline void save(nlohmann::json& j, const Camera& camera) {
++    j["orthographic"] = camera.orthographic;
++    j["ortho_height"] = camera.ortho_height;
++    j["aspect_ratio"] = camera.aspect_ratio;
++    j["near_dist"] = camera.near_dist;
++    j["far_dist"] = camera.far_dist;
++}
++
++inline void restore(const nlohmann::json& j, Camera& camera) {
++    if (!j.contains("aspect_ratio")) {
++        return;
++    }
++    auto positive = [&](const char* key, float fallback) {
++        auto it = j.find(key);
++        if (it == j.end() || !it->is_number()) {
++            return fallback;
++        }
++        float value = it->get<float>();
++        return value > 0 && std::isfinite(value) ? value : fallback;
++    };
++    camera.aspect = camera.aspect_ratio = positive("aspect_ratio", camera.aspect_ratio);
++    camera.ortho_height = positive("ortho_height", camera.ortho_height);
++    if (j.contains("orthographic") && j.at("orthographic").is_boolean()) {
++        camera.orthographic = j.at("orthographic").get<bool>();
++    }
++    float nearClip = positive("near_dist", camera.near_dist);
++    float farClip = positive("far_dist", camera.far_dist);
++    if (nearClip < farClip) {
++        camera.near_dist = nearClip;
++        camera.far_dist = farClip;
++    }
++    camera.update_camera_vectors();
++    camera.save_initial_state();
++}
++
++inline void save(nlohmann::json& j, const AreaLight& light) {
++    auto u = light.getU();
++    auto v = light.getV();
++    j["area_u"] = {u.x, u.y, u.z};
++    j["area_v"] = {v.x, v.y, v.z};
++}
++
++inline void restore(const nlohmann::json& j, AreaLight& light) {
++    auto axis = [&](const char* name, Vec3& value) {
++        auto it = j.find(name);
++        if (it == j.end() || !it->is_array() || it->size() != 3) {
++            return false;
++        }
++        const auto& a = *it;
++        if (!a[0].is_number() || !a[1].is_number() || !a[2].is_number()) {
++            return false;
++        }
++        value = Vec3(a[0].get<float>(), a[1].get<float>(), a[2].get<float>());
++        return std::isfinite(value.length_squared());
++    };
++    Vec3 u, v;
++    if (axis("area_u", u) && axis("area_v", v) && Vec3::cross(u, v).length_squared() > 1.e-10f) {
++        light.setUVVectors(u, v);
++    }
++}
++}
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdCameraLightsIn.inl b/RayTrophiStudio/source/src/Import/OpenUsdCameraLightsIn.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/OpenUsdCameraLightsIn.inl
+@@ -0,0 +1,184 @@
++constexpr double lensPi = 3.141592653589793;
++
++template<class T>
++T viewAttr(const UsdAttribute& attr, UsdTimeCode time, T fallback) {
++    if (attr) {
++        attr.Get(&fallback, time);
++    }
++    return fallback;
++}
++
++ViewMatrix viewPose(const GfMatrix4d& world) {
++    // Preserve forward and roll under scaled parent Xforms.
++    auto z = world.GetRow3(2).GetNormalized();
++    auto x = GfCross(world.GetRow3(1), z).GetNormalized();
++    auto y = GfCross(z, x);
++    check(y.GetLength() > .99, "Degenerate USD camera or light axes");
++    GfMatrix4d frame(1);
++    frame.SetRow3(0, x);
++    frame.SetRow3(1, y);
++    frame.SetRow3(2, z);
++    frame.SetTranslateOnly(world.ExtractTranslation());
++    return studioMatrix(frame);
++}
++
++LensSample readLens(const UsdGeomCamera& cam, const GfMatrix4d& world, float meters,
++                    UsdTimeCode time) {
++    LensSample v;
++    v.pose = viewPose(world);
++    auto projection = viewAttr(cam.GetProjectionAttr(), time, UsdGeomTokens->perspective);
++    v.ortho = projection == UsdGeomTokens->orthographic;
++    float width = viewAttr(cam.GetHorizontalApertureAttr(), time, 20.955f);
++    float height = viewAttr(cam.GetVerticalApertureAttr(), time, 15.2908f);
++    float focal = viewAttr(cam.GetFocalLengthAttr(), time, 50.f);
++    auto clip = viewAttr(cam.GetClippingRangeAttr(), time, GfVec2f(1.f, 1000000.f));
++    check(width > 0 && height > 0 && focal > 0 && clip[1] > clip[0],
++          "Invalid camera aperture, focal length or clipping range");
++    v.verticalFov = float(std::atan2(height, 2. * focal) * 360 / lensPi);
++    v.aspect = width / height;
++    v.focalMm = focal * 100.f * meters;
++    v.orthoHeight = height * meters * .1f;
++    v.nearClip = std::max(.00001f, clip[0] * meters);
++    v.farClip = clip[1] * meters;
++    v.fStop = viewAttr(cam.GetFStopAttr(), time, 0.f);
++    v.focus = viewAttr(cam.GetFocusDistanceAttr(), time, 0.f) * meters;
++    if (v.focus <= 0) {
++        v.focus = 10;
++    }
++    auto attr = cam.GetPrim().GetAttribute(TfToken("raytrophi:targetDistance"));
++    v.targetDistance = viewAttr(attr, time, v.focus / meters) * meters;
++    check(std::isfinite(v.verticalFov + v.aspect + v.focalMm + v.orthoHeight + v.nearClip +
++                        v.farClip + v.fStop + v.focus + v.targetDistance) &&
++          v.farClip > v.nearClip && v.targetDistance > 0 && v.fStop >= 0,
++          "Invalid USD camera optics");
++    return v;
++}
++
++LampSample readLamp(const UsdPrim& p, const GfMatrix4d& world, UsdTimeCode t, ViewLamp& light) {
++    auto api = UsdLuxLightAPI(p);
++    LampSample v;
++    v.pose = viewPose(world);
++    float sx = float(world.GetRow3(0).GetLength());
++    float sy = float(world.GetRow3(1).GetLength());
++    float sz = float(world.GetRow3(2).GetLength());
++    double size = 1;
++    if (auto sun = UsdLuxDistantLight(p)) {
++        light.shape = LampShape::Sun;
++        float angle = viewAttr(sun.GetAngleAttr(), t, .53f);
++        check(angle >= 0 && angle < 180, "DistantLight angle outside Studio range");
++        const double half = angle * lensPi / 360;
++        light.radius = float(1000 * std::tan(half));
++        if (angle > 0) {
++            size = lensPi * std::sin(half) * std::sin(half);
++        }
++    } else if (auto rect = UsdLuxRectLight(p)) {
++        light.shape = LampShape::Rectangle;
++        light.width = sx * viewAttr(rect.GetWidthAttr(), t, 1.f);
++        light.height = sy * viewAttr(rect.GetHeightAttr(), t, 1.f);
++        size = double(light.width) * light.height;
++    } else if (auto disk = UsdLuxDiskLight(p)) {
++        light.shape = LampShape::Rectangle;
++        float side = float(std::sqrt(lensPi)) * viewAttr(disk.GetRadiusAttr(), t, .5f);
++        light.width = sx * side;
++        light.height = sy * side;
++        size = double(light.width) * light.height;
++    } else {
++        auto sphere = UsdLuxSphereLight(p);
++        bool point = viewAttr(sphere.GetTreatAsPointAttr(), t, false);
++        light.radius = point ? 0 : (sx + sy + sz) / 3 *
++                       viewAttr(sphere.GetRadiusAttr(), t, .5f);
++        if (light.radius > 0) {
++            size = 4 * lensPi * light.radius * light.radius;
++        }
++        if (p.HasAPI<UsdLuxShapingAPI>()) {
++            auto cone = UsdLuxShapingAPI(p);
++            light.shape = LampShape::Spot;
++            light.cone = viewAttr(cone.GetShapingConeAngleAttr(), t, 90.f);
++            light.softness = viewAttr(cone.GetShapingConeSoftnessAttr(), t, 0.f);
++        }
++    }
++    if (p.HasAPI<UsdLuxShadowAPI>()) {
++        light.shadows = viewAttr(UsdLuxShadowAPI(p).GetShadowEnableAttr(), t, true);
++    }
++    auto rgb = viewAttr(api.GetColorAttr(), t, GfVec3f(1));
++    if (viewAttr(api.GetEnableColorTemperatureAttr(), t, false)) {
++        auto kelvin = viewAttr(api.GetColorTemperatureAttr(), t, 6500.f);
++        check(std::isfinite(kelvin), "Invalid USD light temperature");
++        auto tint = UsdLuxBlackbodyTemperatureAsRgb(kelvin);
++        for (int i = 0; i < 3; ++i) {
++            rgb[i] *= tint[i];
++        }
++    }
++    v.color = {rgb[0], rgb[1], rgb[2]};
++    auto power = viewAttr(api.GetIntensityAttr(), t, 1.f);
++    auto exposure = viewAttr(api.GetExposureAttr(), t, 0.f);
++    bool normalized = viewAttr(api.GetNormalizeAttr(), t, false);
++    v.power = float(power * std::exp2(double(exposure)) * (normalized ? 1. : size));
++    check(light.width > 0 && light.height > 0 && light.radius >= 0 && v.power >= 0 &&
++          std::isfinite(light.width + light.height + light.radius + light.cone +
++                        light.softness + rgb[0] + rgb[1] + rgb[2] + v.power),
++          "Invalid USD light: " + p.GetPath().GetString());
++    return v;
++}
++
++void readViews(const UsdStageRefPtr& stage, const GfMatrix4d& basis, Model& model,
++               const std::set<SdfPath>& targets) {
++    const float meters = float(UsdGeomGetStageMetersPerUnit(stage));
++    const auto start = UsdTimeCode(stage->GetStartTimeCode());
++    UsdGeomXformCache xf(start);
++    for (auto p : UsdPrimRange::Stage(stage, UsdTraverseInstanceProxies())) {
++        const auto cam = UsdGeomCamera(p);
++        if ((!cam && !p.HasAPI<UsdLuxLightAPI>()) ||
++            MotionReader::prototype(p.GetPath(), targets) ||
++            UsdGeomImageable(p).ComputeVisibility(start) == UsdGeomTokens->invisible) {
++            continue;
++        }
++        if (!cam && !p.IsA<UsdLuxDistantLight>() && !p.IsA<UsdLuxRectLight>() &&
++            !p.IsA<UsdLuxDiskLight>() && !p.IsA<UsdLuxSphereLight>()) {
++            ++model.unsupportedLights;
++            continue;
++        }
++        check(model.cameras.size() + model.lights.size() < 4096, "Too many USD cameras/lights");
++        auto name = p.GetDisplayName();
++        if (name.empty()) {
++            name = p.GetName().GetString();
++        }
++        auto keys = MotionReader::times(p);
++        for (auto attr : p.GetAuthoredAttributes()) {
++            if (attr.ValueMightBeTimeVarying()) {
++                std::vector<double> times;
++                attr.GetTimeSamples(&times);
++                keys.insert(times.begin(), times.end());
++            }
++        }
++        check(keys.size() <= 100000 - model.viewSamples, "Too many camera/light samples");
++        model.viewSamples += keys.size();
++        xf.SetTime(start);
++        auto world = xf.GetLocalToWorldTransform(p) * basis;
++        if (cam) {
++            auto& view = model.cameras.emplace_back();
++            view.name = name;
++            view.lens = readLens(cam, world, meters, start);
++            view.active = viewAttr(p.GetAttribute(TfToken("raytrophi:active")), start, false);
++            view.blades = viewAttr(p.GetAttribute(TfToken("raytrophi:blades")), start, 6);
++            view.storedFStop = viewAttr(p.GetAttribute(TfToken("raytrophi:storedFStop")),
++                                        start, 0.f);
++            check(std::isfinite(view.storedFStop), "Invalid camera f-stop");
++            for (double time : keys) {
++                xf.SetTime(UsdTimeCode(time));
++                view.keys[time] = readLens(cam, xf.GetLocalToWorldTransform(p) * basis,
++                                           meters, xf.GetTime());
++            }
++        } else {
++            auto& light = model.lights.emplace_back();
++            light.name = name;
++            light.value = readLamp(p, world, start, light);
++            for (double time : keys) {
++                xf.SetTime(UsdTimeCode(time));
++                ViewLamp dimensions;
++                light.keys[time] = readLamp(p, xf.GetLocalToWorldTransform(p) * basis,
++                                            xf.GetTime(), dimensions);
++            }
++        }
++    }
++}
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdCameraLightsOut.inl b/RayTrophiStudio/source/src/Import/OpenUsdCameraLightsOut.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/OpenUsdCameraLightsOut.inl
+@@ -0,0 +1,96 @@
++constexpr double viewPi = 3.141592653589793;
++
++void writeViews(const UsdStageRefPtr& stage, const ExportScene& scene, MotionWriter& motion) {
++    size_t index = 0;
++    for (const auto& src : scene.cameras) {
++        SdfPath path("/World/Camera" + std::to_string(index++) + "_" +
++                     TfMakeValidIdentifier(src.name));
++        auto camera = UsdGeomCamera::Define(stage, path);
++        auto prim = camera.GetPrim();
++        prim.SetDisplayName(src.name);
++        auto op = camera.AddTransformOp();
++        auto target = prim.CreateAttribute(TfToken("raytrophi:targetDistance"),
++                                           SdfValueTypeNames->Float);
++        require(prim.CreateAttribute(TfToken("raytrophi:active"), SdfValueTypeNames->Bool)
++                    .Set(src.active) &&
++                prim.CreateAttribute(TfToken("raytrophi:blades"), SdfValueTypeNames->Int)
++                    .Set(src.blades) &&
++                prim.CreateAttribute(TfToken("raytrophi:storedFStop"), SdfValueTypeNames->Float)
++                    .Set(src.storedFStop), "Cannot write camera settings");
++        auto sample = [&](const LensSample& v, UsdTimeCode time) {
++            require(v.nearClip > 0 && v.farClip > v.nearClip && v.focus >= 0 && v.fStop >= 0 &&
++                    v.focalMm > 0 && v.aspect > 0 && v.targetDistance > 0 &&
++                    (v.ortho ? v.orthoHeight > 0 : v.verticalFov > 0 && v.verticalFov < 180) &&
++                    std::isfinite(v.nearClip + v.farClip + v.focus + v.fStop + v.focalMm +
++                                  v.aspect + v.targetDistance + v.orthoHeight + v.verticalFov),
++                    "Invalid camera optics: " + src.name);
++            // USD apertures and focal length use tenths of a stage unit.
++            float focal = v.focalMm * .01f;
++            float gate = v.ortho ? 10.f * v.orthoHeight :
++                         float(2 * focal * std::tan(v.verticalFov * viewPi / 360));
++            require(op.Set(matrix(v.pose), time) && target.Set(v.targetDistance, time) &&
++                    camera.CreateProjectionAttr().Set(v.ortho ? UsdGeomTokens->orthographic
++                                                               : UsdGeomTokens->perspective, time) &&
++                    camera.CreateFocalLengthAttr().Set(focal, time) &&
++                    camera.CreateVerticalApertureAttr().Set(gate, time) &&
++                    camera.CreateHorizontalApertureAttr().Set(gate * v.aspect, time) &&
++                    camera.CreateClippingRangeAttr().Set(GfVec2f(v.nearClip, v.farClip), time) &&
++                    camera.CreateFocusDistanceAttr().Set(v.focus, time) &&
++                    camera.CreateFStopAttr().Set(v.fStop, time), "Cannot write USD camera");
++        };
++        sample(src.lens, UsdTimeCode::Default());
++        for (const auto& [frame, value] : src.keys) {
++            motion.record(frame);
++            sample(value, UsdTimeCode(frame));
++        }
++    }
++    index = 0;
++    for (const auto& src : scene.lights) {
++        SdfPath path("/World/Light" + std::to_string(index++) + "_" +
++                     TfMakeValidIdentifier(src.name));
++        UsdPrim prim;
++        require(std::isfinite(src.width + src.height + src.radius + src.cone + src.softness) &&
++                src.radius >= 0, "Invalid USD light dimensions: " + src.name);
++        if (src.shape == LampShape::Rectangle) {
++            auto area = UsdLuxRectLight::Define(stage, path);
++            prim = area.GetPrim();
++            require(src.width > 0 && src.height > 0 &&
++                    area.CreateWidthAttr().Set(src.width) && area.CreateHeightAttr().Set(src.height),
++                    "Invalid area light: " + src.name);
++        } else if (src.shape == LampShape::Sun) {
++            auto sun = UsdLuxDistantLight::Define(stage, path);
++            prim = sun.GetPrim();
++            float angle = float(360 / viewPi * std::atan2(src.radius, 1000.));
++            require(sun.CreateAngleAttr().Set(angle), "Cannot write distant light");
++        } else {
++            auto bulb = UsdLuxSphereLight::Define(stage, path);
++            prim = bulb.GetPrim();
++            require(bulb.CreateRadiusAttr().Set(src.radius) &&
++                    bulb.CreateTreatAsPointAttr().Set(src.radius == 0), "Cannot write point light");
++            if (src.shape == LampShape::Spot) {
++                auto shaping = UsdLuxShapingAPI::Apply(prim);
++                require(shaping.CreateShapingConeAngleAttr().Set(src.cone) &&
++                        shaping.CreateShapingConeSoftnessAttr().Set(src.softness),
++                        "Cannot write light cone");
++            }
++        }
++        prim.SetDisplayName(src.name);
++        auto api = UsdLuxLightAPI(prim);
++        auto shadow = UsdLuxShadowAPI::Apply(prim);
++        require(shadow.CreateShadowEnableAttr().Set(src.shadows) &&
++                api.CreateNormalizeAttr().Set(true) && api.CreateExposureAttr().Set(0.f),
++                "Cannot write light settings");
++        auto op = UsdGeomXformable(prim).AddTransformOp();
++        auto sample = [&](const LampSample& value, UsdTimeCode time) {
++            require(std::isfinite(value.power) && value.power >= 0 &&
++                    op.Set(matrix(value.pose), time) &&
++                    api.CreateIntensityAttr().Set(value.power, time) &&
++                    api.CreateColorAttr().Set(xyz(value.color), time), "Invalid light: " + src.name);
++        };
++        sample(src.value, UsdTimeCode::Default());
++        for (const auto& [frame, value] : src.keys) {
++            motion.record(frame);
++            sample(value, UsdTimeCode(frame));
++        }
++    }
++}
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdReader.cpp b/RayTrophiStudio/source/src/Import/OpenUsdReader.cpp
+--- a/RayTrophiStudio/source/src/Import/OpenUsdReader.cpp
++++ b/RayTrophiStudio/source/src/Import/OpenUsdReader.cpp
+@@ -23,6 +23,15 @@
+ #include <pxr/usd/ar/resolvedPath.h>
+ #include <pxr/usd/sdf/assetPath.h>
+ #include <pxr/base/gf/vec4f.h>
++#include <pxr/usd/usdGeom/camera.h>
++#include <pxr/usd/usdLux/lightAPI.h>
++#include <pxr/usd/usdLux/distantLight.h>
++#include <pxr/usd/usdLux/rectLight.h>
++#include <pxr/usd/usdLux/sphereLight.h>
++#include <pxr/usd/usdLux/diskLight.h>
++#include <pxr/usd/usdLux/shapingAPI.h>
++#include <pxr/usd/usdLux/shadowAPI.h>
++#include <pxr/usd/usdLux/blackbody.h>
+ #include <pxr/usd/usdGeom/basisCurves.h>
+ #include <pxr/usd/usdVol/volume.h>
+ #include <pxr/usd/usdVol/openVDBAsset.h>
+@@ -45,6 +54,7 @@
+ 
+ #include "OpenUsdReadMotion.inl"
+ #include "OpenUsdNaturalIn.inl"
++#include "OpenUsdCameraLightsIn.inl"
+ #include "OpenUsdTextures.inl"
+ 
+ Surface surface(const UsdPrim& p, Model& model) {
+@@ -303,8 +313,10 @@
+         r.basis[2][1] = meters;
+     }
+     readNatural(r.stage, r.basis, out, r.targets);
++    readViews(r.stage, r.basis, out, r.targets);
+     check(out.instances || !skeletonPaths.empty() || !out.hair.empty() ||
+-          !out.volumes.empty() || !out.cloudSettings.empty(), "No supported USD scene data");
++          !out.volumes.empty() || !out.cloudSettings.empty() ||
++          !out.cameras.empty() || !out.lights.empty(), "No supported USD scene data");
+     r.place(root, r.basis);
+     out.timeCodesPerSecond = r.stage->GetTimeCodesPerSecond();
+     check(out.timeCodesPerSecond > 0 && std::isfinite(out.timeCodesPerSecond),
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdWriter.cpp b/RayTrophiStudio/source/src/Import/OpenUsdWriter.cpp
+--- a/RayTrophiStudio/source/src/Import/OpenUsdWriter.cpp
++++ b/RayTrophiStudio/source/src/Import/OpenUsdWriter.cpp
+@@ -16,6 +16,15 @@
+ #include <pxr/usd/sdf/zipFile.h>
+ #include <pxr/base/tf/stringUtils.h>
+ #include <pxr/base/gf/transform.h>
++#include <pxr/usd/usdGeom/camera.h>
++#include <pxr/usd/usdLux/lightAPI.h>
++#include <pxr/usd/usdLux/distantLight.h>
++#include <pxr/usd/usdLux/rectLight.h>
++#include <pxr/usd/usdLux/sphereLight.h>
++#include <pxr/usd/usdLux/diskLight.h>
++#include <pxr/usd/usdLux/shapingAPI.h>
++#include <pxr/usd/usdLux/shadowAPI.h>
++#include <pxr/usd/usdLux/blackbody.h>
+ #include <pxr/usd/usdGeom/basisCurves.h>
+ #include <pxr/usd/usdVol/volume.h>
+ #include <pxr/usd/usdVol/openVDBAsset.h>
+@@ -225,6 +234,7 @@
+ 
+ #include "OpenUsdMotion.inl"
+ #include "OpenUsdNaturalOut.inl"
++#include "OpenUsdCameraLightsOut.inl"
+ 
+ void compose(const fs::path& path, const ExportScene& scene,
+              const std::vector<std::string>& images, const std::vector<std::string>& grids,
+@@ -242,6 +252,7 @@
+     writeNatural(stage, scene, grids);
+     MotionWriter motion{stage, stats};
+     motion.skeletons(scene);
++    writeViews(stage, scene, motion);
+     for (const auto& mesh : scene.meshes) {
+         require(!mesh.placements.empty(), "No placements: " + mesh.name);
+         const auto name = "N"+std::to_string(stats.meshes++)+"_"+TfMakeValidIdentifier(mesh.name);
+@@ -290,7 +301,7 @@
+             ++stats.instancers;
+         }
+     }
+-    if (stats.clips || stats.animatedObjects) {
++    if (stats.clips || stats.animatedObjects || motion.first != motion.last || scene.viewSamples) {
+         stage->SetTimeCodesPerSecond(scene.fps);
+         stage->SetFramesPerSecond(scene.fps);
+         stage->SetStartTimeCode(motion.first);
+@@ -315,7 +326,8 @@
+     require(target.is_absolute() && fs::is_directory(target.parent_path()),
+             "Use an absolute USD path in an existing directory");
+     require(!scene.meshes.empty() || !scene.rigs.empty() || !scene.hair.empty() ||
+-            !scene.volumes.empty() || !scene.cloudSettings.empty(), "No exportable USD content");
++            !scene.volumes.empty() || !scene.cloudSettings.empty() ||
++            !scene.cameras.empty() || !scene.lights.empty(), "No exportable USD content");
+     auto ext = target.extension().string();
+     for (char& c : ext) {
+         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+diff --git a/RayTrophiStudio/source/src/Import/StudioUsd.cpp b/RayTrophiStudio/source/src/Import/StudioUsd.cpp
+--- a/RayTrophiStudio/source/src/Import/StudioUsd.cpp
++++ b/RayTrophiStudio/source/src/Import/StudioUsd.cpp
+@@ -1,5 +1,10 @@
+ #include "Import/StudioUsd.h"
+ #include "OpenUsdReader.h"
++#include "Camera.h"
++#include "PointLight.h"
++#include "DirectionalLight.h"
++#include "SpotLight.h"
++#include "AreaLight.h"
+ #include "Hair/HairSystem.h"
+ #include "Renderer.h"
+ #include "Atmosphere/AtmosphereClouds.h"
+@@ -104,6 +109,7 @@
+ #include "StudioUsdTextures.inl"
+ #include "StudioUsdReadMotion.inl"
+ #include "StudioUsdHairIn.inl"
++#include "StudioUsdCameraLightsIn.inl"
+ #include "StudioUsdCloudIn.inl"
+ 
+ void bindMaterials(TriangleMesh& mesh, const Prototype& src, TextureCache& cache) {
+@@ -204,6 +210,8 @@
+             throw std::runtime_error("Insufficient material slots for USD import");
+         }
+     }
++    ImportedViews views;
++    views.prepare(scene, *committing, prefix);
+     TextureCache cache;
+     cache.prepare(*committing);
+     MotionImport motion{*committing, prefix};
+@@ -256,9 +264,11 @@
+         }
+         importingClouds->publish(prefix);
+         addedHair = importHair(importingClouds->ctx, *committing, prefix);
++        views.publish(scene);
+         motion.publish(scene);
+         importingClouds->committed = true;
+     } catch (...) {
++        views.rollback(scene);
+         objects.resize(checkpoint);
+         scene.vdb_volumes.resize(volumeCount);
+         for (const auto& name : addedHair) {
+@@ -282,6 +292,8 @@
+     try {
+         auto model = pending.get();
+         const size_t before = ctx.scene.importedModelContexts.size();
++        const auto oldCameras = ctx.scene.cameras.size();
++        const auto oldActive = ctx.scene.active_camera_index;
+         CloudImport clouds{ctx};
+         clouds.prepare(model);
+         if (clouds.status == "existing_sky_kept") {
+@@ -293,6 +305,7 @@
+                                                        ctx.backend_ptr, nullptr, false)) {
+             throw std::runtime_error("USD scene import failed. See the import log.");
+         }
++        syncViews(ctx, model, oldCameras, oldActive);
+         if (ctx.scene.importedModelContexts.size() > before) {
+             ctx.renderer.initializeAnimationSystem(ctx.scene);
+             for (size_t i = before; i < ctx.scene.importedModelContexts.size(); ++i) {
+@@ -308,6 +321,9 @@
+                  {"hair_groups", model.hair.size()}, {"hair_strands", model.strands},
+                  {"hair_points", model.hairPoints}, {"volumes", clouds.staged.size()},
+                  {"volume_cpu_only", clouds.cpuOnly}, {"clouds", clouds.status},
++                 {"cameras", model.cameras.size()}, {"lights", model.lights.size()},
++                 {"camera_light_samples", model.viewSamples},
++                 {"unsupported_lights", model.unsupportedLights},
+                  {"expanded", model.expanded}});
+         g_needs_geometry_rebuild = true;
+         g_needs_optix_sync = ctx.backend_ptr != nullptr;
+diff --git a/RayTrophiStudio/source/src/Import/StudioUsdCameraLightsIn.inl b/RayTrophiStudio/source/src/Import/StudioUsdCameraLightsIn.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/StudioUsdCameraLightsIn.inl
+@@ -0,0 +1,177 @@
++Vec3 viewAxis(const ViewMatrix& m, int column) {
++    return Vec3(m[column], m[column + 4], m[column + 8]);
++}
++
++struct ImportedViews {
++    std::vector<std::shared_ptr<Camera>> cameras;
++    std::vector<std::shared_ptr<Light>> lights;
++    std::map<std::string, ObjectAnimationTrack> tracks;
++    size_t oldCameras = 0, oldLights = 0, oldActive = 0;
++    std::shared_ptr<Camera> prior;
++    std::vector<std::string> trackNames;
++
++    void prepare(SceneData& scene, const Model& model, const std::string& prefix) {
++        oldCameras = scene.cameras.size();
++        oldLights = scene.lights.size();
++        oldActive = scene.active_camera_index;
++        prior = scene.camera;
++        auto frameAt = [&](double t) {
++            const double f = t * std::max(1, render_settings.animation_fps) /
++                             model.timeCodesPerSecond;
++            if (!std::isfinite(f) || std::abs(f) > 10000000.) {
++                throw std::runtime_error("USD camera/light key outside timeline range");
++            }
++            return int(std::round(f));
++        };
++        auto key = [&](const std::string& name, double time) -> Keyframe& {
++            auto& track = tracks[name];
++            track.object_name = name;
++            const int f = frameAt(time);
++            if (track.keyframes.empty() || track.keyframes.back().frame != f) {
++                track.keyframes.emplace_back(f);
++            }
++            return track.keyframes.back();
++        };
++        for (const auto& src : model.cameras) {
++            const auto& lens = src.lens;
++            auto eye = viewAxis(lens.pose, 3);
++            auto target = eye - viewAxis(lens.pose, 2) * lens.targetDistance;
++            auto cam = std::make_shared<Camera>(
++                eye, target, viewAxis(lens.pose, 1), lens.verticalFov, lens.aspect,
++                0.f, lens.focus, std::clamp(src.blades, 3, 64));
++            cam->nodeName = prefix + "_Camera" + std::to_string(cameras.size()) + "_" + src.name;
++            cam->aspect = cam->aspect_ratio = lens.aspect;
++            cam->fov = cam->vfov = lens.verticalFov;
++            cam->orthographic = lens.ortho;
++            cam->ortho_height = lens.orthoHeight;
++            cam->near_dist = lens.nearClip;
++            cam->far_dist = lens.farClip;
++            cam->focal_length_mm = lens.focalMm;
++            if (!lens.ortho) {
++                cam->sensor_height_mm = float(2. * lens.focalMm *
++                    std::tan(lens.verticalFov * 3.141592653589793 / 360.));
++                cam->sensor_width_mm = cam->sensor_height_mm * lens.aspect;
++            }
++            float aperture = lens.fStop > 0 ? lens.fStop : src.storedFStop;
++            if (aperture > 0) {
++                cam->setFNumber(aperture);
++            }
++            cam->depth_of_field = lens.fStop > 0;
++            cam->update_camera_vectors();
++            cam->save_initial_state();
++            for (const auto& [time, sample] : src.keys) {
++                auto& k = key(cam->nodeName, time);
++                k.has_camera = true;
++                k.camera.position = viewAxis(sample.pose, 3);
++                k.camera.target = k.camera.position - viewAxis(sample.pose, 2) *
++                                  sample.targetDistance;
++                k.camera.fov = sample.verticalFov;
++                k.camera.focus_distance = sample.focus;
++                k.camera.lens_radius = sample.fStop > 0 ?
++                    .5f * Camera::apertureForFNumber(sample.fStop) : 0;
++            }
++            cameras.push_back(cam);
++        }
++        for (const auto& src : model.lights) {
++            const auto& m = src.value.pose;
++            auto pos = viewAxis(m, 3);
++            auto direction = -viewAxis(m, 2);
++            auto color = vec(src.value.color);
++            auto energy = color * src.value.power;
++            std::shared_ptr<Light> light;
++            switch (src.shape) {
++            case LampShape::Point:
++                light = std::make_shared<PointLight>(pos, energy, src.radius);
++                break;
++            case LampShape::Spot: {
++                auto spot = std::make_shared<SpotLight>(pos, direction, energy, src.cone,
++                                                        src.radius);
++                spot->setFalloff(src.softness);
++                light = spot;
++                break;
++            }
++            case LampShape::Sun:
++                light = std::make_shared<DirectionalLight>(direction, energy, src.radius);
++                break;
++            case LampShape::Rectangle:
++                light = std::make_shared<AreaLight>(pos, viewAxis(m, 0), -viewAxis(m, 1),
++                                                   src.width, src.height, energy);
++                break;
++            }
++            light->nodeName = prefix + "_Light" + std::to_string(lights.size()) + "_" + src.name;
++            light->position = pos;
++            light->direction = light->initialDirection = direction;
++            light->cast_shadows = src.shadows;
++            light->color = color;
++            light->intensity = src.value.power;
++            for (const auto& [time, sample] : src.keys) {
++                auto& k = key(light->nodeName, time);
++                k.has_light = true;
++                k.light.position = viewAxis(sample.pose, 3);
++                k.light.color = vec(sample.color);
++                k.light.intensity = sample.power;
++                k.light.direction = -viewAxis(sample.pose, 2);
++                k.light.has_direction = src.shape == LampShape::Spot ||
++                                        src.shape == LampShape::Sun;
++            }
++            lights.push_back(light);
++        }
++        for (const auto& [name, track] : tracks) {
++            if (scene.timeline.tracks.count(name)) {
++                throw std::runtime_error("Existing timeline track: " + name);
++            }
++            trackNames.push_back(name);
++        }
++        scene.cameras.reserve(oldCameras + cameras.size());
++        scene.lights.reserve(oldLights + lights.size());
++    }
++
++    void publish(SceneData& scene) {
++        for (auto& cam : cameras) {
++            scene.addCamera(cam);
++        }
++        scene.lights.insert(scene.lights.end(), lights.begin(), lights.end());
++        scene.timeline.tracks.merge(tracks);
++    }
++
++    void rollback(SceneData& scene) {
++        scene.cameras.resize(oldCameras);
++        scene.lights.resize(oldLights);
++        scene.active_camera_index = oldActive;
++        scene.camera = prior;
++        for (const auto& name : trackNames) {
++            scene.timeline.tracks.erase(name);
++        }
++    }
++};
++
++void syncViews(UIContext& ctx, const Model& model, size_t before, size_t active) {
++    auto& scene = ctx.scene;
++    // ProjectManager may select the last camera during append. Keep an existing shot.
++    if (before > 0) {
++        scene.setActiveCamera(active);
++    } else if (!model.cameras.empty()) {
++        size_t selected = 0;
++        for (size_t i = 0; i < model.cameras.size(); ++i) {
++            if (model.cameras[i].active) {
++                selected = i;
++                break;
++            }
++        }
++        scene.setActiveCamera(selected);
++        g_camera_dirty = true;
++    }
++    if (!model.lights.empty()) {
++        g_lights_dirty = true;
++        if (ctx.backend_ptr) {
++            ctx.backend_ptr->setLights(scene.lights);
++        }
++    }
++    if (!model.cameras.empty() || !model.lights.empty()) {
++        if (ctx.backend_ptr) {
++            ctx.backend_ptr->resetAccumulation();
++        }
++        ctx.renderer.resetCPUAccumulation();
++        ctx.start_render = true;
++    }
++}
+diff --git a/RayTrophiStudio/source/src/Import/StudioUsdCameraLightsOut.inl b/RayTrophiStudio/source/src/Import/StudioUsdCameraLightsOut.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/StudioUsdCameraLightsOut.inl
+@@ -0,0 +1,156 @@
++ViewMatrix viewFrame(const Vec3& position, Vec3 direction, Vec3 up) {
++    if (direction.length_squared() < 1.e-10f) {
++        direction = Vec3(0, 0, -1);
++    }
++    const auto z = -direction.normalize();
++    auto x = Vec3::cross(up, z);
++    if (x.length_squared() < 1.e-10f) {
++        up = std::abs(z.y) > .99f ? Vec3(0, 0, z.y > 0 ? -1.f : 1.f) : Vec3(0, 1, 0);
++        x = Vec3::cross(up, z);
++    }
++    x = x.normalize();
++    const auto y = Vec3::cross(z, x).normalize();
++    return {x.x, y.x, z.x, position.x,
++            x.y, y.y, z.y, position.y,
++            x.z, y.z, z.z, position.z,
++            0, 0, 0, 1};
++}
++
++// Evaluate copies only. Partial tracks inherit all other channels from the scene.
++template<class Fn>
++void viewTrack(const SceneData& scene, ExportScene& out, const std::string& name,
++               bool camera, Fn record) {
++    auto it = scene.timeline.tracks.find(name);
++    if (name.empty() || it == scene.timeline.tracks.end()) {
++        return;
++    }
++    int first = INT_MAX, last = INT_MIN;
++    for (const auto& key : it->second.keyframes) {
++        if (camera ? key.has_camera : key.has_light) {
++            first = std::min(first, key.frame);
++            last = std::max(last, key.frame);
++        }
++    }
++    if (last < first) {
++        return;
++    }
++    auto count = size_t(int64_t(last) - first + 1);
++    if (count > 100000 - out.viewSamples) {
++        throw std::runtime_error("USD camera and light timeline exceeds 100000 samples");
++    }
++    out.viewSamples += count;
++    for (int64_t f = first; f <= last; ++f) {
++        record(int(f), it->second.evaluate(int(f)));
++    }
++}
++
++void exportViews(const SceneData& scene, ExportScene& out) {
++    auto capture = [&](const std::shared_ptr<Camera>& src) {
++        if (!src || !src->visible || scene.isEditorPendingDeleteObjectName(src->nodeName)) {
++            return;
++        }
++        auto& cam = out.cameras.emplace_back();
++        cam.name = src->nodeName;
++        cam.active = scene.camera == src;
++        cam.blades = src->blade_count;
++        cam.storedFStop = src->fNumber();
++        CameraKeyframe base;
++        base.position = src->lookfrom;
++        base.target = src->lookat;
++        base.fov = src->vfov;
++        base.focus_distance = src->focus_dist;
++        base.lens_radius = src->lens_radius;
++        auto sample = [&](const CameraKeyframe& key) {
++            LensSample v;
++            auto aim = key.target - key.position;
++            v.pose = viewFrame(key.position, aim, src->vup);
++            v.targetDistance = std::max(.0001f, aim.length());
++            v.verticalFov = key.fov;
++            v.focus = key.focus_distance;
++            v.aspect = src->aspect_ratio;
++            v.focalMm = src->focal_length_mm;
++            v.nearClip = src->near_dist;
++            v.farClip = src->far_dist;
++            v.ortho = src->orthographic;
++            v.orthoHeight = src->ortho_height;
++            if (src->depth_of_field) {
++                v.fStop = key.lens_radius == base.lens_radius ? cam.storedFStop :
++                          Camera::fNumberForAperture(2.f * key.lens_radius);
++            }
++            return v;
++        };
++        cam.lens = sample(base);
++        viewTrack(scene, out, src->nodeName, true, [&](int frame, const Keyframe& key) {
++            auto values = base;
++            for (int c = 0; c < CURVE_CAM_CHANNEL_COUNT; ++c) {
++                if (key.has_camera && key.camera.channelKeyed(c)) {
++                    values.setChannelValue(c, key.camera.channelValue(c));
++                }
++            }
++            cam.keys[frame] = sample(values);
++        });
++    };
++    for (const auto& cam : scene.cameras) {
++        capture(cam);
++    }
++    if (scene.cameras.empty()) {
++        capture(scene.camera);
++    }
++    for (const auto& src : scene.lights) {
++        if (!src || !src->visible || scene.isEditorPendingDeleteObjectName(src->nodeName)) {
++            continue;
++        }
++        auto& dst = out.lights.emplace_back();
++        dst.name = src->nodeName;
++        dst.shadows = src->cast_shadows;
++        dst.radius = src->getRadius();
++        LightKeyframe base;
++        base.position = src->position;
++        base.color = src->color;
++        base.intensity = src->intensity;
++        Vec3 up(0, 1, 0);
++        switch (src->type()) {
++        case LightType::Point:
++            base.direction = Vec3(0, 0, -1);
++            break;
++        case LightType::Spot: {
++            const auto& spot = dynamic_cast<const SpotLight&>(*src);
++            dst.shape = LampShape::Spot;
++            dst.cone = spot.getAngleDegrees();
++            dst.softness = spot.getFalloff();
++            base.direction = src->direction;
++            break;
++        }
++        case LightType::Directional:
++            dst.shape = LampShape::Sun;
++            base.direction = src->direction;
++            break;
++        case LightType::Area: {
++            const auto& panel = dynamic_cast<const AreaLight&>(*src);
++            dst.shape = LampShape::Rectangle;
++            dst.width = panel.getWidth();
++            dst.height = panel.getHeight();
++            base.direction = Vec3::cross(panel.getU(), panel.getV());
++            up = -panel.getV();
++            break;
++        }
++        }
++        auto sample = [&](const LightKeyframe& key) {
++            LampSample lamp;
++            lamp.pose = viewFrame(key.position, key.direction, up);
++            lamp.color = xyz(key.color);
++            lamp.power = key.intensity;
++            return lamp;
++        };
++        dst.value = sample(base);
++        viewTrack(scene, out, src->nodeName, false, [&](int frame, const Keyframe& key) {
++            auto values = base;
++            for (int c = 0; c < CURVE_LIGHT_CHANNEL_COUNT; ++c) {
++                if (key.has_light && key.light.channelKeyed(c)) {
++                    values.setChannelValue(c, key.light.channelValue(c));
++                }
++            }
++            dst.keys[frame] = sample(values);
++        });
++    }
++}
+diff --git a/RayTrophiStudio/source/src/Import/StudioUsdExport.cpp b/RayTrophiStudio/source/src/Import/StudioUsdExport.cpp
+--- a/RayTrophiStudio/source/src/Import/StudioUsdExport.cpp
++++ b/RayTrophiStudio/source/src/Import/StudioUsdExport.cpp
+@@ -1,5 +1,10 @@
+ #include "Import/StudioUsdExport.h"
+ #include "OpenUsdWriter.h"
++#include "Camera.h"
++#include "PointLight.h"
++#include "DirectionalLight.h"
++#include "SpotLight.h"
++#include "AreaLight.h"
+ #include "Hair/HairSystem.h"
+ #include "Renderer.h"
+ #include "Atmosphere/AtmosphereClouds.h"
+@@ -61,6 +66,7 @@
+ #include "StudioUsdMotion.inl"
+ 
+ #include "StudioUsdHairOut.inl"
++#include "StudioUsdCameraLightsOut.inl"
+ #include "StudioUsdCloudOut.inl"
+ 
+ struct Collector {
+@@ -231,6 +237,7 @@
+         const auto start = std::chrono::steady_clock::now();
+         Collector collector;
+         collector.gather(ctx.scene);
++        exportViews(ctx.scene, collector.scene);
+         exportHair(ctx, collector.scene);
+         auto clouds = exportClouds(ctx, collector.scene);
+         const auto& assets = collector.scene;
+@@ -247,7 +254,8 @@
+             {"skinned_meshes", stats.skinnedMeshes}, {"animated_objects", stats.animatedObjects},
+             {"hair_groups", assets.hair.size()}, {"hair_strands", assets.strands},
+             {"hair_points", assets.hairPoints}, {"volumes", assets.volumes.size()},
+-            {"clouds", clouds},
++            {"clouds", clouds}, {"cameras", assets.cameras.size()},
++            {"lights", assets.lights.size()}, {"camera_light_samples", assets.viewSamples},
+             {"file_bytes", stats.bytes}, {"seconds_total", elapsed.count()}
+         }.dump();
+         return rtapi::Result::success();
+diff --git a/RayTrophiStudio/source/src/Import/UsdCameraLights.h b/RayTrophiStudio/source/src/Import/UsdCameraLights.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/UsdCameraLights.h
+@@ -0,0 +1,48 @@
++#pragma once
++#include <array>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace StudioUsd {
++// Column-vector world transforms in metres. Cameras and emitters face -Z.
++using ViewMatrix = std::array<float, 16>;
++struct LensSample {
++    ViewMatrix pose{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
++    float verticalFov = 45, aspect = 1.7777778f, focalMm = 50;
++    float nearClip = .01f, farClip = 20000, focus = 10, fStop = 0;
++    float targetDistance = 10, orthoHeight = 10;
++    bool ortho = false;
++};
++
++struct ViewCamera {
++    std::string name;
++    LensSample lens;
++    std::map<double, LensSample> keys;
++    bool active = false;
++    float storedFStop = 0;
++    int blades = 6;
++};
++
++enum class LampShape { Point, Spot, Sun, Rectangle };
++struct LampSample {
++    ViewMatrix pose{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
++    std::array<float, 3> color{1,1,1};
++    float power = 1;
++};
++
++struct ViewLamp {
++    std::string name;
++    LampShape shape = LampShape::Point;
++    LampSample value;
++    std::map<double, LampSample> keys;
++    float radius = 0, cone = 45, softness = .1f, width = 1, height = 1;
++    bool shadows = true;
++};
++
++struct CameraLights {
++    std::vector<ViewCamera> cameras;
++    std::vector<ViewLamp> lights;
++    size_t viewSamples = 0, unsupportedLights = 0;
++};
++}
+diff --git a/RayTrophiStudio/source/src/Import/UsdNaturalAssets.h b/RayTrophiStudio/source/src/Import/UsdNaturalAssets.h
+--- a/RayTrophiStudio/source/src/Import/UsdNaturalAssets.h
++++ b/RayTrophiStudio/source/src/Import/UsdNaturalAssets.h
+@@ -1,4 +1,5 @@
+ #pragma once
++#include "UsdCameraLights.h"
+ #include <array>
+ #include <cstdint>
+ #include <string>
+@@ -23,7 +24,7 @@
+     bool cloudSnapshot = false;
+ };
+ 
+-struct NaturalAssets {
++struct NaturalAssets : CameraLights {
+     std::vector<HairCurves> hair;
+     std::vector<DensityVolume> volumes;
+     std::string cloudSettings;
+diff --git a/scripts/ipc_descriptor_overlay.json b/scripts/ipc_descriptor_overlay.json
+--- a/scripts/ipc_descriptor_overlay.json
++++ b/scripts/ipc_descriptor_overlay.json
+@@ -2373,7 +2373,7 @@
+     }
+   },
+   "scene.usd_status": {
+-    "summary": "Inspect USD import state, geometry, textures, rigs, clips, hair, clouds, volumes and errors",
++    "summary": "Inspect USD import state, geometry, materials, rigs, hair, clouds, cameras, lights and errors",
+     "related": "scene.import_model",
+     "tags": "usd|import"
+   },
+@@ -6180,8 +6180,8 @@
+     "notes": "Unlike the preset dials this is always read, so it is the reliable way to move exposure without first arranging auto_exposure/use_physical_exposure. Rejected outside [-10, +10]."
+   },
+   "scene.export_usd": {
+-    "summary": "Export Studio meshes, scatter, rigs, motion, hair and clouds to USD, USDA, USDC or USDZ",
+-    "notes": "Absolute output path. Overwrite defaults to false. USDZ embeds PNG and VDB assets. Other formats use a sibling directory. Check hair_strands, volumes and clouds for snapshot availability.",
++    "summary": "Export meshes, scatter, motion, hair, clouds, cameras and lights to USD, USDA, USDC or USDZ",
++    "notes": "Absolute output path. Overwrite defaults to false. USDZ embeds PNG and VDB assets. Other formats use a sibling directory. Check cameras, lights and camera_light_samples for shot data.",
+     "tags": "export|usd|usda|usdc|usdz|instancing|skeleton|animation",
+     "related": "scene.import_model|scene.usd_status"
+   },
+diff --git a/scripts/test/check_usd_cameras_lights.py b/scripts/test/check_usd_cameras_lights.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/test/check_usd_cameras_lights.py
+@@ -0,0 +1,46 @@
++"""Blender background test. Supply the native USD fixture directory after --."""
++import sys
++from pathlib import Path
++
++import bpy
++from pxr import Usd, UsdGeom, UsdLux
++
++folder = Path(sys.argv[sys.argv.index("--") + 1])
++for suffix in ("usd", "usda", "usdc", "usdz"):
++    stage = Usd.Stage.Open(str(folder / ("views." + suffix)))
++    assert stage.GetEndTimeCode() == 24
++    cam = UsdGeom.Camera.Get(stage, "/World/Camera0_Portrait")
++    assert abs(cam.GetFocalLengthAttr().Get(0) - .55) < 1e-5
++    assert cam.GetFocusDistanceAttr().Get(0) == 4
++    assert cam.GetLocalTransformation(24).ExtractTranslation()[0] == 3
++    key = stage.GetPrimAtPath("/World/Light1_Key")
++    assert UsdLux.ShapingAPI(key).GetShapingConeAngleAttr().Get() == 31
++    assert not UsdLux.ShadowAPI(key).GetShadowEnableAttr().Get()
++    print("USD_VIEW", suffix)
++
++bpy.ops.wm.read_factory_settings(use_empty=True)
++assert "FINISHED" in bpy.ops.wm.usd_import(filepath=str(folder / "views.usdz"))
++cameras = {o.data.type: o for o in bpy.context.scene.objects if o.type == "CAMERA"}
++lights = {o.data.type: o for o in bpy.context.scene.objects if o.type == "LIGHT"}
++assert set(cameras) == {"PERSP", "ORTHO"}
++assert set(lights) == {"AREA", "SUN", "SPOT", "POINT"}
++assert abs(lights["SPOT"].data.spot_size - 1.082104) < .001
++assert abs(lights["AREA"].data.size - 3) < .001
++assert abs(lights["AREA"].data.size_y - 2) < .001
++bpy.context.scene.frame_set(24)
++camera = cameras["PERSP"]
++assert abs(camera.data.lens - 55) < .001
++assert abs(camera.data.dof.focus_distance - 4) < .001
++assert abs(camera.matrix_world.translation.x - 3) < .001
++plan = UsdGeom.Camera.Get(stage, "/World/Camera1_Plan").GetCamera(0)
++extent = plan.frustum.window.GetSize()
++assert abs(extent[0] - 12) < .001 and abs(extent[1] - 8) < .001
++print("Ortho USD extent", extent, "Blender scale", cameras["ORTHO"].data.ortho_scale)
++# Blender derives its exported vertical gate from the scene render aspect.
++bpy.context.scene.render.resolution_x = 1536
++bpy.context.scene.render.resolution_y = 1024
++bpy.context.scene.frame_start = 0
++bpy.context.scene.frame_end = 24
++bpy.context.scene.frame_set(0)
++assert "FINISHED" in bpy.ops.wm.usd_export(
++    filepath=str(folder / "blender-views.usda"), export_animation=True)
+diff --git a/scripts/test/usd_export_roundtrip.cpp b/scripts/test/usd_export_roundtrip.cpp
+--- a/scripts/test/usd_export_roundtrip.cpp
++++ b/scripts/test/usd_export_roundtrip.cpp
+@@ -46,7 +46,141 @@
+     throw std::runtime_error("No skinned mesh");
+ }
+ 
++static void checkViews(const std::filesystem::path& dir) {
++    auto external = dir / "external.usda";
++    std::ofstream(external) << R"usd(#usda 1.0
++(
++    metersPerUnit = 0.01
++    upAxis = "Z"
++)
++def Xform "Setup" {
++    double3 xformOp:translate = (0, 0, 300)
++    uniform token[] xformOpOrder = ["xformOp:translate"]
++    def Camera "Lens" {
++        float focalLength = 50
++        float horizontalAperture = 36
++        float verticalAperture = 24
++        float focusDistance = 250
++    }
++    def RectLight "Panel" {
++        float inputs:width = 200
++        float inputs:height = 300
++        float inputs:exposure = 2
++        float inputs:intensity = 3
++        bool inputs:normalize = false
++    }
++    def SphereLight "Hidden" {
++        token visibility = "invisible"
++    }
++    def DomeLight "Sky" {}
++}
++)usd";
++    auto setup = read(external.string());
++    assert(setup.cameras.size() == 1 && setup.lights.size() == 1);
++    assert(setup.unsupportedLights == 1);
++    auto& lens = setup.cameras[0].lens;
++    assert(lens.focalMm == 50 && lens.focus == 2.5f && lens.pose[7] == 3);
++    assert(lens.pose[6] == 1 && lens.pose[9] == -1);
++    assert(setup.lights[0].width == 2 && setup.lights[0].height == 3);
++    assert(std::abs(setup.lights[0].value.power - 72) < .001f);
++    ExportScene scene;
++    ViewCamera cam;
++    cam.name = "Portrait";
++    cam.active = true;
++    cam.lens.pose[11] = 5;
++    cam.lens.verticalFov = 32;
++    cam.lens.aspect = 1.5f;
++    cam.lens.focalMm = 55;
++    cam.lens.focus = 4;
++    cam.lens.targetDistance = 7;
++    cam.lens.fStop = 2.8f;
++    cam.keys[0] = cam.lens;
++    cam.keys[24] = cam.lens;
++    cam.keys[24].pose[3] = 3;
++    cam.keys[24].verticalFov = 50;
++    scene.cameras.push_back(cam);
++    cam.keys.clear();
++    cam.active = false;
++    cam.name = "Plan";
++    cam.lens.ortho = true;
++    cam.lens.orthoHeight = 8;
++    scene.cameras.push_back(cam);
++    ViewLamp lamp;
++    lamp.name = "Fill";
++    lamp.value.pose[3] = 2;
++    lamp.value.power = 12;
++    lamp.value.color = {.25f,.75f,1};
++    lamp.shadows = false;
++    lamp.keys[0] = lamp.value;
++    lamp.keys[24] = lamp.value;
++    lamp.keys[24].power = 27;
++    scene.lights.push_back(lamp);
++    lamp.keys.clear();
++    lamp.name = "Key";
++    lamp.shape = LampShape::Spot;
++    lamp.cone = 31;
++    lamp.radius = .05f;
++    scene.lights.push_back(lamp);
++    lamp.name = "Sun";
++    lamp.shape = LampShape::Sun;
++    lamp.radius = 4.65f;
++    scene.lights.push_back(lamp);
++    lamp.name = "Panel";
++    lamp.shape = LampShape::Rectangle;
++    lamp.width = 3;
++    lamp.height = 2;
++    lamp.value.pose = {0,-1,0,2, 1,0,0,3, 0,0,1,4, 0,0,0,1};
++    scene.lights.push_back(lamp);
++    scene.viewSamples = 4;
++    for (const auto* ext : {".usd", ".usda", ".usdc", ".usdz"}) {
++        auto file = (dir / (std::string("views") + ext)).string();
++        writeStage(file, scene, false);
++        auto model = read(file);
++        assert(model.cameras.size() == 2 && model.lights.size() == 4);
++        auto& view = model.cameras[0];
++        assert(view.active && view.lens.pose[11] == 5 && view.lens.targetDistance == 7);
++        assert(view.lens.focus == 4 && view.lens.fStop == 2.8f);
++        assert(std::abs(view.lens.focalMm - 55) < .001f && view.keys.at(24).pose[3] == 3);
++        assert(std::abs(view.keys.at(24).verticalFov - 50) < .001f);
++        assert(model.cameras[1].lens.ortho && model.cameras[1].lens.orthoHeight == 8);
++        assert(model.lights[0].keys.at(24).power == 27 && !model.lights[0].shadows);
++        assert(model.lights[1].shape == LampShape::Spot && model.lights[1].cone == 31);
++        assert(std::abs(model.lights[2].radius - 4.65f) < .0001f);
++        assert(model.lights[3].width == 3 && model.lights[3].height == 2);
++        assert(model.lights[3].value.pose == lamp.value.pose);
++        if (std::string(ext) == ".usdz") {
++            auto invalid = scene;
++            invalid.cameras.front().lens.farClip = 0;
++            try {
++                writeStage(file, invalid, true);
++                throw std::logic_error("Accepted invalid camera clip range");
++            } catch (const std::runtime_error&) {
++                assert(read(file).cameras.size() == 2);
++            }
++        }
++        std::cout << "Views " << ext << " verified" << std::endl;
++    }
++}
++
+ int main(int argc, char** argv) {
++    if (argc == 3 && std::string(argv[1]) == "--views") {
++        auto model = read(argv[2]);
++        std::cout << "Blender: " << model.cameras.size() << " cameras, "
++                  << model.lights.size() << " lights" << std::endl;
++        auto& cam = model.cameras.at(0);
++        assert(std::abs(cam.lens.focalMm - 55) < .001f);
++        assert(std::abs(cam.keys.at(24).pose[3] - 3) < .001f);
++        assert(std::abs(cam.keys.at(24).verticalFov - 50) < .001f);
++        assert(std::abs(cam.lens.pose[11] - 5) < .001f);
++        assert(cam.active && cam.lens.targetDistance == 7);
++        assert(model.lights.size() == 4);
++        for (auto shape : {LampShape::Point, LampShape::Spot, LampShape::Rectangle,
++                           LampShape::Sun}) {
++            assert(std::count_if(model.lights.begin(), model.lights.end(),
++                                 [shape](const auto& l) { return shape == l.shape; }) == 1);
++        }
++        return 0;
++    }
+     if (argc == 3 && std::string(argv[1]) == "--motion") {
+         Model back;
+         try {
+@@ -72,6 +206,7 @@
+     namespace fs = std::filesystem;
+     fs::path dir(argv[1]);
+     assert(fs::create_directory(dir));
++    checkViews(dir);
+     if (argc == 3) {
+         ExportScene natural;
+         natural.cloudSettings = R"({"derive_from_climate":false,"layers":[]})";

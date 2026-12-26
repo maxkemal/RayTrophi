@@ -88,7 +88,7 @@ layout(set = CLOUD_SET, binding = CLOUD_BINDING_BASE + 4, std430) readonly buffe
     vec4 storms2;   // stratiform rain share, tropopause fraction, wall allowance m, mammatus
     vec4 precip3;   // sea-level air temperature C, lapse K/m, forced form (0 auto), near-drop range m (0 off)
     vec4 fog;       // local fog map corner x, z, 1/size, active (map = cell-map sheet 3)
-    vec4 volume;    // storm cell volumes: active, voxels per axis, skin m, requested slots
+    vec4 volume;    // off / storms / 2 + cumulus index, voxels per axis, skin m, slots
     CloudVolumeSlotG volumeSlots[16];
     CloudLightningG lightning[4];
     CloudFlashLightG flash[4];   // lit cloud base per event (CPU-built)
@@ -198,13 +198,18 @@ float cloudFogDensity(vec3 p, bool detail, out float baseDensity) {
     float lid = m.y + (n.r - 0.5) * 0.7 * depth;
     float body = m.x * clamp((lid - p.y) / 25.0, 0.0, 1.0) +
                  m.z * exp(-max(p.y - m.w, 0.0) / 250.0);
-    float shape = mix(0.15, 1.0, smoothstep(0.25, 0.7, fbm));
+    // The air between two banks keeps a third of the fog: they are hundreds of
+    // metres across, and a player standing in a clear gap saw every fog setting
+    // do nothing until the wind brought the next bank (2026-12-25).
+    float shape = mix(0.35, 1.0, smoothstep(0.25, 0.7, fbm));
     baseDensity = body * shape;
     if (!detail) return baseDensity;
     // Wisps: the detail octaves erode the edges only (cores stay whole).
     vec4 d = textureLod(cloudDetailNoise, (p - drift) * L.c.y + vec3(evo * 0.9), 0.0);
     float wisp = d.r * 0.625 + d.g * 0.25 + d.b * 0.125;
-    return body * clamp(cloudRemap(shape, wisp * 0.45, 1.0, 0.0, 1.0), 0.0, 1.0);
+    // Never below a share of the base shape: the plain remap erased thin fog
+    // completely while baseDensity still reported it.
+    return body * max(clamp(cloudRemap(shape, wisp * 0.45, 1.0, 0.0, 1.0), 0.0, 1.0), 0.6 * shape);
 }
 
 vec3 cloudPlanetCenter() {
@@ -245,7 +250,8 @@ bool cloudSegmentMayContain(vec3 origin, vec3 direction, float distance) {
     // Local fog sits on the ground: any segment may cross it.
     if (cloudFogActive()) lowest = min(lowest, cloudParams.layers[4].a.x);
     // Cell volume boxes reach below the column (lowered base, scud).
-    if (cloudParams.volume.x > 0.5 && cloudShellActive())
+    if (cloudParams.volume.x > 0.5 && cloudShellActive() &&
+        cloudParams.volumeSlots[0].a.w == 1.0)
         lowest = min(lowest, cloudParams.volumeSlots[0].a.y);
     return max(cloudAltitude(origin), cloudAltitude(origin + direction * distance)) >= lowest;
 }
@@ -254,17 +260,17 @@ bool cloudSegmentMayContain(vec3 origin, vec3 direction, float distance) {
 // 1 top of the cloud -- not of the shell, see topFrac). Four genera, blended:
 //   0.00 stratus        thin sheet, soft top
 //   0.33 stratocumulus  low lumpy cells, flattened tops
-//   0.66 cumulus        sharp flat base, rounded dome
+//   0.50..2/3 cumulus  authored preset through the original dome anchor
 //   1.00 cumulonimbus   fills the column; the anvil is a coverage term
 float cloudProfile(float type, float h) {
     float st  = smoothstep(0.0, 0.05, h) * (1.0 - smoothstep(0.18, 0.40, h));
     float sc  = smoothstep(0.0, 0.08, h) * (1.0 - smoothstep(0.35, 0.60, h));
     float cu  = smoothstep(0.0, 0.05, h) * (1.0 - smoothstep(0.75, 1.00, h));
     float cb  = smoothstep(0.0, 0.04, h) * (1.0 - smoothstep(0.88, 1.00, h));
-    float t = clamp(type, 0.0, 1.0) * 3.0;
-    if (t < 1.0) return mix(st, sc, t);
-    if (t < 2.0) return mix(sc, cu, t - 1.0);
-    return mix(cu, cb, t - 2.0);
+    // Local weather has already clamped type to [0, 1].
+    if (type < 1.0 / 3.0) return mix(st, sc, type * 3.0);
+    if (type < 0.5) return mix(sc, cu, type * 6.0 - 2.0);
+    return mix(cu, cb, max(0.0, type * 3.0 - 2.0));
 }
 
 // Authored yaw rotates weather and its majorant identically. Additional
@@ -320,6 +326,17 @@ float cloudStormEnvelope(CloudLayerG L, vec3 localPosition, float altitude, vec3
             float top = mix(0.68, 1.0, r.z);
             float ch = h / top;
             if (ch <= 0.0 || ch >= 1.0) continue;
+            // Maximum reach before the anvil: (0.48 + 2 * 0.025) * 1.26,
+            // plus at most 0.10 offset per axis. The anvil starts at
+            // 0.77 - 0.16 * 1.26. Include a small rounding margin.
+            float stretch = mix(0.85, 1.15, r.y);
+            bool anvilPossible = ch >= 0.568;
+            float reach = anvilPossible ? 0.908 : 0.669;
+            vec2 limit = vec2(reach / stretch, reach) + (anvilPossible ? 0.151 : 0.101);
+            if (any(greaterThan(abs(q - center), limit))) continue;
+            // All lobes in one cell have the same noise displacement and
+            // base weight. The nearest normalized lobe gives their maximum.
+            float nearest2 = 1.26 * 1.26;
             // A union of broad rising lobes, not a cylinder with a pointed cap.
             // Even with edge noise and ellipse stretch, support stays below
             // 1.25 cells, where omitted second neighbours begin.
@@ -335,20 +352,16 @@ float cloudStormEnvelope(CloudLayerG L, vec3 localPosition, float altitude, vec3
                                            mix(0.34, 0.48, r.x) + k * 0.025;
                 vec2 offset = (r.xy - vec2(0.5)) * k * 0.10;
                 vec2 delta = (q - center - offset) / radius;
-                delta.x *= mix(0.85, 1.15, r.y);
+                delta.x *= stretch;
                 vec3 v = vec3(delta.x, verticalDistance, delta.y);
-                float distanceSquared = dot(v, v);
-                if (distanceSquared >= 1.26 * 1.26) continue;
-                // Existing 3D formation noise breaks each lobe into smaller
-                // cauliflower bulges without adding a texture lookup.
-                float edge = sqrt(distanceSquared) + (billow.x - 0.5) * 0.36 +
-                             (billow.y - 0.5) * 0.16;
-                float mass = 1.0 - smoothstep(0.68, 1.0, edge);
-                envelope = max(envelope, mass * smoothstep(0.0, 0.035, ch));
-                // The union is already full: no remaining neighbour or lobe
-                // can increase it. Keep solving the rim, base and crown.
-                if (envelope >= 1.0) return 1.0;
+                nearest2 = min(nearest2, dot(v, v));
             }
+            if (nearest2 >= 1.26 * 1.26) continue;
+            float edge = sqrt(nearest2) + (billow.x - 0.5) * 0.36 +
+                         (billow.y - 0.5) * 0.16;
+            float mass = 1.0 - smoothstep(0.68, 1.0, edge);
+            envelope = max(envelope, mass * smoothstep(0.0, 0.035, ch));
+            if (envelope >= 1.0) return 1.0;
         }
     }
     return envelope;
@@ -423,6 +436,8 @@ vec4 cloudWeatherAt(CloudLayerG L, vec3 p) {
     return textureLod(cloudWeatherMap, cloudWeatherUV(L, p), 0.0);
 }
 
+#include "cloud_cumulus.glsl"
+
 // Storm cell volumes (defined with the storm column below).
 bool cloudVolumesActive();
 bool cloudVolumeNear(vec3 p, float alt, float dilation);
@@ -442,11 +457,16 @@ float cloudLayerOwnDensity(int li, vec3 p, float alt, bool detail,
                            out float baseDensity) {
     baseDensity = 0.0;
     if (cloudParams.layers[li].b.w < 0.5 || cloudParams.layers[li].b.x <= 0.0) return 0.0;
-    CloudLayerG L = cloudStormLayerAt(li, alt);
-    if (L.b.w < 0.5 || L.b.x <= 0.0) return 0.0;
+    // Group interpolation changes optical properties and noise scale,
+    // never a region's own vertical interval. Reject before scanning it.
+    CloudLayerG L = cloudParams.layers[li];
     bool stormRegion = L.d.z > 0.5;
     float h = (alt - L.a.x) / max(L.a.y, 1.0);
     if (h < 0.0 || h >= 1.0 || (!stormRegion && h <= 0.0)) return 0.0;
+    if (stormRegion) {
+        L = cloudStormLayerAt(li, alt);
+        if (L.b.x <= 0.0) return 0.0;
+    }
     vec3 pWorld = p;   // the volumes are placed unsheared
     p = cloudShear(L, p, alt);
 
@@ -625,6 +645,16 @@ float cloudLayerOwnDensity(int li, vec3 p, float alt, bool detail,
                   (1.0 - smoothstep(0.45, 0.85, shapeN));
     float midCut = (1.0 - n.b) * L.b.z * towering * flank * 0.22;
     shapeN = clamp(cloudRemap(shapeN, midCut, 1.0, 0.0, 1.0), 0.0, 1.0);
+    if (!stormRegion && group == 0 && cloudParams.volume.x >= 1.5) {
+        // Cross-fade only within ordinary convective genera. The original
+        // field retains the storm skirt and all linked formation roles.
+        float weight = smoothstep(0.38, 0.50, L.a.w) *
+                       (1.0 - smoothstep(0.67, 0.80, L.a.w)) *
+                       (1.0 - max(cellW, skirt));
+        vec2 position = relativePosition.xz * L.c.x + phase.xz;
+        shapeN = cumulusShape(shapeN, position, hh, development, covH,
+                              nL.gba, n.gba, weight);
+    }
     if (shapeN <= 0.0) return 0.0;
     float covScale = min(covH, cov);
     baseDensity = shapeN * covScale * L.b.x;
@@ -636,13 +666,14 @@ float cloudLayerOwnDensity(int li, vec3 p, float alt, bool detail,
     float boundaryDetail = 1.0 - smoothstep(0.75, 0.95, shapeN);
     float verticalDetail = max(1.0 - smoothstep(0.04, 0.16, hh),
                                smoothstep(0.78, 0.94, hh));
-    float detailWeight = stormRegion ? max(boundaryDetail, verticalDetail) : 1.0;
+    float shellDetail = max(boundaryDetail, verticalDetail);
+    float detailWeight = stormRegion ? shellDetail : mix(1.0, shellDetail, convective);
     // Ragged base band (CloudLayer::base_raggedness): the bottom 120-600 m.
     float rag = L.g.w;
     float bandM = clamp((stormRegion ? L.g.y : L.a.y) * 0.1, 120.0, 600.0) * mix(0.5, 1.0, rag);
     float hb = (stormRegion ? alt - L.g.x : h * L.a.y) / bandM;
     bool inBand = rag > 0.0 && hb < 1.0;
-    if (detailWeight <= 0.0 && !inBand) return shapeN * covScale * L.b.x;
+    if (!inBand && (detailWeight <= 0.0 || L.b.z <= 0.0)) return baseDensity;
 
     // Curl-distorted erosion: protect the flat convective base, expose
     // cauliflower crowns and keep stratiform edges softer. The cheap shape
@@ -746,14 +777,15 @@ const mat3 kCloudOctaveRotation = mat3(0.00, 0.80, 0.60,
 // stepping aside stay; inside a box the volume replaces the shell (no double
 // density), outside every box the shell still draws the remaining cells.
 bool cloudVolumesActive() {
-    return cloudParams.volume.x > 0.5 && cloudShellActive();
+    return cloudParams.volume.x > 0.5 && cloudShellActive() &&
+           cloudParams.volumeSlots[0].a.w == 1.0;
 }
 
 // p inside (or within `dilation` metres of) an active box.
 bool cloudVolumeNear(vec3 p, float alt, float dilation) {
     for (int i = 0; i < 16; ++i) {
         CloudVolumeSlotG S = cloudParams.volumeSlots[i];
-        if (S.a.w < 0.5) break;   // slots are packed from 0
+        if (S.a.w != 1.0) break;   // only the leading storm boxes
         vec3 lo = vec3(S.a.x, S.a.y, S.a.z) - dilation;
         vec3 hi = vec3(S.a.x + S.b.x, S.a.y + S.b.y, S.a.z + S.b.z) + dilation;
         vec3 q = vec3(p.x, alt, p.z);
@@ -780,7 +812,7 @@ vec2 cloudVolumeSample(vec3 p, float alt) {
     float texel = 1.0 / float(max(sz.x, 1));
     for (int i = 0; i < 16; ++i) {
         CloudVolumeSlotG S = cloudParams.volumeSlots[i];
-        if (S.a.w < 0.5) break;
+        if (S.a.w != 1.0) break;
         // The atlas is reallocated a frame after the budget grows: a slot it
         // does not hold yet is skipped, never read out of range.
         if (S.b.w + 0.5 > slots) continue;
@@ -959,11 +991,14 @@ float cloudShellDensity(vec3 p, float alt, bool detail, out float baseDensity) {
     // Detail: only removes. Tower: dents between small bubbles (the surface
     // moves in by up to ~90 m where the inverted Worley is low). Anvil:
     // fibrous erosion.
-    vec3 dq = (kCloudOctaveRotation * relW) / kTowerBubbleScaleM + phase + vec3(evo * 1.3);
-    vec4 d = textureLod(cloudDetailNoise, dq, 0.0);
-    float bubbles = d.r * 0.6 + d.g * 0.3 + d.b * 0.1;
     float towerDetail = towerD;
-    if (towerD > 0.0) {
+    // Beyond the 70 m transition plus the largest dent, erosion cannot
+    // change the tower. The anvil still has its own independent erosion.
+    if (towerD > 0.0 && inside < 160.0) {
+        vec3 dq = (kCloudOctaveRotation * relW) / kTowerBubbleScaleM +
+                  phase + vec3(evo * 1.3);
+        vec4 d = textureLod(cloudDetailNoise, dq, 0.0);
+        float bubbles = d.r * 0.6 + d.g * 0.3 + d.b * 0.1;
         float dent = (1.0 - bubbles) * mix(90.0, 60.0, lift);
         towerDetail = smoothstep(0.0, 70.0, inside - dent) * smoothstep(0.0, 120.0, aboveBase) * cell.r;
     }
@@ -1174,7 +1209,12 @@ float cloudPrecipSampleForm(vec3 p, out vec3 fallLine, out CloudPrecipForm form)
     src.xz += wob * min(below, column) * 0.35;
     fallLine = src;
     vec2 s = src.xz - cloudParams.wind.xy;
-    float tassel = textureLod(cloudBaseNoise, vec3(s.x / 260.0, 0.13, s.y / 260.0), 0.0).a;
+    // Outside virga the sole use is the base ramp, fully saturated
+    // from 450 m below the base for every possible UNORM tassel value.
+    float tassel = 0.0;
+    if (gf < 0.999 || below < 450.0) {
+        tassel = textureLod(cloudBaseNoise, vec3(s.x / 260.0, 0.13, s.y / 260.0), 0.0).a;
+    }
     float fade = 1.0;
     if (gf < 0.999) {
         float reach = gf * mix(0.55, 1.3, tassel);
@@ -1185,11 +1225,15 @@ float cloudPrecipSampleForm(vec3 p, out vec3 fallLine, out CloudPrecipForm form)
     // Where it rains at all: with storm cells, under their convective cores
     // (and their wide dissipating rain), plus a stratiform share of the dense
     // cover elsewhere. Without them, every dense cluster core (weather B).
-    float potential = w.b;
+    // A closed deck (nimbostratus) rains everywhere below it: with the cores
+    // alone an overcast sky at 150 mm/h left most places dry (2026-12-25).
+    float deck = 0.5 * smoothstep(0.7, 0.9, L.a.z);
+    float wide = max(w.b, deck);
+    float potential = wide;
     float convective = 0.0, lift = 0.0;
     if (cloudParams.storms.w > 0.5) {
         convective = cloudStormCellAt(src).b;
-        potential = max(convective, cloudParams.storms2.x * w.b);
+        potential = max(convective, cloudParams.storms2.x * wide);
         if (convective > 0.0) lift = cloudStormFlowAt(src).w;
     }
     if (potential <= 0.0) return 0.0;
@@ -1200,7 +1244,7 @@ float cloudPrecipSampleForm(vec3 p, out vec3 fallLine, out CloudPrecipForm form)
     form = cloudPrecipFormAt(alt, L.a.x, drizzleShare, lift);
     float baseShape;
     cloudLayerDensityResolved(0, src, L.a.x + min(0.1 * L.a.y, 300.0), false, baseShape);
-    float footprint = smoothstep(0.06, 0.45, baseShape / max(L.b.x, 1e-6));
+    float footprint = max(deck, smoothstep(0.06, 0.45, baseShape / max(L.b.x, 1e-6)));
     if (footprint <= 0.0) return 0.0;
     // Fringed top: bundles leave the base over 60..450 m, staggered per column.
     float top = smoothstep(0.0, mix(60.0, 450.0, tassel), below);

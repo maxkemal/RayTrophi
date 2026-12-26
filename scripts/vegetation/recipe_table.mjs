@@ -11,7 +11,8 @@ const { integers, profileKeys } = await import(src + 'designer.js')
 const checkOnly = process.argv[2] === '--check'
 const speciesList = process.argv.slice(checkOnly ? 3 : 2)
 const defaults = !speciesList.length
-const spruces = ['Sitka Spruce', 'White Spruce', 'West Himalayan Spruce', 'Red Spruce',
+const spruces = ['Sitka Spruce', 'White Spruce', 'Blue Spruce', 'Norway Spruce',
+  'West Himalayan Spruce', 'Red Spruce',
   'Engelmann Spruce', 'Serbian Spruce', 'Oriental Spruce']
 const pines = ['Chinese Pine', 'Slash Pine', 'Japanese Red Pine', 'Japanese White Pine',
   'Limber Pine', 'Virginia Pine', 'Gray Pine', 'Two-needle Pinyon',
@@ -20,7 +21,7 @@ const broadleaves = ['Black Oak', 'Mongolian Oak', 'Southern Red Oak', 'Turkey O
   'Humboldt Willow', 'Sweet Chestnut', 'White Willow', 'Pin Oak',
   'American Basswood', 'Siberian Elm', 'Chestnut Oak', 'Kermes Oak',
   'Portuguese Oak', 'Southern Live Oak', 'Japanese Beech', 'American Beech',
-  'Sawtooth Oak', 'Fiddle-leaf Fig', 'Balsam Poplar', 'Wych Elm',
+  'Sawtooth Oak', 'Fiddle-leaf Fig', 'Balsam Poplar', 'White Poplar', 'European Aspen', 'Wych Elm',
   'English Holly', 'Red Alder', 'American Hornbeam', 'Sacred Fig',
   'Carob', 'Neem', 'African Blackwood', 'Chinese Pistache',
   'Mopane', 'Sweet Thorn', 'Indian Rosewood', 'Wild Plum',
@@ -216,7 +217,8 @@ if (defaults) {
         !['oak/furrowed', 'lance/reticulate', 'oval/furrowed', 'oval/smooth',
           'oak/plate', 'oak/reticulate', 'oval/reticulate', 'compound/reticulate',
           'lance/plate', 'lance/furrowed', 'lance/smooth',
-          'oval/plate', 'oval/block', 'oval/paper', 'compound/furrowed', 'compound/plate'].includes(r.shape + '/' + r.barkType))
+          'oval/plate', 'oval/block', 'oval/paper', 'compound/furrowed', 'compound/plate',
+          'maple/lenticel', 'round/lenticel'].includes(r.shape + '/' + r.barkType))
       throw Error('Unsupported broadleaf: ' + species)
     const id = species.toLowerCase().replaceAll('’', '').replace(/[ -]/g, '_')
     const compound = r.shape === 'compound'

@@ -1,0 +1,65 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_scalar_block_layout : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_buffer_reference_uvec2 : require
+#include "fauna_shape.glsl"
+#include "fauna_model.glsl"
+
+layout(local_size_x=64) in;
+struct Pose {
+    vec4 place;
+    vec4 rotation;
+    uvec4 ref;
+    vec4 blend;
+};
+struct Row {
+    Pose now;
+    Pose was;
+};
+layout(buffer_reference, scalar, buffer_reference_align=16) readonly buffer Models {
+    BeastLook looks[32];
+    Row rows[];
+};
+layout(buffer_reference, scalar, buffer_reference_align=4) writeonly buffer Points { vec3 v[]; };
+layout(buffer_reference, scalar, buffer_reference_align=16) writeonly buffer Records { vec4 v[]; };
+layout(push_constant, scalar) uniform Batch {
+    uvec2 herd, positions, normals, records;
+    uint firstCreature, creatureCount, firstVertex, bodyVertices;
+    int rings, sides;
+} pc;
+
+void main() {
+    uint at = gl_GlobalInvocationID.x;
+    if (at >= pc.creatureCount * pc.bodyVertices) return;
+    Row row = Models(pc.herd).rows[pc.firstCreature + at / pc.bodyVertices];
+    uint corner = at % pc.bodyVertices;
+    Pose c = row.now;
+    Pose w = row.was;
+    // Motion is evaluated for the same source vertex across a LOD transition.
+    w.blend.w = c.blend.w;
+    FaunaPoint p = faunaModel(corner, c.place, c.rotation, c.ref, c.blend);
+    FaunaPoint previous = faunaModel(corner, w.place, w.rotation, w.ref, w.blend);
+    uint v = pc.firstVertex + at;
+    vec3 world = any(isnan(p.world)) || any(isinf(p.world)) ? c.place.xyz : p.world;
+    Points(pc.positions).v[v] = world;
+    Points(pc.normals).v[v] = dot(p.normal,p.normal) > 0.0 ? p.normal : vec3(0,1,0);
+    // The three previous.w lanes carry BDA low/high and material offset.
+    // Model triangles store the three source indices in coat.w, preserving full UV precision.
+    uint block;
+    vec2 uv;
+    uint source = coatVertex(corner, c.ref, c.blend, block, uv);
+    uint tag = block == 0u ? 0u : uvec3(c.ref.xy,block)[corner % 3u];
+    float attr = block == 0u ? 1.0 + faunaRoughness(corner,c.ref,c.blend) : uintBitsToFloat(source);
+    vec3 coat = clamp(p.albedo * coatTint(c.blend.w), vec3(0), vec3(0.95));
+    if (block != 0u) {
+        FaunaTable table = FaunaTable(c.ref.xy);
+        uint slot = table.vertices + block;
+        vec3 tint = mix(vec3(1),coatTint(c.blend.w),table.data[slot+1] == 0u ? 0.25 : 1.0);
+        // For a colour map the hit reads albedo itself. Carry only the tint.
+        coat = table.data[slot] != 0u ? tint : p.albedo * tint;
+    }
+    Records(pc.records).v[2u*v] = vec4(coat, attr);
+    vec3 old = previous.world;
+    Records(pc.records).v[2u*v+1u] = vec4(any(isnan(old)) || any(isinf(old)) ? world : old, uintBitsToFloat(tag));
+}

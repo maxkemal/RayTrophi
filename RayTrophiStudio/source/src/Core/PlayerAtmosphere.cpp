@@ -1,4 +1,5 @@
 #include "Core/PlayerAtmosphere.h"
+#include "../LiveWorld/Calendar.h"
 #ifndef RT_PLAYER
 #include "../Atmosphere/StudioAtmosphere.h"
 #include <atomic>
@@ -163,11 +164,18 @@ void solar(Snapshot& next, float elevation, float azimuth, float intensity) {
 }
 
 void solarClock(Snapshot& next, const Settings& s) {
+    if (LiveWorld::calendarView().drive) { // the calendar owns the sun's direction
+        next.light = next.sky.sun_intensity = s.daylight;
+        atmosphere::publishNightSunReference(0.0f);
+        return;
+    }
     // Artistic solar path, local noon at 12:00. Fade the direct light at twilight.
     const float angle = (static_cast<float>(s.hour) - 12.0f) * 15.0f;
     const float elevation = s.peak * std::cos(angle * rad);
     const float t = std::clamp((elevation + 2.0f) / 7.0f, 0.0f, 1.0f);
     solar(next, elevation, s.noonAzimuth + angle, s.daylight * t * t * (3 - 2 * t));
+    // This fade leaves 0 at night; the moon is scaled from the full sun.
+    atmosphere::publishNightSunReference(s.daylight);
 }
 
 void anchorClock(Settings& s, const NishitaSkyParams& sky) {
@@ -239,7 +247,7 @@ constexpr Range ranges[] = {
     {"low_coverage", 0, 1}, {"valley_fog", 0, 1}, {"valley_lift", 0, 1},
     {"valley_strength", 0, 10}, {"storm_x", -1000000, 1000000},
     {"storm_z", -1000000, 1000000}, {"storm_radius_m", 200, 30000},
-    {"storm_intensity", 0, 1}, {"lightning_intensity", 0, 10000},
+    {"storm_intensity", 0, 1}, {"storm_rain", 0, 1}, {"lightning_intensity", 0, 10000},
     {"ground_fraction", 0, 1}, {"thunder_gain", 0, 4}
 };
 
@@ -300,6 +308,7 @@ Json status(const Snapshot& w, const Settings& s) {
         {"storm_x", centre.x}, {"storm_z", centre.z},
         {"storm_radius_m", cell ? cell->radius_m : storms.cell_radius_m},
         {"storm_intensity", cell ? cell->intensity : storms.intensity},
+        {"storm_rain", storms.stratiform_rain},
         {"lightning_intensity", c.lightning.intensity},
         {"ground_fraction", c.lightning.ground_strike_fraction},
         {"rain_mm_h", c.precipitation.rate_mm_h},
@@ -416,12 +425,17 @@ bool editClouds(UIContext& ctx, atmosphere::CloudState& c, const Json& patch) {
     }
     const bool cellEdit = has("storm_x") || has("storm_z") ||
         has("storm_radius_m") || has("storm_intensity");
-    const bool storm = preset || cellEdit || has("storm_enabled") || has("storm_column");
+    const bool storm = preset || cellEdit || has("storm_enabled") || has("storm_column") ||
+        has("storm_rain");
     if (storm) {
         auto& s = c.storms;
         s.derive_from_climate = false;
         s.enabled = patch.value("storm_enabled", preset || s.enabled);
         s.column = patch.value("storm_column", preset || s.column);
+        // The preset cell stands 1.8 km ahead. Without rain between the cells the
+        // player stays dry and the precipitation rate appears to do nothing.
+        s.stratiform_rain = patch.value("storm_rain",
+            preset ? (std::max)(0.6f, s.stratiform_rain) : s.stratiform_rain);
         if (s.cells.empty() && (s.enabled || cellEdit)) {
             auto& first = s.cells.emplace_back();
             first.position_m = s.center_m;
@@ -517,6 +531,7 @@ void applyAtmosphere(UIContext& ctx, const Json& patch, bool fromClock = false,
     s.cycle = patch.value("cycle", s.cycle);
     s.daylight = patch.value("sun_intensity", s.daylight);
     if (direct) {
+        atmosphere::publishNightSunReference(0.0f);
         solar(next, patch.value("sun_elevation", next.sky.sun_elevation),
               patch.value("sun_azimuth", next.sky.sun_azimuth), s.daylight);
         anchorClock(s, next.sky);
@@ -761,6 +776,9 @@ void restore(UIContext& ctx, const Checkpoint& checkpoint) {
     }
     publish(ctx, checkpoint.world, true, true, true, true, true);
     session.current = checkpoint.settings;
+    atmosphere::publishNightSunReference(
+        checkpoint.settings.solarPath && checkpoint.world.sky.sun_intensity < checkpoint.settings.daylight
+            ? checkpoint.settings.daylight : 0.0f);
     session.pending = 0;
     session.windPending = 0;
 }
@@ -769,6 +787,7 @@ void restore(UIContext& ctx, const Checkpoint& checkpoint) {
 void openPlayerAtmosphere(UIContext& ctx, const Json& preference) {
     atmosphere::surface::reset();
     session = Session{};
+    atmosphere::publishNightSunReference(0.0f);
     session.owner = &ctx;
     session.project = ctx.active_model_path;
     std::error_code ec;
@@ -974,7 +993,10 @@ Json atmospherePresetPatch(const std::string& name, bool nishita) {
             p["hour"] = 11.0;
         }
     } else if (name == "storm") {
-        p = {{"coverage", 0.96}, {"cloud_thickness_m", 6200.0}, {"wind_mps", 24.0},
+        // A low base keeps the shafts under their cell: from a 4 km base this
+        // wind carries the rain about 3 km away from it.
+        p = {{"coverage", 0.96}, {"cloud_base_m", 1200.0}, {"cloud_thickness_m", 6200.0},
+             {"low_enabled", false}, {"wind_mps", 24.0},
              {"rain_mm_h", 48.0}, {"form", "rain"}, {"valley_fog", 0.50},
              {"valley_enabled", true}, {"storm_enabled", true}, {"storm_preset", true},
              {"storm_intensity", 0.90}, {"lightning_per_minute", 14.0},

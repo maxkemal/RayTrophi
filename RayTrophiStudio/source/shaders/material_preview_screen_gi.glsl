@@ -9,10 +9,10 @@ layout(set=0,binding=24,std430) readonly buffer ScreenGi {
 bool screenGiPixelMatches(vec3 normal, out ScreenGiPixel s) {
     s.light=vec4(0); s.surface=vec4(0,0,0,1); s.aux=vec4(0);
     if (screenGiMeta.x!=0x53474932u || (vMaterialID&0x80000000u)!=0u) return false;
-    ivec2 pixel=ivec2(gl_FragCoord.xy);
+    ivec2 pixel=ivec2(MP_FRAG_COORD.xy);
     if (any(lessThan(pixel,ivec2(0))) || any(greaterThanEqual(pixel,ivec2(screenGiMeta.yz)))) return false;
     s=screenGiPixels[uint(pixel.y)*screenGiMeta.y+uint(pixel.x)];
-    if (s.surface.w>=1.0 || abs(s.surface.w-gl_FragCoord.z)>2e-7) return false;
+    if (s.surface.w>=1.0 || abs(s.surface.w-MP_FRAG_COORD.z)>2e-7) return false;
     // The prototype reconstructs geometric normals; sharply different mapped
     // or smooth normals use the established fallback instead of wrong lighting.
     return dot(normal,s.surface.xyz)>=0.5;
@@ -28,7 +28,7 @@ bool screenGiPixelMatches(vec3 normal, out ScreenGiPixel s) {
 bool sampleScreenGiSkyVisibility(vec3 normal, out float visibility) {
     visibility=1.0;
     if (screenGiMeta.x!=0x53474932u || (vMaterialID&0x80000000u)!=0u) return false;
-    ivec2 pixel=ivec2(gl_FragCoord.xy);
+    ivec2 pixel=ivec2(MP_FRAG_COORD.xy);
     if (any(lessThan(pixel,ivec2(0))) || any(greaterThanEqual(pixel,ivec2(screenGiMeta.yz)))) return false;
     ScreenGiPixel s=screenGiPixels[uint(pixel.y)*screenGiMeta.y+uint(pixel.x)];
     if (s.surface.w>=1.0 || s.aux.y<=0.0) return false;
@@ -36,7 +36,7 @@ bool sampleScreenGiSkyVisibility(vec3 normal, out float visibility) {
     // ★★★★★ DERINLIK TOLERANSI BURADA GORUNTU-BAGIMLI, ve radyans okumasindan
     //   BILEREK daha gevsek. Sabit 2e-7'lik kapi (radyans kolunda hala oyle)
     //   EGIK yuzeylerde tutmuyor: bir duvara veya tavana dar aciyla bakildiginda
-    //   derinlik piksel basina hizla degisir, interpole edilen `gl_FragCoord.z`
+    //   derinlik piksel basina hizla degisir, interpole edilen `MP_FRAG_COORD.z`
     //   ile GI tamponundaki dokudan okunmus derinlik 2e-7'yi kolayca asar.
     //   Kameraya bakan mobilyada asmaz -- ve olculen belirti tam olarak buydu:
     //   mobilya duzeldi, duvar ve tavan mavi kaldi.
@@ -51,8 +51,8 @@ bool sampleScreenGiSkyVisibility(vec3 normal, out float visibility) {
     //   derinlik degisimi. Duz yuzeyde kucuk (siki kalir), egik yuzeyde buyuk
     //   (kabul eder), siluet kenarinda buyuk -- orada biraz sizar, ve bu
     //   gorunurluk gibi yumusak bir alan icin kabul edilebilir bir takas.
-    const float depthSlack=max(2e-7,fwidth(gl_FragCoord.z)*2.0);
-    if (abs(s.surface.w-gl_FragCoord.z)>depthSlack) return false;
+    const float depthSlack=max(2e-7,MP_DEPTH_WIDTH*2.0);
+    if (abs(s.surface.w-MP_FRAG_COORD.z)>depthSlack) return false;
     if (dot(normal,s.surface.xyz)<0.5) return false;
 
     // ★★★ `aux.z == 1` bu degerin KOMSUDAN DOLDURULDUGUNU soyler (filtre

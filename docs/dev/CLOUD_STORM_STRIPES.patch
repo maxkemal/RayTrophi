@@ -1,0 +1,28 @@
+--- a/RayTrophiStudio/source/shaders/cloud_resolve.comp
++++ b/RayTrophiStudio/source/shaders/cloud_resolve.comp
+@@ -88,6 +88,25 @@
+         aux = vec4(flash, imageLoad(cloudFreshAux, nearest).a);
+     }
+ 
++    // With a stationary pinhole and no wind displacement, a different
++    // interleave phase is not evidence that this pixel has changed. In
++    // particular a narrow rim can be absent from every other row/column.
++    // Keep history until this pixel is actually marched. A static fetch
++    // also avoids 9 neighbourhood and 5 Catmull-Rom samples.
++    bool stationary = N > 1 && worldData.camFwd.w > 0.5 &&
++        all(equal(worldData.camPos, worldData.prevPos)) &&
++        all(equal(worldData.camRight, worldData.prevRight)) &&
++        all(equal(worldData.camUp.xyz, worldData.prevUp.xyz)) &&
++        all(equal(worldData.camFwd.xyz, worldData.prevFwd.xyz)) &&
++        worldData.camUp.w == 0.0 && worldData.prevUp.w == 0.0;
++    if (stationary) {
++        vec4 previous = texelFetch(prevHistory, px, 0);
++        vec4 result = fresh ? mix(previous, cur, 0.06) : previous;
++        imageStore(curHistory, px, result);
++        imageStore(cloudOut, px, vec4(result.rgb + aux.rgb, result.a));
++        return;
++    }
++
+     // Neighbourhood statistics for variance clipping: the 3x3 fresh samples
+     // around this pixel (N pixels apart, so the window widens with N).
+     vec4 m1 = vec4(0.0), m2 = vec4(0.0);

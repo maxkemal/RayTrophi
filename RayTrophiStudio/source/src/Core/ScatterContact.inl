@@ -1,5 +1,6 @@
 // Included once by PlayerCharacterController.cpp. Units are instance-local,
 // relative to the source's bottom pivot. No renderer handles or LOD state.
+#include "Core/AnimalScatter.h"
 namespace AppRuntime {
 namespace {
 using ScatterRules = std::vector<ScatterContactRule>;
@@ -72,8 +73,9 @@ void validateScatterContacts(const CharacterControllerConfig& config) {
     }
 }
 
-struct ScatterContacts {
-    struct Zone { Vec3 base, tip; float radius; size_t group; };
+struct ScatterContactBatch {
+    struct Zone { Vec3 base, tip; float radius; size_t group,slot; };
+    AnimalBends bends;
     struct Contact { std::string name; bool inside = false, next = false; };
     std::vector<Contact> groups;
     std::vector<Zone> zones;
@@ -125,16 +127,22 @@ struct ScatterContacts {
             cells[key(x,y)].push_back(id);
     }
 
-    bool prepare(const CharacterControllerConfig& config, JoltWorld& world,
-                 std::vector<uint32_t>& owned,
-                 std::vector<std::pair<uint32_t,std::string>>& names) {
+    std::vector<uint32_t> bodies;
+    std::string name;
+    uint64_t sourceId = 0, generation = 0;
+
+    bool build(const CharacterControllerConfig& config, JoltWorld& world) {
+        const auto& manager = InstanceManager::getInstance();
         for (const auto& rule : config.scatter_contacts) {
+            if (rule.group != name) continue;
             if (std::find(config.collider_exclude.begin(),config.collider_exclude.end(),
                           rule.group)!=config.collider_exclude.end()) continue;
             const auto* source=contactSource(rule);
             // A previously valid group may have been deleted after authoring.
             // Do not disable the entire controller or keep a stale body.
             if (!source) { ++unresolved; continue; }
+            sourceId = source->scatter.source();
+            generation = manager.scatterVisibilityGeneration(sourceId);
             auto contact = std::find_if(groups.begin(),groups.end(),
                 [&](const auto& g){return g.name==rule.group;});
             const size_t group = size_t(contact-groups.begin());
@@ -143,7 +151,11 @@ struct ScatterContacts {
             body.dynamic=false;
             body.motion_type=JoltMotionType::Static;
             body.shape=JoltShapeType::Mesh;
-            for (const auto& instance : source->instances) {
+            const auto& rest = source->initial_instances.size() == source->instances.size()
+                ? source->initial_instances : source->instances;
+            for (size_t i = 0; i < rest.size(); ++i) {
+                if (!manager.isScatterVisible(*source, i)) continue;
+                const auto& instance = rest[i];
                 const auto index = size_t(instance.source_index);
                 if (index>=source->sources.size()) continue;
                 if (!rule.source.empty() && source->sources[index].name!=rule.source) continue;
@@ -170,14 +182,13 @@ struct ScatterContacts {
                     if (!(length>0.f)) continue;
                     const float cap=(std::min)(radius,length*.5f);
                     const auto inset=axis*(cap/length);
-                    addZone({base+inset,tip-inset,radius,group},config.capsule_radius);
+                    addZone({base+inset,tip-inset,radius,group,i},config.capsule_radius);
                 }
             }
             if (!body.mesh_indices.empty()) {
                 const auto id=world.createBody(body);
                 if (id==kInvalidBody) return false;
-                owned.push_back(id);
-                names.emplace_back(id,rule.group);
+                bodies.push_back(id);
             }
         }
         return true;
@@ -195,6 +206,16 @@ struct ScatterContacts {
         return delta.dot(delta) <= (r+zone.radius)*(r+zone.radius);
     }
 
+    template<class Visit>
+    void query(Vec3 p, Vec3 q, float pad, Visit visit) const {
+        for (int x=cell((std::min)(p.x,q.x)-pad);x<=cell((std::max)(p.x,q.x)+pad);++x)
+            for (int y=cell((std::min)(p.z,q.z)-pad);y<=cell((std::max)(p.z,q.z)+pad);++y) {
+                auto it=cells.find(key(x,y));
+                if (it!=cells.end()) for (auto id:it->second) visit(id);
+            }
+        for (auto id:large) visit(id);
+    }
+
     template<class Notify>
     void update(Vec3 feet, Vec3 up, float h, float r, Notify notify) {
         const Vec3 p=feet+up*r, q=feet+up*(h-r);
@@ -203,17 +224,107 @@ struct ScatterContacts {
             auto& g=groups[z.group];
             if (!g.next) g.next=overlap(z,p,q,r);
         };
-        for (int x=cell((std::min)(p.x,q.x));x<=cell((std::max)(p.x,q.x));++x)
-            for (int y=cell((std::min)(p.z,q.z));y<=cell((std::max)(p.z,q.z));++y) {
-                auto it=cells.find(key(x,y));
-                if (it!=cells.end()) for (auto id:it->second) visit(id);
-            }
-        for (auto id:large) visit(id);
+        query(p,q,0,visit);
         for (auto& g:groups) {
             if (g.inside!=g.next) notify(g.name,g.next);
             g.inside=g.next;
             g.next=false;
         }
+    }
+};
+
+struct ScatterContacts {
+    using Names = std::vector<std::pair<uint32_t, std::string>>;
+    std::vector<ScatterContactBatch> batches;
+    size_t solids = 0, unresolved = 0, touchCount = 0;
+    uint64_t builds = 0;
+
+    bool bent=false;
+    template<class Groups>
+    void updateAnimals(Vec3 eye, std::span<const Fauna::AnimalPose> poses,
+                       std::span<const Fauna::AnimalSpeciesInfo> species, Groups& instances) {
+        if (poses.empty() && !bent) return;
+        AnimalScatter selected;
+        selected.select(eye,poses);
+        bent=false;
+        for (auto& batch:batches) {
+            if (batch.zones.empty() && batch.bends.last.empty()) continue;
+            auto it=std::find_if(instances.begin(),instances.end(),[&](auto& g){
+                return !g.transient && g.name==batch.name && g.scatter.source()==batch.sourceId;
+            });
+            if (it==instances.end()) { batch.bends.last.clear(); continue; }
+            batch.bends.restore(*it);
+            for (size_t i=0;i<selected.count;++i) {
+                auto& a=*selected.nearest[i].pose;
+                if (a.species>=species.size()) continue;
+                auto& info=species[a.species];
+                float h=info.shoulder_m*a.scale;
+                float r=(std::min)(.5f*h,.25f*info.length_m*a.scale);
+                if (h>100.f || !(r>0) || !std::isfinite(h) || !std::isfinite(r)) continue;
+                Vec3 p=a.at+a.up*r,q=a.at+a.up*(h-r);
+                batch.query(p,q,r,[&](size_t id) {
+                    auto& z=batch.zones[id];
+                    if (batch.overlap(z,p,q,r)) batch.bends.apply(*it,z.slot,a.at);
+                });
+            }
+            bent |= !batch.bends.last.empty();
+        }
+    }
+
+    bool replace(ScatterContactBatch& batch, const CharacterControllerConfig& config,
+                 JoltWorld& world, std::vector<uint32_t>& owned, Names& names) {
+        ScatterContactBatch next;
+        next.name = batch.name;
+        if (!next.build(config, world)) {
+            for (auto id : next.bodies) world.removeBody(id);
+            return false; // keep the old handles and retry at the next step
+        }
+        if (!batch.groups.empty() && !next.groups.empty()) {
+            next.groups.front().inside = batch.groups.front().inside;
+        }
+        for (auto id : batch.bodies) {
+            world.removeBody(id);
+            std::erase(owned, id);
+            std::erase_if(names, [id](const auto& pair) { return pair.first == id; });
+        }
+        for (auto id : next.bodies) {
+            owned.push_back(id);
+            names.emplace_back(id, next.name);
+            ++builds;
+        }
+        solids = solids - batch.solids + next.solids;
+        unresolved = unresolved - batch.unresolved + next.unresolved;
+        touchCount = touchCount - batch.zones.size() + next.zones.size();
+        next.bends=std::move(batch.bends);
+        batch = std::move(next);
+        return true;
+    }
+
+    bool prepare(const CharacterControllerConfig& config, JoltWorld& world,
+                 std::vector<uint32_t>& owned, Names& names) {
+        for (const auto& rule : config.scatter_contacts) {
+            if (std::any_of(batches.begin(), batches.end(), [&](const auto& batch) {
+                    return batch.name == rule.group;
+                })) continue;
+            auto& batch = batches.emplace_back();
+            batch.name = rule.group;
+            if (!replace(batch, config, world, owned, names)) return false;
+        }
+        return true;
+    }
+
+    void refresh(const CharacterControllerConfig& config, JoltWorld& world,
+                 std::vector<uint32_t>& owned, Names& names) {
+        const auto& manager = InstanceManager::getInstance();
+        for (auto& batch : batches) {
+            if (batch.generation == manager.scatterVisibilityGeneration(batch.sourceId)) continue;
+            replace(batch, config, world, owned, names);
+        }
+    }
+
+    template<class Notify>
+    void update(Vec3 feet, Vec3 up, float height, float radius, Notify notify) {
+        for (auto& batch : batches) batch.update(feet, up, height, radius, notify);
     }
 };
 } // namespace AppRuntime

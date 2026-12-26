@@ -1,0 +1,355 @@
+diff --git a/RayTrophiStudio/source/src/Water/WaterVulkanInternal.h b/RayTrophiStudio/source/src/Water/WaterVulkanInternal.h
+--- a/RayTrophiStudio/source/src/Water/WaterVulkanInternal.h
++++ b/RayTrophiStudio/source/src/Water/WaterVulkanInternal.h
+@@ -205,6 +205,8 @@
+     VkDescriptorSetLayout uwLayout = VK_NULL_HANDLE;
+     VkPipelineLayout uwPipeLayout = VK_NULL_HANDLE;
+     VkPipeline uwPipeline = VK_NULL_HANDLE;
++    uint64_t uwBodies[kWaterFrameSlots][kMaxDrawnWaterBodies] = {};
++    uint32_t uwCount[kWaterFrameSlots] = {};
+     VkDescriptorSet uwDescSets[kWaterFrameSlots] = {};
+ 
+     // W4b dynamic waves (water_dynamic_step.spv, WaterVulkanDynamic.cpp):
+diff --git a/RayTrophiStudio/source/include/Water/WaterUnderwater.h b/RayTrophiStudio/source/include/Water/WaterUnderwater.h
+--- a/RayTrophiStudio/source/include/Water/WaterUnderwater.h
++++ b/RayTrophiStudio/source/include/Water/WaterUnderwater.h
+@@ -9,12 +9,13 @@
+ 
+ namespace Water {
+ 
+-// Push constants for water_underwater.comp (80 bytes, 16-byte aligned).
++// Push constants for water_underwater.comp (96 bytes, 16-byte aligned).
+ struct alignas(16) GpuWaterUnderwaterPush {
+     float screenSizeInvSize[4] = {1920.0f, 1080.0f, 1.0f / 1920.0f, 1.0f / 1080.0f};
+     float depthNearFarTimeSub[4] = {0.1f, 1000.0f, 0.0f, 0.0f}; // z = time, w = submergedFactor
+     float absorptionDensity[4] = {0.32f, 0.09f, 0.04f, 0.08f};  // rgb = absorption, w = fogDensity
+     float scatteringGodRay[4] = {0.03f, 0.14f, 0.20f, 0.4f};    // rgb = scattering, w = godRayIntensity
++    float surface[4] = {}; // x = mean level, y = wave height at camera
+     float meniscusParams[4] = {0.5f, 0.025f, 0.5f, 0.0f};       // x = waterLineUV, y = thickness, z = causticProj, w = active
+ };
+ 
+@@ -27,6 +28,7 @@
+ 
+     uint64_t bodyId = 0;
+     float waterHeight = 0.0f;
++    float meanHeight = 0.0f;
+     float submersionDepth = 0.0f;
+     float submergedFactor = 0.0f;  // 0 = dry, 1 = fully submerged
+     float meniscusLineUV = 0.5f;   // 0..1 screen Y split when intersecting surface
+diff --git a/RayTrophiStudio/source/src/Water/WaterUnderwater.cpp b/RayTrophiStudio/source/src/Water/WaterUnderwater.cpp
+--- a/RayTrophiStudio/source/src/Water/WaterUnderwater.cpp
++++ b/RayTrophiStudio/source/src/Water/WaterUnderwater.cpp
+@@ -31,6 +31,7 @@
+ 
+     state.bodyId = sample.bodyId;
+     state.waterHeight = sample.height;
++    state.meanHeight = sample.surfaceElevation;
+     state.optics = body->underwater;
+ 
+     const float halfBand = (std::max)(nearPlaneMeters, body->underwater.meniscusThickness);
+@@ -86,6 +87,8 @@
+     pc.meniscusParams[1] = state.optics.meniscusThickness;
+     pc.meniscusParams[2] = state.optics.causticProjection;
+     pc.meniscusParams[3] = state.isIntersectingMeniscus ? 1.0f : 0.0f;
++    pc.surface[0] = state.meanHeight;
++    pc.surface[1] = state.waterHeight;
+     return pc;
+ }
+ 
+diff --git a/RayTrophiStudio/source/src/Water/WaterVulkanRenderer.cpp b/RayTrophiStudio/source/src/Water/WaterVulkanRenderer.cpp
+--- a/RayTrophiStudio/source/src/Water/WaterVulkanRenderer.cpp
++++ b/RayTrophiStudio/source/src/Water/WaterVulkanRenderer.cpp
+@@ -1907,7 +1907,10 @@
+                                s.combineLayout, s.combinePipeLayout, s.combinePipeline) ||
+         (!m_rayTracingOnly &&
+          !createComputePipeline(device, shaderDir + "/water_underwater.spv",
+-                                {bSampler(0), bSampler(1), bStorage(2)},
++                                {bSampler(0), bSampler(1), bStorage(2), bSampler(3),
++                                 {4, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1,
++                                  VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
++                                 bSampler(5), bSampler(6), bSampler(7)},
+                                 sizeof(GpuWaterUnderwaterPush),
+                                 s.uwLayout, s.uwPipeLayout, s.uwPipeline))) {
+         shutdown();
+@@ -2347,6 +2350,7 @@
+     State& s = *m_state;
+     const WaterWorld& world = WaterWorld::global();
+     const Vec3 sunDir = sky.sunDir;
++    s.uwCount[s.frameSlot % kWaterFrameSlots] = 0;
+     publishRasterWaterSky(sky);
+     if (!s.initialized || s.slwPipeline == VK_NULL_HANDLE || s.clipmapIndexCount == 0 ||
+         world.bodies().empty() || !viewProj16 || width == 0 || height == 0 ||
+@@ -2482,6 +2486,14 @@
+                                               : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+     };
+     writeShadowInputs(slwSet, 8);
++    const VkDescriptorSet underwater = s.uwDescSets[slot];
++    writeShadowInputs(underwater, 5);
++    writeCombinedSampler(s.device, underwater, 7, shoreView, s.linearSampler,
++                         shoreView == s.shoreTex.view ? VK_IMAGE_LAYOUT_GENERAL
++                                                      : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
++    writeCombinedSampler(s.device, underwater, 3, s.animatedWaves.view,
++                         s.repeatLinearSampler, VK_IMAGE_LAYOUT_GENERAL);
++    writeUniformBufferDynamic(s.device, underwater, 4, s.slwUbo, sizeof(GpuSlwUniforms));
+     writeCombinedSampler(s.device, slwSet, 10, s.prevWaves.view, s.repeatLinearSampler,
+                          VK_IMAGE_LAYOUT_GENERAL);
+     const float rainRings = rainRingIntensity(surfaceRainRate());
+@@ -2548,7 +2560,10 @@
+     const float wrappedTime = static_cast<float>(std::fmod(world.timeSeconds(), 3600.0));
+     auto packSlot = [&](uint32_t localSlot, const WaterBody& b, const WaterWaveSet* set,
+                         const RiverGpuMesh* river) {
++        s.uwBodies[slot][localSlot] = b.id;
+         GpuSlwUniforms ubo{};
++        std::memcpy(ubo.motionViewProj, temporal.viewProjUnjittered
++                        ? temporal.viewProjUnjittered : viewProj16, sizeof(ubo.motionViewProj));
+         ubo.cameraPosTime[0] = cameraPos.x;
+         ubo.cameraPosTime[1] = cameraPos.y;
+         ubo.cameraPosTime[2] = cameraPos.z;
+@@ -2687,6 +2702,7 @@
+         }
+     }
+ 
++    s.uwCount[slot] = drawCount;
+     // River sets (this slot's previous frame has retired): rewrite what moved.
+     for (uint32_t i = 0; i < drawCount; ++i) {
+         if (!draws[i].riverMesh) continue;
+@@ -2977,12 +2993,23 @@
+         evaluateUnderwaterCameraState(world, cameraPos, nearPlane, s.wasSubmerged);
+     s.wasSubmerged = uw.isSubmerged;
+ 
++    const uint32_t packed = s.uwCount[s.frameSlot % kWaterFrameSlots];
++    s.uwCount[s.frameSlot % kWaterFrameSlots] = 0;
+     // Zero-cost early-out when camera is completely above water.
+     if (!uw.isIntersectingMeniscus && uw.submergedFactor <= 0.001f) {
+         return false;
+     }
+ 
+     const uint32_t slot = s.frameSlot % kWaterFrameSlots;
++    uint32_t index = 0;
++    while (index < packed && s.uwBodies[slot][index] != uw.bodyId) {
++        ++index;
++    }
++    if (index == packed) {
++        return false;
++    }
++    const uint32_t offset = static_cast<uint32_t>(
++        (slot * kMaxDrawnWaterBodies + index) * kSlwUboStride);
+     OwnedImage& uwSrc = s.uwSrc[slot];
+     OwnedImage& uwOut = s.uwOut[slot];
+     VkDescriptorSet uwSet = s.uwDescSets[slot];
+@@ -3052,9 +3079,15 @@
+         uw, static_cast<float>(width), static_cast<float>(height),
+         nearPlane, farPlane, world.timeSeconds());
+ 
++    VkMemoryBarrier inputs{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
++    inputs.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
++    inputs.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
++    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
++                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &inputs,
++                         0, nullptr, 0, nullptr);
+     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, s.uwPipeline);
+     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, s.uwPipeLayout,
+-                            0, 1, &uwSet, 0, nullptr);
++                            0, 1, &uwSet, 1, &offset);
+     vkCmdPushConstants(cmd, s.uwPipeLayout, VK_SHADER_STAGE_COMPUTE_BIT,
+                        0, sizeof(pc), &pc);
+     vkCmdDispatch(cmd, (width + 15u) / 16u, (height + 15u) / 16u, 1);
+diff --git a/RayTrophiStudio/source/shaders/water/water_underwater.comp b/RayTrophiStudio/source/shaders/water/water_underwater.comp
+--- a/RayTrophiStudio/source/shaders/water/water_underwater.comp
++++ b/RayTrophiStudio/source/shaders/water/water_underwater.comp
+@@ -14,8 +14,61 @@
+     vec4 depthNearFarTimeSub; // x = near, y = far, z = time, w = submergedFactor
+     vec4 absorptionDensity;   // rgb = absorption, w = fogDensity
+     vec4 scatteringGodRay;    // rgb = scattering, w = godRayIntensity
++    vec4 surface;
+     vec4 meniscusParams;      // x = waterLineUV, y = thickness, z = causticProj, w = active
++} uw;
++
++layout(set=0, binding=7) uniform sampler2D uShoreField;
++layout(set=0, binding=3) uniform sampler2DArray waves;
++layout(set=0, binding=5) uniform sampler2DShadow uSunShadowAtlas;
++layout(set=0, binding=6) uniform sampler2D uCloudShadow;
++layout(std140, set = 0, binding = 4) uniform SlwParams {
++    vec4 cameraPosTime;      // xyz = camera world pos, w = time seconds (wrapped)
++    vec4 sunDirIntensity;    // xyz = normalized dir to sun, w = sun intensity
++    vec4 absorptionDensity;  // rgb = absorptionRgb, w = absorptionDensity
++    vec4 scatteringAniso;    // rgb = scatteringRgb, w = scatteringAnisotropy
++    vec4 screenInvSizeDepth; // xy = 1/screenSize, z = nearPlane, w = farPlane
++    vec4 foamShoreParams;    // x = foamAmount, y = shoreDistance, z = shoreIntensity, w = roughness
++    vec4 clipMeta;           // x = clipCount (0..4), y = isFiniteLake (0/1), z = wave height sigma (m), w = first wave layer of the body's set
++    vec4 lakeBoundsMin;      // xyz = boundsMin (used when isFiniteLake > 0.5)
++    vec4 lakeBoundsMax;      // xyz = boundsMax
++    vec4 clipBounds[8];      // pairs: [2*i] = min, [2*i+1] = max
++    vec4 sunRadiance;        // rgb = directional colour x intensity (W2a)
++    vec4 skyEnv;             // x = intensity, y = rotation, z = max lod, w = env bound
++    vec4 skyFallback;        // rgb = constant sky radiance when no env is bound
++    vec4 shoreRegion;        // W4a: originX, originZ, 1/sizeX, 1/sizeZ of the shore field
++    vec4 shoreMeta;          // x = field bound for this body, y = its water elevation, z = SDF range (m)
++    vec4 shoreWave;          // W4a surf: x = Hb (m), y = T (s), z = run-up R (m), w = water time / T
++    vec4 dynMeta;            // W4b: x = dynamic waves live (0/1), y = rain ring intensity 0..1
++#include "water_frame_block.glsl"
+ } pc;
++#define WATER_SHADOW_ONE_TAP
++#include "water_shadow.glsl"
++
++float heightAt(vec2 xz) {
++    return textureLod(waves, vec3(xz / 16.0, pc.clipMeta.w), 0.0).y;
++}
++
++// Convergence of adjacent refracted rays from the FFT surface curvature.
++vec3 sunlight(vec3 p, vec3 sigma, out float focus) {
++    focus = 0.0;
++    vec3 sun = pc.sunDirIntensity.xyz;
++    float h = uw.surface.x - p.y;
++    if (sun.y <= 0.0 || h < 0.0 || pc.sunDirIntensity.w <= 0.0) return vec3(0);
++    vec3 L = -refract(-sun, vec3(0,1,0), 1.0 / 1.333);
++    float path = h / max(L.y, 0.1);
++    vec3 exitPoint = p + L * path;
++    vec2 x = exitPoint.xz;
++    vec2 d = vec2(0.18, 0);
++    float curvature = (4.0 * heightAt(x) - heightAt(x+d) - heightAt(x-d)
++                       - heightAt(x+d.yx) - heightAt(x-d.yx)) / (d.x*d.x);
++    focus = clamp(curvature * min(path, 4.0) * 0.24, 0.0, 1.8);
++    return pc.sunRadiance.rgb * sun.y * waterSunVisibility(exitPoint, sun)
++           * exp(-sigma * path);
++}
++
++// One fixed quadrature per 2x2, no stochastic phase after TAA.
++shared vec4 shafts[64];
+ 
+ // Vulkan [0, 1] depth linearization (standard-Z, LESS_OR_EQUAL), cancellation-free.
+ float linearizeDepth(float depthSample, float zNear, float zFar) {
+@@ -29,78 +82,71 @@
+ 
+ void main() {
+     ivec2 coord = ivec2(gl_GlobalInvocationID.xy);
+-    ivec2 size = ivec2(pc.screenSizeInvSize.xy);
+-    if (coord.x >= size.x || coord.y >= size.y) {
+-        return;
++    ivec2 size = ivec2(uw.screenSizeInvSize.xy);
++
++    ivec2 pixel = min(coord, size - 1);
++    vec2 uv = (vec2(pixel) + 0.5) * uw.screenSizeInvSize.zw;
++    float raw = texelFetch(uSceneDepth, pixel, 0).r;
++    float z = linearizeDepth(raw, uw.depthNearFarTimeSub.x, uw.depthNearFarTimeSub.y);
++    vec3 eye = pc.cameraPosTime.xyz;
++    vec4 q = inverse(pc.motionViewProj) * vec4(uv * 2.0 - 1.0, 0.5, 1.0);
++    vec3 ray = normalize(q.xyz - eye * q.w);
++    float axial = abs((pc.motionViewProj * vec4(ray, 0)).w);
++    float dist = min(z / max(axial, 0.001), 2000.0);
++    float end = dist;
++    if (ray.y > 0.0001) end = min(end, max(uw.surface.y-eye.y, 0.0)/ray.y);
++    vec3 absorption = uw.absorptionDensity.rgb;
++    vec3 scatter = uw.scatteringGodRay.rgb;
++#ifdef WATER_TURBIDITY_GLSL
++    if (pc.lakeBoundsMin.w > 0.0) {
++        waterSediment(eye + ray * (0.5 * min(end, 32.0)), uShoreField,
++                      pc.shoreMeta.x > 0.5 ? pc.shoreRegion : vec4(0),
++                      pc.shoreWave, pc.lakeBoundsMin.w, pc.lakeBoundsMax.w, pc.shoreMeta.w,
++                      pc.temporal.zw, pc.cameraPosTime.w, absorption, scatter);
+     }
+-
+-    vec2 uv = (vec2(coord) + 0.5) * pc.screenSizeInvSize.zw;
++#endif
++    vec3 sigma = max(absorption * uw.absorptionDensity.w, vec3(0));
++    uint tile = gl_LocalInvocationID.y / 2u * 8u + gl_LocalInvocationID.x / 2u;
++    float reach = min(end, 32.0);
++    if (all(equal(gl_LocalInvocationID.xy % 2u, uvec2(0)))) {
++        vec3 sum = vec3(0);
++        float stepLen = reach * 0.25;
++        if (uw.scatteringGodRay.w > 0.0 && reach > 0.0) {
++            for (int i = 0; i < 4; ++i) {
++                float t = (float(i) + 0.5) * stepLen;
++                float focus;
++                vec3 light = sunlight(eye + ray*t, sigma, focus);
++                sum += light * (0.35 + focus) * exp(-sigma*t);
++            }
++        }
++        shafts[tile] = vec4(sum * stepLen, reach);
++    }
++    barrier();
++    if (any(greaterThanEqual(coord, size))) return;
+     vec4 srcColor = texelFetch(uSceneColor, coord, 0);
+     vec3 safeSrc = waterSanitizeRgb(srcColor.rgb);
+-    float subFactor = pc.depthNearFarTimeSub.w;
+-    bool meniscusActive = (pc.meniscusParams.w > 0.5);
+-
+-    // Zero-cost passthrough when camera is completely above water.
+-    if (subFactor <= 0.001 && !meniscusActive) {
+-        imageStore(uOutColor, coord, vec4(safeSrc, srcColor.a));
+-        return;
+-    }
+-
+-    float timeSec = pc.depthNearFarTimeSub.z;
+-    float waterLine = pc.meniscusParams.x +
+-                      sin(uv.x * 10.0 + timeSec * 1.9) * 0.010 +
+-                      cos(uv.x * 23.0 - timeSec * 2.7) * 0.004;
+-
++    bool meniscusActive = uw.meniscusParams.w > 0.5;
++    float waterLine = uw.meniscusParams.x;
+     float pixelSubmerged = meniscusActive
+         ? smoothstep(waterLine - 0.012, waterLine + 0.012, uv.y)
+-        : subFactor;
+-
+-    ivec2 depthSize = textureSize(uSceneDepth, 0);
+-    ivec2 depthCoord = clamp(coord, ivec2(0), max(depthSize - 1, ivec2(0)));
+-    float rawDepth = texelFetch(uSceneDepth, depthCoord, 0).r;
+-    float zNear = max(pc.depthNearFarTimeSub.x, 0.001);
+-    float zFar = max(pc.depthNearFarTimeSub.y, zNear + 1.0);
+-    float viewDist = clamp(linearizeDepth(rawDepth, zNear, zFar), 0.0, 2000.0);
+-
+-    // Clean physical Beer-Lambert RGB absorption + rich shallow turquoise -> deep navy gradient.
+-    vec3 transmittance = waterBeerLambert(
+-        pc.absorptionDensity.rgb, pc.absorptionDensity.w, viewDist);
+-    float topGlow = clamp(1.0 - uv.y, 0.0, 1.0);
+-    float depthNorm = clamp(viewDist / 38.0, 0.0, 1.0);
+-    vec3 shallowTint = pc.scatteringGodRay.rgb * vec3(1.15, 1.48, 1.38);
+-    vec3 deepTint = pc.scatteringGodRay.rgb * vec3(0.32, 0.56, 0.72);
+-    vec3 fogColor = mix(shallowTint, deepTint, depthNorm) * (0.42 + 0.58 * topGlow);
+-
+-    // Subtle animated underwater caustics projected on nearby submerged geometry (never on sky).
+-    vec3 litSrc = safeSrc;
+-    float causticStrength = clamp(pc.meniscusParams.z, 0.0, 2.0);
+-    if (causticStrength > 0.01 && rawDepth < 0.99999 && viewDist < 45.0) {
+-        vec2 cCoord = (uv - 0.5) * mix(6.0, 18.0, clamp(viewDist / 25.0, 0.0, 1.0));
+-        float c1 = waterProjectCaustics(cCoord, timeSec, 1.45, 1.05);
+-        float c2 = waterProjectCaustics(cCoord * 1.65 + vec2(3.1, -1.7), timeSec * 0.85, 1.15, 1.35);
+-        float causticFade = exp(-viewDist * 0.09) * smoothstep(0.05, 0.8, viewDist);
+-        vec3 causticTint = vec3(0.55, 0.95, 1.0);
+-        litSrc += (litSrc * 0.65 + vec3(0.08)) * causticTint *
+-                  (max(c1, c2 * 0.75) * causticFade * causticStrength * 1.45);
++        : uw.depthNearFarTimeSub.w;
++    vec3 lit = safeSrc;
++    if (raw < 1.0 && dist < 45.0 && uw.meniscusParams.z > 0.0) {
++        float focus;
++        vec3 light = sunlight(eye + ray*dist, sigma, focus);
++        lit += lit * light * focus * uw.meniscusParams.z
++               * (1.0 - smoothstep(28.0, 45.0, dist));
+     }
+-
+-    // Single attenuation: scene * T + fog * (1 - T) (was scene * T^2, B8).
+-    vec3 underColor = litSrc * transmittance + fogColor * (vec3(1.0) - transmittance);
+-
+-    // Soft broad volumetric sun shafts near the top (no harsh screen-space stripes).
+-    float godRayInt = clamp(pc.scatteringGodRay.w, 0.0, 2.0);
+-    if (godRayInt > 0.01 && topGlow > 0.05) {
+-        float beamA = 0.5 + 0.5 * sin(uv.x * 9.5 + uv.y * 3.8 - timeSec * 0.42);
+-        float beamB = 0.5 + 0.5 * cos(uv.x * 5.2 + uv.y * 2.1 + timeSec * 0.27);
+-        float softShaft = beamA * beamB * (topGlow * topGlow) * mix(0.25, 1.0, depthNorm);
+-        underColor += vec3(0.24, 0.56, 0.66) * (softShaft * godRayInt * 0.28);
+-    }
+-
++    vec3 T = exp(-sigma * end);
++    vec4 beam = shafts[tile];
++    float edgeWeight = min(1.0, reach / max(beam.w, 0.001));
++    vec3 underColor = lit*T + scatter*(1.0-T)
++        + scatter * beam.rgb * edgeWeight * uw.scatteringGodRay.w * 0.035;
+     vec3 finalRgb = mix(safeSrc, underColor, pixelSubmerged);
+ 
+     // Clean Fresnel meniscus highlight only when camera straddles the waterline.
+     if (meniscusActive) {
+-        float edge = 1.0 - smoothstep(0.0, max(pc.meniscusParams.y * 0.65, 0.008), abs(uv.y - waterLine));
++        float edge = 1.0 - smoothstep(0.0, max(uw.meniscusParams.y * 0.65, 0.008), abs(uv.y - waterLine));
+         vec3 meniscusTint = mix(vec3(0.45, 0.78, 0.90), vec3(1.0), 0.35);
+         finalRgb = mix(finalRgb, meniscusTint, edge * 0.65);
+     }

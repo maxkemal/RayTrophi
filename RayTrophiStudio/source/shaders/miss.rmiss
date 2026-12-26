@@ -43,7 +43,23 @@ layout(location = 0) rayPayloadInEXT RayPayload payload;
 #include "cloud_rt.glsl"
 #include "cloud_call.glsl"
 
-vec3 skyColor(vec3 dir) { return skyColorImpl(dir, true, gl_WorldRayOriginEXT); }
+// Angle of one pixel, from the image plane the push constants describe.
+float skyPixelAngle() {
+    vec3 centre = cam.lowerLeft.xyz + 0.5 * (cam.horizontal.xyz + cam.vertical.xyz) - cam.origin.xyz;
+    return length(cam.vertical.xyz) /
+           max(length(centre) * float(gl_LaunchSizeEXT.y), 1e-6);
+}
+
+vec3 skyColor(vec3 dir) {
+    // Stars and the moon disc: camera and still sharp rays only, a diffuse
+    // bounce that hits one is a firefly.
+    float pixelAngle = 0.0;
+    if (worldData.w._pad4 > 0.5 && ((payload.primaryMeta & PL_CAMERA_SEGMENT) != 0u ||
+                                       payload.bounceType == BOUNCE_SHARP_SEGMENT)) {
+        pixelAngle = skyPixelAngle();
+    }
+    return skyColorImpl(dir, true, gl_WorldRayOriginEXT, pixelAngle);
+}
 
 // ============================================================
 // Main

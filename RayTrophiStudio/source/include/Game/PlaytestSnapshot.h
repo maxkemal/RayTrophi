@@ -15,10 +15,12 @@
 #include "Game/GameBlackboard.h"
 #include "Game/GameComponents.h"
 #include "Game/GameRulesV2.h"
+#include "LiveWorld/WorldState.h"
 #include "Matrix4x4.h"
 #include "Vec3.h"
 #include "json.hpp"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -35,7 +37,8 @@ public:
     void capture(SceneData &scene, const Vec3 *override_player_pos = nullptr,
                  float override_player_yaw_rad = 0.0f, bool has_override_yaw = false);
     // Writes the captured state back. Objects that no longer exist are skipped and
-    // counted; objects that did not exist at capture time are never touched.
+    // counted; objects that did not exist at capture time are never touched, except the ones
+    // LiveWorld spawned after it: those are removed.
     // When keep_snapshot is true, the baseline snapshot remains active for repeated restarts.
     void restore(SceneData &scene, bool keep_snapshot = false);
     bool active() const { return active_; }
@@ -60,6 +63,8 @@ private:
     };
 
     bool active_ = false;
+    LiveWorld::WorldState world_;  // clock and ledger at Play
+    std::uint64_t spawn_mark_ = 0; // objects made while running, since here, go away on restore
     std::unordered_map<std::string, ObjectState> objects_;
     std::vector<LightState> lights_;
 
@@ -80,6 +85,7 @@ private:
     struct Report {
         std::size_t objects_restored = 0;
         std::size_t objects_missing = 0;
+        std::size_t spawned_removed = 0;
         std::size_t lights_restored = 0;
         std::size_t force_fields_restored = 0;
         std::size_t constraints_restored = 0;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Backend/VulkanBackend.h"
+#include "LiveWorld/SpawnChanges.h"
 #include "Viewport/RasterViewportFrameRing.h"
 #include "Viewport/ParticleBillboardFrameBuffer.h"
 #include "Viewport/RayFusionViewportPasses.h"
@@ -8,6 +9,11 @@
 #include "Viewport/PlayerDepthCard.h"
 #endif
 
+namespace DNA {
+class GeometryDetail;
+}
+
+namespace Backend::RasterKeep { struct State; }
 namespace Backend {
 
 class RasterRefitUploads;
@@ -66,6 +72,13 @@ private:
         std::chrono::steady_clock::time_point retryAfter{};
     } m_rtBillboards;
 #endif
+    struct RetiredSpawns {
+        VkFence fence = VK_NULL_HANDLE;
+        std::vector<RasterMeshBuffer> meshes;
+    };
+    std::vector<RetiredSpawns> m_retiredSpawns;
+    void collectRetiredSpawns(bool finish);
+    void retireSpawnMeshes(const std::vector<std::string>& keys);
     ParticleBillboardFrameBuffer m_syncBillboardVertices;
     std::unique_ptr<RasterViewportFrameRing> m_rasterFrameRing;
     // A failed ring uses synchronous presentation only for a bounded recovery
@@ -130,6 +143,20 @@ public:
 private:
     struct MaterialPreviewSpecRecipe;
     std::shared_ptr<MaterialPreviewSpecRecipe> m_mpSpecRecipe;
+    // Single-pass drawing of covered meshes (Viewport/VisibilityRaster.cpp).
+    struct VisibilityRasterResources;
+    std::shared_ptr<VisibilityRasterResources> m_visibility;
+    bool ensureVisibilityRaster(const std::string& shaderDir, uint32_t width, uint32_t height,
+                                std::string& reason);
+    void destroyVisibilityRaster(bool targetsOnly);
+    void prepareVisibilityRaster(const std::string& shaderDir, const Matrix4x4& viewProjUnjittered,
+                                 uint32_t width, uint32_t height, uint32_t slot, bool usingFrameRing,
+                                 bool eligible, uint64_t& terrainTriangles);
+    bool visibilityOwns(const RasterMeshBuffer& mesh) const;
+    bool visibilityActive() const;
+    void applyVisibilityFeedback();
+    void recordVisibilityIds(VkCommandBuffer cmd, const RayFusionDrawPush& base);
+    void recordVisibilityShading(VkCommandBuffer cmd, const RayFusionDrawPush& base);
     VkPipeline m_mpGlassOpaquePipeline = VK_NULL_HANDLE;
     VkPipeline m_snowColor = VK_NULL_HANDLE;
     VkPipeline m_snowDepth = VK_NULL_HANDLE;
@@ -175,12 +202,11 @@ public:
         const std::string& nodeName,
         const std::vector<size_t>& dirtyIndices,
         const std::vector<std::pair<int, std::shared_ptr<Triangle>>>& meshEntries) override;
-    bool cloneRasterObjectByNodeName(
-        const std::string& sourceNodeName,
-        const std::string& newNodeName,
-        const Matrix4x4& transform) override;
 
     void buildRasterGeometry(const std::vector<std::shared_ptr<Hittable>>& objects) override;
+    // Shows born objects and hides removed ones without building the raster scene again.
+    // False: the raster copy is unusable now and must be built in full.
+    bool applyRasterSpawns(const LiveWorld::SpawnChanges::Batch& batch);
     void syncRasterInstanceTransforms(const std::vector<std::shared_ptr<Hittable>>& objects) override;
     void syncRasterSkinnedVertices(const std::vector<std::shared_ptr<Hittable>>& objects,
                                    const std::vector<Matrix4x4>& boneMatrices) override;
@@ -188,6 +214,9 @@ public:
                                      const std::vector<uint32_t>* dirtyVertices = nullptr) override;
     bool refitRasterMeshSoA(const std::string &nodeName, const TriangleMesh *mesh,
                             const std::vector<uint32_t> *dirtyVertices, RasterRefitUploads *uploads);
+    bool uploadFlatRasterMesh(RasterMeshBuffer &rmb, const DNA::GeometryDetail &geometry,
+                              const Matrix4x4 &transform, AABB &box);
+    bool flatRasterMeshMatches(const RasterMeshBuffer &rmb, const DNA::GeometryDetail &geometry) const;
     // Counts hinted refits so every Nth one re-runs the full diff as an audit.
     uint64_t m_soaRefitHintedCalls = 0;
 protected:
@@ -234,8 +263,34 @@ protected:
     bool m_rasterPreviousClipStored = false;
     // Water wrote the motion and reactive targets this frame (W2b).
     bool m_waterTemporalWritten = false;
+    bool m_faunaMotionActive = false;
 
     std::shared_ptr<struct RasterSkinningBatchState> m_rasterSkinningBatch;
+    // What the next full raster build needs to keep unchanged meshes (RasterMeshKeep.h).
+    std::shared_ptr<RasterKeep::State> m_rasterKeep;
+
+    // Scatter group state the raster rows were last compared against, so an actor
+    // moving every frame does not re-derive the matrix of every plant.
+    struct ScatterSyncState {
+        uint64_t transformRevision = 0;
+        size_t instanceCount = 0;
+        uint8_t shadowPolicy = 0;
+        bool wind = false;
+        bool operator==(const ScatterSyncState&) const = default;
+    };
+    std::unordered_map<int, ScatterSyncState> m_rasterScatterSynced;
+    const void* m_rasterScatterSyncedRows = nullptr; // a rebuild moves the rows
+    size_t m_rasterScatterSyncedRowCount = 0;
+    // Neighbouring raster rows of one scatter group (group -1: every other row).
+    // A sync visits whole runs, so the rows of a still forest are never touched.
+    struct RasterRowRun {
+        size_t begin = 0;
+        size_t end = 0;
+        int group = -1;
+        uint32_t firstSlot = 0; // scatterInstanceIndex of the first and last row:
+        uint32_t lastSlot = 0;  // a rewritten row list does not match them
+    };
+    std::vector<RasterRowRun> m_rasterRowRuns;
 };
 
 } // namespace Backend

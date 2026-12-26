@@ -615,7 +615,11 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
     // saturated navy; the horizon read along the VIEW azimuth copied the sky
     // gradient behind a tower onto its shadowed side, which then looked
     // see-through and followed the sun around (2026-10-14).
-    vec3 ambTop = 0.5 * cloudSkyAmbient(vec3(0.0, 1.0, 0.0)) +
+    // In a curtain-only segment cloudPrecipMarch computes its own sky.
+    // Avoid five sky reads and one ground transmittance lookup. Keep the
+    // original single call site for the large precipitation routine.
+    bool lightClouds = n > 0 || (cloudParams.cirrus.x >= 0.5 && cloudParams.cirrus.w > 0.0);
+    vec3 ambTop = !lightClouds ? vec3(0.0) : 0.5 * cloudSkyAmbient(vec3(0.0, 1.0, 0.0)) +
                   0.125 * (cloudSkyAmbient(normalize(vec3(1.0, 0.15, 0.0))) +
                            cloudSkyAmbient(normalize(vec3(-1.0, 0.15, 0.0))) +
                            cloudSkyAmbient(normalize(vec3(0.0, 0.15, 1.0))) +
@@ -626,7 +630,8 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
     // sample by the cloud column above (see groundSun below).
     const float kGroundAlbedo = 0.25;
     vec3 ambBottom = kGroundAlbedo * ambTop;
-    vec3 groundSun = kGroundAlbedo / CLOUD_PI * worldData.w.sunIntensity *
+    vec3 groundSun = n == 0 ? vec3(0.0) :
+                     kGroundAlbedo / CLOUD_PI * worldData.w.sunIntensity *
                      cloudTransmittanceLUT(cloudAltitude(o), sunDir.y) * max(sunDir.y, 0.0);
 #ifdef CLOUD_STABLE_SKY
     // Keep the view and light quadrature coherent across interleave phases.
@@ -717,11 +722,23 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
         vec3 fogLitAt = vec3(0.0);
         float fogLitTau = 0.0;
         bool fogLitValid = false;
+#ifdef CLOUD_REUSE_FAR_SUN
+        // One previous sample, local to this ray and this layer interval.
+        // The three near taps (0..280 m) still resolve the local silhouette.
+        bool farSunValid = false;
+        float farSunT = 0.0;
+        float farSunTau = 0.0;
+#endif
 #ifdef CLOUD_FOG_TERRAIN
         float terrainLight = 1.0;
         vec3 fogFlash = vec3(0.0);
 #endif
         while (t < tEnd && budget > reserve) {
+#ifdef CLOUD_REUSE_FAR_SUN
+            // Consume the entry even when this step skips empty space.
+            bool adjacentSun = farSunValid && t - farSunT <= 64.0;
+            farSunValid = false;
+#endif
             int remaining = budget - reserve;
             --budget;
             dt = baseDt * (1.0 + t / growth);
@@ -753,9 +770,20 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
             // Detail erosion only shapes edges the viewer can still see: once
             // T is small the rest of the pixel cannot show it (Nubis LOD).
             bool wantDetail = !secondary && T > 0.15;
+#ifdef CLOUD_STABLE_SKY
+            // Fade erosion as a cloud-target pixel grows past the authored
+            // detail scale. Preserve macro density, fog and the SDF shell.
+            float footprint = 2.0 * worldData.camPos.w * t / max(float(worldData.info.y), 1.0);
+            float farLod = (fogLayer || column || cloudShellActive() || L.d.z > 0.5) ? 0.0 :
+                           smoothstep(0.6, 1.4, footprint * L.c.y);
+            wantDetail = wantDetail && farLod < 1.0;
+#endif
             float cheap;
             cloudVolumeLastSdf = 1e6;
             float sigma = cloudLayerDensityResolved(li, p, alt, wantDetail, cheap);
+#ifdef CLOUD_STABLE_SKY
+            if (wantDetail && cloudVolumeLastSdf >= 0.0) sigma = mix(sigma, cheap, farLod);
+#endif
             if (cheap <= 0.0) {
                 float skip = max(dt, completionStep);
                 // Inside a cell volume's box the signed distance proves the
@@ -805,7 +833,22 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
                     // quadrature has nothing to alias.
                     bool lightDetail = !secondary && T > 0.35 && !fogLayer;
                     float lt = 0.0;
+#ifdef CLOUD_STABLE_SKY
+                    lightDetail = lightDetail && farLod < 1.0;
+#endif
+#ifdef CLOUD_REUSE_FAR_SUN
+                    // Only the six-tap layout has a matching far quadrature.
+                    bool shareTail = lightDetail && lightTaps == 6;
+                    bool reuseTail = shareTail && adjacentSun;
+                    float nearTau = 0.0;
+#endif
                     for (int j = 0; j < lightTaps; ++j) {
+#ifdef CLOUD_REUSE_FAR_SUN
+                        if (j == 3 && shareTail) {
+                            nearTau = tau;
+                            if (reuseTail) break;
+                        }
+#endif
                         float seg = (j == lightTaps - 1) ? 2520.0 - lt : 40.0 * pow(2.0, float(j));
                         // Stratify the existing light samples to soften fixed
                         // quadrature bands without adding another shaft march.
@@ -818,9 +861,21 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
                         tau += cloudDensity(q, lightDetail && j < 3 && j < lightTaps - 1) * seg;
                         lt += seg;
                     }
+#ifdef CLOUD_REUSE_FAR_SUN
+                    if (reuseTail) {
+                        tau += farSunTau;
+                    } else
+#endif
                     {
                         vec3 q = p + sunDir * (lt + 1500.0);
                         tau += cloudDensity(q, false) * 3000.0;
+#ifdef CLOUD_REUSE_FAR_SUN
+                        if (shareTail) {
+                            farSunTau = max(0.0, tau - nearTau);
+                            farSunT = t;
+                            farSunValid = true;
+                        }
+#endif
                     }
                 }
                 float h = clamp((alt - L.a.x) / thick, 0.0, 1.0);
@@ -857,7 +912,7 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
                 bool allLayers = L.d.z > 0.5 || inColumn || fogLayer;
                 int aoEvery = secondary ? 4 : (T > 0.25 ? 1 : 2);
                 // Sky share of the hemisphere the sample faces, and how open
-                // its surface is (1 = no crevice). Layers: half and half.
+                // its surface is (1 = no crevice). Layers start evenly split.
                 float skyShare = 0.5, openness = 1.0;
                 // Sky radiance seen by this sample: the hemisphere mean, or
                 // where the surface's facing is known, half of it from the
@@ -937,6 +992,13 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
                     fogLitAt = p;
                     fogLitTau = tau;
                     fogLitValid = true;
+                }
+                // Infer a weak facing cue from the two existing optical depths.
+                // Open crowns see more sky, sheltered bases more ground.
+                // Keep SDF normals authoritative and leave fog unchanged.
+                if (!fogLayer && volSdf >= 0.0) {
+                    float facing = (tauBot - tauTop) / (2.0 + tauTop + tauBot);
+                    skyShare += 0.16 * facing;
                 }
                 // The ground under this cloud sits in the cloud's own shadow:
                 // approximate by the sun transmittance of this column.
@@ -1143,11 +1205,17 @@ void cloudPrecipMarch(vec3 o, vec3 d, float tLimit, int steps, uint seed, inout 
     // so the curtain there is the smooth shaft envelope; the 6-sample floor
     // re-evaluated it six times per anchor (2026-12-15: ~2.7 ms of rain at
     // 720p, RoadValley 48.6 mm/h). One sample per 80 m, at least 2.
-    int minSamples = len < 600.0 ? 2 : 6;
+    // Under 200 m the envelope is linear along the ray: its midpoint is enough.
+    int minSamples = len < 200.0 ? 1 : (len < 600.0 ? 2 : 6);
 #else
     int minSamples = 6;
 #endif
-    int n = secondary ? 8 : clamp(int(ceil(len / 80.0)), minSamples, clamp(steps / 3, 16, 48));
+#ifdef CLOUD_PRECIP_SHORT_SEGMENT
+    float spacing = len < 200.0 ? 200.0 : 80.0;
+#else
+    const float spacing = 80.0;
+#endif
+    int n = secondary ? 8 : clamp(int(ceil(len / spacing)), minSamples, clamp(steps / 3, 16, 48));
     // Lit cloud bases light the curtain during a flash.
     vec4 flashActivity = cloudFlashAny() ? cloudLightningActivities() : vec4(0.0);
     bool flashOn = any(greaterThan(flashActivity, vec4(0.0)));
@@ -1166,6 +1234,17 @@ void cloudPrecipMarch(vec3 o, vec3 d, float tLimit, int steps, uint seed, inout 
 #ifdef CLOUD_SEPARATE_FLASH_HISTORY
     vec3 rainFlash = vec3(0.0);
 #endif
+#endif
+#ifdef CLOUD_FOG_TERRAIN
+    // The camera's own shade is measured once per cloud update with 48 steps
+    // (nearStateCompute). It serves the samples within the same refresh radius
+    // as any other estimate; otherwise every pixel marches the storm above.
+    if (!secondary && !fromAbove && cloudParams.nearState.state[0].x > 0.0) {
+        shade = cloudParams.nearState.state[0].w;
+        shadeAt = o;
+        shadeValid = true;
+        if (flashOn) shaftFlash = rasterFlashScatter(o + d * min(t0 + 0.5 * len, 125.0), flashActivity);
+    }
 #endif
     float pT = 1.0, dSum = 0.0, dW = 0.0;
     for (int i = 0; i < n; ++i) {

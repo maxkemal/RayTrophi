@@ -1564,3 +1564,12 @@ süresi korunur, View yeni raster süresidir. GPU karşılaştırması ve aktar�
 
 ## Ajan-öncelikli sözleşme
 Yol haritası §1b'de (2026-12-20). Kararlı dal kimliği 1c'de bitti (`LimbInfo::id`); 1f brief'ine tür/parametre keşfi, alan yollu hata ve üretim istatistikleri.
+
+## Yön: taranmış ağaçlardan öğrenmek (kullanıcı kararı, 2026-12-23)
+
+Hedef, hazır ağaç paketine ihtiyaç bırakmamak: `E:/bridgeKlasoru/Downloaded/tree_pack` örnek alınır, Vegetation Studio'nun gövde, dal ve yaprak üretimi güçlendirilir. Geometri kopyalanmaz, ölçü alınır.
+
+- **Dosyada okunabilenler:** tam iskelet (dal ekseni, dallanma sırası ve açısı), eklem başına kalınlık, dal türü ve örnek dönüşümü, yaprağın dal üzerindeki yeri ve eğimi, yaprak UV'sinde birebir yaprak kalıbı. Renk dokusu yok.
+- **Hazır okuyucu:** `scripts/island/bake_nanite_trees.py` (`tubes`: iskeletten gövde örgüsü; yaprak bölümü: UV'den uzaya eşleme).
+- **Yaprak boyayıcı:** `scripts/island/leaf_paint.py`, kalıptan damar, ton, leke ve normal üretir. `PttMaps` yaprak dokusuna aday.
+- **Olası ilk parti:** tür başına ölçü tablosu (dallanma açısı, uzunluk ve kalınlık oranı, yaprak yoğunluğu), Studio'nun aynı türüyle sayısal fark, en büyük farktan başlanır.

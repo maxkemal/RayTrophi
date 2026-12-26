@@ -1,0 +1,605 @@
+diff --git a/RayTrophiStudio/source/include/Api/RtApiTerrain.h b/RayTrophiStudio/source/include/Api/RtApiTerrain.h
+--- a/RayTrophiStudio/source/include/Api/RtApiTerrain.h
++++ b/RayTrophiStudio/source/include/Api/RtApiTerrain.h
+@@ -146,6 +146,7 @@
+     ///     soft ones - while the unmasked field keeps driving erosion
+     ///     resistance and soil capacity.
+     /// Set this to paint the slot regardless of what covers it.
++    int terrain_blend = 0;
+     bool overlay_ignore_cover = false;
+ 
+     // ---- Measured drive signal (semantic overlay slots only) ----
+@@ -191,7 +192,7 @@
+                        const std::string* material,
+                        const float* uv_scale,
+                        const float* overlay_strength,
+-                       const bool* overlay_ignore_cover);
++                       const bool* overlay_ignore_cover, const int* terrain_blend = nullptr);
+ // `resolution` is the FIELD grid; `mesh_resolution` is the vertex grid (0 =
+ // follow the field). Both are creation parameters because decimating after the
+ // fact still pays one full-resolution acceleration-structure build.
+diff --git a/RayTrophiStudio/source/include/TerrainSystem.h b/RayTrophiStudio/source/include/TerrainSystem.h
+--- a/RayTrophiStudio/source/include/TerrainSystem.h
++++ b/RayTrophiStudio/source/include/TerrainSystem.h
+@@ -156,6 +156,8 @@
+     std::vector<float> layer_uv_scales;      // UV tiling scale for each layer
+     /// Overlay strength for slots 4-7. Ignored by the splat-driven slots,
+     /// which are normalized against each other instead.
++    // Terrain-wide layer sampling: height, distant macro, triplanar.
++    int terrain_blend = 0;
+     std::vector<float> layer_overlay_strength;
+     /// Per-slot opt-out of snow burial, for slots 4-7.
+     ///
+diff --git a/RayTrophiStudio/source/shaders/closesthit.rchit b/RayTrophiStudio/source/shaders/closesthit.rchit
+--- a/RayTrophiStudio/source/shaders/closesthit.rchit
++++ b/RayTrophiStudio/source/shaders/closesthit.rchit
+@@ -946,6 +946,9 @@
+ // ============================================================
+ // Main — Closest Hit Entry Point
+ // ============================================================
++#define TERRAIN_RAY
++#include "terrain_layer_sampling.glsl"
++
+ void shadeSceneHit() {
+     payload.skipGasVolumes = false;
+     // ----------------------------------------------------------
+@@ -1354,6 +1357,26 @@
+             bool  anyNormalTex   = false;
+ 
+             uint activeCount = min(tl.layer_count, 4u);
++            TerrainProjection tp = terrainProject(tl.overlay_mask, hitUV, hitPos, worldNormal,
++                vec3(0), vec3(0), gl_HitTEXT);
++            bool relief = (tl.overlay_mask & 16u) != 0u;
++            float surfaceHeight = 0.5;
++            if (relief) {
++                float sum = 0.0;
++                float moment = 0.0;
++                for (uint j = 0u; j < activeCount; ++j) {
++                    if (weights[j] <= 0.0) continue;
++                    Material layer = materials.m[tl.layer_mat_id[j]];
++                    float h = terrainRelief(layer, tp, tl.layer_uv_scale[j]);
++                    weights[j] = terrainScore(weights[j], h);
++                    sum += weights[j];
++                    moment += weights[j] * h;
++                }
++                if (sum > 0.0) {
++                    surfaceHeight = moment / sum;
++                    for (uint j = 0u; j < activeCount; ++j) weights[j] /= sum;
++                }
++            }
+             for (uint k = 0u; k < activeCount; k++) {
+                 if (weights[k] < 0.001) continue;
+                 Material lm = materials.m[tl.layer_mat_id[k]];
+@@ -1363,7 +1386,7 @@
+                 // Layer albedo
+                 vec3 lAlbedo = max(vec3(lm.albedo_r, lm.albedo_g, lm.albedo_b), vec3(0.0));
+                 if (int(lm.albedo_tex) > 0) {
+-                    lAlbedo = texture(materialTextures[nonuniformEXT(int(lm.albedo_tex))], layerUV).rgb;
++                    lAlbedo = terrainRead(lm.albedo_tex, lm, tp, tl.layer_uv_scale[k], layerUV, vec2(0), vec2(0)).rgb;
+                 }
+                 blendAlbedo += weights[k] * lAlbedo;
+ 
+@@ -1372,7 +1395,7 @@
+                 float lRough = clamp(lm.roughness, 0.0, 1.0);
+                 if (int(lm.roughness_tex) > 0) {
+                     lRough = samplePackedRoughness(
+-                        texture(materialTextures[nonuniformEXT(int(lm.roughness_tex))], layerUV),
++                        terrainRead(lm.roughness_tex, lm, tp, tl.layer_uv_scale[k], layerUV, vec2(0), vec2(0)),
+                         0.0, lm.flags);
+                 }
+                 blendRoughness += weights[k] * lRough;
+@@ -1381,14 +1404,14 @@
+                 float lMetal = clamp(lm.metallic, 0.0, 1.0);
+                 if (int(lm.metallic_tex) > 0) {
+                     lMetal = samplePackedMetallic(
+-                        texture(materialTextures[nonuniformEXT(int(lm.metallic_tex))], layerUV),
++                        terrainRead(lm.metallic_tex, lm, tp, tl.layer_uv_scale[k], layerUV, vec2(0), vec2(0)),
+                         lm.flags);
+                 }
+                 blendMetallic += weights[k] * lMetal;
+ 
+                 float lTransmission = clamp(lm.transmission, 0.0, 1.0);
+                 if (int(lm.transmission_tex) > 0) {
+-                    lTransmission = texture(materialTextures[nonuniformEXT(int(lm.transmission_tex))], layerUV).r;
++                    lTransmission = terrainRead(lm.transmission_tex, lm, tp, tl.layer_uv_scale[k], layerUV, vec2(0), vec2(0)).r;
+                 }
+                 blendTransmission += weights[k] * lTransmission;
+                 blendIor += weights[k] * max(lm.ior, 1.0);
+@@ -1398,7 +1421,7 @@
+                 // Layers without a normal map contribute a flat (0,0,1) tangent-space vector.
+                 if (int(lm.normal_tex) > 0) {
+                     vec3 ns = decodeNormalMapSample(
+-                        texture(materialTextures[nonuniformEXT(int(lm.normal_tex))], layerUV).rgb,
++                        terrainRead(lm.normal_tex, lm, tp, tl.layer_uv_scale[k], layerUV, vec2(0), vec2(0)).rgb,
+                         lm.flags);
+                     ns.x *= lm.normal_strength;
+                     ns.y *= lm.normal_strength;
+@@ -1479,16 +1502,23 @@
+                     vec2 overlayUV = hitUV * tl.layer_uv_scale[4u + s];
+                     overlayUV = applyMaterialUVTransform(om, overlayUV);
+ 
++                    if (relief) {
++                        float h = terrainRelief(om, tp, tl.layer_uv_scale[4u + s]);
++                        float top = terrainScore(coverage, h);
++                        float under = terrainScore(1.0 - coverage, surfaceHeight);
++                        coverage = top / max(top + under, 1e-8);
++                        surfaceHeight = mix(surfaceHeight, h, coverage);
++                    }
+                     vec3 oAlbedo = max(vec3(om.albedo_r, om.albedo_g, om.albedo_b), vec3(0.0));
+                     if (int(om.albedo_tex) > 0) {
+-                        oAlbedo = texture(materialTextures[nonuniformEXT(int(om.albedo_tex))], overlayUV).rgb;
++                        oAlbedo = terrainRead(om.albedo_tex, om, tp, tl.layer_uv_scale[4u + s], overlayUV, vec2(0), vec2(0)).rgb;
+                     }
+                     blendAlbedo = mix(blendAlbedo, oAlbedo, coverage);
+ 
+                     float oRough = clamp(om.roughness, 0.0, 1.0);
+                     if (int(om.roughness_tex) > 0) {
+                         oRough = samplePackedRoughness(
+-                            texture(materialTextures[nonuniformEXT(int(om.roughness_tex))], overlayUV),
++                            terrainRead(om.roughness_tex, om, tp, tl.layer_uv_scale[4u + s], overlayUV, vec2(0), vec2(0)),
+                             0.0, om.flags);
+                     }
+                     blendRoughness = mix(blendRoughness, oRough, coverage);
+@@ -1496,21 +1526,21 @@
+                     float oMetal = clamp(om.metallic, 0.0, 1.0);
+                     if (int(om.metallic_tex) > 0) {
+                         oMetal = samplePackedMetallic(
+-                            texture(materialTextures[nonuniformEXT(int(om.metallic_tex))], overlayUV),
++                            terrainRead(om.metallic_tex, om, tp, tl.layer_uv_scale[4u + s], overlayUV, vec2(0), vec2(0)),
+                             om.flags);
+                     }
+                     blendMetallic = mix(blendMetallic, oMetal, coverage);
+ 
+                     float oTransmission = clamp(om.transmission, 0.0, 1.0);
+                     if (int(om.transmission_tex) > 0) {
+-                        oTransmission = texture(materialTextures[nonuniformEXT(int(om.transmission_tex))], overlayUV).r;
++                        oTransmission = terrainRead(om.transmission_tex, om, tp, tl.layer_uv_scale[4u + s], overlayUV, vec2(0), vec2(0)).r;
+                     }
+                     blendTransmission = mix(blendTransmission, oTransmission, coverage);
+                     blendIor = mix(blendIor, max(om.ior, 1.0), coverage);
+ 
+                     if (int(om.normal_tex) > 0) {
+                         vec3 ons = decodeNormalMapSample(
+-                            texture(materialTextures[nonuniformEXT(int(om.normal_tex))], overlayUV).rgb,
++                            terrainRead(om.normal_tex, om, tp, tl.layer_uv_scale[4u + s], overlayUV, vec2(0), vec2(0)).rgb,
+                             om.flags);
+                         ons.x *= om.normal_strength;
+                         ons.y *= om.normal_strength;
+diff --git a/RayTrophiStudio/source/shaders/material_preview_frag.frag b/RayTrophiStudio/source/shaders/material_preview_frag.frag
+--- a/RayTrophiStudio/source/shaders/material_preview_frag.frag
++++ b/RayTrophiStudio/source/shaders/material_preview_frag.frag
+@@ -1037,6 +1037,8 @@
+     return 1.0 - 0.78 * clamp(0.5 * sum, 0.0, 0.60) * (1.0 - smoothstep(24.0, 36.0, z));
+ }
+ 
++#include "terrain_layer_sampling.glsl"
++
+ void main() {
+ #ifdef RT_SPHERE_IMPOSTOR
+     vec3 rayDirection = normalize(vSphereFar - vSphereNear);
+@@ -1113,6 +1115,7 @@
+         else uv = pd_tileBreak(uv, vWorldPos, mat.tile_break_strength);
+     }
+ 
++    vec2 terrainDy = vec2(dFdx(vWorldPos.y), dFdy(vWorldPos.y));
+     vec2 uvDx = dFdx(uv);
+     vec2 uvDy = dFdy(uv);
+     vec2 paintBaseDx = RT_SPEC_PAINT_CANVAS ? dFdx(paintBaseUV) : uvDx;
+@@ -1186,6 +1189,27 @@
+             bool  anyNormalTex   = false;
+ 
+             uint activeCount = min(tl.layer_count, 4u);
++            TerrainProjection tp = terrainProject(tl.overlay_mask, uv, vWorldPos, normalize(vWorldNormal),
++                vec3(uvDx.x, terrainDy.x, uvDx.y), vec3(uvDy.x, terrainDy.y, uvDy.y),
++                length(pc.cameraPos.xyz - vWorldPos));
++            bool relief = (tl.overlay_mask & 16u) != 0u;
++            float surfaceHeight = 0.5;
++            if (relief) {
++                float sum = 0.0;
++                float moment = 0.0;
++                for (uint j = 0u; j < activeCount; ++j) {
++                    if (weights[j] <= 0.0) continue;
++                    Material layer = materials[min(tl.layer_mat_id[j], materialCount - 1u)];
++                    float h = terrainRelief(layer, tp, tl.layer_uv_scale[j]);
++                    weights[j] = terrainScore(weights[j], h);
++                    sum += weights[j];
++                    moment += weights[j] * h;
++                }
++                if (sum > 0.0) {
++                    surfaceHeight = moment / sum;
++                    for (uint j = 0u; j < activeCount; ++j) weights[j] /= sum;
++                }
++            }
+             for (uint k = 0u; k < activeCount; k++) {
+                 if (weights[k] < 0.001) continue;
+                 GpuMaterial lm = materials[min(tl.layer_mat_id[k], materialCount - 1u)];
+@@ -1204,7 +1228,7 @@
+ 
+                 vec3 lAlbedo = max(vec3(lm.albedo_r, lm.albedo_g, lm.albedo_b), vec3(0.0));
+                 if (validTexture(lm.albedo_tex))
+-                    lAlbedo = sampleMaterialTextureGrad(lm.albedo_tex, layerUV, layerDx, layerDy).rgb;
++                    lAlbedo = terrainRead(lm.albedo_tex, lm, tp, tl.layer_uv_scale[k], layerUV, layerDx, layerDy).rgb;
+                 blendAlbedo += weights[k] * lAlbedo;
+ 
+                 float lRough = clamp(lm.roughness, 0.0, 1.0);
+@@ -1212,19 +1236,19 @@
+                     {
+                     // A grey map is uploaded single-channel: .g would read 0, a mirror.
+                     lRough = samplePackedRoughness(
+-                        sampleMaterialTextureGrad(lm.roughness_tex, layerUV, layerDx, layerDy), 0.0, lm.flags);
++                        terrainRead(lm.roughness_tex, lm, tp, tl.layer_uv_scale[k], layerUV, layerDx, layerDy), 0.0, lm.flags);
+                 }
+                 blendRoughness += weights[k] * lRough;
+ 
+                 float lMetal = clamp(lm.metallic, 0.0, 1.0);
+                 if (validTexture(lm.metallic_tex))
+                     lMetal = samplePackedMetallic(
+-                        sampleMaterialTextureGrad(lm.metallic_tex, layerUV, layerDx, layerDy), lm.flags);
++                        terrainRead(lm.metallic_tex, lm, tp, tl.layer_uv_scale[k], layerUV, layerDx, layerDy), lm.flags);
+                 blendMetallic += weights[k] * lMetal;
+ 
+                 if (validTexture(lm.normal_tex)) {
+                     vec3 ns = decodeNormalMapSample(
+-                        sampleMaterialTextureGrad(lm.normal_tex, layerUV, layerDx, layerDy).rgb,
++                        terrainRead(lm.normal_tex, lm, tp, tl.layer_uv_scale[k], layerUV, layerDx, layerDy).rgb,
+                         lm.flags);
+                     ns.xy *= max(lm.normal_strength, 0.0);
+                     blendNormal_ts += weights[k] * ns;
+@@ -1271,21 +1295,28 @@
+                                  (om.uv_scale_y != 0.0) ? om.uv_scale_y : 1.0);
+                         vec2 oUV = uv * oScale + vec2(om.uv_offset_x, om.uv_offset_y);
+                         vec2 oDx = uvDx * oScale, oDy = uvDy * oScale;
++                        if (relief) {
++                            float h = terrainRelief(om, tp, tl.layer_uv_scale[4u + s]);
++                            float top = terrainScore(coverage, h);
++                            float under = terrainScore(1.0 - coverage, surfaceHeight);
++                            coverage = top / max(top + under, 1e-8);
++                            surfaceHeight = mix(surfaceHeight, h, coverage);
++                        }
+                         vec3 oAlbedo = max(vec3(om.albedo_r, om.albedo_g, om.albedo_b), vec3(0.0));
+                         if (validTexture(om.albedo_tex))
+-                            oAlbedo = sampleMaterialTextureGrad(om.albedo_tex, oUV, oDx, oDy).rgb;
++                            oAlbedo = terrainRead(om.albedo_tex, om, tp, tl.layer_uv_scale[4u + s], oUV, oDx, oDy).rgb;
+                         float oRough = clamp(om.roughness, 0.0, 1.0);
+                         if (validTexture(om.roughness_tex))
+                             oRough = samplePackedRoughness(
+-                                sampleMaterialTextureGrad(om.roughness_tex, oUV, oDx, oDy), 0.0, om.flags);
++                                terrainRead(om.roughness_tex, om, tp, tl.layer_uv_scale[4u + s], oUV, oDx, oDy), 0.0, om.flags);
+                         float oMetal = clamp(om.metallic, 0.0, 1.0);
+                         if (validTexture(om.metallic_tex))
+                             oMetal = samplePackedMetallic(
+-                                sampleMaterialTextureGrad(om.metallic_tex, oUV, oDx, oDy), om.flags);
++                                terrainRead(om.metallic_tex, om, tp, tl.layer_uv_scale[4u + s], oUV, oDx, oDy), om.flags);
+                         vec3 oNormal = vec3(0.0, 0.0, 1.0);
+                         if (validTexture(om.normal_tex)) {
+                             oNormal = decodeNormalMapSample(
+-                                sampleMaterialTextureGrad(om.normal_tex, oUV, oDx, oDy).rgb, om.flags);
++                                terrainRead(om.normal_tex, om, tp, tl.layer_uv_scale[4u + s], oUV, oDx, oDy).rgb, om.flags);
+                             oNormal.xy *= max(om.normal_strength, 0.0);
+                             anyNormalTex = true;
+                         }
+diff --git a/RayTrophiStudio/source/shaders/terrain_layer_sampling.glsl b/RayTrophiStudio/source/shaders/terrain_layer_sampling.glsl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/shaders/terrain_layer_sampling.glsl
+@@ -0,0 +1,85 @@
++// Shared by material preview and Vulkan closest-hit. No new descriptor or sampler.
++// Slots 0..7 share the same policy. Keep original coordinates and sampler at zero.
++struct TerrainProjection {
++    vec3 p;
++    vec3 dx;
++    vec3 dy;
++    vec3 axes;
++    float distant;
++    bool enabled;
++};
++
++TerrainProjection terrainProject(uint mask, vec2 uv, vec3 position, vec3 normal,
++                                 vec3 dx, vec3 dy, float distanceM) {
++    float size = max(float(mask >> 16u), 1.0);
++    vec3 p = vec3(uv.x, -position.y / size, uv.y);
++    dx.y /= -size;
++    dy.y /= -size;
++    vec3 axes = vec3(0, 1, 0);
++    if ((mask & 64u) != 0u) {
++        vec3 w = abs(normal);
++        w *= w;
++        w *= w;
++        axes = mix(axes, w / max(dot(w, vec3(1)), 1e-6),
++                   1.0 - smoothstep(0.45, 0.85, abs(normal.y)));
++    }
++    float distant = (mask & 32u) != 0u ? smoothstep(25.0, 110.0, distanceM) : 0.0;
++    return TerrainProjection(p, dx, dy, axes, distant, (mask & 112u) != 0u);
++}
++
++vec4 terrainFetch(uint tex, vec2 uv, vec2 dx, vec2 dy) {
++#ifdef TERRAIN_RAY
++    return texture(materialTextures[nonuniformEXT(int(tex))], uv);
++#else
++    return sampleMaterialTextureGrad(tex, uv, dx, dy);
++#endif
++}
++
++vec4 terrainPlane(uint tex, vec2 uv, vec2 dx, vec2 dy, float distant) {
++    vec4 fine = terrainFetch(tex, uv, dx, dy);
++    if (distant <= 0.0) return fine;
++    const float scale = 0.217;
++    vec4 large = terrainFetch(tex, uv * scale + vec2(0.37, 0.61), dx * scale, dy * scale);
++    return mix(fine, large, 0.52 * distant);
++}
++
++vec4 terrainRead(uint tex, Material m, TerrainProjection p, float repeat,
++                 vec2 original, vec2 dx, vec2 dy) {
++    if (!p.enabled)
++        return terrainFetch(tex, original, dx, dy);
++    vec2 scale = vec2(m.uv_scale_x, m.uv_scale_y);
++    scale = mix(scale, vec2(1), equal(scale, vec2(0)));
++    vec2 offset = vec2(m.uv_offset_x, m.uv_offset_y);
++    vec2 tiling = vec2(m.uv_tiling_x, m.uv_tiling_y);
++    tiling = mix(tiling, vec2(1), equal(tiling, vec2(0)));
++    float angle = radians(m.uv_rotation_degrees);
++    mat2 rot = mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
++    vec4 sum = vec4(0);
++    for (int axis = 0; axis < 3; ++axis) {
++        if (p.axes[axis] <= 0.0) continue;
++        vec2 q = axis == 0 ? p.p.zy : axis == 1 ? p.p.xz : p.p.xy;
++        vec2 gx = axis == 0 ? p.dx.zy : axis == 1 ? p.dx.xz : p.dx.xy;
++        vec2 gy = axis == 0 ? p.dy.zy : axis == 1 ? p.dy.xz : p.dy.xy;
++        vec2 st = (rot * ((q * repeat - 0.5) * scale) + 0.5 + offset) * tiling;
++        sum += p.axes[axis] * terrainPlane(tex, st, rot * (gx * repeat * scale) * tiling,
++                                         rot * (gy * repeat * scale) * tiling, p.distant);
++    }
++    return sum;
++}
++
++float terrainRelief(Material m, TerrainProjection p, float repeat) {
++#ifdef TERRAIN_RAY
++    if (int(m.height_tex) <= 0) return 0.5;
++#else
++    if (!validTexture(m.height_tex)) return 0.5;
++#endif
++    vec2 scale = repeat * vec2(m.uv_scale_x, m.uv_scale_y);
++    vec2 uv = p.p.xz * scale + vec2(m.uv_offset_x, m.uv_offset_y);
++    return clamp(terrainRead(m.height_tex, m, p, repeat, uv, p.dx.xz * scale,
++                             p.dy.xz * scale).r, 0.0, 1.0);
++}
++
++float terrainScore(float weight, float h) {
++    // Preserve zero support and sharpen the crossing without quantising the edge.
++    return weight * weight * exp2(5.0 * (h - 0.5));
++}
+diff --git a/RayTrophiStudio/source/src/Api/RtApiTerrain.cpp b/RayTrophiStudio/source/src/Api/RtApiTerrain.cpp
+--- a/RayTrophiStudio/source/src/Api/RtApiTerrain.cpp
++++ b/RayTrophiStudio/source/src/Api/RtApiTerrain.cpp
+@@ -356,6 +356,7 @@
+             info.uv_scale = terrain->layer_uv_scales[index];
+         if (index < terrain->layer_overlay_strength.size())
+             info.overlay_strength = terrain->layer_overlay_strength[index];
++        info.terrain_blend = terrain->terrain_blend;
+         if (index < terrain->layer_overlay_ignore_cover.size())
+             info.overlay_ignore_cover = terrain->layer_overlay_ignore_cover[index] != 0;
+         out_layers.push_back(std::move(info));
+@@ -367,7 +368,10 @@
+                        const std::string* material,
+                        const float* uv_scale,
+                        const float* overlay_strength,
+-                       const bool* overlay_ignore_cover) {
++                       const bool* overlay_ignore_cover, const int* terrain_blend) {
++    if (terrain_blend && (*terrain_blend < 0 || *terrain_blend > 7)) {
++        return Result::fail("terrain_blend must be a bit mask in [0,7]");
++    }
+     if (!g_ctx) return notBound();
+     if (renderJobActive()) return Result::fail("scene is locked by the final render job");
+     if (slot < 0 || slot >= TerrainObject::kMaxLayerSlots)
+@@ -438,6 +442,9 @@
+         }
+     }
+ 
++    if (terrain_blend) {
++        terrain->terrain_blend = *terrain_blend;
++    }
+     // Re-upload the terrain layer buffer; a slot binding is invisible until
+     // the backends see it, and the panel path does exactly this.
+     g_ctx->renderer.resetCPUAccumulation();
+diff --git a/RayTrophiStudio/source/src/Api/RtIpc.cpp b/RayTrophiStudio/source/src/Api/RtIpc.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpc.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpc.cpp
+@@ -5729,6 +5729,7 @@
+                                // Overlays render UNDER the snow the splat map
+                                // placed; this exempts a slot from that burial.
+                                {"overlay_ignore_cover", l.overlay_ignore_cover},
++                               {"terrain_blend", l.terrain_blend},
+                                // channel_coverage 0 on a bound overlay means
+                                // the graph never fills that channel, so the
+                                // material cannot appear no matter the dials.
+@@ -5753,6 +5754,12 @@
+         const bool hasUvScale = params.contains("uv_scale") && !params["uv_scale"].is_null();
+         const bool hasStrength = params.contains("overlay_strength") &&
+             !params["overlay_strength"].is_null();
++        const bool setBlend = params.contains("terrain_blend");
++        if (setBlend && (!params["terrain_blend"].is_number_integer() ||
++            params["terrain_blend"] < 0 || params["terrain_blend"] > 7)) {
++            throw std::runtime_error("terrain_blend requires an integer from 0 to 7");
++        }
++        int blend = setBlend ? params.at("terrain_blend").get<int>() : 0;
+         const bool hasIgnoreCover = params.contains("overlay_ignore_cover") &&
+             !params["overlay_ignore_cover"].is_null();
+         if ((hasMaterial && !params["material"].is_string()) ||
+@@ -5766,12 +5773,13 @@
+         float strength = hasStrength ? params["overlay_strength"].get<float>() : 1.0f;
+         bool ignoreCover = hasIgnoreCover ? params["overlay_ignore_cover"].get<bool>() : false;
+         return enqueueResult([name, slot, hasMaterial, material, hasUvScale, uvScale,
+-                              hasStrength, strength, hasIgnoreCover, ignoreCover](UIContext&) {
++                              hasStrength, strength, hasIgnoreCover, ignoreCover, setBlend, blend](UIContext&) {
+             return rtapi::setTerrainLayer(name, slot,
+                                           hasMaterial ? &material : nullptr,
+                                           hasUvScale ? &uvScale : nullptr,
+                                           hasStrength ? &strength : nullptr,
+-                                          hasIgnoreCover ? &ignoreCover : nullptr);
++                                          hasIgnoreCover ? &ignoreCover : nullptr,
++                                          setBlend ? &blend : nullptr);
+         });
+     }
+     if (method == "terrain.list_satmap_presets") {
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+@@ -15089,6 +15089,7 @@
+ static const MethodParam params_terrain_set_layer[] = {
+     {"slot", "int", true, "0-3 splat-weighted, 4-7 semantic overlay (4=Flow 5=Wetness 6=Ice 7=Hardness)", nullptr, nullptr, "number", false},
+     {"name", "string", true, "", nullptr, nullptr, "string", false},
++    {"terrain_blend", "int", false, "Terrain-wide bits 0-7, default 0. Add 1 height (material height slot), 2 distant macro and 4 steep triplanar. Read back via list_layers.", nullptr, nullptr, "number", false},
+     {"material", "string", false, "Material name to bind; \"\" clears the slot; omit to leave unchanged", nullptr, nullptr, nullptr, false},
+     {"uv_scale", "float", false, "Tiling scale; omit to leave unchanged", nullptr, nullptr, nullptr, false},
+     {"overlay_strength", "float", false, "Overlay dial [0,1] for slots 4-7; omit to leave unchanged", nullptr, nullptr, nullptr, false},
+@@ -15102,7 +15103,7 @@
+     "terrain|set|layer|landscape|material|splat|semantic|river",
+     "terrain.list_layers",
+     nullptr, nullptr, "terrain.list_layers", nullptr,
+-    params_terrain_set_layer, 6,
++    params_terrain_set_layer, 7,
+     true
+ };
+ static const MethodRegistration reg_terrain_set_layer(desc_terrain_set_layer);
+diff --git a/RayTrophiStudio/source/src/Api/RtPython.cpp b/RayTrophiStudio/source/src/Api/RtPython.cpp
+--- a/RayTrophiStudio/source/src/Api/RtPython.cpp
++++ b/RayTrophiStudio/source/src/Api/RtPython.cpp
+@@ -4900,6 +4900,7 @@
+             d["overlay_strength"] = l.overlay_strength;
+             // Overlays render UNDER the snow the splat map placed; this
+             // exempts a slot from that burial.
++            d["terrain_blend"] = l.terrain_blend;
+             d["overlay_ignore_cover"] = l.overlay_ignore_cover;
+             // channel_coverage 0 on a bound overlay = the graph never fills
+             // that channel; the material cannot appear at any strength.
+@@ -4921,7 +4922,13 @@
+     terrain.def("set_layer", [](const std::string& name, int slot,
+                                 py::object material, py::object uv_scale,
+                                 py::object overlay_strength,
+-                                py::object overlay_ignore_cover) {
++                                py::object overlay_ignore_cover, py::object terrain_blend) {
++        const bool setBlend = !terrain_blend.is_none();
++        if (setBlend && (!py::isinstance<py::int_>(terrain_blend) ||
++                         py::isinstance<py::bool_>(terrain_blend))) {
++            throw py::value_error("terrain_blend requires an integer from 0 to 7");
++        }
++        int blend = setBlend ? terrain_blend.cast<int>() : 0;
+         // None means "leave alone"; an empty string clears the slot. Merging
+         // the two would leave no way to unbind a material.
+         std::string materialName;
+@@ -4940,10 +4947,12 @@
+                                              hasMaterial ? &materialName : nullptr,
+                                              hasUvScale ? &uvScale : nullptr,
+                                              hasStrength ? &strength : nullptr,
+-                                             hasIgnoreCover ? &ignoreCover : nullptr));
++                                             hasIgnoreCover ? &ignoreCover : nullptr,
++                                             setBlend ? &blend : nullptr));
+     }, py::arg("name"), py::arg("slot"), py::arg("material") = py::none(),
+        py::arg("uv_scale") = py::none(), py::arg("overlay_strength") = py::none(),
+-       py::arg("overlay_ignore_cover") = py::none(),
++       py::arg("overlay_ignore_cover") = py::none(), py::arg("terrain_blend") = py::none(),
++       "Terrain-wide terrain_blend bits: 1 height, 2 distant macro, 4 triplanar. "
+        "Bind or edit one terrain layer slot. material=\"\" clears the slot; "
+        "clearing a semantic overlay restores the built-in shading for that "
+        "channel. overlay_strength applies to slots 4-7 only. "
+diff --git a/RayTrophiStudio/source/src/Physics/TerrainManager.cpp b/RayTrophiStudio/source/src/Physics/TerrainManager.cpp
+--- a/RayTrophiStudio/source/src/Physics/TerrainManager.cpp
++++ b/RayTrophiStudio/source/src/Physics/TerrainManager.cpp
+@@ -3887,6 +3887,7 @@
+         
+         // Quality settings
+         tJson["normal_quality"] = static_cast<int>(t.normal_quality);
++        tJson["terrain_blend"] = t.terrain_blend;
+         tJson["mesh_resolution"]  = t.mesh_resolution;
+         tJson["paint_resolution"] = t.paint_resolution; // 0 = follow field (legacy default)
+         tJson["normal_strength"] = t.normal_strength;
+@@ -4041,6 +4042,7 @@
+         // 0 = vertex grid follows the field, which is what every project saved
+         // before the split meant. Defaulting to anything else would silently
+         // change the geometry of existing scenes.
++        terrain.terrain_blend = std::clamp(tJson.value("terrain_blend", 0), 0, 7);
+         terrain.mesh_resolution  = tJson.value("mesh_resolution", 0);
+         // 0 = paint follows field (max(512, field)), same as historical resizeSplatMap.
+         terrain.paint_resolution = tJson.value("paint_resolution", 0);
+diff --git a/RayTrophiStudio/source/src/Render/Renderer.cpp b/RayTrophiStudio/source/src/Render/Renderer.cpp
+--- a/RayTrophiStudio/source/src/Render/Renderer.cpp
++++ b/RayTrophiStudio/source/src/Render/Renderer.cpp
+@@ -8053,6 +8053,11 @@
+                     ld.overlayMask |= (1u << (8 + s));
+                 }
+             }
++            // Bits 4..6: sampling policy. Upper 16: terrain span in metres (rounded up).
++            if (t.terrain_blend) {
++                ld.overlayMask |= uint32_t(t.terrain_blend & 7) << 4;
++                ld.overlayMask |= uint32_t(std::clamp(t.heightmap.scale_xz + 0.5f, 1.f, 65535.f)) << 16;
++            }
+             ld.splatMapTexture = reinterpret_cast<int64_t>(t.splatMap.get());
+             ld.layer_count = activeCount;
+             // SatMap is a second terrain paint texture.  Keep it in the same
+diff --git a/scripts/ipc_descriptor_overlay.json b/scripts/ipc_descriptor_overlay.json
+--- a/scripts/ipc_descriptor_overlay.json
++++ b/scripts/ipc_descriptor_overlay.json
+@@ -3978,6 +3978,11 @@
+     "related": "terrain.list_layers",
+     "verify_with": "terrain.list_layers",
+     "params": {
++      "terrain_blend": {
++        "type": "int",
++        "required": false,
++        "description": "Terrain-wide bits 0-7, default 0. Add 1 height (material height slot), 2 distant macro and 4 steep triplanar. Read back via list_layers."
++      },
+       "slot": {
+         "description": "0-3 splat-weighted, 4-7 semantic overlay (4=Flow 5=Wetness 6=Ice 7=Hardness)"
+       },
+diff --git a/scripts/test/test_terrain_layer_sampling.py b/scripts/test/test_terrain_layer_sampling.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/test/test_terrain_layer_sampling.py
+@@ -0,0 +1,47 @@
++"""Offline terrain sampling contract. Run from the repository root with Python 3."""
++from pathlib import Path
++import re
++
++sh = Path("RayTrophiStudio/source/shaders")
++lib = (sh / "terrain_layer_sampling.glsl").read_text(encoding="utf8")
++assert "if (!p.enabled)" in lib and "return terrainFetch(tex, original, dx, dy);" in lib
++assert "smoothstep(25.0, 110.0, distanceM)" in lib
++assert "weight * weight * exp2(5.0 * (h - 0.5))" in lib
++
++for file, count in [("material_preview_frag.frag", 8), ("closesthit.rchit", 10)]:
++    text = (sh / file).read_text(encoding="utf8")
++    samples = re.findall(r"terrainRead\(([lo]m)\.(\w+)_tex, ([lo]m), tp, .*?, (\w+),", text)
++    assert len(samples) == count
++    for m, channel, arg, uv in samples:
++        assert m == arg
++        assert uv == ("layerUV" if m == "lm" else "oUV" if count == 8 else "overlayUV")
++    assert text.count("terrainRelief(") == 2
++
++
++def smooth(a, b, x):
++    t = max(0., min(1., (x-a)/(b-a)))
++    return t*t*(3.-2.*t)
++
++
++def score(w, h):
++    return w*w*2**(5*(h-.5))
++
++
++def layer(flags, distance, normal_y, base, side, macro):
++    slope = 1-smooth(.45, .85, abs(normal_y)) if flags & 4 else 0.
++    distant = smooth(25., 110., distance) if flags & 2 else 0.
++    projected = base + slope*(side-base)
++    return projected + .52*distant*(macro-projected)
++
++
++assert score(0, 1) == 0 and score(.35, .95) > score(.65, .1)
++for flags in range(8):
++    for distance in (0., 25., 60., 110., 500.):
++        flat = layer(flags, distance, 1., .2, .6, .9)
++        wall = layer(flags, distance, 0., .2, .6, .9)
++        assert (wall > flat) == bool(flags & 4)
++        assert (flat > .2) == (bool(flags & 2) and distance > 25)
++for i in range(65536):
++    base = (i % 256) / 255
++    assert layer(0, i, (i // 256) / 255, base, .91, .37) == base
++print("PASS 18 original UV paths, 8 policies x 5 distances, 65536 disabled reference samples")

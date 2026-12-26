@@ -15,8 +15,7 @@ layout(location = 6) flat out vec3 vWorldToObject0;
 layout(location = 7) flat out vec3 vWorldToObject1;
 layout(location = 8) flat out vec3 vWorldToObject2;
 layout(location = 9) flat out float vObjectRandom;
-layout(location = 10) out vec4 vPreviousClip;
-layout(location = 11) out vec4 vCurrentClip;
+layout(location = 10) out vec3 vPreviousOffset;
 layout(location = 12) out vec3 vPlantTint;
 
 layout(std430, set = 0, binding = 27) readonly buffer SnowField {
@@ -188,8 +187,7 @@ void objectCap(int instance) {
     vObjectRandom = -8192.0;
     vec4 world = vec4(vWorldPos, 1.0);
     gl_Position = pc.viewProj * world;
-    vCurrentClip = motion.curViewProj * world;
-    vPreviousClip = motion.motionMeta.x > 0.5 ? motion.prevViewProj * world : vec4(0.0);
+    vPreviousOffset = vec3(0.0);
 }
 
 void main() {
@@ -267,6 +265,5 @@ void main() {
     vObjectRandom = 0.0;
     vec4 world = vec4(vWorldPos, 1.0);
     gl_Position = pc.viewProj * world;
-    vCurrentClip = motion.curViewProj * world;
-    vPreviousClip = motion.motionMeta.x > 0.5 ? motion.prevViewProj * world : vec4(0.0);
+    vPreviousOffset = vec3(0.0);
 }

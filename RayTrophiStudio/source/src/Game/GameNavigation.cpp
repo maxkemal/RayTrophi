@@ -255,12 +255,18 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
     }
 
     // Ensure all active NPC waypoints are included in the playable bounds.
+    Vec3 npc_min = Vec3(std::numeric_limits<float>::max(), 0.0f, std::numeric_limits<float>::max());
+    Vec3 npc_max = npc_min * -1.0f;
     if (auto_bounds) {
         Game::components().visitNpcAgents([&](const Game::EntityRecord& rec) {
             if (!rec.npc_agent.enabled) {
                 return;
             }
             for (const auto& wp : rec.npc_agent.waypoints) {
+                npc_min.x = (std::min)(npc_min.x, wp.x - 12.0f);
+                npc_min.z = (std::min)(npc_min.z, wp.z - 12.0f);
+                npc_max.x = (std::max)(npc_max.x, wp.x + 12.0f);
+                npc_max.z = (std::max)(npc_max.z, wp.z + 12.0f);
                 play_min.x = (std::min)(play_min.x, wp.x - 12.0f);
                 play_min.y = (std::min)(play_min.y, wp.y - 4.0f);
                 play_min.z = (std::min)(play_min.z, wp.z - 12.0f);
@@ -286,6 +292,23 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
             const Vec3& bmax = has_play_bounds ? play_max : auto_max;
             resolved.bounds_min = Vec3(bmin.x - 1.0f, bmin.y - 1.0f, bmin.z - 1.0f);
             resolved.bounds_max = Vec3(bmax.x + 1.0f, bmax.y + 1.0f, bmax.z + 1.0f);
+        }
+        // Props scattered over an open world stretch the cells until a person no
+        // longer fits between two of them. Keep the grid around the authored
+        // routes instead, still wide enough to leave them.
+        constexpr float kMaxWalkableCell = 4.0f;
+        const float open_span = (std::max)(resolved.bounds_max.x - resolved.bounds_min.x,
+                                           resolved.bounds_max.z - resolved.bounds_min.z);
+        const float npc_span = (std::max)(npc_max.x - npc_min.x, npc_max.z - npc_min.z);
+        if (open_span > kMaxWalkableCell * kMaxGridDim && npc_max.x > npc_min.x &&
+            npc_span < open_span) {
+            const float half = 0.5f * (std::max)(npc_span, static_cast<float>(kMaxGridDim));
+            const float cx = 0.5f * (npc_min.x + npc_max.x);
+            const float cz = 0.5f * (npc_min.z + npc_max.z);
+            resolved.bounds_min.x = cx - half;
+            resolved.bounds_max.x = cx + half;
+            resolved.bounds_min.z = cz - half;
+            resolved.bounds_max.z = cz + half;
         }
     }
 
@@ -806,7 +829,7 @@ bool NavigationGrid::findLocalFinePath(const SceneData& scene,
     constexpr float kTileQuantize = 8.0f;
     constexpr float kTileHalfSpan = 8.0f;
     constexpr float kFineCellSize = 0.25f;
-    constexpr size_t kMaxRegionalTiles = 12;
+    constexpr size_t kMaxRegionalTiles = 32;
 
     const float dx = goal.x - start.x;
     const float dz = goal.z - start.z;
@@ -836,6 +859,12 @@ bool NavigationGrid::findLocalFinePath(const SceneData& scene,
     }
 
     if (!tile_grid) {
+        // One synchronous tile bake per agent tick across all NPCs; the rest ask again.
+        if (!fine_bake_allowed_) {
+            error = "fine nav tile bake deferred to keep frame time bounded";
+            return false;
+        }
+        fine_bake_allowed_ = false;
         const float cx = (static_cast<float>(qx) + 0.5f) * kTileQuantize;
         const float cz = (static_cast<float>(qz) + 0.5f) * kTileQuantize;
         const float base_y = (std::min)(start.y, local_goal.y);

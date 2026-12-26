@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "fish.carp",
+  "name": "Common Carp",
+  "enabled": true,
+  "cruise_mps": 0.65,
+  "flee_mps": 2.4,
+  "tail_hz": 3.2,
+  "flee_dist_m": 4.5,
+  "look": {
+    "body_color": [0.46, 0.36, 0.20],
+    "belly_color": [0.78, 0.68, 0.48],
+    "fin_color": [0.38, 0.24, 0.14],
+    "length_m": 0.48,
+    "height_m": 0.14,
+    "width_m": 0.075
+  }
+}

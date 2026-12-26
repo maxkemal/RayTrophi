@@ -15,6 +15,9 @@ inline std::unordered_set<std::string> raster;  // node names: viewport raster c
 inline std::unordered_set<std::string> rt;      // node names: Vulkan RT copy is old
 inline std::unordered_set<std::string> sceneAs; // raster mesh keys: RayFusion BLAS is old
 
+// Among sceneAs: the raster copy was built from nothing, so no BLAS can be told to be current.
+inline constexpr const char* kEveryMesh = "*";
+
 // The raster copy at generation `from` plus `raster` gives generation `to`. Any other change of
 // the scene in between breaks the chain, and the raster copy is then built in full.
 struct Chain {

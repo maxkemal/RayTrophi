@@ -1,0 +1,69 @@
+diff --git a/RayTrophiStudio/source/shaders/water/water_river.frag b/RayTrophiStudio/source/shaders/water/water_river.frag
+--- a/RayTrophiStudio/source/shaders/water/water_river.frag
++++ b/RayTrophiStudio/source/shaders/water/water_river.frag
+@@ -140,7 +140,27 @@
+     slope *= inversesqrt(max(1.0 - 2.0 * ph.blend * (1.0 - ph.blend), 0.25));
+     // Still pools are nearly glass, fast and broken water stands up.
+     float agitation = clamp((hasFlow ? turbulence : 0.35) * 0.8 + smoothstep(0.4, 3.0, speed) * 0.35, 0.0, 1.0);
+-    slope *= mix(0.025, 0.17, agitation);
++    // Froude number separates broken shallows from quiet, deep reaches.
++    float bedDepth = max(depth, 0.0);
++    float froude = speed * inversesqrt(9.81 * max(bedDepth, 0.025));
++    float moving = smoothstep(0.12, 0.70, speed);
++    float shoal = moving * smoothstep(0.28, 1.05, froude) *
++                  (1.0 - smoothstep(0.20, 1.10, bedDepth)) * (1.0 - waterfall);
++    // Filter the two advected phases independently before the phase wrap.
++    vec2 k = vec2(19.0, 4.5);
++    vec2 span = vec2(abs(dot(dx0,k)) + abs(dot(dy0,k)),
++                     abs(dot(dx1,k)) + abs(dot(dy1,k)));
++    vec2 resolved = 1.0 - smoothstep(vec2(1.2), vec2(3.14), span);
++    vec2 crest = sin(vec2(dot(uv0,k), dot(uv1,k)));
++    float riffle = mix(crest.x * resolved.x, crest.y * resolved.y, ph.blend);
++    float line = mix(smoothstep(0.78, 0.99, crest.x) * resolved.x,
++                     smoothstep(0.78, 0.99, crest.y) * resolved.y, ph.blend);
++    float bank = min(inCrossUV, 1.0 - inCrossUV) * width;
++    float wetEdge = (1.0 - smoothstep(0.0, max(pc.foamShoreParams.y, 0.001), bank)) *
++                    (1.0 - smoothstep(0.04, 0.34, bedDepth)) * (1.0 - waterfall) *
++                    clamp(pc.foamShoreParams.z, 0.0, 1.0) * step(0.001, pc.foamShoreParams.y);
++    slope *= mix(0.025, 0.17, agitation) * mix(0.22, 1.0, moving);
++    slope += vec2(0.065, 0.016) * (riffle * shoal);
+     slope += pileSlope;
+ 
+     // River space -> world XZ. These slopes used to be read as world X and Z,
+@@ -191,7 +211,8 @@
+     vec2 ahead = -viewDir.xz / max(length(viewDir.xz), 1e-3);
+     float aspect = pc.screenInvSizeDepth.x / max(pc.screenInvSizeDepth.y, 1e-8);
+     vec2 bend = vec2(dot(worldSlope, camRight.xz) * aspect, -dot(worldSlope, ahead) * max(viewDir.y, 0.15)); // v grows downwards
+-    bend *= 0.32 * clamp(depth, 0.05, 2.5) / max(viewDist, 0.5);
++    float opticalDepth = min(bedDepth, 2.5);
++    bend *= (0.32 * opticalDepth + 0.24 * shoal * sqrt(opticalDepth)) / max(viewDist, 0.5);
+     // Behind a falling sheet everything breaks up.
+     bend = mix(bend, sheet.slope * 0.030, waterfall);
+     vec2 refractUV = clamp(screenUV + clamp(bend, vec2(-0.05), vec2(0.05)), vec2(0.001), vec2(0.999));
+@@ -213,6 +234,8 @@
+     vec3 trans = waterBeerLambert(pc.absorptionDensity.rgb, pc.absorptionDensity.w, path);
+     vec3 scatter = pc.scatteringAniso.rgb * upLight;
+     // Single attenuation: bed * T + inscatter * (1 - T) (was bed * T^2, B8).
++    // Wet stones on the submerged side of the bank only.
++    bedColor *= 1.0 - 0.30 * wetEdge;
+     vec3 refracted = bedColor * trans + scatter * (vec3(1.0) - trans);
+ 
+     // Fresnel + sky gradient + crisp sun highlight.
+@@ -249,7 +272,8 @@
+     vec2 wake = waterDetailFoam(inWorldPos.xz, worldDx, worldDy, clamp(dynFoam, 0.0, 1.0));
+     foam = wake.x > foam.x ? wake : foam;
+     // Falling water whitens as it tears: milky at the lip, white at the base.
+-    float foamMask = mix(foam.x, sheet.white, waterfall);
++    float streak = shoal * line * clamp(pc.foamShoreParams.x * 2.0, 0.0, 1.0);
++    float foamMask = mix(max(foam.x, streak), sheet.white, waterfall);
+ 
+     // Under the foam the water is full of bubbles: milky, no bed to be seen.
+     // Without this step white patches floated on clear glass.
+@@ -257,6 +281,7 @@
+     // Glass only over the lip itself: within a metre the sheet has taken so much
+     // air that the edge of the bed behind it is gone (it drew a hard line).
+     air = mix(air, clamp(mix(0.45, 0.97, smoothstep(0.0, 0.8, inSection.w)) + 0.3 * sheet.white, 0.0, 1.0), waterfall);
++    air = max(air, shoal * (0.08 + 0.16 * line));
+     refracted = mix(refracted, waterAerated(upLight, air), air);
+     vec3 color = mix(refracted, skyColor, fresnel) + spec * sunFresnel * sunRad;
+ 

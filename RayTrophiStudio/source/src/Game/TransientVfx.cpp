@@ -1,4 +1,5 @@
 #include "Game/TransientVfx.h"
+#include "Atmosphere/NightSky.h"
 #include "VfxPlayback.h"
 #include "VfxCurves.h"
 #include "VfxActorPlayback.h"
@@ -346,7 +347,7 @@ void refreshPreview() {
 
 std::array<float, 3> skyDirection(bool automatic = false) {
     rtapi::WorldState sky;
-    if (!rtapi::getWorld(sky) || sky.mode != "nishita" || sky.sun_intensity <= 0.f) {
+    if (!rtapi::getWorld(sky) || sky.mode != "nishita") {
         if (automatic) {
             return {};
         }
@@ -355,8 +356,24 @@ std::array<float, 3> skyDirection(bool automatic = false) {
     constexpr float radians = 3.14159265f / 180.f;
     const float elevation = sky.sun_elevation * radians;
     const float azimuth = sky.sun_azimuth * radians;
-    return {std::cos(elevation) * std::sin(azimuth), std::sin(elevation),
-            std::cos(elevation) * std::cos(azimuth)};
+    const Vec3 toSun(std::cos(elevation) * std::sin(azimuth), std::sin(elevation),
+                     std::cos(elevation) * std::cos(azimuth));
+    const atmosphere::NightState night = atmosphere::evaluateNight(
+        atmosphere::publishedNight(), toSun);
+    if (night.enabled) {
+        if (night.active == atmosphere::CelestialLight::None ||
+            night.light_strength <= 0.f) {
+            return {};
+        }
+        return {night.light_direction.x, night.light_direction.y, night.light_direction.z};
+    }
+    if (sky.sun_intensity <= 0.f) {
+        if (automatic) {
+            return {};
+        }
+        return {0.f, .8f, .6f};
+    }
+    return {toSun.x, toSun.y, toSun.z};
 }
 
 bool spawn(const Json& a, const Event& event, bool isPreview, std::string& error,

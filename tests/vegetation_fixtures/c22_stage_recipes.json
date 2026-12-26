@@ -1,0 +1,14 @@
+[
+  {"species": "Blue Spruce", "stage": "young", "parameters": {"seed": 1, "growthAge": 8, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
+  {"species": "Blue Spruce", "stage": "middle", "parameters": {"seed": 7, "growthAge": 28, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
+  {"species": "Blue Spruce", "stage": "mature", "parameters": {"seed": 42, "growthAge": 52, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
+  {"species": "Norway Spruce", "stage": "young", "parameters": {"seed": 1, "growthAge": 10, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
+  {"species": "Norway Spruce", "stage": "middle", "parameters": {"seed": 7, "growthAge": 38, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
+  {"species": "Norway Spruce", "stage": "mature", "parameters": {"seed": 42, "growthAge": 72, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
+  {"species": "White Poplar", "stage": "young", "parameters": {"seed": 1, "growthAge": 6, "growthWater": 26, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
+  {"species": "White Poplar", "stage": "middle", "parameters": {"seed": 7, "growthAge": 20, "growthWater": 26, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
+  {"species": "White Poplar", "stage": "mature", "parameters": {"seed": 42, "growthAge": 36, "growthWater": 26, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
+  {"species": "European Aspen", "stage": "young", "parameters": {"seed": 1, "growthAge": 8, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
+  {"species": "European Aspen", "stage": "middle", "parameters": {"seed": 7, "growthAge": 42, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}},
+  {"species": "European Aspen", "stage": "mature", "parameters": {"seed": 42, "growthAge": 90, "growthWater": 24, "growthSunlight": 85, "growthSoil": "loam", "growthTerrain": "level"}}
+]

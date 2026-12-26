@@ -1,0 +1,266 @@
+diff --git a/RayTrophiStudio/source/include/Backend/TerrainMapRelease.h b/RayTrophiStudio/source/include/Backend/TerrainMapRelease.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/include/Backend/TerrainMapRelease.h
+@@ -0,0 +1,18 @@
++#pragma once
++#include <cstdint>
++
++namespace TerrainMapRelease {
++template<class Layers>
++constexpr bool obsolete(uint64_t key, int64_t id, const Layers& layers) {
++    if (!(key & (uint64_t{1} << 63)) || id <= 0) {
++        return false;
++    }
++    for (const auto& layer : layers) {
++        if (layer.macro_color_tex == id || layer.semantic_map_tex == id ||
++            layer.splat_map_tex == id) {
++            return false;
++        }
++    }
++    return true;
++}
++} // namespace TerrainMapRelease
+diff --git a/RayTrophiStudio/source/include/Backend/VulkanBackend.h b/RayTrophiStudio/source/include/Backend/VulkanBackend.h
+--- a/RayTrophiStudio/source/include/Backend/VulkanBackend.h
++++ b/RayTrophiStudio/source/include/Backend/VulkanBackend.h
+@@ -3280,7 +3280,10 @@
+     // Packs every 2D material texture into shared 2D-array pages (single storage
+     // for RT bindless views and the viewport's page arrays). Waits for the device.
+     // Called at the end of a scene texture batch. See VulkanTextureCompaction.cpp.
+-    void compactMaterialTexturesLocked();
++    void compactMaterialTexturesLocked(bool reclaim = false);
++    void publishTerrainMapsLocked(const std::vector<VulkanRT::VkTerrainLayerData>& layers,
++                                  bool added);
++    int64_t m_terrainDescriptorFallback = 0;
+     int64_t uploadCompressedTexture2D(const void* data, uint64_t dataSize, uint32_t width, uint32_t height, VkFormat format);
+ 
+     std::unique_ptr<VulkanRT::VulkanDevice> m_device;
+diff --git a/RayTrophiStudio/source/include/Backend/VulkanMaterialTextureStorage.h b/RayTrophiStudio/source/include/Backend/VulkanMaterialTextureStorage.h
+--- a/RayTrophiStudio/source/include/Backend/VulkanMaterialTextureStorage.h
++++ b/RayTrophiStudio/source/include/Backend/VulkanMaterialTextureStorage.h
+@@ -70,7 +70,8 @@
+     CompactionReport compact(VulkanRT::VulkanDevice& device,
+                              std::unordered_map<int64_t, VulkanRT::ImageHandle>& images,
+                              const SamplerFactory& makeSampler,
+-                             const std::function<bool(int64_t)>& keepStandalone = {});
++                             const std::function<bool(int64_t)>& keepStandalone = {},
++                             bool reclaim = false);
+ 
+     bool uploadPaintLayer(VulkanRT::VulkanDevice& device, const VulkanRT::BufferHandle& staging,
+                           uint32_t width, uint32_t height, int64_t slot,
+diff --git a/RayTrophiStudio/source/src/Backend/VulkanMaterialTextureStorage.cpp b/RayTrophiStudio/source/src/Backend/VulkanMaterialTextureStorage.cpp
+--- a/RayTrophiStudio/source/src/Backend/VulkanMaterialTextureStorage.cpp
++++ b/RayTrophiStudio/source/src/Backend/VulkanMaterialTextureStorage.cpp
+@@ -118,7 +118,7 @@
+ CompactionReport Storage::compact(VulkanRT::VulkanDevice& device,
+                                   std::unordered_map<int64_t, VulkanRT::ImageHandle>& images,
+                                   const SamplerFactory& makeSampler,
+-                                  const std::function<bool(int64_t)>& keepStandalone) {
++                                  const std::function<bool(int64_t)>& keepStandalone, bool reclaim) {
+     CompactionReport report;
+     const VkDevice vk = device.getDevice();
+     const VkPipelineStageFlags kSamplingStages = samplingStages(device);
+@@ -165,7 +165,7 @@
+             ++required;
+         }
+     }
+-    const bool append = !m_pages.empty() && added > 0 && added <= 10 &&
++    const bool append = !reclaim && !m_pages.empty() && added > 0 && added <= 10 &&
+                         m_pages.size() + required <= m_pageBudget;
+     if (append) {
+         groups.swap(additions);
+diff --git a/RayTrophiStudio/source/src/Backend/VulkanTextureCompaction.cpp b/RayTrophiStudio/source/src/Backend/VulkanTextureCompaction.cpp
+--- a/RayTrophiStudio/source/src/Backend/VulkanTextureCompaction.cpp
++++ b/RayTrophiStudio/source/src/Backend/VulkanTextureCompaction.cpp
+@@ -4,6 +4,7 @@
+ // Design: docs/dev/MATERIAL_TEXTURE_ARRAYS.md, "C MODELI — KESIN TASARIM".
+ 
+ #include "Backend/VulkanBackend.h"
++#include "Backend/TerrainMapRelease.h"
+ #include "Backend/VulkanMaterialTextureBinding.h"
+ #include "Backend/VulkanMaterialTextureStorage.h"
+ 
+@@ -12,8 +13,62 @@
+ 
+ namespace Backend {
+ 
+-void VulkanBackendAdapter::compactMaterialTexturesLocked() {
+-    if (!m_device || !m_device->isInitialized() || m_uploadedImages.empty()) return;
++// Called under m_mutex after publishing the complete terrain SSBO. The old
++// views stay alive until every active texture binding has been rewritten.
++void VulkanBackendAdapter::publishTerrainMapsLocked(
++    const std::vector<VulkanRT::VkTerrainLayerData>& layers, bool added) {
++    std::vector<int64_t> stale;
++    for (const auto& [key, id] : m_uploadedImageIDs) {
++        const auto reverse = m_textureIdToCacheKey.find(id);
++        if (TerrainMapRelease::obsolete(key, id, layers) &&
++            reverse != m_textureIdToCacheKey.end() && reverse->second == key &&
++            m_uploadedImages.contains(id)) {
++            stale.push_back(id);
++        }
++    }
++    if (stale.empty() || m_inBatchedTextureUpload) {
++        if (added && !m_inBatchedTextureUpload) {
++            compactMaterialTexturesLocked();
++        }
++        return;
++    }
++
++    // A freed RT array slot must never name a dead VkImageView. Keep one
++    // ordinary standalone texel for all unused terrain slots until purge.
++    if (m_device->hasHardwareRT() && !m_terrainDescriptorFallback) {
++        const uint8_t pixel[4] = {0, 0, 0, 255};
++        m_terrainDescriptorFallback = uploadTexture2D(pixel, 1, 1, 4, false, false);
++        if (m_terrainDescriptorFallback <= 0) {
++            m_terrainDescriptorFallback = 0;
++            compactMaterialTexturesLocked();
++            return;
++        }
++    }
++    m_device->waitIdle();
++    std::vector<decltype(m_uploadedImages)::node_type> retired;
++    retired.reserve(stale.size());
++    for (const auto id : stale) {
++        retired.push_back(m_uploadedImages.extract(id));
++    }
++    // A normal append would leave the old array layers allocated forever.
++    compactMaterialTexturesLocked(true);
++    if (m_device->hasHardwareRT()) {
++        const auto& fallback = m_uploadedImages.at(m_terrainDescriptorFallback);
++        for (const auto id : stale) {
++            m_device->updateRTTextureDescriptor(static_cast<uint32_t>(id), fallback);
++        }
++    }
++    m_device->waitIdle();
++    for (auto& node : retired) {
++        const auto id = node.key();
++        // The scene manager's destroy callback looks up the live handle by id.
++        m_uploadedImages.insert(std::move(node));
++        destroyTexture(id);
++    }
++}
++
++void VulkanBackendAdapter::compactMaterialTexturesLocked(bool reclaim) {
++    if (!m_device || !m_device->isInitialized() || (m_uploadedImages.empty() && !reclaim)) return;
+     if (!m_textureStorage) {
+         m_textureStorage = std::make_unique<Backend::MaterialTextureStorage::Storage>(*m_device);
+     }
+@@ -56,10 +111,11 @@
+                                   [this](int64_t id) {
+                                       // World and preview environment maps are bound to
+                                       // standalone env slots outside the material table.
+-                                      return id == m_envTexID ||
++                                      return id == m_terrainDescriptorFallback ||
++                                             id == m_envTexID ||
+                                              id == m_interactiveViewport.envMapStudioID ||
+                                              id == m_interactiveViewport.envMapOutdoorID;
+-                                  });
++                                  }, reclaim);
+ 
+     SCENE_LOG_INFO("[TexturePages] compaction result=" + std::to_string(report.result) +
+                    " packed=" + std::to_string(report.texturesPacked) +
+diff --git a/RayTrophiStudio/source/src/Backend/VulkanBackend.cpp b/RayTrophiStudio/source/src/Backend/VulkanBackend.cpp
+--- a/RayTrophiStudio/source/src/Backend/VulkanBackend.cpp
++++ b/RayTrophiStudio/source/src/Backend/VulkanBackend.cpp
+@@ -8671,6 +8671,7 @@
+     m_textureIdToCacheKey.clear();
+     m_cacheKeyOwner.clear();
+     m_nextTextureID = 1;
++    m_terrainDescriptorFallback = 0;
+     ++m_textureCacheGeneration;
+ 
+     // ★★★★★ DUNYA ORTAM DOKUSU DA BU HAVUZDA YASIYOR. Purge onu yok eder ama
+@@ -14222,8 +14223,6 @@
+ 
+ void VulkanBackendAdapter::uploadTerrainLayerMaterials(const std::vector<TerrainLayerData>& layers) {
+     if (!m_device || !m_device->isInitialized()) return;
+-    if (layers.empty()) return;
+-
+     std::lock_guard<std::recursive_mutex> lock(m_mutex);
+     // [FIX] Wait for in-flight GPU work before potentially destroying/reallocating
+     // the terrain layer SSBO (updateTerrainLayerBuffer frees it when resizing).
+@@ -14235,6 +14234,7 @@
+         purgeUploadedTextureCacheLocked();
+     }
+ 
++    const auto beforeTerrain = m_nextTextureID;
+     // Convert to GPU structs
+     std::vector<VulkanRT::VkTerrainLayerData> gpuLayers;
+     gpuLayers.reserve(layers.size());
+@@ -14423,6 +14423,7 @@
+         gpuLayers.data(),
+         gpuLayers.size() * sizeof(VulkanRT::VkTerrainLayerData),
+         (uint32_t)gpuLayers.size());
++    publishTerrainMapsLocked(gpuLayers, beforeTerrain != m_nextTextureID);
+ 
+ }
+ 
+diff --git a/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp b/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp
+--- a/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp
++++ b/RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp
+@@ -420,7 +420,7 @@
+     const std::vector<TerrainLayerData> &layers) {
+   // Viewport-only implementation: does NOT call the RT base class path.
+   // No RT descriptor sets are touched — this backend has no RT pipeline.
+-  if (!m_device || !m_device->isInitialized() || layers.empty())
++  if (!m_device || !m_device->isInitialized())
+     return;
+   drainInteractiveViewportInFlight();
+   std::lock_guard<std::recursive_mutex> lock(m_mutex);
+@@ -582,16 +582,12 @@
+     gpuLayers.push_back(gld);
+   }
+ 
+-  // Publish newly uploaded masks in the raster shader's slot-to-page table.
+-  if (m_nextTextureID != nextTextureIdBeforeTerrain) {
+-    compactMaterialTexturesLocked();
+-  }
+-
+   // Upload terrain layer SSBO to this backend's device (no RT descriptor
+   // touched).
+   m_device->updateTerrainLayerBuffer(
+       gpuLayers.data(), gpuLayers.size() * sizeof(VulkanRT::VkTerrainLayerData),
+       static_cast<uint32_t>(gpuLayers.size()));
++  publishTerrainMapsLocked(gpuLayers, m_nextTextureID != nextTextureIdBeforeTerrain);
+ 
+   // Update material preview descriptor binding 3.
+   const VkDescriptorSet ds = m_interactiveViewport.materialPreviewDescSet;
+diff --git a/tests/terrain_map_release_test.cpp b/tests/terrain_map_release_test.cpp
+new file mode 100644
+--- /dev/null
++++ b/tests/terrain_map_release_test.cpp
+@@ -0,0 +1,33 @@
++#include "Backend/TerrainMapRelease.h"
++#include <array>
++
++struct Layer {
++    int macro_color_tex, semantic_map_tex, splat_map_tex;
++};
++
++constexpr bool tenEvaluations() {
++    constexpr uint64_t tag = 1ull << 63;
++    std::array<bool, 24> resident{};
++    resident[1] = true; // material
++    resident[2] = true; // shared macro map
++    for (int step = 0; step < 10; ++step) {
++        const int id = 3 + step * 2;
++        resident[id] = resident[id + 1] = true;
++        const Layer layers[] = {{id, id + 1, 1}, {2, id + 1, 1}};
++        int count = 0;
++        for (int i = 1; i <= id + 1; ++i) {
++            const auto key = i == 1 ? 4ull : tag | i;
++            if (TerrainMapRelease::obsolete(key, i, layers)) {
++                resident[i] = false;
++            }
++            count += resident[i];
++        }
++        if (count != 4 || !resident[1] || !resident[2] || !resident[id] || !resident[id + 1]) {
++            return false;
++        }
++    }
++    constexpr std::array<Layer, 0> empty{};
++    return TerrainMapRelease::obsolete(tag | 2, 2, empty) &&
++           !TerrainMapRelease::obsolete(4, 1, empty);
++}
++static_assert(tenEvaluations());

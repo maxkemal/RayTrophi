@@ -229,6 +229,14 @@ public:
     void setMeshBindings(const std::vector<MeshBinding>& bindings,
                          const std::vector<const ScatterCutData*>& cuts = {});
 
+    // Visibility feedback (raster_cull.comp hiddenLastDraws): meshes[i] != 0 when
+    // every level of cull mesh i was drawn through the id buffer last frame.
+    // period: redraw interval of instances that own no pixel, 0 = draw all.
+    void setFeedback(const std::vector<uint8_t>& meshes, uint32_t generation, uint32_t period);
+    uint32_t layoutGeneration() const;
+    uint32_t feedbackFrame() const;          // stamp of the last recorded cull
+    void* seenBuffer() const;                // VkBuffer, uvec2 per source instance
+
     // Hierarchical wind static tables (plant descriptors, src -> plant,
     // mesh -> baked records). GPU_ONLY upload; the CALLER must have drained
     // in-flight frames (the vertex stage reads this buffer through the

@@ -88,9 +88,12 @@ struct LitLight {
 struct LitLights {
     std::vector<LitLight> lights;
     float reference_e = 1.0f;
+    float bright_floor = 0.55f;
 
     bool operator==(const LitLights& other) const {
-        return reference_e == other.reference_e && lights == other.lights;
+        return reference_e == other.reference_e &&
+               bright_floor == other.bright_floor &&
+               lights == other.lights;
     }
 };
 
@@ -102,9 +105,11 @@ float luminance(const Vec3 &c) {
 // rarely outside a room light's cone); a directional light as a point 1e4 m
 // away with its radiance scaled by d^2, so one falloff serves every kind.
 // Area lights as a point at their centre. Strongest kLitMaxLights by radiance.
-LitLights litLightsFor(const SceneData &scene) {
-  LitLights out;
-  for (const auto &light : scene.lights) {
+void collectSortedLitLights(
+    const std::vector<std::shared_ptr<Light>> &source_lights,
+    std::vector<LitLight> &out) {
+  out.clear();
+  for (const auto &light : source_lights) {
     if (!light || !light->visible)
       continue;
     const Vec3 rad = light->color * light->intensity;
@@ -121,14 +126,9 @@ LitLights litLightsFor(const SceneData &scene) {
       l.position = light->position;
       l.radiance = rad;
     }
-    out.lights.push_back(l);
+    out.push_back(l);
   }
-  if (out.lights.empty()) {
-    // No light at all: a soft key from above-front (the raster preview's).
-    out.lights.push_back(
-        {Vec3(0.45f, 0.8f, 0.35f).normalize() * 1.0e4f, Vec3(1.0e8f)});
-  }
-  std::sort(out.lights.begin(), out.lights.end(),
+  std::sort(out.begin(), out.end(),
             [](const LitLight &a, const LitLight &b) {
               const bool fa = a.position.length() > 1.0e3f,
                          fb = b.position.length() > 1.0e3f;
@@ -136,14 +136,17 @@ LitLights litLightsFor(const SceneData &scene) {
               const float eb = luminance(b.radiance) * (fb ? 1.0e-8f : 1.0f);
               return ea > eb;
             });
-  if (out.lights.size() > static_cast<std::size_t>(kLitMaxLights)) {
-    out.lights.resize(kLitMaxLights);
+  if (out.size() > static_cast<std::size_t>(kLitMaxLights)) {
+    out.resize(kLitMaxLights);
   }
+}
+
+float computeReferenceIrradiance(const std::vector<LitLight> &lights) {
   // Reference point: 1.5 m under the centroid of the near lights (room
   // lights hang at the ceiling; drops fly below them).
   Vec3 centroid(0.0f);
   int near_count = 0;
-  for (const auto &l : out.lights) {
+  for (const auto &l : lights) {
     if (l.position.length() < 1.0e3f) {
       centroid = centroid + l.position;
       ++near_count;
@@ -153,12 +156,47 @@ LitLights litLightsFor(const SceneData &scene) {
                  ? centroid * (1.0f / near_count) - Vec3(0.0f, 1.5f, 0.0f)
                  : Vec3(0.0f, 1.0f, 0.0f);
   float e = 0.0f;
-  for (const auto &l : out.lights) {
+  for (const auto &l : lights) {
     const Vec3 d = l.position - centroid;
     e += luminance(l.radiance) /
          std::max(d.x * d.x + d.y * d.y + d.z * d.z, 0.04f);
   }
-  out.reference_e = e > 0.0f ? e : 1.0f;
+  return e > 0.0f ? e : 1.0f;
+}
+
+LitLights litLightsFor(const SceneData &scene,
+                       const std::vector<std::shared_ptr<Light>> *drawn_lights,
+                       bool allow_empty_fallback) {
+  LitLights out;
+  const auto &source_lights = drawn_lights ? *drawn_lights : scene.lights;
+  collectSortedLitLights(source_lights, out.lights);
+  if (out.lights.empty()) {
+    if (!allow_empty_fallback) {
+      out.reference_e = 1.0f;
+      out.bright_floor = 0.0f;
+      return out;
+    }
+    // No light at all (daytime): preserve soft key from above-front.
+    out.lights.push_back(
+        {Vec3(0.45f, 0.8f, 0.35f).normalize() * 1.0e4f, Vec3(1.0e8f)});
+  }
+  // Anchor reference_e to the author's daytime lights so moonlight remains a
+  // small fraction of daylight instead of normalizing back to 1.0. Keep the
+  // daytime 0.55 floor, scaling it down only when drawn total < authored total.
+  const float drawn_e = computeReferenceIrradiance(out.lights);
+  if (drawn_lights && drawn_lights != &scene.lights) {
+    std::vector<LitLight> authored_lights;
+    collectSortedLitLights(scene.lights, authored_lights);
+    if (!authored_lights.empty()) {
+      const float authored_e = computeReferenceIrradiance(authored_lights);
+      out.reference_e = authored_e;
+      const float ratio = std::clamp(drawn_e / authored_e, 0.0f, 1.0f);
+      out.bright_floor = 0.55f * std::sqrt(ratio);
+      return out;
+    }
+  }
+  out.reference_e = drawn_e;
+  out.bright_floor = 0.55f;
   return out;
 }
 
@@ -207,6 +245,7 @@ void markParticleRow(std::vector<float> &lut, uint32_t row,
   const int count = static_cast<int>(lights.lights.size());
   slot(0, shading.roughness, 1.0f);
   slot(1, static_cast<float>(count), lights.reference_e);
+  slot(26, lights.bright_floor, 1.0f);
   for (int i = 0; i < count; ++i) {
     const LitLight &l = lights.lights[static_cast<std::size_t>(i)];
     slot(2 + 3 * i, l.position.x, l.position.y);
@@ -381,9 +420,11 @@ void rebuildLutCache(const SceneData& scene, const LitLights& lights,
 }
 
 void appendParticleSystems(const SceneData& scene, void* viewport_device,
-                           ParticleBillboardUpload& out, std::size_t& drawn) {
+                           ParticleBillboardUpload& out, std::size_t& drawn,
+                           const std::vector<std::shared_ptr<Light>>* drawn_lights,
+                           bool allow_empty_fallback) {
     static LutBuildCache cache;
-    const LitLights lights = litLightsFor(scene);
+    const LitLights lights = litLightsFor(scene, drawn_lights, allow_empty_fallback);
 
     cache.frame_probes.clear();
     bool keys_match = cache.valid && (cache.lights == lights);
@@ -744,7 +785,9 @@ bool appendGroupSphereProxies(const InstanceGroup &group,
 } // namespace
 
 void build(const SceneData &scene, void *viewport_device,
-           ParticleBillboardUpload &out) {
+           ParticleBillboardUpload &out,
+           const std::vector<std::shared_ptr<Light>> *drawn_lights,
+           bool allow_empty_fallback) {
   out.spheres.clear();
   out.fluid_sphere_proxies.clear();
   const bool cpuSpherePath = viewport_device && g_sphere_impostor_ready.load() &&
@@ -778,7 +821,8 @@ void build(const SceneData &scene, void *viewport_device,
   out.pulled.clear();
 
   std::size_t drawn = 0;
-  appendParticleSystems(scene, viewport_device, out, drawn);
+  appendParticleSystems(scene, viewport_device, out, drawn, drawn_lights,
+                        allow_empty_fallback);
   // Fluid domains in Particles mode are NOT drawn here: the render bridge
   // already draws them as sphere instances in raster and RT. A second copy
   // as billboards read the live positions while the instances lagged a

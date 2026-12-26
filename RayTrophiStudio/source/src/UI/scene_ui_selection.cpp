@@ -2626,13 +2626,12 @@ void SceneUI::triggerDuplicate(UIContext& ctx) {
         
         bool rasterCloneSucceeded = false;
         if (Backend::IViewportBackend* viewportBackend = getSelectionViewportBackend(ctx)) {
-            rasterCloneSucceeded = !pendingCacheEntries.empty();
+            std::vector<Backend::IViewportBackend::RasterObjectClone> clones;
+            clones.reserve(pendingCacheEntries.size());
             for (const auto& pending : pendingCacheEntries) {
-                if (!viewportBackend->cloneRasterObjectByNodeName(pending.source_name, pending.new_name, pending.transform)) {
-                    rasterCloneSucceeded = false;
-                    break;
-                }
+                clones.push_back({pending.source_name, pending.new_name, pending.transform});
             }
+            rasterCloneSucceeded = viewportBackend->cloneRasterObjects(clones);
         }
         g_viewport_raster_rebuild_pending = !rasterCloneSucceeded;
         extern bool g_geometry_dirty;

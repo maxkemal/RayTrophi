@@ -172,6 +172,9 @@ struct RayFusionCoreValidation {
 // compared on the SAME scene. Returns false when no viewport backend took it.
 bool setRayFusionProbeProducer(bool traced);
 bool setRayFusionProbeBounce(bool enabled);
+// 0..1; saved with the project. False when the value is out of range.
+bool setRayFusionProbeShadowFill(float fill);
+float rayFusionProbeShadowFill();
 bool setRayFusionProbeOverlay(bool enabled);
 bool setRayFusionProbeFollowCamera(bool enabled);
 // Move or reshape the probe window at runtime. Partial: unsent fields keep what

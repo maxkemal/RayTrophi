@@ -347,7 +347,8 @@ void HudBriefing::draw() const {
     }
 
     ImFont *font = ImGui::GetFont();
-    const float h_scale = std::clamp(vp->Size.y / 900.0f, 1.0f, 1.55f);
+    // A centred briefing is the only thing to read, so it is larger than a corner message.
+    const float h_scale = std::clamp(vp->Size.y / 900.0f, 1.0f, 1.55f) * (anchor_ == "center" ? 1.4f : 1.0f);
     const float base_size = ImGui::GetFontSize();
     const float title_size = base_size * 1.12f * h_scale;
     const float body_size = base_size * 1.52f * h_scale;

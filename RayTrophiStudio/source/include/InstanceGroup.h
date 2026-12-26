@@ -11,6 +11,7 @@
 #pragma once
 
 #include "Vec3.h"
+#include "LiveWorld/EntityKey.h"
 #include "Matrix4x4.h"
 #include "AABB.h"
 #include "Viewport/LocalShadowInvalidation.h"
@@ -52,6 +53,9 @@ struct InstanceTransform {
     
     // Multi-Source Support
     int source_index = 0;
+    // Optional object-space linear correction for authored affine transforms.
+    // Identity for procedural scatter. Position and interactive TRS remain editable.
+    std::shared_ptr<const Matrix4x4> local_correction;
 };
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -77,6 +81,7 @@ struct ScatterSource {
     std::shared_ptr<std::vector<std::shared_ptr<Triangle>>> centered_triangles_ptr;
     AABB local_bbox;
     bool has_local_bbox = false;
+    float base_radius = 0.0f;                       // Widest reach of the lowest part, at scale 1
     
     // Per-Source Appearance Settings
     struct SourceSettings {
@@ -110,7 +115,7 @@ struct ScatterSource {
 // Usage:
 //   MeshSurfaceSampler mss;
 //   mss.build(triangles);
-//   auto s = mss.sample(rng);   // s.position, s.normal
+//   auto s = mss.sample(seed, candidate);   // s.position, s.normal
 // ─────────────────────────────────────────────────────────────────────────────
 // normal_influence in BrushSettings controls orientation:
 //   0.0 = always world-up  (buildings, large rocks)
@@ -132,7 +137,7 @@ struct MeshSurfaceSampler {
     void build(const std::vector<std::shared_ptr<Triangle>>& triangles);
 
     // Draw a uniformly-distributed random sample from the surface.
-    Sample sample(std::mt19937& rng) const;
+    Sample sample(uint32_t seed, uint32_t candidate) const;
 
     bool  isValid()    const { return !cdf.empty() && source_tris != nullptr; }
     float totalArea()  const { return total_area; }
@@ -153,6 +158,23 @@ struct InstanceTransformEx : public InstanceTransform {
     InstanceTransformEx() = default;
     InstanceTransformEx(const Vec3& pos, const Vec3& rot, const Vec3& scl, int src = 0)
         : InstanceTransform(pos, rot, scl), source_index(src) {}
+};
+
+// Moving a group preserves its source. Duplicating it creates a new ledger namespace.
+struct ScatterIdentity {
+    std::string id;
+    uint64_t next_brush = 0;
+    std::vector<LiveWorld::EntityKey> keys;
+
+    ScatterIdentity();
+    ScatterIdentity(const ScatterIdentity& other);
+    ScatterIdentity& operator=(const ScatterIdentity& other);
+    ScatterIdentity(ScatterIdentity&&) noexcept = default;
+    ScatterIdentity& operator=(ScatterIdentity&&) noexcept = default;
+
+    uint64_t source() const { return LiveWorld::sourceId(id); }
+    uint64_t brush() const { return LiveWorld::sourceId(id + "#brush"); }
+    uint64_t firstCandidate() const;
 };
 
 struct InstanceGroup {
@@ -190,6 +212,7 @@ struct InstanceGroup {
     std::vector<InstanceTransform> instances;   // All instance transforms
     // Optional runtime sample identities, aligned with instances (0 = slack).
     std::vector<uint64_t> point_sphere_ids;
+    ScatterIdentity scatter; // keys aligned with instances for persistent groups
 
     // Point-sphere render mode (foam / fluid splat). When true, the OptiX
     // backend does NOT emit one TLAS instance per InstanceTransform; instead it
@@ -408,6 +431,8 @@ struct InstanceGroup {
     void addInstances(const std::vector<InstanceTransform>& transforms);
     void removeInstancesInRadius(const Vec3& center, float radius);
     void clearInstances();
+    void swapPlacements(std::vector<InstanceTransform>& live, std::vector<InstanceTransform>& rest,
+                        std::vector<LiveWorld::EntityKey>& keys);
 
     // Procedural CDF-based fill scatter over an explicit MESH surface (Target Count instances,
     // area-weighted uniform sampling) — the non-brush counterpart to paintInstances, sharing the
@@ -422,6 +447,10 @@ struct InstanceGroup {
     // slope/height/curvature rules and deterministic seed contract.
     // Does NOT clear existing instances first (caller's choice).
     int scatterFillTerrain(TerrainObject* terrain);
+    int compactTerrain(TerrainObject* terrain, const std::vector<uint32_t>* decisions,
+                       uint32_t& acceptedBeforeSpacing);
+    InstanceTransform candidateTransform(const Vec3& position, const Vec3& normal,
+                                         uint32_t candidate) const;
 
     // Generate random transform based on brush settings
     InstanceTransform generateRandomTransform(const Vec3& position, const Vec3& normal) const;

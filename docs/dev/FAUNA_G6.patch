@@ -1,0 +1,663 @@
+diff --git a/RayTrophiStudio/compile_shaders.ps1 b/RayTrophiStudio/compile_shaders.ps1
+--- a/RayTrophiStudio/compile_shaders.ps1
++++ b/RayTrophiStudio/compile_shaders.ps1
+@@ -169,7 +169,7 @@
+                 'transient_vfx.vert', 'transient_vfx_field.comp', 'transient_vfx_frag.frag',
+                 'transient_vfx_detail.vert', 'transient_vfx_detail_frag.frag', 'transient_vfx_points.vert',
+                 'player_depth_card.vert', 'player_depth_card_frag.frag',
+-                'fauna_model.vert', 'fauna_model_frag.frag', 'fauna_model_shadow.vert', 'fauna_model_rt.comp',
++                'fauna_fur.vert', 'fauna_fur.frag', 'fauna_model.vert', 'fauna_model_frag.frag', 'fauna_model_shadow.vert', 'fauna_model_rt.comp',
+                 'fauna_shadow.vert', 'fauna_rt.comp', 'fauna_rt_sun.comp', 'fauna_rt_shape.comp', 'fauna_insect.vert', 'fauna_insect_frag.frag', 'fauna_animal.vert', 'fauna_animal_frag.frag',
+                 'sim_dem_object_refit.comp',
+                 'sim_vfx_matter.comp', 'sim_particle_ballistic.comp', 'sim_particle_spawn.comp',
+@@ -202,7 +202,8 @@
+         if ($extension -in @('rgen', 'rmiss', 'rchit', 'rahit', 'rint', 'rcall')) {
+             $flags += '--target-spv=spv1.4'
+         }
+-        Add-Shader $shader.FullName $shader.BaseName $flags
++        $outputName = if ($shader.Name -eq 'fauna_fur.frag') { 'fauna_fur_frag' } else { $shader.BaseName }
++        Add-Shader $shader.FullName $outputName $flags
+     }
+ }
+ Add-Shader (Join-Path $shaderRoot 'raster_cull.comp') 'raster_cull_regions' @(
+diff --git a/RayTrophiStudio/source/include/Fauna/CreatureModel.h b/RayTrophiStudio/source/include/Fauna/CreatureModel.h
+--- a/RayTrophiStudio/source/include/Fauna/CreatureModel.h
++++ b/RayTrophiStudio/source/include/Fauna/CreatureModel.h
+@@ -45,6 +45,7 @@
+ struct CreatureModel {
+     std::vector<SurfaceVertex> surface;
+     std::vector<float> roughness;
++    std::vector<float> furMetres;
+     std::vector<uint32_t> materialOffsets;
+     std::vector<uint32_t> textureWords; // shared material headers and RGBA8 mip chains
+     std::vector<PoseVertex> poses; // [absolute frame][surface vertex], no duplicate loop end
+diff --git a/RayTrophiStudio/source/shaders/fauna_fur.frag b/RayTrophiStudio/source/shaders/fauna_fur.frag
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/shaders/fauna_fur.frag
+@@ -0,0 +1,70 @@
++#version 450
++#extension GL_GOOGLE_include_directive : require
++#extension GL_EXT_buffer_reference2 : require
++#extension GL_EXT_buffer_reference_uvec2 : require
++#include "fauna_common.glsl"
++#include "fauna_atlas.glsl"
++layout(location=7) in vec2 vUv;
++layout(location=8) flat in uvec3 vAtlas;
++
++layout(location=0) in vec3 vNormal;
++layout(location=1) in vec3 vAlbedo;
++layout(location=2) in vec3 vView;
++layout(location=3) in vec3 vSun;
++layout(location=4) flat in vec3 vSkyUp;
++layout(location=5) flat in vec3 vSkyDown;
++layout(location=6) in float vRoughness;
++layout(location=0) out vec4 outColor;
++
++layout(location=9) in vec3 vShell;
++
++vec3 cellHash(vec2 p) {
++    vec3 q = fract(p.xyx * vec3(.1031,.1030,.0973));
++    q += dot(q, q.yxz + 33.33);
++    return fract((q.xxy + q.yzz) * q.zyx);
++}
++
++// Cell position and height are anchored to UV0, not the screen or the clock.
++float coverage(vec2 uv, float h) {
++    vec2 p = uv * 620.0;
++    float aa = clamp(length(fwidth(p)) * 0.35, 0.01, 0.48);
++    float best = 4.0;
++    float top = 1.0;
++    for (int y = -1; y <= 1; ++y) {
++        for (int x = -1; x <= 1; ++x) {
++            vec2 cell = vec2(x,y);
++            vec3 r = cellHash(floor(p) + cell);
++            vec2 delta = cell + r.xy - fract(p);
++            if (dot(delta,delta) < best) {
++                best = dot(delta,delta);
++                top = 0.4 + 0.6 * r.z;
++            }
++        }
++    }
++    float radius = 0.62 * pow(max(0.0,1.0-h/top),0.6);
++    return (1.0 - smoothstep(radius-aa,radius+aa,sqrt(best))) * smoothstep(0.0,aa,radius);
++}
++
++void main() {
++    vec3 n = normalize(vNormal);
++    vec3 albedo = vAlbedo;
++    vec2 dx = dFdx(vUv), dy = dFdy(vUv);
++    vec3 edgeA = -dFdx(vView), b = -dFdy(vView);
++    float alpha = coverage(vUv,vShell.x) * vShell.y * smoothstep(0.0015,0.003,vShell.z);
++    if (alpha < 0.003) discard;
++    if (vAtlas.z != 0u) {
++        coatShade(CoatTable(vAtlas.xy), vAtlas.z, vUv, dx, dy, edgeA, b, dx, dy, albedo, n);
++    }
++    vec3 v = normalize(vView);
++    albedo *= 0.55 + 0.6 * vShell.x;
++    if (dot(n, v) < 0.0) n = -n;
++    vec3 sky = mix(vSkyDown, vSkyUp, 0.5 + 0.5 * n.y);
++    vec3 h = normalize(v + frame.sunDir.xyz);
++    float ndl = max(dot(n, frame.sunDir.xyz), 0.0);
++    float ndh = max(dot(n, h), 0.0);
++    float a = max(0.04, vRoughness * vRoughness);
++    float d = ndh * ndh * (a * a - 1.0) + 1.0;
++    float spec = 0.04 * a * a / (4.0 * PI * d * d);
++    vec3 lit = sky * albedo + vSun * ndl * (albedo / PI + spec);
++    outColor = vec4(encode(min(lit, vec3(200.0))), alpha);
++}
+diff --git a/RayTrophiStudio/source/shaders/fauna_fur.vert b/RayTrophiStudio/source/shaders/fauna_fur.vert
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/shaders/fauna_fur.vert
+@@ -0,0 +1,62 @@
++#version 450
++#extension GL_GOOGLE_include_directive : require
++#extension GL_EXT_buffer_reference2 : require
++#extension GL_EXT_buffer_reference_uvec2 : require
++#define FAUNA_LIGHT
++#include "fauna_common.glsl"
++#include "fauna_model.glsl"
++
++layout(location=0) in vec4 place;
++layout(location=1) in vec4 rotation;
++layout(location=2) in uvec4 ref;
++layout(location=3) in vec4 blend;
++layout(location=0) out vec3 vNormal;
++layout(location=1) out vec3 vAlbedo;
++layout(location=2) out vec3 vView;
++layout(location=3) out vec3 vSun;
++layout(location=4) flat out vec3 vSkyUp;
++layout(location=5) flat out vec3 vSkyDown;
++layout(location=6) out float vRoughness;
++
++layout(location=7) out vec2 vUv;
++layout(location=8) flat out uvec3 vAtlas;
++
++layout(location=9) out vec3 vShell;
++layout(push_constant) uniform Shell {
++    uint corners;
++    uint layers;
++    float lastOpacity;
++    float rankFade;
++    float legHeight;
++} shell;
++
++void main() {
++    uint layer = uint(gl_VertexIndex) / shell.corners;
++    uint corner = uint(gl_VertexIndex) % shell.corners;
++    // Heights never move when the last layer fades across a distance boundary.
++    float h = (float(layer) + 0.5) / 16.0;
++    float fade = layer + 1u == shell.layers ? shell.lastOpacity : 1.0;
++    uint block;
++    uint vertex = coatVertex(corner, ref, blend, block, vUv);
++    vAtlas = uvec3(ref.xy, block);
++    FaunaPoint p = faunaModel(corner, place, rotation, ref, blend);
++    FaunaTable t = FaunaTable(ref.xy);
++    float lengthM = uintBitsToFloat(t.data[t.colors + 6u*t.vertices + vertex]) * place.w;
++    // Blender fur_shells.py in the model's +Z forward, +Y up frame.
++    vec3 back = -vec3(sin(rotation.w), 0.0, cos(rotation.w));
++    vec3 up = rotation.xyz;
++    vec3 grain = dot(p.world - place.xyz,up) < shell.legHeight
++        ? back*0.1 - up : back - up*0.45;
++    grain -= p.normal * dot(grain,p.normal);
++    grain *= inversesqrt(max(1e-10,dot(grain,grain)));
++    p.world += lengthM * (p.normal*h*(1.0-0.45*h) + grain*h*h*0.8);
++    vShell = vec3(h, fade * shell.rankFade, lengthM);
++    vNormal = p.normal;
++    vAlbedo = p.albedo;
++    vView = frame.eye.xyz - p.world;
++    vSkyUp = skyRadiance(vec3(0,1,0));
++    vSkyDown = vSkyUp * 0.22;
++    vSun = frame.sunRadiance.rgb * smoothstep(-0.02, 0.02, frame.sunDir.y) * sunVisibility(p.world);
++    vRoughness = faunaRoughness(corner, ref, blend);
++    gl_Position = frame.viewProj * vec4(p.world, 1);
++}
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+@@ -2002,7 +2002,7 @@
+ static const MethodDescriptor desc_fauna_set = {
+     "fauna.set", "fauna",
+     "Change fauna settings; all fields are accepted or none.",
+-    "Fields: enabled, seed (>=0), density (0..4), ring_m (1..200), max_individuals (0..5000), species {id: bool}.",
++    "Fields: enabled, seed (>=0), density (0..4), ring_m (1..200), max_individuals (0..5000), fur_nearest (0..512, default 4, raster only), species {id: bool}.",
+     "write", "SceneWrite", false, "any",
+     "fauna|set",
+     nullptr,
+diff --git a/RayTrophiStudio/source/src/Api/RtPythonFauna.cpp b/RayTrophiStudio/source/src/Api/RtPythonFauna.cpp
+--- a/RayTrophiStudio/source/src/Api/RtPythonFauna.cpp
++++ b/RayTrophiStudio/source/src/Api/RtPythonFauna.cpp
+@@ -31,7 +31,7 @@
+     fauna.def("set", [](py::kwargs fields) {
+         Json out;
+         return result(rtapi::faunaSet(arguments(fields), out), out);
+-    });
++    }, "Patch scene fauna settings. fur_nearest limits raster fur to 0..512 animals (default 4).");
+     fauna.def("sample", [](py::object at) {
+         Json out;
+         return result(rtapi::faunaSample(arguments(py::dict(py::arg("at") = at)), out), out);
+diff --git a/RayTrophiStudio/source/src/Fauna/FaunaHost.cpp b/RayTrophiStudio/source/src/Fauna/FaunaHost.cpp
+--- a/RayTrophiStudio/source/src/Fauna/FaunaHost.cpp
++++ b/RayTrophiStudio/source/src/Fauna/FaunaHost.cpp
+@@ -49,7 +49,8 @@
+ 
+ Json encode(const Settings& s) {
+     return {{"enabled",s.core.enabled},{"seed",s.core.seed},{"density",s.core.density},
+-            {"ring_m",s.ring},{"max_individuals",s.limit},{"species",s.species}};
++            {"ring_m",s.ring},{"max_individuals",s.limit},{"fur_nearest",s.furNearest},
++            {"species",s.species}};
+ }
+ 
+ bool apply(const Json& patch, bool replace, std::string& error) {
+@@ -60,6 +61,11 @@
+         if (k == "enabled") {
+             if (!v.is_boolean()) return bad(k);
+             next.core.enabled = v.get<bool>();
++        } else if (k == "fur_nearest") {
++            if (!v.is_number_integer() || v.get<uint64_t>() > 512) {
++                return bad(k);
++            }
++            next.furNearest = v.get<uint32_t>();
+         } else if (k == "seed" || k == "max_individuals") {
+             if (!v.is_number_integer() || (!v.is_number_unsigned() && v.get<int64_t>() < 0)) return bad(k);
+             auto n = v.get<uint64_t>();
+diff --git a/RayTrophiStudio/source/src/Fauna/FaunaHostState.h b/RayTrophiStudio/source/src/Fauna/FaunaHostState.h
+--- a/RayTrophiStudio/source/src/Fauna/FaunaHostState.h
++++ b/RayTrophiStudio/source/src/Fauna/FaunaHostState.h
+@@ -8,6 +8,7 @@
+     InsectSettings core{false, 1, 1};
+     float ring = 25;
+     uint32_t limit = 200;
++    uint32_t furNearest = 4;
+     nlohmann::json species = nlohmann::json::object();
+ };
+ struct Runtime {
+diff --git a/RayTrophiStudio/source/src/Fauna/Models/CreatureLod.cpp b/RayTrophiStudio/source/src/Fauna/Models/CreatureLod.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Models/CreatureLod.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Models/CreatureLod.cpp
+@@ -82,6 +82,7 @@
+ uint64_t CreatureModel::payloadBytes() const {
+     uint64_t bytes = poses.size() * sizeof(PoseVertex) + surface.size() * sizeof(SurfaceVertex);
+     bytes += (textureWords.size() + materialOffsets.size()) * sizeof(uint32_t);
++    bytes += furMetres.size() * sizeof(float);
+     bytes += roughness.size() * sizeof(float);
+     for (const auto& level : detail) {
+         bytes += level.indices.size() * sizeof(uint32_t) + level.slices.size() * sizeof(Slice);
+diff --git a/RayTrophiStudio/source/src/Fauna/Models/CreatureModel.cpp b/RayTrophiStudio/source/src/Fauna/Models/CreatureModel.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Models/CreatureModel.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Models/CreatureModel.cpp
+@@ -59,6 +59,8 @@
+     require(!uv || uv->type == cgltf_type_vec2, "TEXCOORD_0");
+     require(!color || color->type == cgltf_type_vec3 || color->type == cgltf_type_vec4,
+             "COLOR_0");
++    const auto* fur = cgltf_find_accessor(&p, cgltf_attribute_type_texcoord, 1);
++    require(!fur || fur->type == cgltf_type_vec2, "TEXCOORD_1");
+     CreatureTexture texture;
+     texture.load(p, path);
+     CreatureTexture normals, rough;
+@@ -132,6 +134,11 @@
+         rough.tint(channels, surface.uv);
+         const float factor = pbr ? p.material->pbr_metallic_roughness.roughness_factor : 0.8f;
+         model.roughness.push_back(std::clamp(channels[1] * factor, 0.0f, 1.0f));
++        float length[2]{};
++        if (fur) {
++            readValues(fur, i, length, 2);
++        }
++        model.furMetres.push_back((std::max)(0.f, length[0]));
+         model.materialOffsets.push_back(materialOffset);
+         model.surface.push_back(surface);
+     }
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureFur.h b/RayTrophiStudio/source/src/Fauna/Render/CreatureFur.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureFur.h
+@@ -0,0 +1,43 @@
++#pragma once
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <vector>
++
++namespace Fauna::Render {
++struct FurCandidate {
++    uint64_t id;
++    float metres, legHeight;
++    uint32_t batch, row;
++};
++
++struct ShellPush {
++    uint32_t corners, layers;
++    float lastOpacity, rankFade, legHeight;
++};
++
++inline float furRamp(float t) {
++    t = std::clamp(t, 0.f, 1.f);
++    return t * t * (3 - 2 * t);
++}
++
++inline float rankFur(std::vector<FurCandidate>& list, uint32_t limit) {
++    std::sort(list.begin(), list.end(), [](const auto& a, const auto& b) {
++        return a.metres == b.metres ? a.id < b.id : a.metres < b.metres;
++    });
++    if (list.size() <= limit) {
++        return 21.f;
++    }
++    const float cutoff = list[limit].metres;
++    list.resize(limit);
++    return cutoff;
++}
++
++inline ShellPush shellPush(const FurCandidate& item, uint32_t corners, float cutoff) {
++    const float layers = 16.f * furRamp((20.f - item.metres) / 16.f);
++    const auto count = static_cast<uint32_t>(std::ceil(layers));
++    const float alpha = count ? layers - float(count - 1) : 0;
++    return {corners, count, alpha, furRamp((cutoff - item.metres) / 0.5f), item.legHeight};
++}
++} // namespace Fauna::Render
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.cpp b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.cpp
+@@ -75,6 +75,7 @@
+         if (!(result.radius > 0 && std::isfinite(result.radius))) {
+             throw std::runtime_error("invalid model bounds");
+         }
++        result.maxFur = *std::max_element(model.furMetres.begin(), model.furMetres.end());
+         Packing::compress(result);
+     } catch (const std::exception& e) {
+         result.model = {};
+@@ -88,6 +89,9 @@
+                      + poseWords.size() * sizeof(uint32_t);
+     for (const auto& level : model.detail) bytes += level.indices.size() * sizeof(uint32_t);
+     bytes += (model.textureWords.size() + model.materialOffsets.size()) * sizeof(uint32_t);
++    if (maxFur > 0.0015f) {
++        bytes += model.furMetres.size() * sizeof(float);
++    }
+     return bytes;
+ }
+ 
+@@ -111,6 +115,9 @@
+     for (size_t i = 0; i < model.surface.size(); ++i) {
+         std::memcpy(words + 6 + words[1] + i * 6 + 3, &model.roughness[i], sizeof(float));
+     }
++    if (maxFur > 0.0015f) {
++        append(2, model.furMetres);
++    }
+     append(2, poseWords);
+     words[2] |= 0x80000000u;
+     for (unsigned i = 0; i < 3; ++i) append(3 + i, model.detail[i].indices);
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.h b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.h
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.h
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.h
+@@ -10,6 +10,7 @@
+     CreatureModel model;
+     std::string error;
+     float radius = 0;
++    float maxFur = 0;
+     std::vector<uint32_t> poseWords;
+     uint64_t sourcePoseBytes = 0;
+     float maxErrorM = 0, footErrorM = 0;
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.cpp b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.cpp
+@@ -254,6 +254,7 @@
+         out.distances[1] = spec->lod_distances_m[1];
+     }
+     out.radius = a.baked.radius * scale;
++    out.maxFur = a.baked.maxFur * scale;
+     return true;
+ }
+ } // namespace Fauna::Render
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.h b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.h
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.h
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.h
+@@ -21,6 +21,7 @@
+     uint32_t corners[3]{};
+     float distances[2]{};
+     float radius = 0;
++    float maxFur = 0;
+     uint32_t level(float metres, uint32_t projected) const;
+     GpuBeast at(uint32_t lod) const;
+ };
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelPass.h b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelPass.h
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelPass.h
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelPass.h
+@@ -31,18 +31,20 @@
+ struct ModelBatch {
+     uint32_t corners = 0;
+     std::vector<GpuBeast> rows;
++    uint32_t first = 0;
+ };
+ 
+ // Instanced batches can mix species. Each row carries its own table address.
+-inline void appendModelBatch(std::vector<ModelBatch>& batches, const ModelDraw& model,
++inline uint32_t appendModelBatch(std::vector<ModelBatch>& batches, const ModelDraw& model,
+                              uint32_t lod) {
+     const uint32_t corners = model.corners[lod];
+     for (auto& batch : batches) {
+         if (batch.corners == corners) {
+             batch.rows.push_back(model.at(lod));
+-            return;
++            return static_cast<uint32_t>(&batch - batches.data());
+         }
+     }
+     batches.push_back({corners, {model.at(lod)}});
++    return static_cast<uint32_t>(batches.size() - 1);
+ }
+ } // namespace Fauna::Render
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/InsectRender.cpp b/RayTrophiStudio/source/src/Fauna/Render/InsectRender.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Render/InsectRender.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Render/InsectRender.cpp
+@@ -1,6 +1,8 @@
+ #include "InsectRender.h"
+ #include "CreatureInstances.h"
+ #include "CreatureModelPass.h"
++#include "CreatureFur.h"
++#include "../FaunaHostState.h"
+ 
+ #include "../AnimalSceneFeed.h"
+ #include "../AnimalHost.h"
+@@ -86,7 +88,7 @@
+     uint32_t next = 0;
+     VkPipelineLayout layout{};
+     VkRenderPass pass{};
+-    VkPipeline body{}, halo{}, beast{}, shadow{}, model{};
++    VkPipeline body{}, halo{}, beast{}, shadow{}, model{}, fur{};
+     bool triedModel = false;
+     Buffer frame, insects, beasts;
+     // Stands in for a sky map or a shadow atlas this frame does not have.
+@@ -105,7 +107,7 @@
+     void clear() {
+         if (!device) return;
+         dropTarget();
+-        for (VkPipeline p : {body, halo, beast, shadow, model}) vkDestroyPipeline(device, p, nullptr);
++        for (VkPipeline p : {body, halo, beast, shadow, model, fur}) vkDestroyPipeline(device, p, nullptr);
+         vkDestroyRenderPass(device, pass, nullptr);
+         vkDestroyPipelineLayout(device, layout, nullptr);
+         vkDestroyDescriptorPool(device, pool, nullptr);
+@@ -133,6 +135,7 @@
+ std::vector<GpuBeast> g_flock[kLevels];
+ std::vector<GpuBeast> g_beastUpload;
+ std::vector<ModelBatch> g_models;
++std::vector<FurCandidate> g_fur;
+ 
+ // 0 for no insects. Poses change only with the world clock, so equal means nothing moved.
+ uint64_t poseMark(std::span<const Pose> poses) {
+@@ -407,6 +410,25 @@
+         blend.colorWriteMask = 0xF;
+         made = made && vkCreateGraphicsPipelines(r.device, VK_NULL_HANDLE, 1, &info, nullptr,
+                                                  modelOnly ? &r.model : &r.beast) == VK_SUCCESS;
++        if (made && modelOnly) {
++            auto vs = loadShader(r.device, dir + "/fauna_fur.spv");
++            auto fs = loadShader(r.device, dir + "/fauna_fur_frag.spv");
++            if (vs && fs) {
++                stages[0].module = vs;
++                stages[1].module = fs;
++                depth.depthWriteEnable = VK_FALSE;
++                blend.blendEnable = VK_TRUE;
++                blend.colorWriteMask = 0x7;
++                blend.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
++                blend.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
++                if (vkCreateGraphicsPipelines(r.device, VK_NULL_HANDLE, 1, &info, nullptr,
++                                              &r.fur) != VK_SUCCESS) {
++                    r.fur = VK_NULL_HANDLE;
++                }
++            }
++            vkDestroyShaderModule(r.device, vs, nullptr);
++            vkDestroyShaderModule(r.device, fs, nullptr);
++        }
+     }
+     for (VkShaderModule m : {vert, frag, beastVert, beastFrag}) {
+         if (m) vkDestroyShaderModule(r.device, m, nullptr);
+@@ -511,6 +533,7 @@
+                               const Vec3& eye, float pixels) {
+     bool prepared = false;
+     g_models.clear();
++    g_fur.clear();
+     for (auto& level : g_herd) level.clear();
+     for (auto& level : g_flock) level.clear();
+     lastFrame().animals_alive = static_cast<uint32_t>(animalPoses().size());
+@@ -526,7 +549,7 @@
+             r.triedModel = true;
+             createPipelines(r, dir, true);
+         }
+-        if (!inView(vp, c.at, ready && r.model ? model.radius : c.reach_m)) continue;
++        if (!inView(vp, c.at, ready && r.model ? model.radius + model.maxFur : c.reach_m)) continue;
+         const float px = pixels * c.size_m / (std::max)((c.at - eye).length(), 0.1f);
+         const bool animal = c.kind == CreatureKind::Animal, bird = c.kind == CreatureKind::Bird;
+         if (c.kind == CreatureKind::Fish && px < 1.0f) continue;
+@@ -537,7 +560,13 @@
+         }
+         const uint32_t level = creatureLevel(c.kind, px);
+         if (ready && r.model) {
+-            appendModelBatch(g_models, model, model.level((c.at - eye).length(), level));
++            const float metres = (c.at - eye).length();
++            const auto batch = appendModelBatch(g_models, model, model.level(metres, level));
++            if (animal && r.fur && detail::settings.furNearest && metres < 20.0f &&
++                model.maxFur > 0.0015f) {
++                const auto row = static_cast<uint32_t>(g_models[batch].rows.size() - 1);
++                g_fur.push_back({c.id, metres, 0.42f * model.radius, batch, row});
++            }
+         } else {
+             (animal ? g_herd : g_flock)[level].push_back(c.body);
+         }
+@@ -701,7 +730,8 @@
+     for (const auto& level : g_flock)
+         g_beastUpload.insert(g_beastUpload.end(), level.begin(), level.end());
+ 
+-    for (const auto& batch : g_models) {
++    for (auto& batch : g_models) {
++        batch.first = static_cast<uint32_t>(g_beastUpload.size());
+         g_beastUpload.insert(g_beastUpload.end(), batch.rows.begin(), batch.rows.end());
+     }
+     g_beastUpload.insert(g_beastUpload.end(), tracks.begin(), tracks.end());
+@@ -771,6 +801,24 @@
+             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r.model);
+             for (const auto& batch : g_models) draw({}, batch.corners, batch.rows.size());
+         }
++        if (!g_fur.empty()) {
++            static_assert(sizeof(ShellPush) == sizeof(Detail));
++            const float cutoff = rankFur(g_fur, detail::settings.furNearest);
++            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r.fur);
++            // Back to front. Reuse the exact body row (including gait and wind response).
++            for (auto it = g_fur.rbegin(); it != g_fur.rend(); ++it) {
++                const auto& batch = g_models[it->batch];
++                const auto push = shellPush(*it, batch.corners, cutoff);
++                if (!push.layers || push.rankFade <= 0) {
++                    continue;
++                }
++                vkCmdPushConstants(cmd, r.layout, VK_SHADER_STAGE_VERTEX_BIT, 0,
++                                   sizeof(push), &push);
++                const auto vertices = push.corners * push.layers;
++                vkCmdDraw(cmd, vertices, 1, 0, batch.first + it->row);
++                lastFrame().vertices += vertices;
++            }
++        }
+         if (!tracks.empty()) {
+             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r.shadow);
+             draw(kBeastShadow, 6, tracks.size());
+diff --git a/docs/dev/FAUNA_G6.md b/docs/dev/FAUNA_G6.md
+new file mode 100644
+--- /dev/null
++++ b/docs/dev/FAUNA_G6.md
+@@ -0,0 +1,32 @@
++# G6 • Raster kabuk tüyü
++
++G3–G5, G3b ve G4b sırasından sonra uygulanır. Proje ayarı `fauna.fur_nearest`
++bir tamsayıdır. 0 kapatır, varsayılan 4, üst sınır sahnenin 512 hayvanlık
++raster kapasitesidir. IPC üzerinden `fauna.set` için `{"fur_nearest":4}` verilir.
++Python karşılığı `fauna.set(fur_nearest=4)`, okuma işlemi `fauna.get()`.
++Geçersiz değerler isteğin tamamını reddeder. Önceki değer aynı yoldan geri yüklenir.
++
++Tüy boyu ikinci UV kanalının X bileşeninde metre olarak gelir. Negatif uzunluk
++sıfıra kırpılır. Eksik UV1, 1,5 mm'yi aşmayan tüy, eksik raster pipeline veya
++kapalı ayar gövdeyle devam eder. Blender referansı `scripts/fauna/fur_shells.py`.
++UV0'a sabitlenmiş Voronoi hücreleri, yön ve uç daralması bu tarife dayanır.
++Kabuklar 4 m'ye kadar 16 katmandır. 20 m'ye kadar kademeli azalır. Katman
++yükseklikleri sabit kalır, son katman saydamlaşır. Sıra değişirken sınırdaki
++hayvanın payı sonraki adayla mesafe farkının son 50 cm'sinde sıfıra iner.
++
++Aynı gövde satırı ve ortak köşe fonksiyonu kullanılır. Bağımsız zaman ya da rüzgâr
++salınımı yoktur. Mevcut raster gövde geçişi renk ve derinlik kullanır, ayrı hız
++eki yazmaz. Kabuklar derinlik okumalı, renge karışımlı ve derinlik yazmasızdır.
++Gölge atlası ve RT yalnız gövdeyi görür. RT önceki kare kaydı değişmez.
++
++## Kabul
++
++1. `tests/lw_r2.bat` ile varsayılan değer, kapatma, sınır, seçim ve 2101 mesafe
++   örneğini kontrol et. `scripts/test/build_creature_model_gpu_test.bat` ile üç
++   yerel GLB'nin UV1 boylarını kontrol et.
++2. Kullanıcı derlemesinden sonra RoadValley'de aynı kamera ve dört yakın hayvanla
++   0 ve 4 ayarlarını karşılaştır. Isınmadan sonra GPU zaman damgalarıyla kabuk
++   çizimlerini ölç. Hedef dört hayvanda en fazla 1 ms. RT ve gölgede fark olmamalı.
++3. Kamerayı 4–20 m arasında ve dördüncü/beşinci hayvan sınırında hareket ettir.
++   Sabit UV deseni, ayakta kısa tüy, gövdeyle eşzamanlı yön değişimi, gölgede
++   doğru aydınlatma ve uzaklaşırken kesintisiz geçiş beklenir.
+diff --git a/scripts/ipc_descriptor_overlay.json b/scripts/ipc_descriptor_overlay.json
+--- a/scripts/ipc_descriptor_overlay.json
++++ b/scripts/ipc_descriptor_overlay.json
+@@ -10528,7 +10528,7 @@
+   },
+   "fauna.set": {
+     "summary": "Change fauna settings; all fields are accepted or none.",
+-    "notes": "Fields: enabled, seed (>=0), density (0..4), ring_m (1..200), max_individuals (0..5000), species {id: bool}."
++    "notes": "Fields: enabled, seed (>=0), density (0..4), ring_m (1..200), max_individuals (0..5000), fur_nearest (0..512, default 4, raster only), species {id: bool}."
+   },
+   "fauna.disturb": {
+     "summary": "Startle the fauna inside a radius.",
+diff --git a/scripts/player_shader_manifest.json b/scripts/player_shader_manifest.json
+--- a/scripts/player_shader_manifest.json
++++ b/scripts/player_shader_manifest.json
+@@ -8,6 +8,8 @@
+     "TransientVfx": [
+       "transient_vfx.spv",
+       "vfx_bloom.spv",
++      "fauna_fur.spv",
++      "fauna_fur_frag.spv",
+       "fauna_model.spv",
+       "fauna_model_frag.spv",
+       "fauna_model_rt.spv",
+diff --git a/tests/creature_model_gpu.cpp b/tests/creature_model_gpu.cpp
+--- a/tests/creature_model_gpu.cpp
++++ b/tests/creature_model_gpu.cpp
+@@ -51,6 +51,9 @@
+             return 1;
+         }
+         const auto& model = asset.model;
++        assert(asset.maxFur > 0.0015f && asset.maxFur < 0.2f);
++        assert(model.furMetres.size() == model.surface.size());
++        std::cout << "fur_m=" << asset.maxFur << " ";
+         const auto& atlas = model.textureWords;
+         assert(model.surface.size() == model.materialOffsets.size());
+         for (auto index : model.materialOffsets) {
+diff --git a/tests/lw_r2.cpp b/tests/lw_r2.cpp
+--- a/tests/lw_r2.cpp
++++ b/tests/lw_r2.cpp
+@@ -64,6 +64,7 @@
+     if (!ok) std::exit(1);
+ }
+ #include "Fauna/FaunaHostState.h"
++#include "Fauna/Render/CreatureFur.h"
+ #include "Api/RtApiFauna.h"
+ #include "Api/RtIpcFauna.h"
+ #include "LiveWorld/WorldState.h"
+@@ -99,6 +100,26 @@
+ }
+ 
+ int main(int argc, char** argv) {
++    std::vector<Render::FurCandidate> candidates;
++    for (unsigned i : {6, 2, 4, 3, 1, 5}) {
++        candidates.push_back({i, float(i), 0.4f, 0, i});
++    }
++    const auto cutoff = Render::rankFur(candidates, 4);
++    check(candidates.size() == 4 && candidates.front().id == 1 &&
++          candidates.back().id == 4 && cutoff == 5, "G6 nearest");
++    auto animal = candidates.front();
++    float previous = 16;
++    for (int i = 0; i <= 2100; ++i) {
++        animal.metres = float(i) / 100;
++        auto push = Render::shellPush(animal, 3, 21);
++        float active = push.layers ? push.layers - 1 + push.lastOpacity : 0;
++        if (active > previous || previous - active > 0.02f ||
++            (i <= 400 && active != 16) || (i >= 2000 && active != 0)) {
++            check(false, "G6 distance fade");
++        }
++        previous = active;
++    }
++    check(previous == 0, "G6 distance fade");
+     HostInput h;
+     Vegetation::ScatterAttractors plants;
+     h.scatter = &plants;
+@@ -112,6 +133,11 @@
+     auto list = call("species");
+     if (list.contains("__error")) std::puts(list.dump().c_str());
+     check(list["species"].size() >= 2 && call("get")["enabled"] == false,"R2.6 catalog");
++    check(call("get")["fur_nearest"] == 4, "G6 default");
++    check(call("set", {{"fur_nearest", 0}})["fur_nearest"] == 0, "G6 disable");
++    call("set", {{"fur_nearest", 513}});
++    check(call("get")["fur_nearest"] == 0, "G6 atomic limit");
++    call("set", {{"fur_nearest", 4}});
+     auto saved = call("set",{{"enabled",true},{"seed",42},{"ring_m",25},{"max_individuals",200}});
+     check(saved["enabled"] == true && saved["seed"] == 42,"R2.4 enable");
+     auto& w = worldState();

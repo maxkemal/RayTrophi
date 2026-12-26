@@ -1,5 +1,11 @@
 #include "RayFusion/ProbeField.h"
 
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <unordered_map>
+#include <unordered_set>
+#include "ProbePriority.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -64,13 +70,83 @@ bool Revision::operator==(const Revision& rhs) const {
         geometry == rhs.geometry && lighting == rhs.lighting;
 }
 
-ProbeField::ProbeField() : m_fieldId(nextFieldId.fetch_add(1, std::memory_order_relaxed)) {}
+namespace {
+// Per-field scheduling state, keyed by field id. It lives here and not in
+// ProbeField because ProbeField.h reaches IBackend.h: a new member there
+// rebuilds most of the engine.
+struct FieldExtras {
+    struct Urgent { uint32_t slot; Cell cell; };
+    std::deque<Urgent> urgent;            // nearest first, one pass after another
+    std::vector<uint64_t> resetSerial;    // ticket serial that must drop history
+    // Oldest generation still accepted. A soft refresh does not raise it: work
+    // in flight across one is a frame old, not wrong, and rejecting it threw
+    // away 28% of the traced probes in a scene where something always moves.
+    uint64_t oldestGeneration = 0;
+    bool releaseInFlight = false;
+};
+std::mutex extrasMutex;
+std::unordered_map<const ProbeField*, std::shared_ptr<FieldExtras>> extrasByField;
+
+std::shared_ptr<FieldExtras> extrasOf(const ProbeField* field) {
+    std::lock_guard<std::mutex> lock(extrasMutex);
+    auto& entry = extrasByField[field];
+    if (!entry) entry = std::make_shared<FieldExtras>();
+    return entry;
+}
+void resetExtras(const ProbeField* field, uint64_t generation) {
+    std::lock_guard<std::mutex> lock(extrasMutex);
+    auto fresh = std::make_shared<FieldExtras>();
+    fresh->oldestGeneration = generation;
+    extrasByField[field] = std::move(fresh);
+}
+} // namespace
+
+// The constructor also clears what a destroyed field at this address left behind.
+ProbeField::ProbeField() : m_fieldId(nextFieldId.fetch_add(1, std::memory_order_relaxed)) {
+    resetExtras(this, 0);
+}
+
+uint32_t prioritizeProbes(const ProbeField& field, const float center[3], float radius,
+                          uint32_t passes) {
+    const Grid& grid = field.grid();
+    if (field.stats().total == 0u || !(radius > 0.0f) || !(grid.spacing > 0.0f)) return 0u;
+    std::vector<std::pair<float, FieldExtras::Urgent>> hits;
+    for (uint32_t z = 0; z < grid.counts[2]; ++z)
+        for (uint32_t y = 0; y < grid.counts[1]; ++y)
+            for (uint32_t x = 0; x < grid.counts[0]; ++x) {
+                const Cell cell{grid.minimum[0] + x, grid.minimum[1] + y, grid.minimum[2] + z};
+                float d2 = 0.0f;
+                for (int axis = 0; axis < 3; ++axis) {
+                    const float d = (static_cast<float>(cell[axis]) + 0.5f) * grid.spacing - center[axis];
+                    d2 += d * d;
+                }
+                if (d2 <= radius * radius) hits.push_back({d2, {field.slotIndex(cell), cell}});
+            }
+    std::sort(hits.begin(), hits.end(), [](const auto& a, const auto& b) {
+        return a.first != b.first ? a.first < b.first : a.second.slot < b.second.slot;
+    });
+    const auto extras = extrasOf(&field);
+    // A later change supersedes what is still queued for the same probes.
+    std::unordered_set<uint32_t> again;
+    for (const auto& hit : hits) again.insert(hit.second.slot);
+    auto& queue = extras->urgent;
+    queue.erase(std::remove_if(queue.begin(), queue.end(),
+        [&](const auto& u) { return again.count(u.slot) != 0u; }), queue.end());
+    for (uint32_t pass = 0; pass < passes; ++pass)
+        for (const auto& hit : hits) queue.push_back(hit.second);
+    return static_cast<uint32_t>(hits.size());
+}
+
+void releaseProbeInFlight(const ProbeField& field) { extrasOf(&field)->releaseInFlight = true; }
 
 Budget budgetForQuality(const std::string& quality) {
-    if (quality == "performance") return {32, 8, 256};
-    if (quality == "quality") return {128, 32, 4096};
-    if (quality == "full") return {256, 32, 8192};
-    return {64, 16, 1024}; // auto and balanced, an initial bound, not a timing claim
+    // Async ring-buffered GPU trace costs ~0.09-0.32 ms for 16-64 probes/frame.
+    // Keep auto/balanced responsive (~32 probes/f -> <2 s full fill, <0.1 s walk
+    // refill) instead of starving at 5 probes/f under the 192-ray bounce budget.
+    if (quality == "performance") return {32, 16, 4096};
+    if (quality == "quality") return {128, 48, 12288};
+    if (quality == "full") return {256, 64, 16384};
+    return {64, 32, 8192}; // auto and balanced
 }
 
 bool ProbeField::configure(const Grid& grid, Revision revision, std::string& error) {
@@ -84,6 +160,7 @@ bool ProbeField::configure(const Grid& grid, Revision revision, std::string& err
     ++m_generation;
     m_cursor = 0;
     m_accepted = m_rejected = 0;
+    resetExtras(this, m_generation);
     assignCells(true);
     return true;
 }
@@ -140,6 +217,7 @@ bool ProbeField::invalidate(Revision revision, std::string& error) {
     m_revision = revision;
     ++m_generation;
     m_cursor = 0;
+    resetExtras(this, m_generation);
     assignCells(true);
     return true;
 }
@@ -150,12 +228,11 @@ bool ProbeField::refresh(Revision revision, std::string& error) {
     if (!validRevision(revision, error)) return false;
     if (revision == m_revision) return true;
     m_revision = revision;
-    ++m_generation;   // outstanding tickets no longer match
+    ++m_generation;   // outstanding tickets still land, but do not count as done
     // The cursor is NOT reset: a refresh that fires every frame must keep
     // sweeping forward, not restart at slot 0 and starve the rest.
     for (auto& slot : m_slots) {
         slot.updates = 0;
-        slot.inFlight = false;
     }
     return true;
 }
@@ -166,11 +243,49 @@ std::vector<Ticket> ProbeField::schedule(const Budget& budget) {
     const auto count = static_cast<uint32_t>(m_slots.size());
     const uint32_t limit = (std::min)({budget.maxProbes, budget.maxRays / budget.raysPerProbe, count});
     batch.reserve(limit);
+    const auto extras = extrasOf(this);
+    if (extras->releaseInFlight) {
+        for (auto& slot : m_slots) slot.inFlight = false;
+        extras->releaseInFlight = false;
+    }
+    extras->resetSerial.resize(count, 0u);
+
+    // Pass 0: probes around a light that just changed. They take up to three
+    // quarters of the SAME budget, so the frame costs what it did before and
+    // the sweep below never stops.
+    const uint32_t urgentLimit = (std::max)(1u, limit - limit / 4u);
+    while (!extras->urgent.empty() && batch.size() < urgentLimit) {
+        const auto next = extras->urgent.front();
+        if (next.slot < count && m_slots[next.slot].cell == next.cell) {
+            auto& slot = m_slots[next.slot];
+            if (slot.inFlight) break;   // its second pass needs the first one back
+            slot.serial = ++m_serial;
+            slot.inFlight = true;
+            extras->resetSerial[next.slot] = slot.serial;
+            batch.push_back({m_fieldId, m_generation, slot.serial, next.slot, slot.cell, m_revision});
+        }
+        extras->urgent.pop_front();
+    }
+
+    // Pass 1: prioritize newly exposed / never-traced (!valid) cells so camera
+    // scrolling fills the leading edge immediately instead of waiting behind
+    // soft refreshes of already-valid probes.
+    for (uint32_t scanned = 0; scanned < count && batch.size() < limit; ++scanned) {
+        const uint32_t index = (m_cursor + scanned) % count;
+        auto& slot = m_slots[index];
+        if (slot.valid || slot.inFlight || slot.updates >= m_grid.targetUpdates) continue;
+        slot.serial = ++m_serial;
+        slot.inFlight = true;
+        batch.push_back({m_fieldId, m_generation, slot.serial, index, slot.cell, m_revision});
+    }
+
+    // Pass 2: sweep remaining budget across already-valid slots due for refresh,
+    // advancing m_cursor so repeated soft refreshes cover the entire grid.
     for (uint32_t scanned = 0; scanned < count && batch.size() < limit; ++scanned) {
         const uint32_t index = m_cursor;
         m_cursor = (m_cursor + 1) % count;
         auto& slot = m_slots[index];
-        if (slot.inFlight || slot.updates >= m_grid.targetUpdates) continue;
+        if (!slot.valid || slot.inFlight || slot.updates >= m_grid.targetUpdates) continue;
         slot.serial = ++m_serial;
         slot.inFlight = true;
         batch.push_back({m_fieldId, m_generation, slot.serial, index, slot.cell, m_revision});
@@ -179,7 +294,9 @@ std::vector<Ticket> ProbeField::schedule(const Budget& budget) {
 }
 
 bool ProbeField::matches(const Ticket& ticket) const {
-    if (ticket.field != m_fieldId || ticket.generation != m_generation || !(ticket.revision == m_revision) ||
+    if (ticket.field != m_fieldId || ticket.generation > m_generation ||
+        ticket.generation < extrasOf(this)->oldestGeneration ||
+        (ticket.generation == m_generation && !(ticket.revision == m_revision)) ||
         ticket.slot >= m_slots.size()) return false;
     const auto& slot = m_slots[ticket.slot];
     return slot.inFlight && slot.cell == ticket.cell && slot.serial == ticket.serial;
@@ -200,7 +317,10 @@ bool ProbeField::publish(const Ticket& ticket, const ProbePacket& packet,
         return false;
     }
     auto& slot = m_slots[ticket.slot];
-    const float history = slot.valid ? historyWeight : 0.0f;
+    const auto extras = extrasOf(this);
+    const bool dropHistory = ticket.slot < extras->resetSerial.size() &&
+        extras->resetSerial[ticket.slot] == ticket.serial;
+    const float history = slot.valid && !dropHistory ? historyWeight : 0.0f;
     for (uint32_t t = 0; t < kProbeTexels; ++t)
         for (unsigned c = 0; c < 4; ++c) {
             slot.packet[t].irradiance[c] = history * slot.packet[t].irradiance[c] +
@@ -208,7 +328,8 @@ bool ProbeField::publish(const Ticket& ticket, const ProbePacket& packet,
             slot.packet[t].distance[c] = history * slot.packet[t].distance[c] +
                 (1.0f - history) * packet[t].distance[c];
         }
-    ++slot.updates;
+    // Measured before the last soft refresh: usable, but the slot is still due.
+    if (ticket.generation == m_generation) ++slot.updates;
     slot.valid = true;
     slot.inFlight = false;
     ++m_accepted;

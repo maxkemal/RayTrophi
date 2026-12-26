@@ -1,4 +1,4 @@
-﻿/*
+/*
 * =========================================================================
 * Project:       RayTrophi Studio
 * Repository:    https://github.com/maxkemal/RayTrophi
@@ -12,6 +12,7 @@
 
 #include "FoliageWindSystem.h"
 #include "InstanceGroup.h"
+#include "Vegetation/ScatterVisibility.h"
 #include <vector>
 #include <memory>
 #include <functional>
@@ -79,6 +80,25 @@ public:
     // GPU SYNCHRONIZATION
     // ─────────────────────────────────────────────────────────────────────────
     
+    // Before scene/draw preparation. A true result requires a scatter topology refresh.
+    bool updateScatterVisibility(const LiveWorld::ChangeLedger& ledger, double now,
+                                 bool jumped = false) {
+        return visibility.update(groups, ledger, now, jumped);
+    }
+
+    // Separate ScatterCursor per raster, RT and habitat consumer.
+    const Vegetation::ScatterJournal& scatterEdits() const {
+        return visibility.journal();
+    }
+
+    uint64_t scatterVisibilityGeneration(uint64_t source) const {
+        return visibility.generation(source);
+    }
+
+    bool isScatterVisible(const InstanceGroup& group, size_t index) const {
+        return visibility.visible(group, index);
+    }
+
     // Update Wind Animation for all groups
     FoliageWindUpdateStats updateWind(float time, SceneData& scene, Backend::IBackend* backend = nullptr);
     
@@ -122,10 +142,12 @@ private:
     InstanceManager& operator=(const InstanceManager&) = delete;
     
     std::vector<InstanceGroup> groups;
+    Vegetation::ScatterVisibility visibility;
     int next_group_id = 1;
     
     // Poisson disk sampling for even distribution
-    std::vector<Vec3> generatePoissonPoints(const Vec3& center, float radius, 
-                                            float min_distance, int max_attempts = 30);
+    std::vector<Vec3> generatePoissonPoints(const Vec3& center, float radius, float min_distance,
+                                            uint32_t seed, LiveWorld::EntityKey stroke,
+                                            int max_attempts = 30);
 };
 

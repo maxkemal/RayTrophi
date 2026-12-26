@@ -1,0 +1,21 @@
+{
+  "id": "bird.hawk",
+  "name": "Red-tailed Hawk",
+  "enabled": true,
+  "solitary": true,
+  "gliders": true,
+  "cruise_mps": 15.0,
+  "flap_hz": 2.4,
+  "flight_alt_m": 38.0,
+  "flee_dist_m": 25.0,
+  "look": {
+    "body_color": [0.30, 0.18, 0.10],
+    "wing_color": [0.22, 0.13, 0.07],
+    "belly_color": [0.72, 0.65, 0.55],
+    "body_length_m": 0.55,
+    "wingspan_m": 1.25,
+    "wing_width_m": 0.28,
+    "tail_length_m": 0.22,
+    "beak_length_m": 0.045
+  }
+}

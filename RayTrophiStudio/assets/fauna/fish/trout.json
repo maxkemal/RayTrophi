@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "fish.trout",
+  "name": "Brown Trout",
+  "enabled": true,
+  "cruise_mps": 0.9,
+  "flee_mps": 3.2,
+  "tail_hz": 4.2,
+  "flee_dist_m": 5.0,
+  "look": {
+    "body_color": [0.36, 0.34, 0.22],
+    "belly_color": [0.76, 0.72, 0.58],
+    "fin_color": [0.28, 0.22, 0.16],
+    "length_m": 0.34,
+    "height_m": 0.08,
+    "width_m": 0.045
+  }
+}

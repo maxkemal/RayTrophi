@@ -309,7 +309,78 @@ struct Painter::Data {
         : mesh(m), fresh(f), set(s), box(bounds(m)),
           reach(std::max(1e-6f, 0.010f * std::pow(std::max(box.diagonal, 1e-4f), 0.8f) * s.size)), shade(box.diagonal * 0.12f),
           edges(findEdges(m, 0.02f)), tree(m), edgeGrid(reach) {
+        limitReach();
         for (uint32_t i = 0; i < edges.size(); ++i) edgeGrid.add(i, edges[i].a, edges[i].b, reach);
+    }
+
+    // The border of an outside corner is no wider than the step it belongs to: a board with 14 mm
+    // grooves wears along the grooves, not all over. The step ends at an inside corner that runs
+    // alongside and shares a face. Corners without one keep the full width and stay in one piece.
+    void limitReach() {
+        Grid insideGrid(reach);
+        bool any = false;
+        for (Edge& e : edges) e.reach = reach;
+        for (uint32_t i = 0; i < edges.size(); ++i)
+            if (edges[i].angle < 0) insideGrid.add(i, edges[i].a, edges[i].b, reach), any = true;
+        if (!any) return;
+
+        const auto widthAt = [&](const Edge& e, V3 along, V3 p) {
+            const auto* list = insideGrid.around(p);
+            if (!list) return reach;
+            float bend = 0, nearest = reach;
+            for (uint32_t i : *list) {
+                const Edge& other = edges[i];
+                const V3 d = other.b - other.a, o = other.a - p;
+                const float a = dot(d, d);
+                if (a <= 0 || std::fabs(dot(d, along)) < 0.85f * std::sqrt(a)) continue;
+                const float b = dot(o, d), k = b * b - a * (dot(o, o) - reach * reach);
+                if (k <= 0) continue;
+                const float root = std::sqrt(k), t0 = std::max(0.0f, (-b - root) / a), t1 = std::min(1.0f, (-b + root) / a);
+                if (t1 <= t0) continue;
+                const V3 to = o + d * std::clamp(-b / a, t0, t1);
+                const float distance = length(to);
+                bool shared = false;
+                for (const V3 n : {e.n0, e.n1})
+                    for (const V3 m : {other.n0, other.n1}) shared |= dot(n, m) > 0.5f && std::fabs(dot(to, n)) < 0.75f * distance;
+                if (!shared) continue;
+                // Measured like bend(), so one long corner and many short pieces weigh the same,
+                // and the small creases of a dent do not count.
+                bend += -other.angle * (t1 - t0) * std::sqrt(a) / (2 * reach) / (kPi / 2);
+                nearest = std::min(nearest, distance);
+            }
+            const float t = std::clamp((bend - 0.15f) / 0.25f, 0.0f, 1.0f);
+            return std::max(reach * 0.05f, reach + (nearest - reach) * t * t * (3 - 2 * t));
+        };
+        std::vector<Edge> out;
+        out.reserve(edges.size());
+        for (const Edge& e : edges) {
+            const V3 d = e.b - e.a;
+            const float size = length(d);
+            if (e.angle <= 0 || size <= 0) {
+                out.push_back(e);
+                continue;
+            }
+            const int pieces = std::clamp(int(std::ceil(size / reach)), 1, 256);
+            std::vector<float> width(pieces);
+            bool limited = false;
+            for (int i = 0; i < pieces; ++i) {
+                width[i] = widthAt(e, d * (1 / size), e.a + d * ((i + 0.5f) / pieces));
+                limited |= width[i] < reach;
+            }
+            if (!limited) {
+                out.push_back(e);
+                continue;
+            }
+            for (int i = 0, end; i < pieces; i = end) {
+                for (end = i + 1; end < pieces && std::fabs(width[end] - width[i]) < reach * 0.01f;) ++end;
+                Edge piece = e;
+                piece.a = e.a + d * (float(i) / pieces);
+                piece.b = e.a + d * (float(end) / pieces);
+                piece.reach = width[i];
+                out.push_back(piece);
+            }
+        }
+        edges = std::move(out);
     }
 
     // How much the surface bends within `reach`: the angle of every edge inside that ball times its
@@ -323,11 +394,11 @@ struct Painter::Data {
             const Edge& e = edges[i];
             if (std::max(dot(e.n0, n), dot(e.n1, n)) < 0.1f) continue; // the far side of a thin wall
             const V3 d = e.b - e.a, o = e.a - p;
-            const float a = dot(d, d), b = dot(o, d), c = dot(o, o) - reach * reach, k = b * b - a * c;
+            const float a = dot(d, d), b = dot(o, d), c = dot(o, o) - e.reach * e.reach, k = b * b - a * c;
             if (a <= 0 || k <= 0) continue;
             const float root = std::sqrt(k), t0 = std::max(0.0f, (-b - root) / a), t1 = std::min(1.0f, (-b + root) / a);
             if (t1 <= t0) continue;
-            const float value = e.angle * (t1 - t0) * std::sqrt(a) / (2 * reach) / (kPi / 2);
+            const float value = e.angle * (t1 - t0) * std::sqrt(a) / (2 * e.reach) / (kPi / 2);
             (value > 0 ? out : in) += std::fabs(value);
         }
     }

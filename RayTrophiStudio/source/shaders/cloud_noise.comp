@@ -38,7 +38,13 @@ vec3 hash33(ivec3 c, uint salt) {
     uvec3 h = pcg3d(uvec3(c + ivec3(1024)) ^ uvec3(salt * 0x9E3779B9u, salt * 0x85EBCA6Bu, salt));
     return vec3(h) * (1.0 / 4294967295.0);
 }
-ivec3 wrap3(ivec3 c, int period) { return ((c % period) + period) % period; }
+// Wrap by one period; every caller stays within [-period, 2 * period).
+// ★ Not with %: on the NVIDIA driver the signed vector modulo was wrong for
+// periods that are not powers of two, so cell P did not equal cell 0 and the
+// weather map had a hard edge through the world origin, out to the horizon.
+ivec3 wrap3(ivec3 c, int period) {
+    return c + period * (ivec3(lessThan(c, ivec3(0))) - ivec3(greaterThanEqual(c, ivec3(period))));
+}
 
 // Tileable gradient noise, period `P` cells, returns ~[-1, 1].
 float perlin3(vec3 x, int P, uint salt) {

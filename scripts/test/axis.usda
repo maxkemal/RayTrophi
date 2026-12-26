@@ -1,0 +1,32 @@
+#usda 1.0
+(
+    metersPerUnit = 0.01
+    upAxis = "Z"
+)
+
+def Mesh "Quad" (
+    prepend apiSchemas = ["MaterialBindingAPI"]
+)
+{
+    int[] faceVertexCounts = [4]
+    int[] faceVertexIndices = [0, 1, 2, 3]
+    rel material:binding = </Mat>
+    point3f[] points = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]
+    texCoord2f[] primvars:st = [(0, 0), (1, 0), (1, 1), (0, 1)] (
+        interpolation = "faceVarying"
+    )
+    double3 xformOp:translate = (0, 0, 200)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+}
+
+def Material "Mat"
+{
+    token outputs:surface.connect = </Mat/Preview.outputs:surface>
+
+    def Shader "Preview"
+    {
+        uniform token info:id = "UsdPreviewSurface"
+        float inputs:roughness = 0.95
+        token outputs:surface
+    }
+}

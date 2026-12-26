@@ -319,6 +319,8 @@ uint32_t requiredCapabilities(const std::string& method) {
     if (method == "vegetation.repair") return SceneWrite | FilesRead | FilesWrite;
     if (method == "vegetation.add_to_scene") return SceneWrite | FilesRead;
     if (method == "vegetation.scene_apply") return SceneWrite;
+    if (method == "terrain.get_lod") return Read;
+    if (method == "terrain.set_lod") return SceneWrite;
     if (method == "vegetation.scatter") return SceneWrite;
     if (method == "vegetation.draft") return SceneWrite;
     if (method == "vegetation.catalog_preferences") return FilesRead | FilesWrite;
@@ -333,7 +335,8 @@ uint32_t requiredCapabilities(const std::string& method) {
         method == "project.autosave_now" ||
         method == "project.autosave_set" ||
         method == "terrain.export_heightmap" ||
-        method == "paint.export_channel" || method == "scene.export_gltf") return FilesWrite;
+        method == "paint.export_channel" || method == "scene.export_gltf" ||
+        method == "scene.export_usd") return FilesWrite;
     // render.rt_pipeline_status only reports whether the RT pipeline is still
     // compiling (minutes after a shader change). Like sim.control_state it
     // changes nothing, and a Read-only agent must be able to tell "compiling"
@@ -423,6 +426,7 @@ uint32_t requiredCapabilities(const std::string& method) {
     if (method == "rayfusion.raster_controls") return Read;
     if (method == "rayfusion.set_raster_controls") return Render;
     if (method == "rayfusion.set_probe_bounce") return Render;
+    if (method == "rayfusion.set_probe_shadow_fill") return Render;
     if (method == "rayfusion.set_probe_overlay" || method == "rayfusion.set_probe_follow_camera") return Render;
     // The probe window decides WHERE indirect light is measured, so moving it
     // changes the image. Render, not Read: this is a measurement lever, but the
@@ -477,6 +481,7 @@ uint32_t requiredCapabilities(const std::string& method) {
     // this line the "scene." namespace below would classify it as SceneWrite and
     // a read-capability agent could not use the one method that tells it where a
     // surface actually is.
+    if (method == "scene.usd_status") return Read;
     if (method == "scene.raycast") return Read;
     if (method == "blueprint.patch" || method == "blueprint.export" ||
         method == "blueprint.from_yaml" ||
@@ -541,7 +546,7 @@ uint32_t requiredCapabilities(const std::string& method) {
     // Read-only methods whose names miss the substring heuristics below.
     if (method == "material.info" || method == "material.of_object" ||
         method == "anim.preview_clip_binding" || method == "anim.sample_clip_binding" ||
-        method == "material.textures" || method == "nodes.graphs" ||
+        method == "material.memory" || method == "material.textures" || method == "nodes.graphs" ||
         // Attribute measurement (rt.attr.stats): "stats" does not match the
         // ".status" substring heuristic below, so it needs an explicit entry
         // the same way particle.stats does.
@@ -609,6 +614,11 @@ uint32_t requiredCapabilities(const std::string& method) {
         // SceneWrite.
         method == "world.atmosphere_stats" || method == "world.sample_climate" ||
         method == "world.cloud_stats" || method == "world.sample_clouds" ||
+        method == "world.spawned" || method == "world.changes" || method == "world.plants" ||
+        method == "fauna.species" || method == "fauna.sample" ||
+        method == "fauna.birds.around" || method == "fauna.fish.around" ||
+        method == "fauna.animals.around" || method == "fauna.around" ||
+        method == "ecosystem.preview" || method == "ecosystem.why" ||
         method == "world.sample_weather_local" || method == "world.local_weather_stats" ||
         method == "observe.spatial" || method == "observe.check_invariants")
         return Read;
@@ -643,7 +653,7 @@ uint32_t requiredCapabilities(const std::string& method) {
         "input.", "perception.", "game.", "hud.", "blueprint.", "prefab.",
         "uv.",
         "scene.", "select.", "material.", "lights.", "timeline.", "camera.", "spline.", "geometry_cache.", "mesh.profile.",
-        "world.", "post.", "anim.", "rig.", "nodes.", "modifiers.",
+        "world.", "fauna.", "inventory.", "ecosystem.", "post.", "anim.", "rig.", "nodes.", "modifiers.",
         "scatter.", "physics.", "forcefield.", "particle.", "fluid.", "gas.", "msf.", "terrain.", "water.",
         // Substance library: list/get are Read by the heuristics above;
         // derive/set/remove edit project substances (SceneWrite).
@@ -807,6 +817,16 @@ Authentication authenticate(const std::string& raw_token,
     return result;
 }
 
+bool editsProject(const std::string& method) {
+    if (method == "vegetation.build" || method == "vegetation.save_preset" ||
+        method == "vegetation.scatter") return false; // library files; the scatter actions mark themselves
+    for (const char* prefix : {"scene.", "terrain.", "nodes.", "material.", "scatter.",
+                               "vegetation.", "water.", "world.", "lights."}) {
+        if (method.rfind(prefix, 0) == 0) return (requiredCapabilities(method) & SceneWrite) != 0;
+    }
+    return false;
+}
+
 bool authorize(uint32_t capabilities, const std::string& method, std::string& error) {
     const uint32_t required = requiredCapabilities(method);
     if (required == 0) {
@@ -820,7 +840,7 @@ bool authorize(uint32_t capabilities, const std::string& method, std::string& er
 
 bool authorizePath(const std::string& method, const std::string& path,
                    std::string& error) {
-    const bool output = method == "project.save" || method == "project.save_player" ||
+    const bool output = method == "scene.export_usd" || method == "project.save" || method == "project.save_player" ||
                         method == "terrain.export_heightmap" ||
                         method == "paint.export_channel" || method == "render.start" ||
                         method == "render.start_sequence" || method == "ipc.admin.audit.export" ||
@@ -832,6 +852,17 @@ bool authorizePath(const std::string& method, const std::string& path,
     const auto root = std::filesystem::weakly_canonical(std::filesystem::path(root_text), ec);
     if (ec) { error = "configured IPC path root is invalid"; return false; }
     std::filesystem::path requested(path);
+    if (method == "scene.import_model") {
+        auto extension = requested.extension().string();
+        for (char& c : extension) {
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        }
+        if (extension == ".usd" || extension == ".usda" ||
+            extension == ".usdc" || extension == ".usdz") {
+            error = "USD references require an unrestricted local Studio session";
+            return false;
+        }
+    }
     if (method == "project.save_player" && !requested.is_absolute()) {
         error = "remote Player export requires an absolute path under the export root";
         return false;

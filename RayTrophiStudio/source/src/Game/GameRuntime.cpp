@@ -351,7 +351,7 @@ struct InteractionQuery {
   InteractionTarget target;
   float best_score = -1.f;
 
-  void consider(InteractionTarget candidate, float radius) {
+  void consider(InteractionTarget candidate, float radius, const Vec3 &half_extent) {
     const float score = scorer.score(candidate.position, radius);
     if (score < 0.f || score <= best_score) {
       return;
@@ -362,7 +362,13 @@ struct InteractionQuery {
     RaycastHit hit;
     if (ray_length > 0.f &&
         collision.raycast(player, offset / length, ray_length, hit)) {
-      return;
+      // The ray ends at the target's centre, so a solid target is hit on its own surface first.
+      constexpr float skin = .05f;
+      const Vec3 away = hit.point - candidate.position;
+      if (std::abs(away.x) > half_extent.x + skin || std::abs(away.y) > half_extent.y + skin ||
+          std::abs(away.z) > half_extent.z + skin) {
+        return;
+      }
     }
     best_score = score;
     target = candidate;
@@ -576,7 +582,7 @@ pickInteractionTarget(SceneData &scene, const JoltWorld &collision,
     provider.visit(scene, [&](const InteractionCandidate &candidate) {
       query.consider({provider.kind, candidate.index, candidate.position,
                       candidate.revision, provider.reach_animation},
-                     candidate.radius);
+                     candidate.radius, candidate.half_extent);
     });
   }
   return query.target;

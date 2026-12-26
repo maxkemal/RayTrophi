@@ -41,6 +41,7 @@
 extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
 extern std::unique_ptr<Backend::IBackend> g_backend;
 extern bool g_bvh_rebuild_pending;
+extern bool g_terrain_heights_edited;  // EmbreeBVH.cpp
 extern bool g_optix_rebuild_pending;
 extern bool g_vulkan_rebuild_pending;
 extern bool g_viewport_raster_rebuild_pending;
@@ -2632,6 +2633,9 @@ void SceneUI::handleTerrainBrush(UIContext& ctx) {
         }
 
         if (pending_geometry_commit) {
+            // Picking rays go through Embree even while the GPU renders.
+            g_terrain_heights_edited = true;
+            g_cpu_bvh_refit_pending = true;
             bool handled = false;
             bool renderedBackendHandled = !renderedViewportActive;
             if (hasVulkanViewportPath && ctx.backend_ptr) {
@@ -2971,6 +2975,7 @@ void SceneUI::handleTerrainBrush(UIContext& ctx) {
                                  }
                              } else {
                                  // CPU rendered viewport: keep BVH fresh so terrain sculpt appears live.
+                                 g_terrain_heights_edited = true;
                                  g_cpu_bvh_refit_pending = true;
                                  liveRenderBackendUpdated = true;
                              }
@@ -3006,6 +3011,7 @@ void SceneUI::handleTerrainBrush(UIContext& ctx) {
                                      }
                                  }
                              } else {
+                                 g_terrain_heights_edited = true;
                                  g_cpu_bvh_refit_pending = true;
                              }
                              last_live_geometry_sync_time = now;

@@ -431,7 +431,7 @@ void VulkanViewportBackend::recordRasterTaaPass(VkCommandBuffer cmd,
     }
     // Water leaves the whole motion image valid: it clears what the scene
     // pass did not write.
-    const bool hasObjectMotion = m_waterTemporalWritten ||
+    const bool hasObjectMotion = m_faunaMotionActive || m_waterTemporalWritten ||
         (m_rasterUseGlobalInstBuffer &&
          (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion() ||
           FoliageWindSystem::isRasterGpuWindEnabled()));

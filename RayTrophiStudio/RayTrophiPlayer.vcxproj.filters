@@ -49,10 +49,21 @@
     <Filter Include="source\src\Blueprint" />
     <Filter Include="source\src\Core" />
     <Filter Include="source\src\Device" />
+    <Filter Include="source\src\Fauna" />
+    <Filter Include="source\src\Fauna\Animals" />
+    <Filter Include="source\src\Fauna\Birds" />
+    <Filter Include="source\src\Fauna\Fish" />
+    <Filter Include="source\src\Fauna\Insects" />
+    <Filter Include="source\src\Fauna\Models" />
+    <Filter Include="source\src\Fauna\Population" />
+    <Filter Include="source\src\Fauna\Render" />
+    <Filter Include="source\src\Fauna\Sound" />
+    <Filter Include="source\src\Fauna\Tracks" />
     <Filter Include="source\src\Game" />
     <Filter Include="source\src\Hair" />
     <Filter Include="source\src\Import" />
     <Filter Include="source\src\Input" />
+    <Filter Include="source\src\LiveWorld" />
     <Filter Include="source\src\Math" />
     <Filter Include="source\src\MeshEdit" />
     <Filter Include="source\src\Paint" />
@@ -70,6 +81,7 @@
     <Filter Include="source\src\UI" />
     <Filter Include="source\src\Utils" />
     <Filter Include="source\src\UV" />
+    <Filter Include="source\src\Vegetation" />
     <Filter Include="source\src\Viewport" />
     <Filter Include="source\src\Water" />
   </ItemGroup>
@@ -755,6 +767,9 @@
     <ClCompile Include="source\src\Animation\RootMotionUnroll.cpp">
       <Filter>source\src\Animation</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\EcosystemWhy.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\PythonUnavailableHost.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -765,6 +780,9 @@
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiAnim.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiAnimals.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiAtmosphere.cpp">
@@ -818,7 +836,16 @@
     <ClCompile Include="source\src\Api\RtApiDomainWalls.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiEcosystem.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiEcosystemHost.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiExternalBody.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiFauna.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiFluid.cpp">
@@ -885,6 +912,9 @@
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiHud.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiInventory.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiKinematicCollider.cpp">
@@ -1100,6 +1130,9 @@
     <ClCompile Include="source\src\Api\RtApiViewport.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiVolumetricLight.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiWater.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -1107,6 +1140,15 @@
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiWeatherEffects.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiWorldEntities.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiWorldNight.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiWorldTime.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtAudioBindings.cpp">
@@ -1119,6 +1161,9 @@
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcAgentDiscovery.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcAnimals.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcAudit.cpp">
@@ -1139,6 +1184,12 @@
     <ClCompile Include="source\src\Api\RtIpcDomainWalls.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcEcosystem.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcFauna.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcFracture.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -1146,6 +1197,9 @@
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcGrainGenerator.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcInventory.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcKinematicCollider.cpp">
@@ -1265,10 +1319,22 @@
     <ClCompile Include="source\src\Api\RtIpcViewportCutout.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcVolumetricLight.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcWater.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcWorkflowRecipes.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcWorldEntities.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcWorldNight.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcWorldTime.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtRayGpuTiming.cpp">
@@ -1307,6 +1373,12 @@
     <ClCompile Include="source\src\Atmosphere\LightningStrikeResolver.cpp">
       <Filter>source\src\Atmosphere</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Atmosphere\NightSky.cpp">
+      <Filter>source\src\Atmosphere</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Atmosphere\VolumetricLightSettings.cpp">
+      <Filter>source\src\Atmosphere</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Atmosphere\WeatherSurfaceField.cpp">
       <Filter>source\src\Atmosphere</Filter>
     </ClCompile>
@@ -1340,7 +1412,16 @@
     <ClCompile Include="source\src\Backend\VulkanBackend.cpp">
       <Filter>source\src\Backend</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Backend\VulkanBackend_FaunaRt.cpp">
+      <Filter>source\src\Backend</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBackend_FoliageWind.cpp">
+      <Filter>source\src\Backend</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Backend\VulkanBackend_LiveWorld.cpp">
+      <Filter>source\src\Backend</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Backend\VulkanBackend_NightSky.cpp">
       <Filter>source\src\Backend</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBackend_Pose.cpp">
@@ -1377,6 +1458,9 @@
       <Filter>source\src\Backend</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanDevicePipelines.cpp">
+      <Filter>source\src\Backend</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Backend\VulkanFaunaOverlay.cpp">
       <Filter>source\src\Backend</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanFsrLoader.cpp">
@@ -1499,6 +1583,9 @@
     <ClCompile Include="source\src\Core\MappedReadOnlyFile.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Core\NightSkySync.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Core\PlayerAtmosphere.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
@@ -1576,6 +1663,93 @@
     </ClCompile>
     <ClCompile Include="source\src\Device\SimulationPipelineCache.cpp">
       <Filter>source\src\Device</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\AnimalHost.cpp">
+      <Filter>source\src\Fauna</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Animals\AnimalSpecies.cpp">
+      <Filter>source\src\Fauna\Animals</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Animals\AnimalWorldImpl.cpp">
+      <Filter>source\src\Fauna\Animals</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Animals\PredatorHunt.cpp">
+      <Filter>source\src\Fauna\Animals</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\AnimalSceneFeed.cpp">
+      <Filter>source\src\Fauna</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Birds\BirdWorldImpl.cpp">
+      <Filter>source\src\Fauna\Birds</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\BirdSceneFeed.cpp">
+      <Filter>source\src\Fauna</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\FaunaHost.cpp">
+      <Filter>source\src\Fauna</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\FaunaSceneFeed.cpp">
+      <Filter>source\src\Fauna</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\FaunaSoundHost.cpp">
+      <Filter>source\src\Fauna</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Fish\FishWorldImpl.cpp">
+      <Filter>source\src\Fauna\Fish</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\FishSceneFeed.cpp">
+      <Filter>source\src\Fauna</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Insects\InsectSpecies.cpp">
+      <Filter>source\src\Fauna\Insects</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Insects\InsectWorldImpl.cpp">
+      <Filter>source\src\Fauna\Insects</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\LightAttractors.cpp">
+      <Filter>source\src\Fauna</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Models\CreatureLod.cpp">
+      <Filter>source\src\Fauna\Models</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Models\CreatureModel.cpp">
+      <Filter>source\src\Fauna\Models</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Models\CreaturePose.cpp">
+      <Filter>source\src\Fauna\Models</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Models\CreatureTexture.cpp">
+      <Filter>source\src\Fauna\Models</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Population\Population.cpp">
+      <Filter>source\src\Fauna\Population</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Render\CreatureBakeCache.cpp">
+      <Filter>source\src\Fauna\Render</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Render\CreatureInstances.cpp">
+      <Filter>source\src\Fauna\Render</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Render\CreatureModelBake.cpp">
+      <Filter>source\src\Fauna\Render</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Render\CreatureModelGpu.cpp">
+      <Filter>source\src\Fauna\Render</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Render\CreatureModelReport.cpp">
+      <Filter>source\src\Fauna\Render</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Render\FaunaShadow.cpp">
+      <Filter>source\src\Fauna\Render</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Render\InsectRender.cpp">
+      <Filter>source\src\Fauna\Render</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Sound\FaunaSound.cpp">
+      <Filter>source\src\Fauna\Sound</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Tracks\TrackBuffer.cpp">
+      <Filter>source\src\Fauna\Tracks</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\DynamicTextureFrames.cpp">
       <Filter>source\src\Game</Filter>
@@ -1691,6 +1865,18 @@
     <ClCompile Include="source\src\Game\InputRecorder.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Game\Inventory.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\InventoryDrops.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\InventoryHost.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\NpcAnimationGate.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Game\NpcBelief.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
@@ -1753,6 +1939,45 @@
     </ClCompile>
     <ClCompile Include="source\src\Input\PerceptionState.cpp">
       <Filter>source\src\Input</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\LiveWorld\AnimalBodies.cpp">
+      <Filter>source\src\LiveWorld</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\LiveWorld\AnimalBodiesHost.cpp">
+      <Filter>source\src\LiveWorld</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\LiveWorld\Calendar.cpp">
+      <Filter>source\src\LiveWorld</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\LiveWorld\EngineEnvironment.cpp">
+      <Filter>source\src\LiveWorld</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\LiveWorld\LedgerIO.cpp">
+      <Filter>source\src\LiveWorld</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\LiveWorld\PlantSeasonsHost.cpp">
+      <Filter>source\src\LiveWorld</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\LiveWorld\Regrowth.cpp">
+      <Filter>source\src\LiveWorld</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\LiveWorld\SceneSpawnHost.cpp">
+      <Filter>source\src\LiveWorld</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\LiveWorld\SceneSpawns.cpp">
+      <Filter>source\src\LiveWorld</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\LiveWorld\SpawnBodies.cpp">
+      <Filter>source\src\LiveWorld</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\LiveWorld\WorldEventModule.cpp">
+      <Filter>source\src\LiveWorld</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\LiveWorld\WorldEvents.cpp">
+      <Filter>source\src\LiveWorld</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\LiveWorld\WorldStateHost.cpp">
+      <Filter>source\src\LiveWorld</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Math\Matrix4x4.cpp">
       <Filter>source\src\Math</Filter>
@@ -2441,6 +2666,9 @@
     <ClCompile Include="source\src\Physics\TerrainFFT.cpp">
       <Filter>source\src\Physics</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Physics\TerrainFrozenNodes.cpp">
+      <Filter>source\src\Physics</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Physics\TerrainManager.cpp">
       <Filter>source\src\Physics</Filter>
     </ClCompile>
@@ -2759,6 +2987,9 @@
     <ClCompile Include="source\src\Scene\FoliageAssetLibrary.cpp">
       <Filter>source\src\Scene</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Scene\GeneratedAudio.cpp">
+      <Filter>source\src\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Scene\GpuFoliageScatter.cpp">
       <Filter>source\src\Scene</Filter>
     </ClCompile>
@@ -3002,6 +3233,18 @@
     <ClCompile Include="source\src\UV\UvXatlasBackend.cpp">
       <Filter>source\src\UV</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Vegetation\BiomeRules.cpp">
+      <Filter>source\src\Vegetation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Vegetation\PastureMap.cpp">
+      <Filter>source\src\Vegetation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Vegetation\PlantSeasons.cpp">
+      <Filter>source\src\Vegetation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Vegetation\ScatterAttractors.cpp">
+      <Filter>source\src\Vegetation</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Viewport\BodyCapsuleShadows.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
@@ -3050,9 +3293,6 @@
     <ClCompile Include="source\src\Viewport\MeshletMegaBuffer.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\Viewport\MeshletVisibilityBuffer.cpp">
-      <Filter>source\src\Viewport</Filter>
-    </ClCompile>
     <ClCompile Include="source\src\Viewport\ObjectPick.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
@@ -3075,6 +3315,9 @@
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\RasterObjectMotion.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\RasterSpawns.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\RasterStageInstrumentation.cpp">
@@ -3144,6 +3387,12 @@
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\ViewportSceneSync.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\VisibilityRaster.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\VolumetricLight.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Water\WaterCascadeManager.cpp">

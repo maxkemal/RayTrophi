@@ -1,0 +1,19 @@
+{
+  "id": "rt_cc0_beach_waves_shore_hq",
+  "name": "Beach Waves Shore (HQ)",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "cc0_coast",
+  "format": "mp3",
+  "entry": "beach_waves_shore_hq.mp3",
+  "description": "Long stereo field recording of ocean beach waves (48 kHz, CC0-1.0).",
+  "license": "CC0-1.0",
+  "source": "https://freesound.org/s/463250/",
+  "author": "DylanTheFish",
+  "tags": ["audio", "cc0", "coast", "beach", "ocean", "waves", "stereo", "ambience", "loop"],
+  "version": 1,
+  "channels": 2,
+  "sampleRate": 48000,
+  "loopSuitable": true
+}

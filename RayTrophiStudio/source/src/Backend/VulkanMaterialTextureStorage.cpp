@@ -118,7 +118,7 @@ Storage::Storage(const VulkanRT::VulkanDevice& device)
 CompactionReport Storage::compact(VulkanRT::VulkanDevice& device,
                                   std::unordered_map<int64_t, VulkanRT::ImageHandle>& images,
                                   const SamplerFactory& makeSampler,
-                                  const std::function<bool(int64_t)>& keepStandalone) {
+                                  const std::function<bool(int64_t)>& keepStandalone, bool reclaim) {
     CompactionReport report;
     const VkDevice vk = device.getDevice();
     const VkPipelineStageFlags kSamplingStages = samplingStages(device);
@@ -165,7 +165,7 @@ CompactionReport Storage::compact(VulkanRT::VulkanDevice& device,
             ++required;
         }
     }
-    const bool append = !m_pages.empty() && added > 0 && added <= 10 &&
+    const bool append = !reclaim && !m_pages.empty() && added > 0 && added <= 10 &&
                         m_pages.size() + required <= m_pageBudget;
     if (append) {
         groups.swap(additions);

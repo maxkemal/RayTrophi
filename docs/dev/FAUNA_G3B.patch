@@ -1,0 +1,689 @@
+diff --git a/RayTrophiStudio/source/include/Fauna/CreatureModel.h b/RayTrophiStudio/source/include/Fauna/CreatureModel.h
+--- a/RayTrophiStudio/source/include/Fauna/CreatureModel.h
++++ b/RayTrophiStudio/source/include/Fauna/CreatureModel.h
+@@ -45,6 +45,8 @@
+ struct CreatureModel {
+     std::vector<SurfaceVertex> surface;
+     std::vector<float> roughness;
++    std::vector<uint32_t> materialOffsets;
++    std::vector<uint32_t> textureWords; // shared material headers and RGBA8 mip chains
+     std::vector<PoseVertex> poses; // [absolute frame][surface vertex], no duplicate loop end
+     std::array<Detail, 3> detail;
+     std::array<ClipRange, clipCount> clips{};
+diff --git a/RayTrophiStudio/source/shaders/fauna_model.glsl b/RayTrophiStudio/source/shaders/fauna_model.glsl
+--- a/RayTrophiStudio/source/shaders/fauna_model.glsl
++++ b/RayTrophiStudio/source/shaders/fauna_model.glsl
+@@ -26,6 +26,15 @@
+     return mix(faunaPair(table, frames.x, offset, t.x), b, t.z);
+ }
+ 
++uint coatVertex(uint corner, uvec4 ref, vec4 blend, out uint block, out vec2 uv) {
++    FaunaTable t = FaunaTable(ref.xy);
++    uint v = t.data[t.lod[uint(blend.w)] + corner];
++    block = (blend.w < 2.0 && t.poses != 0u && t.colors > t.vertices) ? t.data[v] : 0u;
++    uint at = t.colors + 6u*v;
++    uv = uintBitsToFloat(uvec2(t.data[at+4], t.data[at+5]));
++    return v;
++}
++
+ float faunaRoughness(uint corner, uvec4 ref, vec4 blend) {
+     FaunaTable table = FaunaTable(ref.xy);
+     uint vertex = table.data[table.lod[uint(blend.w)] + corner];
+diff --git a/RayTrophiStudio/source/shaders/fauna_model.vert b/RayTrophiStudio/source/shaders/fauna_model.vert
+--- a/RayTrophiStudio/source/shaders/fauna_model.vert
++++ b/RayTrophiStudio/source/shaders/fauna_model.vert
+@@ -18,7 +18,13 @@
+ layout(location=5) flat out vec3 vSkyDown;
+ layout(location=6) out float vRoughness;
+ 
++layout(location=7) out vec2 vUv;
++layout(location=8) flat out uvec3 vAtlas;
++
+ void main() {
++    uint block;
++    coatVertex(uint(gl_VertexIndex), ref, blend, block, vUv);
++    vAtlas = uvec3(ref.xy, block);
+     FaunaPoint p = faunaModel(uint(gl_VertexIndex), place, rotation, ref, blend);
+     vNormal = p.normal;
+     vAlbedo = p.albedo;
+diff --git a/RayTrophiStudio/source/shaders/fauna_model_frag.frag b/RayTrophiStudio/source/shaders/fauna_model_frag.frag
+--- a/RayTrophiStudio/source/shaders/fauna_model_frag.frag
++++ b/RayTrophiStudio/source/shaders/fauna_model_frag.frag
+@@ -1,6 +1,11 @@
+ #version 450
+ #extension GL_GOOGLE_include_directive : require
++#extension GL_EXT_buffer_reference2 : require
++#extension GL_EXT_buffer_reference_uvec2 : require
+ #include "fauna_common.glsl"
++#include "fauna_atlas.glsl"
++layout(location=7) in vec2 vUv;
++layout(location=8) flat in uvec3 vAtlas;
+ 
+ layout(location=0) in vec3 vNormal;
+ layout(location=1) in vec3 vAlbedo;
+@@ -13,6 +18,12 @@
+ 
+ void main() {
+     vec3 n = normalize(vNormal);
++    vec3 albedo = vAlbedo;
++    vec2 dx = dFdx(vUv), dy = dFdy(vUv);
++    vec3 edgeA = -dFdx(vView), b = -dFdy(vView);
++    if (vAtlas.z != 0u) {
++        coatShade(CoatTable(vAtlas.xy), vAtlas.z, vUv, dx, dy, edgeA, b, dx, dy, albedo, n);
++    }
+     vec3 v = normalize(vView);
+     if (dot(n, v) < 0.0) n = -n;
+     vec3 sky = mix(vSkyDown, vSkyUp, 0.5 + 0.5 * n.y);
+@@ -22,6 +33,6 @@
+     float a = max(0.04, vRoughness * vRoughness);
+     float d = ndh * ndh * (a * a - 1.0) + 1.0;
+     float spec = 0.04 * a * a / (4.0 * PI * d * d);
+-    vec3 lit = sky * vAlbedo + vSun * ndl * (vAlbedo / PI + spec);
++    vec3 lit = sky * albedo + vSun * ndl * (albedo / PI + spec);
+     outColor = vec4(encode(min(lit, vec3(200.0))), 1.0);
+ }
+diff --git a/RayTrophiStudio/source/shaders/fauna_model_rt.comp b/RayTrophiStudio/source/shaders/fauna_model_rt.comp
+--- a/RayTrophiStudio/source/shaders/fauna_model_rt.comp
++++ b/RayTrophiStudio/source/shaders/fauna_model_rt.comp
+@@ -44,8 +44,14 @@
+     vec3 world = any(isnan(p.world)) || any(isinf(p.world)) ? c.place.xyz : p.world;
+     Points(pc.positions).v[v] = world;
+     Points(pc.normals).v[v] = dot(p.normal,p.normal) > 0.0 ? p.normal : vec3(0,1,0);
+-    Records(pc.records).v[2u*v] = vec4(clamp(p.albedo, vec3(0), vec3(0.95)),
+-        1.0 + faunaRoughness(corner, c.ref, c.blend));
++    // The three previous.w lanes carry BDA low/high and material offset.
++    // Model triangles store the three source indices in coat.w, preserving full UV precision.
++    uint block;
++    vec2 uv;
++    uint source = coatVertex(corner, c.ref, c.blend, block, uv);
++    uint tag = block == 0u ? 0u : uvec3(c.ref.xy,block)[corner % 3u];
++    float attr = block == 0u ? 1.0 + faunaRoughness(corner,c.ref,c.blend) : uintBitsToFloat(source);
++    Records(pc.records).v[2u*v] = vec4(clamp(p.albedo, vec3(0), vec3(0.95)), attr);
+     vec3 old = previous.world;
+-    Records(pc.records).v[2u*v+1u] = vec4(any(isnan(old)) || any(isinf(old)) ? world : old, 0);
++    Records(pc.records).v[2u*v+1u] = vec4(any(isnan(old)) || any(isinf(old)) ? world : old, uintBitsToFloat(tag));
+ }
+diff --git a/RayTrophiStudio/source/shaders/fauna_rt_surface.glsl b/RayTrophiStudio/source/shaders/fauna_rt_surface.glsl
+--- a/RayTrophiStudio/source/shaders/fauna_rt_surface.glsl
++++ b/RayTrophiStudio/source/shaders/fauna_rt_surface.glsl
+@@ -17,15 +17,34 @@
+     return (uint(gl_InstanceCustomIndexEXT) & FAUNA_RT_INSTANCE_FLAG) != 0u;
+ }
+ 
++#include "fauna_atlas.glsl"
++
+ void shadeFaunaSurface(vec3 albedo, vec3 previous, vec3 hitPos, vec3 rayDir, vec3 geomNormal,
+-                       vec3 shadingNormal) {
+-    // Fauna BLAS is an unindexed triangle list. The fourth coat component
+-    // is zero on proxy geometry and 1 + perceptual roughness on model vertices.
+-    VkGeometryData faunaGeo = geometries.g[instances.i[gl_InstanceID].blasIndex];
+-    WaterVertexBuffer surface = WaterVertexBuffer(faunaGeo.waterAddr);
++                       vec3 shadingNormal, WaterVertexBuffer surface, vec3 bary,
++                       vec3 edgeA, vec3 edgeB) {
+     uint base = uint(gl_PrimitiveID) * 6u;
+-    float packed = dot(vec3(surface.w[base].w, surface.w[base+2u].w, surface.w[base+4u].w),
+-                       vec3(1.0 - baryCoord.x - baryCoord.y, baryCoord));
++    vec3 attrs = vec3(surface.w[base].w, surface.w[base+2].w, surface.w[base+4].w);
++    uint block = floatBitsToUint(surface.w[base+5].w);
++    float packed = dot(attrs, bary);
++    if (block != 0u) {
++        uint64_t address = uint64_t(floatBitsToUint(surface.w[base+1].w)) |
++                           (uint64_t(floatBitsToUint(surface.w[base+3].w)) << 32);
++        CoatTable t = CoatTable(address);
++        vec2 uv[3];
++        packed = 1.0;
++        for (int i = 0; i < 3; ++i) {
++            uint at = t.header[1] + 6u * floatBitsToUint(attrs[i]);
++            uv[i] = uintBitsToFloat(uvec2(t.data[at+4],t.data[at+5]));
++            packed += bary[i] * uintBitsToFloat(t.data[at+3]);
++        }
++        vec2 a = uv[1] - uv[0], b = uv[2] - uv[0];
++        float width = gl_HitTEXT / float(gl_LaunchSizeEXT.y);
++        vec3 face = cross(edgeA,edgeB);
++        float area = max(abs(dot(face, rayDir)), 1e-10);
++        vec2 dx = (a * length(edgeB)) * width / area;
++        vec2 dy = (b * length(edgeA)) * width / area;
++        coatShade(t, block, uv[0]+a*bary.y+b*bary.z, dx,dy,edgeA,edgeB,a,b,albedo,shadingNormal);
++    }
+     float roughness = packed < 0.5 ? FAUNA_RT_ROUGHNESS : clamp(packed - 1.0, 0.04, 1.0);
+     // Thin parts (wings, fins) are seen from both sides.
+     vec3 carrier = dot(geomNormal, rayDir) < 0.0 ? geomNormal : -geomNormal;
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+@@ -2027,7 +2027,7 @@
+ 
+ static const MethodDescriptor desc_fauna_status = {
+     "fauna.status", "fauna",
+-    "Read fauna counters, time and rendering costs (drawing, rt_scene, rt_drawing). Each models row has kind, id, model (none/baking/ready/error), error, triangles, lod_triangles and memory_bytes. An unavailable model uses the procedural body.",
++    "Read fauna counters, time and rendering costs (drawing, rt_scene, rt_drawing). Each models row has kind, id, model (none/baking/ready/error), error, triangles, lod_triangles, texture_bytes (included in memory_bytes) and memory_bytes. An unavailable model uses the procedural body.",
+     nullptr,
+     "read", "Read", false, "any",
+     "fauna|status",
+diff --git a/RayTrophiStudio/source/src/Fauna/Models/CreatureLod.cpp b/RayTrophiStudio/source/src/Fauna/Models/CreatureLod.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Models/CreatureLod.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Models/CreatureLod.cpp
+@@ -81,6 +81,7 @@
+ 
+ uint64_t CreatureModel::payloadBytes() const {
+     uint64_t bytes = poses.size() * sizeof(PoseVertex) + surface.size() * sizeof(SurfaceVertex);
++    bytes += (textureWords.size() + materialOffsets.size()) * sizeof(uint32_t);
+     bytes += roughness.size() * sizeof(float);
+     for (const auto& level : detail) {
+         bytes += level.indices.size() * sizeof(uint32_t) + level.slices.size() * sizeof(Slice);
+diff --git a/RayTrophiStudio/source/src/Fauna/Models/CreatureModel.cpp b/RayTrophiStudio/source/src/Fauna/Models/CreatureModel.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Models/CreatureModel.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Models/CreatureModel.cpp
+@@ -7,6 +7,9 @@
+ #include "cgltf.h"
+ 
+ #include <algorithm>
++#include <bit>
++#include <map>
++#include <tuple>
+ #include <cmath>
+ #include <limits>
+ #include <stdexcept>
+@@ -32,70 +35,13 @@
+     }
+ }
+ 
+-// Perturb bind normals once, before the skin palette is sampled. Prefer the
+-// authored tangent and handedness. Derive a basis from UVs for tangentless rigs.
+-void applyCreatureNormals(const cgltf_primitive& p, const CreatureTexture& map,
+-                          std::vector<Vertex>& vertices, const CreatureModel& model,
+-                          uint32_t base) {
+-    const auto* tangent = cgltf_find_accessor(&p, cgltf_attribute_type_tangent, 0);
+-    const auto& full = model.detail[0];
+-    std::vector<Vec3> ts, bs;
+-    if (!tangent) {
+-        ts.resize(vertices.size() - base, Vec3(0, 0, 0));
+-        bs = ts;
+-        for (size_t i = full.slices.back().first; i < full.indices.size(); i += 3) {
+-            const auto* tri = &full.indices[i];
+-            const auto* a = model.surface[tri[0]].uv;
+-            const auto* b = model.surface[tri[1]].uv;
+-            const auto* c = model.surface[tri[2]].uv;
+-            const Vec3 u = vertices[tri[1]].point - vertices[tri[0]].point;
+-            const Vec3 v = vertices[tri[2]].point - vertices[tri[0]].point;
+-            const float du = b[0] - a[0], dv = b[1] - a[1];
+-            const float eu = c[0] - a[0], ev = c[1] - a[1];
+-            const float det = du * ev - dv * eu;
+-            if (std::abs(det) < 1e-10f) {
+-                continue;
+-            }
+-            for (unsigned k = 0; k < 3; ++k) {
+-                ts[tri[k] - base] += (u * ev - v * dv) / det;
+-                bs[tri[k] - base] += (v * du - u * eu) / det;
+-            }
+-        }
+-    }
+-    for (size_t i = base; i < vertices.size(); ++i) {
+-        const Vec3 n = vertices[i].normal.normalize();
+-        Vec3 t;
+-        float sign;
+-        if (tangent) {
+-            float data[4];
+-            require(tangent->type == cgltf_type_vec4, "TANGENT");
+-            readValues(tangent, i - base, data, 4);
+-            t = Vec3(data[0], data[1], data[2]);
+-            sign = data[3];
+-        } else {
+-            t = ts[i - base];
+-            sign = n.cross(t).dot(bs[i - base]) < 0 ? -1.f : 1.f;
+-        }
+-        t = t - n * n.dot(t);
+-        if (t.length_squared() < 1e-12f) {
+-            continue;
+-        }
+-        t = t.normalize();
+-        float rgb[] = {1, 1, 1, 1};
+-        map.tint(rgb, model.surface[i].uv);
+-        const float scale = p.material->normal_texture.scale;
+-        const Vec3 perturbed = t * ((2 * rgb[0] - 1) * scale) +
+-            n.cross(t) * ((2 * rgb[1] - 1) * scale * sign) + n * (2 * rgb[2] - 1);
+-        if (perturbed.length_squared() > 1e-12f) {
+-            vertices[i].normal = perturbed.normalize();
+-        }
+-    }
+-}
++using MapKey = std::tuple<const cgltf_image*, const cgltf_sampler*, bool>;
++using AtlasCache = std::map<MapKey, uint32_t>;
+ 
+ void appendPrimitive(const GltfRigSource& src, const cgltf_skin& skin,
+                      const cgltf_primitive& p, const std::string& path,
+                      std::vector<Vertex>& vertices,
+-                     CreatureModel& model) {
++                     CreatureModel& model, AtlasCache& cache) {
+     require(p.type == cgltf_primitive_type_triangles && !p.targets_count,
+             "expected triangle skin without morph targets");
+     auto attr = [&](cgltf_attribute_type type) { return cgltf_find_accessor(&p, type, 0); };
+@@ -124,6 +70,36 @@
+     if (pbr) {
+         rough.load(p, path, &p.material->pbr_metallic_roughness.metallic_roughness_texture);
+     }
++    const bool tinted = pbr && p.material->pbr_metallic_roughness.base_color_texture.texture;
++    auto& words = model.textureWords;
++    uint32_t materialOffset = 0;
++    auto intern = [&](const cgltf_texture* source, const CreatureTexture& map, bool linear) {
++        const MapKey key{source->image, source->sampler, linear};
++        auto [it, added] = cache.try_emplace(key, 0u);
++        if (added) {
++            it->second = map.appendMips(words, !linear);
++        }
++        return it->second;
++    };
++    if (mapped || tinted) {
++        if (words.empty()) {
++            words.push_back(0); // no map
++        }
++        materialOffset = static_cast<uint32_t>(words.size());
++        words.resize(words.size() + 6);
++        if (tinted) {
++            const auto* colorMap = p.material->pbr_metallic_roughness.base_color_texture.texture;
++            words[materialOffset] = intern(colorMap, texture, false);
++            for (int i = 0; i < 3; ++i) {
++                const auto factor = p.material->pbr_metallic_roughness.base_color_factor[i];
++                words[materialOffset + 2 + i] = std::bit_cast<uint32_t>(factor);
++            }
++        }
++        if (mapped) {
++            words[materialOffset + 1] = intern(p.material->normal_texture.texture, normals, true);
++            words[materialOffset + 5] = std::bit_cast<uint32_t>(p.material->normal_texture.scale);
++        }
++    }
+     const auto base = static_cast<uint32_t>(vertices.size());
+     require(pos->count <= 1000000u - base, "vertex budget");
+     for (size_t i = 0; i < pos->count; ++i) {
+@@ -156,6 +132,7 @@
+         rough.tint(channels, surface.uv);
+         const float factor = pbr ? p.material->pbr_metallic_roughness.roughness_factor : 0.8f;
+         model.roughness.push_back(std::clamp(channels[1] * factor, 0.0f, 1.0f));
++        model.materialOffsets.push_back(materialOffset);
+         model.surface.push_back(surface);
+     }
+     auto& full = model.detail[0];
+@@ -170,9 +147,6 @@
+         require(index < pos->count, "index outside POSITION");
+         full.indices.push_back(base + static_cast<uint32_t>(index));
+     }
+-    if (mapped) {
+-        applyCreatureNormals(p, normals, vertices, model, base);
+-    }
+ }
+ 
+ void sample(const rtimport::ImportedModel& rig, const std::shared_ptr<AnimationData>& clip,
+@@ -239,6 +213,7 @@
+         GltfRigSource src;
+         if (!rtimport::readGltfRig(path, src, error)) return false;
+         CreatureModel model;
++        AtlasCache cache;
+         std::vector<Vertex> vertices;
+         const auto& doc = *src.document;
+         require(doc.skins_count == 1, "expected one skin");
+@@ -246,7 +221,7 @@
+             const auto& node = doc.nodes[i];
+             if (!node.mesh || !node.skin) continue;
+             for (size_t j = 0; j < node.mesh->primitives_count; ++j) {
+-                appendPrimitive(src, *node.skin, node.mesh->primitives[j], path, vertices, model);
++                appendPrimitive(src, *node.skin, node.mesh->primitives[j], path, vertices, model, cache);
+             }
+         }
+         require(!vertices.empty(), "no skinned geometry");
+diff --git a/RayTrophiStudio/source/src/Fauna/Models/CreatureTexture.cpp b/RayTrophiStudio/source/src/Fauna/Models/CreatureTexture.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Models/CreatureTexture.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Models/CreatureTexture.cpp
+@@ -156,6 +156,61 @@
+     }
+ }
+ 
++// sRGB colour and linear normal components. Each level stores a start
++// offset so fragments can select adjacent levels without walking the chain.
++uint32_t CreatureTexture::appendMips(std::vector<uint32_t>& words, bool srgb) const {
++    const auto header = static_cast<uint32_t>(words.size());
++    words.insert(words.end(), {uint32_t(width_), uint32_t(height_), 0,
++                               uint32_t(wrapS_), uint32_t(wrapT_)});
++    int w = width_, h = height_;
++    const auto levels = uint32_t(std::floor(std::log2((std::max)(w, h)))) + 1;
++    words.resize(words.size() + levels);
++    auto pack = [](float x, bool color) {
++        if (color) {
++            x = x <= 0.0031308f ? 12.92f * x : 1.055f * std::pow(x, 1.f / 2.4f) - 0.055f;
++        }
++        return uint32_t(std::clamp(x, 0.f, 1.f) * 255.f + 0.5f);
++    };
++    for (uint32_t i = 0; i < levels; ++i) {
++        const auto offset = uint32_t(words.size());
++        words[header + 5 + i] = offset;
++        words[header + 2] = i;
++        const int prevW = w, prevH = h;
++        if (i) {
++            w = (std::max)(1, w / 2);
++            h = (std::max)(1, h / 2);
++        }
++        for (int y = 0; y < h; ++y) {
++            for (int x = 0; x < w; ++x) {
++                uint32_t rgba = 0;
++                for (int c = 0; c < 4; ++c) {
++                    const bool color = srgb && c < 3;
++                    uint32_t v = 0;
++                    if (!i) {
++                        v = pack(pixels_[4 * (y * w + x) + c], color);
++                    } else {
++                        const auto last = words[header + 4 + i];
++                        int count = 0;
++                        float sum = 0;
++                        for (int b = y * prevH / h; b < (y + 1) * prevH / h; ++b) {
++                            for (int a = x * prevW / w; a < (x + 1) * prevW / w; ++a) {
++                                const auto pixel = words[last + b * prevW + a];
++                                const float x8 = float((pixel >> (8 * c)) & 255u) / 255.f;
++                                sum += color ? srgbToLinear(x8) : x8;
++                                ++count;
++                            }
++                        }
++                        v = pack(sum / count, color);
++                    }
++                    rgba |= v << (8 * c);
++                }
++                words.push_back(rgba);
++            }
++        }
++    }
++    return header;
++}
++
+ void CreatureTexture::tint(float* rgba, const float* uv) const {
+     if (!rgba || !uv) fail("tint requires non-null rgba and uv");
+     const float u = wrapCoordinate(uv[0], wrapS_);
+diff --git a/RayTrophiStudio/source/src/Fauna/Models/CreatureTexture.h b/RayTrophiStudio/source/src/Fauna/Models/CreatureTexture.h
+--- a/RayTrophiStudio/source/src/Fauna/Models/CreatureTexture.h
++++ b/RayTrophiStudio/source/src/Fauna/Models/CreatureTexture.h
+@@ -3,6 +3,7 @@
+ #include "cgltf.h"
+ 
+ #include <string>
++#include <cstdint>
+ #include <vector>
+ 
+ namespace Fauna {
+@@ -16,6 +17,7 @@
+ 
+     void load(const cgltf_primitive& primitive, const std::string& modelPath,
+               const cgltf_texture_view* dataMap = nullptr);
++    uint32_t appendMips(std::vector<uint32_t>& words, bool srgb) const;
+     void tint(float* rgba, const float* uv) const;
+ 
+ private:
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.cpp b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.cpp
+@@ -85,6 +85,7 @@
+     uint64_t bytes = 6 * sizeof(uint32_t) + model.surface.size() * sizeof(SurfaceVertex)
+                      + model.poses.size() * sizeof(PoseVertex);
+     for (const auto& level : model.detail) bytes += level.indices.size() * sizeof(uint32_t);
++    bytes += (model.textureWords.size() + model.materialOffsets.size()) * sizeof(uint32_t);
+     return bytes;
+ }
+ 
+@@ -98,11 +99,15 @@
+         offset += static_cast<uint32_t>(bytes / 4);
+     };
+     words[0] = static_cast<uint32_t>(model.surface.size());
++    // Layout: material offsets, atlas, surface, pose samples, LOD indices.
++    // A zero pose offset identifies legacy synthetic tables.
++    append(1, model.materialOffsets);
++    append(1, model.textureWords);
+     append(1, model.surface);
+     // The opaque model shader consumes roughness in the alpha slot.
+     // Keep source alpha and UVs intact for subsequent material passes.
+     for (size_t i = 0; i < model.surface.size(); ++i) {
+-        std::memcpy(words + 6 + i * 6 + 3, &model.roughness[i], sizeof(float));
++        std::memcpy(words + 6 + words[1] + i * 6 + 3, &model.roughness[i], sizeof(float));
+     }
+     append(2, model.poses);
+     for (unsigned i = 0; i < 3; ++i) append(3 + i, model.detail[i].indices);
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.cpp b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.cpp
+@@ -137,6 +137,7 @@
+                 const auto count = a.baked.model.detail[i].indices.size();
+                 a.status.triangles[i] = static_cast<uint32_t>(count / 3);
+             }
++            a.status.textureBytes = a.baked.model.textureWords.size() * sizeof(uint32_t);
+             a.status.bytes = a.baked.byteSize();
+             a.status.state = "ready";
+         } catch (const std::exception& e) {
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.h b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.h
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.h
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelGpu.h
+@@ -13,7 +13,7 @@
+ struct ModelStatus {
+     std::string state = "none", error;
+     uint32_t triangles[3]{};
+-    uint64_t bytes = 0;
++    uint64_t bytes = 0, textureBytes = 0;
+ };
+ 
+ struct ModelDraw {
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelStatus.h b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelStatus.h
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelStatus.h
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelStatus.h
+@@ -56,7 +56,8 @@
+     }
+     rows.push_back({{"kind", group}, {"id", id}, {"model", status.state},
+                     {"error", status.error}, {"triangles", status.triangles[0]},
+-                    {"lod_triangles", status.triangles}, {"memory_bytes", status.bytes}});
++                    {"lod_triangles", status.triangles}, {"memory_bytes", status.bytes},
++                    {"texture_bytes", status.textureBytes}});
+ }
+ 
+ template<class Span>
+diff --git a/scripts/ipc_descriptor_overlay.json b/scripts/ipc_descriptor_overlay.json
+--- a/scripts/ipc_descriptor_overlay.json
++++ b/scripts/ipc_descriptor_overlay.json
+@@ -10520,7 +10520,7 @@
+     "summary": "Read the fauna settings of this scene."
+   },
+   "fauna.status": {
+-    "summary": "Read fauna counters, time and rendering costs (drawing, rt_scene, rt_drawing). Each models row has kind, id, model (none/baking/ready/error), error, triangles, lod_triangles and memory_bytes. An unavailable model uses the procedural body."
++    "summary": "Read fauna counters, time and rendering costs (drawing, rt_scene, rt_drawing). Each models row has kind, id, model (none/baking/ready/error), error, triangles, lod_triangles, texture_bytes (included in memory_bytes) and memory_bytes. An unavailable model uses the procedural body."
+   },
+   "fauna.sample": {
+     "summary": "Explain why each species is or is not present at a point.",
+diff --git a/scripts/test/creature_model_texture_fixture.py b/scripts/test/creature_model_texture_fixture.py
+--- a/scripts/test/creature_model_texture_fixture.py
++++ b/scripts/test/creature_model_texture_fixture.py
+@@ -33,7 +33,11 @@
+ data["textures"].append({"source": 1})
+ data["materials"][0]["normalTexture"] = {"index": 1}
+ data["materials"][0]["pbrMetallicRoughness"]["metallicRoughnessTexture"] = {"index": 1}
++# A black/white sRGB pair must downsample to 188, not 128.
++pair = (png[:8] + chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 1, 8, 2, 0, 0, 0)) +
++        chunk(b"IDAT", zlib.compress(bytes([0, 0, 0, 0, 255, 255, 255]))) + chunk(b"IEND", b""))
+ for name, uri in [("embedded", "data:image/png;base64," + base64.b64encode(png).decode()),
++                  ("srgb", "data:image/png;base64," + base64.b64encode(pair).decode()),
+                   ("badimage", "data:image/png;base64,AA==")]:
+     data["images"] = [{"uri": uri}, {"uri": "data:image/png;base64," + base64.b64encode(maps).decode()}]
+     (root / (name + ".gltf")).write_text(json.dumps(data), encoding="utf-8")
+diff --git a/scripts/test/rt_creature_models.py b/scripts/test/rt_creature_models.py
+--- a/scripts/test/rt_creature_models.py
++++ b/scripts/test/rt_creature_models.py
+@@ -14,6 +14,7 @@
+         state = row["model"]
+         assert state in {"none", "baking", "ready", "error"}, row
+         assert isinstance(row["error"], str) and bool(row["error"]) == (state == "error"), row
++        assert 0 <= row["texture_bytes"] <= row["memory_bytes"]
+         lod = row["lod_triangles"]
+         assert len(lod) == 3 and row["triangles"] == lod[0], row
+         if state == "ready":
+diff --git a/tests/creature_model_gpu.cpp b/tests/creature_model_gpu.cpp
+--- a/tests/creature_model_gpu.cpp
++++ b/tests/creature_model_gpu.cpp
+@@ -38,6 +38,31 @@
+ 
+ int main(int argc, char** argv) {
+     assert(argc == 2);
++    for (const char* animal : {"red_deer", "wolf", "fox"}) {
++        ModelSpec live;
++        live.path = std::string("RayTrophiStudio/assets/fauna/models/") + animal + ".glb";
++        if (!std::ifstream(live.path)) {
++            continue;
++        }
++        live.present = true;
++        const auto asset = bakeModelAsset(live, CreatureKind::Animal);
++        if (!asset.error.empty()) {
++            std::cerr << animal << ": " << asset.error << std::endl;
++            return 1;
++        }
++        const auto& model = asset.model;
++        const auto& atlas = model.textureWords;
++        assert(model.surface.size() == model.materialOffsets.size());
++        for (auto index : model.materialOffsets) {
++            assert(index && atlas.at(index));
++            const auto image = atlas.at(index);
++            const auto last = atlas.at(image + 2);
++            assert(last > 0 && atlas.at(image + 5 + last) < atlas.size());
++        }
++        std::cout << animal << " vertices=" << model.surface.size()
++                  << " pose_bytes=" << model.poses.size() * sizeof(PoseVertex)
++                  << " texture_bytes=" << atlas.size() * 4 << std::endl;
++    }
+     nlohmann::json report = nlohmann::json::array();
+     for (auto group : {"animals", "birds", "fish"}) {
+         auto catalog = ModelReport::readCatalog(group);
+@@ -61,8 +86,8 @@
+     assert(bake.error.empty() && bake.radius > 0 && bake.byteSize() == ready.bytes);
+     std::vector<uint32_t> words(bake.byteSize() / 4 + 1, 0xdeadbeef);
+     bake.pack(words.data());
+-    assert(words.back() == 0xdeadbeef && words[0] == 40 && words[1] == 0);
+-    assert(words[2] == 40 * 6);
++    assert(words.back() == 0xdeadbeef && words[0] == 40 && words[1] == 40);
++    assert(words[2] == 40 * 7);
+     for (unsigned i = 0; i < 3; ++i) {
+         const auto& indices = bake.model.detail[i].indices;
+         assert(indices.size() == ready.triangles[i] * 3);
+@@ -82,17 +107,21 @@
+         return 1;
+     }
+     assert(std::abs(textured.model.roughness.at(0) - 0.8f * 128 / 255) < 1e-5f);
+-    bool perturbed = false;
+-    for (size_t i = 0; i < textured.model.surface.size(); ++i) {
+-        const float* a = textured.model.poses[i].normal;
+-        const float* b = bake.model.poses[i].normal;
+-        for (int j = 0; j < 3; ++j) {
+-            perturbed |= std::abs(a[j] - b[j]) > 0.01f;
+-        }
+-    }
+-    assert(perturbed);
++    const auto& atlas = textured.model.textureWords;
++    const auto block = textured.model.materialOffsets[0];
++    assert(block && atlas.at(block) && atlas.at(block + 1));
++    assert(atlas.at(atlas.at(block)) == 1);
++    assert(atlas.at(atlas.at(block + 1) + 1) == 1);
+     const float* color = textured.model.surface[0].color;
+     assert(std::abs(color[0] - 0.55f * 0.21586f) < 0.0001f && color[2] == 0);
++    assert((atlas.at(atlas.at(atlas.at(block) + 5)) & 255u) == 128u);
++    assert((atlas.at(atlas.at(atlas.at(block + 1) + 5)) & 255u) == 220u);
++    texture.path = std::string(argv[1]) + "/srgb.gltf";
++    const auto pair = bakeModelAsset(texture, CreatureKind::Animal);
++    assert(pair.error.empty());
++    const auto& chain = pair.model.textureWords;
++    const auto colorMap = chain.at(pair.model.materialOffsets.at(0));
++    assert(chain.at(colorMap + 2) == 1 && (chain.at(chain.at(colorMap + 6)) & 255u) == 188u);
+     texture.path = std::string(argv[1]) + "/badimage.gltf";
+     assert(!bakeModelAsset(texture, CreatureKind::Animal).error.empty());
+     ModelReport::append(report, CreatureKind::Animal, "animals", "missing", bad);
+diff --git a/RayTrophiStudio/source/shaders/closesthit.rchit b/RayTrophiStudio/source/shaders/closesthit.rchit
+--- a/RayTrophiStudio/source/shaders/closesthit.rchit
++++ b/RayTrophiStudio/source/shaders/closesthit.rchit
+@@ -1047,7 +1047,8 @@
+                   + record.w[i2 * 2].rgb * bary.z;
+         vec3 previous = record.w[i0 * 2 + 1].xyz * bary.x + record.w[i1 * 2 + 1].xyz * bary.y
+                       + record.w[i2 * 2 + 1].xyz * bary.z;
+-        shadeFaunaSurface(coat, previous, hitPos, rayDir, geomNormalRaw, worldNormal);
++        shadeFaunaSurface(coat, previous, hitPos, rayDir, geomNormalRaw, worldNormal,
++                          record, bary, objV1 - objV0, objV2 - objV0);
+         return;
+     }
+ 
+diff --git a/RayTrophiStudio/source/shaders/fauna_atlas.glsl b/RayTrophiStudio/source/shaders/fauna_atlas.glsl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/shaders/fauna_atlas.glsl
+@@ -0,0 +1,62 @@
++// Per-species BDA. Offsets refer to the first atlas word after vertex metadata.
++layout(buffer_reference, std430, buffer_reference_align=4) readonly buffer CoatTable {
++    uint header[6];
++    uint data[];
++};
++
++int coatWrap(int i, int size, uint mode) {
++    if (mode == 33071u) return clamp(i, 0, size - 1);
++    int period = mode == 33648u ? size * 2 : size;
++    int j = (i % period + period) % period;
++    return j < size ? j : period - 1 - j;
++}
++
++vec3 coatTexel(CoatTable t, uint start, ivec2 size, ivec2 pos, uvec2 wrap, bool srgb) {
++    int x = coatWrap(pos.x, size.x, wrap.x);
++    int y = coatWrap(pos.y, size.y, wrap.y);
++    vec3 c = unpackUnorm4x8(t.data[start + uint(y * size.x + x)]).rgb;
++    if (!srgb) return c;
++    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), greaterThan(c,vec3(0.04045)));
++}
++
++vec3 coatBilinear(CoatTable t, uint map, vec2 uv, int level, bool srgb) {
++    ivec2 size = max(ivec2(1), ivec2(t.data[map], t.data[map+1]) >> level);
++    uint start = t.header[0] + t.data[map+5+level];
++    uvec2 wrap = uvec2(t.data[map+3], t.data[map+4]);
++    vec2 f = uv * vec2(size) - 0.5;
++    ivec2 p = ivec2(floor(f));
++    vec2 w = fract(f);
++    return mix(mix(coatTexel(t,start,size,p,wrap,srgb), coatTexel(t,start,size,p+ivec2(1,0),wrap,srgb),w.x),
++               mix(coatTexel(t,start,size,p+ivec2(0,1),wrap,srgb),
++                   coatTexel(t,start,size,p+ivec2(1,1),wrap,srgb),w.x),w.y);
++}
++
++vec3 coatSample(CoatTable t, uint slot, vec2 uv, vec2 dx, vec2 dy, bool srgb) {
++    uint map = t.header[0] + t.data[slot];
++    vec2 size = vec2(t.data[map], t.data[map+1]);
++    float span = max(length(dx * size), length(dy * size));
++    float level = min(log2(max(1.0, span)), float(t.data[map+2]));
++    return mix(coatBilinear(t,map,uv,int(level),srgb), coatBilinear(t,map,uv,int(ceil(level)),srgb),
++               fract(level));
++}
++
++void coatShade(CoatTable t, uint block, vec2 uv, vec2 dx, vec2 dy,
++               vec3 edgeA, vec3 edgeB, vec2 a, vec2 b, inout vec3 albedo, inout vec3 n) {
++    uint slot = t.header[0] + block;
++    if (t.data[slot] != 0u) {
++        vec3 factor = uintBitsToFloat(uvec3(t.data[slot+2],t.data[slot+3],t.data[slot+4]));
++        albedo = coatSample(t,slot,uv,dx,dy,true) * factor;
++    }
++    float det = a.x*b.y - a.y*b.x;
++    if (t.data[slot+1] == 0u || abs(det) < 1e-14) return;
++    vec3 s = (edgeA*b.y - edgeB*a.y) / det;
++    vec3 tangent = s - dot(s,n)*n;
++    if (dot(tangent,tangent) < 1e-12) return;
++    tangent = normalize(tangent);
++    vec3 bitangent = cross(n,tangent);
++    bitangent *= sign(dot(bitangent,(edgeB*a.x - edgeA*b.x) / det));
++    vec3 m = coatSample(t,slot+1,uv,dx,dy,false) * 2.0 - 1.0;
++    m.xy *= uintBitsToFloat(t.data[slot+5]);
++    vec3 mapped = mat3(tangent,bitangent,n)*m;
++    if (dot(mapped,mapped) > 1e-10) n = normalize(mapped);
++}
+diff --git a/RayTrophiStudio/source/src/Backend/VulkanBackend_FaunaRt.cpp b/RayTrophiStudio/source/src/Backend/VulkanBackend_FaunaRt.cpp
+--- a/RayTrophiStudio/source/src/Backend/VulkanBackend_FaunaRt.cpp
++++ b/RayTrophiStudio/source/src/Backend/VulkanBackend_FaunaRt.cpp
+@@ -96,7 +96,9 @@
+     std::unordered_set<uint64_t> builtModels;
+     VulkanRT::BufferHandle positions; // vec3 per vertex: BLAS vertex buffer
+     VulkanRT::BufferHandle normals;   // vec3 per vertex
+-    VulkanRT::BufferHandle records;   // colour and previous position, vec4 each, per vertex
++    // Two vec4 per vertex. Textured triangles also carry atlas address, block and
++    // source indices in w. Their immutable BDA tables live through releaseModels().
++    VulkanRT::BufferHandle records;
+     VulkanRT::BufferHandle herd;      // looks, then one Row per creature
+     uint32_t blasIndex = UINT32_MAX;  // m_device->m_blasList
+     uint32_t tlasIndex = UINT32_MAX;  // m_vkInstances

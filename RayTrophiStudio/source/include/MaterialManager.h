@@ -85,7 +85,9 @@ public:
      * @param mat Material to add if not exists
      * @return Material ID
      */
-    uint16_t getOrCreateMaterialID(const std::string& name, std::shared_ptr<Material> mat);
+    uint16_t getOrCreateMaterialID(const std::string& name,
+                                   std::shared_ptr<Material> mat,
+                                   bool refreshImportedMaps = false);
 
     /**
      * @brief Check if material exists
@@ -103,6 +105,8 @@ public:
      * @brief Clear all materials (use with caution)
      */
     void clear();
+    // Replace retired slots in place. Never renumber IDs stored in scene DNA.
+    bool retireUnused(const std::vector<uint16_t>& ids, uint64_t expectedGeneration);
 
     /**
      * @brief Monotonic id of the current registry population.

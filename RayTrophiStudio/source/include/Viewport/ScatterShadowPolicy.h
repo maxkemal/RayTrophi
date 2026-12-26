@@ -42,6 +42,7 @@ struct Resolved {
     Mode effective_mode = Mode::All;
     float distance_m = 0.0f;
     int lod_bias = 0;
+    bool autoTree = false;
 };
 
 inline Mode modeOf(const Settings& s) {
@@ -92,6 +93,7 @@ inline Resolved resolve(const Settings& s, bool foliage, float maxRadius = 0.0f)
             r.distance_m = kAutoSmallFoliageDistanceM;
             r.lod_bias = kAutoFoliageLodBias;
         } else if (foliage) {
+            r.autoTree = true;
             // Large wind foliage (trees): cast in all cascades, using LOD1+ in shadows.
             r.effective_mode = Mode::All;
             r.distance_m = 0.0f;
@@ -134,18 +136,16 @@ inline std::uint64_t signature(std::uint64_t h, const Resolved& r) {
     auto mix = [&h](std::uint32_t v) { h = (h ^ v) * 1099511628211ull; };
     mix(static_cast<std::uint32_t>(r.effective_mode));
     mix(floatBits(r.distance_m));
+    mix(r.autoTree ? 1u : 0u);
     mix(static_cast<std::uint32_t>(r.lod_bias));
     return h;
 }
 
 // Target LOD level (0 = full, 1 = LOD1, 2 = LOD2) for shadow depth rendering.
-// ★ The same for EVERY view of a caster -- no per-cascade step. A step (LOD1
-//   in the nearest sun cascade, LOD2 beyond) made a tree's canopy denser
-//   inside the ~5 m nearest cascade of an FPS camera: sun gaps on the ground
-//   closed as the player walked up to them (RoadValley fir, 2026-12-15).
-//   Cheaper distant shadows come from lod_bias, which applies everywhere.
-inline int targetShadowLodLevel(const Resolved& r, bool /*perspective*/, unsigned /*cascadeOrdinal*/) {
-    return clampBias(r.lod_bias);
+// Only automatically classified trees shift to LOD2 behind the first sun
+// cascade. Keep explicit group bias and all local-light choices intact.
+inline int targetShadowLodLevel(const Resolved& r, bool perspective, unsigned ordinal) {
+    return r.autoTree && !perspective && ordinal > 0 ? 2 : clampBias(r.lod_bias);
 }
 
 // True when a scatter caster should be skipped for this shadow view.

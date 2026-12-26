@@ -74,10 +74,13 @@ WaterRiverMeshData buildRiverRibbonMesh(const RiverCurve& curve,
             const float lateral = metres / halfW;
             const float u = std::clamp(0.5f + 0.5f * lateral, 0.0f, 1.0f);
             const bool isBankEdge = std::fabs(lateral) > 0.999f;
+            const float edgeDist01 = (std::max)(0.0f, 1.0f - std::fabs(lateral));
+            const float bankTaper = 1.0f - std::clamp(edgeDist01 / 0.14f, 0.0f, 1.0f);
+            const float smoothSkirt = bankTaper * bankTaper * (3.0f - 2.0f * bankTaper);
 
             WaterRiverVertex v;
             v.posX = rs.center.x + rs.right.x * (lateral * halfW);
-            v.posY = rs.center.y - (isBankEdge ? options.bankSkirtDropMeters * (1.0f - rs.waterfall) : 0.0f);
+            v.posY = rs.center.y - options.bankSkirtDropMeters * smoothSkirt * (1.0f - rs.waterfall);
             v.posZ = rs.center.z + rs.right.z * (lateral * halfW);
             v.alongMeters = rs.along;
             // The shader takes the across direction from the horizontal part of
@@ -87,8 +90,9 @@ WaterRiverMeshData buildRiverRibbonMesh(const RiverCurve& curve,
             v.flowDirY = rs.tangent.y;
             v.flowDirZ = rs.tangent.z - rs.right.x * lean;
             v.crossUV = u;
-            // Authored channel profile: used where no ground was baked.
-            v.depth = rs.depth * (isBankEdge ? 0.02f : (std::max)(0.0f, 1.0f - lateral * lateral));
+            // Authored channel profile: smooth shallow taper into the bank skirt.
+            const float channelProfile = (std::max)(0.0f, 1.0f - lateral * lateral);
+            v.depth = isBankEdge ? 0.0f : rs.depth * channelProfile * (1.0f - 0.65f * smoothSkirt);
             v.speed = rs.speed;
             v.foamPotential = rs.foam;
             v.waterfallFactor = rs.waterfall;

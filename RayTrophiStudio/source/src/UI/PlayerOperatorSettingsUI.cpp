@@ -352,8 +352,11 @@ static void renderSettings(const json &render) {
                   {"scene", "three_point"}, "scene");
             toggle("player.render_taa", "Temporal anti-aliasing (TAA)", "taa");
             toggle("player.render_dof", "Depth of field (DoF)", "dof");
-            toggle("player.render_depth_prepass", "Depth prepass", "depth_prepass", true);
 #ifdef __ANDROID__
+            // Desktop has no box for this: single-pass raster needs the prepass,
+            // and without it RoadValley went from ~12 to 42 ms with no hint why.
+            // Still switchable for diagnosis: viewport.set_raster_depth_prepass.
+            toggle("player.render_depth_prepass", "Depth prepass", "depth_prepass", true);
             toggle("player.render_surface_normal_maps", "Surface normal maps",
                    "surface_normal_maps", false);
 #else
@@ -404,6 +407,13 @@ static void renderSettings(const json &render) {
                     }
                     if (traced) {
                         toggle("player.render_probe_bounce", "Probe multi-bounce", "probe_bounce");
+                        float fill = render.value("probe_shadow_fill", 0.7f);
+                        ImGui::SetNextItemWidth(S(180));
+                        if (ImGui::SliderFloat(
+                                trId("player.render_probe_shadow_fill", "Shadow fill light"), &fill,
+                                0.0f, 1.0f, "%.2f")) {
+                            call("render.configure", {{"probe_shadow_fill", fill}});
+                        }
                     }
                 }
                 ImGui::Unindent(S(16));

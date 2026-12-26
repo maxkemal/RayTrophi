@@ -193,6 +193,26 @@ inline constexpr TreeProfile balsam_poplar{
     6, 0.99, 0.76, 1, 1, 0, 0.314,
     {}, &balsam_poplar_crown, false, &balsam_poplar_blade, 1};
 
+inline constexpr CrownForm white_poplar_crown{
+    0.93, {0.64, 0.84, 0.97, 0.69, 0.19},
+    0.118, std::nullopt, 0.87, false, 0, 0};
+inline constexpr BroadleafProfile white_poplar_blade{
+    BladeKind::Scalloped, 0.345, 5, 8, 0, 0, 0.221, 0, 0, false};
+inline constexpr TreeProfile white_poplar{
+    "White Poplar", GrowthForm::Spreading, "maple", "lenticel",
+    6, 0.93, 0.76, 1, 1, 0, 0.446,
+    {}, &white_poplar_crown, false, &white_poplar_blade, 1};
+
+inline constexpr CrownForm european_aspen_crown{
+    0.89, {0.62, 0.9, 0.95, 0.69, 0.22},
+    0.09, std::nullopt, 1.17, false, 0, 0};
+inline constexpr BroadleafProfile european_aspen_blade{
+    BladeKind::Scalloped, 0, 0, 7, 15, 0, 0, 0, 0, false};
+inline constexpr TreeProfile european_aspen{
+    "European Aspen", GrowthForm::Spreading, "round", "lenticel",
+    6, 0.89, 0.76, 1, 1, 0, 0.51,
+    {}, &european_aspen_crown, false, &european_aspen_blade, 1};
+
 inline constexpr CrownForm wych_elm_crown{
     0.75, {1.1052727272727272, 1.0210572727272726, 0.85, 0.6063127272727273, 0.24157636363636364},
     0.1, std::nullopt, 0.93, false, 0, 0};

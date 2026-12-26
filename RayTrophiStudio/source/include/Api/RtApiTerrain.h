@@ -146,6 +146,7 @@ struct TerrainLayerInfo {
     ///     soft ones - while the unmasked field keeps driving erosion
     ///     resistance and soil capacity.
     /// Set this to paint the slot regardless of what covers it.
+    int terrain_blend = 0;
     bool overlay_ignore_cover = false;
 
     // ---- Measured drive signal (semantic overlay slots only) ----
@@ -191,7 +192,7 @@ Result setTerrainLayer(const std::string& terrain_name, int slot,
                        const std::string* material,
                        const float* uv_scale,
                        const float* overlay_strength,
-                       const bool* overlay_ignore_cover);
+                       const bool* overlay_ignore_cover, const int* terrain_blend = nullptr);
 // `resolution` is the FIELD grid; `mesh_resolution` is the vertex grid (0 =
 // follow the field). Both are creation parameters because decimating after the
 // fact still pays one full-resolution acceleration-structure build.
@@ -209,11 +210,33 @@ struct TerrainEvaluationInfo {
     float progress = 0.0f;
     unsigned int current_node_id = 0;
     std::string error;
+    /// What the last evaluation had to redo: "material" (splat/SatMap only, geometry and
+    /// BVH untouched), "foliage" (scatter only), "full", or "" before the first one.
+    std::string path;
 };
 
 Result evaluateTerrain(const std::string& terrain_name, TerrainEvaluationInfo& out_info);
 Result getTerrainEvaluationStatus(const std::string& terrain_name, TerrainEvaluationInfo& out_info);
 Result cancelTerrainEvaluation(const std::string& terrain_name);
+
+// Keeps the result of an erosion node with the project, so opening it again gives
+// exactly the same ground. A frozen node never runs and never pulls its inputs.
+struct TerrainFrozenNodeInfo {
+    unsigned int node_id = 0;
+    std::string node_name;
+    std::string type_id;
+    std::string state;             // "live"|"pending"|"frozen"|"suspended"
+    bool settings_changed = false; // the node or one above it was edited after the capture
+    int width = 0;
+    int height = 0;
+    unsigned long long bytes = 0;
+    std::string file;              // next to the project file; empty until it is saved
+};
+
+Result listTerrainFrozenNodes(const std::string& terrain_name, std::vector<TerrainFrozenNodeInfo>& out);
+// Freezing a frozen node captures it again. The change reaches the terrain with evaluateTerrain.
+Result setTerrainNodeFrozen(const std::string& terrain_name, unsigned int node_id, bool frozen,
+                            TerrainFrozenNodeInfo& out);
 
 struct TerrainErosionSettings {
     std::string type = "hydraulic";  // hydraulic|thermal|fluvial|wind

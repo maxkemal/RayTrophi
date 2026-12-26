@@ -1,6 +1,9 @@
 # Yaşayan Dünya: uygulama planı ve iş bölümü
 
-> **Durum:** AKTİF — 2026-12-22. Kararlar ve ağır çekirdek Claude'da (kullanıcı kararı). Kod yazılmadı. Sıra ve sorumluluk için **bu dosya** geçerlidir;
+> **23 Aralık 2026** · Kapı 2 canlı denemesi sonrasında §4.0.5 entegrasyonları eklendi. H6/H7 ve E3a Antigravity’de. Aşağıdaki tablo güncel uygulama durumunu gösterir. Eski aşamalardaki iş bölümü ilk planı anlatır.
+>
+> [Kapanış kontrolleri](NEXT_BUILD_CHECKS.md) ve [devir notu](HANDOFF_LIVING_WORLD.md) güncel test sırasını verir.
+
 > [LIVING_WORLD_ROADMAP.md](LIVING_WORLD_ROADMAP.md) ekosistem tasarımının ayrıntısı olarak kalır.
 
 Hedef: **izleyicinin** yakınında canlı, uzağında ucuz, gidip dönünce tutarlı bir dünya. İzleyici oyuncu, film kamerası ya da simülasyon gözlemcisi olabilir.
@@ -14,8 +17,28 @@ Hazır asset kütüphanesi kurulmaz: asseti olan içe aktarır, olmayan ajana ü
 | Sinematik | Zaman çizelgesi, sabit tohum | Aynı kare her çekimde aynı; kalite bütçesi yüksek |
 | Oyun | Gerçek zaman | Oyuncu dünyayı değiştirir, değişiklik kaydedilir |
 
-`World/` ve `Fauna/` bu yüzden `Game/` include etmez. Oyun katmanı onları kullanır, tersi olmaz.
+`LiveWorld/` ve `Fauna/` bu yüzden `Game/` include etmez. Oyun katmanı onları kullanır, tersi olmaz.
 Yeni ölçüm turu açılmaz: eldeki ölçümler yeterli, her parti yalnız kendi maliyetini kontrol eder.
+
+## §4.0.5 uygulama ve doğrulama
+
+| Aşama | Uygulama | Çevrimdışı kanıt veya hazır canlı test | Yeni sürümde doğrulanacak |
+|---|---|---|---|
+| A1 | RasterSpawns silinen satırları hemen emekliye ayırır. PlaytestSnapshot geçici nesneleri geri alır. | lw_w4_drop, lw_w4_jolt, lw_w6. Canlı betikler rt_world_rules.py ve rt_spawn_draw_rows.py | 10 × 20 ekle/sil, çizim sayısının başlangıca dönüşü, çarpışma, gölge, RT ve kaynak adı |
+| A2 | Calendar son elle bırakılan saati tutar. world.record_change ile cut ve removed ayrılır. InventoryHost envanteri dünya ve kurallara bağlar. | lw_z1, lw_g1, lw_inventory ve Antigravity E3a aktarım testi | Saat 23 ve elle güneş değişimi, RTP açılışı, bitki ve eşya alıp bırakma |
+| A3 | FaunaHost, fauna.around, böcek raster çizimi ve VulkanFaunaOverlay | lw_p3, lw_p4, lw_r2 ve P4 gerçek ImGui | Yakın kelebek, duvar arkası, birikim ve GPU süresi |
+| A4 | AnimalSceneFeed, av defteri, zemin izleri, NpcAnimationGate ve FaunaSoundHost | lw_animal_day, lw_h1, lw_u2 ve U2 gerçek ImGui | 13,8 saatinde hareket, 56° yüzey, av kalıcılığı, ses, izler ve 45 uyuyan karakter |
+| A5 | PastureMap, bölgesel nüfus, BirdSceneFeed, örnek vadi ve isteğe bağlı CPU bütçesi | lw_g1, lw_u2, lw_valley.py ve Antigravity N2/B2 | Kesim sonrası büyüme, tünek kaybı, iki gerçek IPC koşusu ve §5 ölçümü |
+
+Vulkan RT katmanı GPU tonemap sonrasında ilk yüzey konumuyla örtülen sade siluetler kullanır.
+Yansıma ve gölge üretmez. CPU tonemap yolu ve lens bozulması için eşleşme doğrulanmadı.
+Raster iz yüzeyi 0–3 veya "auto" seçilir. NPC görünürlük denetimi kamera hacmiyle sınırlıdır.
+Nüfus modeli bölgesel verileri ortak yoğunluk çarpanına dönüştürür.
+Uyarlama hayvan karar süresini izler. GPU dahil toplam kare maliyeti henüz ölçülmedi.
+§4.0.7 ile balıklar su sorgularına ve su öncesi raster çizimine bağlandı. RT balık çizmez.
+Bırakılan yığın proje ve oyun kaydında korunur. S4 bir ses olayını doğal süresince çalar.
+T9 tamponları fence ile emekliye ayırır. R8 yalnız en yakın güneş kademesini etkiler.
+Güncel kabul listesi NEXT_BUILD_CHECKS içindeki LW §4.0.7 bölümündedir.
 
 ## 1. Kodda bulunan durum
 
@@ -23,7 +46,7 @@ Yeni ölçüm turu açılmaz: eldeki ölçümler yeterli, her parti yalnız kend
 |---|---|
 | NPC'lerde üç katman var: 36 m'ye kadar tam, 85 m'ye kadar 10 Hz, ötesi uyku; uyananı geçen süreye göre ileri sarar (`GameNpcLocomotion`) | Hayvan için yeniden yazılmaz, bu desen kullanılır |
 | ★ 17 Aralık ölçümünde **13 uyuyan NPC** varken animasyon hâlâ ~2,7 ms (`ROADVALLEY_NPC_PLANI.md`) | "Uzaktaki aktif değil" bugün tam doğru olmayabilir. Hayvan partisinde (A4) çözülür |
-| Player çalışırken nesne yaratamaz; önceden konmuş nesneler havuzdan alınır (`GamePools`) | **İlk doldurulacak boşluk.** Çalışırken ekleme ve çıkarma sistemi (A1) |
+| Player çalışırken nesne yaratamaz; önceden konmuş nesneler havuzdan alınır (`GamePools`). Studio'da prefab kopyalayan `entity.spawn` kuralı var, Player'da kapalı | **İlk doldurulacak boşluk.** Çalışırken ekleme ve çıkarma sistemi (A1) |
 | Kayıt dosyası yalnız `persistent` değişkenleri taşır (`GameFlow::saveProgress`) | Dünya değişiklikleri için yeni bölüm gerekir |
 | `InstanceTransform` yalnız konum, dönüş, ölçek ve kaynak sırası taşır, kimliği yoktur | "Bu ağaç kesildi" bugün saklanamaz |
 | Balon kelebeği en çok 16 birey, birey başına 3 sahne nesnesi | Örnek alınmaz |
@@ -76,15 +99,15 @@ Envanter bu yolun üstünde isteğe bağlı bir mekaniktir: topla, taşı, kuşa
 | **Codex** | Orta | Bitki tarafı: scatter kimliği, kesilen/toplanan bitkinin gizlenmesi, besin ve çiçek noktaları, biyom yoğunluğu, Dünya paneli |
 | **Antigravity** | Hafif | Böcek davranışı (uygulamasız), tür ve eşya veri dosyaları, envanter HUD'u, ses kancaları, test betikleri |
 
-Çalışma kuralı: **önce Claude başlığı yazar, sonra diğerleri başlar.** Başlığı yalnız sahibi değiştirir; değişiklik isteği panoda §4'e yazılır.
-Her parti ayrı klasörde biter, ortak dosyaya dokunan panoda §1'e yazar. Her yetenek IPC, Python, yetki ve ajan tarifiyle gelir (CLAUDE.md §1).
+Paketler, dosya sahipliği, sözleşmeler ve başlangıç metinleri [LIVING_WORLD_WORK_PACKAGES.md](LIVING_WORLD_WORK_PACKAGES.md) içindedir; çelişki olursa orası geçerlidir.
 
 ## 4. Aşamalar
 
-Her aşama tek başına işe yarar; sonraki, önceki geçmeden başlamaz.
+Her aşama tek başına işe yarar. Bağımsız paketler paralel **yazılabilir**, ama önceki kapı geçmeden sonraki **birleştirilmez**.
 
 ### A0 · Sağlam nokta
-- Bütün değişiklikler commit edilip gönderilir. Açık elle kontroller `NEXT_BUILD_CHECKS.md` içinde kalır.
+- Bitti: `a542cbb0` main'de (2026-12-22). Açık elle kontroller `NEXT_BUILD_CHECKS.md` içinde.
+- Bitti: sözleşme yazıldı, incelendi ve donduruldu. Kararlar iş paketleri belgesinin §3.1'inde.
 
 ### A1 · Çalışırken nesne ekleme ve çıkarma
 - **Claude:** ortak çekirdek ve `world.spawn`, `world.despawn`, `world.spawned`. Kaynak: sahnedeki nesne, paketteki mesh ya da çalışırken üretilen geometri.
@@ -109,7 +132,7 @@ Her aşama tek başına işe yarar; sonraki, önceki geçmeden başlamaz.
 - **Geçer:** yol haritasındaki vadi örneği; "burada neden yok?" sorusu bitki ve hayvan için cevaplanır.
 
 ### İsteğe bağlı: envanter
-A1 ve A2'den sonra her an yapılabilir. **Claude:** çekirdek ve `inventory.*`. **Antigravity:** HUD ve örnek eşya dosyaları.
+A1 ve A2'den sonra her an yapılabilir. **Antigravity** E3a çekirdeğini, **Codex** InventoryHost ve `inventory.*` bağlantılarını üstlendi. **Antigravity:** HUD ve örnek eşya dosyaları.
 
 ### Sonraya
 Gerçek coğrafya ve canlı hava, yırtıcı–av dengesi, üreme, çok oyunculu.

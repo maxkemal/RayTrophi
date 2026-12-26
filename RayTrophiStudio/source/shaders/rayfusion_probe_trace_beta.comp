@@ -24,7 +24,8 @@
 
 const uint RF_PROBE_SIDE = 8u;
 const uint RF_PROBE_TEXELS = RF_PROBE_SIDE * RF_PROBE_SIDE;
-const uint RF_RAYS = 64u;
+const uint RF_RAYS = 128u;
+const uint RF_LANES = 64u;
 const float RF_PI = 3.14159265358979323846;
 
 layout(local_size_x = 64) in;
@@ -67,6 +68,7 @@ shared float sDistance[RF_RAYS];
 //                 doğmuştur; onun ölçümü "siyah" değil "ölçülemedi"dir.
 shared uint  sHitCount;
 shared uint  sBackCount;
+shared uint  sTerrainAboveCount;
 
 // material_preview_ibl.comp'taki directionToUv ile AYNI olmak zorunda: örneklenen
 // doku onun yazdığı dokudur. Ayrışırsa belirti "ambient biraz yanlış" olur.
@@ -97,6 +99,8 @@ vec3 rfSphereDirection(uint index, uint count) {
     return vec3(r * cos(phi), z, r * sin(phi));
 }
 
+#define RF_HAS_TERRAIN_LAYERS 1
+#define RF_HAS_MULTI_BOUNCE 1
 #include "rayfusion_probe_bounce.glsl"
 
 void main() {
@@ -107,16 +111,31 @@ void main() {
     const vec3 origin = rfOrigins[probeIndex].xyz;
     const float tmin = pc.params.y;
     const float tmax = pc.params.z;
-    const uint rayCount = min(uint(pc.params.w), RF_RAYS);
+    // Trace 128 Fibonacci rays per probe (2 per workgroup lane) for 2x angular
+    // coverage without changing host dispatch or push constant ABI.
+    const uint rayCount = RF_RAYS;
 
-    if (lane == 0u) { sHitCount = 0u; sBackCount = 0u; }
+    if (lane == 0u) { sHitCount = 0u; sBackCount = 0u; sTerrainAboveCount = 0u; }
     barrier();
 
-    // ── 1. faz: ışınlar ────────────────────────────────────────────────────
-    vec3 radiance = vec3(0.0);
-    float hitDistance = tmax;
-    if (lane < rayCount) {
-        const vec3 direction = rfSphereDirection(lane, rayCount);
+    // Deterministic per-cell yaw rotation so adjacent probes cover complementary
+    // directions instead of sharing identical 26-degree blind spots.
+    uint originHash = rfHash(
+        floatBitsToUint(round(origin.x * 10.0)) * 73856093u ^
+        floatBitsToUint(round(origin.y * 10.0)) * 19349663u ^
+        floatBitsToUint(round(origin.z * 10.0)) * 83492791u);
+    float yaw = (float(originHash & 0xFFFFu) / 65536.0) * (2.0 * RF_PI);
+    float cy = cos(yaw), sy = sin(yaw);
+
+    // ── 1. faz: ışınlar (2 geçiş × 64 lane = 128 ışın) ────────────────────
+    for (uint pass = 0u; pass < 2u; ++pass) {
+        const uint rayIdx = pass * RF_LANES + lane;
+        vec3 radiance = vec3(0.0);
+        float hitDistance = tmax;
+        vec3 baseDir = rfSphereDirection(rayIdx, rayCount);
+        const vec3 direction = vec3(baseDir.x * cy - baseDir.z * sy,
+                                    baseDir.y,
+                                    baseDir.x * sy + baseDir.z * cy);
 
         // Alpha maskeli yuzeyler bu partide DELIKLI: birincil probe isini de
         // opak bayragini birakip adaylari alpha ile eliyor. Birakilmasaydi bir
@@ -125,7 +144,12 @@ void main() {
         rayQueryEXT query;
         rayQueryInitializeEXT(query, rfScene, gl_RayFlagsNoOpaqueEXT, 0xFEu /* camera mask: skips shadow-only */,
                               origin, tmin, direction, tmax);
+        uint candIter = 0u;
         while (rayQueryProceedEXT(query)) {
+            if (++candIter > 24u) {
+                rayQueryConfirmIntersectionEXT(query);
+                break;
+            }
             if (rayQueryGetIntersectionTypeEXT(query, false) ==
                 gl_RayQueryCandidateIntersectionTriangleEXT) {
                 if (rfCandidateOccludes(
@@ -164,13 +188,21 @@ void main() {
             bool isHair = isGenerated && !isSphere;
             hitDistance = rayQueryGetIntersectionTEXT(query, true);
             bool frontFace = true;
+            bool isThinFoliage = false;
+            bool isTerrainAbove = false;
             bool thinHit = false;
             if (!isGenerated) {
                 frontFace = rayQueryGetIntersectionFrontFaceEXT(query, true);
-                thinHit = !frontFace && rfThinHit(
-                    inst,
-                    uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, true)),
-                    rayQueryGetIntersectionBarycentricsEXT(query, true));
+                uint primIdx = uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, true));
+                vec2 hitBary = rayQueryGetIntersectionBarycentricsEXT(query, true);
+                isThinFoliage = rfThinHit(inst, primIdx, hitBary);
+                thinHit = !frontFace && isThinFoliage;
+                // Winding-independent underground check: an above-ground probe
+                // hits terrain with downward rays (direction.y < 0); only a
+                // probe beneath the terrain sheet hits terrain above itself.
+                if (direction.y > 0.35 && !isThinFoliage) {
+                    isTerrainAbove = rfIsTerrainHit(inst, primIdx, hitBary);
+                }
             }
             // ★★★★★ ARKA YUZ KAPISI KALDIRILDI (2026-09-15), ve gerekce OLCUM:
             //   bu sahnede 806 isabetin 681'i (%84,5) arka yuzdu ve hicbiri
@@ -197,7 +229,7 @@ void main() {
                 if (!(frontFace || thinHit) && !isGenerated) atomicAdd(rfBackFaceShaded, 1u);
             }
             if (pc.params2.y >= 0.5) {
-                uint rngSeed = rfHash(probeIndex * RF_RAYS + lane + 1u);
+                uint rngSeed = rfHash(originHash ^ (rayIdx * 2654435761u + 1u));
                 vec3 hitPos = origin + direction * hitDistance;
                 if (isSphere) {
                     uint primId = uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, true));
@@ -224,6 +256,20 @@ void main() {
             atomicAdd(rfHitCount, 1u);
             // The back of a leaf card is not evidence that a probe is inside
             // a closed solid. Keep the rejection test for actual solid backs.
+            // Porous thin cutout foliage (grass blades, pine needles) is not a
+            // solid wall: let ~28% filtered skylight pass through tiny canopy
+            // gaps (solid walls/terrain/rocks/trunks keep 0% pass-through) and
+            // clamp its distance moment so close blades never create black pockets.
+            if (isThinFoliage) {
+                vec3 skyThru = max(textureLod(rfEnvRadiance,
+                                              rfDirectionToUv(direction), 2.0).rgb,
+                                   vec3(0.0));
+                radiance += skyThru * 0.38;
+                hitDistance = max(hitDistance, 1.5);
+            }
+            if (isTerrainAbove) {
+                atomicAdd(sTerrainAboveCount, 1u);
+            }
             if (!frontFace && !thinHit)
                 atomicAdd(sBackCount, 1u);
         } else {
@@ -235,13 +281,9 @@ void main() {
                                       rfDirectionToUv(direction), 0.0).rgb,
                            vec3(0.0));
         }
-        sDirection[lane] = direction;
-        sRadiance[lane] = radiance;
-        sDistance[lane] = hitDistance;
-    } else {
-        sDirection[lane] = vec3(0.0, 1.0, 0.0);
-        sRadiance[lane] = vec3(0.0);
-        sDistance[lane] = tmax;
+        sDirection[rayIdx] = direction;
+        sRadiance[rayIdx] = radiance;
+        sDistance[rayIdx] = hitDistance;
     }
 
     barrier();
@@ -261,6 +303,10 @@ void main() {
     float distSqSum = 0.0;
     float distWeightSum = 0.0;
     const float distancePower = max(pc.params2.x, 1.0);
+    // Clamp distance moments to local DDGI scale (6 m) so a single 200 m sky
+    // ray escaping a doorway or window cannot blow up variance and allow dark
+    // indoor probes to pass Chebyshev through solid exterior walls.
+    const float maxMomentDist = min(tmax, 6.0);
 
     for (uint i = 0u; i < rayCount; ++i) {
         const float cosine = dot(normal, sDirection[i]);
@@ -271,8 +317,9 @@ void main() {
         // engeli temsil etmeli, yarım küreyi değil. Geniş lobla ortalanan
         // mesafe her yöne aynı çıkar ve görünürlük testi anlamını yitirir.
         const float dw = pow(cosine, distancePower);
-        distSum += sDistance[i] * dw;
-        distSqSum += sDistance[i] * sDistance[i] * dw;
+        const float md = min(sDistance[i], maxMomentDist);
+        distSum += md * dw;
+        distSqSum += md * md * dw;
         distWeightSum += dw;
     }
 
@@ -280,9 +327,9 @@ void main() {
     // ama bölme korunuyor: sıfıra bölünmüş bir NaN ambient'i sessizce siyah
     // yapar ve o siyah "ölçüm" gibi görünür.
     const vec3 irradiance = weightSum > 1e-5 ? sum / weightSum : vec3(0.0);
-    const float meanDistance = distWeightSum > 1e-5 ? distSum / distWeightSum : tmax;
+    const float meanDistance = distWeightSum > 1e-5 ? distSum / distWeightSum : maxMomentDist;
     const float meanSquare = distWeightSum > 1e-5 ? distSqSum / distWeightSum
-                                                  : tmax * tmax;
+                                                  : maxMomentDist * maxMomentDist;
 
     // zw, CPU'nun probe'u kabul edip etmeyeceğine karar verdiği kanallar.
     // Tüketici bunları okumaz; karar CPU'da verilir ki reddedilen probe hiç
@@ -290,8 +337,12 @@ void main() {
     const float hitFraction = float(sHitCount) / float(max(rayCount, 1u));
     const float backFraction = float(sBackCount) / float(max(rayCount, 1u));
 
+    // A probe hitting terrain on >= 20 upward rays out of 128 (direction.y > 0.35)
+    // sits strictly underground beneath the terrain sheet regardless of winding.
+    const bool underground = sTerrainAboveCount >= 20u;
     const uint outIndex = probeIndex * RF_PROBE_TEXELS + lane;
-    rfOut[outIndex].irradiance = vec4(max(irradiance, vec3(0.0)), 1.0);
+    rfOut[outIndex].irradiance = vec4(underground ? vec3(0.0) : max(irradiance, vec3(0.0)),
+                                      underground ? 0.0 : 1.0);
     rfOut[outIndex].distance = vec4(meanDistance, meanSquare,
                                     backFraction, hitFraction);
 }

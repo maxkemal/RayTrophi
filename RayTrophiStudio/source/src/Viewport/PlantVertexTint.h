@@ -2,6 +2,7 @@
 
 #include "Vegetation/PlantCard.h"
 #include "PlantTintWord.h"
+#include "RasterMeshKeep.h"
 #include "Vec3.h"
 #include <algorithm>
 #include <cmath>
@@ -28,6 +29,16 @@ void stage(const PlantCard::Mesh& mesh, const Geometry& geometry, size_t start,
         const auto& c = colors[i - start];
         packed.push_back(pack(ids[i], c.x, c.y, c.z));
     }
+}
+
+// What stage() reads besides the material ids. 0: the mesh has no tint stream.
+template<class Geometry>
+uint64_t stamp(const PlantCard::Mesh& mesh, const Geometry& geometry) {
+    const auto* colors = geometry.template get_attribute_data<Vec3>("Cd");
+    if (!colors || PlantCard::lookup(mesh).empty()) {
+        return 0;
+    }
+    return Backend::RasterKeep::hash(colors, geometry.get_vertex_count() * sizeof(Vec3)) | 1u;
 }
 
 // The indexed upload and both LOD levels borrow the same flat mesh. Match

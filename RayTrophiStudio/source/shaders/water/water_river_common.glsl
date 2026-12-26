@@ -28,6 +28,9 @@ layout(std140, set = 0, binding = 2) uniform RiverParams {
 #include "water_frame_block.glsl"
 } pc;
 
+// S3 hook, defined by the ribbon shader. Falls have no river tangent.
+float waterSampleTurbidity(vec3 p, float bedDepth, float speed);
+
 // Prefiltered sky environment RayFusion's surfaces read (W2a).
 layout(set = 0, binding = 3) uniform sampler2D uSkyEnv;
 #include "water_sky_env.glsl"
@@ -80,6 +83,46 @@ vec2 waterDetailFoam(vec2 p, vec2 gx, vec2 gy, float energy) {
 vec3 waterAerated(vec3 upLight, float amount) {
     vec3 tint = exp(-pc.absorptionDensity.rgb * pc.absorptionDensity.w * mix(2.2, 0.35, amount));
     return upLight * mix(vec3(0.30), vec3(0.86), amount) * tint;
+}
+
+// S2 hook: when shared water_turbidity.glsl lands, rivers read the exact same
+// sediment/turbidity field as lakes, oceans, and RT. No local copy lives here.
+float riverSampleTurbidity(vec3 worldPos, float bedDepth, float speed) {
+#ifdef RAYTROPHI_WATER_TURBIDITY_GLSL
+    return waterSampleTurbidity(worldPos, bedDepth, speed);
+#else
+    return 0.0;
+#endif
+}
+
+// Path-length dependent volumetric water in-scattering and sun translucency.
+// Shallow edges stay clear; deeper pools pick up ambient + shadow-tested sun
+// forward-scatter; thin wave crests transmit backlit sunlight.
+vec3 riverVolumeInscatter(vec3 upLight,
+                          vec3 sunRad,
+                          vec3 viewDir,
+                          vec3 sunDir,
+                          vec3 normal,
+                          float pathMeters,
+                          float crestHeight,
+                          vec3 scatterRgb) {
+    float aniso = clamp(pc.scatteringAniso.w, -0.85, 0.85);
+    // Directions inside the water: refraction keeps both at least 41 degrees
+    // above the horizon, so the forward peak of the phase never reaches the eye.
+    const vec3 up = vec3(0.0, 1.0, 0.0);
+    vec3 toEye = -refract(-viewDir, up, 1.0 / 1.333);
+    vec3 toSun = -refract(-sunDir, up, 1.0 / 1.333);
+    float phase = waterHenyeyGreenstein(-dot(toEye, toSun), aniso);
+    float depthGlow = 1.0 - exp(-max(pathMeters, 0.0) * 0.9);
+    vec3 sunScatter = sunRad * (phase * (0.45 + 0.55 * depthGlow));
+    vec3 baseScatter = scatterRgb * (upLight + sunScatter);
+    // Thin crest subsurface transmission (backlit ridges / rock bow waves).
+    float thinMask = smoothstep(0.01, 0.14, max(crestHeight, 0.0));
+    vec3 sss = waterSubsurfaceScattering(viewDir, sunDir, normal,
+                                         scatterRgb, aniso,
+                                         max(crestHeight, 0.0) * 6.0)
+             * sunRad * (thinMask / WATER_V4_PI); // sunRad is already shadowed
+    return baseScatter + sss;
 }
 
 bool isInsideClipVolume(vec3 worldPos) {

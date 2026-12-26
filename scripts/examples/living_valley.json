@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "name": "Living Valley Example",
+  "steps": [
+    {
+      "method": "world.time.set",
+      "params": {
+        "hour": 9.5,
+        "day_of_year": 172,
+        "latitude": 39.0,
+        "rate": 1.0,
+        "drive_sun": true
+      }
+    },
+    {
+      "method": "fauna.set",
+      "params": {
+        "enabled": true,
+        "seed": 42,
+        "density": 1.0,
+        "ring_m": 45.0,
+        "max_individuals": 250
+      }
+    },
+    {
+      "method": "fauna.animals.set",
+      "params": {
+        "enabled": true,
+        "seed": 42,
+        "density": 1.0,
+        "max_full": 8,
+        "max_light": 48
+      }
+    },
+    {
+      "method": "fauna.birds.set",
+      "params": {
+        "enabled": true,
+        "seed": 42,
+        "density": 1.0,
+        "max_birds": 120
+      }
+    },
+    {
+      "method": "fauna.fish.set",
+      "params": {
+        "enabled": true,
+        "seed": 42,
+        "density": 1.0,
+        "max_fish": 80
+      }
+    }
+  ]
+}

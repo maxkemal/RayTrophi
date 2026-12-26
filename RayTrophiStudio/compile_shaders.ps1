@@ -162,6 +162,7 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
         if ($shader.Name -in @(
                 'material_preview_sky_vert.vert', 'snow_patch.vert', 'raster_post.comp',
                 'raster_post_fast.vert', 'raster_post_fast_frag.frag',
+                'solid.vert', 'exposure_histogram.comp',
                 'stylize_post.comp',
                 'particle_viewport.vert', 'particle_viewport_pull.vert', 'particle_viewport_frag.frag',
                 'particle_viewport_compact.comp',
@@ -169,19 +170,22 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
                 'transient_vfx.vert', 'transient_vfx_field.comp', 'transient_vfx_frag.frag',
                 'transient_vfx_detail.vert', 'transient_vfx_detail_frag.frag', 'transient_vfx_points.vert',
                 'player_depth_card.vert', 'player_depth_card_frag.frag',
+                'fauna_fur.vert', 'fauna_fur.frag', 'fauna_model.vert', 'fauna_model_frag.frag', 'fauna_model_shadow.vert', 'fauna_model_shadow_frag.frag', 'fauna_model_rt.comp',
+                'fauna_shadow.vert', 'fauna_rt.comp', 'fauna_rt_sun.comp', 'fauna_rt_shape.comp', 'fauna_insect.vert', 'fauna_insect_frag.frag', 'fauna_animal.vert', 'fauna_animal_frag.frag',
                 'sim_dem_object_refit.comp',
                 'sim_vfx_matter.comp', 'sim_particle_ballistic.comp', 'sim_particle_spawn.comp',
                 'sim_particle_collide.comp', 'sim_particle_force_integrate.comp',
                 'sim_collider_bvh_query.comp', 'paint_wet.comp',
                 'material_preview_ibl.comp', 'material_preview_volume_shadow.comp',
-                'raster_cull.comp', 'hiz_build.comp', 'meshlet_cull.comp',
-                'meshlet_vis.vert', 'meshlet_vis_frag.frag', 'meshlet_vis_resolve.comp',
+                'tree_card_bake.comp', 'raster_cull.comp', 'hiz_build.comp', 'meshlet_cull.comp',
                 'raster_taa.comp', 'raster_fsr_inputs.comp',
+                'visibility_id_frag.frag', 'visibility_resolve.vert',
                 'reflection_trace.comp',
                 'reflection_filter.comp', 'rayfusion_probe_trace_beta.comp',
                 'rayfusion_rt_shadow.comp', 'rayfusion_shadow_instances.comp', 'screen_gi_trace.comp',
                 'skinning.comp', 'world_sky_capture.comp',
                 'atmosphere_lut.comp', 'atmosphere_aerial_froxel.comp',
+                'volumetric_light_scatter.comp', 'volumetric_light_integrate.comp',
                 'cloud_noise.comp', 'cloud_sample.comp', 'cloud_cells.comp',
                 'cloud_volume_gen.comp', 'cloud_raster.comp', 'cloud_resolve.comp',
                 'cloud_scene.comp', 'cloud_shadow.comp',
@@ -200,7 +204,8 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
         if ($extension -in @('rgen', 'rmiss', 'rchit', 'rahit', 'rint', 'rcall')) {
             $flags += '--target-spv=spv1.4'
         }
-        Add-Shader $shader.FullName $shader.BaseName $flags
+        $outputName = if ($shader.Name -eq 'fauna_fur.frag') { 'fauna_fur_frag' } else { $shader.BaseName }
+        Add-Shader $shader.FullName $outputName $flags
     }
 }
 Add-Shader (Join-Path $shaderRoot 'raster_cull.comp') 'raster_cull_regions' @(
@@ -249,11 +254,19 @@ foreach ($name in $windowShaders) {
 }
 Add-Shader (Join-Path $shaderRoot 'material_preview_frag.frag') 'material_preview_covered' @(
     '-DPREVIEW_COVERED_SHADING=1', '--target-env=vulkan1.2', '-O')
+# Single-pass drawing (docs/dev/VISIBILITY_RENDER_PLAN.md).
+Add-Shader (Join-Path $shaderRoot 'material_preview_shadow.vert') 'visibility_id' @(
+    '--target-env=vulkan1.2', '-O', '-DRT_DEPTH_PREPASS=1', '-DRT_VISIBILITY_ID=1')
+Add-Shader (Join-Path $shaderRoot 'material_preview_shadow_frag.frag') 'visibility_id_cutout_frag' @(
+    '--target-env=vulkan1.2', '-O', '-DRT_VISIBILITY_ID=1')
+Add-Shader (Join-Path $shaderRoot 'material_preview_frag.frag') 'visibility_resolve_frag' @(
+    '--target-env=vulkan1.2', '-O', '-DRT_VISIBILITY_RESOLVE=1')
 # The portable binaries retain the original 32 combined samplers.
 $pageStages = @(
     'material_preview_frag', 'material_preview_sphere_frag', 'material_preview_covered',
     'material_preview_shadow_frag', 'material_preview_sdf_surface', 'screen_gi_trace',
-    'reflection_trace', 'rayfusion_rt_shadow', 'rayfusion_probe_trace_beta'
+    'reflection_trace', 'rayfusion_rt_shadow', 'rayfusion_probe_trace_beta',
+    'visibility_id_cutout_frag', 'visibility_resolve_frag'
 )
 $portablePages = @($plan | Where-Object {
     [IO.Path]::GetFileNameWithoutExtension($_.Target) -in $pageStages

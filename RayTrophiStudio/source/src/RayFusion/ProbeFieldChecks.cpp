@@ -1,3 +1,4 @@
+#include "ProbePriority.h"
 #include "RayFusion/ProbeField.h"
 
 #include <cmath>
@@ -133,6 +134,91 @@ std::vector<Check> validateProbeCore() {
         if (ticket.cell[0] == 0) discarded = !accepted;
     }
     check("scroll_preserves_retained_inflight_work", kept && discarded);
+
+    // Soft refresh must keep all slots valid (no black blanking), preserve cursor
+    // progress across repeated refreshes, and replace stale lighting once swept.
+    ProbeField refreshed;
+    Grid rgrid;
+    rgrid.counts = {2, 2, 1};
+    rgrid.minimum = {0, 0, 0};
+    rgrid.targetUpdates = 1;
+    Revision rrev = revision;
+    refreshed.configure(rgrid, rrev, error);
+    for (const auto& t : refreshed.schedule(all)) {
+        refreshed.publish(t, packet(4), 0.0f, error);
+    }
+    std::set<uint32_t> sweptSlots;
+    bool stayedValid = true;
+    const Budget twoProbes{32, 2, 64};
+    for (int step = 0; step < 2; ++step) {
+        ++rrev.sceneEpoch;
+        ++rrev.lighting;
+        stayedValid &= refreshed.refresh(rrev, error) && refreshed.stats().valid == 4;
+        for (const auto& t : refreshed.schedule(twoProbes)) {
+            sweptSlots.insert(t.slot);
+            stayedValid &= refreshed.publish(t, packet(0), 0.0f, error);
+        }
+    }
+    bool allDark = true;
+    for (int y = 0; y < 2; ++y)
+        for (int x = 0; x < 2; ++x) {
+            const auto* p = refreshed.lookup({x, y, 0});
+            allDark &= p && near((*p)[0].irradiance[0], 0.0f);
+        }
+    check("refresh_retains_valid_and_sweeps_all_slots",
+          stayedValid && sweptSlots.size() == 4 && allDark);
+
+    // Newly scrolled (!valid) cells must be scheduled ahead of already-valid
+    // cells waiting for a soft refresh, even when both are pending.
+    ProbeField prioritized;
+    Grid pgrid;
+    pgrid.counts = {4, 1, 1};
+    pgrid.minimum = {0, 0, 0};
+    pgrid.targetUpdates = 1;
+    Revision prev = revision;
+    prioritized.configure(pgrid, prev, error);
+    for (const auto& t : prioritized.schedule(all)) {
+        prioritized.publish(t, packet(4), 0.0f, error);
+    }
+    ++prev.sceneEpoch;
+    ++prev.lighting;
+    prioritized.refresh(prev, error);          // all 4 slots valid & pending refresh
+    prioritized.scroll({1, 0, 0}, error);      // cell {4,0,0} becomes !valid
+    auto prioBatch = prioritized.schedule({32, 1, 32});
+    check("schedule_prioritizes_invalid_scrolled_cells_over_valid_refreshes",
+          prioBatch.size() == 1 && prioBatch[0].cell == Cell{4, 0, 0});
+
+    // A changed light jumps the queue, drops history and keeps the budget.
+    ProbeField lamp;
+    Grid lgrid;
+    lgrid.counts = {8, 1, 1};
+    lgrid.minimum = {0, 0, 0};
+    lgrid.spacing = 1.0f;
+    lgrid.targetUpdates = 1;
+    Revision lrev = revision;
+    lamp.configure(lgrid, lrev, error);
+    for (const auto& t : lamp.schedule(all)) lamp.publish(t, packet(4), 0.0f, error);
+    ++lrev.sceneEpoch;
+    lamp.refresh(lrev, error);
+    const float at[3] = {6.5f, 0.5f, 0.5f};
+    const uint32_t marked = prioritizeProbes(lamp, at, 1.1f, 1u);
+    auto urgentBatch = lamp.schedule({32, 4, 128});
+    check("light_change_probes_go_first_within_budget",
+          marked == 3u && urgentBatch.size() == 4u && urgentBatch[0].cell == Cell{6, 0, 0});
+    ++lrev.sceneEpoch;
+    lamp.refresh(lrev, error); // the scene moved while the batch was on the GPU
+    bool landed = true;
+    for (const auto& t : urgentBatch) landed &= lamp.publish(t, packet(0), 0.35f, error);
+    const auto* dark = lamp.lookup({6, 0, 0});
+    check("soft_refresh_keeps_inflight_and_urgent_drops_history",
+          landed && dark && near((*dark)[0].irradiance[0], 0.0f) && lamp.stats().pending == 8);
+    ++lrev.sceneEpoch;
+    lamp.refresh(lrev, error);
+    lamp.schedule({32, 2, 64});
+    releaseProbeInFlight(lamp);
+    lamp.schedule({32, 2, 64});
+    check("dropped_batch_does_not_hold_slots", lamp.stats().inFlight == 2);
+
     check("planar_blocker_front_visible", near(momentVisibility(2, 4, 1), 1));
     check("planar_blocker_back_occluded", near(momentVisibility(2, 4, 3), 0));
     check("moment_visibility_bounded", near(momentVisibility(2, 5, 3), 0.125f));

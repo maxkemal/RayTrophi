@@ -15,7 +15,7 @@
 
 namespace ScatterLodCache {
 
-inline constexpr std::uint32_t kCacheFormatVersion = 4u;
+inline constexpr std::uint32_t kCacheFormatVersion = 6u;
 
 // Both levels share the same immutable geometry and selection seed.
 std::uint64_t sourceKey(const ScatterLodBuilder::Input& in, std::uint32_t seed);

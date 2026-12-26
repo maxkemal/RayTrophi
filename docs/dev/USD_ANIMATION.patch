@@ -1,0 +1,876 @@
+diff --git a/docs/dev/USD_EXPORT.md b/docs/dev/USD_EXPORT.md
+--- a/docs/dev/USD_EXPORT.md
++++ b/docs/dev/USD_EXPORT.md
+@@ -39,7 +39,7 @@
+ 
+ ## Scope
+ 
+-Static visible flat scene meshes and non-transient scatter. A hidden source can
++Visible flat scene meshes and non-transient scatter. A hidden source can
+ still supply visible placements. Runtime bridges, deleted objects and hidden
+ placement keys are omitted. No Triangle facade collection is exported. Source
+ pivots, local vertices, world matrices and instance corrections are composed once.
+@@ -48,8 +48,8 @@
+ of an additional batch referencing the same prototype. Blender 5.3 consumes
+ the quath orientation array. The float orientation array is also authored for
+ readers with higher precision. The reader follows Blender's explicit prototype
+-references beneath untyped over prims without making other over prims visible. Animation, rigging,
+-cameras, lights, volumes, procedural material graphs and terrain layer baking are
++references beneath untyped over prims without making other over prims visible.
++Cameras, lights, volumes, procedural material graphs and terrain layer baking are
+ outside this snapshot. The Player has no USD dependency.
+ 
+ The material path emits UsdPreviewSurface, face subsets, first UV set, vertex
+@@ -58,6 +58,31 @@
+ encoding uses the existing RGBA8 PNG encoder. C9 reads scalar PreviewSurface
+ values and geometry. Its reader does not restore texture networks, so the image
+ checks use Blender and USD asset resolution.
++
++## Animation and skeletons
++
++Menu, Python and IPC include motion automatically. The result also reports
++skeletons, clips (skeletal clips), skinned_meshes and animated_objects
++(transform tracks, counting a shared moving rig root once). The Studio build
++links and deploys usd_usdSkel from the C9 SDK alongside the other USD libraries.
++
++Skinning uses original flat vertex positions, normalized top-four influences,
++parent-first joints, inverse offsets for bind matrices and local rest transforms.
++A stationary joint preserves unweighted vertices. Parts with the same model,
++placement and timeline share a SkelRoot. Visible standalone authoring and
++animation-only rigs with a bone palette can also be exported without geometry.
++The writer samples model channels at the Studio animation FPS, including the
++last fractional frame. The first matching clip is selected. Select a different
++clip variant on the Skeleton or on an animated rigid mesh to change takes.
++Readers that ignore variants see only the selected take. Rigid clips include
++parent motion. Explicit object timeline transforms take precedence and are
++sampled per frame. Sampling does not change the playhead or run a simulation.
++An eight-million matrix sample budget limits memory usage per export.
++
++No runtime graph, procedural IK, morph targets, simulation bake or per-instance
++motion is exported. The static scatter path remains unchanged. C9 imports
++geometry and scalar materials only for animated assets. It cannot reconstruct
++skeletons, animation channels or texture networks.
+ 
+ ## Verification
+ 
+@@ -77,3 +102,12 @@
+ in Blender, check the two materials, texture orientation, branch positions and
+ hidden objects. Reimport into an empty Studio scene, compare the counts and save
+ an RTP copy. The pre-existing C9 SDK is sufficient.
++
++For animated fixtures repeat the Blender background command with
++scripts/test/check_usd_motion.py. It evaluates both clip variants through
++UsdSkel at frames 0, 12 and 24 in all four formats, checks object tracks and
++imports the USDZ in Blender. A vertex weighted 25/75 should move from world
++X=5 to X=6.5. The native test also rejects an invalid joint without replacing
++the prior file. For the live Studio check use a copy with a multipart rig,
++two bone clips, a partially keyed prop and a standalone rig. Compare bind
++pose, first/middle/last frames, variant selection and IPC counts with Studio.
+diff --git a/RayTrophiStudio/OpenUsdStudio.targets b/RayTrophiStudio/OpenUsdStudio.targets
+--- a/RayTrophiStudio/OpenUsdStudio.targets
++++ b/RayTrophiStudio/OpenUsdStudio.targets
+@@ -25,13 +25,13 @@
+     <ClInclude Include="source\include\Import\StudioUsdExport.h" />
+     <ClInclude Include="source\src\Import\OpenUsdReader.h" />
+     <ClInclude Include="source\include\Import\StudioUsd.h" />
+-    <UsdLibrary Include="$(RayUsdRoot)\bin\usd_ar.dll;$(RayUsdRoot)\bin\usd_arch.dll;$(RayUsdRoot)\bin\usd_gf.dll;$(RayUsdRoot)\bin\usd_js.dll;$(RayUsdRoot)\bin\usd_kind.dll;$(RayUsdRoot)\bin\usd_pcp.dll;$(RayUsdRoot)\bin\usd_plug.dll;$(RayUsdRoot)\bin\usd_python.dll;$(RayUsdRoot)\bin\usd_sdf.dll;$(RayUsdRoot)\bin\usd_sdr.dll;$(RayUsdRoot)\bin\usd_tf.dll;$(RayUsdRoot)\bin\usd_trace.dll;$(RayUsdRoot)\bin\usd_ts.dll;$(RayUsdRoot)\bin\usd_usd.dll;$(RayUsdRoot)\bin\usd_usdGeom.dll;$(RayUsdRoot)\bin\usd_usdShade.dll;$(RayUsdRoot)\bin\usd_vt.dll;$(RayUsdRoot)\bin\usd_work.dll" />
++    <UsdLibrary Include="$(RayUsdRoot)\bin\usd_ar.dll;$(RayUsdRoot)\bin\usd_arch.dll;$(RayUsdRoot)\bin\usd_gf.dll;$(RayUsdRoot)\bin\usd_js.dll;$(RayUsdRoot)\bin\usd_kind.dll;$(RayUsdRoot)\bin\usd_pcp.dll;$(RayUsdRoot)\bin\usd_plug.dll;$(RayUsdRoot)\bin\usd_python.dll;$(RayUsdRoot)\bin\usd_sdf.dll;$(RayUsdRoot)\bin\usd_sdr.dll;$(RayUsdRoot)\bin\usd_tf.dll;$(RayUsdRoot)\bin\usd_trace.dll;$(RayUsdRoot)\bin\usd_ts.dll;$(RayUsdRoot)\bin\usd_usd.dll;$(RayUsdRoot)\bin\usd_usdSkel.dll;$(RayUsdRoot)\bin\usd_usdGeom.dll;$(RayUsdRoot)\bin\usd_usdShade.dll;$(RayUsdRoot)\bin\usd_vt.dll;$(RayUsdRoot)\bin\usd_work.dll" />
+     <UsdResource Include="$(RayUsdRoot)\bin\usd\**\*" />
+   </ItemGroup>
+   <ItemDefinitionGroup>
+     <Link>
+       <AdditionalLibraryDirectories>$(RayUsdRoot)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+-      <AdditionalDependencies>usd_usdGeom.lib;usd_usdShade.lib;usd_usd.lib;usd_sdf.lib;usd_tf.lib;usd_vt.lib;usd_gf.lib;usd_ar.lib;usd_pcp.lib;usd_work.lib;usd_arch.lib;usd_boost.lib;usd_python.lib;usd_trace.lib;usd_plug.lib;usd_kind.lib;usd_js.lib;usd_ts.lib;usd_pegtl.lib;%(AdditionalDependencies)</AdditionalDependencies>
++      <AdditionalDependencies>usd_usdSkel.lib;usd_usdGeom.lib;usd_usdShade.lib;usd_usd.lib;usd_sdf.lib;usd_tf.lib;usd_vt.lib;usd_gf.lib;usd_ar.lib;usd_pcp.lib;usd_work.lib;usd_arch.lib;usd_boost.lib;usd_python.lib;usd_trace.lib;usd_plug.lib;usd_kind.lib;usd_js.lib;usd_ts.lib;usd_pegtl.lib;%(AdditionalDependencies)</AdditionalDependencies>
+     </Link>
+   </ItemDefinitionGroup>
+   <Target Name="CheckStudioUsd" BeforeTargets="PrepareForBuild">
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcMethodDescriptors.cpp
+@@ -12668,10 +12668,10 @@
+ };
+ static const MethodDescriptor desc_scene_export_usd = {
+     "scene.export_usd", "scene",
+-    "Export visible Studio meshes and scatter to USD, USDA, USDC or USDZ",
+-    "Absolute output path. Overwrite defaults to false. USDZ embeds PNG images. Other formats use a sibling texture directory. Returns mesh, instance, triangle, material, texture and byte counts.",
++    "Export Studio meshes, scatter, rigs and motion to USD, USDA, USDC or USDZ",
++    "Absolute output path. Overwrite defaults to false. USDZ embeds PNG images. Other formats use a sibling texture directory. Includes skeletons, clips, skinned_meshes and animated_objects counts.",
+     "write", "FilesWrite", false, "any",
+-    "scene|export|usd|usda|usdc|usdz|instancing",
++    "scene|export|usd|usda|usdc|usdz|instancing|skeleton|animation",
+     "scene.import_model|scene.usd_status",
+     nullptr, nullptr, nullptr, nullptr,
+     params_scene_export_usd, 2,
+diff --git a/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp b/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp
+--- a/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp
++++ b/RayTrophiStudio/source/src/Api/RtIpcWorkflowRecipes.cpp
+@@ -21,12 +21,12 @@
+         {
+             "studio_usd_export",
+             "Export a USD scene",
+-            "Keep repeated geometry instanced and use USDZ for a portable package.",
++            "Keep scatter instanced and include skeletal clips and transform tracks.",
+             {"usd", "usda", "usdc", "usdz", "export"},
+             {
+                 {"scatter.list_groups", "inspect instance groups", "", "check counts", ""},
+                 {"scene.export_usd", "write to a new absolute path", "Studio idle",
+-                 "verify meshes, triangles and instances", "describe scene.export_usd"}
++                 "verify meshes, instances, skeletons and clips", "describe scene.export_usd"}
+             },
+             {"scatter.list_groups", "scene.export_usd"}
+         },
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdMotion.inl b/RayTrophiStudio/source/src/Import/OpenUsdMotion.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/OpenUsdMotion.inl
+@@ -0,0 +1,132 @@
++// Included inside OpenUsdWriter.cpp. Keep SDK types out of the Studio PCH.
++struct MotionWriter {
++    UsdStageRefPtr stage;
++    ExportStats& stats;
++    std::vector<SdfPath> roots;
++    double first = 0, last = 0;
++
++    void record(double t) {
++        require(std::isfinite(t), "Invalid USD sample time");
++        first = std::min(first, t);
++        last = std::max(last, t);
++    }
++
++    void place(const SdfPath& path, const Mat& placement, const std::map<double, Mat>& keys,
++               bool count = true) {
++        auto op = UsdGeomXformable(stage->GetPrimAtPath(path)).AddTransformOp();
++        require(op.Set(matrix(placement)), "Cannot set USD transform");
++        if (count && !keys.empty()) {
++            ++stats.animatedObjects;
++        }
++        for (const auto& [time, value] : keys) {
++            record(time);
++            require(op.Set(matrix(value), UsdTimeCode(time)), "Cannot write USD motion");
++        }
++    }
++
++    void rigid(const SdfPath& path, const ExportMesh& mesh) {
++        if (mesh.nodeClips.empty()) {
++            return place(path, mesh.placements.front(), mesh.motion);
++        }
++        auto prim = stage->GetPrimAtPath(path);
++        auto variants = prim.GetVariantSets().AddVariantSet("clip");
++        std::string initial;
++        size_t index = 0;
++        for (const auto& [name, keys] : mesh.nodeClips) {
++            auto key = "A" + std::to_string(index++) + "_" + TfMakeValidIdentifier(name);
++            if (initial.empty()) {
++                initial = key;
++            }
++            require(variants.AddVariant(key) && variants.SetVariantSelection(key),
++                    "Cannot add USD object clip");
++            UsdEditContext context(variants.GetVariantEditContext());
++            place(path, mesh.placements.front(), keys, index == 1);
++        }
++        require(variants.SetVariantSelection(initial), "Cannot select USD object clip");
++    }
++
++    void skeletons(const ExportScene& scene) {
++        require(scene.fps > 0 && std::isfinite(scene.fps), "Invalid animation frame rate");
++        for (const auto& rig : scene.rigs) {
++            SdfPath root("/World/Rig" + std::to_string(roots.size()));
++            roots.push_back(root);
++            UsdSkelRoot::Define(stage, root);
++            place(root, rig.placement, rig.motion);
++            auto skeleton = UsdSkelSkeleton::Define(stage, root.AppendChild(TfToken("Skeleton")));
++            VtTokenArray paths, names;
++            VtMatrix4dArray rest, bind;
++            require(!rig.joints.empty(), "Empty USD skeleton");
++            for (const auto& j : rig.joints) {
++                require(j.parent >= -1 && j.parent < int(paths.size()), "Invalid joint order");
++                auto prefix = j.parent < 0 ? std::string() : paths[j.parent].GetString() + "/";
++                std::string id = "J" + std::to_string(paths.size()) + "_";
++                paths.push_back(TfToken(prefix + id + TfMakeValidIdentifier(j.name)));
++                names.push_back(TfToken(j.name));
++                rest.push_back(matrix(j.local));
++                bind.push_back(matrix(j.bind));
++            }
++            require(skeleton.CreateJointsAttr().Set(paths) &&
++                    skeleton.CreateJointNamesAttr().Set(names) &&
++                    skeleton.CreateRestTransformsAttr().Set(rest) &&
++                    skeleton.CreateBindTransformsAttr().Set(bind), "Cannot author USD skeleton");
++            ++stats.skeletons;
++            auto api = UsdSkelBindingAPI::Apply(skeleton.GetPrim());
++            auto variants = skeleton.GetPrim().GetVariantSets().AddVariantSet("clip");
++            std::string initial;
++            for (const auto& clip : rig.clips) {
++                require(!clip.frames.empty(), "Empty USD animation");
++                auto key = "A" + std::to_string(stats.clips++) + "_" +
++                           TfMakeValidIdentifier(clip.name);
++                auto path = root.AppendChild(TfToken(key));
++                auto anim = UsdSkelAnimation::Define(stage, path);
++                anim.GetPrim().SetDisplayName(clip.name);
++                require(anim.CreateJointsAttr().Set(paths), "Cannot set animation joints");
++                for (const auto& [time, frame] : clip.frames) {
++                    record(time);
++                    require(frame.size() == paths.size(), "Invalid joint sample count");
++                    VtMatrix4dArray values;
++                    for (const auto& local : frame) {
++                        values.push_back(matrix(local));
++                    }
++                    require(anim.SetTransforms(values, UsdTimeCode(time)),
++                            "Cannot decompose animation: " + clip.name);
++                }
++                if (initial.empty()) {
++                    initial = key;
++                }
++                require(variants.AddVariant(key) && variants.SetVariantSelection(key),
++                        "Cannot define USD clip variant");
++                UsdEditContext edit(variants.GetVariantEditContext());
++                require(api.CreateAnimationSourceRel().SetTargets({path}),
++                        "Cannot bind USD animation");
++            }
++            if (!initial.empty()) {
++                require(variants.SetVariantSelection(initial), "Cannot select initial clip");
++            }
++        }
++    }
++
++    void skin(const ExportMesh& mesh, const SdfPath& path, const ExportRig& rig) {
++        auto api = UsdSkelBindingAPI::Apply(stage->GetPrimAtPath(path));
++        const auto skel = roots.at(mesh.rig).AppendChild(TfToken("Skeleton"));
++        require(mesh.joints.size() == mesh.points.size() * 4 &&
++                mesh.weights.size() == mesh.joints.size(), "Invalid USD skin dimensions");
++        float sum = 0;
++        for (size_t i = 0; i < mesh.joints.size(); ++i) {
++            require(mesh.joints[i] >= 0 && size_t(mesh.joints[i]) < rig.joints.size() &&
++                    mesh.weights[i] >= 0, "Invalid USD influence");
++            sum += mesh.weights[i];
++            if (i % 4 == 3) {
++                require(std::abs(sum - 1.f) < 1.e-4f, "Invalid USD weight sum");
++                sum = 0;
++            }
++        }
++        VtIntArray indices(mesh.joints.begin(), mesh.joints.end());
++        VtFloatArray weights(mesh.weights.begin(), mesh.weights.end());
++        require(api.CreateSkeletonRel().SetTargets({skel}) &&
++                api.CreateGeomBindTransformAttr().Set(GfMatrix4d(1)) &&
++                api.CreateJointIndicesPrimvar(false, 4).Set(indices) &&
++                api.CreateJointWeightsPrimvar(false, 4).Set(weights), "Cannot bind USD skin");
++        ++stats.skinnedMeshes;
++    }
++};
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdWriter.cpp b/RayTrophiStudio/source/src/Import/OpenUsdWriter.cpp
+--- a/RayTrophiStudio/source/src/Import/OpenUsdWriter.cpp
++++ b/RayTrophiStudio/source/src/Import/OpenUsdWriter.cpp
+@@ -1,5 +1,11 @@
+ #include "OpenUsdWriter.h"
+ #include <pxr/usd/usd/stage.h>
++#include <pxr/usd/usd/variantSets.h>
++#include <pxr/usd/usd/editContext.h>
++#include <pxr/usd/usdSkel/root.h>
++#include <pxr/usd/usdSkel/skeleton.h>
++#include <pxr/usd/usdSkel/animation.h>
++#include <pxr/usd/usdSkel/bindingAPI.h>
+ #include <pxr/usd/usdGeom/mesh.h>
+ #include <pxr/usd/usdGeom/metrics.h>
+ #include <pxr/usd/usdGeom/xform.h>
+@@ -214,6 +220,8 @@
+     batch.rotations.push_back(q);
+ }
+ 
++#include "OpenUsdMotion.inl"
++
+ void compose(const fs::path& path, const ExportScene& scene,
+              const std::vector<std::string>& images, ExportStats& stats) {
+     auto stage = UsdStage::CreateInMemory();
+@@ -226,6 +234,8 @@
+         auto p = SdfPath("/World/Looks/M"+std::to_string(id));
+         materials[id] = makeSurface(stage, p, surface, images);
+     }
++    MotionWriter motion{stage, stats};
++    motion.skeletons(scene);
+     for (const auto& mesh : scene.meshes) {
+         require(!mesh.placements.empty(), "No placements: " + mesh.name);
+         const auto name = "N"+std::to_string(stats.meshes++)+"_"+TfMakeValidIdentifier(mesh.name);
+@@ -233,8 +243,14 @@
+         stats.triangles += mesh.indices.size()/3;
+         if (!mesh.instanced) {
+             require(mesh.placements.size() == 1, "Invalid scene mesh");
+-            geometry(stage, base, mesh, materials);
+-            UsdGeomXformable(stage->GetPrimAtPath(base)).AddTransformOp().Set(matrix(mesh.placements[0]));
++            if (mesh.rig >= 0) {
++                auto path = motion.roots.at(mesh.rig).AppendChild(TfToken(name));
++                geometry(stage, path, mesh, materials);
++                motion.skin(mesh, path, scene.rigs.at(mesh.rig));
++            } else {
++                geometry(stage, base, mesh, materials);
++                motion.rigid(base, mesh);
++            }
+             continue;
+         }
+         stats.instances += mesh.placements.size();
+@@ -268,6 +284,12 @@
+             ++stats.instancers;
+         }
+     }
++    if (stats.clips || stats.animatedObjects) {
++        stage->SetTimeCodesPerSecond(scene.fps);
++        stage->SetFramesPerSecond(scene.fps);
++        stage->SetStartTimeCode(motion.first);
++        stage->SetEndTimeCode(motion.last);
++    }
+     require(stage->GetRootLayer()->Export(utf8(path)), "USD layer write failed");
+ }
+ 
+@@ -286,7 +308,8 @@
+     auto target = fs::u8path(file);
+     require(target.is_absolute() && fs::is_directory(target.parent_path()),
+             "Use an absolute USD path in an existing directory");
+-    require(!scene.meshes.empty(), "No visible flat meshes or scatter instances");
++    require(!scene.meshes.empty() || !scene.rigs.empty(),
++            "No visible meshes, scatter instances or skeletons");
+     auto ext = target.extension().string();
+     for (char& c : ext) {
+         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+diff --git a/RayTrophiStudio/source/src/Import/OpenUsdWriter.h b/RayTrophiStudio/source/src/Import/OpenUsdWriter.h
+--- a/RayTrophiStudio/source/src/Import/OpenUsdWriter.h
++++ b/RayTrophiStudio/source/src/Import/OpenUsdWriter.h
+@@ -17,7 +17,30 @@
+     bool alphaFromRed = false;
+ };
+ 
++struct ExportJoint {
++    std::string name;
++    int parent = -1;
++    Mat local{}, bind{};
++};
++
++struct ExportClip {
++    std::string name;
++    std::map<double, std::vector<Mat>> frames;
++};
++
++struct ExportRig {
++    std::vector<ExportJoint> joints;
++    std::vector<ExportClip> clips;
++    Mat placement{};
++    std::map<double, Mat> motion;
++};
++
+ struct ExportMesh {
++    std::vector<std::pair<std::string, std::map<double, Mat>>> nodeClips;
++    int rig = -1;
++    std::vector<int> joints;
++    std::vector<float> weights;
++    std::map<double, Mat> motion;
+     std::string name;
+     std::vector<Triple> points, normals;
+     std::vector<std::array<float, 2>> uv;
+@@ -28,12 +51,15 @@
+ };
+ 
+ struct ExportScene {
++    double fps = 24;
++    std::vector<ExportRig> rigs;
+     std::vector<ExportMesh> meshes;
+     std::map<int, ExportSurface> surfaces;
+     std::vector<std::vector<uint8_t>> png;
+ };
+ 
+ struct ExportStats {
++    size_t skeletons = 0, clips = 0, animatedObjects = 0, skinnedMeshes = 0;
+     uint64_t triangles = 0, instances = 0, bytes = 0;
+     size_t meshes = 0, materials = 0, textures = 0, instancers = 0;
+ };
+diff --git a/RayTrophiStudio/source/src/Import/StudioUsdExport.cpp b/RayTrophiStudio/source/src/Import/StudioUsdExport.cpp
+--- a/RayTrophiStudio/source/src/Import/StudioUsdExport.cpp
++++ b/RayTrophiStudio/source/src/Import/StudioUsdExport.cpp
+@@ -9,6 +9,9 @@
+ #include "Texture.h"
+ #include "TriangleMesh.h"
+ #include "Transform.h"
++#include "Animation/RigBindMath.h"
++#include <set>
++#include <cmath>
+ #include "json.hpp"
+ #include "imgui.h"
+ #include <SDL.h>
+@@ -34,6 +37,8 @@
+ Triple xyz(const Vec3& p) {
+     return {p.x, p.y, p.z};
+ }
++
++#include "StudioUsdMotion.inl"
+ 
+ struct Collector {
+     ExportScene scene;
+@@ -143,6 +148,8 @@
+     }
+ 
+     void gather(SceneData& data) {
++        scene.fps = std::max(1, render_settings.animation_fps);
++        MotionCollector motion{data, scene};
+         auto usable = [&](const std::shared_ptr<TriangleMesh>& mesh) {
+             return mesh && !mesh->transient && mesh->geometry && !mesh->geometry->indices.empty()
+                 && !data.isEditorPendingDeleteObjectName(mesh->nodeName);
+@@ -153,9 +160,12 @@
+         for (const auto& object : data.world.objects) {
+             auto mesh = std::dynamic_pointer_cast<TriangleMesh>(object);
+             if (usable(mesh) && mesh->visible) {
+-                collect(*mesh, false).placements.push_back(rowMajor(world(*mesh)));
+-            }
+-        }
++                auto& item = collect(*mesh, false);
++                item.placements.push_back(rowMajor(world(*mesh)));
++                motion.attach(*mesh, item);
++            }
++        }
++        motion.standalone();
+         const auto& manager = InstanceManager::getInstance();
+         for (const auto& group : manager.getGroups()) {
+             if (group.transient || group.instances.empty()) {
+@@ -204,6 +214,8 @@
+             {"path", path}, {"meshes", stats.meshes}, {"triangles", stats.triangles},
+             {"instances", stats.instances}, {"instancers", stats.instancers},
+             {"materials", stats.materials}, {"textures", stats.textures},
++            {"skeletons", stats.skeletons}, {"clips", stats.clips},
++            {"skinned_meshes", stats.skinnedMeshes}, {"animated_objects", stats.animatedObjects},
+             {"file_bytes", stats.bytes}, {"seconds_total", elapsed.count()}
+         }.dump();
+         return rtapi::Result::success();
+diff --git a/RayTrophiStudio/source/src/Import/StudioUsdMotion.inl b/RayTrophiStudio/source/src/Import/StudioUsdMotion.inl
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Import/StudioUsdMotion.inl
+@@ -0,0 +1,304 @@
++// Included in StudioUsdExport.cpp. Sampling never moves the editor playhead.
++struct MotionCollector {
++    const SceneData& data;
++    ExportScene& scene;
++    using Context = SceneData::ImportedModelContext;
++    struct RigMap {
++        const Context* owner;
++        int rig;
++        std::map<int, int> indices;
++        int stationary = -1;
++    };
++    std::vector<RigMap> cache;
++    size_t remaining = 8000000;
++
++    void reserveSamples(double count) {
++        if (!std::isfinite(count) || count < 0 || count > remaining) {
++            throw std::runtime_error("USD motion too large. Shorten the clip or timeline.");
++        }
++        remaining -= size_t(count);
++    }
++
++    void timeline(const TriangleMesh& mesh, ExportMesh& dst) {
++        auto it = data.timeline.tracks.find(mesh.nodeName);
++        if (it == data.timeline.tracks.end()) {
++            return;
++        }
++        const auto& track = it->second;
++        int first = INT_MAX, last = INT_MIN;
++        for (const auto& k : track.keyframes) {
++            if (k.has_transform) {
++                first = std::min(first, k.frame);
++                last = std::max(last, k.frame);
++            }
++        }
++        if (last < first) {
++            return;
++        }
++        reserveSamples(double(last) - first + 1);
++        Transform pose = mesh.transform ? *mesh.transform : Transform();
++        const TransformKeyframe base(pose.position, pose.rotation, pose.scale);
++        for (int64_t f = first; f <= last; ++f) {
++            auto sample = track.evaluate(int(f)).transform;
++            for (int c = 0; c < CURVE_CHANNEL_COUNT; ++c) {
++                if (!sample.channelKeyed(c)) {
++                    sample.setChannelValue(c, base.channelValue(c));
++                }
++            }
++            pose.position = sample.position;
++            pose.rotation = sample.rotation;
++            pose.scale = sample.scale;
++            pose.updateMatrix();
++            dst.motion[double(f)] = rowMajor(pose.getFinal());
++        }
++    }
++
++    const Context* ownerOf(const std::string& name) const {
++        const Context* best = nullptr;
++        for (const auto& ctx : data.importedModelContexts) {
++            if (!ctx.importName.empty() && name.find(ctx.importName + "_") == 0 &&
++                (!best || ctx.importName.size() > best->importName.size())) {
++                best = &ctx;
++            }
++        }
++        return best;
++    }
++
++    RigMap& build(const Context* ctx, const ExportMesh& mesh) {
++        const auto& bones = data.boneData;
++        auto correction = ctx ? ctx->globalInverseTransform : bones.globalInverseTransform;
++        if (ctx) {
++            auto it = bones.perModelInverses.find(ctx->importName);
++            if (it != bones.perModelInverses.end()) {
++                correction = it->second;
++            }
++        }
++        cache.push_back({ctx, int(scene.rigs.size()), {}});
++        auto& mapping = cache.back();
++        auto& rig = scene.rigs.emplace_back();
++        rig.placement = mesh.placements.front();
++        rig.motion = mesh.motion;
++        std::map<std::string, int> done;
++        std::vector<Matrix4x4> locals, globals;
++        std::set<std::string> names;
++        for (const auto& [name, id] : bones.boneNameToIndex) {
++            if (ownerOf(name) == ctx) {
++                names.insert(name);
++            }
++        }
++        // Stable parent-first topology even when the engine's palette is unordered.
++        auto insert = [&](auto&& self, const std::string& name) -> int {
++            auto [slot, fresh] = done.emplace(name, -1);
++            if (!fresh) {
++                if (slot->second < 0) {
++                    throw std::runtime_error("Cycle in USD skeleton: " + name);
++                }
++                return slot->second;
++            }
++            int parent = -1;
++            auto p = bones.boneParents.find(name);
++            auto local = Matrix4x4::identity();
++            auto rest = bones.boneDefaultTransforms.find(name);
++            const auto* node = ctx ? ctx->nodeHierarchy.find(name) : nullptr;
++            if (rest != bones.boneDefaultTransforms.end()) {
++                local = rest->second;
++            } else if (node) {
++                local = node->localBind;
++            } else {
++                throw std::runtime_error("Missing joint rest transform: " + name);
++            }
++            if (node && node->parent >= 0) {
++                parent = self(self, ctx->nodeHierarchy.nodes.at(node->parent).uniqueName);
++            } else if (p != bones.boneParents.end() && !p->second.empty()) {
++                parent = self(self, p->second);
++            }
++            locals.push_back(local);
++            auto corrected = parent < 0 ? correction * local : local;
++            auto global = parent < 0 ? corrected : globals[parent] * corrected;
++            globals.push_back(global);
++            auto bind = global;
++            auto offset = bones.boneOffsetMatrices.find(name);
++            if (offset != bones.boneOffsetMatrices.end() &&
++                !RigAuthoring::bindAffineInverse(offset->second, bind)) {
++                throw std::runtime_error("Singular inverse bind: " + name);
++            }
++            int index = int(rig.joints.size());
++            rig.joints.push_back({name, parent, rowMajor(corrected), rowMajor(bind)});
++            slot->second = index;
++            return index;
++        };
++        for (const auto& name : names) {
++            auto id = int(bones.boneNameToIndex.at(name));
++            mapping.indices.emplace(id, insert(insert, name));
++        }
++        for (const auto& src : data.animationDataList) {
++            if (!src || (!src->modelName.empty() && ctx && src->modelName != ctx->importName)) {
++                continue;
++            }
++            auto targets = [&](const ExportJoint& j) {
++                return src->positionKeys.count(j.name) || src->rotationKeys.count(j.name) ||
++                       src->scalingKeys.count(j.name);
++            };
++            if (!std::any_of(rig.joints.begin(), rig.joints.end(), targets)) {
++                continue;
++            }
++            double end = durationFrames(*src, rig.joints.size());
++            auto& clip = rig.clips.emplace_back();
++            clip.name = src->name;
++            for (int f = 0; f <= int(std::ceil(end)); ++f) {
++                double t = std::min(double(f), end);
++                auto& frame = clip.frames[t];
++                frame.reserve(rig.joints.size());
++                for (size_t i = 0; i < rig.joints.size(); ++i) {
++                    const auto& joint = rig.joints[i];
++                    auto value = src->calculateAnimationTransform(
++                        *src, float(t / scene.fps), joint.name, locals[i], false);
++                    frame.push_back(rowMajor(joint.parent < 0 ? correction * value : value));
++                }
++            }
++        }
++        return mapping;
++    }
++
++    void standalone() {
++        for (const auto& ctx : data.importedModelContexts) {
++            if (!ctx.visible || !(ctx.animationOnlyImport || ctx.authoringOwned) ||
++                !ctx.rigBoundMeshes.empty() || !ctx.members.empty()) {
++                continue;
++            }
++            auto already = std::any_of(cache.begin(), cache.end(), [&](const RigMap& item) {
++                return item.owner == &ctx;
++            });
++            const auto& palette = data.boneData.boneNameToIndex;
++            if (!already && std::any_of(palette.begin(), palette.end(), [&](const auto& p) {
++                    return ownerOf(p.first) == &ctx;
++                })) {
++                ExportMesh actor;
++                actor.placements.push_back(rowMajor(ctx.rigSceneTransform));
++                build(&ctx, actor);
++            }
++        }
++    }
++
++    void rigid(ExportMesh& dst) {
++        const auto* ctx = ownerOf(dst.name);
++        if (!ctx || data.animationDataList.empty()) {
++            return;
++        }
++        const auto& tree = ctx->nodeHierarchy;
++        std::vector<const RayTrophi::SceneNode*> chain;
++        for (auto node = tree.find(dst.name); node;) {
++            if (chain.size() >= tree.nodes.size()) {
++                throw std::runtime_error("Cyclic node hierarchy: " + dst.name);
++            }
++            chain.push_back(node);
++            node = node->parent < 0 ? nullptr : &tree.nodes.at(node->parent);
++        }
++        std::reverse(chain.begin(), chain.end());
++        for (const auto& src : data.animationDataList) {
++            if (!src || (!src->modelName.empty() && src->modelName != ctx->importName)) {
++                continue;
++            }
++            auto targets = [&](const auto* node) {
++                const auto& key = node->uniqueName;
++                return src->positionKeys.count(key) || src->rotationKeys.count(key) ||
++                       src->scalingKeys.count(key);
++            };
++            if (!std::any_of(chain.begin(), chain.end(), targets)) {
++                continue;
++            }
++            double end = durationFrames(*src, 1);
++            auto& clip = dst.nodeClips.emplace_back();
++            clip.first = src->name;
++            for (int f = 0; f <= int(std::ceil(end)); ++f) {
++                double t = std::min(double(f), end);
++                auto world = Matrix4x4::identity();
++                for (auto* node : chain) {
++                    world = world * src->calculateAnimationTransform(
++                        *src, float(t / scene.fps), node->uniqueName, node->localBind, false);
++                }
++                clip.second[t] = rowMajor(world);
++            }
++        }
++    }
++
++    double durationFrames(const AnimationData& src, size_t width) {
++        if (!(src.ticksPerSecond > 0) || !std::isfinite(src.ticksPerSecond) ||
++            !(src.duration >= 0)) {
++            throw std::runtime_error("Invalid USD clip timing: " + src.name);
++        }
++        double end = src.duration / src.ticksPerSecond * scene.fps;
++        reserveSamples((std::ceil(end) + 1) * width);
++        return end;
++    }
++
++    void attach(const TriangleMesh& mesh, ExportMesh& dst) {
++        timeline(mesh, dst);
++        if (!mesh.hasSkinWeights()) {
++            if (dst.motion.empty()) {
++                rigid(dst);
++            }
++            return;
++        }
++        const auto& weights = mesh.geometry->skin_weights;
++        if (weights.size() != dst.points.size()) {
++            throw std::runtime_error("Incomplete skin weights: " + dst.name);
++        }
++        int first = -1;
++        for (const auto& row : weights) {
++            for (auto [id, w] : row) {
++                if (id >= 0 && w > 0) {
++                    first = id;
++                    break;
++                }
++            }
++            if (first >= 0) {
++                break;
++            }
++        }
++        const auto& table = data.boneData.boneNameToIndex;
++        auto found = std::find_if(table.begin(), table.end(), [&](const auto& entry) {
++            return int(entry.second) == first;
++        });
++        if (found == table.end()) {
++            throw std::runtime_error("Missing USD bone palette: " + dst.name);
++        }
++        auto* ctx = ownerOf(found->first);
++        auto match = std::find_if(cache.begin(), cache.end(), [&](const RigMap& item) {
++            const auto& r = scene.rigs[item.rig];
++            return item.owner == ctx && r.placement == dst.placements.front() &&
++                   r.motion == dst.motion;
++        });
++        auto& mapping = match == cache.end() ? build(ctx, dst) : *match;
++        dst.rig = mapping.rig;
++        dst.motion.clear();
++        auto& rig = scene.rigs[dst.rig];
++        for (auto row : weights) {
++            RigAuthoring::canonicalizeInfluences(row);
++            if (row.empty() && mapping.stationary < 0) {
++                mapping.stationary = int(rig.joints.size());
++                auto id = rowMajor(Matrix4x4::identity());
++                rig.joints.push_back({"Unweighted", -1, id, id});
++                for (auto& clip : rig.clips) {
++                    for (auto& [t, frame] : clip.frames) {
++                        frame.push_back(id);
++                    }
++                }
++            }
++            for (int i = 0; i < 4; ++i) {
++                if (i < int(row.size())) {
++                    auto idx = mapping.indices.find(row[i].first);
++                    if (idx == mapping.indices.end()) {
++                        throw std::runtime_error("Unresolved skin influence: " + dst.name);
++                    }
++                    dst.joints.push_back(idx->second);
++                    dst.weights.push_back(row[i].second);
++                } else {
++                    bool fixed = row.empty() && i == 0;
++                    dst.joints.push_back(fixed ? mapping.stationary : 0);
++                    dst.weights.push_back(fixed ? 1.f : 0.f);
++                }
++            }
++        }
++    }
++};
+diff --git a/scripts/ipc_descriptor_overlay.json b/scripts/ipc_descriptor_overlay.json
+--- a/scripts/ipc_descriptor_overlay.json
++++ b/scripts/ipc_descriptor_overlay.json
+@@ -6180,9 +6180,9 @@
+     "notes": "Unlike the preset dials this is always read, so it is the reliable way to move exposure without first arranging auto_exposure/use_physical_exposure. Rejected outside [-10, +10]."
+   },
+   "scene.export_usd": {
+-    "summary": "Export visible Studio meshes and scatter to USD, USDA, USDC or USDZ",
+-    "notes": "Absolute output path. Overwrite defaults to false. USDZ embeds PNG images. Other formats use a sibling texture directory. Returns mesh, instance, triangle, material, texture and byte counts.",
+-    "tags": "export|usd|usda|usdc|usdz|instancing",
++    "summary": "Export Studio meshes, scatter, rigs and motion to USD, USDA, USDC or USDZ",
++    "notes": "Absolute output path. Overwrite defaults to false. USDZ embeds PNG images. Other formats use a sibling texture directory. Includes skeletons, clips, skinned_meshes and animated_objects counts.",
++    "tags": "export|usd|usda|usdc|usdz|instancing|skeleton|animation",
+     "related": "scene.import_model|scene.usd_status"
+   },
+   "scene.export_gltf": {
+diff --git a/scripts/test/check_usd_motion.py b/scripts/test/check_usd_motion.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/test/check_usd_motion.py
+@@ -0,0 +1,56 @@
++"""Blender background test. Pass the native fixture directory after --."""
++from pathlib import Path
++import sys
++
++import bpy
++from pxr import Usd, UsdGeom, UsdSkel
++
++directory = Path(sys.argv[sys.argv.index("--") + 1])
++for ext in ("usd", "usda", "usdc", "usdz"):
++    path = directory / ("motion." + ext)
++    stage = Usd.Stage.Open(str(path))
++    assert stage.GetTimeCodesPerSecond() == 24 and stage.GetEndTimeCode() == 24
++    root = UsdSkel.Root.Get(stage, "/World/Rig0")
++    skeleton = UsdSkel.Skeleton.Get(stage, "/World/Rig0/Skeleton")
++    variants = skeleton.GetPrim().GetVariantSets().GetVariantSet("clip")
++    assert variants.GetVariantSelection() == "A0_Right"
++    mesh = next(p for p in root.GetPrim().GetChildren() if p.IsA(UsdGeom.Mesh))
++    prop = next(p for p in stage.Traverse() if p.GetName().endswith("_Prop"))
++    assert UsdGeom.Xformable(prop).GetLocalTransformation(24).ExtractTranslation()[1] == 1
++    stage.SetEditTarget(stage.GetSessionLayer())
++    rigid = next(p for p in stage.Traverse() if p.GetName().endswith("_Rigid"))
++    selection = rigid.GetVariantSets().GetVariantSet("clip")
++    for key, y in (("A0_Up", 1), ("A1_Down", 0)):
++        assert selection.SetVariantSelection(key)
++        assert UsdGeom.Xformable(rigid).GetLocalTransformation(24).ExtractTranslation()[1] == y
++    for clip, sign in (("A0_Right", 1), ("A1_Left", -1)):
++        assert variants.SetVariantSelection(clip)
++        cache = UsdSkel.Cache()
++        cache.Populate(root, Usd.PrimDefaultPredicate)
++        query = cache.GetSkelQuery(skeleton)
++        skin = cache.GetSkinningQuery(mesh)
++        assert query and skin
++        for frame in (0, 12, 24):
++            points = UsdGeom.Mesh(mesh).GetPointsAttr().Get()
++            transforms = query.ComputeSkinningTransforms(frame)
++            assert skin.ComputeSkinnedPoints(transforms, points, frame)
++            assert abs(points[0][0] - sign * 1.5 * frame / 24) < 1e-5
++    print("SKIN_OK", ext)
++
++bpy.ops.wm.read_factory_settings(use_empty=True)
++assert "FINISHED" in bpy.ops.wm.usd_import(filepath=str(directory / "motion.usdz"))
++armature, = [o for o in bpy.context.scene.objects if o.type == "ARMATURE"]
++assert len(armature.data.bones) == 2
++body, = [o for o in bpy.context.scene.objects
++         if any(m.type == "ARMATURE" for m in o.modifiers)]
++
++
++def vertex(frame):
++    bpy.context.scene.frame_set(frame)
++    evaluated = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
++    return evaluated.matrix_world @ evaluated.data.vertices[0].co
++
++
++start, end = vertex(0), vertex(24)
++print("BLENDER_SKIN", start, end)
++assert abs(start.x - 5) < 1e-4 and abs(end.x - 6.5) < 1e-4
+diff --git a/scripts/test/usd_export_roundtrip.cpp b/scripts/test/usd_export_roundtrip.cpp
+--- a/scripts/test/usd_export_roundtrip.cpp
++++ b/scripts/test/usd_export_roundtrip.cpp
+@@ -75,6 +75,48 @@
+         } catch (const std::exception&) {
+         }
+         assert(fs::file_size(file) == stats.bytes);
++        auto animated = scene;
++        auto& body = animated.meshes.front();
++        auto& rig = animated.rigs.emplace_back();
++        rig.placement = body.placements.front();
++        auto identity = Mat{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
++        auto tip = identity;
++        tip[7] = 1;
++        rig.joints = {{"Root", -1, identity, identity}, {"Tip", 0, tip, tip}};
++        for (int sign : {1, -1}) {
++            auto& clip = rig.clips.emplace_back();
++            clip.name = sign == 1 ? "Right" : "Left";
++            clip.frames[0] = {identity, tip};
++            auto end = tip;
++            end[3] = 2.f * sign;
++            clip.frames[24] = {identity, end};
++        }
++        body.rig = 0;
++        for (int i = 0; i < 4; ++i) {
++            body.joints.insert(body.joints.end(), {0, 1, 0, 0});
++            body.weights.insert(body.weights.end(), {.25f, .75f, 0, 0});
++        }
++        auto prop = scene.meshes.front();
++        prop.name = "Prop";
++        prop.motion[0] = identity;
++        prop.motion[24] = tip;
++        animated.meshes.push_back(prop);
++        auto rigid = scene.meshes.front();
++        rigid.name = "Rigid";
++        rigid.nodeClips.push_back({"Up", {{0, identity}, {24, tip}}});
++        rigid.nodeClips.push_back({"Down", {{0, tip}, {24, identity}}});
++        animated.meshes.push_back(rigid);
++        auto out = (dir/(std::string("motion")+ext)).string();
++        auto report = writeStage(out, animated, false);
++        assert(report.skeletons == 1 && report.clips == 2 && report.skinnedMeshes == 1);
++        assert(report.animatedObjects == 2);
++        animated.meshes.front().joints[0] = 99;
++        try {
++            writeStage(out, animated, true);
++            return 5;
++        } catch (const std::exception&) {
++        }
++        assert(fs::file_size(out) == report.bytes);
+         std::cout << ext << " verified " << stats.bytes << "\n";
+     }
+ }

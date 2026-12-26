@@ -237,6 +237,7 @@ struct WorldData {
 #include <Texture.h>
 #include "Atmosphere/AtmosphereClimate.h"
 #include "Atmosphere/AtmosphereClouds.h"
+#include "Atmosphere/NightSky.h"
 class AtmosphereLUT;
 class World {
 public:
@@ -297,6 +298,11 @@ public:
     // Samples at a scene position (metres); altitude = pos.y + nishita.altitude.
     atmosphere::ClimateSample sampleClimate(const Vec3& scene_pos) const;
 
+    // Moon and stars of the physical sky (docs/dev/NIGHT_SKY.md). Not in
+    // WorldData, which is shared with CUDA.
+    const atmosphere::NightSettings& getNight() const { return night; }
+    void setNight(const atmosphere::NightSettings& n) { night = n; }
+
     // Cloud authority (docs/dev/ATMOSPHERE_CLOUDS.md). Rejects invalid input.
     // The legacy nishita.cloud_* fields are a packet written from this.
     const atmosphere::CloudState& getClouds() const { return clouds; }
@@ -353,6 +359,7 @@ private:
    bool lut_dirty = false;  // Deferred LUT recomputation flag
    atmosphere::ClimateState climate;
    atmosphere::CloudState clouds;
+   atmosphere::NightSettings night;
    float cloud_time_seconds = 0.0f;
    uint64_t cloud_revision = 1;
    // Writes the legacy nishita.cloud_* packet from `clouds`. Called from

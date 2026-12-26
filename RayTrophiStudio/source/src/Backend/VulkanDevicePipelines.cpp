@@ -354,6 +354,7 @@ void VulkanDevice::destroyInstancePreparePipeline() {
 bool VulkanDevice::createTonemapPipeline(const std::vector<uint32_t>& computeSPV) {
     if (computeSPV.empty()) return false;
 
+    releaseFaunaOverlay();
     if (m_tonemapPipeline)       { vkDestroyPipeline(m_device, m_tonemapPipeline, nullptr); m_tonemapPipeline = VK_NULL_HANDLE; }
     if (m_tonemapPipelineLayout) { vkDestroyPipelineLayout(m_device, m_tonemapPipelineLayout, nullptr); m_tonemapPipelineLayout = VK_NULL_HANDLE; }
     if (m_tonemapDescLayout)     { vkDestroyDescriptorSetLayout(m_device, m_tonemapDescLayout, nullptr); m_tonemapDescLayout = VK_NULL_HANDLE; }

@@ -72,9 +72,14 @@ struct WaterTemporalTargets {
 // What the last raster frame with water did (water.status raster_frame).
 struct WaterRasterFrameInfo {
     bool drawn = false;
+    bool outOfView = false;      // no water inside the view: the surface pass was skipped
+    bool openWaterInView = false; // an ocean or lake is inside the view (terrain may hide it)
+    bool wavesHeld = false;      // no ocean/lake pixel on screen: the waves kept their last update
     bool previousFrame = false;  // motion vectors were written against one
     bool motionCleared = false;  // the scene pass had left no motion this frame
     bool depthMerged = false;    // water depth went into the scene depth
+    uint32_t riverTriangles = 0;       // ribbons, curtains and spray of every river
+    uint32_t riverTrianglesDrawn = 0;  // of those, stretches inside the view
     const char* temporal = "none"; // "fsr" | "taa" | "none": who read them
 };
 

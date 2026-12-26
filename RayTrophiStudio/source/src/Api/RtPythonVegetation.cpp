@@ -124,6 +124,7 @@ void registerVegetationBindings(py::module_& module) {
         requireResult(rtapi::vegetationScatter(fromPython(request), out));
         return toPython(out);
     }, py::arg("request"),
+       "Use populate_plan with group=terrain and rules, then populate_apply with expected=plan. "
        "Use distribution with group and source_id, then bind with expected=state and rules. "
        "Refill with expected=state replaces all terrain placements. "
        "Read, refresh or detach a plant. Use action='variants' with source_id, revision, "

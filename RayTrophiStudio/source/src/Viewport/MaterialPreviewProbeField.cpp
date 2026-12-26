@@ -2,7 +2,9 @@
 #include "Backend/VulkanBackend.h"
 #include "RayFusion/ProbeField.h"
 #include "RayFusion/ProbeSettings.h"
+#include "../RayFusion/ProbePriority.h"
 #include "Viewport/ProbeAmbientSample.h"
+#include "RayFusionProbeBridge.h"
 #include "globals.h"
 
 #include <algorithm>
@@ -92,7 +94,11 @@ constexpr uint32_t kAutoFitMaxCount = 128u;
 //   kutu (20x12x28) `hit_fraction`i %3,2'den %59,2'ye cikardi, benim
 //   varsayilanim ise odayi kapsamiyordu. Buyutmenin bedelini artik 4096'lik
 //   tavan odyor -- eskiden ayni hacim ya kaba ya eksik olmak zorundaydi.
-constexpr float kAutoFitLocalExtent[3] = {24.0f, 14.0f, 24.0f};
+// 36x16x36 m -> spacing 1.90 m, 20x10x20 = 4000 probes (97.7% of 4096 ceiling),
+// +-19 m reach with smooth outer edge fade in camera-local open worlds.
+constexpr float kAutoFitLocalExtent[3] = {36.0f, 16.0f, 36.0f};
+constexpr float kCameraLocalEdgeFadeCells = 2.5f;
+constexpr float kTracedRefreshHistoryWeight = 0.35f;
 // Sahne rejiminde kutunun her yanina eklenen pay. Duvarin DISINDA da probe
 // olmali, yoksa duvar yuzeyi izgara sinirina dusler ve tam kacindigimiz
 // kenar dikisi geri gelir.
@@ -227,7 +233,7 @@ RayFusion::Cell windowMinimumFor(const float centre[3], float spacing,
 
 struct alignas(16) ProbeGridParams {
     int32_t counts[4];   // xyz cell counts, w = published slot count
-    int32_t minimum[4];  // xyz lowest cell of the window, w = field active
+    int32_t minimum[4];  // xyz lowest cell of the window, w = 0 off, else 1 + 1000 * shadow fill
     float   spacing[4];  // x = cell size in world units, yzw reserved
 };
 static_assert(sizeof(ProbeGridParams) == 48u, "probe_field.glsl grid ABI");
@@ -287,6 +293,10 @@ public:
     float lastMeanHitDistance = 0.0f;      // yonler uzerinden ortalama, dunya birimi
     double lastTraceMs = 0.0;
     uint64_t tracedPublishes = 0;
+    uint32_t gpuValidCount = 0;
+    uint32_t uploadedTerrainLayerCount = 0;
+    float uploadedShadowFill = -1.0f;
+    std::array<uint8_t, kMaxProbeSlots> gpuSlotValid{};
 };
 
 bool VulkanBackendAdapter::ensureMaterialPreviewProbeResources() {
@@ -336,6 +346,7 @@ bool VulkanBackendAdapter::ensureMaterialPreviewProbeResources() {
     params.minimum[3] = 0;
     params.spacing[0] = state->spacing;
     m_device->uploadBuffer(state->gridParams, &params, sizeof(params));
+    ProbeTraceBridge::setLiveFieldBuffers(this, state->texels.buffer, state->gridParams.buffer);
 
     state->ready = true;
     return true;
@@ -470,8 +481,17 @@ void VulkanBackendAdapter::serviceMaterialPreviewProbeField() {
     g_ambientProbes = state;
     if (state) state->pump = false;
     if (!::RayFusion::playerProbeFieldEnabled()) {
+        if (ProbeTraceBridge::hasAsyncInFlight(this)) {
+            ProbeTraceBridge::discardAsyncInFlight(this);
+            drainInteractiveViewportInFlight();
+            ProbeTraceBridge::AsyncBatchResult drained{};
+            ProbeTraceBridge::pollAsyncResult(this, drained);
+        }
         if (state && state->ready && state->uploaded && m_device) {
             ProbeGridParams params{};
+            for (int axis = 0; axis < 3; ++axis) {
+                params.counts[axis] = static_cast<int32_t>((std::max)(state->counts[axis], 1u));
+            }
             params.spacing[0] = state->spacing;
             m_device->uploadBuffer(state->gridParams, &params, sizeof(params));
             state->uploaded = false;
@@ -480,24 +500,112 @@ void VulkanBackendAdapter::serviceMaterialPreviewProbeField() {
         return;
     }
     if (!state || !state->ready || !m_device) return;
-    // The project-carried setting is the authority; follow it before anything
-    // is scheduled so a project that stores "sky bake" never traces a batch.
     if (state->preferTraced != (RayFusion::probeProducerTraced().load() != 0))
         setRayFusionProbeProducer(!state->preferTraced);
     if (state->sourceSignature == 0u || state->sourceIrradiance.empty()) return;
 
-    // ★★★ The traced producer depends on GEOMETRY as well as on the sky, so the
-    //   revision must carry both. With only the sky signature, moving a wall
-    //   would leave every probe holding the occlusion of a wall that is no
-    //   longer there -- valid, unchanged, and wrong, with no error anywhere.
+    auto writeGridParams = [&](uint32_t validSlots) {
+        const auto& grid = state->field.grid();
+        const uint32_t slotCount = slotsFor(grid.counts);
+        ProbeGridParams params{};
+        for (int axis = 0; axis < 3; ++axis) {
+            params.counts[axis] = static_cast<int32_t>(grid.counts[axis]);
+            params.minimum[axis] = static_cast<int32_t>(grid.minimum[axis]);
+        }
+        params.counts[3] = static_cast<int32_t>(slotCount);
+        const float shadowFill = RayFusion::probeShadowFill().load();
+        params.minimum[3] = validSlots > 0u
+            ? 1 + static_cast<int32_t>(shadowFill * 1000.0f + 0.5f) : 0;
+        params.spacing[0] = grid.spacing;
+        params.spacing[1] = state->activeProducer == "traced"
+            ? RayFusion::kProbeTraceDistance : 0.0f;
+        params.spacing[2] = state->followCamera ? kCameraLocalEdgeFadeCells : 0.0f;
+        params.spacing[3] = static_cast<float>(m_device->m_terrainLayerCount);
+        m_device->uploadBuffer(state->gridParams, &params, sizeof(params));
+        state->uploaded = validSlots > 0u;
+        state->uploadedTerrainLayerCount = m_device->m_terrainLayerCount;
+        state->uploadedShadowFill = shadowFill;
+    };
+
+    auto clearAllGpuSlots = [&](uint32_t slotCount) {
+        if (void* mapped = m_device->mapBuffer(state->texels)) {
+            const size_t bytes =
+                static_cast<size_t>((std::min)(slotCount, kMaxProbeSlots)) *
+                sizeof(RayFusion::ProbePacket);
+            if (bytes > 0u) std::memset(mapped, 0, bytes);
+            m_device->unmapBuffer(state->texels);
+        }
+        state->gpuSlotValid.fill(0u);
+        state->gpuValidCount = 0u;
+    };
+
+    auto syncScrolledGpuSlots = [&]() {
+        const auto& grid = state->field.grid();
+        const uint32_t slotCount = slotsFor(grid.counts);
+        std::vector<uint32_t> staleSlots;
+        for (uint32_t z = 0; z < grid.counts[2]; ++z)
+            for (uint32_t y = 0; y < grid.counts[1]; ++y)
+                for (uint32_t x = 0; x < grid.counts[0]; ++x) {
+                    const RayFusion::Cell cell{
+                        grid.minimum[0] + static_cast<int64_t>(x),
+                        grid.minimum[1] + static_cast<int64_t>(y),
+                        grid.minimum[2] + static_cast<int64_t>(z)};
+                    const uint32_t slot = state->field.slotIndex(cell);
+                    if (slot >= slotCount || slot >= kMaxProbeSlots) continue;
+                    if (state->gpuSlotValid[slot] && state->field.lookup(cell) == nullptr) {
+                        staleSlots.push_back(slot);
+                    }
+                }
+        if (!staleSlots.empty()) {
+            if (auto* base = static_cast<uint8_t*>(m_device->mapBuffer(state->texels))) {
+                for (uint32_t slot : staleSlots) {
+                    std::memset(base + static_cast<size_t>(slot) * sizeof(RayFusion::ProbePacket),
+                                0, sizeof(RayFusion::ProbePacket));
+                    state->gpuSlotValid[slot] = 0u;
+                    if (state->gpuValidCount > 0u) --state->gpuValidCount;
+                }
+                m_device->unmapBuffer(state->texels);
+            }
+        }
+        writeGridParams(state->gpuValidCount);
+    };
+
+    auto uploadUpdatedSlots = [&](const std::vector<RayFusion::Cell>& cells) {
+        if (cells.empty()) return;
+        const auto& grid = state->field.grid();
+        const uint32_t slotCount = slotsFor(grid.counts);
+        if (auto* base = static_cast<uint8_t*>(m_device->mapBuffer(state->texels))) {
+            for (const auto& cell : cells) {
+                const auto* stored = state->field.lookup(cell);
+                const uint32_t slot = state->field.slotIndex(cell);
+                if (slot >= slotCount || slot >= kMaxProbeSlots) continue;
+                uint8_t* dst = base + static_cast<size_t>(slot) * sizeof(RayFusion::ProbePacket);
+                if (stored) {
+                    std::memcpy(dst, stored->data(), sizeof(RayFusion::ProbePacket));
+                    if (!state->gpuSlotValid[slot]) {
+                        state->gpuSlotValid[slot] = 1u;
+                        ++state->gpuValidCount;
+                    }
+                } else if (state->gpuSlotValid[slot]) {
+                    std::memset(dst, 0, sizeof(RayFusion::ProbePacket));
+                    state->gpuSlotValid[slot] = 0u;
+                    if (state->gpuValidCount > 0u) --state->gpuValidCount;
+                }
+            }
+            m_device->unmapBuffer(state->texels);
+        }
+        writeGridParams(state->gpuValidCount);
+    };
+
     RayFusionSceneASStatus asStatus{};
     const bool asReady = getRayFusionSceneASStatus(asStatus) && asStatus.ready;
     const bool useTraced = state->preferTraced && asReady;
     const uint64_t bounceSignature = prepareRayFusionBounce();
+    const auto bounce = rayFusionBounceStatus();
+    const bool bounceMode = useTraced && bounce.requested && bounce.ready;
+    std::vector<BounceLightChange> lightChanges;
+    if (m_rayFusionBounce) lightChanges = takeBounceLightChanges(*m_rayFusionBounce);
 
-    // ★★★★ Otomatik yerlesim, alan YAPILANDIRILMADAN once calisir: bir sekil
-    //   degisikligi zaten `reconfigure` ister, ve ikisini ayni gecise koymak
-    //   alanin ayni karede iki kez gecersiz kilinmasini onler.
     if (state->autoFit) applyMaterialPreviewProbeAutoFit(asStatus);
 
     uint64_t producerSignature = state->sourceSignature;
@@ -508,18 +616,80 @@ void VulkanBackendAdapter::serviceMaterialPreviewProbeField() {
         producerSignature = producerSignature * 1099511628211ull ^ bounceSignature;
     }
 
-    // Instance placement alone (a body moving) refreshes the field softly; sky,
-    // geometry set, bounce inputs or the producer kind drop it.
     uint64_t hardSignature = state->sourceSignature;
     hardSignature = hardSignature * 1099511628211ull ^ (useTraced ? 1u : 0u);
     if (useTraced) {
         hardSignature = hardSignature * 1099511628211ull ^ asStatus.geometry_signature;
-        hardSignature = hardSignature * 1099511628211ull ^ bounceSignature;
+        hardSignature = hardSignature * 1099511628211ull ^ (bounceMode ? 1u : 0u);
     }
 
-    // The producer signature IS the scene epoch here. When the sun moves the
-    // bake is regenerated, the signature changes, and the whole field is
-    // invalidated -- old light is never carried into a new sky.
+    // Collect any completed async trace batch BEFORE a soft refresh bumps
+    // generation, so flickering lights never discard valid finished GPU work.
+    // Skip collection if a hard invalidation or reconfigure is about to drop
+    // the entire field.
+    std::string error;
+    const bool hardDropPending = !state->configured || state->reconfigure ||
+                                 (state->appliedRevision != producerSignature &&
+                                  state->appliedHard != hardSignature);
+    if (!hardDropPending && useTraced) {
+        ProbeTraceBridge::AsyncBatchResult completed{};
+        if (ProbeTraceBridge::pollAsyncResult(this, completed) && completed.ready &&
+            completed.texels.size() >= completed.tickets.size() * RayFusion::kProbeTexels) {
+            previewBakeCounters().deferred_streak.store(0, std::memory_order_relaxed);
+            double hitSum = 0.0;
+            double meanDistanceSum = 0.0;
+            std::vector<RayFusion::Cell> updatedCells;
+            updatedCells.reserve(completed.tickets.size());
+            uint32_t accepted = 0;
+            for (size_t i = 0; i < completed.tickets.size(); ++i) {
+                RayFusion::ProbePacket packet{};
+                std::memcpy(packet.data(), &completed.texels[i * RayFusion::kProbeTexels],
+                            sizeof(RayFusion::ProbePacket));
+                const float backFraction = packet[0].distance[2];
+                const float hitFraction = packet[0].distance[3];
+                hitSum += hitFraction;
+                double distSum = 0.0;
+                for (const auto& t : packet) distSum += t.distance[0];
+                const float meanHitDistance =
+                    static_cast<float>(distSum / static_cast<double>(packet.size()));
+                const float insideRadius =
+                    state->field.grid().spacing * kInsideGeometryDistanceFraction;
+                const bool shaderRejected = packet[0].irradiance[3] < 0.5f;
+                const bool inside = shaderRejected ||
+                    (backFraction > kInsideGeometryBackfaceFraction &&
+                     meanHitDistance < insideRadius);
+                meanDistanceSum += meanHitDistance;
+                if (!shaderRejected && backFraction > kInsideGeometryBackfaceFraction && !inside)
+                    ++state->backfaceEnclosed;
+                for (auto& texel : packet) {
+                    texel.distance[2] = 0.0f;
+                    texel.distance[3] = 0.0f;
+                    if (inside) {
+                        texel.irradiance = {0.0f, 0.0f, 0.0f, 0.0f};
+                    }
+                }
+                if (inside) ++state->rejectedInside;
+                if (state->field.publish(completed.tickets[i], packet,
+                                         inside ? 0.0f : kTracedRefreshHistoryWeight, error)) {
+                    ++accepted;
+                    updatedCells.push_back(completed.tickets[i].cell);
+                }
+            }
+            if (!completed.tickets.empty()) {
+                state->lastHitFraction = static_cast<float>(
+                    hitSum / static_cast<double>(completed.tickets.size()));
+                state->lastMeanHitDistance = static_cast<float>(
+                    meanDistanceSum / static_cast<double>(completed.tickets.size()));
+            }
+            if (accepted > 0u) {
+                ++state->tracedPublishes;
+                state->activeProducer = "traced";
+                state->activeBounce = bounce.requested && bounce.ready;
+                uploadUpdatedSlots(updatedCells);
+            }
+        }
+    }
+
     RayFusion::Revision revision;
     revision.deviceEpoch = 1;
     revision.sceneEpoch = producerSignature;
@@ -527,46 +697,60 @@ void VulkanBackendAdapter::serviceMaterialPreviewProbeField() {
     revision.geometry = useTraced ? asStatus.geometry_signature : 0u;
 
     {
-        // Which component moved since the last service call? Recorded only when
-        // the field is actually about to be invalidated (below), but the
-        // previous values must be tracked every call.
         auto& c = previewBakeCounters();
         const uint64_t geo = useTraced ? asStatus.geometry_signature : 0u;
         const uint64_t ins = useTraced ? asStatus.instance_signature : 0u;
         const uint64_t bnc = useTraced ? bounceSignature : 0u;
-        const bool wouldInvalidate = state->configured && !state->reconfigure &&
+        const uint64_t bHits = bounceMode ? c.cur_bounce_hits.load(std::memory_order_relaxed) : 0u;
+        const uint64_t bMats = bounceMode ? c.cur_bounce_materials.load(std::memory_order_relaxed) : 0u;
+        const uint64_t bLights = bounceMode ? c.cur_bounce_lights.load(std::memory_order_relaxed) : 0u;
+        const uint64_t bEmiss = bounceMode ? c.cur_bounce_emissives.load(std::memory_order_relaxed) : 0u;
+        const uint64_t bSun = bounceMode ? c.cur_bounce_sun.load(std::memory_order_relaxed) : 0u;
+        const bool revisionChanged = state->configured && !state->reconfigure &&
                                      state->appliedRevision != producerSignature;
-        if (wouldInvalidate) {
+        if (revisionChanged) {
             if (c.last_sky.load() != state->sourceSignature) c.cause_sky.fetch_add(1);
             if (c.last_geometry.load() != geo) c.cause_geometry.fetch_add(1);
             if (c.last_instances.load() != ins) c.cause_instances.fetch_add(1);
-            if (c.last_bounce.load() != bnc) c.cause_bounce.fetch_add(1);
+            if (c.last_bounce.load() != bnc) {
+                c.cause_bounce.fetch_add(1);
+                if (c.last_bounce.load() != 0u && bnc != 0u) {
+                    if (c.last_bounce_hits.load() != bHits) c.cause_bounce_hits.fetch_add(1);
+                    if (c.last_bounce_materials.load() != bMats) c.cause_bounce_materials.fetch_add(1);
+                    if (c.last_bounce_lights.load() != bLights) c.cause_bounce_lights.fetch_add(1);
+                    if (c.last_bounce_emissives.load() != bEmiss) c.cause_bounce_emissives.fetch_add(1);
+                    if (c.last_bounce_sun.load() != bSun) c.cause_bounce_sun.fetch_add(1);
+                }
+            }
             if (c.last_traced.load() != (useTraced ? 1u : 0u)) c.cause_producer_switch.fetch_add(1);
-            c.probe_invalidations.fetch_add(1);
         }
         c.last_sky.store(state->sourceSignature);
         c.last_geometry.store(geo);
         c.last_instances.store(ins);
         c.last_bounce.store(bnc);
+        c.last_bounce_hits.store(bHits);
+        c.last_bounce_materials.store(bMats);
+        c.last_bounce_lights.store(bLights);
+        c.last_bounce_emissives.store(bEmiss);
+        c.last_bounce_sun.store(bSun);
         c.last_traced.store(useTraced ? 1u : 0u);
     }
-    std::string error;
-    // A shape change (counts or spacing) rebuilds the slot array and drops every
-    // measurement, because the cells themselves are different volumes of world.
-    // Carrying the old packets across would keep a value measured for a
-    // different place -- valid, unchanged and wrong, with no error anywhere.
+
     if (!state->configured || state->reconfigure) {
+        if (ProbeTraceBridge::hasAsyncInFlight(this)) {
+            ProbeTraceBridge::discardAsyncInFlight(this);
+            drainInteractiveViewportInFlight();
+            ProbeTraceBridge::AsyncBatchResult drained{};
+            ProbeTraceBridge::pollAsyncResult(this, drained);
+        }
         RayFusion::Grid grid;
         grid.counts = state->counts;
         grid.minimum = state->minimum;
         grid.spacing = state->spacing;
-        grid.targetUpdates = 1; // one producer, one valid result per slot
+        grid.targetUpdates = 1;
         if (!state->field.configure(grid, revision, error)) {
             SCENE_LOG_WARN(std::string("[RayFusion] probe field configure failed: ") + error);
-            state->reconfigure = false; // do not retry a rejected grid every frame
-            // Roll the request back to what is actually applied. Leaving the two
-            // apart would make status report one window while the scroll check
-            // below fought to reach another one, every frame, forever.
+            state->reconfigure = false;
             if (state->configured) {
                 const auto& applied = state->field.grid();
                 state->counts = applied.counts;
@@ -578,11 +762,19 @@ void VulkanBackendAdapter::serviceMaterialPreviewProbeField() {
         state->configured = true;
         state->reconfigure = false;
         state->uploaded = false;
+        clearAllGpuSlots(slotsFor(grid.counts));
+        writeGridParams(0u);
         previewBakeCounters().probe_reconfigures.fetch_add(1, std::memory_order_relaxed);
         state->appliedRevision = producerSignature;
         state->appliedHard = hardSignature;
     } else if (state->appliedRevision != producerSignature) {
         const bool soft = state->appliedHard == hardSignature;
+        if (!soft && ProbeTraceBridge::hasAsyncInFlight(this)) {
+            ProbeTraceBridge::discardAsyncInFlight(this);
+            drainInteractiveViewportInFlight();
+            ProbeTraceBridge::AsyncBatchResult drained{};
+            ProbeTraceBridge::pollAsyncResult(this, drained);
+        }
         if (!(soft ? state->field.refresh(revision, error)
                    : state->field.invalidate(revision, error))) {
             SCENE_LOG_WARN(std::string("[RayFusion] probe field invalidate failed: ") + error);
@@ -590,232 +782,156 @@ void VulkanBackendAdapter::serviceMaterialPreviewProbeField() {
         }
         state->appliedRevision = producerSignature;
         state->appliedHard = hardSignature;
-        if (soft) previewBakeCounters().probe_soft_refreshes.fetch_add(1, std::memory_order_relaxed);
-        else state->uploaded = false;
+        if (soft) {
+            previewBakeCounters().probe_soft_refreshes.fetch_add(1, std::memory_order_relaxed);
+        } else {
+            previewBakeCounters().probe_invalidations.fetch_add(1, std::memory_order_relaxed);
+            clearAllGpuSlots(slotsFor(state->field.grid().counts));
+            writeGridParams(0u);
+        }
     }
 
     if (state->followCamera) {
         const auto& grid = state->field.grid();
         const float position[3] = {m_camera.origin.x, m_camera.origin.y, m_camera.origin.z};
-        // Checked BEFORE any arithmetic: floor(inf / spacing) cast to an integer
-        // is undefined, and the camera is one bad frame away from carrying a NaN.
         for (int axis = 0; axis < 3; ++axis)
             if (!std::isfinite(position[axis]) || std::abs(position[axis]) > 1e7f) return;
         RayFusion::Cell minimum = grid.minimum;
         const RayFusion::Cell centred = windowMinimumFor(position, grid.spacing, grid.counts);
         for (int axis = 0; axis < 3; ++axis) {
             const int64_t centre = static_cast<int64_t>(std::floor(position[axis] / grid.spacing));
-            // A full-cell dead band avoids boundary jitter. Camera rotation
-            // does not change this anchor; only newly exposed cells reset.
             if (std::abs(centred[axis] - minimum[axis]) > 1 || centre < minimum[axis] ||
                 centre >= minimum[axis] + static_cast<int64_t>(grid.counts[axis]))
                 minimum[axis] = centred[axis];
         }
         if (minimum != grid.minimum) {
             if (!state->field.scroll(minimum, error)) return;
-            state->uploaded = false;
+            syncScrolledGpuSlots();
         }
-        // Following OWNS the placement while it is on, so the request has to
-        // follow it. Otherwise turning following off would snap the window back
-        // to wherever the last explicit placement had been -- a jump nobody
-        // asked for, at the moment the user asked for the window to FREEZE.
         state->minimum = state->field.grid().minimum;
     } else if (state->minimum != state->field.grid().minimum) {
-        // Explicit placement. scroll() keeps the world cells that stayed inside
-        // the window; only newly exposed cells are rescheduled.
         if (!state->field.scroll(state->minimum, error)) {
             SCENE_LOG_WARN(std::string("[RayFusion] probe field scroll failed: ") + error);
             state->minimum = state->field.grid().minimum;
         } else {
-            state->uploaded = false;
+            syncScrolledGpuSlots();
         }
     }
-    auto budget = RayFusion::budgetForQuality(qualityPresetName());
-    const auto bounce = rayFusionBounceStatus();
-    // A hit can issue one environment ray and one light shadow ray in addition
-    // to the primary. Keep the total ray ceiling, not merely the primary count.
-    if (useTraced) budget.raysPerProbe = bounce.requested && bounce.ready ? 192u : 64u;
-    auto tickets = state->field.schedule(budget);
-    if (tickets.empty()) return;
 
-    uint32_t accepted = 0;
-    bool tracedThisBatch = false;
+    if (state->uploadedTerrainLayerCount != m_device->m_terrainLayerCount ||
+        state->uploadedShadowFill != RayFusion::probeShadowFill().load()) {
+        writeGridParams(state->gpuValidCount);
+    }
+
+    // A lamp that went out must not linger while the sweep walks the whole grid:
+    // its surroundings are traced next, inside the same per-frame budget.
+    if (bounceMode) {
+        for (const auto& change : lightChanges) {
+            // Distance at which the changed light stops mattering for a bounce.
+            const float radius = std::clamp(std::sqrt(change.delta / 0.15f),
+                                            2.0f * state->field.grid().spacing, 10.0f);
+            const uint32_t marked = RayFusion::prioritizeProbes(
+                state->field, change.position, radius, 2u);
+            previewBakeCounters().probe_light_changes.fetch_add(1, std::memory_order_relaxed);
+            previewBakeCounters().probe_light_marked.fetch_add(marked, std::memory_order_relaxed);
+        }
+    }
+
+    // Drain any discarded async slot that finished so the ring stays free.
+    if (ProbeTraceBridge::hasAsyncInFlight(this)) {
+        ProbeTraceBridge::AsyncBatchResult check{};
+        ProbeTraceBridge::pollAsyncResult(this, check);
+        if (ProbeTraceBridge::hasAsyncInFlight(this)) {
+            state->pump = true;
+            return;
+        }
+    }
+
+    auto budget = RayFusion::budgetForQuality(qualityPresetName());
+    // Multi-bounce reads live probe field inside the grid instead of firing a
+    // secondary sky ray, keeping bounce cost around 3 * 64 = 192 rays/probe.
+    if (useTraced) budget.raysPerProbe = bounceMode ? 192u : 64u;
+    // Nothing is outstanding here (checked above), so leftovers are orphans.
+    RayFusion::releaseProbeInFlight(state->field);
+    auto tickets = state->field.schedule(budget);
+    if (tickets.empty()) {
+        state->pump = state->field.stats().pending > 0u;
+        return;
+    }
+
     state->producerReason.clear();
 
-    // ── Producer A: traced (step 1b-alpha) ─────────────────────────────────
+    // ── Producer A: async traced ───────────────────────────────────────────
     if (useTraced) {
         std::vector<float> origins(tickets.size() * 4u, 0.0f);
+        const float spacing = state->field.grid().spacing;
         for (size_t i = 0; i < tickets.size(); ++i) {
-            // The consumer derives the cell as floor(worldPos / spacing), so a
-            // cell spans [c*spacing, (c+1)*spacing) and its probe sits at the
-            // centre. Any other origin would measure a place no pixel reads.
             const auto& cell = tickets[i].cell;
-            const float spacing = state->field.grid().spacing;
             origins[i * 4u + 0u] = (static_cast<float>(cell[0]) + 0.5f) * spacing;
             origins[i * 4u + 1u] = (static_cast<float>(cell[1]) + 0.5f) * spacing;
             origins[i * 4u + 2u] = (static_cast<float>(cell[2]) + 0.5f) * spacing;
         }
 
-        std::vector<RayFusion::ProbeTexel> traced;
-        if (traceRayFusionProbes(origins.data(), static_cast<uint32_t>(tickets.size()),
-                                 traced) &&
-            traced.size() >= tickets.size() * RayFusion::kProbeTexels) {
-            tracedThisBatch = true;
-            previewBakeCounters().deferred_streak.store(0, std::memory_order_relaxed);
-            double hitSum = 0.0;
-            double meanDistanceSum = 0.0;
-            for (size_t i = 0; i < tickets.size(); ++i) {
-                RayFusion::ProbePacket packet{};
-                std::memcpy(packet.data(), &traced[i * RayFusion::kProbeTexels],
-                            sizeof(RayFusion::ProbePacket));
-                // The shader parks its two per-probe statistics in the reserved
-                // distance lanes; read them, then put the lanes back to zero so
-                // what is stored matches the documented ABI exactly.
-                const float backFraction = packet[0].distance[2];
-                const float hitFraction = packet[0].distance[3];
-                hitSum += hitFraction;
-                // Yonler uzerinden ortalama carpma mesafesi: probe'un icinde
-                // durdugu bosugun OLCEGI.
-                double distSum = 0.0;
-                for (const auto& t : packet) distSum += t.distance[0];
-                const float meanHitDistance =
-                    static_cast<float>(distSum / static_cast<double>(packet.size()));
-                const float insideRadius =
-                    state->field.grid().spacing * kInsideGeometryDistanceFraction;
-                const bool inside = backFraction > kInsideGeometryBackfaceFraction &&
-                                    meanHitDistance < insideRadius;
-                meanDistanceSum += meanHitDistance;
-                if (backFraction > kInsideGeometryBackfaceFraction && !inside)
-                    ++state->backfaceEnclosed;
-                for (auto& texel : packet) {
-                    texel.distance[2] = 0.0f;
-                    texel.distance[3] = 0.0f;
-                    // Alpha 0 = "no usable measurement here". The slot still
-                    // becomes VALID so it is not re-traced every frame, and
-                    // rfSampleProbeField returns false for it, so the pixel
-                    // keeps the global read instead of going black.
-                    if (inside) {
-                        texel.irradiance = {0.0f, 0.0f, 0.0f, 0.0f};
-                    }
-                }
-                if (inside) ++state->rejectedInside;
-                if (state->field.publish(tickets[i], packet, 0.0f, error)) ++accepted;
-            }
-            state->lastHitFraction = tickets.empty()
-                ? 0.0f : static_cast<float>(hitSum / static_cast<double>(tickets.size()));
-            state->lastMeanHitDistance = tickets.empty()
-                ? 0.0f : static_cast<float>(meanDistanceSum / static_cast<double>(tickets.size()));
-            ++state->tracedPublishes;
-            state->activeProducer = "traced";
-            state->activeBounce = bounce.requested && bounce.ready;
-        } else {
-            bool traceSupported = false;
-            uint64_t dispatches = 0, probesTraced = 0;
-            double lastMs = 0.0;
-            std::string reason;
-            getRayFusionProbeTraceStatus(traceSupported, lastMs, dispatches,
-                                         probesTraced, reason);
-            state->producerReason = reason.empty() ? "probe trace dispatch failed" : reason;
+        std::vector<RayFusion::ProbeTexel> unusedOut;
+        ProbeTraceBridge::beginAsyncSubmit(this, tickets);
+        const bool submitted = traceRayFusionProbes(
+            origins.data(), static_cast<uint32_t>(tickets.size()), unusedOut);
+        ProbeTraceBridge::endAsyncSubmit(this);
+        if (submitted) {
+            state->pump = true;
+            return;
         }
-    } else if (state->preferTraced) {
-        state->producerReason = "scene acceleration structure is not ready";
-    }
 
-    // A traced field must never be filled by the sky bake as a fallback.
-    //   The trace refuses transiently (environment radiance not generated yet,
-    //   TLAS being rebuilt, descriptors not ready). Publishing the uniform,
-    //   unoccluded sky into those tickets made the slots VALID, so nothing ever
-    //   re-measured them: a patch of the first-scheduled slots stayed
-    //   sky-lit while the rest were traced, and every redraw that re-armed the
-    //   field re-created the patch -- a shimmering region around the first
-    //   slots. Release the tickets instead; they stay pending and are retried.
-    if (useTraced && !tracedThisBatch) {
+        bool traceSupported = false;
+        uint64_t dispatches = 0, probesTraced = 0;
+        double lastMs = 0.0;
+        std::string reason;
+        getRayFusionProbeTraceStatus(traceSupported, lastMs, dispatches,
+                                     probesTraced, reason);
+        state->producerReason = reason.empty() ? "probe trace dispatch failed" : reason;
         for (const auto& ticket : tickets) state->field.cancel(ticket);
         auto& counters = previewBakeCounters();
         counters.trace_deferred.fetch_add(1, std::memory_order_relaxed);
-        // Keep frames coming so the retry happens, but only briefly: a world
-        // that never produces environment radiance (solid colour) must not pin
-        // the viewport at full redraw forever.
         state->pump = counters.deferred_streak.fetch_add(1, std::memory_order_relaxed) < 120u;
         return;
     }
 
+    if (state->preferTraced) {
+        state->producerReason = "scene acceleration structure is not ready";
+    }
+
     // ── Producer B: sky bake (step 1a) ─────────────────────────────────────
-    if (!tracedThisBatch) {
-        // One packet for every probe: sky irradiance per direction, identical
-        // in every cell because no visibility is measured on this path.
-        RayFusion::ProbePacket packet{};
-        for (uint32_t y = 0; y < RayFusion::kProbeSide; ++y)
-            for (uint32_t x = 0; x < RayFusion::kProbeSide; ++x) {
-                const float ex = ((static_cast<float>(x) + 0.5f) /
-                                  static_cast<float>(RayFusion::kProbeSide)) * 2.0f - 1.0f;
-                const float ey = ((static_cast<float>(y) + 0.5f) /
-                                  static_cast<float>(RayFusion::kProbeSide)) * 2.0f - 1.0f;
-                float direction[3];
-                octDecode(ex, ey, direction);
-                float rgb[3];
-                sampleEquirect(state->sourceIrradiance, state->sourceWidth,
-                               state->sourceHeight, direction, rgb);
-                auto& texel = packet[y * RayFusion::kProbeSide + x];
-                texel.irradiance = {std::max(0.0f, rgb[0]), std::max(0.0f, rgb[1]),
-                                    std::max(0.0f, rgb[2]), 1.0f};
-                texel.distance = {kUnoccludedDistance,
-                                  kUnoccludedDistance * kUnoccludedDistance, 0.0f, 0.0f};
-            }
-        for (const auto& ticket : tickets) {
-            // historyWeight 0: this producer is static, so there is no noise to
-            // filter. A smoothing factor here would only add lag.
-            if (state->field.publish(ticket, packet, 0.0f, error)) ++accepted;
+    RayFusion::ProbePacket packet{};
+    for (uint32_t y = 0; y < RayFusion::kProbeSide; ++y)
+        for (uint32_t x = 0; x < RayFusion::kProbeSide; ++x) {
+            const float ex = ((static_cast<float>(x) + 0.5f) /
+                              static_cast<float>(RayFusion::kProbeSide)) * 2.0f - 1.0f;
+            const float ey = ((static_cast<float>(y) + 0.5f) /
+                              static_cast<float>(RayFusion::kProbeSide)) * 2.0f - 1.0f;
+            float direction[3];
+            octDecode(ex, ey, direction);
+            float rgb[3];
+            sampleEquirect(state->sourceIrradiance, state->sourceWidth,
+                           state->sourceHeight, direction, rgb);
+            auto& texel = packet[y * RayFusion::kProbeSide + x];
+            texel.irradiance = {std::max(0.0f, rgb[0]), std::max(0.0f, rgb[1]),
+                                std::max(0.0f, rgb[2]), 1.0f};
+            texel.distance = {kUnoccludedDistance,
+                              kUnoccludedDistance * kUnoccludedDistance, 0.0f, 0.0f};
         }
-        state->activeProducer = "sky_bake";
-        state->activeBounce = false;
-        state->lastHitFraction = 0.0f;
+    std::vector<RayFusion::Cell> updatedCells;
+    updatedCells.reserve(tickets.size());
+    for (const auto& ticket : tickets) {
+        if (state->field.publish(ticket, packet, 0.0f, error)) {
+            updatedCells.push_back(ticket.cell);
+        }
     }
-    if (accepted == 0u) return;
-
-    // Write the GPU buffer only when new slots were actually published. Writing
-    // every frame would mutate unchanged data underneath an in-flight frame.
-    // Sized by the ACTIVE window, not by the allocation ceiling: a 32-slot grid
-    // must not pay a 2 MiB copy because a 1024-slot one is allowed.
-    const auto& grid = state->field.grid();
-    const uint32_t slotCount = slotsFor(grid.counts);
-    std::vector<RayFusion::ProbeTexel> upload(
-        static_cast<size_t>(slotCount) * RayFusion::kProbeTexels);
-    uint32_t validSlots = 0;
-    for (uint32_t z = 0; z < grid.counts[2]; ++z)
-        for (uint32_t y = 0; y < grid.counts[1]; ++y)
-            for (uint32_t x = 0; x < grid.counts[0]; ++x) {
-                const auto& minimum = grid.minimum;
-                const RayFusion::Cell cell{minimum[0] + static_cast<int64_t>(x),
-                                           minimum[1] + static_cast<int64_t>(y),
-                                           minimum[2] + static_cast<int64_t>(z)};
-                const auto* stored = state->field.lookup(cell);
-                if (!stored) continue;
-                const uint32_t slot = state->field.slotIndex(cell);
-                if (slot >= slotCount) continue;
-                std::memcpy(&upload[static_cast<size_t>(slot) * RayFusion::kProbeTexels],
-                            stored->data(), sizeof(RayFusion::ProbePacket));
-                ++validSlots;
-            }
-
-    drainInteractiveViewportInFlight();
-    m_device->uploadBuffer(state->texels, upload.data(),
-                           upload.size() * sizeof(RayFusion::ProbeTexel));
-
-    ProbeGridParams params{};
-    for (int axis = 0; axis < 3; ++axis) {
-        params.counts[axis] = static_cast<int32_t>(grid.counts[axis]);
-        params.minimum[axis] = static_cast<int32_t>(grid.minimum[axis]);
+    state->activeProducer = "sky_bake";
+    state->activeBounce = false;
+    state->lastHitFraction = 0.0f;
+    if (!updatedCells.empty()) {
+        uploadUpdatedSlots(updatedCells);
     }
-    params.counts[3] = static_cast<int32_t>(slotCount);
-    params.minimum[3] = validSlots > 0u ? 1 : 0;
-    params.spacing[0] = grid.spacing;
-    // Only actual traced publications carry measured sky visibility. A request
-    // that fell back to sky bake must never enable this consumer.
-    params.spacing[1] = state->activeProducer == "traced"
-        ? RayFusion::kProbeTraceDistance : 0.0f;
-    m_device->uploadBuffer(state->gridParams, &params, sizeof(params));
-    state->uploaded = validSlots > 0u;
     state->pump = state->field.stats().pending > 0u;
 }
 
@@ -1109,11 +1225,7 @@ void VulkanBackendAdapter::setRayFusionProbeOverlayResult(bool ready, uint32_t c
 }
 
 void VulkanBackendAdapter::destroyMaterialPreviewProbeResources() {
-    // Torn down FIRST and unconditionally: the trace pass holds a descriptor
-    // set pointing at the TLAS and at the probe result buffer. Leaving it alive
-    // past the field it serves would keep a set bound to freed memory, and a
-    // stale acceleration-structure descriptor does not fault here -- it traces
-    // something that no longer exists.
+    ProbeTraceBridge::clearLiveFieldBuffers(this);
     destroyRayFusionProbeTraceResources();
     destroyRayFusionBounce();
     if (!m_materialPreviewProbes || !m_device) {

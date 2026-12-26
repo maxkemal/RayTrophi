@@ -1,0 +1,300 @@
+diff --git a/docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md b/docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md
+--- a/docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md
++++ b/docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md
+@@ -3,6 +3,13 @@
+ 21 Aralık 2026 · samg-coder, açacağımız PR’ları incelemeye açık olduğunu iletti.
+ Her VEG aşamasında bu listeyi gözden geçir. İlk karşılaştırma tabanı ProcThreeTree
+ v2.20.0. Katkı hazırlarken güncel upstream sürümünü ve commit kimliğini ayrıca kaydet.
++
++## 23 Aralık · C16 uzak kart ışığı
++
++[ProcThreeTree impostor.js](https://github.com/SamG-Coder/ProcThreeTree/blob/main/src/impostor.js)
++(güncel dosya özeti f596a22e) normal haritası ve eğimli bitki yakalama yönlerini zaten
++destekliyor. C7 atlasımızın aşağı yönlü Y ekseni ve yatay sekiz görünümü Vulkan
++önizlemesine özgü. Üst projede aynı dönüşüm hatasına kanıt yok, aktarım önerilmedi.
+ 
+ ## 23 Aralık · C10 ölçülü ağaç profilleri
+ 
+diff --git a/RayTrophiStudio/source/shaders/material_preview_frag.frag b/RayTrophiStudio/source/shaders/material_preview_frag.frag
+--- a/RayTrophiStudio/source/shaders/material_preview_frag.frag
++++ b/RayTrophiStudio/source/shaders/material_preview_frag.frag
+@@ -1407,7 +1407,9 @@
+                                                         uvDx, uvDy, cardWeight).rgb;
+             float nStr = mat.normal_strength;
+             float strength = (nStr > 0.0) ? nStr : 1.0;
+-            N = applyNormalMapGrad(N, vWorldPos, uvDx, uvDy, nmSample, strength, matFlags);
++            N = plantCard
++                ? plantCaptureNormal(cardLight, decodeNormalMapSample(nmSample, matFlags))
++                : applyNormalMapGrad(N, vWorldPos, uvDx, uvDy, nmSample, strength, matFlags);
+         }
+     }
+ 
+@@ -1821,7 +1823,7 @@
+             if (!mpProfileOff(MP_PROF_SHADOWS)) {
+                 vec3 receiver = plantCard ? plantShadowPoint(cardLight, vWorldPos, L) : vWorldPos;
+                 // Bias the receiver toward the illuminated side of a thin sheet.
+-                mediump vec3 shadowN = translucency > 0.0 && dot(N, L) < 0.0 ? -N : N;
++                mediump vec3 shadowN = (plantCard || translucency > 0.0) && dot(N, L) < 0.0 ? -N : N;
+                 mediump float visibility = evaluatePreviewShadow(uint(i), receiver, shadowN, L, lightPos);
+                 if (visibility == 0.0) continue;
+                 radiance *= visibility;
+@@ -1883,7 +1885,7 @@
+         mediump float baseLayerWeight = 1.0 - coatFresnel;
+         mediump vec3 lightDiffuse = diffuseBrdf * radiance * baseLayerWeight *
+                       (diffuseSurface * (powder ? powderDiffuse(rawNdotL) :
+-                       vec3(plantCard ? plantDiffuse(cardLight, L, rawNdotL) : NdotL)) + diffuseSubsurface *
++                       vec3(plantCard ? plantDiffuse(rawNdotL) : NdotL)) + diffuseSubsurface *
+                        (sssNdotL + sssBackTransmit * max(-rawNdotL, 0.0))) *
+                       (1.0 - translucency);
+         // Thin-surface transmission is a bounded back-lighting lobe. It does
+@@ -1986,9 +1988,7 @@
+                 if (RT_SPEC_RAYFUSION_GI && !sampleScreenGiSkyVisibility(N, skyVisibility))
+                     skyVisibility = rfSpecularSkyVisibility(vWorldPos, N, N);
+ 
+-                vec3 skyNormal = plantCard ? cardLight.up : N;
+-                mediump vec3 fallbackIrradiance = texture(worldIrradiance, worldDirToUV(skyNormal)).rgb * intensity;
+-                if (plantCard) fallbackIrradiance *= mix(0.32, 0.68, cardLight.crown);
++                mediump vec3 fallbackIrradiance = texture(worldIrradiance, worldDirToUV(N)).rgb * intensity;
+                 bool probeLit = RT_SPEC_RAYFUSION_GI && rfSampleProbeField(vWorldPos, N, probeIrradiance);
+                 if (probeLit)
+                     fallbackIrradiance = probeIrradiance * intensity;
+@@ -2051,11 +2051,9 @@
+             // partial materials retain the complete existing filter.
+             vec3 envDiffuse = vec3(0.0);
+             if (any(notEqual(diffuseColor, vec3(0.0)))) {
+-                vec3 skyNormal = plantCard ? cardLight.up : N;
+                 envDiffuse = worldMode == 2u
+-                    ? samplePhysicalSkyFiltered(skyNormal, 1.0)
+-                    : sampleCanonicalWorld(skyNormal);
+-                if (plantCard) envDiffuse *= mix(0.32, 0.68, cardLight.crown);
++                    ? samplePhysicalSkyFiltered(N, 1.0)
++                    : sampleCanonicalWorld(N);
+             }
+             // Physical Sky gets a bounded deterministic approximation of RT's
+             // rough GGX environment integral instead of a blue-biased bent ray.
+diff --git a/RayTrophiStudio/source/shaders/plant_card_lighting.glsl b/RayTrophiStudio/source/shaders/plant_card_lighting.glsl
+--- a/RayTrophiStudio/source/shaders/plant_card_lighting.glsl
++++ b/RayTrophiStudio/source/shaders/plant_card_lighting.glsl
+@@ -6,12 +6,11 @@
+ // leaves away from the sun at once during an orbit.
+ struct CardLighting {
+     vec3 fromCenter;
+-    vec3 up;
+-    float crown;
++    vec3 right;
+ };
+ 
+ CardLighting plantCardLighting(uint id, vec2 uv, vec2 dx, vec2 dy, vec3 px, vec3 py) {
+-    CardLighting card = CardLighting(vec3(0.0), vec3(0.0, 1.0, 0.0), 0.0);
++    CardLighting card = CardLighting(vec3(0.0), vec3(1.0, 0.0, 0.0));
+     if (!isPlantCard(id)) return card;
+     float det = dx.x * dy.y - dx.y * dy.x;
+     if (abs(det) < 1e-16) return card;
+@@ -20,11 +19,18 @@
+     vec2 atlas = vec2(384.0, 192.0);
+     vec2 local = (fract(uv * vec2(4.0, 2.0)) - 0.5) * 96.0;
+     card.fromCenter = right * (local.x / atlas.x) + down * (local.y / atlas.y);
+-    if (dot(down, down) > 1e-10) card.up = -normalize(down);
+-    // Use the same height envelope on adjacent views. The unlit atlas
+-    // has no canopy occlusion or baked sunlight to separate its layers.
+-    card.crown = 1.0 - smoothstep(-28.0, 22.0, local.y);
++    // The capture is horizontal even when the display plane pitches toward the eye.
++    right.y = 0.0;
++    if (dot(right, right) > 1e-10) card.right = normalize(right);
+     return card;
++}
++
++vec3 plantCaptureNormal(CardLighting card, vec3 n) {
++    // projectPoint stores (right, DOWN, horizontal forward), not tangent-space +Y.
++    vec3 up = vec3(0.0, 1.0, 0.0);
++    vec3 forward = cross(card.right, up);
++    vec3 world = n.x * card.right - n.y * up + n.z * forward;
++    return dot(world, world) > 1e-4 ? normalize(world) : forward;
+ }
+ 
+ // The light and camera see different quads through the same pivot. Sample
+@@ -34,13 +40,10 @@
+     return p + light * max(0.0, -dot(card.fromCenter, light));
+ }
+ 
+-float plantDiffuse(CardLighting card, vec3 light, float cosine) {
+-    // Average over differently oriented leaves, with more sky exposure at
+-    // the crown. Keep some azimuthal contrast on the wood.
+-    float sky = max(dot(card.up, light), 0.0);
+-    // Isotropic foliage averages max(N.L, 0) to 1/4. A weak signed
+-    // term models the illuminated side without a kink at grazing angles.
+-    float wrap = 0.25 + 0.16 * sky + 0.035 * clamp(cosine, -1.0, 1.0);
+-    return wrap * mix(0.68, 1.12, card.crown);
++float plantDiffuse(float cosine) {
++    // One atlas combines bark and two-sided leaves. Share the incident
++    // energy between front and back as in the thin-leaf diffuse path.
++    const float back = 0.25;
++    return max(cosine, 0.0) - back * cosine;
+ }
+ #endif
+diff --git a/RayTrophiStudio/source/src/Viewport/TreeCardBake.h b/RayTrophiStudio/source/src/Viewport/TreeCardBake.h
+--- a/RayTrophiStudio/source/src/Viewport/TreeCardBake.h
++++ b/RayTrophiStudio/source/src/Viewport/TreeCardBake.h
+@@ -91,19 +91,29 @@
+ // Resolve four visibility samples. Transparent texels never contribute black
+ // to a covered pixel. Dilate RGB and normals inside each tile, retaining alpha.
+ inline bool resolve(const Bytes& samples, Image& image) {
++    // Average light, not encoded sRGB bytes. The atlas remains sRGB.
++    const auto& linear = SRGBToLinearFloatLUT::instance().table;
++    auto encode = [](float x) {
++        const float value = x <= 0.0031308f ? 12.92f * x
++            : 1.055f * std::pow(x, 1.0f / 2.4f) - 0.055f;
++        return uint8_t(std::clamp(value, 0.0f, 1.0f) * 255.0f + 0.5f);
++    };
+     for (unsigned view = 0; view < 8; ++view) {
+         const unsigned base = view%4*96 + view/4*96*384;
+         std::vector<int> queue;
+         std::array<bool,96*96> seen{};
+         for (int y = 0; y < 80; ++y) {
+             for (int x = 0; x < 80; ++x) {
+-                int sum[8]{}, covered = 0;
++                float color[3]{};
++                int normal[3]{};
++                int covered = 0;
+                 for (int i = 0; i < 4; ++i) {
+                     auto p = &samples[8*(view*25600+(2*y+i/2)*160+2*x+i%2)];
+                     if (p[3]) {
+                         ++covered;
+-                        for (int k = 0; k < 8; ++k) {
+-                            sum[k] += p[k];
++                        for (int k = 0; k < 3; ++k) {
++                            color[k] += linear[p[k]];
++                            normal[k] += p[k + 4];
+                         }
+                     }
+                 }
+@@ -112,8 +122,8 @@
+                 image.color[dst+3] = uint8_t((covered*255+2)/4);
+                 if (covered) {
+                     for (int k = 0; k < 3; ++k) {
+-                        image.color[dst+k] = uint8_t(sum[k]/covered);
+-                        image.normal[dst+k] = uint8_t(sum[k+4]/covered);
++                        image.color[dst+k] = encode(color[k] / covered);
++                        image.normal[dst+k] = uint8_t(normal[k] / covered);
+                     }
+                     seen[local] = true;
+                     queue.push_back(local);
+@@ -280,7 +290,7 @@
+     }
+     auto& manager = MaterialManager::getInstance();
+     auto old = PlantCard::lookup(mesh);
+-    if (old.starts_with("Plant_Card1_GPU2_") && manager.hasMaterial(old)) {
++    if (old.starts_with("Plant_Card1_GPU3_") && manager.hasMaterial(old)) {
+         return;
+     }
+     const auto start = std::chrono::steady_clock::now();
+@@ -321,7 +331,7 @@
+     }
+     auto h = hashBytes(14695981039346656037ull, triangles.data(),
+                        triangles.size()*sizeof(TriangleData));
+-    std::string name = "Plant_Card1_GPU2_" +
++    std::string name = "Plant_Card1_GPU3_" +
+                        std::to_string(hashBytes(h, palette.data(), palette.size()));
+     if (!manager.hasMaterial(name)) {
+         Image image;
+diff --git a/scripts/test/check_tree_card_luma.py b/scripts/test/check_tree_card_luma.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/test/check_tree_card_luma.py
+@@ -0,0 +1,34 @@
++"""Compare matched, tightly cropped LOD2/card sRGB captures with tree-only alpha masks.
++Usage: python check_tree_card_luma.py lod2.png card.png [lod2b.png cardb.png ...]
++Lock exposure, camera and noon sun. Use a separate alpha mask for each silhouette.
++"""
++import sys
++import numpy as np
++from PIL import Image
++
++
++def mean_luma(path):
++    with Image.open(path) as image:
++        if "A" not in image.getbands():
++            raise ValueError(f"{path}: missing tree mask")
++        rgba = np.asarray(image.convert("RGBA"), dtype=float) / 255
++    weight = rgba[..., 3]
++    if not weight.any() or weight.min() > 0:
++        raise ValueError(f"{path}: expected isolated tree on transparent background")
++    rgb = rgba[..., :3]
++    linear = np.where(rgb <= .04045, rgb / 12.92, ((rgb + .055) / 1.055)**2.4)
++    return np.average(linear @ [.2126, .7152, .0722], weights=weight)
++
++
++if __name__ == "__main__":
++    if len(sys.argv) < 3 or len(sys.argv) % 2 != 1:
++        raise SystemExit(__doc__)
++    failed = False
++    for reference, card in zip(sys.argv[1::2], sys.argv[2::2]):
++        a, b = mean_luma(reference), mean_luma(card)
++        if a <= 0:
++            raise ValueError("Black reference")
++        error = abs(b / a - 1)
++        print(f"{card}: LOD2={a:.5f} card={b:.5f} error={error:.2%}")
++        failed |= error > .10 + 1e-8
++    sys.exit(int(failed))
+diff --git a/scripts/test/test_tree_card_gpu.py b/scripts/test/test_tree_card_gpu.py
+--- a/scripts/test/test_tree_card_gpu.py
++++ b/scripts/test/test_tree_card_gpu.py
+@@ -99,3 +99,58 @@
+     assert len(set(atlas[:,:,:,1].ravel())) > 500
+ print(ctx.info['GL_RENDERER'], count, 'triangles, 8 views, median dispatch/readback ms',
+       round(statistics.median(timings[1:]), 3))
++
++# Feed the actual lighting include a synthetic horizontal capture. Pitching
++# the display quad must not change noon irradiance or flatten leaf contrast.
++lighting = (pathlib.Path(__file__).resolve().parents[2] /
++            'RayTrophiStudio/source/shaders/plant_card_lighting.glsl').read_text()
++check = ctx.compute_shader("""#version 430
++bool isPlantCard(uint id) { return true; }
++""" + lighting + """
++layout(local_size_x=1) in;
++layout(std430, binding=0) writeonly buffer Result { float response[]; };
++void main() {
++    uint i = gl_GlobalInvocationID.x;
++    float a = radians(float(i) * 15.0);
++    CardLighting c = plantCardLighting(1u, vec2(0.1), vec2(1,0), vec2(0,1),
++                                       vec3(1,0,0), vec3(0,-cos(a),sin(a)));
++    vec3 sun = vec3(0,1,0);
++    vec3 n = plantCaptureNormal(c, vec3(0,-0.8,0.6));
++    response[i*2u] = plantDiffuse(dot(n,sun));
++    response[i*2u+1u] = plantDiffuse(dot(n,-sun));
++}
++""")
++result = ctx.buffer(reserve=7*2*4)
++result.bind_to_storage_buffer(0)
++check.run(7)
++ctx.memory_barrier()
++responses = np.frombuffer(result.read(), dtype='f4').reshape(7,2)
++np.testing.assert_allclose(responses, np.tile([.6, .2], (7,1)), atol=1e-5)
++print("Card vs thin leaf, pitch 0..90 degrees:", responses.mean(axis=0))
++
++# Offline proxy only: isolate the 160 -> 80 resolve under overhead light.
++# No LOD simplification, shadows, tonemapping or scene exposure here.
++if len(sys.argv) > 1:
++    pixels8 = atlas.view("u1").reshape(8, 80, 2, 80, 2, 8).astype(float)
++    mask = pixels8[..., 3:4] > 0
++    coverage = mask.sum(axis=(2, 4))
++    reduced = np.floor((pixels8 * mask).sum(axis=(2, 4)) / np.maximum(coverage, 1))
++
++    def noon(image, weight):
++        rgb = image[..., :3] / 255
++        rgb = np.where(rgb <= .04045, rgb / 12.92, ((rgb + .055) / 1.055)**2.4)
++        normal = image[..., 4:7] / 127.5 - 1
++        cosine = -normal[..., 1] / np.maximum(np.linalg.norm(normal, axis=-1), .01)
++        linear = (rgb @ [.2126, .7152, .0722]) * (
++            np.maximum(cosine, 0) - .25 * cosine + .25)
++        axes = tuple(range(1, linear.ndim))
++        return (linear * weight[..., 0]).sum(axis=axes) / weight[..., 0].sum(axis=axes)
++
++    srgb = pixels8[..., :3] / 255
++    lin = np.where(srgb <= .04045, srgb / 12.92, ((srgb + .055) / 1.055)**2.4)
++    avg = (lin * mask).sum(axis=(2, 4)) / np.maximum(coverage, 1)
++    reduced[..., :3] = np.rint(255 * np.where(
++        avg <= .0031308, avg * 12.92, 1.055 * avg**(1/2.4) - .055))
++    error = noon(reduced, coverage) / noon(pixels8, mask) - 1
++    print("Atlas resolve proxy only, per-sector noon luma delta (%)", (100*error).round(2))
++    assert np.max(np.abs(error)) <= .10, error

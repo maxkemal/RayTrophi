@@ -18,4 +18,13 @@ inline std::atomic<int>& probeProducerTraced() {
     static std::atomic<int> value{kDefaultProbeProducerTraced ? 1 : 0};
     return value;
 }
+
+// Share of the unoccluded sky that a fully dark TRACED probe gets back (0..1).
+// Without probes every surface receives the whole sky, so a pure traced field
+// (0) only ever takes light away from shadows. An art control, not a measurement.
+inline constexpr float kDefaultProbeShadowFill = 0.7f;
+inline std::atomic<float>& probeShadowFill() {
+    static std::atomic<float> value{kDefaultProbeShadowFill};
+    return value;
+}
 } // namespace RayFusion

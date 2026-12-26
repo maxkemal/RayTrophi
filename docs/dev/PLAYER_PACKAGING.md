@@ -286,6 +286,18 @@ instance ister ve RayFusion özelliklerine sahip adaptörleri seçer. Canlı 1.2
 kabulü beklenirken paket dokümanındaki Vulkan 1.3 gereksinimi geçerlidir.
 Manifest dışında korunan shader'lar da bulunur.
 
+Paketleyici, RT grubu dışındaki manifest shader'larında SPIR-V 1.5 üstünü reddeder
+(2026-12-25: `particle_viewport`, `transient_vfx_*`, `material_preview_shadow_opaque`
+1.3 hedefiyle derlenmişti, 1.2'ye alındı).
+
+## Son Sinyal - RoadValley paketi
+
+`./scripts/package_player.ps1 -RoadValley -Zip` → `dist/SonSinyal_RoadValley(.zip)`.
+Metin ve yardımcı komutlar `scripts/player_package/` içinde. AMD A10/R5'te
+`LowPowerGpuPolicy` bulut, froxel ve ışık hacmini kapatır; `SonSinyal_Huzmeler.cmd`
+oturumluk açar. RTX 3060'ta `RAYTROPHI_DISABLE_HARDWARE_RT=1` ve
+`RAYTROPHI_LOW_POWER_COMPAT=1` ile denendi: ~4,2 GB RAM, ~1,8 GB ekran belleği.
+
 ## Vulkan 1.2 saha kabulü
 
 Testi alıcı kendi makinesinde yapar. Paketi yazılabilir bir klasöre çıkarır,

@@ -1,4 +1,5 @@
 #include "GpuFoliageScatter.h"
+#include "../Viewport/TreeCardBake.h"
 #include "InstanceGroup.h"
 #include "SimulationCompute.h"
 #include "TerrainSystem.h"
@@ -180,6 +181,8 @@ int scatterFillTerrainGPU(::InstanceGroup& group, ::TerrainObject* terrain, bool
     if (!terrain || terrain->heightmap.width < 3 || terrain->heightmap.height < 3 ||
         terrain->heightmap.data.empty() || group.brush_settings.target_count <= 0) return 0;
 
+    // The shader starts at zero. Appending beyond an existing prefix uses the CPU.
+    if (group.scatter.firstCandidate() != 0) return 0;
     const size_t requiredHeightSamples =
         static_cast<size_t>(terrain->heightmap.width) * terrain->heightmap.height;
     // During project deserialization a terrain can briefly have dimensions but
@@ -195,9 +198,7 @@ int scatterFillTerrainGPU(::InstanceGroup& group, ::TerrainObject* terrain, bool
     const uint32_t height = static_cast<uint32_t>(terrain->heightmap.height);
     const size_t gridCount = static_cast<size_t>(width) * height;
     const uint32_t target = static_cast<uint32_t>(group.brush_settings.target_count);
-    const uint64_t requestedCandidates = static_cast<uint64_t>(target) * 100ull;
-    const uint32_t candidateCount = static_cast<uint32_t>((std::min<uint64_t>)(
-        requestedCandidates, (std::max<uint64_t>)(static_cast<uint64_t>(target) * 4ull, 8000000ull)));
+    const uint32_t candidateCount = terrainCandidateCount(target);
     g_lastTerrainStats.candidateCount = candidateCount;
 
     std::vector<float> ones(gridCount, 1.0f), minusOnes(gridCount, -1.0f);
@@ -271,8 +272,8 @@ int scatterFillTerrainGPU(::InstanceGroup& group, ::TerrainObject* terrain, bool
     settings.rotation[2] = cellX; settings.rotation[3] = cellZ;
     settings.offsetMask[0] = bs.y_offset_min; settings.offsetMask[1] = bs.y_offset_max;
     settings.offsetMask[2] = bs.exclusion_threshold; settings.offsetMask[3] = bs.scale_mask_influence;
-    settings.maskSlots[2] = hasSplat ? terrain->splatMap->width : 1;
-    settings.maskSlots[3] = hasSplat ? terrain->splatMap->height : 1;
+    settings.maskSlots[2] = splat.size() > 1 ? terrain->splatMap->width : 1;
+    settings.maskSlots[3] = splat.size() > 1 ? terrain->splatMap->height : 1;
 
     struct Push { uint32_t count, settingsIndex, pad0, pad1; } push{candidateCount,0,0,0};
     std::vector<uint32_t> decisions(candidateCount);
@@ -305,27 +306,15 @@ int scatterFillTerrainGPU(::InstanceGroup& group, ::TerrainObject* terrain, bool
     g_lastTerrainStats.uploadBytes=sizes[0]+sizes[1]+sizes[2]+sizes[3]+sizes[4]+sizes[5];cleanup();
     if(!ok)return 0;
 
-    const auto compactStart=std::chrono::steady_clock::now();
-    std::unordered_map<uint64_t,std::vector<Vec3>> occupied;
-    auto cellKey=[](int x,int z){return(static_cast<uint64_t>(static_cast<uint32_t>(x))<<32u)|static_cast<uint32_t>(z);};
-    if(bs.min_distance>0.01f)occupied.reserve(target);
-    const float minDistSq=bs.min_distance*bs.min_distance;
-    Matrix4x4 finalMatrix,normalMatrix;const bool transformed=terrain->transform!=nullptr;
-    if(transformed){terrain->transform->updateFinal();finalMatrix=terrain->transform->final;normalMatrix=terrain->transform->getNormalTransform();}
-    std::vector<InstanceTransform> generated;generated.reserve(target);
-    for(uint32_t id=0;id<candidateCount&&generated.size()<target;++id){if((decisions[id]&0x80000000u)==0u)continue;++g_lastTerrainStats.acceptedBeforeSpacing;
-        const float u=candidateRandom01(static_cast<uint32_t>(bs.seed),id,2u),v=candidateRandom01(static_cast<uint32_t>(bs.seed),id,3u);
-        const float gx=u*(width-1),gz=v*(height-1);const int x0=static_cast<int>(gx),z0=static_cast<int>(gz);const int x1=(std::min)(x0+1,int(width)-1),z1=(std::min)(z0+1,int(height)-1);const float fx=gx-x0,fz=gz-z0;
-        const auto& hm=terrain->heightmap;const float h00=hm.getHeight(x0,z0),h10=hm.getHeight(x1,z0),h01=hm.getHeight(x0,z1),h11=hm.getHeight(x1,z1);const float localH=(h00*(1-fx)+h10*fx)*(1-fz)+(h01*(1-fx)+h11*fx)*fz;
-        const int step=(std::max)(1,bs.curvature_step);const int sx=std::clamp(static_cast<int>(gx+0.5f),step,int(width)-1-step),sz=std::clamp(static_cast<int>(gz+0.5f),step,int(height)-1-step);
-        const float hl=hm.data[static_cast<size_t>(sz)*width+sx-step],hr=hm.data[static_cast<size_t>(sz)*width+sx+step],hu=hm.data[static_cast<size_t>(sz-step)*width+sx],hd=hm.data[static_cast<size_t>(sz+step)*width+sx];const float dx=((hr-hl)*hm.scale_y)/(2*cellX*step),dz=((hd-hu)*hm.scale_y)/(2*cellZ*step);
-        Vec3 pos(u*hm.scale_xz,localH,v*hm.scale_xz),normal=Vec3(-dx,1,-dz).normalize();if(transformed){pos=finalMatrix.transform_point(pos);normal=normalMatrix.transform_vector(normal).normalize();}
-        if(bs.min_distance>0.01f){const int cx=static_cast<int>(std::floor(pos.x/bs.min_distance)),cz=static_cast<int>(std::floor(pos.z/bs.min_distance));bool collision=false;for(int ox=-1;ox<=1&&!collision;++ox)for(int oz=-1;oz<=1&&!collision;++oz){auto it=occupied.find(cellKey(cx+ox,cz+oz));if(it!=occupied.end())for(const auto& p:it->second)if((p-pos).length_squared()<minDistSq){collision=true;break;}}if(collision)continue;occupied[cellKey(cx,cz)].push_back(pos);}
-        InstanceTransform inst=group.generateRandomTransform(pos,normal);if((flags&HasScaleMask)&&bs.scale_mask_influence>0){const float s00=scaleFieldValues[static_cast<size_t>(z0)*width+x0],s10=scaleFieldValues[static_cast<size_t>(z0)*width+x1],s01=scaleFieldValues[static_cast<size_t>(z1)*width+x0],s11=scaleFieldValues[static_cast<size_t>(z1)*width+x1];const float sf=(s00*(1-fx)+s10*fx)*(1-fz)+(s01*(1-fx)+s11*fx)*fz;inst.scale=inst.scale*(1.0f-bs.scale_mask_influence*(1.0f-std::clamp(sf,0.0f,1.0f)));}generated.push_back(inst);
-    }
-    group.addInstances(generated);g_lastTerrainStats.spawned=static_cast<uint32_t>(generated.size());g_lastTerrainStats.cpuCompactMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-compactStart).count();g_lastTerrainStats.gpuPathUsed=true;
+    const auto compactStart = std::chrono::steady_clock::now();
+    const int spawned = group.compactTerrain(terrain, &decisions,
+                                             g_lastTerrainStats.acceptedBeforeSpacing);
+    g_lastTerrainStats.spawned = static_cast<uint32_t>(spawned);
+    g_lastTerrainStats.cpuCompactMs = std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - compactStart).count();
+    g_lastTerrainStats.gpuPathUsed = true;
     attempted = true;
-    return static_cast<int>(generated.size());
+    return spawned;
 }
 
 } // namespace FoliageGPU

@@ -1,0 +1,35 @@
+diff --git a/src/grow.js b/src/grow.js
+index 104822a..9ac7660 100644
+--- a/src/grow.js
++++ b/src/grow.js
+@@ -1638,6 +1638,12 @@ function growBase(recipe) {
+       color.b = mean + (color.b - mean) * 0.22
+     }
+     const roll = rand()
++    if (!twig && !blossom) {
++      const hueJitter = (roll - 0.5) * 0.11 * p.variation
++      color.r *= 1 + hueJitter
++      color.g *= 1 + hueJitter * 0.15
++      color.b *= 1 - hueJitter * 1.15
++    }
+     const curl = (roll * 2 - 1) * 0.12 + 0.085
+     let variant =
+       mixedFlowers || plumes || axillary || blossoms ? (blossom ? 2 + flowerTile : leaves % 2) : leaves % 4
+diff --git a/src/maps.js b/src/maps.js
+index 96b4871..9cb1344 100644
+--- a/src/maps.js
++++ b/src/maps.js
+@@ -1114,6 +1114,13 @@ function paintLeaves(p, { noise }, tint, { albedo, orm, height, n }) {
+         colour = mix(colour, c === 0 ? 0.47 : c === 1 ? 0.25 : 0.106, rust)
+         // The third tile of some tree ferns holds a dead brown pinna.
+         if (dry && variant === 2) colour = dry[c] * (0.8 + 0.4 * t)
++        if (!flower && !dry && p.variation > 0) {
++          const tileTint =
++            variant === 0 ? [1.055, 1.02, 0.935] :
++            variant === 2 ? [0.935, 0.975, 1.045] :
++            variant === 3 ? [1.01, 1.005, 1.02] : [1, 1, 1]
++          colour *= mix(1, tileTint[c], p.variation)
++        }
+         albedo[i * 4 + c] = 255 * value * colour
+       }
+       albedo[i * 4 + 3] = alpha * 255

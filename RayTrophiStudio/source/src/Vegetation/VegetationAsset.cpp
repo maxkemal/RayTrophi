@@ -764,6 +764,10 @@ AssetInfo writeAsset(const BuildResult& build, const AssetRequest& request) {
         glb.doc["materials"].push_back(std::move(gltfMaterial));
     }
     glb.doc["meshes"] = json::array({{{"name", request.name}, {"primitives", primitives}}});
+    if (!build.treeLod.empty()) {
+        // Limb grids and leaf ranges: a forest planted from this file thins like the scene plant.
+        glb.doc["meshes"][0]["extras"]["rt_tree_lod"] = build.treeLod;
+    }
     glb.doc["nodes"] = json::array({{{"name", request.name}, {"mesh", 0}}});
     glb.doc["scenes"] = json::array({{{"nodes", {0}}}});
     const Bytes data = glb.file();

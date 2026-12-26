@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "insect.grasshopper",
+  "name": "Field Grasshopper",
+  "enabled": true,
+  "model": {
+    "path": "../models/grasshopper.glb",
+    "lods": ["grasshopper_lod1.glb", "grasshopper_lod2.glb"]
+  },
+  "density": 1.2,
+  "group_size": [1, 2],
+  "flight": {
+    "speed_mps": [1.4, 3.0],
+    "height_m": [0.1, 0.8],
+    "wing_hz": [12.0, 18.0],
+    "wing_stroke_rad": 0.75,
+    "wing_rest_rad": 0.05,
+    "perch_wing_hz": [0.0, 0.0],
+    "perch_wing_stroke_rad": 0.0,
+    "perch_wing_rest_rad": 0.0,
+    "jitter_amp_m": 0.2,
+    "jitter_hz": 2.2,
+    "hover_probability": 0.0,
+    "perch_seconds": [5.0, 18.0]
+  },
+  "activity": {
+    "hour": [[0.30, 0.38, 0.74, 0.82]],
+    "season": [[0.28, 0.38, 0.74, 0.84]],
+    "temperature_k": [288.15, 296.15, 312.15, 318.15],
+    "rain_max_mm_per_h": 0.3,
+    "wind_max_mps": 6.5
+  },
+  "attraction": {
+    "kinds": ["shrub", "flower"],
+    "weights": [0.9, 0.3],
+    "absent_factor": 0.5,
+    "max_distance_m": 10.0,
+    "revisit_penalty": 0.4
+  },
+  "water": { "required": false, "max_distance_m": 0.0 },
+  "escape": {
+    "distance_m": 1.5,
+    "speed_multiplier": 2.5,
+    "cooldown_seconds": [2.0, 4.0],
+    "hide_recovery_seconds": [8.0, 20.0]
+  },
+  "behaviors": {
+    "wander": true, "perch": true, "swarm": false,
+    "seek_light": false, "flee": true, "hide": true
+  },
+  "look": {
+    "body_color": [0.34, 0.48, 0.16],
+    "wing_color": [0.42, 0.52, 0.22],
+    "wing_edge_color": [0.22, 0.30, 0.10],
+    "glow_color": [0.0, 0.0, 0.0],
+    "glow_pulse_hz": 0.0,
+    "body_length_m": 0.032, "body_width_m": 0.006,
+    "wing_length_m": 0.026, "wing_width_m": 0.007,
+    "wing_pairs": 1,
+    "scale_range": [0.85, 1.15]
+  }
+}

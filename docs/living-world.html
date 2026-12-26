@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RayTrophi Studio - Living World Reference</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="lang-en">
+    <main style="max-width: 960px; margin: 2rem auto; padding: 0 1.5rem;">
+        <h1>
+            <span class="lang-en">Living World (Draft Reference)</span>
+            <span class="lang-tr">Yaşayan Dünya (Taslak Başvuru)</span>
+        </h1>
+        <p>
+            <span class="lang-en"><strong>Status:</strong> API shapes follow the frozen contract (<code>LIVING_WORLD_WORK_PACKAGES.md</code> §3.2). Live engine verification is pending Gate 1 and Gate 2 builds; nothing on this page is claimed as live-verified yet.</span>
+            <span class="lang-tr"><strong>Durum:</strong> API biçimleri donmuş sözleşmeye (<code>LIVING_WORLD_WORK_PACKAGES.md</code> §3.2) göredir. Canlı motor doğrulaması Kapı 1 ve Kapı 2 derlemelerini bekler; bu sayfadaki hiçbir özellik henüz canlı doğrulanmış olarak sunulmaz.</span>
+        </p>
+
+        <section id="spawning">
+            <h2>
+                <span class="lang-en">1. Runtime Spawning (<code>world.*</code>)</span>
+                <span class="lang-tr">1. Çalışma Zamanında Doğurma (<code>world.*</code>)</span>
+            </h2>
+            <p>
+                <span class="lang-en">Handles are opaque strings (<code>slot.generation</code>). Despawning a stale handle is reported in <code>skipped</code> rather than raising an error. <code>world.spawn</code> is all-or-nothing.</span>
+                <span class="lang-tr">Tutamaklar içi okunmayan metinlerdir (<code>slot.generation</code>). Eski tutamağı silmek hata vermez, <code>skipped</code> sayısında döner. <code>world.spawn</code> ya hepsi ya hiçbiri çalışır.</span>
+            </p>
+<pre><code>// world.spawn
+{
+  "items": [
+    {
+      "source": "Rock",
+      "at": [2.0, 0.5, -3.0],
+      "rotation_deg": [0.0, 45.0, 0.0],
+      "scale": [1.0, 1.0, 1.0],
+      "collision": true,
+      "rigid_body": false,
+      "key": { "source": "00000000deadbeef", "cell": [0, -1], "candidate": 4 }
+    }
+  ]
+}
+// Response: { "count": 1, "items": [{ "handle": "0.1", "name": "..." }] }
+
+// world.despawn
+{ "handles": ["0.1"] }
+// or: { "all": true }
+// Response: { "removed": 1, "skipped": 0 }
+
+// world.spawned
+{}
+// Response: { "count": 0, "items": [] }</code></pre>
+        </section>
+
+        <section id="ledger">
+            <h2>
+                <span class="lang-en">2. Change Ledger (<code>world.record_change</code>, <code>world.changes</code>)</span>
+                <span class="lang-tr">2. Değişiklik Defteri (<code>world.record_change</code>, <code>world.changes</code>)</span>
+            </h2>
+            <p>
+                <span class="lang-en"><code>key.source</code> must be a 16-digit hexadecimal string (never all zeros). Omit <code>restore_seconds</code> for a permanent change.</span>
+                <span class="lang-tr"><code>key.source</code> 16 haneli onaltılık metin olmalıdır (tamamı sıfır olamaz). Kalıcı değişiklik için <code>restore_seconds</code> verilmez.</span>
+            </p>
+<pre><code>// world.record_change
+{
+  "key": { "source": "00000000deadbeef", "cell": [1, -2], "candidate": 7 },
+  "kind": "removed",
+  "restore_seconds": 3600.0
+}
+// Response: { "revision": 1 }
+
+// world.changes
+{ "source": "00000000deadbeef" }
+// Response:
+{
+  "seconds": 12.5,
+  "revision": 1,
+  "items": [
+    {
+      "key": { "source": "00000000deadbeef", "cell": [1, -2], "candidate": 7 },
+      "kind": "removed",
+      "at_seconds": 10.0,
+      "restore_seconds": 3600.0,
+      "holds": true
+    }
+  ]
+}</code></pre>
+        </section>
+
+        <section id="fauna">
+            <h2>
+                <span class="lang-en">3. Authoring an Insect Species File</span>
+                <span class="lang-tr">3. Böcek Türü Dosyası Yazma</span>
+            </h2>
+            <p>
+                <span class="lang-en">Species files live in <code>RayTrophiStudio/assets/fauna/insects/&lt;name&gt;.json</code>. Every field is strictly type-checked by the offline loader; errors name the offending field. Existing draft files: <code>butterfly.json</code>, <code>firefly.json</code>, <code>dragonfly.json</code>, <code>gnat_swarm.json</code>.</span>
+                <span class="lang-tr">Tür dosyaları <code>RayTrophiStudio/assets/fauna/insects/&lt;ad&gt;.json</code> altındadır. Her alan yükleyici tarafından tür denetiminden geçirilir; hatalar alan adıyla döner. Mevcut taslak dosyalar: <code>butterfly.json</code>, <code>firefly.json</code>, <code>dragonfly.json</code>, <code>gnat_swarm.json</code>.</span>
+            </p>
+<pre><code>{
+  "schema_version": 1,
+  "id": "insect.example",
+  "name": "Example Insect",
+  "enabled": true,
+  "density": 1.0,
+  "group_size": [1, 1],
+  "flight": {
+    "speed_mps": [0.8, 1.5],
+    "height_m": [0.3, 1.5],
+    "wing_hz": [6.0, 12.0],
+    "wing_stroke_rad": 1.05,
+    "wing_rest_rad": 0.15,
+    "perch_wing_hz": [0.15, 0.35],
+    "perch_wing_stroke_rad": 0.7,
+    "perch_wing_rest_rad": 0.55,
+    "jitter_amp_m": 0.25,
+    "jitter_hz": 1.6,
+    "hover_probability": 0.0,
+    "perch_seconds": [4.0, 20.0]
+  },
+  "activity": {
+    "hour": [[0.25, 0.33, 0.75, 0.85]],
+    "season": [[0.22, 0.32, 0.75, 0.85]],
+    "temperature_k": [283.15, 291.15, 308.15, 315.15],
+    "rain_max_mm_per_h": 0.5,
+    "wind_max_mps": 5.0
+  },
+  "attraction": {
+    "kinds": ["flower", "shrub"],
+    "weights": [1.0, 0.35],
+    "absent_factor": 0.3,
+    "max_distance_m": 16.0,
+    "revisit_penalty": 0.5
+  },
+  "water": { "required": false, "max_distance_m": 0.0 },
+  "escape": {
+    "distance_m": 1.2,
+    "speed_multiplier": 2.2,
+    "cooldown_seconds": [2.0, 5.0],
+    "hide_recovery_seconds": [10.0, 30.0]
+  },
+  "behaviors": {
+    "wander": true, "perch": true, "swarm": false,
+    "seek_light": false, "flee": true, "hide": true
+  },
+  "look": {
+    "body_color": [0.06, 0.05, 0.04],
+    "wing_color": [0.85, 0.55, 0.12],
+    "wing_edge_color": [0.05, 0.04, 0.03],
+    "glow_color": [0.0, 0.0, 0.0],
+    "glow_pulse_hz": 0.0,
+    "body_length_m": 0.025, "body_width_m": 0.004,
+    "wing_length_m": 0.035, "wing_width_m": 0.026,
+    "wing_pairs": 2,
+    "scale_range": [0.85, 1.15]
+  }
+}</code></pre>
+        </section>
+
+        <section id="fauna-ipc">
+            <h2>
+                <span class="lang-en">4. Fauna IPC Contract (<code>fauna.*</code>)</span>
+                <span class="lang-tr">4. Fauna IPC Sözleşmesi (<code>fauna.*</code>)</span>
+            </h2>
+            <ul>
+                <li><code>fauna.species</code> → <code>{ "species": [{ "index", "id", "name", "enabled" }] }</code></li>
+                <li><code>fauna.get</code> → <code>{ "enabled", "seed", "density", "ring_m", "max_individuals", "species": { id: bool } }</code></li>
+                <li><code>fauna.set</code> → partial update of <code>fauna.get</code> fields; returns updated state</li>
+                <li><code>fauna.status</code> → <code>{ "individuals", "flying", "perched", "hidden", "decisions", "rebuilds", "step_us_last", "step_us_max", "known_attractors": [] }</code></li>
+                <li><code>fauna.sample</code> (<code>{ "at": [x, y, z] }</code>) → per-species factors, <code>reason</code>, <code>unknown_channels</code>, <code>unknown_attractors</code></li>
+                <li><code>fauna.disturb</code> (<code>{ "at": [x, y, z], "radius": r }</code>)</li>
+            </ul>
+        </section>
+
+        <section id="animals-birds">
+            <h2>
+                <span class="lang-en">5. Animals, Predators, Birds, Population &amp; Tracks</span>
+                <span class="lang-tr">5. Hayvanlar, Avcılar, Kuşlar, Nüfus ve İzler</span>
+            </h2>
+            <ul>
+                <li><strong><span class="lang-en">Animals &amp; Predators</span><span class="lang-tr">Hayvanlar ve Avcılar</span>:</strong> <code>RayTrophiStudio/assets/fauna/animals/</code> (<code>hare</code>, <code>red_deer</code>, <code>roe_deer</code>, <code>mountain_goat</code>, <code>squirrel</code>, <code>wolf</code>, <code>fox</code>, <code>boar</code>, <code>bear</code>). Optional fields: <code>max_slope_deg</code>, <code>predator</code>, <code>attack_player</code> (default <code>false</code>), <code>look</code>.</li>
+                <li><strong><span class="lang-en">Insects</span><span class="lang-tr">Böcekler</span>:</strong> <code>RayTrophiStudio/assets/fauna/insects/</code> (<code>butterfly</code>, <code>firefly</code>, <code>dragonfly</code>, <code>gnat_swarm</code>, <code>bee</code>, <code>ladybug</code>, <code>grasshopper</code>).</li>
+                <li><strong><span class="lang-en">Birds</span><span class="lang-tr">Kuşlar</span>:</strong> <code>RayTrophiStudio/assets/fauna/birds/</code> (<code>sparrow</code>, <code>crow</code>, <code>hawk</code>, <code>duck</code>, <code>owl</code>). Supports <code>nocturnal</code>, <code>waterfowl</code>, <code>settingsJson()</code> / <code>applySettingsJson()</code>, and binary <code>saveState()</code> / <code>loadState()</code>.</li>
+                <li><strong><span class="lang-en">Fish</span><span class="lang-tr">Balıklar</span>:</strong> <code>include/Fauna/FishWorld.h</code> &amp; <code>RayTrophiStudio/assets/fauna/fish/</code> (<code>trout</code>, <code>carp</code>, <code>minnow</code>). Supports virtual <code>WaterQuery</code>, multiple <code>WaterVolume</code> regions, <code>settingsJson()</code> / <code>applySettingsJson()</code>, and binary <code>saveState()</code> / <code>loadState()</code>; bounded strictly inside water and above bed.</li>
+                <li><strong><span class="lang-en">Sound Events</span><span class="lang-tr">Ses Olayları</span>:</strong> <code>FaunaSound.{h,cpp}</code> provides finite durations per kind (e.g. wolf howl 7 s), stateless chunked <code>renderEvents()</code> (identical to one-shot), smooth fade-in/out to 0, and per-(seed, kind) non-overlap.</li>
+                <li><strong><span class="lang-en">Population &amp; Calendar</span><span class="lang-tr">Nüfus ve Takvim</span>:</strong> 250 m cell grid (<code>Fauna::Population::PopulationModel</code>) with versioned binary <code>saveState()</code> / <code>loadState()</code>; calendar IPC <code>world.time.get/set</code>.</li>
+                <li><strong><span class="lang-en">Footprints</span><span class="lang-tr">Ayak İzleri</span>:</strong> Fixed-capacity ring buffer (<code>Fauna::Tracks::TrackBuffer</code>) with O(1) lookup, fading with time and rain; supports auto-ground surface selection (snow, wet sand, mud).</li>
+            </ul>
+        </section>
+
+        <section id="items-ipc">
+            <h2>
+                <span class="lang-en">6. Example Item Definitions (<code>assets/items/</code>)</span>
+                <span class="lang-tr">6. Örnek Eşya Tanımları (<code>assets/items/</code>)</span>
+            </h2>
+            <p>
+                <span class="lang-en">Sample generic item JSON files live under <code>RayTrophiStudio/assets/items/</code> (<code>wood_branch.json</code>, <code>wild_berry.json</code>, <code>flint_stone.json</code>) with zero game-specific logic in the engine core.</span>
+                <span class="lang-tr">Örnek genel eşya JSON dosyaları <code>RayTrophiStudio/assets/items/</code> altındadır (<code>wood_branch.json</code>, <code>wild_berry.json</code>, <code>flint_stone.json</code>); motor çekirdeği oyun türü bilmez.</span>
+            </p>
+        </section>
+
+        <p><a href="index.html#world">← Back to Manual / Kılavuza dön</a></p>
+    </main>
+</body>
+</html>

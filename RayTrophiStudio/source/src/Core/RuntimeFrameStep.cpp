@@ -1,4 +1,5 @@
 #include "Core/RuntimeFrameStep.h"
+#include "../Fauna/FaunaSceneFeed.h"
 #include "Core/ContactPoseScope.h"
 #include "Core/PlayerAtmosphere.h"
 #include "Core/PlayerCharacterController.h"
@@ -140,6 +141,8 @@ FrameStepResult stepRuntimeFrame(SceneData &scene, Renderer &renderer,
     clock_in.defer_compute_submit = input.defer_compute_submit;
     clock_in.playing = input.playing;
     clock_in.live_mode = input.live_mode;
+    Fauna::setFaunaWorld(&renderer.world);
+    clock_in.world = &renderer.world;
     result.clock = simulationClock().tick(scene, clock_in);
 
     // 4. Foliage wind deformation (shared between Studio Playtest and Player)
@@ -150,6 +153,7 @@ FrameStepResult stepRuntimeFrame(SceneData &scene, Renderer &renderer,
         RTPERF_SCOPE("runtime.step.foliage_wind");
         const auto wind = FoliageWindSystem::update(scene, input.animation_time_s, input.backend);
         result.foliage_updated = wind.any_cpu_update || wind.gpu_deform_applied;
+        result.foliage_transforms_changed = wind.any_cpu_update;
     }
 
     return result;

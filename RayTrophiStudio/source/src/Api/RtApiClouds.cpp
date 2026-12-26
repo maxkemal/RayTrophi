@@ -196,9 +196,14 @@ Result cloudStatsJson(std::string& out_json) {
             {
                 const Backend::CloudParamsGPU vp = vk->cloudParamsGPU();
                 int live = 0;
+                int cumulusSlot = -1;
                 nlohmann::json boxes = nlohmann::json::array();
                 for (const auto& v : vp.volumeSlots) {
                     if (v.a[3] < 0.5f) break;
+                    if (v.a[3] > 1.5f) {
+                        cumulusSlot = static_cast<int>(v.b[3]);
+                        break;
+                    }
                     ++live;
                     boxes.push_back({{"atlas_slot", static_cast<int>(v.b[3] + 0.5f)},
                                      {"cell_id", static_cast<int>(v.c[0] + 0.5f)},
@@ -214,6 +219,11 @@ Result cloudStatsJson(std::string& out_json) {
                                                     atmosphere::kCloudVolumeVoxels * atmosphere::kCloudVolumeVoxels *
                                                     atmosphere::kCloudVolumeVoxels * 8ull},
                                 {"live_slots", live},
+                                {"cumulus_slot", cumulusSlot},
+                                {"cumulus_ready", cumulusSlot >= 0 &&
+                                    vk->cloudVolumePipelineReady() &&
+                                    static_cast<int>(vk->cloudVolumeAtlasSlots()) > cumulusSlot &&
+                                    vp.volume[0] >= 2.0f},
                                 {"repaints_last_update", vk->cloudVolumeLastRepaints()},
                                 {"repaints_total", vk->cloudVolumeGenerations()},
                                 {"allocations", vk->cloudVolumeAllocations()},

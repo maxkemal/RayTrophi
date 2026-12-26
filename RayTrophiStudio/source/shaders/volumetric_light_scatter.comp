@@ -1,0 +1,213 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LIGHT VOLUME 1/2 -- in-scatter and extinction of every cell, sun shadowed
+// ═══════════════════════════════════════════════════════════════════════════
+// The aerial froxel integrates air and height fog with an UNSHADOWED sun, so a
+// forest or a wall never darkens the air behind it and no shaft can exist. This
+// pass lights the same medium (same scattering, phase and sun units as
+// atmosphere_aerial_froxel.comp) through the shadow cascades and the cloud
+// shadow map, plus an optional dust layer. Light shafts are not an effect added
+// on top: they are what is left of the lit air between the shadows.
+//
+// One jittered sample per cell and frame, reprojected and blended; a cell with
+// no history takes four, so a camera turn does not reveal noise.
+// ═══════════════════════════════════════════════════════════════════════════
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 4) in;
+
+layout(binding = 0) uniform sampler2D transmittanceLUT;
+layout(binding = 1) uniform sampler2D skyviewLUT;
+#define ATMOSPHERE_PARAMS_BINDING 2
+#include "atmosphere_common.glsl"
+#include "aerial_froxel.glsl"
+#include "volumetric_light_common.glsl"
+#include "volumetric_light_params.glsl"
+layout(binding = 4) uniform sampler2DShadow sunAtlas;
+layout(binding = 5) uniform sampler2D cloudShadow;
+layout(binding = 6) uniform sampler3D historyVolume;
+layout(binding = 7, rgba16f) uniform writeonly image3D scatterOut;
+
+// Per-metre quantities are stored per kilometre: half floats lose precision
+// below 6e-5, and clear air is 1e-5 per metre.
+const float VL_STORE = 1000.0;
+
+shared vec3 sSkyMean;
+
+// Same estimator as atmosphere_aerial_froxel.comp (the two must agree at VL_RANGE).
+vec3 skyHemisphereMean() {
+    vec3 sum = vec3(0.0);
+    for (int e = 0; e < 3; ++e) {
+        float sinEl = (float(e) * 2.0 + 1.0) / 6.0;
+        float cosEl = sqrt(max(1.0 - sinEl * sinEl, 0.0));
+        for (int a = 0; a < 8; ++a) {
+            float az = (float(a) + 0.5) * (2.0 * PI / 8.0);
+            vec3 d = vec3(cos(az) * cosEl, sinEl, sin(az) * cosEl);
+            sum += textureLod(skyviewLUT, skyViewLutUV(d), 0.0).rgb;
+        }
+    }
+    return sum / 24.0;
+}
+
+float hashCell(ivec3 c) {
+    uvec3 q = uvec3(c) * uvec3(1597334673u, 3812015801u, 2798796415u);
+    uint n = (q.x ^ q.y ^ q.z) * 1597334673u;
+    n ^= n >> 15u;
+    return float(n & 0xffffffu) / 16777215.0;
+}
+
+float valueNoise(vec3 p) {
+    ivec3 i = ivec3(floor(p));
+    vec3 f = p - floor(p);
+    f = f * f * (3.0 - 2.0 * f);
+    vec4 z0 = vec4(hashCell(i), hashCell(i + ivec3(1, 0, 0)),
+                   hashCell(i + ivec3(0, 1, 0)), hashCell(i + ivec3(1, 1, 0)));
+    vec4 z1 = vec4(hashCell(i + ivec3(0, 0, 1)), hashCell(i + ivec3(1, 0, 1)),
+                   hashCell(i + ivec3(0, 1, 1)), hashCell(i + ivec3(1, 1, 1)));
+    vec4 z = mix(z0, z1, f.z);
+    vec2 y = mix(z.xy, z.zw, f.y);
+    return mix(y.x, y.y, f.x);
+}
+
+// Patchiness of the haze, mean ~1 so that the amount of fog does not change.
+float hazePatches(vec3 p) {
+    if (vl.noise.x <= 0.0) return 1.0;
+    vec3 q = (p - vl.drift.xyz) * vl.noise.y;
+    q.y *= 2.5; // haze lies in sheets
+    float n = 0.7 * valueNoise(q) + 0.3 * valueNoise(q * 2.7 + 19.3);
+    return mix(1.0, 2.0 * smoothstep(0.25, 0.75, n), vl.noise.x);
+}
+
+float cascadeVisibility(vec3 p) {
+    int count = min(int(vl.lightDir.w + 0.5), 4);
+    for (int k = 0; k < count; ++k) {
+        vec3 ndc = (vl.cascade[k] * vec4(p, 1.0)).xyz; // orthographic
+        vec2 uv = ndc.xy * 0.5 + 0.5;
+        if (any(lessThan(uv, vec2(0.01))) || any(greaterThan(uv, vec2(0.99))) || ndc.z > 1.0) continue;
+        if (ndc.z <= 0.0) return 1.0; // above every caster of this tile
+        vec4 rect = vl.cascadeRect[k];
+        // Air has no surface to acne on: one texel of depth is enough.
+        mat4 m = vl.cascade[k];
+        float perMetreX = length(vec3(m[0].x, m[1].x, m[2].x));
+        float perMetreZ = length(vec3(m[0].z, m[1].z, m[2].z));
+        float bias = 2.0 * vl.shadow.x / max(perMetreX * rect.z, 1e-10) * perMetreZ;
+        return textureLod(sunAtlas, vec3(rect.xy + uv * rect.zw, ndc.z - bias), 0.0);
+    }
+    return 1.0; // past the last cascade: unshadowed, as the surfaces are
+}
+
+float cloudVisibility(vec3 p) {
+    vec3 l = vl.lightDir.xyz;
+    if (vl.cloud.w < 0.5 || l.y <= 0.02) return 1.0;
+    vec2 uv = (p.xz - l.xz * (p.y / l.y) - vl.cloud.xy) * vl.cloud.z + 0.5;
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 1.0;
+    return textureLod(cloudShadow, uv, 0.0).r;
+}
+
+// rgb = in-scattered radiance per metre, a = extinction per metre.
+vec4 medium(vec3 p, vec3 dir, float t, vec3 ambient) {
+    vec3 sunDir = atmoSunDirection();
+    float atmoI = atmoIntensity();
+    vec3 P = vec3(p.x, atmoPlanetRadius() + atmoAltitudeOffset() + p.y, p.z);
+    float alt = max(length(P) - atmoPlanetRadius(), 0.0);
+    vec3 up = normalize(P);
+
+    float visibility = cascadeVisibility(p);
+    if (visibility > 0.0) visibility *= cloudVisibility(p);
+    // The cascades belong to ONE light. At night it is the moon's.
+    float sunVis = dot(vl.lightDir.xyz, sunDir) > 0.99 ? visibility : 1.0;
+    vec3 sunE = sunVis * atmoI *
+        textureLod(transmittanceLUT, transmittanceLutUV(dot(up, sunDir), alt), 0.0).rgb;
+    float mu = dot(dir, sunDir);
+
+    float moonI = params.weather.w > 0.5 ? params.moon.w : 0.0;
+    vec3 moonE = vec3(0.0);
+    float muMoon = 0.0;
+    if (moonI > 0.0) {
+        vec3 moonDir = params.moon.xyz;
+        float moonVis = dot(vl.lightDir.xyz, moonDir) > 0.99 ? visibility : 1.0;
+        muMoon = dot(dir, moonDir);
+        moonE = moonVis * moonI * atmoI *
+            textureLod(transmittanceLUT, transmittanceLutUV(dot(up, moonDir), alt), 0.0).rgb;
+    }
+
+    vec3 scatter = vec3(0.0);
+    float extinction = 0.0;
+    if (vl.lowerLeft.w > 0.5) {
+        vec3 sR = atmoRayleighScattering(alt);
+        vec3 sM = atmoMieScattering(alt);
+        scatter += (sR * phaseRayleigh(mu) + sM * min(phaseMie(mu), 2.0)) * sunE;
+        scatter += (sR * phaseRayleigh(muMoon) + sM * phaseMieMoon(muMoon)) * moonE;
+        extinction += dot(sR + sM, vec3(1.0 / 3.0));
+    }
+    float fog = 0.0;
+    if (vl.horizontal.w > 0.5 && t <= vl.fogA.w)
+        fog = vl.fogA.x * exp(-vl.fogA.z * max(p.y - vl.fogA.y, 0.0));
+    // Dust is there to show shafts. Past the shadow cascades nothing can cut
+    // one, it would only wash the view out: gone where they end. Fog stays.
+    float reach = vl.shadow.y > 0.0 ? min(vl.shadow.y, VL_RANGE) : 80.0;
+    float dust = vl.dust.x * exp(-vl.dust.z * max(p.y - vl.dust.y, 0.0))
+               * (1.0 - smoothstep(0.55 * reach, reach, t));
+    if (fog + dust > 1e-7) {
+        float patches = hazePatches(p);
+        fog *= patches;
+        dust *= patches;
+        vec3 fogS = fog * clamp(vl.fogB.rgb, vec3(0.0), vec3(1.0));
+        scatter += fogS * (phaseHenyeyGreenstein(vl.fogB.w, mu) * sunE +
+                           phaseHenyeyGreenstein(vl.fogB.w, muMoon) * moonE + ambient);
+        vec3 dustS = dust * vec3(0.96, 0.93, 0.88);
+        scatter += dustS * (vl.drift.w * (phaseHenyeyGreenstein(vl.dust.w, mu) * sunE +
+                                          phaseHenyeyGreenstein(vl.dust.w, muMoon) * moonE) + ambient);
+        extinction += fog + dust;
+    }
+    return vec4(scatter, extinction);
+}
+
+vec3 cellDirection(vec2 uv) {
+    return normalize(vl.lowerLeft.xyz + uv.x * vl.horizontal.xyz + uv.y * vl.vertical.xyz - vl.origin.xyz);
+}
+
+void main() {
+    if (gl_LocalInvocationIndex == 0u) sSkyMean = 0.5 * skyHemisphereMean();
+    barrier();
+    ivec3 cell = ivec3(gl_GlobalInvocationID);
+    if (any(greaterThanEqual(cell, VL_GRID))) return;
+
+    vec3 fwd = normalize(cross(vl.horizontal.xyz, vl.vertical.xyz));
+    vec3 mid = vl.lowerLeft.xyz + 0.5 * (vl.horizontal.xyz + vl.vertical.xyz) - vl.origin.xyz;
+    if (dot(fwd, mid) < 0.0) fwd = -fwd;
+
+    // History: where was this cell's centre in the previous grid?
+    vec3 centre = (vec3(cell) + 0.5) / vec3(VL_GRID);
+    vec3 dir = cellDirection(centre.xy);
+    vec3 p = vl.origin.xyz + dir * (vlDepthOf(centre.z) / max(dot(dir, fwd), 0.05));
+    vec4 history = vec4(0.0);
+    bool known = false;
+    if (vl.prevOrigin.w > 0.5) {
+        vec3 r = p - vl.prevOrigin.xyz;
+        float len = length(r);
+        vec2 uv;
+        float cosine;
+        if (len > 1e-4 && afProjectDirection(vl.prevOrigin.xyz, vl.prevLowerLeft.xyz, vl.prevHorizontal.xyz,
+                                             vl.prevVertical.xyz, r / len, uv, cosine)) {
+            float z = len * cosine;
+            known = all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0))) && z < VL_RANGE;
+            if (known) history = textureLod(historyVolume, vec3(uv, vlCoordOf(z)), 0.0);
+        }
+    }
+
+    int samples = known ? 1 : 4;
+    vec3 offset = fract(vec3(hashCell(cell), hashCell(cell.yzx + 71), hashCell(cell.zxy + 137)) +
+                        vl.noise.z * vec3(0.8191725134, 0.6710436067, 0.5497004779)); // R3 sequence
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < samples; ++i) {
+        vec3 j = fract(offset + float(i) * vec3(0.8191725134, 0.6710436067, 0.25));
+        vec3 at = (vec3(cell) + j) / vec3(VL_GRID);
+        vec3 d = cellDirection(at.xy);
+        float t = vlDepthOf(at.z) / max(dot(d, fwd), 0.05);
+        sum += medium(vl.origin.xyz + d * t, d, t, sSkyMean);
+    }
+    vec4 now = min(sum * (VL_STORE / float(samples)), vec4(60000.0));
+    imageStore(scatterOut, cell, known ? mix(now, history, vl.noise.w) : now);
+}

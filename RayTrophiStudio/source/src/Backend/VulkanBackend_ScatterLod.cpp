@@ -12,6 +12,9 @@
 
 #include "Backend/VulkanBackend.h"
 #include "TriangleMesh.h"
+#include "../Viewport/TreeLod.h"
+#include "Viewport/TreeCardBake.h"
+#include "Viewport/ScatterLodReport.h"
 #include "../Viewport/PlantVertexTint.h"
 #include "../Viewport/ScatterLodBounds.h"
 #include "Viewport/ScatterLodSource.h"
@@ -183,7 +186,34 @@ void VulkanBackendAdapter::ensureScatterLodMeshes(const std::string& sourceMeshK
     if (!tinted.empty()) {
         in.matIds = tinted.data();
     }
-    const auto sourceKey = ScatterLodCache::sourceKey(in, seed);
+    PlantCard::Plan plan;
+    if (in.foliage && indices) {
+        for (const auto& source : group.sources) {
+            // Library trees are drawn as one joined mesh, not as their source parts.
+            const auto parts = TreeCard::rasterParts(source, group);
+            for (const auto& mesh : parts) {
+                if (!mesh || !mesh->geometry) {
+                    continue;
+                }
+                if (mesh->geometry->indices.data() == indices) {
+                    plan = parts.size() == 1 ? PlantCard::plan(mesh) : nullptr;
+                    const bool tall = source.has_local_bbox &&
+                        source.local_bbox.max.y - source.local_bbox.min.y >= 3.f;
+                    const bool imported = !source.asset_relative_path.empty() ||
+                        !source.asset_id.starts_with("plant:");
+                    in.tree = plan || (tall && imported &&
+                                       sourceTris >= ScatterLod::kAutoTreeMinTriangles);
+                }
+            }
+        }
+    }
+    auto sourceKey = ScatterLodCache::sourceKey(in, seed);
+    if (plan) {
+        for (auto word : *plan) {
+            sourceKey = (sourceKey ^ word) * 1099511628211ull;
+        }
+    }
+    ScatterLodReport::Entry entry{sourceTris, {}, plan ? "generator" : "components"};
     for (int level = 1; level <= 2; ++level) {
         if (level == 2 && lod.lod2_keep == lod.lod1_keep) {
             break;
@@ -194,7 +224,18 @@ void VulkanBackendAdapter::ensureScatterLodMeshes(const std::string& sourceMeshK
         const auto cacheKey = ScatterLodCache::levelKey(sourceKey, keep);
         bool cacheHit = ScatterLodCache::load(cacheKey, out);
         if (!cacheHit) {
-            if (!ScatterLodBuilder::build(in, keep, seed, out, &why)) {
+            bool ok = plan && TreeLod::generate(in, *plan, keep, out);
+            if (!ok) {
+                if (plan) {
+                    // The mesh no longer matches its plan. Thin it by pieces instead of
+                    // drawing the full tree at every distance.
+                    report += " | plan mismatch";
+                    entry.kind = "components";
+                    out = {};
+                }
+                ok = ScatterLodBuilder::build(in, keep, seed, out, &why);
+            }
+            if (!ok) {
                 report += " | lod" + std::to_string(level) + " none (" + why + ", " +
                           std::to_string(out.components) + " comps)";
                 if (why != "no_saving" && why != "qem_no_saving") break;
@@ -314,6 +355,7 @@ void VulkanBackendAdapter::ensureScatterLodMeshes(const std::string& sourceMeshK
         if (group.wind_settings.enabled)
             m_foliageWindLodGeometry[key] = FoliageWindLodGeometry{out.positions, out.indices};
         builtKeys[level - 1] = key;
+        entry.levels[level - 1] = out.triangles;
         previousTris = out.triangles;
 
         char buf[192];
@@ -331,6 +373,7 @@ void VulkanBackendAdapter::ensureScatterLodMeshes(const std::string& sourceMeshK
         if (!in.foliage && builtKeys[0].empty() && builtKeys[1].empty())
             ownerIt->second.scatterCut = {};
     }
+    ScatterLodReport::publish(group.id, sourceMeshKey, entry);
     SCENE_LOG_INFO(report);
 }
 
@@ -443,18 +486,6 @@ bool VulkanBackendAdapter::setMeshletMegaBufferLive(bool enabled) {
         }
     }
     m_meshletMegaBuffer->setLiveDrawEnabled(enabled);
-    return true;
-}
-
-bool VulkanBackendAdapter::setMeshletVisBufferMode(const std::string& mode) {
-    bool ok = false;
-    const VisBufferMode parsed = MeshletVisibilityBuffer::parseMode(mode, &ok);
-    if (!ok) return false;
-    if (!m_meshletVisBuffer) {
-        if (parsed == VisBufferMode::Off) return true;
-        m_meshletVisBuffer = std::make_unique<MeshletVisibilityBuffer>();
-    }
-    m_meshletVisBuffer->setMode(parsed);
     return true;
 }
 

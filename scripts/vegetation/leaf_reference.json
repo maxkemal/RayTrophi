@@ -1,0 +1,251 @@
+{
+  "schema_version": 1,
+  "task": "A32",
+  "date": "2026-12-25",
+  "notes": [
+    "All scan geometry values are measured directly from local USD/GLB scan meshes; no values are invented.",
+    "Species without a verified local scan in E:/bridgeKlasoru/Downloaded/{tree_pack,3dplant} are explicitly marked 'kaynak yok'.",
+    "silver-birch-6132.glb under assets/vegetation/trees/species/ has glTF generator 'THREE.GLTFExporter r187' (ProcThreeTree export, not a scan) and is excluded as a scan source.",
+    "Current generator values are computed directly from PttLeaves.cpp, PttMaps.cpp, PttRecipePresets.inl, and VegetationScene.cpp (N=2000 simulated leaves per species)."
+  ],
+  "species": {
+    "oak": {
+      "tr_name": "meşe",
+      "generator_species": "English Oak",
+      "scan_status": "measured",
+      "scan_sources": {
+        "geometry": "E:/bridgeKlasoru/Downloaded/tree_pack/tree_english_oak_forest_01_usd/Tree_English_Oak_01_Foliage.usd (Sub_Branches_A..M + ASY_Branches_A, TwoSided_Material leaf islands >= 3 cm, N=231 leaves)",
+        "color_variants": "RayTrophiStudio/assets/vegetation/trees/species/Quercus_Rubra.glb (3 leaf albedo textures: Leaf Qercus Rubra 6, 8, 10; photogrammetry/Blender export)"
+      },
+      "scan_measured": {
+        "midrib_fold_angle_deg": {
+          "mean": 18.10,
+          "median": 14.98,
+          "std": 10.00,
+          "p10": 9.64,
+          "p90": 31.16,
+          "n": 231,
+          "source": "Tree_English_Oak_01_Foliage.usd"
+        },
+        "tip_curl_deg": {
+          "mean": 19.03,
+          "median": 17.97,
+          "std": 12.27,
+          "p10": 3.21,
+          "p90": 36.77,
+          "n": 231,
+          "source": "Tree_English_Oak_01_Foliage.usd"
+        },
+        "edge_wave_rms_over_width": {
+          "mean": 0.0248,
+          "median": 0.0237,
+          "std": 0.0077,
+          "p10": 0.0160,
+          "p90": 0.0346,
+          "n": 231,
+          "source": "Tree_English_Oak_01_Foliage.usd"
+        },
+        "petiole_length_ratio": {
+          "mean": 0.0726,
+          "median": 0.0833,
+          "std": 0.0322,
+          "p10": 0.0417,
+          "p90": 0.1250,
+          "n": 217,
+          "source": "Tree_English_Oak_01_Foliage.usd"
+        },
+        "petiole_angle_deg": {
+          "mean": 55.61,
+          "median": 58.36,
+          "std": 20.90,
+          "p10": 25.61,
+          "p90": 81.16,
+          "n": 230,
+          "source": "Tree_English_Oak_01_Foliage.usd"
+        },
+        "size_distribution_m": {
+          "length_mean": 0.0854,
+          "length_median": 0.0820,
+          "length_std": 0.0210,
+          "length_cv": 0.2453,
+          "length_p10": 0.0621,
+          "length_p90": 0.1168,
+          "width_mean": 0.0485,
+          "aspect_w_over_l_mean": 0.5643,
+          "n": 231,
+          "source": "Tree_English_Oak_01_Foliage.usd"
+        },
+        "leaf_to_leaf_color_variation": {
+          "hue_range_deg": 9.12,
+          "hue_std_deg": 3.81,
+          "value_range": 0.1133,
+          "value_cv": 0.1000,
+          "linear_luma_cv": 0.2357,
+          "variants": [
+            {
+              "name": "Leaf_Quercus_Rubra_A_6",
+              "srgb_mean": [0.4255, 0.5747, 0.0474],
+              "linear_mean": [0.1605, 0.2947, 0.0048],
+              "hue_deg": 77.38,
+              "sat": 0.9205,
+              "val": 0.5751
+            },
+            {
+              "name": "Leaf_Quercus_Rubra_A_8",
+              "srgb_mean": [0.2910, 0.4617, 0.0195],
+              "linear_mean": [0.0742, 0.1842, 0.0017],
+              "hue_deg": 83.64,
+              "sat": 0.9586,
+              "val": 0.4618
+            },
+            {
+              "name": "Leaf_Quercus_Rubra_A_10",
+              "srgb_mean": [0.3188, 0.4756, 0.1146],
+              "linear_mean": [0.0876, 0.1960, 0.0134],
+              "hue_deg": 86.50,
+              "sat": 0.7596,
+              "val": 0.4758
+            }
+          ],
+          "source": "Quercus_Rubra.glb"
+        },
+        "upper_vs_lower_face_color": {
+          "status": "kaynak yok (tek tarafli doku)",
+          "note": "Tree_English_Oak_01_Foliage.usd has no textures; Quercus_Rubra.glb uses single double-sided albedo textures without a separate underside map."
+        }
+      },
+      "current_generator": {
+        "verts_per_leaf": 6,
+        "tris_per_leaf": 4,
+        "midrib_fold_angle_deg_mean": 29.69,
+        "tip_curl_deg_mean": 0.0,
+        "edge_wave_rms_over_width": 0.0,
+        "petiole_length_ratio": 0.055,
+        "petiole_angle_deg_mean": 52.37,
+        "size_m_mean": 0.1813,
+        "size_cv": 0.1809,
+        "leaf_to_leaf_hue_std_deg": 3.28,
+        "leaf_to_leaf_hue_range_p90_p10_deg": 8.91,
+        "leaf_to_leaf_val_cv": 0.1248,
+        "leaf_to_leaf_luma_lin_cv": 0.2805,
+        "upper_face_hex": "#4e752d",
+        "upper_face_srgb": [0.3059, 0.4588, 0.1765],
+        "lower_face_hex_preset": "#d8ebbc",
+        "lower_face_srgb_preset": [0.8471, 0.9216, 0.7373],
+        "underside_mix_preset": 0.15,
+        "underside_active_in_scene": false,
+        "leaf_roughness_preset": 0.57,
+        "transmission_preset": 1.26,
+        "veins_preset": 0.82
+      }
+    },
+    "birch": {
+      "tr_name": "akağaç",
+      "generator_species": "Silver Birch",
+      "scan_status": "kaynak yok",
+      "scan_note": "No Betula/birch scan exists in E:/bridgeKlasoru/Downloaded/tree_pack or 3dplant. Local silver-birch-6132.glb is a ProcThreeTree THREE.GLTFExporter output, not a scan.",
+      "scan_measured": "kaynak yok",
+      "current_generator": {
+        "verts_per_leaf": 6,
+        "tris_per_leaf": 4,
+        "midrib_fold_angle_deg_mean": 22.04,
+        "tip_curl_deg_mean": 0.0,
+        "edge_wave_rms_over_width": 0.0,
+        "petiole_length_ratio": 0.055,
+        "petiole_angle_deg_mean": 50.33,
+        "size_m_mean": 0.2719,
+        "size_cv": 0.1776,
+        "leaf_to_leaf_hue_std_deg": 2.89,
+        "leaf_to_leaf_hue_range_p90_p10_deg": 7.97,
+        "leaf_to_leaf_val_cv": 0.0909,
+        "leaf_to_leaf_luma_lin_cv": 0.2085,
+        "upper_face_hex": "#74a83b",
+        "upper_face_srgb": [0.4549, 0.6588, 0.2314],
+        "lower_face_hex_preset": "#d8ebbc",
+        "lower_face_srgb_preset": [0.8471, 0.9216, 0.7373],
+        "underside_mix_preset": 0.15,
+        "underside_active_in_scene": false,
+        "leaf_roughness_preset": 0.52,
+        "transmission_preset": 1.23,
+        "veins_preset": 0.68
+      }
+    },
+    "spruce": {
+      "tr_name": "ladin",
+      "generator_species": "Norway Spruce",
+      "scan_status": "kaynak yok",
+      "scan_note": "No Picea/spruce scan exists in E:/bridgeKlasoru/Downloaded/tree_pack or 3dplant (only Aleppo/Baltic Pine in tree_pack and White Fir in assets/vegetation/trees/Coniferous).",
+      "scan_measured": "kaynak yok",
+      "current_generator": {
+        "verts_per_leaf": 6,
+        "tris_per_leaf": 4,
+        "midrib_fold_angle_deg_mean": 18.18,
+        "tip_curl_deg_mean": 0.0,
+        "edge_wave_rms_over_width": 0.0,
+        "petiole_length_ratio": 0.0,
+        "petiole_angle_deg_mean": 40.34,
+        "size_m_mean": 0.4183,
+        "size_cv": 0.1206,
+        "leaf_to_leaf_hue_std_deg": 3.16,
+        "leaf_to_leaf_hue_range_p90_p10_deg": 8.66,
+        "leaf_to_leaf_val_cv": 0.0585,
+        "leaf_to_leaf_luma_lin_cv": 0.1234,
+        "upper_face_hex": "#163e26",
+        "upper_face_srgb": [0.0863, 0.2431, 0.1490],
+        "lower_face_hex_preset": "#d8ebbc",
+        "lower_face_srgb_preset": [0.8471, 0.9216, 0.7373],
+        "underside_mix_preset": 0.15,
+        "underside_active_in_scene": false,
+        "leaf_roughness_preset": 0.48,
+        "transmission_preset": 0.51,
+        "veins_preset": 0.43
+      }
+    }
+  },
+  "supplementary_megascans_3dplant_broadleaf_optics": {
+    "note": "Non-oak/birch/spruce Megascans 3dplant broadleaf scans measured strictly for vein-vs-lamina translucency and roughness range context.",
+    "boxwood_wfypfa3ha": {
+      "path": "E:/bridgeKlasoru/Downloaded/3dplant/3dplant_garden plant_wfypfa3ha/Textures/Atlas",
+      "albedo_srgb_mean": [0.261, 0.320, 0.092],
+      "roughness_mean": 0.620,
+      "roughness_p10": 0.545,
+      "roughness_p90": 0.710,
+      "translucency_luma_mean": 0.234,
+      "translucency_luma_p10_veins": 0.000,
+      "translucency_luma_p90_lamina": 0.348
+    },
+    "hydrangea_vgztealha": {
+      "path": "E:/bridgeKlasoru/Downloaded/3dplant/houseplant_flowering_vgztealha/Textures/Atlas",
+      "albedo_srgb_mean": [0.329, 0.361, 0.435],
+      "roughness_mean": 0.696,
+      "roughness_p10": 0.612,
+      "roughness_p90": 0.780,
+      "translucency_luma_mean": 0.333,
+      "translucency_luma_p10_veins": 0.102,
+      "translucency_luma_p90_lamina": 0.589
+    }
+  },
+  "top_geometry_deviations_for_a33": [
+    {
+      "rank": 1,
+      "feature": "tip_curl_and_longitudinal_arch",
+      "scan_oak_mean": "19.03 deg (median 17.97 deg, p90 36.77 deg)",
+      "current_generator": "0.00 deg (2-row strip y in {0,1} makes sin(pi*y)==0 and prevents any longitudinal curvature)",
+      "impact": "Every leaf card is a straight planar strip lengthwise."
+    },
+    {
+      "rank": 2,
+      "feature": "edge_wave_margin_undulation",
+      "scan_oak_mean": "0.0248 rms/width (median 0.0237, p90 0.0346)",
+      "current_generator": "0.0000 (2-row x 3-col quad strip cannot bend margins independently along length)",
+      "impact": "Leaf silhouettes look mechanically rigid and flat up close."
+    },
+    {
+      "rank": 3,
+      "feature": "local_normal_midrib_fold_with_variation",
+      "scan_oak_mean": "18.10 deg (std 10.00 deg, p10 9.64, p90 31.16)",
+      "current_generator": "29.69 deg mean on oak, driven largely by world-Y offset instead of local leaf normal with low per-leaf variation",
+      "impact": "Vertical/angled leaves lose midrib V-fold while horizontal leaves over-fold uniformly."
+    }
+  ]
+}

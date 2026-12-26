@@ -33,6 +33,8 @@ public:
                   std::string& error) const;
     // On-demand fine (0.25 m) local sub-grid pathfinder for tight obstacles/doorways
     // when the global NavGrid cell_size is coarse. Tiles are LRU-cached by region.
+    // Called once per agent tick: allows one new fine tile bake.
+    void beginAgentTick() { fine_bake_allowed_ = true; }
     bool findLocalFinePath(const SceneData& scene,
                            const Vec3& start,
                            const Vec3& goal,
@@ -90,6 +92,7 @@ private:
         std::unique_ptr<NavigationGrid> grid;
     };
     std::uint64_t regional_use_clock_ = 0;
+    bool fine_bake_allowed_ = true;
     std::vector<RegionalTile> regional_tiles_;
 };
 

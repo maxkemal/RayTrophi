@@ -156,6 +156,8 @@ struct TerrainObject {
     std::vector<float> layer_uv_scales;      // UV tiling scale for each layer
     /// Overlay strength for slots 4-7. Ignored by the splat-driven slots,
     /// which are normalized against each other instead.
+    // Terrain-wide layer sampling: height, distant macro, triplanar.
+    int terrain_blend = 0;
     std::vector<float> layer_overlay_strength;
     /// Per-slot opt-out of snow burial, for slots 4-7.
     ///

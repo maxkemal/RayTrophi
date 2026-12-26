@@ -21,7 +21,17 @@ float cloudLightningActivity(CloudLightningG event) {
     return activity;
 }
 
+#ifdef CLOUD_BOLT_TILE_CULL
+// The host pass evaluates the four activities once per workgroup (they depend
+// on the event alone) and the channel pieces its tile can see.
+vec4 cloudGroupActivity = vec4(0.0);
+uint cloudBoltTileWord(int word);
+#endif
+
 vec4 cloudLightningActivities() {
+#ifdef CLOUD_BOLT_TILE_CULL
+    return cloudGroupActivity;
+#endif
     return vec4(cloudLightningActivity(cloudParams.lightning[0]),
                 cloudLightningActivity(cloudParams.lightning[1]),
                 cloudLightningActivity(cloudParams.lightning[2]),
@@ -280,11 +290,55 @@ float cloudBoltRayFine(vec3 origin, vec3 direction, float limit, int i, int k,
     return best + glow;
 }
 
+#ifdef CLOUD_BOLT_TILE_CULL
+// Can piece k of event i change any pixel whose ray lies within `halfAngle` of
+// `axis` and ends before `farLimit`? Conservative, so culling is exact: beyond
+// 264 widths the glow (0.008 e^(-s / 60 w)) is under the 0.0001 cut-off of
+// cloudApplyLightning, and the fine path leaves the piece by < its envelope.
+bool cloudBoltTileSees(vec3 origin, vec3 axis, float halfAngle, float farLimit, int i, int k) {
+    CloudLightningG event = cloudParams.lightning[i];
+    vec3 a, b;
+    float weight;
+    if (!cloudBoltSegment(i, k, event, a, b, weight)) return false;
+    vec3 v = b - a;
+    vec3 w = origin - a;
+    float e = max(dot(v, v), 1e-6);
+    float dv = dot(axis, v);
+    float vw = dot(v, w);
+    float den = e - dv * dv;
+    float tr = den > 1e-6 * e ? (dv * vw - dot(axis, w) * e) / den : 0.0;
+    float u = clamp((vw + dv * tr) / e, 0.0, 1.0);
+    vec3 q = a + v * u - origin;
+    float separation = length(q - axis * dot(q, axis));
+    float farEnd = max(length(a - origin), length(b - origin));
+    float width = max(event.end.w, farEnd * 0.00012);
+    float pieceLength = length(cloudParams.bolt[i * CLOUD_BOLT_SEGMENTS + k].b.xyz - a);
+    float reach = max(264.0 * width,
+                      3.0 * CLOUD_BOLT_FINE_AMPLITUDE * pieceLength + 38.0 * width);
+    if (den > 1e-6 * e && separation - farEnd * halfAngle > reach) return false;
+    // Everything within reach of a ray lies at least this far along it.
+    float nearest = length(cloudClosestOnSegment(origin, a, b) - origin);
+    return nearest * nearest - reach * reach < farLimit * farLimit;
+}
+#endif
+
 vec3 cloudApplyLightning(vec3 color, vec3 origin, vec3 direction, float limit) {
     if (!cloudRtEnabled()) return color;
     for (int i = 0; i < 4; ++i) {
         CloudLightningG event = cloudParams.lightning[i];
         if (event.start.w <= 0.0) continue;
+#ifdef CLOUD_BOLT_TILE_CULL
+        int first = i * CLOUD_BOLT_SEGMENTS;
+        uint seen = 0u;
+        for (int word = first >> 5; word <= (first + CLOUD_BOLT_SEGMENTS - 1) >> 5; ++word) {
+            uint bits = cloudBoltTileWord(word);
+            if (word == first >> 5) bits &= 0xffffffffu << uint(first & 31);
+            int end = first + CLOUD_BOLT_SEGMENTS - (word << 5);
+            if (end < 32) bits &= (1u << uint(end)) - 1u;
+            seen |= bits;
+        }
+        if (seen == 0u) continue;
+#endif
         vec3 center = (event.start.xyz + event.end.xyz) * 0.5;
         float span = length(event.end.xyz - event.start.xyz);
         float bound = span * 1.1 + event.end.w * 120.0;
@@ -292,12 +346,26 @@ vec3 cloudApplyLightning(vec3 color, vec3 origin, vec3 direction, float limit) {
         float projected = dot(offset, direction);
         if (projected + bound <= 0.0 || projected - bound >= limit ||
             dot(offset, offset) - projected * projected > bound * bound) continue;
+#ifdef CLOUD_BOLT_TILE_CULL
+        float activity = cloudGroupActivity[i];
+#else
         float activity = cloudLightningActivity(event);
+#endif
         if (activity <= 0.0) continue;
         float brightness = 0.0;
         float nearest = limit;
         int count = min(int(event.color.w + 0.5), CLOUD_BOLT_SEGMENTS);
         for (int k = 0; k < count; ++k) {
+#ifdef CLOUD_BOLT_TILE_CULL
+            int piece = first + k;
+            uint rest = cloudBoltTileWord(piece >> 5) >> uint(piece & 31);
+            if (rest == 0u) {
+                k += 31 - (piece & 31);
+                continue;
+            }
+            k += findLSB(rest);
+            if (k >= count) break;
+#endif
             vec3 a, b;
             float weight;
             if (!cloudBoltSegment(i, k, event, a, b, weight)) continue;

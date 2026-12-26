@@ -1,0 +1,301 @@
+diff --git a/RayTrophiStudio/source/shaders/fauna_model.glsl b/RayTrophiStudio/source/shaders/fauna_model.glsl
+--- a/RayTrophiStudio/source/shaders/fauna_model.glsl
++++ b/RayTrophiStudio/source/shaders/fauna_model.glsl
+@@ -14,7 +14,48 @@
+     return uintBitsToFloat(uvec3(table.data[at], table.data[at+1], table.data[at+2]));
+ }
+ 
++vec3 poseValue(FaunaTable t, uint base, uint bounds, uint at, bool normal) {
++    uint xy = t.data[base+at], zn = t.data[base+at+1];
++    if (normal) {
++        vec2 o = unpackUnorm4x8(zn).zw * 2.0 - 1.0;
++        vec3 n = vec3(o, 1.0 - abs(o.x) - abs(o.y));
++        if (n.z < 0.0) {
++            n.xy = (1.0 - abs(o.yx)) * mix(vec2(-1), vec2(1), greaterThanEqual(o,vec2(0)));
++        }
++        return normalize(n);
++    }
++    vec3 q = vec3(xy & 65535u, xy >> 16, zn & 65535u);
++    return faunaRead3(t,bounds) + q * faunaRead3(t,bounds+3);
++}
++
++vec3 poseKey(FaunaTable t, uint frame, uint vertex, bool normal) {
++    uint base = t.poses & 0x7fffffffu;
++    uint row = base + frame * 5u;
++    uint bounds = base + t.data[row];
++    uint groups = t.data[row+4];
++    if (groups != 0u) {
++        uint group = base + groups + (vertex >> 5) * 2u;
++        uint mask = t.data[group];
++        uint bit = 1u << (vertex & 31u);
++        if ((mask & bit) != 0u) {
++            uint at = t.data[group+1] + 2u * uint(bitCount(mask & (bit-1u)));
++            return poseValue(t,base,bounds,at,normal);
++        }
++    }
++    vec3 a = poseValue(t,base,bounds,t.data[row+1]+vertex*2u,normal);
++    if (groups == 0u) return a;
++    vec3 b = poseValue(t,base,bounds,t.data[row+2]+vertex*2u,normal);
++    return mix(a,b,uintBitsToFloat(t.data[row+3]));
++}
++
+ vec3 faunaPair(FaunaTable table, uint packed, uint offset, float t) {
++    if ((table.poses & 0x80000000u) != 0u) {
++        uint logical = offset - table.poses;
++        uint v = logical / 6u;
++        bool normal = (logical % 6u) == 3u;
++        return mix(poseKey(table,packed & 65535u,v,normal),
++                   poseKey(table,packed >> 16,v,normal),t);
++    }
+     uint stride = table.vertices * 6u;
+     return mix(faunaRead3(table, offset + (packed & 65535u) * stride),
+                faunaRead3(table, offset + (packed >> 16) * stride), t);
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.cpp b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.cpp
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.cpp
+@@ -1,4 +1,5 @@
+ #include "CreatureModelBake.h"
++#include "CreaturePosePacking.h"
+ #include "../ModelSpec.h"
+ 
+ #include <algorithm>
+@@ -74,6 +75,7 @@
+         if (!(result.radius > 0 && std::isfinite(result.radius))) {
+             throw std::runtime_error("invalid model bounds");
+         }
++        Packing::compress(result);
+     } catch (const std::exception& e) {
+         result.model = {};
+         result.error = e.what();
+@@ -83,7 +85,7 @@
+ 
+ uint64_t ModelBake::byteSize() const {
+     uint64_t bytes = 6 * sizeof(uint32_t) + model.surface.size() * sizeof(SurfaceVertex)
+-                     + model.poses.size() * sizeof(PoseVertex);
++                     + poseWords.size() * sizeof(uint32_t);
+     for (const auto& level : model.detail) bytes += level.indices.size() * sizeof(uint32_t);
+     bytes += (model.textureWords.size() + model.materialOffsets.size()) * sizeof(uint32_t);
+     return bytes;
+@@ -109,7 +111,8 @@
+     for (size_t i = 0; i < model.surface.size(); ++i) {
+         std::memcpy(words + 6 + words[1] + i * 6 + 3, &model.roughness[i], sizeof(float));
+     }
+-    append(2, model.poses);
++    append(2, poseWords);
++    words[2] |= 0x80000000u;
+     for (unsigned i = 0; i < 3; ++i) append(3 + i, model.detail[i].indices);
+ }
+ } // namespace Fauna::Render
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.h b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.h
+--- a/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.h
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreatureModelBake.h
+@@ -10,6 +10,9 @@
+     CreatureModel model;
+     std::string error;
+     float radius = 0;
++    std::vector<uint32_t> poseWords;
++    uint64_t sourcePoseBytes = 0;
++    float maxErrorM = 0, footErrorM = 0;
+     uint64_t byteSize() const;
+     void pack(void* mapped) const;
+ };
+diff --git a/RayTrophiStudio/source/src/Fauna/Render/CreaturePosePacking.h b/RayTrophiStudio/source/src/Fauna/Render/CreaturePosePacking.h
+new file mode 100644
+--- /dev/null
++++ b/RayTrophiStudio/source/src/Fauna/Render/CreaturePosePacking.h
+@@ -0,0 +1,135 @@
++#pragma once
++#include "CreatureModelBake.h"
++
++#include <algorithm>
++#include <bit>
++#include <cmath>
++#include <stdexcept>
++
++namespace Fauna::Render::Packing {
++struct Box {
++    float lo[3], step[3];
++};
++
++inline uint32_t oct(const float* n) {
++    const float sum = std::abs(n[0]) + std::abs(n[1]) + std::abs(n[2]);
++    float x = n[0] / sum, y = n[1] / sum;
++    if (n[2] < 0) {
++        const float oldX = x;
++        x = std::copysign(1 - std::abs(y), oldX);
++        y = std::copysign(1 - std::abs(oldX), y);
++    }
++    auto encode = [](float v) {
++        return uint32_t(std::lround(std::clamp(v * 0.5f + 0.5f, 0.f, 1.f) * 255));
++    };
++    return encode(x) | (encode(y) << 8);
++}
++
++inline void encode(std::vector<uint32_t>& words, const Box& box, const PoseVertex& v) {
++    uint32_t q[3]{};
++    for (int k = 0; k < 3; ++k) {
++        if (box.step[k] > 0) {
++            const float unit = (v.position[k] - box.lo[k]) / box.step[k];
++            q[k] = uint32_t(std::lround(std::clamp(unit, 0.f, 65535.f)));
++        }
++    }
++    words.push_back(q[0] | (q[1] << 16));
++    words.push_back(q[2] | (oct(v.normal) << 16));
++}
++
++inline float coordinate(const std::vector<uint32_t>& words, uint32_t at, const Box& box, int k) {
++    const auto bits = words[at + k / 2] >> ((k % 2) * 16);
++    return box.lo[k] + float(bits & 65535u) * box.step[k];
++}
++
++// Keep the original logical clock so step phase, transitions and history do
++// not drift. Store one slow key every three ticks. A block mask locates
++// corrections for vertices whose interpolation misses the error bound.
++inline void compress(ModelBake& asset) {
++    auto& m = asset.model;
++    auto& w = asset.poseWords;
++    const uint32_t count = uint32_t(m.surface.size());
++    asset.sourcePoseBytes = m.poses.size() * sizeof(PoseVertex);
++    w.resize(5 * (m.poses.size() / count));
++    for (size_t i = 0; i < clipCount; ++i) {
++        const auto& clip = m.clips[i];
++        if (size_t(clip.resolved) != i || !clip.frames) {
++            continue;
++        }
++        const bool slow = clip.resolved == Clip::Idle || clip.resolved == Clip::Graze ||
++                          clip.resolved == Clip::Rest || clip.resolved == Clip::Alert;
++        const uint32_t stride = slow ? 3u : 1u;
++        const auto* src = m.poses.data() + size_t(clip.firstFrame) * count;
++        Box box{};
++        for (int k = 0; k < 3; ++k) {
++            float lo = src[0].position[k], hi = lo;
++            for (size_t j = 1; j < size_t(count) * clip.frames; ++j) {
++                lo = (std::min)(lo, src[j].position[k]);
++                hi = (std::max)(hi, src[j].position[k]);
++            }
++            box.lo[k] = lo;
++            box.step[k] = (hi - lo) / 65535.f;
++        }
++        const auto bounds = uint32_t(w.size());
++        for (float x : box.lo) {
++            w.push_back(std::bit_cast<uint32_t>(x));
++        }
++        for (float x : box.step) {
++            w.push_back(std::bit_cast<uint32_t>(x));
++        }
++        const auto keys = uint32_t(w.size());
++        for (uint32_t f = 0; f < clip.frames; f += stride) {
++            for (uint32_t v = 0; v < count; ++v) {
++                encode(w, box, src[f * count + v]);
++            }
++        }
++        for (uint32_t f = 0; f < clip.frames; ++f) {
++            const auto row = 5 * (clip.firstFrame + f);
++            const uint32_t left = f / stride * stride;
++            const uint32_t right = (std::min)(left + stride, clip.frames);
++            const float t = float(f - left) / float(right - left);
++            w[row] = bounds;
++            w[row + 1] = keys + 2 * count * (left / stride);
++            w[row + 2] = keys + 2 * count * ((right % clip.frames) / stride);
++            w[row + 3] = std::bit_cast<uint32_t>(t);
++            if (f != left) {
++                w[row + 4] = uint32_t(w.size());
++                w.resize(w.size() + 2 * ((count + 31) / 32));
++            }
++            for (uint32_t v = 0; v < count; ++v) {
++                const auto& exact = src[f * count + v];
++                const bool foot = exact.position[1] < box.lo[1] + 0.1f;
++                auto error = [&](uint32_t a, uint32_t b, float mix) {
++                    float sum = 0;
++                    for (int k = 0; k < 3; ++k) {
++                        float x = coordinate(w, a, box, k);
++                        float y = coordinate(w, b, box, k);
++                        float d = x + (y - x) * mix - exact.position[k];
++                        sum += d * d;
++                    }
++                    return std::sqrt(sum);
++                };
++                float e = error(w[row + 1] + 2 * v, w[row + 2] + 2 * v, t);
++                if (f != left && e > (foot ? 0.0001f : 0.00195f)) {
++                    const auto block = w[row + 4] + 2 * (v / 32);
++                    const auto at = uint32_t(w.size());
++                    if (!w[block]) {
++                        w[block + 1] = at;
++                    }
++                    w[block] |= 1u << (v % 32);
++                    encode(w, box, exact);
++                    e = error(at, at, 0);
++                }
++                asset.maxErrorM = (std::max)(asset.maxErrorM, e);
++                if (foot) {
++                    asset.footErrorM = (std::max)(asset.footErrorM, e);
++                }
++            }
++        }
++    }
++    if (asset.maxErrorM > 0.002f) {
++        throw std::runtime_error("clip bounds exceed 2 mm position precision");
++    }
++    std::vector<PoseVertex>().swap(m.poses);
++}
++} // namespace Fauna::Render::Packing
+diff --git a/docs/dev/FAUNA_G4B_RESULTS.md b/docs/dev/FAUNA_G4B_RESULTS.md
+new file mode 100644
+--- /dev/null
++++ b/docs/dev/FAUNA_G4B_RESULTS.md
+@@ -0,0 +1,28 @@
++# G4b • Poz tablosu
++
++G3b üstüne uygulanır. Model başına tek tablonun poz kısmı ölçülür.
++Doku, yüzey, indeksler ve pişirme sırasındaki geçici bellek bu bütçenin dışındadır.
++MB ondalıktır. Girdi, yerel üç GLB'nin bütün klipleridir.
++
++| Model | Köşe | Önce (bayt) | Sonra (bayt) | En büyük hata (mm) | Ayak bölgesi (mm) | Doku (bayt) |
++|---|---:|---:|---:|---:|---:|---:|
++| red_deer | 9226 | 158539584 | 24762008 | 1,94998 | 0,0999864 | 68507276 |
++| wolf | 12778 | 130642272 | 23253400 | 1,95000 | 0,0999990 | 44739428 |
++| fox | 11868 | 121338432 | 20524480 | 1,94999 | 0,0999977 | 44739428 |
++
++`scripts/test/build_creature_model_gpu_test.bat` bir Vulkan cihazı açmadan
++GLB'leri okur. Dosyalar `RayTrophiStudio/assets/fauna/models` altında varsa
++her model için sonuç yazar. Üç satır da görünmelidir. Yerel dosyalar dağıtılmaz.
++
++Her klibin kendi sınır kutusu vardır. Konum bileşenleri 16 bit, normal iki
++8 bit oktahedral bileşenle saklanır. Yürüyüş, koşu, uçuş ve yüzmede 30 Hz korunur.
++Idle, rest, graze ve alert kliplerinde her üç örnekten biri ana karedir.
++Döngünün son aralığı kısaysa ilk kareye kendi süresinde bağlanır.
++Eksik örneklerin doğrusala göre hatası 1,95 mm'yi aştığında 32 köşelik maske
++ve sıra numarası ile yalnız ilgili örnek saklanır. Klibin en alt 10 cm'sinde
++eşik 0,1 mm'dir. GPU özgün faz ve geçiş ağırlıklarıyla iki komşuyu karıştırır.
++
++Hata, aynı 30 Hz referans fazındaki Öklid uzaklığının bütün köşe ve karelerdeki
++en büyük değeridir. İki doğrusal örnek arasında fark bu uç değerlerle sınırlıdır.
++Bu ölçüm kaynak animasyonun kendi ayak kaymasını ya da zemin temasını değerlendirmez.
++Canlı kabulde dururken sabit pati, diz geçişi, adım ve döngü birleşimi izlenmelidir.
+diff --git a/tests/creature_model_gpu.cpp b/tests/creature_model_gpu.cpp
+--- a/tests/creature_model_gpu.cpp
++++ b/tests/creature_model_gpu.cpp
+@@ -60,8 +60,13 @@
+             assert(last > 0 && atlas.at(image + 5 + last) < atlas.size());
+         }
+         std::cout << animal << " vertices=" << model.surface.size()
+-                  << " pose_bytes=" << model.poses.size() * sizeof(PoseVertex)
++                  << " pose_bytes=" << asset.sourcePoseBytes
++                  << " packed=" << asset.poseWords.size() * 4
++                  << " error_mm=" << asset.maxErrorM * 1000
++                  << " foot_mm=" << asset.footErrorM * 1000
+                   << " texture_bytes=" << atlas.size() * 4 << std::endl;
++        assert(model.poses.empty() && asset.maxErrorM <= 0.002f);
++        assert(asset.footErrorM < 0.00011f && asset.poseWords.size() * 4 <= 35000000);
+     }
+     nlohmann::json report = nlohmann::json::array();
+     for (auto group : {"animals", "birds", "fish"}) {
+@@ -87,7 +92,7 @@
+     std::vector<uint32_t> words(bake.byteSize() / 4 + 1, 0xdeadbeef);
+     bake.pack(words.data());
+     assert(words.back() == 0xdeadbeef && words[0] == 40 && words[1] == 40);
+-    assert(words[2] == 40 * 7);
++    assert(words[2] == (0x80000000u | (40 * 7)));
+     for (unsigned i = 0; i < 3; ++i) {
+         const auto& indices = bake.model.detail[i].indices;
+         assert(indices.size() == ready.triangles[i] * 3);

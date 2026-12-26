@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "pack": "RayTrophi CC0 coastal audio",
+  "date": "2026-12-23",
+  "license_text": "CC0-1.0.txt",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "assets": [
+    {
+      "file": "beach_waves_shore_hq.mp3",
+      "author": "DylanTheFish",
+      "source_page": "https://freesound.org/s/463250/",
+      "download_url": "https://cdn.freesound.org/previews/463/463250_7482766-hq.mp3",
+      "original_file": "Beach Waves 04.wav",
+      "license": "CC0-1.0",
+      "license_evidence": "Freesound page lists https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_verified_date": "2026-12-23",
+      "transformation": "Unmodified Freesound HQ MP3 preview (original WAV requires Freesound account login)",
+      "sha256": "80cc077a85c9606fb1373de4fbeb8a33aff50fe5abd9d1960fe5ca9a25802048",
+      "channels": 2,
+      "sample_rate": 48000,
+      "size_bytes": 8019456,
+      "loop_suitable": true
+    },
+    {
+      "file": "ocean_waves_crash_hq.mp3",
+      "author": "Noted451",
+      "source_page": "https://freesound.org/s/531015/",
+      "download_url": "https://cdn.freesound.org/previews/531/531015_9818404-hq.mp3",
+      "original_file": "Ocean Waves.wav",
+      "license": "CC0-1.0",
+      "license_evidence": "Freesound page lists https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_verified_date": "2026-12-23",
+      "transformation": "Unmodified Freesound HQ MP3 preview (original WAV requires Freesound account login)",
+      "sha256": "e8d86b3255af21600ab35254b2f362fe2a52bc5e9aaa9fbbea3d56d19aaab078",
+      "channels": 2,
+      "sample_rate": 44100,
+      "size_bytes": 1594099,
+      "loop_suitable": true
+    },
+    {
+      "file": "beach_waves_gentle_gulls_hq.mp3",
+      "author": "jackmichaelking",
+      "source_page": "https://freesound.org/s/518637/",
+      "download_url": "https://cdn.freesound.org/previews/518/518637_6089496-hq.mp3",
+      "original_file": "Gentle ocean waves birdsong and gull.WAV",
+      "license": "CC0-1.0",
+      "license_evidence": "Freesound page lists https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_verified_date": "2026-12-23",
+      "transformation": "Unmodified Freesound HQ MP3 preview (original WAV requires Freesound account login)",
+      "sha256": "8b6c1785953eccb1d79388a036cc83c9d4b8385d3e81a603cd936646e33b0817",
+      "channels": 2,
+      "sample_rate": 44100,
+      "size_bytes": 2614033,
+      "loop_suitable": true
+    }
+  ]
+}

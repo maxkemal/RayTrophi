@@ -1,8 +1,11 @@
 #include "Core/VulkanSceneSync.h"
+#include "NightSkySync.h"
 
 #include "Backend/VulkanBackend.h"
 #include "Backend/VulkanViewportBackend.h"
 #include "Backend/IViewportBackend.h"
+#include "Backend/MeshTopologyEdits.h"
+#include "LiveWorld/SceneSpawns.h"
 #include "World.h"
 #include "Texture.h"
 #include "AtmosphereLUT.h"
@@ -44,6 +47,7 @@ void syncVulkanWorld(Backend::VulkanBackendAdapter* vulkanBackend, World& world,
     if (!vulkanBackend) {
         return;
     }
+    publishNightSky(world); // before the LUT signature is asked below
 
     Backend::IBackend* envCacheKey = static_cast<Backend::IBackend*>(vulkanBackend);
     struct VulkanEnvCache {
@@ -187,6 +191,63 @@ void buildRasterScene(Backend::IViewportBackend& backend, const SceneData& scene
     backend.syncRasterSkinnedVertices(scene.world.objects, renderer.finalBoneMatrices);
 }
 
+bool applySpawnChanges(Backend::IViewportBackend* backend, std::vector<std::string>* gone) {
+    auto& spawns = LiveWorld::sceneSpawns();
+    if (spawns.changes().empty()) {
+        return true;
+    }
+    auto batch = spawns.changes().take();
+    const uint64_t current = g_scene_geometry_generation.load(std::memory_order_acquire);
+    spawns.releaseRetired(current);
+    bool shown = backend && backend->hasValidRasterCache(current); // someone built the scene since
+    if (backend && !shown) {
+        auto* vulkan = dynamic_cast<Backend::VulkanViewportBackend*>(backend);
+        const char* why = !vulkan ? "no Vulkan viewport"
+            : !batch.whole || batch.to != current ? "the scene also changed otherwise"
+            : !backend->hasValidRasterCache(batch.from) ? "the raster copy is older"
+            : !Backend::MeshTopologyEdits::raster.empty() ? "an edited mesh waits"
+            : !vulkan->applyRasterSpawns(batch) ? "the raster copy refused" : nullptr;
+        shown = !why && vulkan->adoptRasterSpawnGeneration(batch.from, batch.to);
+        if (!shown) {
+            SCENE_LOG_INFO(std::string("[ViewportRaster] spawns need a full build: ") +
+                           (why ? why : "generation"));
+        }
+    }
+    if (gone) {
+        *gone = std::move(batch.gone);
+    }
+    return shown;
+}
+
+bool applyRtSpawnChanges(Backend::VulkanBackendAdapter* backend, const SceneData& scene,
+                         std::atomic<uint64_t>* built, std::vector<std::string>* gone) {
+    auto& spawns = LiveWorld::sceneSpawns();
+    if (spawns.changes().empty()) {
+        return true;
+    }
+    const auto batch = spawns.changes().take();
+    const uint64_t current = g_scene_geometry_generation.load(std::memory_order_acquire);
+    spawns.releaseRetired(current);
+    if (gone) {
+        *gone = batch.gone;
+    }
+    uint64_t copy = built ? built->load(std::memory_order_acquire) : batch.from;
+    if (backend && copy == current) {
+        return true; // someone built the copy since
+    }
+    const char* why = !backend ? "no Vulkan ray tracer"
+        : !batch.whole || batch.to != current ? "the scene also changed otherwise"
+        : copy != batch.from ? "the ray traced copy is older"
+        : !backend->applyRtSpawns(batch, scene.world.objects) ? "the ray traced copy refused" : nullptr;
+    if (!why && built && !built->compare_exchange_strong(copy, batch.to, std::memory_order_acq_rel)) {
+        why = "generation";
+    }
+    if (why) {
+        SCENE_LOG_INFO(std::string("[Vulkan] spawns need a full build: ") + why);
+    }
+    return !why;
+}
+
 bool refitRasterDeformedNodes(Backend::IViewportBackend& backend, SceneData& scene,
                               const std::vector<std::string>& nodes) {
     auto *vulkan = dynamic_cast<Backend::VulkanViewportBackend *>(&backend);
@@ -234,7 +295,10 @@ std::size_t uploadParticleBillboards(Backend::VulkanBackendAdapter& viewport,
     }
     {
         RTPERF_FRAME_SCOPE("viewport.particle_billboards.build");
-        ParticleBillboardBuilder::build(scene, viewport_device, upload);
+        const auto& drawn_lights = viewport.cachedLights();
+        const bool allow_empty_fallback = !viewport.isNightMoonless();
+        ParticleBillboardBuilder::build(scene, viewport_device, upload, &drawn_lights,
+                                        allow_empty_fallback);
     }
     const std::size_t count = upload.additive.size() + upload.alpha.size() +
         upload.spheres.size() + upload.pulled.size();

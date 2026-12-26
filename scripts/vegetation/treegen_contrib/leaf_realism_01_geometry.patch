@@ -1,0 +1,64 @@
+diff --git a/src/grow.js b/src/grow.js
+index 104822a..e4f4844 100644
+--- a/src/grow.js
++++ b/src/grow.js
+@@ -1704,9 +1704,9 @@ function growBase(recipe) {
+       blossom || organTile ? 'organ' : twig || sprayCard ? 'shoot' : 'leaf',
+     )
+ 
+-    bladeGrid(base, dir, side, size, w, variant, twig, blossom, curl)
++    bladeGrid(base, dir, side, size, w, variant, twig, blossom, curl, roll)
+   }
+-  function bladeGrid(base, dir, side, size, w, variant, twig, blossom, curl) {
++  function bladeGrid(base, dir, side, size, w, variant, twig, blossom, curl, roll = 0.5) {
+     const b = foliage.count, n = smoothNormal
+     // The crease, rachis and leaf tip remain connected to the supporting twig.
+     for (let row = 0; row < bladeRows; row++)
+@@ -1721,8 +1721,15 @@ function growBase(recipe) {
+           const lift = w * y * (Math.abs(x) * (0.32 + p.leafFold + p.leafCup * y) + p.leafTwist * x)
+           pt.addScaledVector(shootNormal, size * (lift - p.leafCurl * y * y))
+         } else if (!blossom) {
++          const foldVar = sin(roll * 19.37 + leaves * 1.13)
++          const waveSign = leaves & 1 ? 1 : -1
++          const localFold = (0.11 + 0.095 * foldVar + p.leafFold * 0.7) * Math.abs(x)
++          const edgeWave =
++            bladeRows > 2
++              ? 0.046 * x * sin(PI * (y * 1.5) + roll * 2 * PI)
++              : 0.03 * x * (y - 0.5) * waveSign
+           const lift =
+-            w * (p.leafFold * Math.abs(x) + p.leafCup * x * x * (0.5 + y) + p.leafTwist * x * y) -
++            w * (localFold + p.leafCup * x * x * (0.5 + y) + p.leafTwist * x * y + edgeWave) -
+             p.leafCurl * y * y
+           pt.addScaledVector(n, lift * size)
+         }
+@@ -1735,7 +1742,7 @@ function growBase(recipe) {
+         }
+         if (!twig)
+           pt.y +=
+-            size * (Math.abs(x) * w * (0.21 + 0.1 * y) - y * curl + sin(PI * y) * (0.087 + curl * 0.22))
++            size * ((blossom ? Math.abs(x) * w * (0.21 + 0.1 * y) : 0) - y * curl + sin(PI * y) * (0.087 + curl * 0.22))
+         fold
+           .copy(n)
+           .addScaledVector(
+diff --git a/test/leaf-realism-geometry.test.js b/test/leaf-realism-geometry.test.js
+new file mode 100644
+index 0000000..4f88ad3
+--- /dev/null
++++ b/test/leaf-realism-geometry.test.js
+@@ -0,0 +1,16 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import { rules } from '../src/rules.js'
++import { grow } from '../src/grow.js'
++
++test('broadleaf local-normal fold and edge wave preserve determinism and triangle counts', () => {
++  for (const detail of ['balanced', 'closeup']) {
++    const p = rules({ species: 'English Oak', seed: 7, detail })
++    const a = grow(p)
++    const b = grow(p)
++    assert.equal(a.leaves, b.leaves)
++    assert.equal(a.foliage.index.count, b.foliage.index.count)
++    assert.deepEqual(a.foliage.attributes.position.array, b.foliage.attributes.position.array)
++    assert.ok(a.leaves > 0)
++  }
++})

@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "animal.wolf",
+  "name": "Gray Wolf",
+  "enabled": true,
+  "variation": {
+    "scale_jitter": 0.08,
+    "tint_value_jitter": 0.11,
+    "tint_hue_shift": 0.035,
+    "female_ratio": 0.5
+  },
+  "model": {
+    "path": "../models/wolf.glb",
+    "forward": "+z",
+    "scale": 1.0,
+    "lod_distances_m": [12, 35]
+  },
+  "shoulder_m": 0.80,
+  "length_m": 1.35,
+  "mass_kg": 42.0,
+  "density_per_km2": 0.8,
+  "herd_min": 2,
+  "herd_max": 6,
+  "max_slope_deg": 45,
+  "walk_mps": 1.5,
+  "trot_mps": 4.8,
+  "flee_mps": 13.5,
+  "max_turn_rad_per_s": 2.8,
+  "stride_length_m": 1.15,
+  "flee_distance_m": 30.0,
+  "daily_intake_kg": 3.5,
+  "food": "pasture",
+  "diurnal": false,
+  "predator": true,
+  "attack_player": false,
+  "look": {
+    "coat": [0.34, 0.32, 0.29],
+    "belly": [0.62, 0.59, 0.54],
+    "legs": [0.28, 0.26, 0.23],
+    "chest_m": 0.42,
+    "neck_m": 0.30,
+    "head_m": 0.28,
+    "ear_m": 0.12,
+    "tail_m": 0.42,
+    "antler_m": 0.0,
+    "bounds": false
+  }
+}

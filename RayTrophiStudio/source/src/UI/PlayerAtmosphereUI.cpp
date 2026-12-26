@@ -670,6 +670,7 @@ void storm(Panel& p) {
         number(p, "storm_intensity", tr("player.atm.power", "Cell strength"), 0, 1, "%.2f");
         number(p, "storm_radius_m", tr("player.atm.radius", "Radius"), 200, 30000, "%.0f m",
                false, ImGuiSliderFlags_Logarithmic);
+        number(p, "storm_rain", tr("player.atm.widerain", "Rain outside the cell"), 0, 1, "%.2f");
         number(p, "storm_x", tr("player.atm.cellx", "Centre X"), -1000000, 1000000,
                "%.0f m", false, ImGuiSliderFlags_Logarithmic);
         number(p, "storm_z", tr("player.atm.cellz", "Centre Z"), -1000000, 1000000,
@@ -918,8 +919,9 @@ void visualMoodPresets(Panel& page, std::string& activePreset) {
                     draw->AddLine(add(gc, S(2), S(6)), add(gc, 0, S(12)), IM_COL32(130, 210, 255, 240), S(1.6f));
                 } else if (preset.glyph == 8) {
                     for (int i = -1; i <= 1; ++i) {
-                        draw->AddCircleFilled(add(gc, i * S(6), S(i ? 8 : 12)), S(1.7f),
-                                              preset.accent);
+                        draw->AddCircleFilled(
+                            add(gc, static_cast<float>(i) * S(6.0f), S(i ? 8.0f : 12.0f)),
+                            S(1.7f), preset.accent);
                     }
                 } else if (preset.glyph == 6) {
                     draw->AddLine(add(gc, S(1), S(4)), add(gc, -S(3), S(10)), IM_COL32(255, 232, 130, 255), S(2.0f));

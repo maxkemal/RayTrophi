@@ -175,6 +175,9 @@ docs/dev/grain_suite/
 !/RayTrophiStudio/assets/scenes/default/
 /docs/dev/fixtures/balloon-paint-room/
 /scripts/scenes/
+/scripts/island/
+/scripts/player_package/SonSinyal_*
+/scripts/player_package/roadvalley_readme.txt
 # Measurement captures of the demo rooms (notes .md next to them are published).
 /docs/dev/GAME_*_2026_*.json
 /docs/dev/PLAYER_*_2026_*.json
@@ -190,6 +193,8 @@ docs/dev/grain_suite/
 /scripts/test/rt_game_paint_resolution_ipc.py
 /scripts/test/rt_game_scene_audit.py
 /scripts/test/rt_heavy_balloon_paint_ipc.py
+/scripts/test/rt_hybrid_probe_verify.py
+/tests/lw_w4_drop.*
 /scripts/test/rt_material_edit_cost_ipc.py
 /scripts/test/rt_player_balloon_paint_ipc.py
 /scripts/test/rt_player_balloon_pop_ipc.py
@@ -301,3 +306,6 @@ local_assets/
 /RayTrophiStudio/assets/vegetation/grass/*
 !/RayTrophiStudio/assets/vegetation/*/.gitkeep
 /RayTrophiStudio/source/shaders/texture_bc45.cso
+
+# Fauna test models: third-party based, test scenes only, never published
+RayTrophiStudio/assets/fauna/models/

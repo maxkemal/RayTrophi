@@ -1,0 +1,86 @@
+diff --git a/RayTrophiStudio/source/shaders/material_preview_frag.frag b/RayTrophiStudio/source/shaders/material_preview_frag.frag
+index e3822f9c..144eebf9 100644
+--- a/RayTrophiStudio/source/shaders/material_preview_frag.frag
++++ b/RayTrophiStudio/source/shaders/material_preview_frag.frag
+@@ -1479,13 +1479,16 @@ void main() {
+ 
+     // ── Roughness / Metallic ──
+     mediump float roughness;
++    mediump float leafThicknessTrans = 1.0;
+     if (RT_SPEC_TERRAIN && terrainOverridden) {
+         roughness = clamp(terrainRoughness, 0.04, 1.0);
+     } else {
+         uint roughTex = mat.roughness_tex;
+         if (validTexture(roughTex) && !mpProfileOff(MP_PROF_TEXTURES)) {
+-            roughness = samplePackedRoughness(
+-                sampleMaterialTextureGrad(roughTex, uv, uvDx, uvDy), 0.04, matFlags);
++            vec4 ormSample = sampleMaterialTextureGrad(roughTex, uv, uvDx, uvDy);
++            roughness = samplePackedRoughness(ormSample, 0.04, matFlags);
++            // A34/A35: ORM alpha carries vein/stem-modulated transmittance (1.0 on legacy maps).
++            leafThicknessTrans = ormSample.a;
+         } else {
+             roughness = clamp(mat.roughness, 0.04, 1.0);
+         }
+@@ -1877,6 +1880,22 @@ void main() {
+         !hasClearcoat && sssAmount == 0.0 && sheenWeight <= 0.001;
+     float leafNoV = max(dot(N, V), 0.0);
+     if (thinLeaf) {
++        // A35 (on Q1/Q1.1): thickness-modulated translucency from ORM.a (0 extra fetches).
++        translucency *= clamp(leafThicknessTrans, 0.05, 1.0);
++#ifndef RT_SPHERE_IMPOSTOR
++        // Shared RF/RT abaxial (underside) response: paler, cooler, and more matte.
++        if (!MP_FRONT_FACING) {
++            vec3 underTint = validTexture(mat.albedo_tex)
++                ? vec3(mat.albedo_r, mat.albedo_g, mat.albedo_b) : vec3(1.0);
++            float luma = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
++            albedo = clamp(
++                mix(albedo, vec3(luma * 1.16) * vec3(0.95, 1.03, 0.90), 0.22) * underTint,
++                vec3(0.0), vec3(1.0));
++            diffuseColor = albedo;
++            roughness = clamp(roughness + 0.16, 0.04, 1.0);
++            directSpecularRoughness = max(directSpecularRoughness, roughness);
++        }
++#endif
+         // Unresolved slope variance at grazing angles, in GGX alpha space.
+         float grazing = 1.0 - clamp(leafNoV, 0.0, 1.0);
+         float a = directSpecularRoughness * directSpecularRoughness;
+diff --git a/RayTrophiStudio/source/shaders/closesthit.rchit b/RayTrophiStudio/source/shaders/closesthit.rchit
+index e1fb9690..eb39a6d3 100644
+--- a/RayTrophiStudio/source/shaders/closesthit.rchit
++++ b/RayTrophiStudio/source/shaders/closesthit.rchit
+@@ -1915,11 +1915,14 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
+     }
+     
+     // Sample roughness texture (skipped when the program drives Roughness — see albedo)
++    float leafThicknessTrans = 1.0;
+     int roughTexID = int(mat.roughness_tex);
+     if (roughTexID > 0 && (mpWritten & MP_SLOT_ROUGHNESS) == 0u) {
+-        float r = samplePackedRoughness(
+-            texture(materialTextures[nonuniformEXT(roughTexID)], materialUV), 0.0, mat.flags);
++        vec4 ormSample = texture(materialTextures[nonuniformEXT(roughTexID)], materialUV);
++        float r = samplePackedRoughness(ormSample, 0.0, mat.flags);
+         roughness = clamp(r, 0.0, 1.0);
++        // A34/A35: ORM alpha carries vein/stem-modulated transmittance (1.0 on legacy maps).
++        leafThicknessTrans = ormSample.a;
+     }
+ 
+     // Sample metallic texture (skipped when the program drives Metallic — see albedo)
+@@ -2491,6 +2494,18 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
+         ? clamp(mat.translucent, 0.0, 1.0) : 0.0;
+     if (thinShare > 0.0 && (mat.flags & MATERIAL_FLAG_ALPHA_CUTOUT) != 0u &&
+         transmission == 0.0 && mat.clearcoat <= 0.001 && mat.subsurface_amount == 0.0 && matx.sheen <= 0.001) {
++        // A35 (on Q1/Q1.1): thickness-modulated translucency from ORM.a (0 extra fetches).
++        thinShare *= clamp(leafThicknessTrans, 0.05, 1.0);
++        // Shared RF/RT abaxial (underside) response: paler, cooler, and more matte.
++        if (!surfaceFrontFace) {
++            vec3 underTint = albedoTexID > 0
++                ? vec3(mat.albedo_r, mat.albedo_g, mat.albedo_b) : vec3(1.0);
++            float luma = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
++            albedo = clamp(
++                mix(albedo, vec3(luma * 1.16) * vec3(0.95, 1.03, 0.90), 0.22) * underTint,
++                vec3(0.0), vec3(1.0));
++            roughness = clamp(roughness + 0.16, 0.04, 1.0);
++        }
+         // Filter the same grazing lobe for direct evaluation, MIS and scattering.
+         float grazing = 1.0 - clamp(dot(worldNormal, -rayDir), 0.0, 1.0);
+         float a = roughness * roughness;

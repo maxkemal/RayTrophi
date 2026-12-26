@@ -112,6 +112,13 @@ inline float candidateRandom01(uint32_t seed, uint32_t candidateId, uint32_t str
     return static_cast<float>(mantissa) * (1.0f / 16777216.0f);
 }
 
+// Both paths examine the same bounded prefix, even for very sparse masks.
+inline uint32_t terrainCandidateCount(uint64_t target) {
+    const uint64_t limit = target * 4 > 8000000 ? target * 4 : 8000000;
+    const uint64_t count = target * 100 < limit ? target * 100 : limit;
+    return static_cast<uint32_t>(count > UINT32_MAX ? UINT32_MAX : count);
+}
+
 inline float uintBitsToFloat(uint32_t value) {
     float result = 0.0f;
     std::memcpy(&result, &value, sizeof(result));

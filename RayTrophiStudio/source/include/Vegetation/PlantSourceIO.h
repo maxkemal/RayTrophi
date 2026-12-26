@@ -8,6 +8,8 @@
 #include "json.hpp"
 
 #include <algorithm>
+#include <mutex>
+#include <set>
 #include <string>
 #include <unordered_map>
 #ifndef RT_PLAYER
@@ -19,6 +21,37 @@ using MeshPtr = std::shared_ptr<TriangleMesh>;
 
 inline bool linked(const ScatterSource& source) {
     return source.asset_relative_path.empty() && source.asset_id.rfind("plant:", 0) == 0;
+}
+
+#ifdef RT_PLAYER
+// The Player keeps no recipe, only whether a loaded plant is a flower.
+inline std::mutex bloom_mutex;
+inline std::set<PlantCard::Weak, std::owner_less<PlantCard::Weak>> blooms;
+
+inline void markFlower(const MeshPtr& mesh) {
+    std::lock_guard lock(bloom_mutex);
+    std::erase_if(blooms, [](const auto& entry) { return entry.expired(); });
+    blooms.insert(mesh);
+}
+#endif
+
+inline bool flowerGenerator(const nlohmann::json& plant) {
+    if (!plant.is_object()) {
+        return false;
+    }
+    const auto it = plant.find("generator");
+    return it != plant.end() && it->is_string() &&
+           it->get_ref<const std::string&>().starts_with("flower-");
+}
+
+// Whether this baked plant came from a flower generator.
+inline bool flowers(const MeshPtr& mesh) {
+#ifndef RT_PLAYER
+    return flowerGenerator(Vegetation::readBinding(mesh));
+#else
+    std::lock_guard lock(bloom_mutex);
+    return blooms.contains(mesh);
+#endif
 }
 
 // Each UUID shares one local-space snapshot across all groups. A world transform
@@ -40,6 +73,10 @@ inline MeshPtr snapshot(const MeshPtr& source) {
     Vegetation::copyBinding(source, mesh);
 #else
     PlantCard::bindName(mesh, PlantCard::lookup(source));
+    PlantCard::setPlan(mesh, PlantCard::plan(source));
+    if (flowers(source)) {
+        markFlower(mesh);
+    }
 #endif
     return mesh;
 }
@@ -84,6 +121,11 @@ public:
         auto key = "plant:" + plant.at("source_id").get<std::string>();
         PlantCard::restore(mesh, plant);
         PlantWind::restore(mesh, plant);
+#ifdef RT_PLAYER
+        if (flowerGenerator(plant)) {
+            markFlower(mesh);
+        }
+#endif
         current->meshes.emplace(key, mesh);
         return row->contains("vegetation_detached") && row->at("vegetation_detached") == true;
     }

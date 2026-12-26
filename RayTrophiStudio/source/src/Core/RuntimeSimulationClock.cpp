@@ -1,12 +1,23 @@
 #include "Core/RuntimeSimulationClock.h"
+#include "NightSkySync.h"
 #include <sstream>
 
 #include "Backend/VulkanBackend.h"
+#include "../Fauna/AnimalSceneFeed.h"
+#include "../Fauna/BirdSceneFeed.h"
+#include "../Fauna/FishSceneFeed.h"
+#include "../Fauna/FaunaSceneFeed.h"
+#include "../LiveWorld/AnimalBodiesHost.h"
+#include "../LiveWorld/Calendar.h"
+#include "../LiveWorld/PlantSeasonsHost.h"
 #include "Fluid/GasInventoryGpu.h"
 #include "Game/GameModule.h"
 #include "Game/GameRuntime.h"
 #include "Game/GameStateMachine.h"
 #include "Game/HudCanvas.h"
+#include "Light.h"
+#include "LiveWorld/WorldState.h"
+#include "World.h"
 #include "globals.h"
 #include "PerfProfile.h"
 #include "Physics/SimDomainScheduler.h"
@@ -45,6 +56,42 @@ bool tickSurfaces(SceneData& scene, float dt) {
         if (hooks.surface_tick && hooks.surface_tick(scene, dt)) changed = true;
     }
     return changed;
+}
+
+// The calendar fills the clock's day and year before anything reads them, and writes the
+// physical sky and the first directional light while it drives the sun.
+void syncWorldCalendar(SceneData& scene, World* world) {
+    World* sky = world && world->getMode() == WORLD_MODE_NISHITA ? world : nullptr;
+    if (LiveWorld::syncCalendar(Fauna::dayFromSky(scene, world), sky)) {
+        const auto sun = sky->getNishitaParams().sun_direction;
+        for (const auto& light : scene.lights) {
+            if (light && light->type() == LightType::Directional) {
+                light->direction = Vec3(-sun.x, -sun.y, -sun.z);
+                g_lights_dirty = true;
+                break;
+            }
+        }
+        g_world_dirty = true;
+        g_viewport_world_dirty = true;
+    }
+    if (world && syncNightSky(*world)) {
+        g_world_dirty = true;
+        g_viewport_world_dirty = true;
+    }
+}
+
+// The running world after the game had its say: clock, calendar, seasons, ledger, fauna,
+// animal capsules.
+void tickLivingWorld(SceneData& scene, World* world, double dt) {
+    LiveWorld::tickWorld(scene, dt, [&] {
+        syncWorldCalendar(scene, world);
+        LiveWorld::tickPlantSeasons(LiveWorld::worldState().clock);
+    });
+    Fauna::tickFaunaForScene(scene, dt);
+    Fauna::tickAnimalsForScene(scene, dt);
+    Fauna::tickBirdsForScene(scene, dt);
+    Fauna::tickFishForScene(scene, dt);
+    LiveWorld::tickAnimalBodies(scene, dt);
 }
 
 } // namespace
@@ -117,6 +164,7 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
     // do not. Inert unless a game_state section is authored.
     if (input.live_mode && !input.ui_editing && Game::gameplayFrozen()) {
         Game::tickRuntime(scene, input.dt_seconds);
+        tickLivingWorld(scene, input.world, 0.0);
         return result;
     }
     const auto demo_frame_start = std::chrono::steady_clock::now();
@@ -137,6 +185,10 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
                     std::chrono::steady_clock::now() - hook_start).count());
         }
     }
+    // After the game: what a rule wrote into the ledger shows in this frame. Without a running
+    // game time stands, and changes made by a script or the panel still show.
+    const double world_dt = input.live_mode && !input.ui_editing ? input.dt_seconds : 0.0;
+    tickLivingWorld(scene, input.world, world_dt);
     if (!scene.anySimulationRuntimeEnabled()) {
         accumulator_ = 0.0f;
         interp_.alpha = 1.0f;
