@@ -102,7 +102,11 @@
 #include "RtIpcWorldTime.h"
 #include "RtIpcWorldNight.h"
 #include "RtIpcVolumetricLight.h"
+#include "RtIpcHairCards.h"
 #include "RtIpcFauna.h"
+#ifndef RT_PLAYER
+#include "RtIpcAssetLibrary.h"
+#endif
 #include "RtIpcInventory.h"
 #include "RtIpcAnimals.h"
 #include "RtIpcEcosystem.h"
@@ -7531,6 +7535,14 @@ json dispatchMethod(const std::string& method, const json& params) {
                 [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, night_result))
             return night_result;
     }
+#ifndef RT_PLAYER
+    {
+        json cards_result;
+        if (dispatchHairCardsIpc(method, params,
+                [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, cards_result))
+            return cards_result;
+    }
+#endif
     {
         json volume_result;
         if (dispatchVolumetricLightIpc(method, params,
@@ -7545,6 +7557,11 @@ json dispatchMethod(const std::string& method, const json& params) {
         if (dispatchFaunaIpc(method, params,
                 [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, fauna_result))
             return fauna_result;
+#ifndef RT_PLAYER
+        if (dispatchAssetLibraryIpc(method, params,
+                [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, fauna_result))
+            return fauna_result;
+#endif
     }
     {
         json animals_result;

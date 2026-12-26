@@ -616,12 +616,26 @@ uint32_t requiredCapabilities(const std::string& method) {
         method == "world.cloud_stats" || method == "world.sample_clouds" ||
         method == "world.spawned" || method == "world.changes" || method == "world.plants" ||
         method == "fauna.species" || method == "fauna.sample" ||
+        method == "fauna.behavior.probe" ||
+        method == "fauna.habitat_regions.get" ||
         method == "fauna.birds.around" || method == "fauna.fish.around" ||
         method == "fauna.animals.around" || method == "fauna.around" ||
         method == "ecosystem.preview" || method == "ecosystem.why" ||
         method == "world.sample_weather_local" || method == "world.local_weather_stats" ||
         method == "observe.spatial" || method == "observe.check_invariants")
         return Read;
+    // Drafts live in memory; no scene or project change.
+    if (method == "fauna.author.families" || method == "fauna.author.build" ||
+        method == "fauna.author.preview") return Read;
+    if (method == "fauna.author.capture_edits") return Read;
+    if (method == "fauna.author.add_editable" || method == "fauna.author.apply_edits")
+        return SceneWrite;
+    if (method == "fauna.author.export") return Read | FilesWrite;
+    if (method == "asset.sources" || method == "asset.search" || method == "asset.info" ||
+        method == "asset.jobs" || method == "asset.credits") return Read;
+    if (method == "asset.fetch" || method == "asset.cancel" || method == "asset.settings")
+        return Read | FilesWrite;
+    if (method == "asset.add") return SceneWrite | FilesRead | FilesWrite;
     // Writes a JPEG to the caller's path, so it carries FilesWrite like render.start.
     if (method == "observe.snapshot") return Read | FilesWrite;
     if (method == "sim.domain_snapshot") return SceneWrite | FilesRead | FilesWrite;
@@ -653,7 +667,7 @@ uint32_t requiredCapabilities(const std::string& method) {
         "input.", "perception.", "game.", "hud.", "blueprint.", "prefab.",
         "uv.",
         "scene.", "select.", "material.", "lights.", "timeline.", "camera.", "spline.", "geometry_cache.", "mesh.profile.",
-        "world.", "fauna.", "inventory.", "ecosystem.", "post.", "anim.", "rig.", "nodes.", "modifiers.",
+        "world.", "fauna.", "asset.", "inventory.", "ecosystem.", "post.", "anim.", "rig.", "nodes.", "modifiers.",
         "scatter.", "physics.", "forcefield.", "particle.", "fluid.", "gas.", "msf.", "terrain.", "water.",
         // Substance library: list/get are Read by the heuristics above;
         // derive/set/remove edit project substances (SceneWrite).
@@ -828,6 +842,10 @@ bool editsProject(const std::string& method) {
 }
 
 bool authorize(uint32_t capabilities, const std::string& method, std::string& error) {
+    if (method == "asset.add" || method == "asset.settings") {
+        error = "method requires an unrestricted local Studio session: " + method;
+        return false;
+    }
     const uint32_t required = requiredCapabilities(method);
     if (required == 0) {
         error = "method is not enabled for remote IPC: " + method; return false;

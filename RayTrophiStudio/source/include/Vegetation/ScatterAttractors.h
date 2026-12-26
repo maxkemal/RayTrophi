@@ -14,10 +14,11 @@ class ScatterAttractors {
     // One local landing height per source slot. Negative means not a flower.
     void clear();
     template<class Group>
-    void addGroup(const Group& group, std::span<const float> heights) {
+    void addGroup(const Group& group, std::span<const float> heights,
+                  Fauna::AttractorKind kind = Fauna::AttractorKind::Flower) {
         if (group.transient) return;
         for (float h : heights) {
-            if (h >= 0) published_ |= Fauna::kindBit(Fauna::AttractorKind::Flower);
+            if (h >= 0) published_ |= Fauna::kindBit(kind);
         }
         dirty_ = true;
         const auto& rest = group.initial_instances.size() == group.instances.size()
@@ -30,6 +31,7 @@ class ScatterAttractors {
             point.key = group.scatter.keys[i];
             point.at = t.position;
             point.at.y += heights[slot] * t.scale.y;
+            point.kind = kind;
             insert(point);
         }
     }

@@ -26,6 +26,8 @@ inline constexpr std::array<std::string_view, 6> kValidForwardAxes = {
 struct ModelSpec {
     bool present = false;
     std::string path;
+    std::shared_ptr<const nlohmann::json> recipe;
+    std::shared_ptr<const nlohmann::json> edits;
     float scale = 1.0f;
     float walkStride = 0, runStride = 0;
     std::string forward = "+z";
@@ -91,7 +93,25 @@ inline bool parseOptionalModelSpec(const nlohmann::json& root, ModelSpec& out,
     spec.present = true;
 
     for (const auto& [key, val] : m.items()) {
-        if (key == "path") {
+        if (key == "recipe") {
+            if (!val.is_object() || !val.contains("plan") || !val["plan"].is_string() ||
+                !root.contains("id") || !root["id"].is_string() ||
+                (val.contains("id") && val["id"] != root["id"])) {
+                error = "model.recipe: expected plan and matching species id";
+                return false;
+            }
+            auto recipe = val;
+            recipe["id"] = root["id"];
+            spec.recipe = std::make_shared<const nlohmann::json>(std::move(recipe));
+        } else if (key == "edits") {
+            if (!val.is_object() || !val.contains("version") || val.at("version") != 1 ||
+                !val.contains("layout") || !val.at("layout").is_object() ||
+                !val.contains("regions") || !val.at("regions").is_object()) {
+                error = "model.edits: expected version 1, layout and regions";
+                return false;
+            }
+            spec.edits = std::make_shared<const nlohmann::json>(val);
+        } else if (key == "path") {
             if (!val.is_string() || val.get<std::string>().empty()) {
                 error = "model.path: expected non-empty string";
                 return false;
@@ -175,7 +195,15 @@ inline bool parseOptionalModelSpec(const nlohmann::json& root, ModelSpec& out,
         }
     }
 
-    if (spec.path.empty()) {
+    if (spec.edits && !spec.recipe) {
+        error = "model.edits: requires recipe";
+        return false;
+    }
+    if (spec.recipe && (!spec.path.empty() || !spec.lods.empty())) {
+        error = "model.recipe: cannot combine with path or lods";
+        return false;
+    }
+    if (!spec.recipe && spec.path.empty()) {
         error = "model.path: missing required field";
         return false;
     }
@@ -184,6 +212,8 @@ inline bool parseOptionalModelSpec(const nlohmann::json& root, ModelSpec& out,
     if (!variation.femalePath.empty()) {
         auto female = std::make_shared<ModelSpec>(spec);
         female->path = variation.femalePath;
+        female->recipe.reset();
+        female->edits.reset();
         spec.femaleModel = std::move(female);
     }
     out = std::move(spec);

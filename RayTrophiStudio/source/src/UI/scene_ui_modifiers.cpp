@@ -9,6 +9,7 @@
 #include "UI/MeshBooleanUI.h"
 #include "UI/GrainGeneratorUI.h"
 #include "UI/ModelLibraryUI.h"
+#include "UI/AssetLibraryUI.h"
 #include "UI/WearUI.h"
 
 #include "MeshModifiers.h"
@@ -2417,7 +2418,9 @@ void SceneUI::drawModifiersPanel(UIContext& ctx) {
         UIWidgets::EndSection();
     }
 
-    ModelLibraryUI::drawLibrary(ctx);
+    if (ImGui::Button("Open Asset Browser", ImVec2(-1.0f, 0.0f))) {
+        show_asset_browser = true;
+    }
     ModelLibraryUI::drawSettings(ctx);
     WearUI::draw(ctx);
     GrainGeneratorUI::drawPanel(ctx);

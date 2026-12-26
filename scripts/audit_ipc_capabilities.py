@@ -321,10 +321,23 @@ def required(method, namespaces):
                   "world.atmosphere_stats", "world.sample_climate",
                   "world.cloud_stats", "world.sample_clouds",
                   "world.sample_weather_local", "world.local_weather_stats", "world.spawned", "world.changes", "world.plants",
-                  "fauna.species", "fauna.sample", "fauna.animals.around", "fauna.birds.around", "fauna.fish.around", "fauna.around",
+                  "fauna.species", "fauna.sample", "fauna.behavior.probe", "fauna.animals.around", "fauna.birds.around", "fauna.fish.around", "fauna.around",
                   "ecosystem.preview", "ecosystem.why",
                   "observe.spatial", "observe.check_invariants"):
         return "Read"
+    if method in ("fauna.author.families", "fauna.author.build", "fauna.author.preview",
+                  "fauna.author.capture_edits"):
+        return "Read"
+    if method in ("fauna.author.add_editable", "fauna.author.apply_edits"):
+        return "SceneWrite"
+    if method == "fauna.author.export":
+        return "Read|FilesWrite"
+    if method in ("asset.sources", "asset.search", "asset.info", "asset.jobs", "asset.credits"):
+        return "Read"
+    if method in ("asset.fetch", "asset.cancel", "asset.settings"):
+        return "Read|FilesWrite"
+    if method == "asset.add":
+        return "SceneWrite|FilesRead|FilesWrite"
     if method == "observe.snapshot":
         return "Read|FilesWrite"
     if method == "sim.domain_snapshot":

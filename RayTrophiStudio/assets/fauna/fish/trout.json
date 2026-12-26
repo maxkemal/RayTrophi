@@ -14,5 +14,17 @@
     "length_m": 0.34,
     "height_m": 0.08,
     "width_m": 0.045
+  },
+  "model": {
+    "recipe": {
+      "id": "fish.trout",
+      "plan": "fish",
+      "preset": "trout",
+      "seed": 1,
+      "params": {}
+    },
+    "scale": 1.0,
+    "forward": "+z",
+    "lod_distances_m": [4.0, 12.0, 28.0]
   }
 }

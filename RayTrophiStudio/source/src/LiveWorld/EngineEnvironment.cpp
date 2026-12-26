@@ -1,4 +1,5 @@
 #include "EngineEnvironment.h"
+#include "TerrainManager.h"
 #include "Atmosphere/AtmosphereClimate.h"
 #include "Atmosphere/AtmosphereLocalWeather.h"
 #include "Atmosphere/WeatherSurfaceField.h"
@@ -50,6 +51,33 @@ void climate(const World* world, const Vec3& p, const ClockSample& clock, uint32
 }
 
 void terrain(const Vec3& p, const ClockSample&, uint32_t mask, EnvironmentSample& out) {
+    // Prefer the exact high-resolution TerrainManager heightmap over the coarse
+    // local-weather terrain field so ground-walking insects, ducks, and animals
+    // stay flush with steep slopes instead of sinking beneath the terrain mesh.
+    auto& tm = TerrainManager::getInstance();
+    for (const auto& t : tm.getTerrains()) {
+        const Heightmap& hm = t.heightmap;
+        if (hm.data.empty() || hm.width <= 0 || hm.height <= 0) continue;
+        Vec3 localPos(p.x, 0.0f, p.z);
+        if (t.transform) {
+            localPos = t.transform->getFinal().inverse()
+                           .multiplyVector(Vec4(p.x, 0.0f, p.z, 1.0f))
+                           .xyz();
+        }
+        if (localPos.x < 0.0f || localPos.x > hm.scale_xz ||
+            localPos.z < 0.0f || localPos.z > hm.scale_xz) {
+            continue;
+        }
+        if (mask & kGround) {
+            out.ground_y = finiteReading(tm.sampleHeight(p.x, p.z));
+        }
+        if (mask & kSlope) {
+            const Vec3 n = tm.sampleNormal(p.x, p.z);
+            const float ny = std::clamp(n.y, -1.0f, 1.0f);
+            out.slope_deg = finiteReading(std::acos(std::abs(ny)) * 57.2957795f);
+        }
+        return;
+    }
     auto env = atmosphere::localWeatherEnvironment();
     if (!env || !env->terrain) return;
     float height, mean;

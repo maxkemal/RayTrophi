@@ -33,6 +33,14 @@ struct Threat {
     Vec3 at{0.0f, 0.0f, 0.0f};
     Vec3 velocity{0.0f, 0.0f, 0.0f};
     float radius = 0.4f; // body; the flight distance of the species is added to it
+    bool audible = false;
+};
+
+// Optional per-species habitat spawn filter. Null `allows` means everywhere is allowed.
+struct SpawnFilter {
+    bool (*allows)(const char* speciesId, float x, float z, void* user) = nullptr;
+    void* user = nullptr;
+    uint64_t revision = 0;
 };
 
 // Centre of the living ring: a player, a film camera or an observer. It is not a threat.

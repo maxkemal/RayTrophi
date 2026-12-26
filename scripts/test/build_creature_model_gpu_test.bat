@@ -18,6 +18,21 @@ cl /nologo /std:c++20 /utf-8 /O2 /EHsc /MD /DNOMINMAX /DRT_GLTF_RIG_ONLY /MP3 ^
   "%MODEL_SRC%\CreatureModel.cpp" "%SRC%\src\Fauna\Models\CreatureTexture.cpp" ^
   "%SRC%\src\Fauna\Models\CreatureLod.cpp" "%MODEL_SRC%\CreaturePose.cpp" ^
   "%SRC%\src\Fauna\Render\CreatureBakeCache.cpp" ^
+  "%SRC%\src\Fauna\Authoring\CreatureRecipe.cpp" ^
+  "%SRC%\src\Fauna\Authoring\CreatureGlb.cpp" ^
+  "%SRC%\src\Fauna\Authoring\RecipeBake.cpp" ^
+  "%SRC%\src\Fauna\Authoring\CreatureEditLayer.cpp" ^
+  "%SRC%\src\Fauna\Authoring\CreatureManeCards.cpp" ^
+  "%SRC%\src\Hair\HairCards.cpp" ^
+  "%SRC%\src\Fauna\Authoring\SourceChecks.cpp" ^
+  "%SRC%\src\Fauna\Authoring\BodySurface.cpp" ^
+  "%SRC%\src\Fauna\Authoring\CreatureSkin.cpp" ^
+  "%SRC%\src\Fauna\Authoring\QuadrupedFamily.cpp" ^
+  "%SRC%\src\Fauna\Authoring\ArthropodFamily.cpp" ^
+  "%SRC%\src\Fauna\Authoring\BirdFamily.cpp" ^
+  "%SRC%\src\Fauna\Authoring\FishFamily.cpp" ^
+  "%SRC%\src\Fauna\Authoring\AmphibianFamily.cpp" ^
+  "%SRC%\src\Fauna\Authoring\ReptileFamily.cpp" ^
   "%SRC%\src\Fauna\Render\CreatureModelBake.cpp" "%SRC%\src\Fauna\Render\CreatureModelGpu.cpp" ^
   "%SRC%\src\Animation\NodeHierarchy.cpp" "%SRC%\src\Math\Matrix4x4.cpp" ^
   "%SRC%\src\Math\Vec3.cpp" "%VULKAN_SDK%\Lib\vulkan-1.lib" || exit /b 1

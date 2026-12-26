@@ -175,7 +175,12 @@ Asset& request(CreatureKind kind, const std::shared_ptr<const ModelSpec>& spec) 
         auto& a = *entry;
         if (a.kind == kind && a.spec->path == spec->path && a.spec->scale == spec->scale &&
             a.spec->forward == spec->forward && a.spec->clips == spec->clips &&
-            a.spec->lods == spec->lods) return a;
+            a.spec->lods == spec->lods &&
+            // Recipes have no path: without this every recipe species would share one body.
+            (a.spec->edits == spec->edits ||
+             (a.spec->edits && spec->edits && *a.spec->edits == *spec->edits)) &&
+            (a.spec->recipe == spec->recipe ||
+             (a.spec->recipe && spec->recipe && *a.spec->recipe == *spec->recipe))) return a;
     }
     auto& a = *assets.emplace_back(std::make_unique<Asset>());
     a.spec = spec;

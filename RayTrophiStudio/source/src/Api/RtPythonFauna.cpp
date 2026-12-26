@@ -1,6 +1,7 @@
 #ifndef RT_PLAYER
 #include "RtPythonFauna.h"
 #include "Api/RtApiFauna.h"
+#include "Api/RtApiFaunaAuthor.h"
 #include "../Fauna/BirdSceneFeed.h"
 #include "../Fauna/FishSceneFeed.h"
 #include <stdexcept>
@@ -40,6 +41,36 @@ void registerFaunaBindings(py::module_& fauna) {
         auto r = rtapi::faunaDisturb(arguments(py::dict(py::arg("at") = at, py::arg("radius") = radius)));
         if (!r.ok) throw std::runtime_error(r.error);
     }, py::arg("at"), py::arg("radius"));
+
+    const auto bindCall = [](py::module_& where, const char* name, rtapi::Result (*fn)(const Json&, Json&)) {
+        where.def(name, [fn](py::kwargs fields) { Json out; return result(fn(arguments(fields), out), out); });
+    };
+    auto behavior = fauna.def_submodule("behavior");
+    bindCall(behavior, "probe", rtapi::faunaBehaviorProbe);
+    bindCall(fauna, "habitat_tag", rtapi::faunaHabitatTag);
+    auto habitatRegions = fauna.def_submodule("habitat_regions",
+                                              "Per-species habitat spawn rules");
+    habitatRegions.def("get", []() {
+        Json out;
+        return result(rtapi::faunaHabitatRegionsGet(out), out);
+    });
+    habitatRegions.def("set", [](py::kwargs fields) {
+        Json out;
+        return result(rtapi::faunaHabitatRegionsSet(arguments(fields), out), out);
+    }, "Replace habitat rules. Pass regions={} to clear all rules.");
+    bindCall(fauna, "species_set", rtapi::faunaSpeciesSet);
+    bindCall(fauna, "species_remove", rtapi::faunaSpeciesRemove);
+    bindCall(fauna, "reload", rtapi::faunaReload);
+    auto author = fauna.def_submodule("author", "Creatures built from a recipe and a seed");
+    bindCall(author, "families", rtapi::faunaAuthorFamilies);
+    bindCall(author, "build", rtapi::faunaAuthorBuild);
+    bindCall(author, "preview", rtapi::faunaAuthorPreview);
+    bindCall(author, "save", rtapi::faunaAuthorSave);
+    bindCall(author, "export", rtapi::faunaAuthorExport);
+    bindCall(author, "add_character", rtapi::faunaAuthorAddCharacter);
+    bindCall(author, "add_editable", rtapi::faunaAuthorAddEditable);
+    bindCall(author, "capture_edits", rtapi::faunaAuthorCaptureEdits);
+    bindCall(author, "apply_edits", rtapi::faunaAuthorApplyEdits);
 
     auto birds = fauna.def_submodule("birds");
     birds.def("get", []() { Json out; return result(Fauna::birdGet(out), out); });

@@ -1,5 +1,6 @@
 """Offline Living World routing checks. --live checks a disposable open scene."""
 import argparse
+import json
 import math
 from pathlib import Path
 import re
@@ -22,27 +23,33 @@ def offline():
     assert "case LivingWorldUI::tab:" in rail
     assert world.index("Open Living World") < world.index("Environment Settings")
     assert 'CollapsingHeader("Living World")' not in world
-    assert set(map(int, re.findall(r"case (\d+):", panel))) == set(range(14))
+    assert set(map(int, re.findall(r"case (\d+):", panel))) == set(range(15))
     for name in ("Fauna", "WorldTime", "WorldNight", "WorldMemory", "WorldEcosystem", "Inventory"):
         assert f"draw{name}UI(" in panel
     assert "drawAnimalSection(" in panel
     assert "faunaSceneGeneration()" in panel and "before != d.after" in panel
-    rows = re.findall(r'recipe\("(\w+)", "[^"]+", "(\w+)"', catalog)
-    assert len({key for key, _ in rows}) == len(rows) == 5
-    assert {group for _, group in rows} == set(METHODS)
+    assets = ROOT / "RayTrophiStudio/assets/fauna"
+    biomes = json.loads((assets / "biome_presets.json").read_text(encoding="utf-8-sig"))["presets"]
+    assert {"mountain", "meadow", "coast", "night"} <= biomes.keys()
+    for group in METHODS:
+        ids = {json.loads(path.read_text(encoding="utf-8-sig"))["id"]
+               for path in (assets / group).glob("*.json")}
+        assert f'pushPreset("{group}"' in catalog
+        for biome in biomes.values():
+            assert biome[group] and set(biome[group]) <= ids, (group, biome[group])
     descriptors = read("Api/RtIpcMethodDescriptors.cpp")
     for group, prefix in METHODS.items():
         for operation in ("get", "set", "status"):
             assert f'"{prefix}.{operation}"' in descriptors
         assert '{"' + group + '",' in panel
-    import json
-    assets = SRC.parents[1] / "assets/fauna/insects"
-    ids = {json.loads(path.read_text(encoding="utf-8-sig"))["id"] for path in assets.glob("*.json")}
-    required = set(re.findall(r'"(insect\.\w+)", true', catalog))
-    assert len(required) == 3 and required <= ids
+    for op in ("get", "set"):
+        method = "fauna.habitat_regions." + op
+        assert method in descriptors and method in read("Api/RtIpcFauna.cpp")
+        assert method in read("Api/RtPlayerIpcPolicy.h")
+        assert "faunaHabitatRegions" + op.title() in read("Api/RtPythonFauna.cpp")
     assert "rtapi::faunaSpecies" in read("Api/RtPythonFauna.cpp")
     assert "rtapi::faunaSpecies" in read("Api/RtIpcFauna.cpp")
-    print("PASS 14 pages, 5 recipes, 4 groups, Studio / Python / IPC routing")
+    print("PASS 15 pages, biome assets, 4 groups, habitat Studio / Python / IPC routing")
 
 
 def matches(actual, expected):
@@ -56,10 +63,30 @@ def matches(actual, expected):
 def live():
     from rt_ipc import RtIpc
     ipc = RtIpc()
-    rows = ipc.call("fauna.species")["presets"]
-    assert len(rows) == 5
+    catalog = ipc.call("fauna.species")
+    rows = catalog["presets"]
+    assert len(rows) == len(catalog["biome_presets"]) * len(METHODS)
+    habitat = "fauna.habitat_regions."
+    saved = ipc.call(habitat + "get")["regions"]
+    try:
+        rules = {"animal.wolf": {"kind": "polygon", "polygon": [[0, 0], [5, 0], [0, 5]]}}
+        assert ipc.call(habitat + "set", regions=rules)["regions"] == rules
+        try:
+            ipc.call(habitat + "set", regions={"animal.wolf": {"kind": "polygon"}})
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("invalid polygon accepted")
+        assert ipc.call(habitat + "get")["regions"] == rules
+    finally:
+        ipc.call(habitat + "set", regions=saved)
     for row in rows:
-        prefix = METHODS[row["group"]]
+        group = row["group"]
+        prefix = METHODS[group]
+        biome = catalog["biome_presets"][row["id"].split(".")[0]]
+        flags = row["patch"]["species"]
+        assert {key for key, enabled in flags.items() if enabled} == set(biome[group])
+        assert set(flags) == {item["id"] for item in catalog["groups"][group]}
         before = ipc.call(prefix + ".get")
         try:
             result = ipc.call(prefix + ".set", **row["patch"])

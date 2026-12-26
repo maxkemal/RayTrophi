@@ -938,6 +938,123 @@ static const MethodDescriptor desc_anim_trigger_graph_param = {
 };
 static const MethodRegistration reg_anim_trigger_graph_param(desc_anim_trigger_graph_param);
 
+static const MethodDescriptor desc_asset_add = {
+    "asset.add", "asset",
+    "Add an asset to the scene as a normal object (downloads first if remote). Local Studio only.",
+    nullptr,
+    "write", "SceneWrite|FilesRead|FilesWrite", false, "any",
+    "asset|add|library|load|scene",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_asset_add(desc_asset_add);
+
+static const MethodDescriptor desc_asset_cancel = {
+    "asset.cancel", "asset",
+    "Cancel an in-flight asset download job.",
+    nullptr,
+    "write", "Read|FilesWrite", false, "any",
+    "asset|cancel|library|download",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_asset_cancel(desc_asset_cancel);
+
+static const MethodDescriptor desc_asset_credits = {
+    "asset.credits", "asset",
+    "List attribution credits (e.g. CC-BY-4.0) for library assets added to the scene.",
+    nullptr,
+    "read", "Read", false, "any",
+    "asset|credits|library|read",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_asset_credits(desc_asset_credits);
+
+static const MethodDescriptor desc_asset_fetch = {
+    "asset.fetch", "asset",
+    "Download a remote SimReady asset package in the background; returns job id.",
+    nullptr,
+    "write", "Read|FilesWrite", false, "any",
+    "asset|fetch|library|download",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_asset_fetch(desc_asset_fetch);
+
+static const MethodDescriptor desc_asset_info = {
+    "asset.info", "asset",
+    "Get metadata, size, license, attribution and local cache status for one asset.",
+    nullptr,
+    "read", "Read", false, "any",
+    "asset|info|library|read",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_asset_info(desc_asset_info);
+
+static const MethodDescriptor desc_asset_jobs = {
+    "asset.jobs", "asset",
+    "List active and recent asset download/import jobs with progress and added objects.",
+    nullptr,
+    "read", "Read", false, "any",
+    "asset|jobs|library|read",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_asset_jobs(desc_asset_jobs);
+
+static const MethodDescriptor desc_asset_search = {
+    "asset.search", "asset",
+    "Search SimReady or local Megascans assets by text, category, offset and limit (max 200).",
+    nullptr,
+    "read", "Read", false, "any",
+    "asset|search|library|read",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_asset_search(desc_asset_search);
+
+static const MethodDescriptor desc_asset_settings = {
+    "asset.settings", "asset",
+    "Get or set user asset library settings (megascans_root, cache_limit_gb). Local Studio only.",
+    nullptr,
+    "write", "Read|FilesWrite", false, "any",
+    "asset|settings|library",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_asset_settings(desc_asset_settings);
+
+static const MethodDescriptor desc_asset_sources = {
+    "asset.sources", "asset",
+    "List available asset library sources (simready, megascans).",
+    nullptr,
+    "read", "Read", false, "any",
+    "asset|sources|library|read",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_asset_sources(desc_asset_sources);
+
 static const MethodParam params_attr_list[] = {
     {"scope", "string", true, "", nullptr, nullptr, "string", false},
     {"id", "string", false, "", "", nullptr, "string", false},
@@ -1793,7 +1910,7 @@ static const MethodRegistration reg_editor_set_sim_graph_scope(desc_editor_set_s
 
 static const MethodDescriptor desc_fauna_animals_around = {
     "fauna.animals.around", "fauna",
-    "List animals in a radius, nearest first, with species, act, form, position and needs. Varied animals include sex, scale and coat_tint.",
+    "List animals in a radius, nearest first, with species, act, form, position, needs, climbing, up, blocked_by_los and memory_age_s. Varied animals include sex, scale and coat_tint.",
     "Fields: at [x,y,z], radius in metres (>0), limit (1..32, default 32).",
     "read", "Read", false, "any",
     "fauna|animals|around",
@@ -1820,7 +1937,7 @@ static const MethodRegistration reg_fauna_animals_get(desc_fauna_animals_get);
 static const MethodDescriptor desc_fauna_animals_set = {
     "fauna.animals.set", "fauna",
     "Change ground animal settings; all fields are accepted or none.",
-    "Fields: enabled (default false), seed (>=0), density (0..4), light_m (1..2000), full_m (0..light_m), max_light (0..5000), max_full (0..500), population, tracks (0 off, 1 snow, 2 mud, 3 sand), sounds, adaptive_budget.",
+    "Fields: enabled (default false), seed (>=0), density (0..4), light_m (1..2000), full_m (0..light_m), max_light (0..5000), max_full (0..500), population, tracks (0 off, 1 snow, 2 mud, 3 sand), sounds, adaptive_budget, species (catalog ID to boolean, rebuilds the group).",
     "write", "SceneWrite", false, "any",
     "fauna|animals|set",
     nullptr,
@@ -1832,7 +1949,7 @@ static const MethodRegistration reg_fauna_animals_set(desc_fauna_animals_set);
 
 static const MethodDescriptor desc_fauna_animals_status = {
     "fauna.animals.status", "fauna",
-    "Read animal counts, cumulative steps and record_steps, last_steps and last_record_steps, budget_stage, population, advance cost in microseconds and the day fraction animals live in.",
+    "Read animal counts, cumulative steps and record_steps, last_steps and last_record_steps, budget_stage, population, advance cost in microseconds, world_buffer_bytes and the day fraction animals live in.",
     nullptr,
     "read", "Read", false, "any",
     "fauna|animals|status",
@@ -1855,6 +1972,136 @@ static const MethodDescriptor desc_fauna_around = {
     true
 };
 static const MethodRegistration reg_fauna_around(desc_fauna_around);
+
+static const MethodDescriptor desc_fauna_author_add_character = {
+    "fauna.author.add_character", "fauna",
+    "Put a recipe creature into the scene as a rigged character.",
+    "Field: recipe. The character no longer follows the recipe.",
+    "write", "SceneWrite", false, "any",
+    "fauna|author|add|character",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_author_add_character(desc_fauna_author_add_character);
+
+static const MethodDescriptor desc_fauna_author_add_editable = {
+    "fauna.author.add_editable", "fauna",
+    "Put a level-0 recipe mesh into the scene as an editable TriangleMesh.",
+    "Field: recipe. The mesh keeps UVs, materials, paint and skin weights and follows the sculpt and paint tools.",
+    "write", "SceneWrite", false, "any",
+    "fauna|author|add|editable",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_author_add_editable(desc_fauna_author_add_editable);
+
+static const MethodDescriptor desc_fauna_author_apply_edits = {
+    "fauna.author.apply_edits", "fauna",
+    "Rebuild a recipe and apply its saved sculpt and paint corrections.",
+    "Fields: recipe and edits. Unmatched regions remain stored and are returned by name in warnings.",
+    "write", "SceneWrite", false, "any",
+    "fauna|author|apply|edits",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_author_apply_edits(desc_fauna_author_apply_edits);
+
+static const MethodDescriptor desc_fauna_author_build = {
+    "fauna.author.build", "fauna",
+    "Build a creature draft from a recipe and measure it.",
+    "recipe {id, plan, preset, seed, mix, params}, or draft (from an earlier build) with set {only what changes}. Answers draft, size_m, triangles, foot_slip_mm, min_limb_estimate_mm. Changes nothing in the scene.",
+    "read", "Read", false, "any",
+    "fauna|author|build",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_author_build(desc_fauna_author_build);
+
+static const MethodDescriptor desc_fauna_author_capture_edits = {
+    "fauna.author.capture_edits", "fauna",
+    "Capture sculpt and paint corrections from an editable fauna mesh.",
+    "Field: object. Returns named UV-region sculpt deltas, paint layers, atlas signature and warnings. Read-only.",
+    "read", "Read", false, "any",
+    "fauna|author|capture|edits",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_author_capture_edits(desc_fauna_author_capture_edits);
+
+static const MethodDescriptor desc_fauna_author_export = {
+    "fauna.author.export", "fauna",
+    "Write a draft as a new GLB file.",
+    "recipe or draft, path (new .glb), optional level 0..2 and edits (sculpt and base color).",
+    "write", "Read|FilesWrite", false, "any",
+    "fauna|author|export",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_author_export(desc_fauna_author_export);
+
+static const MethodDescriptor desc_fauna_author_families = {
+    "fauna.author.families", "fauna",
+    "List the creature families, or the presets and parameters of one.",
+    "No field gives names only. family gives that family's presets, preset_params and parameters with ranges.",
+    "read", "Read", false, "any",
+    "fauna|author|families",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_author_families(desc_fauna_author_families);
+
+static const MethodDescriptor desc_fauna_author_preview = {
+    "fauna.author.preview", "fauna",
+    "Draw a draft from four sides as one 512x512 PNG.",
+    "recipe or draft; optional level 0..2, clip, frame. Answers png_base64.",
+    "read", "Read", false, "any",
+    "fauna|author|preview",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_author_preview(desc_fauna_author_preview);
+
+static const MethodDescriptor desc_fauna_author_save = {
+    "fauna.author.save", "fauna",
+    "Add a draft to this project as a new species.",
+    "recipe or draft, base (species whose behaviour is copied), optional name and edits. The id must be new. Edits persist with model.recipe in the project catalog.",
+    "write", "SceneWrite", false, "any",
+    "fauna|author|save",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_author_save(desc_fauna_author_save);
+
+static const MethodDescriptor desc_fauna_behavior_probe = {
+    "fauna.behavior.probe", "fauna",
+    "Probe a deterministic animal behavior decision for an ordered stimulus sequence.",
+    "Optional species, seed, steps (1..600 at 10 Hz), stimuli and obstacles. Each stimulus requires kind (sound, threat, food) and relative at [x,y,z], with optional intensity (0..1), start_s and duration_s. Obstacles are [minXYZ,maxXYZ] boxes. Returns the final decision and trace.",
+    "read", "Read", false, "any",
+    "fauna|behavior|probe",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_behavior_probe(desc_fauna_behavior_probe);
 
 static const MethodDescriptor desc_fauna_birds_around = {
     "fauna.birds.around", "fauna",
@@ -1885,7 +2132,7 @@ static const MethodRegistration reg_fauna_birds_get(desc_fauna_birds_get);
 static const MethodDescriptor desc_fauna_birds_set = {
     "fauna.birds.set", "fauna",
     "Patch enabled, seed, density, active_radius_m and max_birds (0..2000).",
-    nullptr,
+    "Optional species map uses catalog IDs and boolean enabled flags. A map rebuilds this group.",
     "write", "SceneWrite", false, "any",
     "fauna|birds|set",
     nullptr,
@@ -1950,7 +2197,7 @@ static const MethodRegistration reg_fauna_fish_get(desc_fauna_fish_get);
 static const MethodDescriptor desc_fauna_fish_set = {
     "fauna.fish.set", "fauna",
     "Patch enabled, seed, density (0..50) and max_fish (0..2000).",
-    nullptr,
+    "Optional species map uses catalog IDs and boolean enabled flags. A map rebuilds this group.",
     "write", "SceneWrite", false, "any",
     "fauna|fish|set",
     nullptr,
@@ -1985,6 +2232,58 @@ static const MethodDescriptor desc_fauna_get = {
     true
 };
 static const MethodRegistration reg_fauna_get(desc_fauna_get);
+
+static const MethodDescriptor desc_fauna_habitat_regions_get = {
+    "fauna.habitat_regions.get", "fauna",
+    "Read per-species habitat spawn rules and their revision.",
+    nullptr,
+    "read", "Read", false, "any",
+    "fauna|habitat|regions|get",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_habitat_regions_get(desc_fauna_habitat_regions_get);
+
+static const MethodDescriptor desc_fauna_habitat_regions_set = {
+    "fauna.habitat_regions.set", "fauna",
+    "Replace per-species habitat spawn rules.",
+    "Fields: regions {speciesId: rule}. Pass regions={} to clear all rules. Invalid rules leave the previous table intact.",
+    "write", "SceneWrite", false, "any",
+    "fauna|habitat|regions|set",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_habitat_regions_set(desc_fauna_habitat_regions_set);
+
+static const MethodDescriptor desc_fauna_habitat_tag = {
+    "fauna.habitat_tag", "fauna",
+    "Tell the fauna what a scatter layer is, or list the tags.",
+    "No field lists tags and the active alert count. Fields: group (scatter layer name), kind: flower, light, shore, shrub, canopy, carrion, or empty to remove. Saved with the project.",
+    "write", "SceneWrite", false, "any",
+    "fauna|habitat|tag",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_habitat_tag(desc_fauna_habitat_tag);
+
+static const MethodDescriptor desc_fauna_reload = {
+    "fauna.reload", "fauna",
+    "Read the species files again.",
+    "Optional group. Broken files are listed in fauna.status species_errors.",
+    "write", "SceneWrite", false, "any",
+    "fauna|reload",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_reload(desc_fauna_reload);
 
 static const MethodDescriptor desc_fauna_sample = {
     "fauna.sample", "fauna",
@@ -2024,6 +2323,32 @@ static const MethodDescriptor desc_fauna_species = {
     true
 };
 static const MethodRegistration reg_fauna_species(desc_fauna_species);
+
+static const MethodDescriptor desc_fauna_species_remove = {
+    "fauna.species_remove", "fauna",
+    "Drop the project's changes to one species.",
+    "Fields: group, id. The shipped species file is untouched.",
+    "write", "SceneWrite", false, "any",
+    "fauna|species|remove",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_species_remove(desc_fauna_species_remove);
+
+static const MethodDescriptor desc_fauna_species_set = {
+    "fauna.species_set", "fauna",
+    "Add or change one species in this project's catalogue layer.",
+    "group is animals, birds, fish or insects. Fields: group, id, enabled, density (0..10 multiplier), definition (a whole new species). A species that already lives keeps its population.",
+    "write", "SceneWrite", false, "any",
+    "fauna|species|set",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_fauna_species_set(desc_fauna_species_set);
 
 static const MethodDescriptor desc_fauna_status = {
     "fauna.status", "fauna",
@@ -4615,6 +4940,30 @@ static const MethodDescriptor desc_hair_bake = {
     true
 };
 static const MethodRegistration reg_hair_bake(desc_hair_bake);
+
+static const MethodParam params_hair_bake_cards[] = {
+    {"cards", "int", false, "", nullptr, nullptr, "number", false},
+    {"hide_groom", "bool", false, "", nullptr, nullptr, "bool", false},
+    {"name", "string", false, "", nullptr, nullptr, "string", false},
+    {"object", "string", false, "", nullptr, nullptr, "string", false},
+    {"segments", "int", false, "", nullptr, nullptr, "number", false},
+    {"tile_width", "int", false, "", nullptr, nullptr, "number", false},
+    {"tiles", "int", false, "", nullptr, nullptr, "number", false},
+    {"variation", "float", false, "", nullptr, nullptr, "number", false},
+    {"width_scale", "float", false, "", nullptr, nullptr, "number", false},
+};
+static const MethodDescriptor desc_hair_bake_cards = {
+    "hair.bake_cards", "hair",
+    "Bake a groom into a textured card mesh for games: skinned, shadowed, ray traced, one draw",
+    "The new object is an ordinary mesh named <scalp>_HairCards unless object is given. It keeps the scalp's bone weights in the bind pose. width_scale 0.25..4, segments 1..32, tiles 1..16, tile_width 16..256 px. The strands are hidden, not deleted. One undo step. Studio only.",
+    "write", "SceneWrite", false, "any",
+    "hair|bake|cards|game|mesh",
+    "hair.create|hair.update",
+    nullptr, nullptr, nullptr, nullptr,
+    params_hair_bake_cards, 9,
+    true
+};
+static const MethodRegistration reg_hair_bake_cards(desc_hair_bake_cards);
 
 static const MethodParam params_hair_comb[] = {
     {"direction", "vec3", true, "", nullptr, nullptr, "vec3", false},

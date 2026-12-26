@@ -1,4 +1,8 @@
+#include "SpeciesFiles.h"
+#include "AnimalSceneFeed.h"
 #include "BirdSceneFeed.h"
+#include "FaunaAlerts.h"
+#include "FaunaHabitatRegions.h"
 #include "FaunaSceneFeed.h"
 #include "Camera.h"
 #include "InstanceManager.h"
@@ -8,6 +12,7 @@
 #include "scene_data.h"
 #include <algorithm>
 #include <chrono>
+#include <optional>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -17,6 +22,7 @@ namespace {
 using Json = nlohmann::json;
 using rtapi::Result;
 struct Feed {
+    double stepUs = 0;
     std::unique_ptr<BirdWorld> world;
     std::vector<BirdSpeciesInfo> species;
     std::vector<BirdPerch> perches;
@@ -25,6 +31,10 @@ struct Feed {
     Vegetation::ScatterCursor cursor;
     std::chrono::steady_clock::time_point builtAt{};
     uint64_t placement = 0;
+    uint64_t perchRevision = 0;
+    // Kept between frames: a new one copies the whole shore field on its first ground query.
+    std::optional<LiveWorld::EngineEnvironment> environment;
+    const World* environmentWorld = nullptr;
     bool restored = false;
     bool built = false;
 };
@@ -32,24 +42,9 @@ Feed feed;
 
 bool setup(std::string& error) {
     if (feed.world) return true;
-    namespace fs = std::filesystem;
-    fs::path root = "assets/fauna/birds";
-    std::error_code ec;
-    if (!fs::is_directory(root, ec)) root = fs::path("RayTrophiStudio") / root;
-    std::vector<fs::path> files;
-    for (fs::directory_iterator i(root, ec), end; !ec && i != end; i.increment(ec)) {
-        if (i->path().extension() == ".json") files.push_back(i->path());
-    }
-    if (ec || files.empty()) {
-        error = "birds: cannot read " + root.string();
-        return false;
-    }
-    std::sort(files.begin(), files.end());
     auto world = makeBirdWorld();
-    for (const auto& path : files) {
-        std::ifstream file(path, std::ios::binary);
-        std::string data((std::istreambuf_iterator<char>(file)), {});
-        if (!world->setSpecies(data, error)) return false;
+    if (!readSpeciesFiles("birds", *world, error)) {
+        return false;
     }
     feed.species = world->species();
     feed.world = std::move(world);
@@ -100,9 +95,32 @@ void updatePerches() {
         }
     }
     feed.built = true;
+    ++feed.perchRevision;
     feed.placement = placement;
     feed.builtAt = now;
 }
+}
+
+bool refreshBirdCatalog(std::string& error) {
+    auto fresh = makeBirdWorld();
+    std::string last;
+    if (!readSpeciesFiles("birds", *fresh, error, true, &last)) {
+        return false;
+    }
+    if (feed.world) {
+        if (!fresh->loadState(feed.world->saveState())) {
+            error = "birds: could not migrate live state";
+            return false;
+        }
+        // Replacing an existing definition requests a key-preserving density merge.
+        if (!last.empty() && !fresh->setSpecies(last, error)) {
+            return false;
+        }
+        feed.species = fresh->species();
+        feed.world = std::move(fresh);
+        feed.restored = true;
+    }
+    return true;
 }
 
 void resetBirds() { feed = {}; }
@@ -116,28 +134,53 @@ void tickBirdsForScene(SceneData& scene, double dt) {
     if (!feed.world || !feed.world->settings().enabled || !(dt > 0)) return;
     const auto& state = LiveWorld::worldState();
     updatePerches();
-    LiveWorld::EngineEnvironment environment(faunaWorld());
+    if (!feed.environment || feed.environmentWorld != faunaWorld()) {
+        feed.environmentWorld = faunaWorld();
+        feed.environment.emplace(faunaWorld());
+    }
     BirdInput input;
     input.clock = state.clock;
     if (feed.restored) input.clock.jumped = false;
     feed.restored = false;
     if (scene.camera) input.viewer.at = scene.camera->lookfrom;
-    input.environment = &environment;
+    input.environment = &*feed.environment;
+    input.habitat = sceneHabitat();
     input.moon_light = moonLight(faunaWorld());
     input.perches = feed.perches;
+    input.perch_revision = feed.perchRevision;
     Threat player;
-    if (playerThreat(player)) input.threats = std::span<const Threat>(&player, 1);
+    std::vector<Threat> threats;
+    gatherThreats(state.clock.seconds, playerThreat(player), player, threats);
+    if (!threats.empty()) input.threats = threats;
+    input.spawnFilter = habitatRegions().makeSpawnFilter(&evaluateSceneTerrainMask);
+    const auto start = std::chrono::steady_clock::now();
     feed.world->advance(input);
+    feed.stepUs = std::chrono::duration<double, std::micro>(
+        std::chrono::steady_clock::now() - start).count();
 }
 
 Result birdGet(Json& out) {
     out = Json::parse(feed.world ? feed.world->settingsJson() : makeBirdWorld()->settingsJson());
+    appendSpeciesFlags("birds", out);
     return Result::success();
 }
 Result birdSet(const Json& patch, Json& out) {
     std::string error;
-    if (!setup(error) || !feed.world->applySettingsJson(patch.dump(), error))
+    if (!patch.is_object()) return Result::fail("birds: expected object");
+    if (!setup(error)) return Result::fail(error);
+    Json settings = patch;
+    if (settings.erase("species")) {
+        auto fresh = makeBirdWorld();
+        fresh->configure(feed.world->settings());
+        if (!fresh->applySettingsJson(settings.dump(), error) ||
+            !selectSpecies("birds", patch.at("species"), *fresh, error)) {
+            return Result::fail(error);
+        }
+        feed.species = fresh->species();
+        feed.world = std::move(fresh);
+    } else if (!feed.world->applySettingsJson(settings.dump(), error)) {
         return Result::fail(error);
+    }
     return birdGet(out);
 }
 Result birdStatus(Json& out) {
@@ -148,7 +191,8 @@ Result birdStatus(Json& out) {
         for (const auto& pose : feed.world->poses()) ground += pose.state == BirdState::GroundFeed;
     out = {{"enabled", on}, {"total", s.total}, {"perched", s.perched}, {"on_ground", ground},
            {"flying", s.flying - (std::min)(ground, s.flying)}, {"gliding", s.gliding},
-           {"perches", on ? feed.perches.size() : size_t(0)}, {"steps", s.steps}};
+           {"perches", on ? feed.perches.size() : size_t(0)}, {"steps", s.steps},
+           {"step_us_last", on ? feed.stepUs : 0.0}};
     return Result::success();
 }
 Result birdAround(const Json& p, Json& out) {
@@ -186,7 +230,7 @@ Result birdAround(const Json& p, Json& out) {
 void saveBirds(Json& project) {
     if (!feed.world) return;
     auto& section = project["fauna"]["birds"];
-    birdGet(section);
+    section = Json::parse(feed.world->settingsJson());
     if (feed.world->settings().enabled) section["state"] = feed.world->saveState();
 }
 bool loadBirds(const Json& project, std::string& error) {

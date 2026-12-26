@@ -26,6 +26,23 @@ const char* clipStem(Kind kind) {
     return nullptr;
 }
 
+Kind kindFromName(std::string_view name) {
+    if (name == "cricket") return Kind::Cricket;
+    if (name == "gnat" || name == "gnat_buzz") return Kind::GnatBuzz;
+    if (name == "deer" || name == "deer_bellow") return Kind::DeerBellow;
+    if (name == "hare_rustle") return Kind::HareRustle;
+    if (name == "sparrow" || name == "sparrow_chirp") return Kind::SparrowChirp;
+    if (name == "crow" || name == "crow_caw") return Kind::CrowCaw;
+    if (name == "hawk" || name == "hawk_cry") return Kind::HawkCry;
+    if (name == "owl" || name == "owl_hoot") return Kind::OwlHoot;
+    if (name == "wolf" || name == "wolf_howl") return Kind::WolfHowl;
+    if (name == "bee" || name == "bee_buzz") return Kind::BeeBuzz;
+    if (name == "step_snow") return Kind::StepSnow;
+    if (name == "step_grass") return Kind::StepGrass;
+    if (name == "step_stone") return Kind::StepStone;
+    return Kind::Silent;
+}
+
 std::vector<ActiveVoice> selectVoices(std::span<const Emitter> emitters, const Vec3& listener,
                                       float max_distance_m) {
     std::vector<ActiveVoice> out;

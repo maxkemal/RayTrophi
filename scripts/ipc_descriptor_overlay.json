@@ -4144,6 +4144,12 @@
     "summary": "Bake a hair groom to its cached geometry",
     "tags": "hair|bake"
   },
+  "hair.bake_cards": {
+    "summary": "Bake a groom into a textured card mesh for games: skinned, shadowed, ray traced, one draw",
+    "notes": "The new object is an ordinary mesh named <scalp>_HairCards unless object is given. It keeps the scalp's bone weights in the bind pose. width_scale 0.25..4, segments 1..32, tiles 1..16, tile_width 16..256 px. The strands are hidden, not deleted. One undo step. Studio only.",
+    "related": "hair.create|hair.update",
+    "tags": "hair|bake|game|mesh"
+  },
   "hair.reset_simulation": {
     "summary": "Reset hair dynamics to the rest pose",
     "tags": "hair|simulation|reset"
@@ -10621,9 +10627,73 @@
     "summary": "Explain why each species is or is not present at a point.",
     "notes": "Field: at [x,y,z]."
   },
+  "fauna.behavior.probe": {
+    "summary": "Probe a deterministic animal behavior decision for an ordered stimulus sequence.",
+    "notes": "Optional species, seed, steps (1..600 at 10 Hz), stimuli and obstacles. Each stimulus requires kind (sound, threat, food) and relative at [x,y,z], with optional intensity (0..1), start_s and duration_s. Obstacles are [minXYZ,maxXYZ] boxes. Returns the final decision and trace.",
+    "access": "read"
+  },
   "fauna.set": {
     "summary": "Change fauna settings; all fields are accepted or none.",
     "notes": "Fields: enabled, seed (>=0), density (0..4), ring_m (1..200), max_individuals (0..5000), fur_nearest (0..512, default 4, raster only), species {id: bool}."
+  },
+  "fauna.species_set": {
+    "summary": "Add or change one species in this project's catalogue layer.",
+    "notes": "group is animals, birds, fish or insects. Fields: group, id, enabled, density (0..10 multiplier), definition (a whole new species). A species that already lives keeps its population."
+  },
+  "fauna.habitat_tag": {
+    "summary": "Tell the fauna what a scatter layer is, or list the tags.",
+    "notes": "No field lists tags and the active alert count. Fields: group (scatter layer name), kind: flower, light, shore, shrub, canopy, carrion, or empty to remove. Saved with the project."
+  },
+  "fauna.habitat_regions.get": {
+    "summary": "Read per-species habitat spawn rules and their revision."
+  },
+  "fauna.habitat_regions.set": {
+    "summary": "Replace per-species habitat spawn rules.",
+    "notes": "Fields: regions {speciesId: rule}. Pass regions={} to clear all rules. Invalid rules leave the previous table intact."
+  },
+  "fauna.species_remove": {
+    "summary": "Drop the project's changes to one species.",
+    "notes": "Fields: group, id. The shipped species file is untouched."
+  },
+  "fauna.reload": {
+    "summary": "Read the species files again.",
+    "notes": "Optional group. Broken files are listed in fauna.status species_errors."
+  },
+  "fauna.author.families": {
+    "summary": "List the creature families, or the presets and parameters of one.",
+    "notes": "No field gives names only. family gives that family's presets, preset_params and parameters with ranges."
+  },
+  "fauna.author.build": {
+    "summary": "Build a creature draft from a recipe and measure it.",
+    "notes": "recipe {id, plan, preset, seed, mix, params}, or draft (from an earlier build) with set {only what changes}. Answers draft, size_m, triangles, foot_slip_mm, min_limb_estimate_mm. Changes nothing in the scene."
+  },
+  "fauna.author.preview": {
+    "summary": "Draw a draft from four sides as one 512x512 PNG.",
+    "notes": "recipe or draft; optional level 0..2, clip, frame. Answers png_base64."
+  },
+  "fauna.author.save": {
+    "summary": "Add a draft to this project as a new species.",
+    "notes": "recipe or draft, base (species whose behaviour is copied), optional name and edits. The id must be new. Edits persist with model.recipe in the project catalog."
+  },
+  "fauna.author.export": {
+    "summary": "Write a draft as a new GLB file.",
+    "notes": "recipe or draft, path (new .glb), optional level 0..2 and edits (sculpt and base color)."
+  },
+  "fauna.author.add_character": {
+    "summary": "Put a recipe creature into the scene as a rigged character.",
+    "notes": "Field: recipe. The character no longer follows the recipe."
+  },
+  "fauna.author.add_editable": {
+    "summary": "Put a level-0 recipe mesh into the scene as an editable TriangleMesh.",
+    "notes": "Field: recipe. The mesh keeps UVs, materials, paint and skin weights and follows the sculpt and paint tools."
+  },
+  "fauna.author.capture_edits": {
+    "summary": "Capture sculpt and paint corrections from an editable fauna mesh.",
+    "notes": "Field: object. Returns named UV-region sculpt deltas, paint layers, atlas signature and warnings. Read-only."
+  },
+  "fauna.author.apply_edits": {
+    "summary": "Rebuild a recipe and apply its saved sculpt and paint corrections.",
+    "notes": "Fields: recipe and edits. Unmatched regions remain stored and are returned by name in warnings."
   },
   "fauna.disturb": {
     "summary": "Startle the fauna inside a radius.",
@@ -10636,7 +10706,8 @@
     "summary": "Read flock settings."
   },
   "fauna.birds.set": {
-    "summary": "Patch enabled, seed, density, active_radius_m and max_birds (0..2000)."
+    "summary": "Patch enabled, seed, density, active_radius_m and max_birds (0..2000).",
+    "notes": "Optional species map uses catalog IDs and boolean enabled flags. A map rebuilds this group."
   },
   "fauna.birds.status": {
     "summary": "Count perched, grounded, flying and gliding birds, the known tree tops (perches) and the last simulation steps."
@@ -10648,7 +10719,8 @@
     "summary": "Read fish settings."
   },
   "fauna.fish.set": {
-    "summary": "Patch enabled, seed, density (0..50) and max_fish (0..2000)."
+    "summary": "Patch enabled, seed, density (0..50) and max_fish (0..2000).",
+    "notes": "Optional species map uses catalog IDs and boolean enabled flags. A map rebuilds this group."
   },
   "fauna.fish.status": {
     "summary": "Count fish and report the last simulation steps."
@@ -10688,13 +10760,13 @@
   },
   "fauna.animals.set": {
     "summary": "Change ground animal settings; all fields are accepted or none.",
-    "notes": "Fields: enabled (default false), seed (>=0), density (0..4), light_m (1..2000), full_m (0..light_m), max_light (0..5000), max_full (0..500), population, tracks (0 off, 1 snow, 2 mud, 3 sand), sounds, adaptive_budget."
+    "notes": "Fields: enabled (default false), seed (>=0), density (0..4), light_m (1..2000), full_m (0..light_m), max_light (0..5000), max_full (0..500), population, tracks (0 off, 1 snow, 2 mud, 3 sand), sounds, adaptive_budget, species (catalog ID to boolean, rebuilds the group)."
   },
   "fauna.animals.status": {
-    "summary": "Read animal counts, cumulative steps and record_steps, last_steps and last_record_steps, budget_stage, population, advance cost in microseconds and the day fraction animals live in."
+    "summary": "Read animal counts, cumulative steps and record_steps, last_steps and last_record_steps, budget_stage, population, advance cost in microseconds, world_buffer_bytes and the day fraction animals live in."
   },
   "fauna.animals.around": {
-    "summary": "List animals in a radius, nearest first, with species, act, form, position and needs. Varied animals include sex, scale and coat_tint.",
+    "summary": "List animals in a radius, nearest first, with species, act, form, position, needs, climbing, up, blocked_by_los and memory_age_s. Varied animals include sex, scale and coat_tint.",
     "notes": "Fields: at [x,y,z], radius in metres (>0), limit (1..32, default 32)."
   },
   "ecosystem.preview": {
@@ -10795,5 +10867,41 @@
         "description": "Size of the banks in metres, 0.5..1000"
       }
     }
+  },
+  "asset.sources": {
+    "summary": "List available asset library sources (simready, megascans).",
+    "tags": "asset|library|read"
+  },
+  "asset.search": {
+    "summary": "Search SimReady or local Megascans assets by text, category, offset and limit (max 200).",
+    "tags": "asset|library|search|read"
+  },
+  "asset.info": {
+    "summary": "Get metadata, size, license, attribution and local cache status for one asset.",
+    "tags": "asset|library|read"
+  },
+  "asset.fetch": {
+    "summary": "Download a remote SimReady asset package in the background; returns job id.",
+    "tags": "asset|library|download"
+  },
+  "asset.jobs": {
+    "summary": "List active and recent asset download/import jobs with progress and added objects.",
+    "tags": "asset|library|read"
+  },
+  "asset.cancel": {
+    "summary": "Cancel an in-flight asset download job.",
+    "tags": "asset|library|download"
+  },
+  "asset.add": {
+    "summary": "Add an asset to the scene as a normal object (downloads first if remote). Local Studio only.",
+    "tags": "asset|library|load|scene"
+  },
+  "asset.settings": {
+    "summary": "Get or set user asset library settings (megascans_root, cache_limit_gb). Local Studio only.",
+    "tags": "asset|library|settings"
+  },
+  "asset.credits": {
+    "summary": "List attribution credits (e.g. CC-BY-4.0) for library assets added to the scene.",
+    "tags": "asset|library|read"
   }
 }

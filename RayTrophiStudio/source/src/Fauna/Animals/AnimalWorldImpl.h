@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AnimalSpecies.h"
+#include "../FaunaBehaviors.h"
 #include "Fauna/AnimalWorld.h"
 #include "PredatorHunt.h"
 
@@ -28,6 +29,7 @@ class AnimalWorldImpl final : public AnimalWorld {
     std::span<const AnimalPose> poses() const override;
     std::span<const Intake> intakes() const override;
     AnimalStats stats() const override;
+    size_t memoryBytes() const override;
 
     bool inspect(const LiveWorld::EntityKey& key, AnimalPose& pose,
                  AnimalNeeds& needs) const override;
@@ -75,6 +77,10 @@ class AnimalWorldImpl final : public AnimalWorld {
         float ground_y = 0.0f;
         uint32_t chase_seq = 0;
 
+        Behaviors::ClimbState climb;
+        AnimalDecision decision;
+        Cue memory = Cue::None;
+        int64_t sensed_step = -1;
         AnimalNeeds needs;
         int64_t last_record_step = 0;
         Vec3 flee_dir{0.0f, 0.0f, 1.0f};
@@ -88,6 +94,8 @@ class AnimalWorldImpl final : public AnimalWorld {
         uint32_t count = 0;
         uint8_t startled = 0;
         Vec3 flee_dir{0.0f, 0.0f, 1.0f};
+        bool heard = false;
+        bool blocked = false;
     };
 
     void rebuild(const AnimalInput& input, int64_t fast_step, int64_t record_step,
@@ -114,6 +122,7 @@ class AnimalWorldImpl final : public AnimalWorld {
     std::vector<AnimalSpecies> species_;
 
     bool has_step_ = false;
+    uint64_t habitat_revision_ = 0;
     bool needs_rebuild_ = true;
     bool density_changed_ = false; // resize the population, keep the living where they are
     int64_t current_fast_step_ = 0;

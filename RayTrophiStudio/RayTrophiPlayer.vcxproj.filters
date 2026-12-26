@@ -51,6 +51,7 @@
     <Filter Include="source\src\Device" />
     <Filter Include="source\src\Fauna" />
     <Filter Include="source\src\Fauna\Animals" />
+    <Filter Include="source\src\Fauna\Authoring" />
     <Filter Include="source\src\Fauna\Birds" />
     <Filter Include="source\src\Fauna\Fish" />
     <Filter Include="source\src\Fauna\Insects" />
@@ -1679,10 +1680,58 @@
     <ClCompile Include="source\src\Fauna\AnimalSceneFeed.cpp">
       <Filter>source\src\Fauna</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Fauna\Authoring\AmphibianFamily.cpp">
+      <Filter>source\src\Fauna\Authoring</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Authoring\ArthropodFamily.cpp">
+      <Filter>source\src\Fauna\Authoring</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Authoring\BirdFamily.cpp">
+      <Filter>source\src\Fauna\Authoring</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Authoring\BirdRest.cpp">
+      <Filter>source\src\Fauna\Authoring</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Authoring\BodySurface.cpp">
+      <Filter>source\src\Fauna\Authoring</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Authoring\CreatureGlb.cpp">
+      <Filter>source\src\Fauna\Authoring</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Authoring\CreatureRecipe.cpp">
+      <Filter>source\src\Fauna\Authoring</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Authoring\CreatureSkin.cpp">
+      <Filter>source\src\Fauna\Authoring</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Authoring\FishFamily.cpp">
+      <Filter>source\src\Fauna\Authoring</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Authoring\QuadrupedFamily.cpp">
+      <Filter>source\src\Fauna\Authoring</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Authoring\RecipeBake.cpp">
+      <Filter>source\src\Fauna\Authoring</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Authoring\ReptileFamily.cpp">
+      <Filter>source\src\Fauna\Authoring</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Authoring\SourceChecks.cpp">
+      <Filter>source\src\Fauna\Authoring</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Fauna\Birds\BirdWorldImpl.cpp">
       <Filter>source\src\Fauna\Birds</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Fauna\BirdSceneFeed.cpp">
+      <Filter>source\src\Fauna</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\FaunaAlerts.cpp">
+      <Filter>source\src\Fauna</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\FaunaBehaviors.cpp">
+      <Filter>source\src\Fauna</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\FaunaHabitatRegions.cpp">
       <Filter>source\src\Fauna</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Fauna\FaunaHost.cpp">
@@ -1747,6 +1796,9 @@
     </ClCompile>
     <ClCompile Include="source\src\Fauna\Sound\FaunaSound.cpp">
       <Filter>source\src\Fauna\Sound</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\SpeciesCatalog.cpp">
+      <Filter>source\src\Fauna</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Fauna\Tracks\TrackBuffer.cpp">
       <Filter>source\src\Fauna\Tracks</Filter>

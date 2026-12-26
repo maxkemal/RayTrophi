@@ -1,3 +1,4 @@
+#include "../SpeciesRemap.h"
 #include "Fauna/BirdWorld.h"
 #include "../ModelSpec.h"
 #include "LiveWorld/EntityKey.h"
@@ -82,6 +83,7 @@ struct BirdSpecies {
     std::string name;
     uint64_t source_id = 0;
     bool enabled = true;
+    float catalogDensity = 1;
     bool solitary = false;
     bool gliders = false;
     bool nocturnal = false;
@@ -118,6 +120,10 @@ bool parseBirdSpecies(const std::string& text, BirdSpecies& out, std::string& er
     sp.id = root["id"].get<std::string>();
     sp.name = root["name"].get<std::string>();
     sp.source_id = LiveWorld::sourceId(sp.id);
+    if (root.contains("catalog_density") &&
+        !readFloat(root, "catalog_density", sp.catalogDensity, 0.f, 10.f, error)) {
+        return false;
+    }
     if (root.contains("enabled")) {
         if (!root["enabled"].is_boolean()) {
             error = "enabled: expected boolean";
@@ -225,6 +231,21 @@ class BirdWorldImpl final : public BirdWorld {
         const int64_t target_step =
             static_cast<int64_t>(std::floor(input.clock.seconds * kStepHz + 1e-9));
         alpha_ = static_cast<float>(std::clamp(input.clock.seconds * kStepHz - double(target_step), 0.0, 1.0));
+        const auto& filter = input.spawnFilter;
+        if (filter.revision != habitat_revision_) {
+            habitat_revision_ = filter.revision;
+            if (filter.allows) {
+                std::erase_if(birds_, [&](const auto& body) {
+                    const auto& sp = species_[body.pose.species];
+                    auto allowed = [&](const Vec3& at) {
+                        return filter.allows(sp.id.c_str(), at.x, at.z, filter.user);
+                    };
+                    const Vec3 at = body.prev_at + (body.pose.at - body.prev_at) * alpha_;
+                    return !allowed(body.pose.at) || !allowed(at) || !allowed(body.home);
+                });
+            }
+            needs_rebuild_ = true;
+        }
         if (!has_step_ || needs_rebuild_ || input.clock.jumped || target_step < current_step_) {
             rebuild(input, target_step);
             return;
@@ -375,8 +396,9 @@ class BirdWorldImpl final : public BirdWorld {
             !readPod(state, off, nr) || !readPod(state, off, nstep)) {
             return false;
         }
+        SpeciesRemap remap(species_);
         uint32_t sc = 0;
-        if (!readPod(state, off, sc) || sc != species_.size()) {
+        if (!readPod(state, off, sc) || sc > 65536u) {
             return false;
         }
         for (uint32_t i = 0; i < sc; ++i) {
@@ -386,7 +408,7 @@ class BirdWorldImpl final : public BirdWorld {
             }
             std::string id(reinterpret_cast<const char*>(state.data() + off), n);
             off += n;
-            if (id != species_[i].id) {
+            if (!remap.append(id)) {
                 return false;
             }
         }
@@ -411,7 +433,7 @@ class BirdWorldImpl final : public BirdWorld {
                 !readPod(state, off, b.home) || !readPod(state, off, b.vel)) {
                 return false;
             }
-            if (b.pose.species >= species_.size() || st >= static_cast<uint8_t>(BirdState::Count)) {
+            if (b.pose.species >= sc || st >= static_cast<uint8_t>(BirdState::Count)) {
                 return false;
             }
             if (ver >= 3 && (!readPod(state, off, b.escapeTicks) || b.escapeTicks > 10 ||
@@ -423,9 +445,15 @@ class BirdWorldImpl final : public BirdWorld {
         if (off != state.size()) {
             return false;
         }
+        remap.apply(next_birds, [](auto& row) -> uint16_t& { return row.pose.species; });
+        // Density updates merge by species, then by the original candidate order.
+        std::stable_sort(next_birds.begin(), next_birds.end(), [](const auto& a, const auto& b) {
+            return a.pose.species < b.pose.species;
+        });
         settings_ = ns;
         has_step_ = nh;
         needs_rebuild_ = nr;
+        habitat_revision_ = 0;
         current_step_ = nstep;
         birds_ = std::move(next_birds);
         for (Bird& b : birds_) hold(b);
@@ -484,8 +512,68 @@ class BirdWorldImpl final : public BirdWorld {
         return unit[b.pose.key.candidate % kFlockSize] * (1.6f * std::max(.2f, sp.look.wingspan_m));
     }
 
+    void clearPerchGrid() {
+        perch_owner_.clear();
+        owned_perches_.clear();
+        perch_grid_cells_.clear();
+        perch_grid_ptr_ = nullptr;
+        perch_grid_size_ = 0;
+        perch_grid_sig_ = 0;
+    }
+
+    static uint64_t packCell(int32_t cx, int32_t cz) {
+        return (uint64_t(uint32_t(cx)) << 32) | uint32_t(cz);
+    }
+
+    static int32_t cellCoord(float v) {
+        return static_cast<int32_t>(std::floor(v * (1.0f / 32.0f)));
+    }
+
+    void ensurePerchGrid(std::span<const BirdPerch> perches, uint64_t sig) const {
+        if (perch_grid_ptr_ == perches.data() && perch_grid_size_ == perches.size() &&
+            perch_grid_sig_ == sig) {
+            return;
+        }
+        perch_grid_cells_.clear();
+        perch_grid_cells_.reserve(perches.size() / 8 + 16);
+        for (size_t i = 0; i < perches.size(); ++i) {
+            const uint64_t key = packCell(cellCoord(perches[i].at.x), cellCoord(perches[i].at.z));
+            perch_grid_cells_[key].push_back(static_cast<int32_t>(i));
+        }
+        perch_grid_ptr_ = perches.data();
+        perch_grid_size_ = perches.size();
+        perch_grid_sig_ = sig;
+    }
+
+    template <typename Fn>
+    void queryPerches(const BirdInput& input, float cx, float cz, float radius,
+                      Fn&& fn) const {
+        const auto perches = input.perches;
+        if (perches.empty()) return;
+        ensurePerchGrid(perches, input.perch_revision);
+        const int32_t x0 = cellCoord(cx - radius);
+        const int32_t x1 = cellCoord(cx + radius);
+        const int32_t z0 = cellCoord(cz - radius);
+        const int32_t z1 = cellCoord(cz + radius);
+        for (int32_t gx = x0; gx <= x1; ++gx) {
+            for (int32_t gz = z0; gz <= z1; ++gz) {
+                const auto it = perch_grid_cells_.find(packCell(gx, gz));
+                if (it == perch_grid_cells_.end()) continue;
+                for (int32_t idx : it->second) {
+                    fn(static_cast<size_t>(idx), perches[size_t(idx)]);
+                }
+            }
+        }
+    }
+
     // A new circle for the flock around the viewer, over trees when there are any.
-    Vec3 pickHome(const BirdInput& input, uint64_t flock, const BirdSpecies& sp, int64_t step) const {
+    static bool allowedHome(const BirdInput& input, const BirdSpecies& sp, const Vec3& at) {
+        const auto& filter = input.spawnFilter;
+        return !filter.allows || filter.allows(sp.id.c_str(), at.x, at.z, filter.user);
+    }
+
+    Vec3 pickHome(const BirdInput& input, uint64_t flock, const BirdSpecies& sp,
+                  int64_t step, const Vec3* fallback = nullptr) const {
         const LiveWorld::EntityKey key{flock, {0, 0}, 0};
         const uint32_t salt = 1000u + static_cast<uint32_t>(step & 0xffffff) * 8u;
         const float reach = std::max(30.0f, std::min(120.0f, settings_.active_radius_m * 0.6f));
@@ -494,26 +582,48 @@ class BirdWorldImpl final : public BirdWorld {
             const float a = LiveWorld::random01(settings_.seed, key, salt + k * 2) * kTwoPi;
             const float d = 20.0f + LiveWorld::random01(settings_.seed, key, salt + k * 2 + 1) * (reach - 20.0f);
             home = Vec3(input.viewer.at.x + std::cos(a) * d, 0.0f, input.viewer.at.z + std::sin(a) * d);
-            if (!lands(sp) || input.perches.empty()) break;
-            const BirdPerch* best = nullptr;
-            float near_sq = 60.0f * 60.0f;
-            for (const BirdPerch& perch : input.perches) {
-                const float dx = perch.at.x - home.x, dz = perch.at.z - home.z;
-                const float sq = dx * dx + dz * dz;
-                if (perch.active && sq < near_sq) { near_sq = sq; best = &perch; }
+            if (!lands(sp) || input.perches.empty()) {
+                if (allowedHome(input, sp, home)) {
+                    break;
+                }
+                continue;
             }
+            const BirdPerch* best = nullptr;
+            size_t bestIdx = SIZE_MAX;
+            float near_sq = 60.0f * 60.0f;
+            queryPerches(input, home.x, home.z, 60.0f,
+                         [&](size_t idx, const BirdPerch& perch) {
+                             if (!perch.active || !allowedHome(input, sp, perch.at)) {
+                                 return;
+                             }
+                             const float dx = perch.at.x - home.x, dz = perch.at.z - home.z;
+                             const float sq = dx * dx + dz * dz;
+                             if (sq < near_sq || (sq == near_sq && idx < bestIdx)) {
+                                 near_sq = sq;
+                                 best = &perch;
+                                 bestIdx = idx;
+                             }
+                         });
             if (!best) continue;
             home.x = best->at.x;
             home.z = best->at.z;
             break;
         }
+        if (fallback && !allowedHome(input, sp, home)) {
+            return *fallback;
+        }
         // Clear the trees of the circle.
         home.y = sp.flight_alt_m;
         const LiveWorld::Reading ground = groundAt(input, home);
-        for (const BirdPerch& perch : input.perches) {
-            const float dx = perch.at.x - home.x, dz = perch.at.z - home.z;
-            if (ground.known && perch.active && dx * dx + dz * dz < 40.0f * 40.0f)
-                home.y = std::max(home.y, std::min(45.0f, perch.at.y - ground.value + 3.0f));
+        if (ground.known && !input.perches.empty()) {
+            queryPerches(input, home.x, home.z, 40.0f,
+                         [&](size_t, const BirdPerch& perch) {
+                             if (!perch.active) return;
+                             const float dx = perch.at.x - home.x, dz = perch.at.z - home.z;
+                             if (dx * dx + dz * dz < 40.0f * 40.0f) {
+                                 home.y = std::max(home.y, std::min(45.0f, perch.at.y - ground.value + 3.0f));
+                             }
+                         });
         }
         return home;
     }
@@ -541,14 +651,19 @@ class BirdWorldImpl final : public BirdWorld {
 
     // Each member gets its own tree top near the circle, or a place on the ground.
     bool land(const BirdInput& input, size_t first, size_t end, int64_t step) {
+        if (species_[birds_[first].pose.species].waterfowl) homeOnWater(input, first, end);
         const Vec3 home = birds_[first].home;
         std::vector<std::pair<float, int32_t>> free;
-        for (size_t i = 0; i < input.perches.size(); ++i) {
-            if (!input.perches[i].active || perch_owner_[i] >= 0) continue;
-            const float dx = input.perches[i].at.x - home.x, dz = input.perches[i].at.z - home.z;
-            const float sq = dx * dx + dz * dz;
-            if (sq < 45.0f * 45.0f) free.push_back({sq, static_cast<int32_t>(i)});
-        }
+        queryPerches(input, home.x, home.z, 45.0f,
+                     [&](size_t i, const BirdPerch& perch) {
+                         if (!perch.active || perch_owner_[i] >= 0 ||
+                             !allowedHome(input, species_[birds_[first].pose.species], perch.at)) {
+                             return;
+                         }
+                         const float dx = perch.at.x - home.x, dz = perch.at.z - home.z;
+                         const float sq = dx * dx + dz * dz;
+                         if (sq < 45.0f * 45.0f) free.push_back({sq, static_cast<int32_t>(i)});
+                     });
         const size_t want = std::min(free.size(), end - first);
         std::partial_sort(free.begin(), free.begin() + want, free.end());
         const LiveWorld::EntityKey key{birds_[first].pose.flock, {0, 0}, 0};
@@ -561,7 +676,9 @@ class BirdWorldImpl final : public BirdWorld {
             if (!sp.waterfowl && i - first < want) {
                 b.perch_index = free[i - first].second;
                 perch_owner_[size_t(b.perch_index)] = static_cast<int32_t>(i);
-            } else if (!groundAt(input, home + slotOf(b, sp)).known) {
+                owned_perches_.push_back(b.perch_index);
+            } else if (!allowedHome(input, sp, home + slotOf(b, sp)) ||
+                       !groundAt(input, home + slotOf(b, sp)).known) {
                 continue;
             }
             b.pose.state = BirdState::Landing;
@@ -576,12 +693,13 @@ class BirdWorldImpl final : public BirdWorld {
             if (size_t(b.perch_index) >= input.perches.size() || !input.perches[b.perch_index].active)
                 return false;
             out = input.perches[b.perch_index].at;
-            return true;
+            return allowedHome(input, sp, out);
         }
         out = b.home + slotOf(b, sp);
         const LiveWorld::Reading ground = groundAt(input, out);
         out.y = ground.value + (sp.model_spec.present ? 0.f : 0.35f * sp.look.body_length_m);
-        return ground.known;
+        if (sp.waterfowl && sp.model_spec.present && onWater(input, out)) out.y -= floatDepth(sp);
+        return ground.known && allowedHome(input, sp, out);
     }
 
     void settle(Bird& b, const Vec3& at) {
@@ -592,10 +710,23 @@ class BirdWorldImpl final : public BirdWorld {
     }
 
     void markOwners(const BirdInput& input) {
-        perch_owner_.assign(input.perches.size(), -1);
+        if (perch_owner_.size() != input.perches.size()) {
+            perch_owner_.assign(input.perches.size(), -1);
+            owned_perches_.clear();
+        } else {
+            for (int32_t idx : owned_perches_) {
+                if (idx >= 0 && size_t(idx) < perch_owner_.size()) {
+                    perch_owner_[size_t(idx)] = -1;
+                }
+            }
+            owned_perches_.clear();
+        }
         for (size_t i = 0; i < birds_.size(); ++i) {
             const int32_t p = birds_[i].perch_index;
-            if (p >= 0 && size_t(p) < perch_owner_.size()) perch_owner_[size_t(p)] = static_cast<int32_t>(i);
+            if (p >= 0 && size_t(p) < perch_owner_.size()) {
+                perch_owner_[size_t(p)] = static_cast<int32_t>(i);
+                owned_perches_.push_back(p);
+            }
         }
     }
 
@@ -609,12 +740,13 @@ class BirdWorldImpl final : public BirdWorld {
         for (uint16_t si = 0; si < static_cast<uint16_t>(species_.size()) && birds_.size() < cap; ++si) {
             const BirdSpecies& sp = species_[si];
             while (cursor < previous.size() && previous[cursor].pose.species < si) ++cursor;
-            if (!sp.enabled || !(settings_.density > 0.0f)) {
+            if (!sp.enabled || !(settings_.density > 0.0f) || sp.catalogDensity == 0) {
                 continue;
             }
-            const uint32_t count = sp.solitary
+            const uint32_t baseCount = sp.solitary
                 ? std::clamp(static_cast<uint32_t>(std::ceil(4.0f * settings_.density)), 1u, 4u)
                 : std::max(8u, static_cast<uint32_t>(24.0f * settings_.density));
+            const auto count = static_cast<uint32_t>(std::lround(baseCount * sp.catalogDensity));
             const uint32_t size = sp.solitary ? 1u : kFlockSize;
             Vec3 home;
             for (uint32_t i = 0; i < count && birds_.size() < cap; ++i) {
@@ -627,6 +759,10 @@ class BirdWorldImpl final : public BirdWorld {
                     continue;
                 }
                 if (!joined) home = pickHome(input, flock, sp, target_step);
+                if (input.spawnFilter.allows &&
+                    !input.spawnFilter.allows(sp.id.c_str(), home.x, home.z, input.spawnFilter.user)) {
+                    continue;
+                }
                 Bird b;
                 b.pose.key = key;
                 b.pose.flock = flock;
@@ -637,6 +773,9 @@ class BirdWorldImpl final : public BirdWorld {
                 b.pose.wing_spread = 1.0f;
                 b.pose.wing_phase = sp.gliders ? 0.0f : LiveWorld::random01(settings_.seed, key, 5) * kTwoPi;
                 place(input, b, sp, target_step);
+                if (!allowedHome(input, sp, b.pose.at)) {
+                    continue;
+                }
                 birds_.push_back(b);
             }
         }
@@ -733,22 +872,94 @@ class BirdWorldImpl final : public BirdWorld {
             }
             if (away > std::max(80.0f, settings_.active_radius_m)) {
                 // The viewer moved on: follow, or start again near it when too far to be seen.
-                takeOff(first, end, pickHome(input, flock, sp, step), flightTime(flock, step));
+                const Vec3 home = pickHome(input, flock, sp, step, &birds_[first].home);
+                takeOff(first, end, home, flightTime(flock, step));
                 if (away > 1.5f * std::max(80.0f, settings_.active_radius_m))
                     for (size_t i = first; i < end; ++i) place(input, birds_[i], sp, step);
             } else if (startled || departing ||
                        (down && !roost && !birds_[first].escapeTicks && birds_[first].timer <= 0.0f)) {
-                takeOff(first, end, pickHome(input, flock, sp, step), flightTime(flock, step));
+                const Vec3 home = pickHome(input, flock, sp, step, &birds_[first].home);
+                takeOff(first, end, home, flightTime(flock, step));
             } else if (!down && birds_[first].timer <= 0.0f && !(lands(sp) && land(input, first, end, step))) {
-                takeOff(first, end, pickHome(input, flock, sp, step), flightTime(flock, step));
+                const Vec3 home = pickHome(input, flock, sp, step, &birds_[first].home);
+                takeOff(first, end, home, flightTime(flock, step));
             } else if (!down && roost) {
                 // Bedtime: finish the circle soon.
                 for (size_t i = first; i < end; ++i) birds_[i].timer = std::min(birds_[i].timer, 5.0f);
             }
             Vec3 drift;
             const Vec3 guide = guideOf(birds_[first], sp, step, drift);
-            for (size_t i = first; i < end; ++i) stepBird(input, birds_[i], sp, guide, drift);
+            Vec3 stoop;
+            const bool hunting = stoopSpot(input, birds_[first], sp, step, stoop);
+            for (size_t i = first; i < end; ++i) {
+                stepBird(input, birds_[i], sp, guide, drift, hunting ? &stoop : nullptr);
+            }
         });
+    }
+
+    // A day raptor leaves its circle for a few seconds and stoops at open ground below it.
+    // It only gets another point to steer to, so its path stays continuous.
+    bool stoopSpot(const BirdInput& input, const Bird& b, const BirdSpecies& sp, int64_t step,
+                   Vec3& out) const {
+        if (!input.habitat || !sp.solitary || !sp.gliders || sp.nocturnal) return false;
+        const LiveWorld::EntityKey key{b.pose.flock, {0, 0}, 0};
+        const double phase = 40.0 * LiveWorld::random01(settings_.seed, key, 14);
+        if (std::fmod(double(step) * kDt + phase, 40.0) >= 7.0) return false;
+        const LiveWorld::Place open =
+            input.habitat->find(LiveWorld::Resource::Pasture, b.home, 60.0f, input.clock);
+        out = open.at;
+        return open.found;
+    }
+
+    static bool onWater(const BirdInput& input, const Vec3& at) {
+        if (!input.environment) return false;
+        const auto d = input.environment->sample(at, input.clock, LiveWorld::kWaterDistance)
+                           .water_distance_m;
+        return d.known && d.value <= 0.0f;
+    }
+
+    // The body floats: the feet hang below the surface.
+    static float floatDepth(const BirdSpecies& sp) { return 0.22f * sp.look.body_length_m; }
+
+    // Waterfowl rest on water when there is some near the circle; the middle beats the bank.
+    void homeOnWater(const BirdInput& input, size_t first, size_t end) {
+        if (!input.habitat) return;
+        const Vec3 home = birds_[first].home;
+        const LiveWorld::Place pond =
+            input.habitat->find(LiveWorld::Resource::Water, home, 80.0f, input.clock);
+        if (!pond.found) return;
+        Vec3 way(pond.at.x - home.x, 0.0f, pond.at.z - home.z);
+        const float len = way.length();
+        way = len > 0.1f ? way * (1.0f / len) : Vec3(0.0f, 0.0f, 0.0f);
+        for (const float further : {8.0f, 4.0f, 0.0f}) {
+            const Vec3 spot = pond.at + way * further;
+            if (!onWater(input, spot) ||
+                !allowedHome(input, species_[birds_[first].pose.species], spot)) {
+                continue;
+            }
+            for (size_t i = first; i < end; ++i) {
+                birds_[i].home.x = spot.x;
+                birds_[i].home.z = spot.z;
+            }
+            return;
+        }
+    }
+
+    // Slow paddling. The bank turns the bird; it never leaves the water this way.
+    void swim(const BirdInput& input, Bird& b, const BirdSpecies& sp) {
+        auto& p = b.pose;
+        const float speed = 0.35f;
+        const float side = LiveWorld::random01(settings_.seed, p.key, 15) < 0.5f ? -1.0f : 1.0f;
+        const auto ahead = [&](float metres) {
+            return p.at + Vec3(std::sin(p.yaw), 0.0f, std::cos(p.yaw)) * metres;
+        };
+        const bool clear = onWater(input, ahead(1.0f));
+        p.yaw = std::remainder(p.yaw + side * (clear ? 0.12f : 1.5f) * kDt, kTwoPi);
+        const Vec3 next = ahead(speed * kDt);
+        const LiveWorld::Reading surface = groundAt(input, next);
+        if (!clear || !surface.known || !onWater(input, next)) return;
+        p.at = Vec3(next.x, surface.value - floatDepth(sp), next.z);
+        p.speed_mps = speed;
     }
 
     void forage(const BirdInput& input, Bird& b, const BirdSpecies& sp) {
@@ -764,6 +975,10 @@ class BirdWorldImpl final : public BirdWorld {
             return;
         }
         if (perched) return;
+        if (sp.waterfowl && onWater(input, p.at)) {
+            if (!b.escapeTicks) swim(input, b, sp);
+            return;
+        }
         const auto& model = sp.model_spec;
         const float cycle = std::fmod(std::abs(b.timer), 5.f);
         if (!b.escapeTicks && cycle > 1.2f) return;
@@ -778,7 +993,8 @@ class BirdWorldImpl final : public BirdWorld {
         if (b.escapeTicks) p.action = BirdAction::Escape;
     }
 
-    void stepBird(const BirdInput& input, Bird& b, const BirdSpecies& sp, const Vec3& guide, const Vec3& drift) {
+    void stepBird(const BirdInput& input, Bird& b, const BirdSpecies& sp, const Vec3& guide,
+                  const Vec3& drift, const Vec3* stoop) {
         b.pose.action = BirdAction::Default;
         if (b.pose.state == BirdState::Perched || b.pose.state == BirdState::GroundFeed) {
             const bool gone = b.pose.state == BirdState::Perched &&
@@ -811,13 +1027,15 @@ class BirdWorldImpl final : public BirdWorld {
             b.vel = b.vel + (to * (speed / d) - b.vel) * (d < 4.0f ? 0.8f : 0.3f);
             b.pose.at = b.pose.at + b.vel * kDt;
         } else {
-            const Vec3 err = guide + slotOf(b, sp) - b.pose.at;
-            Vec3 want(drift.x + err.x * 0.6f, 0.0f, drift.z + err.z * 0.6f);
+            const Vec3 err = (stoop ? *stoop : guide + slotOf(b, sp)) - b.pose.at;
+            const Vec3 along = stoop ? Vec3(0.0f, 0.0f, 0.0f) : drift;
+            Vec3 want(along.x + err.x * 0.6f, 0.0f, along.z + err.z * 0.6f);
             const float len = std::max(1e-4f, std::sqrt(want.x * want.x + want.z * want.z));
             want = want * (std::clamp(len, 0.6f * sp.cruise_mps, 1.5f * sp.cruise_mps) / len);
             const LiveWorld::Reading ground = groundAt(input, b.pose.at);
-            const float rise = ground.valueOr(0.0f) + layerOf(b, sp) - b.pose.at.y;
-            want.y = std::clamp(rise * 0.6f, -0.35f * sp.cruise_mps, 0.5f * sp.cruise_mps);
+            const float rise = ground.valueOr(0.0f) + (stoop ? 3.0f : layerOf(b, sp)) - b.pose.at.y;
+            want.y = std::clamp(rise * 0.6f, (stoop ? -0.9f : -0.35f) * sp.cruise_mps,
+                                0.5f * sp.cruise_mps);
             b.vel = b.vel + (want - b.vel) * 0.25f;
             b.pose.at = b.pose.at + b.vel * kDt;
             if (ground.known) {
@@ -892,9 +1110,15 @@ class BirdWorldImpl final : public BirdWorld {
     std::vector<BirdSpecies> species_;
     std::vector<Bird> birds_;
     std::vector<int32_t> perch_owner_;
+    std::vector<int32_t> owned_perches_;
+    mutable std::unordered_map<uint64_t, std::vector<int32_t>> perch_grid_cells_;
+    mutable const BirdPerch* perch_grid_ptr_ = nullptr;
+    mutable size_t perch_grid_size_ = 0;
+    mutable uint64_t perch_grid_sig_ = 0;
     std::vector<BirdPose> poses_;
     BirdStats stats_;
     bool has_step_ = false;
+    uint64_t habitat_revision_ = 0;
     bool needs_rebuild_ = true;
     int64_t current_step_ = 0;
     float alpha_ = 1.0f; // where the picture is between the last two steps

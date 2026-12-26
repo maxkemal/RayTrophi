@@ -23,6 +23,15 @@ from typing import Any
 
 CANONICAL_CLIPS = ("idle", "walk", "run", "graze", "rest", "alert", "fly", "glide", "swim")
 
+FAMILY_RULES: dict[str, dict[str, Any]] = {
+    "arthropod": {"budgets": (8500, 700, 80), "required_clips": ("idle",)},
+    "fish": {"budgets": (4000, 600, 60), "required_clips": ("idle", "swim")},
+    "quadruped": {"budgets": (16000, 5000, 1500), "required_clips": ("idle",)},
+    "bird": {"budgets": (15000, 1100, 60), "required_clips": ("idle", "fly")},
+    "amphibian": {"budgets": (16000, 5000, 1500), "required_clips": ("idle",)},
+    "reptile": {"budgets": (16000, 5000, 1500), "required_clips": ("idle",)},
+}
+
 COMPONENT_TYPES = {
     5120: ("b", 1),
     5121: ("B", 1),
@@ -436,12 +445,60 @@ def inspect_model(path: Path, samples_per_clip: int = 8, stride_m: float | None 
         )
 
 
+def check_family_budget(path: Path, family: str, lod: int) -> tuple[bool, dict[str, Any]]:
+    if family not in FAMILY_RULES:
+        raise ValueError(f"Unknown family '{family}'. Expected one of: {', '.join(FAMILY_RULES)}")
+    if lod not in (0, 1, 2):
+        raise ValueError(f"Invalid LOD {lod}; expected 0, 1, or 2")
+    gltf, _ = load_glb(path)
+    tris = 0
+    for mesh in gltf.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            if "indices" in prim:
+                tris += int(gltf["accessors"][prim["indices"]]["count"]) // 3
+            elif "POSITION" in prim.get("attributes", {}):
+                tris += int(gltf["accessors"][prim["attributes"]["POSITION"]]["count"]) // 3
+    clips = sorted({(a.get("name") or "").lower() for a in gltf.get("animations", [])})
+    rule = FAMILY_RULES[family]
+    limit = rule["budgets"][lod]
+    missing_req = [c for c in rule["required_clips"] if c not in clips]
+    ok = (tris > 0) and (tris <= limit) and (not missing_req)
+    return ok, {
+        "file": str(path),
+        "family": family,
+        "lod": lod,
+        "triangles": tris,
+        "budget": limit,
+        "clips": clips,
+        "missing_required_clips": missing_req,
+        "ok": ok,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("glb", type=Path, help="Path to GLB file")
     parser.add_argument("--samples", type=int, default=8, help="Frames sampled per clip")
     parser.add_argument("--stride", type=float, default=None, help="Expected stride length in meters")
+    parser.add_argument("--family", choices=sorted(FAMILY_RULES.keys()), default=None,
+                        help="Validate triangle budget and required clips for a Creature Studio family")
+    parser.add_argument("--lod", type=int, default=0, choices=(0, 1, 2),
+                        help="LOD level (0..2) used with --family")
+    parser.add_argument("--json", action="store_true", help="Print machine-readable family report")
     args = parser.parse_args()
+    if args.family:
+        ok, report = check_family_budget(args.glb, args.family, args.lod)
+        if args.json:
+            print(json.dumps(report, indent=2))
+        else:
+            inspect_model(args.glb, samples_per_clip=args.samples, stride_m=args.stride)
+            status = "PASS" if ok else "FAIL"
+            print(
+                f"  family[{args.family} LOD{args.lod}]: {status} "
+                f"tris={report['triangles']}/{report['budget']} "
+                f"missing_required={report['missing_required_clips']}"
+            )
+        return 0 if ok else 1
     inspect_model(args.glb, samples_per_clip=args.samples, stride_m=args.stride)
     return 0
 

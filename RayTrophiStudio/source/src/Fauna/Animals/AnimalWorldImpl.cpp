@@ -1,4 +1,6 @@
+#include "../SpeciesRemap.h"
 #include "AnimalWorldImpl.h"
+#include "../FaunaBehaviors.h"
 
 #include "LiveWorld/EntityKey.h"
 
@@ -19,7 +21,7 @@ constexpr int kMaxCatchUpHops = 12;  // bounded wake-up work
 constexpr float kHerdMaxRadiusM = 25.0f;
 
 constexpr uint32_t kSnapMagic = 0x4D494E41u; // "ANIM"
-constexpr uint32_t kSnapVersion = 2u;
+constexpr uint32_t kSnapVersion = 3u;
 
 constexpr uint32_t kStreamPosX = 10;
 constexpr uint32_t kStreamPosZ = 11;
@@ -146,7 +148,11 @@ bool AnimalWorldImpl::setSpecies(const std::string& json_text, std::string& erro
     } else {
         species_.push_back(std::move(parsed));
     }
-    needs_rebuild_ = true;
+    if (has_step_) {
+        density_changed_ = true;
+    } else {
+        needs_rebuild_ = true;
+    }
     return true;
 }
 
@@ -158,7 +164,7 @@ bool AnimalWorldImpl::enableSpecies(const std::string& id, bool enabled) {
     }
     if (it->enabled != enabled) {
         it->enabled = enabled;
-        needs_rebuild_ = true;
+        density_changed_ = true;
     }
     return true;
 }
@@ -251,6 +257,11 @@ void AnimalWorldImpl::rebuild(const AnimalInput& input, int64_t fast_step, int64
                                      16.0f;
                     const float px = hx + ox;
                     const float pz = hz + oz;
+                    if (input.spawnFilter.allows &&
+                        !input.spawnFilter.allows(sp.id.c_str(), px, pz, input.spawnFilter.user)) {
+                        ++created;
+                        continue;
+                    }
                     const LiveWorld::EntityKey key{sp.source_id, LiveWorld::cellAt(px, pz),
                                                    created + 1};
                     if (input.ledger &&
@@ -323,7 +334,8 @@ void AnimalWorldImpl::rebuild(const AnimalInput& input, int64_t fast_step, int64
 
     // Nor does anybody vanish there: the surplus leaves at a later change, out of sight.
     for (size_t i = 0; i < living.size(); ++i) {
-        if (!kept[i] && !living[i].dead && living[i].form != AnimalForm::Record) {
+        if (!kept[i] && !living[i].dead && living[i].form != AnimalForm::Record &&
+            species_[living[i].species].enabled) {
             records_.push_back(living[i]);
         }
     }
@@ -446,6 +458,15 @@ float AnimalWorldImpl::strollYaw(const Record& r, double seconds) const {
 void AnimalWorldImpl::stepRecordCoarse(Record& r, const AnimalInput& input,
                                        const LiveWorld::ClockSample& clock, float dt) {
     const AnimalSpecies& sp = species_[r.species];
+    if (r.climb.height > 0) {
+        // Off-screen records have no bark contact. Resume on the last known ground.
+        r.climb = {};
+        r.pos.y = r.ground_y;
+        r.prev_pos = r.pos;
+        r.up = Vec3(0, 1, 0);
+    }
+    r.decision = {};
+    r.memory = Cue::None;
     // Needs follow the whole gap; a walk never turns into a leap.
     const float move_dt = std::min(dt, 60.0f);
     r.needs.hunger = clamp01(r.needs.hunger + sp.hunger_rate_per_s * dt);
@@ -599,7 +620,15 @@ void AnimalWorldImpl::buildHerdCenters(const AnimalInput& input) {
         const float base_detect_m =
             (input.moon_light >= 0.0f && is_night_herd) ? (25.0f * (0.65f + 0.70f * moon)) : 25.0f;
         for (const Threat& t : input.threats) {
+            if (t.audible) {
+                h.heard |= (center - t.at).length() <= t.radius;
+                continue;
+            }
             if (distXZ(center, t.at) <= base_detect_m + t.radius) {
+                if (Behaviors::sightBlocked(input, center, t.at)) {
+                    h.blocked = true;
+                    continue;
+                }
                 const float dx = center.x - t.at.x;
                 const float dz = center.z - t.at.z;
                 const float len = std::max(1e-4f, std::sqrt(dx * dx + dz * dz));
@@ -626,7 +655,8 @@ void AnimalWorldImpl::buildHerdCenters(const AnimalInput& input) {
                 if (pred.dead || pred.herd == h.herd || !species_[pred.species].predator) {
                     continue;
                 }
-                if (distXZ(center, pred.pos) <= 22.0f) {
+                if (distXZ(center, pred.pos) <= 22.0f &&
+                    !Behaviors::sightBlocked(input, center, pred.pos)) {
                     const float dx = center.x - pred.pos.x;
                     const float dz = center.z - pred.pos.z;
                     const float len = std::max(1e-4f, std::sqrt(dx * dx + dz * dz));
@@ -671,6 +701,41 @@ void AnimalWorldImpl::stepFastAnimal(Record& r, const AnimalInput& input,
     r.needs.tiredness = clamp01(r.needs.tiredness + sp.tire_rate_per_s * dt);
 
     const HerdCenter* hc = findHerdCenter(r.herd);
+    r.decision = {};
+    const int64_t step = fastStepFor(clock.seconds);
+    const auto* cue = Behaviors::perceive(input, r.pos, double(step - 1) / 10, r.decision);
+    const bool danger = cue && cue->kind == Cue::Threat;
+    if (hc && hc->blocked) {
+        r.decision.blocked_by_los = true;
+        if (!cue) {
+            r.decision.reason = DecisionReason::Occluded;
+            r.decision.stimulus = Cue::Threat;
+        }
+    }
+    if (danger || (cue && cue->kind == Cue::Sound) || (hc && (hc->startled || hc->heard))) {
+        r.memory = danger || (hc && hc->startled) ? Cue::Threat : Cue::Sound;
+        r.sensed_step = step;
+        r.decision.memory_age_s = 0;
+        if (hc && hc->heard && !danger) {
+            r.decision.stimulus = Cue::Sound;
+            r.decision.reason = DecisionReason::Heard;
+        }
+        if (hc && hc->startled && !danger) {
+            r.decision.stimulus = Cue::Threat;
+            r.decision.reason = DecisionReason::Seen;
+        }
+    } else if (r.memory != Cue::None && step - r.sensed_step <= 20) {
+        r.decision.memory_age_s = float(step - r.sensed_step) * 0.1f;
+        r.decision.stimulus = r.memory;
+        r.decision.reason = DecisionReason::Memory;
+    } else {
+        r.memory = Cue::None;
+    }
+    if (danger && !sp.predator && !r.fleeing && r.flee_delay <= 0.0f) {
+        const Vec3 delta = r.pos - cue->at;
+        r.flee_dir = delta * (1.f / std::max(0.001f, delta.length()));
+        r.flee_delay = 0.2f + 0.8f * LiveWorld::random01(settings_.seed, r.key, 99u);
+    }
     if (!sp.predator && hc && hc->startled && !r.fleeing && r.flee_delay <= 0.0f) {
         r.flee_delay = 0.2f + 0.8f * LiveWorld::random01(settings_.seed, r.key, 99u);
         r.flee_dir = hc->flee_dir;
@@ -688,7 +753,19 @@ void AnimalWorldImpl::stepFastAnimal(Record& r, const AnimalInput& input,
     float desired_yaw = r.yaw;
     bool has_move_dir = false;
 
-    if (sp.predator) {
+    if (!r.fleeing && r.memory != Cue::None) {
+        r.act = AnimalAct::Alert;
+    } else if (!r.fleeing && cue && cue->kind == Cue::Food) {
+        if (distXZ(r.pos, cue->at) <= 2.f) {
+            r.act = AnimalAct::Graze;
+            r.needs.hunger = clamp01(r.needs.hunger - dt * 0.03f);
+        } else {
+            r.act = AnimalAct::Walk;
+            desired_speed = sp.walk_mps;
+            desired_yaw = std::atan2(cue->at.x - r.pos.x, cue->at.z - r.pos.z);
+            has_move_dir = true;
+        }
+    } else if (sp.predator) {
         // Predator hunt state machine (P5b). attack_player is OFF by default.
         constexpr HuntSettings kHunt{};
         if (r.hunt_timer > 0.0f) {
@@ -704,7 +781,7 @@ void AnimalWorldImpl::stepFastAnimal(Record& r, const AnimalInput& input,
                     continue;
                 }
                 const float d = distXZ(r.pos, o.pos);
-                if (d < best_d) {
+                if (d < best_d && !Behaviors::sightBlocked(input, r.pos, o.pos)) {
                     best_d = d;
                     best_prey = &o;
                 }
@@ -761,6 +838,8 @@ void AnimalWorldImpl::stepFastAnimal(Record& r, const AnimalInput& input,
             }
         }
     } else if (r.fleeing) {
+        r.decision.reason = DecisionReason::Escape;
+        r.decision.stimulus = Cue::Threat;
         r.flee_timer -= dt;
         r.needs.fear = clamp01(r.flee_timer / 5.0f);
         r.act = AnimalAct::Flee;
@@ -896,7 +975,31 @@ void AnimalWorldImpl::stepFastAnimal(Record& r, const AnimalInput& input,
         r.pos.z += (steer.z / slen) * sstep;
     }
 
-    if (input.environment) {
+    bool onTrunk = false;
+    bool climbingMotion = false;
+    if (sp.id == "animal.squirrel") {
+        Behaviors::SurfaceSample sample;
+        auto trunks = input.trunks;
+        if (input.trunks_sorted_x && !trunks.empty()) {
+            const float x = r.climb.height > 0 ? r.climb.base.x : r.prev_pos.x;
+            const auto first = std::lower_bound(trunks.begin(), trunks.end(), x - 6.f,
+                [](const auto& tree, float bound) { return tree.base.x < bound; });
+            const auto last = std::upper_bound(first, trunks.end(), x + 6.f,
+                [](float bound, const auto& tree) { return bound < tree.base.x; });
+            trunks = {first, last};
+        }
+        climbingMotion = Behaviors::stepClimb(r.climb, trunks, r.prev_pos, r.ground_y,
+                                               r.fleeing || danger, dt, sample);
+        if (climbingMotion) {
+            r.pos = sample.position;
+            r.up = sample.up;
+            r.yaw = sample.yaw;
+            r.act = AnimalAct::Walk;
+            onTrunk = sample.active || r.climb.height > 0;
+            r.decision.reason = DecisionReason::Climb;
+        }
+    }
+    if (!onTrunk && input.environment) {
         auto es = input.environment->sample(r.pos, clock, LiveWorld::kGround | LiveWorld::kSlope);
         if (es.slope_deg.known && es.slope_deg.value > sp.max_slope_deg) {
             r.pos = r.prev_pos;
@@ -920,7 +1023,8 @@ void AnimalWorldImpl::stepFastAnimal(Record& r, const AnimalInput& input,
         r.pos = r.prev_pos;
     }
 
-    const float real_moved = distXZ(r.prev_pos, r.pos);
+    const float real_moved = climbingMotion ? (r.pos - r.prev_pos).length()
+                                            : distXZ(r.prev_pos, r.pos);
     r.speed_mps = real_moved / dt;
     const float ratio = (sp.flee_mps > sp.walk_mps)
                             ? std::clamp((r.speed_mps - sp.walk_mps) / (sp.flee_mps - sp.walk_mps),
@@ -947,6 +1051,8 @@ void AnimalWorldImpl::stepFastAnimal(Record& r, const AnimalInput& input,
 }
 
 void AnimalWorldImpl::writePose(const Record& r, AnimalPose& out) const {
+    out.decision = r.decision;
+    out.climbing = r.climb.height > 0 && r.up.y < 0.5f;
     out.key = r.key;
     out.herd = r.herd;
     out.at = r.pos;
@@ -979,7 +1085,8 @@ void AnimalWorldImpl::rebuildPoses(double clock_seconds) {
         writePose(r, p);
         p.at = Vec3(lerpF(r.prev_pos.x, r.pos.x, alpha), lerpF(r.prev_pos.y, r.pos.y, alpha),
                     lerpF(r.prev_pos.z, r.pos.z, alpha));
-        p.yaw = wrapAngle(r.prev_yaw + angleDiff(r.prev_yaw, r.yaw) * alpha);
+        p.yaw = p.climbing ? r.yaw :
+            wrapAngle(r.prev_yaw + angleDiff(r.prev_yaw, r.yaw) * alpha);
         poses_.push_back(p);
     }
 }
@@ -987,13 +1094,26 @@ void AnimalWorldImpl::rebuildPoses(double clock_seconds) {
 void AnimalWorldImpl::advance(const AnimalInput& input) {
     const int64_t target_fast = fastStepFor(input.clock.seconds);
     const int64_t target_rec = recordStepFor(input.clock.seconds);
+    const auto& filter = input.spawnFilter;
+    const bool habitatChanged = habitat_revision_ != filter.revision;
+    habitat_revision_ = filter.revision;
 
     if (!has_step_ || needs_rebuild_ || input.clock.jumped ||
         input.clock.seconds < last_seconds_ || target_fast < current_fast_step_) {
         rebuild(input, target_fast, target_rec);
         return;
     }
-    if (density_changed_) {
+    if (habitatChanged && filter.allows) {
+        const float alpha = static_cast<float>(
+            std::clamp(input.clock.seconds * 10.0 - double(current_fast_step_), 0.0, 1.0));
+        std::erase_if(records_, [&](const Record& r) {
+            const auto& id = species_[r.species].id;
+            const Vec3 at = r.prev_pos + (r.pos - r.prev_pos) * alpha;
+            return !filter.allows(id.c_str(), r.pos.x, r.pos.z, filter.user) ||
+                   !filter.allows(id.c_str(), at.x, at.z, filter.user);
+        });
+    }
+    if (density_changed_ || habitatChanged) {
         rebuild(input, target_fast, target_rec, true);
         return;
     }
@@ -1037,9 +1157,11 @@ void AnimalWorldImpl::advance(const AnimalInput& input) {
         const int64_t capped = std::min<int64_t>(due_fast, 20);
         stats_.steps = static_cast<uint32_t>(capped);
         for (int64_t s = 0; s < capped; ++s) {
+            auto clock = input.clock;
+            clock.seconds = double(target_fast - capped + s + 1) / 10.0;
             buildHerdCenters(input);
             for (size_t idx : near_indices_) {
-                stepFastAnimal(records_[idx], input, input.clock, kFastDt);
+                stepFastAnimal(records_[idx], input, clock, kFastDt);
             }
             pending_disturbs_.clear();
         }
@@ -1060,6 +1182,15 @@ std::span<const AnimalPose> AnimalWorldImpl::poses() const {
 
 std::span<const Intake> AnimalWorldImpl::intakes() const {
     return intakes_;
+}
+
+size_t AnimalWorldImpl::memoryBytes() const {
+    return sizeof(*this) + species_.capacity() * sizeof(AnimalSpecies) +
+           records_.capacity() * sizeof(Record) +
+           (near_indices_.capacity() + scratch_order_.capacity()) * sizeof(size_t) +
+           herd_centers_.capacity() * sizeof(HerdCenter) +
+           pending_disturbs_.capacity() * sizeof(PendingDisturb) +
+           poses_.capacity() * sizeof(AnimalPose) + intakes_.capacity() * sizeof(Intake);
 }
 
 AnimalStats AnimalWorldImpl::stats() const {
@@ -1165,6 +1296,15 @@ std::vector<uint8_t> AnimalWorldImpl::snapshot() const {
         writePod(buf, r.last_record_step);
         writePod(buf, r.flee_dir);
         writeKey(buf, r.prey_key);
+        writePod(buf, r.memory);
+        writePod(buf, r.sensed_step);
+        writePod(buf, r.flee_delay);
+        writePod(buf, r.climb.base);
+        writePod(buf, r.climb.height);
+        writePod(buf, r.climb.cooldown);
+        writePod(buf, r.climb.angle);
+        writePod(buf, uint8_t(r.climb.descending));
+        writePod(buf, r.up);
     }
     return buf;
 }
@@ -1174,17 +1314,18 @@ bool AnimalWorldImpl::restore(std::span<const uint8_t> state) {
     uint32_t magic = 0;
     uint32_t ver = 0;
     if (!readPod(state, off, magic) || !readPod(state, off, ver) ||
-        magic != kSnapMagic || ver != kSnapVersion) {
+        magic != kSnapMagic || (ver != 2u && ver != kSnapVersion)) {
         return false;
     }
 
+    SpeciesRemap remap(species_);
     uint32_t sc = 0;
-    if (!readPod(state, off, sc) || sc != species_.size()) {
+    if (!readPod(state, off, sc) || sc > 65536u) {
         return false;
     }
     for (uint32_t i = 0; i < sc; ++i) {
         std::string id;
-        if (!readStr(state, off, id) || id != species_[i].id) {
+        if (!readStr(state, off, id) || !remap.append(id)) {
             return false;
         }
     }
@@ -1228,7 +1369,27 @@ bool AnimalWorldImpl::restore(std::span<const uint8_t> state) {
             !readPod(state, off, r.flee_dir) || !readKey(state, off, r.prey_key)) {
             return false;
         }
-        if (r.species >= species_.size() || fm > 2 || ac >= static_cast<uint8_t>(AnimalAct::Count)) {
+        if (ver >= 3 && (!readPod(state, off, r.memory) || r.memory > Cue::Threat ||
+                         !readPod(state, off, r.sensed_step) || r.sensed_step > nfast ||
+                         (r.memory != Cue::None && r.sensed_step < 0) ||
+                         !readPod(state, off, r.flee_delay) || !std::isfinite(r.flee_delay) ||
+                         r.flee_delay < 0 || r.flee_delay > 1)) {
+            return false;
+        }
+        if (ver >= 3) {
+            uint8_t descending = 0;
+            if (!readPod(state, off, r.climb.base) || !isFiniteVec(r.climb.base) ||
+                !readPod(state, off, r.climb.height) || !(r.climb.height >= 0 && r.climb.height <= 5) ||
+                !readPod(state, off, r.climb.cooldown) ||
+                !(r.climb.cooldown >= 0 && r.climb.cooldown <= 4) ||
+                !readPod(state, off, r.climb.angle) || !std::isfinite(r.climb.angle) ||
+                !readPod(state, off, descending) || descending > 1 ||
+                !readPod(state, off, r.up) || !isFiniteVec(r.up)) {
+                return false;
+            }
+            r.climb.descending = descending != 0;
+        }
+        if (r.species >= sc || fm > 2 || ac >= static_cast<uint8_t>(AnimalAct::Count)) {
             return false;
         }
         r.form = static_cast<AnimalForm>(fm);
@@ -1239,9 +1400,12 @@ bool AnimalWorldImpl::restore(std::span<const uint8_t> state) {
         return false;
     }
 
+    remap.apply(new_records, [](auto& row) -> uint16_t& { return row.species; });
     settings_ = ns;
     has_step_ = nh;
     needs_rebuild_ = nr;
+    habitat_revision_ = 0;
+    density_changed_ = false; // a resize asked for before the restore is not about these animals
     current_fast_step_ = nfast;
     current_record_step_ = nrec;
     last_seconds_ = nsec;

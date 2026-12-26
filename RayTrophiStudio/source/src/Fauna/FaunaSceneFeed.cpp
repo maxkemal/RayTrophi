@@ -1,4 +1,7 @@
 #include "FaunaSceneFeed.h"
+#include "FaunaAlerts.h"
+#include "FaunaHabitatRegions.h"
+#include "TerrainManager.h"
 #include "Core/PlayerCharacterController.h"
 #include "FaunaHost.h"
 #include "Game/GameRuntime.h"
@@ -78,11 +81,13 @@ void mix(uint64_t& h, uint64_t v) {
 uint64_t scatterPlacementKey(const std::vector<InstanceGroup>& groups, uint64_t shoreVersion) {
     uint64_t h = 1;
     mix(h, shoreVersion);
+    mix(h, scatterHabitatTagRevision());
     for (const auto& group : groups) {
         if (group.transient) continue;
         const auto& rest = group.initial_instances.size() == group.instances.size()
             ? group.initial_instances : group.instances;
         mix(h, static_cast<uint64_t>(group.id));
+        mix(h, std::hash<std::string>{}(group.name));
         mix(h, std::hash<std::string>{}(group.scatter.id));
         mix(h, group.scatter.next_brush);
         mix(h, group.scatter.keys.size());
@@ -122,17 +127,64 @@ float flowerHeight(const ScatterSource& source) {
     return top;
 }
 
+float sourceTopHeight(const ScatterSource& source) {
+    float top = -1.0f;
+    for (const auto& mesh : source.flat_meshes) {
+        if (!mesh || !mesh->geometry) continue;
+        const auto* p = mesh->geometry->get_positions();
+        if (!p) continue;
+        for (size_t i = 0, n = mesh->geometry->get_vertex_count(); i < n; ++i) {
+            top = (std::max)(top, p[i].y - source.mesh_center.y);
+        }
+    }
+    return top < 0.0f ? 0.0f : top;
+}
+
 void rebuildScatter(Feed& f, const std::vector<InstanceGroup>& groups) {
     f.scatter.clear();
+    HabitatRegionRegistry::ScatterPoints points;
     for (const auto& group : groups) {
         if (group.transient) continue;
+        AttractorKind tagKind = AttractorKind::Flower;
+        const bool tagged = scatterHabitatTag(group.name, tagKind) ||
+                            scatterHabitatTag(group.scatter.id, tagKind);
         f.heights.clear();
-        for (const auto& source : group.sources) f.heights.push_back(flowerHeight(source));
-        f.scatter.addGroup(group, f.heights);
+        for (const auto& source : group.sources) {
+            f.heights.push_back(tagged ? sourceTopHeight(source) : flowerHeight(source));
+        }
+        f.scatter.addGroup(group, f.heights, tagged ? tagKind : AttractorKind::Flower);
+        // Publish XZ scatter positions for X8 per-species ScatterGroup habitat rules.
+        const auto& rest = group.initial_instances.size() == group.instances.size()
+            ? group.initial_instances : group.instances;
+        std::vector<std::array<float, 2>> pts;
+        pts.reserve(rest.size());
+        for (const auto& inst : rest) {
+            pts.push_back({inst.position.x, inst.position.z});
+        }
+        if (!group.name.empty()) {
+            points.emplace_back(group.name, pts);
+        }
+        if (!group.scatter.id.empty() && group.scatter.id != group.name) {
+            points.emplace_back(group.scatter.id, std::move(pts));
+        }
     }
+    habitatRegions().replaceScatterPoints(std::move(points));
     if (f.shore.valid()) f.scatter.addShore(f.shore, LiveWorld::sourceId("water.shore"));
 }
 } // namespace
+
+bool evaluateSceneTerrainMask(const std::string& mask, float x, float z,
+                              bool& knownMask, void*) {
+    auto& tm = TerrainManager::getInstance();
+    if (mask.size() == 7 && mask.rfind("splat.", 0) == 0 && mask[6] >= '0' && mask[6] <= '3') {
+        const float v = tm.sampleSplatChannel(x, z, mask[6] - '0');
+        knownMask = (v >= 0.0f);
+        return knownMask && v >= 0.35f;
+    }
+    const float v = tm.sampleAnalysisField(x, z, mask);
+    knownMask = (v >= 0.0f);
+    return knownMask && v >= 0.35f;
+}
 
 bool playerThreat(Threat& player) {
     const auto& controller = AppRuntime::characterController();
@@ -143,6 +195,10 @@ bool playerThreat(Threat& player) {
 #endif
     if (playing) player.at = controller.position();
     return playing;
+}
+
+void alertFauna(const Vec3& at, float radius, AlertSource source, double seconds) {
+    pushAlert(at, radius, source, LiveWorld::worldState().clock.seconds, seconds);
 }
 
 const World* faunaWorld() noexcept { return sceneWorld; }
@@ -157,7 +213,8 @@ void resetFaunaFeed() noexcept {
 unsigned faunaSceneGeneration() noexcept { return generation; }
 
 void tickFaunaForScene(SceneData& scene, double dt) {
-    if (!faunaEnabled()) {
+    const bool insects = faunaEnabled();
+    if (!insects && !habitatRegions().usesScatter()) {
         feed.reset();
         return;
     }
@@ -181,6 +238,9 @@ void tickFaunaForScene(SceneData& scene, double dt) {
         f.scatterKey = key;
         f.built = true;
     }
+    if (!insects) {
+        return;
+    }
     f.lights.update(scene.lights);
 
     HostInput in;
@@ -198,7 +258,10 @@ void tickFaunaForScene(SceneData& scene, double dt) {
     in.lightsKnown = true;
 
     Threat player;
-    if (playerThreat(player)) in.threats = std::span<const Threat>(&player, 1);
+    std::vector<Threat> threats;
+    gatherThreats(clock.seconds, playerThreat(player), player, threats, false);
+    if (!threats.empty()) in.threats = threats;
+    in.spawnFilter = habitatRegions().makeSpawnFilter(&evaluateSceneTerrainMask);
     tickFauna(dt, in);
 }
 } // namespace Fauna

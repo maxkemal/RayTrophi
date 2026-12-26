@@ -82,6 +82,8 @@ checkpoints, not proof that a later build/listening/physics gate passed.
 | [HYBRID_RASTER_COST_ROADVALLEY.md](HYBRID_RASTER_COST_ROADVALLEY.md) | **REFERANS 2026-12-25:** hibrit raster maliyeti (RT gölge, prob, ekran GI) ve sıçrama açıkken prob alanının sürekli sıfırlanması |
 | [HANDOFF_HYBRID_ANTIGRAVITY.md](HANDOFF_HYBRID_ANTIGRAVITY.md) | **AKTİF 2026-12-25:** hibrit raster işlerinin Antigravity'ye devri |
 | [HANDOFF_REALTIME_RT_RESEARCH.md](HANDOFF_REALTIME_RT_RESEARCH.md) | **AKTİF 2026-12-25:** hibrit + tam RT'yi oyuna taşıma araştırması, OIDN kararı ve yol haritası görevi (Antigravity) |
+| [FAUNA_CREATOR_STUDIO_MASTER_PLAN.md](FAUNA_CREATOR_STUDIO_MASTER_PLAN.md) | **AKTİF 2026-12-26:** Gerçekçi canlı üretimi ana planı ve iş sırası F1–F8; ilk hedef tek inandırıcı kurt |
+| [CREATURE_STUDIO_PLAN.md](CREATURE_STUDIO_PLAN.md) | **AKTİF 2026-12-26:** Creature Studio: tarifle hayvan, kuş, balık ve böcek üretimi; Living World inceleme bulguları; Codex X1–X8, Antigravity A1–A8, kapılar |
 | [HANDOFF_LIVING_WORLD.md](HANDOFF_LIVING_WORLD.md) | **AKTİF 2026-12-22:** Yaşayan Dünya devir notu: ne bitti, sırada W3 |
 | [wildlife_audition/index.html](wildlife_audition/index.html) | Hayvan sesi klipleri dinleme sayfası (42 klip, kaynak ve lisans; veri `assets/audio/wildlife/SOURCES.json`) |
 | [LIVING_WORLD_PLAN.md](LIVING_WORLD_PLAN.md) | **AKTİF 2026-12-22:** Yaşayan Dünya ana planı: kararlar, aşamalar A0–A5, Claude/Codex/Antigravity iş bölümü. Yalnız sözleşme başlıkları yazıldı |
@@ -283,6 +285,7 @@ Volume shadow implementation: [REALTIME_VOLUME_SHADOWS.md](REALTIME_VOLUME_SHADO
 
 | Document | Area |
 |---|---|
+| [ONLINE_ASSET_LIBRARY_PLAN.md](ONLINE_ASSET_LIBRARY_PLAN.md) | **TASLAK 2026-12-26:** SimReady ve yerel Megascans için ön izlemeli varlık kütüphanesi, `asset.*` IPC, P0–P6; uygulama Antigravity |
 | [SEMANTIC_GEOMETRY_COMPILER.md](SEMANTIC_GEOMETRY_COMPILER.md) | **AKTİF 2026-12-22:** ajanın kısa metinle model tarif ettiği, motorun mesh ürettiği derleyici. Kaynak envanteri, dil, IPC yüzeyi, F0–F4 fazları. F0 geçti, F1 (`model.*`) canlı. İki token ölçümü: motorda %17 ucuz, sandalyede kazanç yok (§17). Konik boru ve yay (§18) ile sahne nesneleri için Mesh Boolean aracı (§19) derleme bekliyor. |
 | [VISIBILITY_RENDER_PLAN.md](VISIBILITY_RENDER_PLAN.md) | **AKTİF 2026-12-25:** Tek geçişli raster yazıldı ve varsayılan; Vadi 48,6 → 33,2 ms, kod haritası ve sıradakiler |
 | [LIVING_WORLD_ROADMAP.md](LIVING_WORLD_ROADMAP.md) | **TASLAK 2026-12-22:** Yaşayan Dünya ekosistem tasarımı: ortak sorgu, biyom, habitat, coğrafya. Sıra için LIVING_WORLD_PLAN.md |

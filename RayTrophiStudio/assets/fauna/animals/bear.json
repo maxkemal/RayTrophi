@@ -3,7 +3,18 @@
   "id": "animal.bear",
   "name": "Brown Bear",
   "enabled": true,
-  "model": "",
+  "model": {
+    "recipe": {
+      "id": "animal.bear",
+      "plan": "quadruped",
+      "preset": "bear",
+      "seed": 1,
+      "params": {}
+    },
+    "scale": 1.0,
+    "forward": "+z",
+    "lod_distances_m": [14.0, 40.0]
+  },
   "shoulder_m": 1.15,
   "length_m": 2.10,
   "mass_kg": 240.0,

@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "insect.moth",
+  "name": "Night Moth",
+  "enabled": true,
+  "model": {
+    "recipe": {
+      "id": "insect.moth",
+      "plan": "arthropod",
+      "preset": "moth",
+      "seed": 1,
+      "params": {}
+    },
+    "scale": 1.0,
+    "forward": "+z",
+    "lod_distances_m": [3.0, 9.0, 20.0]
+  },
+  "density": 1.6,
+  "group_size": [1, 3],
+  "flight": {
+    "speed_mps": [1.2, 2.8],
+    "height_m": [0.5, 3.5],
+    "wing_hz": [12.0, 18.0],
+    "wing_stroke_rad": 1.05,
+    "wing_rest_rad": 0.25,
+    "perch_wing_hz": [0.0, 0.0],
+    "perch_wing_stroke_rad": 0.0,
+    "perch_wing_rest_rad": 0.20,
+    "jitter_amp_m": 0.28,
+    "jitter_hz": 2.4,
+    "hover_probability": 0.20,
+    "perch_seconds": [3.0, 10.0]
+  },
+  "activity": {
+    "hour": [[0.0, 0.0, 0.22, 0.27], [0.76, 0.82, 1.0, 1.0]],
+    "season": [[0.14, 0.24, 0.80, 0.90]],
+    "temperature_k": [275.15, 280.15, 304.15, 310.15],
+    "rain_max_mm_per_h": 0.5,
+    "wind_max_mps": 6.5
+  },
+  "attraction": {
+    "kinds": ["flower", "shrub"],
+    "weights": [0.7, 0.5],
+    "absent_factor": 0.5,
+    "max_distance_m": 22.0,
+    "revisit_penalty": 0.3
+  },
+  "water": { "required": false, "max_distance_m": 0.0 },
+  "escape": {
+    "distance_m": 1.0,
+    "speed_multiplier": 1.7,
+    "cooldown_seconds": [1.5, 3.5],
+    "hide_recovery_seconds": [6.0, 15.0]
+  },
+  "behaviors": {
+    "wander": true, "perch": true, "swarm": false,
+    "seek_light": true, "flee": true, "hide": false
+  },
+  "look": {
+    "body_color": [0.58, 0.49, 0.37],
+    "wing_color": [0.66, 0.56, 0.42],
+    "wing_edge_color": [0.28, 0.22, 0.16],
+    "glow_color": [0.0, 0.0, 0.0],
+    "glow_pulse_hz": 0.0,
+    "body_length_m": 0.024, "body_width_m": 0.008,
+    "wing_length_m": 0.028, "wing_width_m": 0.017,
+    "wing_pairs": 2,
+    "scale_range": [0.85, 1.2]
+  }
+}

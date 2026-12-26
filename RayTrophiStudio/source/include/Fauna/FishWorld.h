@@ -72,6 +72,7 @@ struct FishInput {
     // place, away from `viewer` where there is room.
     bool relocate = false;
     Vec3 viewer{0.0f, 0.0f, 0.0f};
+    SpawnFilter spawnFilter;
 };
 
 struct FishPose {

@@ -1,0 +1,8 @@
+{
+  "id": "animal.mountain_goat",
+  "plan": "quadruped",
+  "preset": "goat",
+  "seed": 1,
+  "mix": {},
+  "params": {}
+}

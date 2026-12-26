@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <span>
+#include <string_view>
 #include <vector>
 
 // Wildlife sound: which animals are heard, and recorded clips made ready for the mixer.
@@ -49,6 +50,9 @@ struct ActiveVoice {
 
 // File stem of a kind's clips; null for Silent.
 const char* clipStem(Kind kind);
+
+// Parses a species JSON sound name (stem or snake_case kind name) into Kind; Silent if unknown.
+Kind kindFromName(std::string_view name);
 
 // Picks up to 8 loudest non-silent voices for the listener.
 std::vector<ActiveVoice> selectVoices(std::span<const Emitter> emitters, const Vec3& listener,

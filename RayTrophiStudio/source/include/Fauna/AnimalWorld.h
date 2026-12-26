@@ -47,6 +47,34 @@ struct AnimalSettings {
     float region_m = 1000.0f; // half side of the populated square
 };
 
+enum class Cue : uint8_t { None, Food, Sound, Threat };
+enum class DecisionReason : uint8_t {
+    Routine, Food, Heard, Seen, Memory, Occluded, OutOfRange, Escape, Climb
+};
+
+struct AnimalStimulus {
+    Cue kind = Cue::None;
+    Vec3 at{0.0f};
+    float intensity = 1.0f;
+    double start_s = 0.0;
+    double duration_s = 1.0;
+};
+
+struct AnimalDecision {
+    Cue stimulus = Cue::None;
+    DecisionReason reason = DecisionReason::Routine;
+    bool blocked_by_los = false;
+    float memory_age_s = -1.0f;
+};
+
+struct SightBox {
+    Vec3 low, high;
+};
+
+namespace Behaviors {
+struct TrunkTarget;
+}
+
 struct AnimalInput {
     LiveWorld::ClockSample clock;
     Viewer viewer; // only `at` is used
@@ -56,6 +84,13 @@ struct AnimalInput {
     LiveWorld::ChangeLedger* huntLedger = nullptr;
     const LiveWorld::ChangeLedger* ledger = nullptr; // Removed: neither born nor kept
     float moon_light = -1.0f; // < 0 unknown (no effect), 0 no moon, 1 full moon overhead
+    SpawnFilter spawnFilter;
+    std::span<const AnimalStimulus> stimuli;
+    std::span<const SightBox> obstacles;
+    bool (*occluded)(const Vec3& from, const Vec3& to, const void* scene) = nullptr;
+    const void* sight_scene = nullptr;
+    std::span<const Behaviors::TrunkTarget> trunks;
+    bool trunks_sorted_x = false;
 };
 
 struct AnimalPose {
@@ -75,6 +110,8 @@ struct AnimalPose {
     uint16_t coatTint = 0;
     bool female = false;
     bool varied = false;
+    AnimalDecision decision;
+    bool climbing = false;
 };
 
 struct AnimalNeeds { // 0 none .. 1 most
@@ -136,6 +173,8 @@ class AnimalWorld {
     virtual std::span<const AnimalPose> poses() const = 0;
     virtual std::span<const Intake> intakes() const = 0; // of the last advance()
     virtual AnimalStats stats() const = 0;
+    // Owned working buffers and object, excluding shared assets and allocator overhead.
+    virtual size_t memoryBytes() const = 0;
 
     // Any animal, in any form. False: no such animal.
     virtual bool inspect(const LiveWorld::EntityKey& key, AnimalPose& pose,

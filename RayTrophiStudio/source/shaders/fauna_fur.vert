@@ -23,6 +23,7 @@ layout(location=10) flat out vec3 vTint;
 layout(location=8) flat out uvec3 vAtlas;
 
 layout(location=9) out vec3 vShell;
+layout(location=11) out vec3 vGrain;
 layout(push_constant) uniform Shell {
     uint corners;
     uint layers;
@@ -43,24 +44,43 @@ void main() {
     vAtlas = uvec3(ref.xy, block);
     FaunaPoint p = faunaModel(corner, place, rotation, ref, blend);
     FaunaTable t = FaunaTable(ref.xy);
-    float lengthM = uintBitsToFloat(t.data[t.colors + 6u*t.vertices + vertex]) * place.w;
-    // Blender fur_shells.py in the model's +Z forward, +Y up frame.
-    vec3 back = -vec3(sin(rotation.w), 0.0, cos(rotation.w));
-    vec3 up = rotation.xyz;
-    vec3 grain = dot(p.world - place.xyz,up) < shell.legHeight
-        ? back*0.1 - up : back - up*0.45;
-    grain -= p.normal * dot(grain,p.normal);
-    grain *= inversesqrt(max(1e-10,dot(grain,grain)));
-    p.world += lengthM * (p.normal*h*(1.0-0.45*h) + grain*h*h*0.8);
-    // Short feather lengths have a different coverage ramp. Zero (eye) stays zero.
-    vShell = vec3(h, fade * shell.rankFade, plume ? lengthM * 3.0 : lengthM);
+    uint colorBase = t.colors + 6u * vertex;
+    float lengthM = uintBitsToFloat(t.data[t.colors + 6u * t.vertices + vertex]) * place.w;
+    float furScaled = plume ? lengthM * 3.0 : lengthM;
+    vShell = vec3(h, fade * shell.rankFade, furScaled);
     vTint = coatTint(blend.w);
     vNormal = p.normal;
     vAlbedo = p.albedo;
+    vRoughness = uintBitsToFloat(t.data[colorBase + 3u]);
+
+    // Zero-fur surfaces (eyes, horns, claws, hooves) discard in fragment; skip grain,
+    // sky LUT and shadow cascade lookups for those vertices.
+    if (furScaled <= 0.0015 || vShell.y < 0.003) {
+        vView = frame.eye.xyz - p.world;
+        vSkyUp = vec3(0.0);
+        vSkyDown = vec3(0.0);
+        vSun = vec3(0.0);
+        vGrain = vec3(0.0, 1.0, 0.0);
+        gl_Position = frame.viewProj * vec4(p.world, 1.0);
+        return;
+    }
+
+    // Blender fur_shells.py in the model's +Z forward, +Y up frame.
+    vec3 back = -vec3(sin(rotation.w), 0.0, cos(rotation.w));
+    vec3 up = rotation.xyz;
+    vec3 grain = dot(p.world - place.xyz, up) < shell.legHeight
+        ? back * 0.1 - up : back - up * 0.45;
+    grain -= p.normal * dot(grain, p.normal);
+    grain *= inversesqrt(max(1e-10, dot(grain, grain)));
+    p.world += lengthM * (p.normal * h * (1.0 - 0.45 * h) + grain * h * h * 0.8);
+    vGrain = grain;
+
     vView = frame.eye.xyz - p.world;
-    vSkyUp = skyRadiance(vec3(0,1,0));
+    vSkyUp = skyRadiance(vec3(0.0, 1.0, 0.0));
     vSkyDown = vSkyUp * 0.22;
-    vSun = frame.sunRadiance.rgb * smoothstep(-0.02, 0.02, frame.sunDir.y) * sunVisibility(p.world);
-    vRoughness = faunaRoughness(corner, ref, blend);
-    gl_Position = frame.viewProj * vec4(p.world, 1);
+    float sunElev = smoothstep(-0.02, 0.02, frame.sunDir.y);
+    vSun = sunElev > 0.0
+        ? frame.sunRadiance.rgb * sunElev * sunVisibility(p.world)
+        : vec3(0.0);
+    gl_Position = frame.viewProj * vec4(p.world, 1.0);
 }

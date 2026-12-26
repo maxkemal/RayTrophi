@@ -20,8 +20,10 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 #include "scene_ui.h"
+#include "HairCardsUI.h"
 #include "UI/ColorControls.h"
 #include "UI/ModelLibraryUI.h"
+#include "UI/AssetLibraryUI.h"
 #include "UI/PropertyLayout.h"
 #include "UI/GizmoOcclusion.h"
 #include "PerfProfile.h"
@@ -2141,6 +2143,7 @@ void SceneUI::drawHairTabContent(UIContext& ctx)
     hairUI.render(ctx.renderer.getHairSystem(), selectedTris, &ctx.renderer, [&ctx, this]() {
         this->ensureCPUSyncForPicking(ctx);
     });
+    AppRuntime::drawHairCardsUI();
 
     ctx.renderer.hideInterpolatedHair = hairUI.shouldHideChildren();
 
@@ -5611,6 +5614,16 @@ bool SceneUI::drawOverlays(UIContext& ctx)
         [](void* owner, UIContext& context, const std::string& name, const Vec3& hit, const Vec3& lo, const Vec3& hi) {
             static_cast<SceneUI*>(owner)->drawAssetDragGhost(context, name, hit, lo, hi);
         });
+    AssetLibraryUI::poll(ctx);
+    AssetLibraryUI::drop(ctx, docking_enabled ? dockspace_id : 0,
+        showSidePanel ? side_panel_width : 0.f, getMainMenuReservedHeight(),
+        right_dock_inset, 24.f + bottom_panel_height, this,
+        [](void* owner, UIContext& context, const ImVec2& mouse, Vec3& hit, Vec3& normal) {
+            return static_cast<SceneUI*>(owner)->raycastViewportPlacement(context, mouse, hit, normal);
+        },
+        [](void* owner, UIContext& context, const std::string& name, const Vec3& hit, const Vec3& lo, const Vec3& hi) {
+            static_cast<SceneUI*>(owner)->drawAssetDragGhost(context, name, hit, lo, hi);
+        });
 
     // Asset Browser -> Viewport drag & drop target
     // Keep this path fully dormant unless the asset browser is actually visible.
@@ -6438,6 +6451,12 @@ void SceneUI::drawAssetBrowser(UIContext& ctx, bool embedded)
             return;
         }
     }
+
+    const bool openModelsTab = ModelLibraryUI::consumeOpenRequest();
+    const bool hasSourceTabBar = ImGui::BeginTabBar("##AssetBrowserSources");
+    const bool showProjectAssetsTab =
+        hasSourceTabBar && ImGui::BeginTabItem("Project Assets");
+    if (showProjectAssetsTab) {
 
     const std::filesystem::path root_path = asset_registry.getRootPath();
     std::vector<std::string> library_labels;
@@ -7313,6 +7332,25 @@ void SceneUI::drawAssetBrowser(UIContext& ctx, bool embedded)
     ImGui::PopStyleColor();
     ImGui::EndChild();
     ImGui::PopStyleColor();
+    ImGui::EndTabItem();
+    }
+    if (hasSourceTabBar) {
+        const ImGuiTabItemFlags modelsFlags =
+            openModelsTab ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+        if (ImGui::BeginTabItem("Models", nullptr, modelsFlags)) {
+            ModelLibraryUI::drawBrowser(ctx);
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("SimReady")) {
+            AssetLibraryUI::drawBrowser(ctx, 0);
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Megascans")) {
+            AssetLibraryUI::drawBrowser(ctx, 1);
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
     if (!embedded) {
         ImGui::End();
     }

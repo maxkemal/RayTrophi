@@ -6,6 +6,8 @@
 #include "Light.h"
 #include "RigidBodySystem.h"
 #include "../Physics/Jolt/JoltWorld.h"
+#include "../Fauna/FaunaAlerts.h"
+#include "../Fauna/FaunaSceneFeed.h"
 #include "scene_data.h"
 
 #include <algorithm>
@@ -364,6 +366,9 @@ void emitNpcSound(const NpcSoundStimulus& sound) {
         !std::isfinite(sound.position.y) ||
         !std::isfinite(sound.position.z)) {
         return;
+    }
+    if (sound.category == "gunshot") {
+        Fauna::alertFauna(sound.position, sound.radius_m, Fauna::AlertSource::Gunshot, 3.0);
     }
     std::lock_guard<std::mutex> lock(g_perception_mutex);
     if (g_pending_sounds.size() >= kMaxPendingSounds) {

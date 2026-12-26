@@ -4282,6 +4282,7 @@ bool ProjectManager::importModel(
       }
       backend->resetAccumulation();
     }
+    g_viewport_raster_rebuild_pending = true;
   }
 
   if (progress_callback)

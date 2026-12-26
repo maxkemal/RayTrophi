@@ -4,7 +4,10 @@
   "enabled": true,
   "model": {
     "path": "../models/sparrow.glb",
-    "lods": ["sparrow_lod1.glb", "sparrow_lod2.glb"],
+    "lods": [
+      "sparrow_lod1.glb",
+      "sparrow_lod2.glb"
+    ],
     "walk_stride_m": 0.062,
     "run_stride_m": 0.105
   },
@@ -15,13 +18,32 @@
   "flight_alt_m": 10.0,
   "flee_dist_m": 10.0,
   "look": {
-    "body_color": [0.36, 0.25, 0.16],
-    "wing_color": [0.28, 0.18, 0.11],
-    "belly_color": [0.68, 0.64, 0.58],
+    "body_color": [
+      0.36,
+      0.25,
+      0.16
+    ],
+    "wing_color": [
+      0.28,
+      0.18,
+      0.11
+    ],
+    "belly_color": [
+      0.68,
+      0.64,
+      0.58
+    ],
     "body_length_m": 0.16,
     "wingspan_m": 0.24,
     "wing_width_m": 0.06,
     "tail_length_m": 0.06,
     "beak_length_m": 0.015
+  },
+  "sounds": {
+    "call": "sparrow_chirp",
+    "period_s": 23.0,
+    "window_s": 0.5,
+    "gain": 0.3,
+    "max_distance_m": 60.0
   }
 }

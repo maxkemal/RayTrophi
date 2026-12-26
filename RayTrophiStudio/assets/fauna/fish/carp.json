@@ -14,5 +14,17 @@
     "length_m": 0.48,
     "height_m": 0.14,
     "width_m": 0.075
+  },
+  "model": {
+    "recipe": {
+      "id": "fish.carp",
+      "plan": "fish",
+      "preset": "carp",
+      "seed": 1,
+      "params": {}
+    },
+    "scale": 1.0,
+    "forward": "+z",
+    "lod_distances_m": [4.0, 12.0, 28.0]
   }
 }

@@ -1,7 +1,12 @@
 #include "AnimalSceneFeed.h"
+#include "FaunaAlerts.h"
+#include "FaunaHabitatRegions.h"
 #include "../LiveWorld/Regrowth.h"
 #include "../Api/EcosystemWhy.h"
 #include "AnimalHost.h"
+#include "FaunaBehaviors.h"
+#include "RigidBodySystem.h"
+#include "../Physics/Jolt/JoltWorld.h"
 #include "Camera.h"
 #include "Atmosphere/WeatherSurfaceField.h"
 #include "FaunaSceneFeed.h"
@@ -34,6 +39,9 @@ struct Region {
 
 struct Feed {
     Vegetation::PastureMap map;
+    Vegetation::ScatterCursor trunkCursor;
+    std::vector<Behaviors::TrunkTarget> trunks;
+    uint64_t trunkPlacement = 0;
     std::unique_ptr<Tracks::TrackBuffer> tracks;
     std::vector<Tracks::TrackInput> strikes;
     uint8_t surface = 0;
@@ -191,6 +199,61 @@ Vegetation::PastureMap::Yield yieldOf(const InstanceGroup& group, const ScatterS
     return {0.0f, 0.0f, 0.3f};
 }
 
+// Use the same rest transforms and vegetation eligibility as bird perches. The base
+// radius is measured from the lowest 4% of the flat source geometry by ScatterSource.
+void updateTrunks(Feed& f, const InstanceManager& manager) {
+    const auto& groups = manager.getGroups();
+    auto placement = scatterPlacementKey(groups, 0);
+    for (const auto& group : groups) {
+        mix(placement, group.wind_settings.enabled);
+        for (const auto& source : group.sources) {
+            mixFloat(placement, source.base_radius);
+        }
+    }
+    bool edited = false;
+    const bool refresh = manager.scatterEdits().read(f.trunkCursor, [&](const auto&) {
+        edited = true;
+    });
+    if (!refresh && !edited && f.trunkPlacement == placement) {
+        return;
+    }
+    f.trunkPlacement = placement;
+    f.trunks.clear();
+    for (const auto& group : groups) {
+        if (group.transient) {
+            continue;
+        }
+        const auto& rest = group.initial_instances.size() == group.instances.size()
+            ? group.initial_instances : group.instances;
+        for (size_t i = 0; i < rest.size() && i < group.scatter.keys.size(); ++i) {
+            const auto& t = rest[i];
+            if (size_t(t.source_index) >= group.sources.size()) {
+                continue;
+            }
+            const auto& source = group.sources[t.source_index];
+            if (!source.has_local_bbox || source.flat_meshes.empty() ||
+                !(group.wind_settings.enabled || PlantSourceIO::linked(source))) {
+                continue;
+            }
+            const float height = (source.local_bbox.max.y - source.mesh_center.y) * t.scale.y;
+            const float radius = source.base_radius *
+                (std::min)(std::abs(t.scale.x), std::abs(t.scale.z));
+            if (!(height >= 3.f && radius > 0.04f && radius < height * 0.2f) ||
+                !manager.isScatterVisible(group, i)) {
+                continue;
+            }
+            const Vec3 axis = t.toMatrix().transform_vector(Vec3(0, 1, 0));
+            const float length = axis.length();
+            if (length > 0 && axis.y > 0.9f * length) {
+                f.trunks.push_back({t.position, radius, height * 0.45f, axis * (1.f / length)});
+            }
+        }
+    }
+    std::stable_sort(f.trunks.begin(), f.trunks.end(), [](const auto& a, const auto& b) {
+        return a.base.x < b.base.x;
+    });
+}
+
 // False: nothing is known about the land (no terrain, no scatter).
 bool updateMap(Feed& f, const Region& region, const std::vector<TerrainObject>& terrains) {
     auto& queue = Water::WaterInteractionQueue::global();
@@ -312,13 +375,42 @@ void tickAnimalsForScene(SceneData& scene, double dt) {
     in.clock.jumped = f.jump;
     f.jump = false;
     if (scene.camera) in.viewer.at = scene.camera->lookfrom;
+    const auto species = animalSpeciesList();
+    if (std::any_of(species.begin(), species.end(), [](const auto& sp) {
+            return sp.enabled && sp.id == "animal.squirrel";
+        })) {
+        updateTrunks(f, manager);
+        in.trunks = f.trunks;
+        in.trunks_sorted_x = true;
+    }
     in.environment = &*f.environment;
+    if (scene.rigid_body_system) {
+        in.sight_scene = scene.rigid_body_system->sharedWorld();
+        if (in.sight_scene) {
+            in.occluded = [](const Vec3& from, const Vec3& to, const void* context) {
+                using namespace RayTrophiSim::JoltIntegration;
+                const auto* physics = static_cast<const JoltWorld*>(context);
+                const Vec3 delta = to - from;
+                const float distance = delta.length();
+                if (distance <= 0.8f) {
+                    return false;
+                }
+                const auto direction = delta * (1.f / distance);
+                RaycastHit hit;
+                return physics->raycast(from + Vec3(0, 0.55f, 0) + direction * 0.3f,
+                                        direction, distance - 0.8f, hit);
+            };
+        }
+    }
     in.moon_light = moonLight(world);
     in.habitat = land ? &f.map : nullptr;
     in.ledger = &state.ledger;
     in.huntLedger = &state.ledger;
     Threat player;
-    if (playerThreat(player)) in.threats = std::span<const Threat>(&player, 1);
+    std::vector<Threat> threats;
+    gatherThreats(state.clock.seconds, playerThreat(player), player, threats);
+    if (!threats.empty()) in.threats = threats;
+    in.spawnFilter = habitatRegions().makeSpawnFilter(&evaluateSceneTerrainMask);
     const Vec3 forward = scene.camera ? scene.camera->lookat - scene.camera->lookfrom : Vec3(0);
     const bool advanced = advanceAnimals(in, region.centre, region.half, forward);
 
@@ -332,7 +424,9 @@ void tickAnimalsForScene(SceneData& scene, double dt) {
         if (!f.tracks) f.tracks = std::make_unique<Tracks::TrackBuffer>(4096);
         f.strikes.clear();
         for (const auto& p : animals->poses()) {
-            if (p.speed_mps < 0.05f) continue;
+            if (p.climbing || p.speed_mps < 0.05f) {
+                continue;
+            }
             f.strikes.push_back({p.key, p.at, p.yaw, p.species, p.stride, p.up, 0.12f * p.scale});
         }
         const auto weather = in.environment->sample(in.viewer.at, in.clock, LiveWorld::kRain);
@@ -360,5 +454,9 @@ void tickAnimalsForScene(SceneData& scene, double dt) {
                                                    LiveWorld::Harvest::Grazed, in.clock);
         });
     }
+}
+
+const LiveWorld::Habitat* sceneHabitat() noexcept {
+    return feed && feed->built ? &feed->map : nullptr;
 }
 } // namespace Fauna

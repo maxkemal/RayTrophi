@@ -1,4 +1,8 @@
 #include "OpenUsdWriter.h"
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable: 4244 4305)
+#endif
 #include <pxr/usd/usd/stage.h>
 #include <pxr/usd/usd/variantSets.h>
 #include <pxr/usd/usd/editContext.h>
@@ -28,6 +32,9 @@
 #include <pxr/usd/usdGeom/basisCurves.h>
 #include <pxr/usd/usdVol/volume.h>
 #include <pxr/usd/usdVol/openVDBAsset.h>
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 #include <algorithm>
 #include <cmath>
 #include <filesystem>

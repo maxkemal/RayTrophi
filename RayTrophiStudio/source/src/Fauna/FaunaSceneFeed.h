@@ -3,6 +3,7 @@
 #include "Fauna/FaunaTypes.h"
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 struct SceneData;
@@ -29,4 +30,10 @@ float moonLight(const World* world);
 uint64_t scatterPlacementKey(const std::vector<InstanceGroup>& groups, uint64_t shoreVersion);
 // The player as a threat; false while nobody is playing.
 bool playerThreat(Threat& player);
+// Frightens every group near a point for some world seconds (gunshots, walking NPCs).
+enum class AlertSource : uint8_t;
+void alertFauna(const Vec3& at, float radius, AlertSource source, double seconds);
+// Evaluates a named terrain splat channel (splat.0..3) or analysis field (terrain.slope, ...).
+bool evaluateSceneTerrainMask(const std::string& mask, float x, float z,
+                              bool& knownMask, void* user);
 } // namespace Fauna

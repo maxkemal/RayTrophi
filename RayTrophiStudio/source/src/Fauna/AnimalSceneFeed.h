@@ -19,4 +19,6 @@ void resetAnimals() noexcept;
 // For drawing. Read between ticks; valid until the next tick, load or settings change.
 std::span<const AnimalPose> animalPoses() noexcept;
 std::span<const AnimalSpeciesInfo> animalSpecies() noexcept; // AnimalPose::species indexes it
+// Live habitat map (water, cover, pasture) when built; null otherwise.
+const LiveWorld::Habitat* sceneHabitat() noexcept;
 } // namespace Fauna

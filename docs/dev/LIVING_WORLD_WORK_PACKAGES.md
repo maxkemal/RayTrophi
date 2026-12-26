@@ -114,6 +114,8 @@ Başlıklar `Api/RtApiWorldEntities.h` ve `Api/RtApiFauna.h`. Python adları ayn
 
 ## 4. Paketler
 
+> **26 Aralık 2026:** §4.0 kuyrukları kapandı. Açık paketler ve ek sahiplik [CREATURE_STUDIO_PLAN.md](CREATURE_STUDIO_PLAN.md) §3–§4'te.
+
 Yük: **H** hafif, **O** orta, **A** ağır. "Bekler" boşsa dalgası gelince başlar.
 
 ### 4.0 Kuyruklar (2026-12-22)

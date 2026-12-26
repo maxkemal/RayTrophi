@@ -18,5 +18,17 @@
     "wing_width_m": 0.16,
     "tail_length_m": 0.11,
     "beak_length_m": 0.055
+  },
+  "model": {
+    "recipe": {
+      "id": "bird.duck",
+      "plan": "bird",
+      "preset": "duck",
+      "seed": 1,
+      "params": {}
+    },
+    "scale": 1.0,
+    "forward": "+z",
+    "lod_distances_m": [10.0, 30.0, 70.0]
   }
 }

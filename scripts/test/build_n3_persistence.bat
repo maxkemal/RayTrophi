@@ -11,6 +11,7 @@ cl %FLAGS% /Fo"%OUT%\\" /Fe"%OUT%\fauna_n3_persistence.exe" ^
   "%ROOT%\tests\fauna_n3_persistence.cpp" ^
   "%SRC%\src\Fauna\Animals\AnimalSpecies.cpp" ^
   "%SRC%\src\Fauna\Animals\AnimalWorldImpl.cpp" ^
+  "%SRC%\src\Fauna\FaunaBehaviors.cpp" ^
   "%SRC%\src\Fauna\Animals\PredatorHunt.cpp" ^
   "%SRC%\src\Fauna\Population\Population.cpp" ^
   "%SRC%\src\Math\Vec3.cpp" || exit /b 1

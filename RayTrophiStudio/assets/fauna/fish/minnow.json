@@ -14,5 +14,17 @@
     "length_m": 0.09,
     "height_m": 0.022,
     "width_m": 0.012
+  },
+  "model": {
+    "recipe": {
+      "id": "fish.minnow",
+      "plan": "fish",
+      "preset": "minnow",
+      "seed": 1,
+      "params": {}
+    },
+    "scale": 1.0,
+    "forward": "+z",
+    "lod_distances_m": [2.5, 8.0, 20.0]
   }
 }

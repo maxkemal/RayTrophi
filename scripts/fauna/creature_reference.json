@@ -1,0 +1,504 @@
+{
+  "schema_version": 1,
+  "description": "Zoological reference measurements for Creature Studio X4 (quadrupeds) and X6 (birds). Every non-null number carries an explicit primary/compendium source; unavailable or non-applicable metrics are null.",
+  "units": {
+    "body_length_m": "metres (head-and-body length for mammals; bill-tip to tail-tip total length for birds)",
+    "shoulder_height_m": "metres (standing withers/shoulder height for quadrupeds)",
+    "leg_to_body_ratio": "dimensionless (direct published limb-to-body ratio; null when no primary figure is cited)",
+    "wingspan_m": "metres (wingtip-to-wingtip span for birds)",
+    "stride_walk_m": "metres (normal walking stride length, same-foot to same-foot)",
+    "wingbeat_hz": "hertz (cruising/level flapping frequency)"
+  },
+  "species": [
+    {
+      "id": "animal.red_deer",
+      "family": "quadruped",
+      "preset_group": "ungulate",
+      "common_name": "Red Deer",
+      "scientific_name": "Cervus elaphus",
+      "body_length_m": {
+        "value": 2.15,
+        "range": [1.60, 2.70],
+        "source": "Animal Diversity Web (University of Michigan Museum of Zoology), Cervus elaphus"
+      },
+      "shoulder_height_m": {
+        "value": 1.15,
+        "range": [0.75, 1.50],
+        "source": "Animal Diversity Web (University of Michigan Museum of Zoology), Cervus elaphus"
+      },
+      "leg_to_body_ratio": null,
+      "wingspan_m": null,
+      "stride_walk_m": {
+        "value": 1.05,
+        "range": [0.90, 1.20],
+        "source": "Mammal tracking & cervid gait literature (Cervus elaphus walking stride 90-120 cm)"
+      },
+      "wingbeat_hz": null
+    },
+    {
+      "id": "animal.roe_deer",
+      "family": "quadruped",
+      "preset_group": "ungulate",
+      "common_name": "Roe Deer",
+      "scientific_name": "Capreolus capreolus",
+      "body_length_m": {
+        "value": 1.17,
+        "range": [0.95, 1.45],
+        "source": "Animal Diversity Web (University of Michigan Museum of Zoology), Capreolus capreolus"
+      },
+      "shoulder_height_m": {
+        "value": 0.72,
+        "range": [0.60, 0.85],
+        "source": "Animal Diversity Web & The Mammal Society (UK), Capreolus capreolus"
+      },
+      "leg_to_body_ratio": null,
+      "wingspan_m": null,
+      "stride_walk_m": {
+        "value": 0.50,
+        "range": [0.40, 0.60],
+        "source": "European mammal tracking reference, Capreolus capreolus walking stride (40-60 cm)"
+      },
+      "wingbeat_hz": null
+    },
+    {
+      "id": "animal.wolf",
+      "family": "quadruped",
+      "preset_group": "canid",
+      "common_name": "Gray Wolf",
+      "scientific_name": "Canis lupus",
+      "body_length_m": {
+        "value": 1.15,
+        "range": [0.87, 1.30],
+        "source": "Animal Diversity Web (University of Michigan Museum of Zoology), Canis lupus (head-and-body)"
+      },
+      "shoulder_height_m": {
+        "value": 0.75,
+        "range": [0.60, 0.90],
+        "source": "Animal Diversity Web (University of Michigan Museum of Zoology), Canis lupus"
+      },
+      "leg_to_body_ratio": null,
+      "wingspan_m": null,
+      "stride_walk_m": {
+        "value": 0.60,
+        "range": [0.50, 0.70],
+        "source": "North American wildlife tracking reference (Outside Bozeman / canid gait), Canis lupus walking stride"
+      },
+      "wingbeat_hz": null,
+      "anatomy": {
+        "head_length_m": {
+          "value": 0.235,
+          "range": [0.200, 0.270],
+          "source": "Canis lupus adult condylobasal skull length craniometry (Mech & Boitani / Eurasia-North America surveys, 200-270 mm)"
+        },
+        "scapula_length_m": null,
+        "humerus_length_m": {
+          "value": 0.212,
+          "range": [0.156, 0.268],
+          "source": "OsteoID / boneidentification.com Canis lupus humerus maximum length (156-268 mm)"
+        },
+        "radius_length_m": {
+          "value": 0.220,
+          "range": [0.160, 0.280],
+          "source": "OsteoID Canis lupus radius maximum length (160-280 mm)"
+        },
+        "metacarpal_length_m": null,
+        "femur_length_m": {
+          "value": 0.226,
+          "range": [0.178, 0.275],
+          "source": "OsteoID / boneidentification.com Canis lupus femur maximum length (178-275 mm)"
+        },
+        "tibia_length_m": {
+          "value": 0.235,
+          "range": [0.182, 0.288],
+          "source": "OsteoID / boneidentification.com Canis lupus tibia maximum length (182-288 mm)"
+        },
+        "metatarsal_length_m": null
+      }
+    },
+    {
+      "id": "animal.fox",
+      "family": "quadruped",
+      "preset_group": "canid",
+      "common_name": "Red Fox",
+      "scientific_name": "Vulpes vulpes",
+      "body_length_m": {
+        "value": 0.68,
+        "range": [0.455, 0.90],
+        "source": "Animal Diversity Web (University of Michigan Museum of Zoology), Vulpes vulpes (head-and-body)"
+      },
+      "shoulder_height_m": {
+        "value": 0.40,
+        "range": [0.35, 0.46],
+        "source": "Dimensions.com / standard mammalogical profile, Vulpes vulpes"
+      },
+      "leg_to_body_ratio": null,
+      "wingspan_m": null,
+      "stride_walk_m": {
+        "value": 0.35,
+        "range": [0.30, 0.40],
+        "source": "UK field tracking reference, Vulpes vulpes direct-register walk stride (30-40 cm)"
+      },
+      "wingbeat_hz": null
+    },
+    {
+      "id": "animal.bear",
+      "family": "quadruped",
+      "preset_group": "bear",
+      "common_name": "Brown Bear",
+      "scientific_name": "Ursus arctos",
+      "body_length_m": {
+        "value": 1.90,
+        "range": [1.00, 2.80],
+        "source": "Animal Diversity Web (University of Michigan Museum of Zoology), Ursus arctos"
+      },
+      "shoulder_height_m": {
+        "value": 1.20,
+        "range": [0.90, 1.50],
+        "source": "Animal Diversity Web (University of Michigan Museum of Zoology), Ursus arctos"
+      },
+      "leg_to_body_ratio": null,
+      "wingspan_m": null,
+      "stride_walk_m": {
+        "value": 0.85,
+        "range": [0.70, 1.00],
+        "source": "Plantigrade bear locomotion & tracking literature, Ursus arctos walking stride (70-100 cm)"
+      },
+      "wingbeat_hz": null
+    },
+    {
+      "id": "animal.boar",
+      "family": "quadruped",
+      "preset_group": "boar",
+      "common_name": "Wild Boar",
+      "scientific_name": "Sus scrofa",
+      "body_length_m": {
+        "value": 1.35,
+        "range": [0.90, 1.80],
+        "source": "MammalWeb / Handbook of the Mammals of the World, Sus scrofa (head-and-body)"
+      },
+      "shoulder_height_m": {
+        "value": 0.80,
+        "range": [0.55, 1.10],
+        "source": "Standard mammalogical profile, Sus scrofa shoulder height (55-110 cm)"
+      },
+      "leg_to_body_ratio": null,
+      "wingspan_m": null,
+      "stride_walk_m": null,
+      "wingbeat_hz": null
+    },
+    {
+      "id": "animal.hare",
+      "family": "quadruped",
+      "preset_group": "hare",
+      "common_name": "European Hare",
+      "scientific_name": "Lepus europaeus",
+      "body_length_m": {
+        "value": 0.60,
+        "range": [0.55, 0.75],
+        "source": "Animal Diversity Web (University of Michigan Museum of Zoology), Lepus europaeus"
+      },
+      "shoulder_height_m": null,
+      "leg_to_body_ratio": null,
+      "wingspan_m": null,
+      "stride_walk_m": null,
+      "wingbeat_hz": null
+    },
+    {
+      "id": "animal.mountain_goat",
+      "family": "quadruped",
+      "preset_group": "goat",
+      "common_name": "Mountain Goat",
+      "scientific_name": "Oreamnos americanus",
+      "body_length_m": {
+        "value": 1.52,
+        "range": [1.245, 1.80],
+        "source": "Animal Diversity Web (University of Michigan Museum of Zoology), Oreamnos americanus"
+      },
+      "shoulder_height_m": {
+        "value": 1.00,
+        "range": [0.90, 1.10],
+        "source": "Animal Diversity Web & Plazi taxonomic treatment, Oreamnos americanus"
+      },
+      "leg_to_body_ratio": null,
+      "wingspan_m": null,
+      "stride_walk_m": null,
+      "wingbeat_hz": null
+    },
+    {
+      "id": "animal.squirrel",
+      "family": "quadruped",
+      "preset_group": "squirrel",
+      "common_name": "Red Squirrel",
+      "scientific_name": "Sciurus vulgaris",
+      "body_length_m": {
+        "value": 0.21,
+        "range": [0.19, 0.23],
+        "source": "Animal Diversity Web (University of Michigan Museum of Zoology), Sciurus vulgaris (head-and-body)"
+      },
+      "shoulder_height_m": null,
+      "leg_to_body_ratio": null,
+      "wingspan_m": null,
+      "stride_walk_m": null,
+      "wingbeat_hz": null
+    },
+    {
+      "id": "animal.lynx",
+      "family": "quadruped",
+      "preset_group": "felid",
+      "common_name": "Eurasian Lynx",
+      "scientific_name": "Lynx lynx",
+      "body_length_m": {
+        "value": 1.00,
+        "range": [0.70, 1.30],
+        "source": "Animal Diversity Web (University of Michigan Museum of Zoology), Lynx lynx"
+      },
+      "shoulder_height_m": {
+        "value": 0.63,
+        "range": [0.60, 0.71],
+        "source": "Animal Diversity Web & World Land Trust, Lynx lynx"
+      },
+      "leg_to_body_ratio": null,
+      "wingspan_m": null,
+      "stride_walk_m": null,
+      "wingbeat_hz": null
+    },
+    {
+      "id": "animal.horse",
+      "family": "quadruped",
+      "preset_group": "ungulate",
+      "common_name": "Domestic Horse",
+      "scientific_name": "Equus ferus caballus",
+      "body_length_m": {
+        "value": 2.40,
+        "range": [2.00, 2.70],
+        "source": "Animal Diversity Web (University of Michigan Museum of Zoology), Equus caballus"
+      },
+      "shoulder_height_m": {
+        "value": 1.55,
+        "range": [1.42, 1.73],
+        "source": "Animal Diversity Web (University of Michigan Museum of Zoology), Equus caballus (light riding horse withers)"
+      },
+      "leg_to_body_ratio": null,
+      "wingspan_m": null,
+      "stride_walk_m": {
+        "value": 1.20,
+        "range": [1.00, 1.40],
+        "source": "Equine locomotion biomechanics (IntechOpen), Equus caballus 4-beat walking stride"
+      },
+      "wingbeat_hz": null
+    },
+    {
+      "id": "animal.badger",
+      "family": "quadruped",
+      "preset_group": "mustelid",
+      "common_name": "European Badger",
+      "scientific_name": "Meles meles",
+      "body_length_m": {
+        "value": 0.73,
+        "range": [0.56, 0.90],
+        "source": "Animal Diversity Web (University of Michigan Museum of Zoology), Meles meles"
+      },
+      "shoulder_height_m": {
+        "value": 0.30,
+        "range": [0.25, 0.35],
+        "source": "The Mammal Society (UK) & standard mammalogical profile, Meles meles"
+      },
+      "leg_to_body_ratio": null,
+      "wingspan_m": null,
+      "stride_walk_m": null,
+      "wingbeat_hz": null
+    },
+    {
+      "id": "bird.sparrow",
+      "family": "bird",
+      "preset_group": "passerine",
+      "common_name": "House Sparrow",
+      "scientific_name": "Passer domesticus",
+      "body_length_m": {
+        "value": 0.16,
+        "range": [0.15, 0.17],
+        "source": "Cornell Lab of Ornithology (All About Birds), Passer domesticus"
+      },
+      "shoulder_height_m": null,
+      "leg_to_body_ratio": null,
+      "wingspan_m": {
+        "value": 0.22,
+        "range": [0.19, 0.25],
+        "source": "Cornell Lab of Ornithology (All About Birds), Passer domesticus"
+      },
+      "stride_walk_m": null,
+      "wingbeat_hz": {
+        "value": 20.5,
+        "range": [18.0, 23.0],
+        "source": "Avian flight biomechanics (Oxford University Press / Bruderer et al.), Passer domesticus"
+      }
+    },
+    {
+      "id": "bird.crow",
+      "family": "bird",
+      "preset_group": "corvid",
+      "common_name": "Carrion Crow",
+      "scientific_name": "Corvus corone",
+      "body_length_m": {
+        "value": 0.49,
+        "range": [0.45, 0.53],
+        "source": "Oiseaux-Birds / British Trust for Ornithology BirdFacts, Corvus corone"
+      },
+      "shoulder_height_m": null,
+      "leg_to_body_ratio": null,
+      "wingspan_m": {
+        "value": 0.92,
+        "range": [0.84, 1.00],
+        "source": "Animal Diversity Web & BTO BirdFacts, Corvus corone"
+      },
+      "stride_walk_m": null,
+      "wingbeat_hz": null
+    },
+    {
+      "id": "bird.duck",
+      "family": "bird",
+      "preset_group": "waterfowl",
+      "common_name": "Mallard Duck",
+      "scientific_name": "Anas platyrhynchos",
+      "body_length_m": {
+        "value": 0.58,
+        "range": [0.50, 0.65],
+        "source": "Cornell Lab of Ornithology (All About Birds) & BTO BirdFacts, Anas platyrhynchos"
+      },
+      "shoulder_height_m": null,
+      "leg_to_body_ratio": null,
+      "wingspan_m": {
+        "value": 0.90,
+        "range": [0.81, 0.98],
+        "source": "Cornell Lab of Ornithology (All About Birds) & BTO BirdFacts, Anas platyrhynchos"
+      },
+      "stride_walk_m": null,
+      "wingbeat_hz": {
+        "value": 8.6,
+        "range": [8.0, 9.0],
+        "source": "Pennycuick (2001) / avian flight radar measurements, Anas platyrhynchos cruising flight"
+      }
+    },
+    {
+      "id": "bird.hawk",
+      "family": "bird",
+      "preset_group": "raptor",
+      "common_name": "Red-tailed Hawk",
+      "scientific_name": "Buteo jamaicensis",
+      "body_length_m": {
+        "value": 0.55,
+        "range": [0.45, 0.65],
+        "source": "Cornell Lab of Ornithology (All About Birds), Buteo jamaicensis"
+      },
+      "shoulder_height_m": null,
+      "leg_to_body_ratio": null,
+      "wingspan_m": {
+        "value": 1.28,
+        "range": [1.10, 1.45],
+        "source": "Cornell Lab of Ornithology (All About Birds), Buteo jamaicensis"
+      },
+      "stride_walk_m": null,
+      "wingbeat_hz": {
+        "value": 3.8,
+        "range": [3.0, 4.5],
+        "source": "Royal Society avian flapping biomechanics, Buteo jamaicensis active flapping"
+      }
+    },
+    {
+      "id": "bird.owl",
+      "family": "bird",
+      "preset_group": "owl",
+      "common_name": "Tawny Owl",
+      "scientific_name": "Strix aluco",
+      "body_length_m": {
+        "value": 0.40,
+        "range": [0.37, 0.43],
+        "source": "British Trust for Ornithology (BirdFacts) & RSPB, Strix aluco"
+      },
+      "shoulder_height_m": null,
+      "leg_to_body_ratio": null,
+      "wingspan_m": {
+        "value": 0.89,
+        "range": [0.81, 0.96],
+        "source": "British Trust for Ornithology (BirdFacts) & RSPB, Strix aluco"
+      },
+      "stride_walk_m": null,
+      "wingbeat_hz": null
+    },
+    {
+      "id": "bird.gull",
+      "family": "bird",
+      "preset_group": "gull",
+      "common_name": "European Herring Gull",
+      "scientific_name": "Larus argentatus",
+      "body_length_m": {
+        "value": 0.61,
+        "range": [0.55, 0.67],
+        "source": "British Trust for Ornithology (BirdFacts) & Marine Conservation Society, Larus argentatus"
+      },
+      "shoulder_height_m": null,
+      "leg_to_body_ratio": null,
+      "wingspan_m": {
+        "value": 1.41,
+        "range": [1.25, 1.58],
+        "source": "British Trust for Ornithology (BirdFacts), Larus argentatus"
+      },
+      "stride_walk_m": null,
+      "wingbeat_hz": {
+        "value": 3.2,
+        "range": [3.0, 3.5],
+        "source": "Bruderer et al. (2010) / World Birdstrike radar wingbeat dataset, Larus argentatus"
+      }
+    },
+    {
+      "id": "bird.raven",
+      "family": "bird",
+      "preset_group": "corvid",
+      "common_name": "Common Raven",
+      "scientific_name": "Corvus corax",
+      "body_length_m": {
+        "value": 0.60,
+        "range": [0.53, 0.67],
+        "source": "Cornell Lab of Ornithology (All About Birds), Corvus corax"
+      },
+      "shoulder_height_m": null,
+      "leg_to_body_ratio": null,
+      "wingspan_m": {
+        "value": 1.32,
+        "range": [1.15, 1.50],
+        "source": "Cornell Lab of Ornithology (All About Birds), Corvus corax"
+      },
+      "stride_walk_m": null,
+      "wingbeat_hz": {
+        "value": 4.2,
+        "range": [3.5, 5.0],
+        "source": "PNNL avian radar flight classification dataset, Corvus corax cruising flight"
+      }
+    },
+    {
+      "id": "bird.hummingbird",
+      "family": "bird",
+      "preset_group": "hummingbird",
+      "common_name": "Ruby-throated Hummingbird",
+      "scientific_name": "Archilochus colubris",
+      "body_length_m": {
+        "value": 0.08,
+        "range": [0.07, 0.09],
+        "source": "Cornell Lab of Ornithology (All About Birds), Archilochus colubris"
+      },
+      "shoulder_height_m": null,
+      "leg_to_body_ratio": null,
+      "wingspan_m": {
+        "value": 0.095,
+        "range": [0.08, 0.11],
+        "source": "Cornell Lab of Ornithology (All About Birds), Archilochus colubris"
+      },
+      "stride_walk_m": null,
+      "wingbeat_hz": {
+        "value": 53.0,
+        "range": [40.0, 90.0],
+        "source": "Cornell Lab of Ornithology & hovering flight biomechanics, Archilochus colubris"
+      }
+    }
+  ]
+}

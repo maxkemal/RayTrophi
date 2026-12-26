@@ -177,6 +177,7 @@ class InsectWorldImpl final : public InsectWorld {
     std::vector<InsectSpecies> species_;
 
     bool has_step_ = false;
+    uint64_t habitat_revision_ = 0;
     bool needs_rebuild_ = true;
     int64_t current_step_ = 0;
     double last_seconds_ = 0.0;

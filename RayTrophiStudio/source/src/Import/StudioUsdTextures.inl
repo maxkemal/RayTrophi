@@ -111,4 +111,28 @@ void applyTextures(PrincipledBSDF& mat, const Surface& src, const Model& model,
     } else if (src.emission != std::array<float, 3>{}) {
         mat.emissionProperty = MaterialProperty(vec(src.emission), 1.f);
     }
+    if (src.uvTransform.has) {
+        const float sx = src.uvTransform.scale[0];
+        const float sy = src.uvTransform.scale[1];
+        const float rotDeg = src.uvTransform.rotationDeg;
+        const float tx = src.uvTransform.translation[0];
+        const float ty = src.uvTransform.translation[1];
+        if (std::abs(rotDeg) <= 1e-4f && std::abs(tx) <= 1e-4f && std::abs(ty) <= 1e-4f) {
+            // Pure scale: tilingFactor matches UsdTransform2d with zero pivot phase shift.
+            mat.textureTransform.tilingFactor = Vec2(sx, sy);
+            mat.setTilingFactor(mat.textureTransform.tilingFactor);
+        } else {
+            // Convert UsdTransform2d (origin 0,0) into PrincipledBSDF's (0.5,0.5) pivot.
+            const float rad = rotDeg * 3.14159265358979323846f / 180.0f;
+            const float c = std::cos(rad);
+            const float s = std::sin(rad);
+            mat.textureTransform.scale = Vec2(sx, sy);
+            mat.textureTransform.rotation_degrees = rotDeg;
+            mat.textureTransform.translation = Vec2(
+                tx + 0.5f * sx * c - 0.5f * sy * s - 0.5f,
+                ty + 0.5f * sx * s + 0.5f * sy * c - 0.5f);
+            mat.textureTransform.tilingFactor = Vec2(1.f, 1.f);
+            mat.setTilingFactor(mat.textureTransform.tilingFactor);
+        }
+    }
 }

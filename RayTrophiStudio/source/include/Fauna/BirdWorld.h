@@ -66,8 +66,10 @@ struct BirdInput {
     const LiveWorld::Environment* environment = nullptr;
     const LiveWorld::Habitat* habitat = nullptr;
     std::span<const BirdPerch> perches;
+    uint64_t perch_revision = 0; // rises when a perch was added, removed or moved (`active` may change freely)
     std::span<const Threat> threats;
     float moon_light = -1.0f; // < 0 unknown (no effect), 0 no moon, 1 full moon overhead
+    SpawnFilter spawnFilter;
 };
 
 enum class BirdAction : uint8_t { Default, Alert, Escape, Rest, Touchdown };

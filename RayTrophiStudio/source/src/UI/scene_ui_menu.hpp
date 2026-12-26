@@ -977,9 +977,7 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
                  ImGui::Separator();
                  if (ImGui::MenuItem("Model Library...")) {
                      ModelLibraryUI::open();
-                     show_modifiers_tab = true;
-                     tab_to_focus = "Modeling";
-                     focus_properties_panel_next_frame = true;
+                     show_asset_browser = true;
                  }
                  if (ImGui::MenuItem("Grains / Crystals...")) {
                      GrainGeneratorUI::requestOpen();

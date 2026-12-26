@@ -10,13 +10,48 @@
   "flight_alt_m": 14.0,
   "flee_dist_m": 16.0,
   "look": {
-    "body_color": [0.32, 0.22, 0.14],
-    "wing_color": [0.26, 0.18, 0.11],
-    "belly_color": [0.62, 0.54, 0.44],
+    "body_color": [
+      0.32,
+      0.22,
+      0.14
+    ],
+    "wing_color": [
+      0.26,
+      0.18,
+      0.11
+    ],
+    "belly_color": [
+      0.62,
+      0.54,
+      0.44
+    ],
     "body_length_m": 0.38,
     "wingspan_m": 0.96,
     "wing_width_m": 0.22,
     "tail_length_m": 0.16,
     "beak_length_m": 0.03
+  },
+  "model": {
+    "recipe": {
+      "id": "bird.owl",
+      "plan": "bird",
+      "preset": "owl",
+      "seed": 1,
+      "params": {}
+    },
+    "scale": 1.0,
+    "forward": "+z",
+    "lod_distances_m": [
+      10.0,
+      30.0,
+      70.0
+    ]
+  },
+  "sounds": {
+    "call": "owl_hoot",
+    "period_s": 37.0,
+    "window_s": 0.5,
+    "gain": 0.3,
+    "max_distance_m": 60.0
   }
 }

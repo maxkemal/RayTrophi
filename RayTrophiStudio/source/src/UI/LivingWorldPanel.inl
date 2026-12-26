@@ -1,6 +1,9 @@
 // Compiled once by scene_ui_world.cpp. Keep the frame state local to the Studio dock.
 #include "LivingWorldPanel.h"
+#include "CreatureAuthorPanel.h"
+#include "InstanceManager.h"
 #include <iterator>
+#include <map>
 #include "Api/RtApiFauna.h"
 #include "../Fauna/BirdSceneFeed.h"
 #include "../Fauna/FishSceneFeed.h"
@@ -33,7 +36,7 @@ using Point = std::array<float, 3>;
 constexpr const char* pages[] = {
     "Overview", "Insects", "Wildlife", "Birds", "Fish", "Habitats",
     "Population", "Sounds & tracks", "Calendar & seasons", "Night sky",
-    "Models & fur", "Performance", "World memory", "Inventory"
+    "Models & fur", "Performance", "World memory", "Inventory", "Create creature"
 };
 
 struct Group {
@@ -56,11 +59,207 @@ struct Dock {
     int preset = -1;
     int undoGroup = -1;
     double nextUpdate = 0;
-    Json fauna, memory, ecosystem, catalog, before, after, nearby;
+    Json fauna, memory, ecosystem, catalog, before, after, nearby, habitatRegions;
     Json settings[4], stats[4];
-    std::string error, notice, readError;
+    std::string absent;
+    std::string error, notice, readError, habitatNotice;
+    int habitatSpecies = 0;
+    int habitatKind = 1; // 0=everywhere, 1=scatter_group, 2=terrain_mask, 3=polygon
+    char habitatScatter[96]{};
+    float habitatRadius = 12.f;
+    char habitatMask[96]{};
+    std::vector<std::array<float, 2>> habitatPoly{{-40.f, -40.f}, {40.f, -40.f}, {0.f, 40.f}};
     AppRuntime::WorldMemoryInputs inputs;
 };
+
+// What the selected scatter layer is to the animals. Imported plants carry no flowers of their own.
+void drawHabitatTag(int scatterGroup, std::string& error) {
+    const auto* group = InstanceManager::getInstance().getGroup(scatterGroup);
+    Json reply;
+    if (!group || !rtapi::faunaHabitatTag(Json::object(), reply)) {
+        return;
+    }
+    static constexpr const char* labels[] = {"Automatic", "Flowers", "Light", "Shore",
+                                             "Shrubs", "Tree canopy", "Carrion"};
+    static constexpr const char* kinds[] = {"", "flower", "light", "shore", "shrub", "canopy", "carrion"};
+    const std::string current = reply["tags"].value(group->name, std::string());
+    int index = 0;
+    for (int i = 0; i < int(std::size(kinds)); ++i) {
+        if (current == kinds[i]) index = i;
+    }
+    if (ImGui::Combo("This layer is", &index, labels, int(std::size(labels)))) {
+        const auto result = rtapi::faunaHabitatTag({{"group", group->name}, {"kind", kinds[index]}}, reply);
+        error = result ? std::string() : result.error;
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Automatic finds flowers only on plants made in Vegetation Studio.");
+    }
+}
+
+// Species habitat region rules (F7: fauna.habitat_regions.get/set via rtapi).
+void drawHabitatRegions(Dock& d, const Point& at) {
+    ImGui::SeparatorText("Species habitat regions");
+    if (!d.catalog.contains("groups")) {
+        rtapi::faunaSpecies(d.catalog);
+    }
+    if (!d.habitatRegions.is_object()) {
+        Json out;
+        if (auto r = rtapi::faunaHabitatRegionsGet(out); r) {
+            d.habitatRegions = std::move(out);
+        } else {
+            ImGui::TextWrapped("%s", r.error.c_str());
+            return;
+        }
+    }
+    if (!d.habitatNotice.empty()) {
+        ImGui::TextWrapped("%s", d.habitatNotice.c_str());
+    }
+    const std::string lastErr = d.habitatRegions.value("last_error", std::string());
+    if (!lastErr.empty()) {
+        ImGui::TextWrapped("Runtime warning: %s", lastErr.c_str());
+    }
+    Json regions = d.habitatRegions.value("regions", Json::object());
+    if (regions.empty()) {
+        ImGui::TextDisabled("No species region rules active (all species spawn everywhere).");
+    } else {
+        std::string removeId;
+        for (const auto& [speciesId, rule] : regions.items()) {
+            ImGui::PushID(speciesId.c_str());
+            const std::string kind = rule.value("kind", "everywhere");
+            std::string detail = kind;
+            if (kind == "scatter_group") {
+                detail += ": " + rule.value("scatter_group", "") + " (" +
+                          std::to_string(int(rule.value("scatter_radius_m", 12.0))) + " m)";
+            } else if (kind == "terrain_mask") {
+                detail += ": " + rule.value("terrain_mask", "");
+            } else if (kind == "polygon" && rule.contains("polygon")) {
+                detail += " (" + std::to_string(rule["polygon"].size()) + " pts)";
+            }
+            ImGui::TextWrapped("%s -> %s", speciesId.c_str(), detail.c_str());
+            if (ImGui::SmallButton("Remove")) {
+                removeId = speciesId;
+            }
+            ImGui::PopID();
+        }
+        if (!removeId.empty()) {
+            regions.erase(removeId);
+            Json out;
+            if (auto r = rtapi::faunaHabitatRegionsSet({{"regions", regions}}, out); r) {
+                d.habitatRegions = std::move(out);
+                d.habitatNotice = "Rule removed.";
+            } else {
+                d.habitatNotice = r.error;
+            }
+        }
+    }
+
+    std::vector<std::string> allSpecies;
+    if (d.catalog.contains("groups") && d.catalog["groups"].is_object()) {
+        for (const char* grp : {"animals", "birds", "fish", "insects"}) {
+            if (!d.catalog["groups"].contains(grp)) {
+                continue;
+            }
+            for (const auto& row : d.catalog["groups"][grp]) {
+                if (row.contains("id") && row["id"].is_string()) {
+                    allSpecies.push_back(row["id"].get<std::string>());
+                }
+            }
+        }
+    }
+    if (allSpecies.empty()) {
+        return;
+    }
+    if (d.habitatSpecies < 0 || d.habitatSpecies >= int(allSpecies.size())) {
+        d.habitatSpecies = 0;
+    }
+    ImGui::SeparatorText("Add or update rule");
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::BeginCombo("##HabSpecies", allSpecies[d.habitatSpecies].c_str())) {
+        for (int i = 0; i < int(allSpecies.size()); ++i) {
+            if (ImGui::Selectable(allSpecies[i].c_str(), i == d.habitatSpecies)) {
+                d.habitatSpecies = i;
+            }
+        }
+        ImGui::EndCombo();
+    }
+    static constexpr const char* kindLabels[] = {
+        "Everywhere", "Scatter group", "Terrain mask", "Polygon (XZ)"
+    };
+    static constexpr const char* kindIds[] = {
+        "everywhere", "scatter_group", "terrain_mask", "polygon"
+    };
+    ImGui::SetNextItemWidth(-1);
+    ImGui::Combo("##HabKind", &d.habitatKind, kindLabels, int(std::size(kindLabels)));
+
+    if (d.habitatKind == 1) {
+        ImGui::TextUnformatted("Scatter group name");
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputText("##HabScatter", d.habitatScatter, sizeof(d.habitatScatter));
+        ImGui::SetNextItemWidth(-1);
+        ImGui::SliderFloat("##HabRadius", &d.habitatRadius, 1.f, 200.f, "Radius %.0f m");
+    } else if (d.habitatKind == 2) {
+        ImGui::TextUnformatted("Terrain mask name");
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputText("##HabMask", d.habitatMask, sizeof(d.habitatMask));
+    } else if (d.habitatKind == 3) {
+        if (ImGui::SmallButton("Box 80m around camera")) {
+            d.habitatPoly = {
+                {at[0] - 40.f, at[2] - 40.f},
+                {at[0] + 40.f, at[2] - 40.f},
+                {at[0] + 40.f, at[2] + 40.f},
+                {at[0] - 40.f, at[2] + 40.f}
+            };
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton("+ Point")) {
+            d.habitatPoly.push_back({at[0], at[2]});
+        }
+        for (size_t i = 0; i < d.habitatPoly.size(); ++i) {
+            ImGui::PushID(int(i));
+            ImGui::SetNextItemWidth(-1);
+            ImGui::InputFloat2("##Pt", d.habitatPoly[i].data(), "%.1f");
+            if (d.habitatPoly.size() > 3 && ImGui::SmallButton("Delete point")) {
+                d.habitatPoly.erase(d.habitatPoly.begin() + ptrdiff_t(i));
+                ImGui::PopID();
+                break;
+            }
+            ImGui::PopID();
+        }
+    }
+
+    if (ImGui::Button("Save region rule", ImVec2(-1, 0))) {
+        Json rule = {{"kind", kindIds[d.habitatKind]}};
+        if (d.habitatKind == 1) {
+            rule["scatter_group"] = std::string(d.habitatScatter);
+            rule["scatter_radius_m"] = d.habitatRadius;
+        } else if (d.habitatKind == 2) {
+            rule["terrain_mask"] = std::string(d.habitatMask);
+        } else if (d.habitatKind == 3) {
+            Json pts = Json::array();
+            for (const auto& pt : d.habitatPoly) {
+                pts.push_back({pt[0], pt[1]});
+            }
+            rule["polygon"] = std::move(pts);
+        }
+        regions[allSpecies[d.habitatSpecies]] = std::move(rule);
+        Json out;
+        if (auto r = rtapi::faunaHabitatRegionsSet({{"regions", regions}}, out); r) {
+            d.habitatRegions = std::move(out);
+            d.habitatNotice = "Region rule saved.";
+        } else {
+            d.habitatNotice = r.error;
+        }
+    }
+    if (!regions.empty() && ImGui::Button("Clear all region rules", ImVec2(-1, 0))) {
+        Json out;
+        if (auto r = rtapi::faunaHabitatRegionsSet({{"regions", Json::object()}}, out); r) {
+            d.habitatRegions = std::move(out);
+            d.habitatNotice = "All region rules cleared.";
+        } else {
+            d.habitatNotice = r.error;
+        }
+    }
+}
 
 void refresh(Dock& d, const Point& at) {
     const double now = ImGui::GetTime();
@@ -81,6 +280,22 @@ void refresh(Dock& d, const Point& at) {
     for (int i = 0; i < 4; ++i) {
         check(groups[i].get(d.settings[i]));
         check(groups[i].status(d.stats[i]));
+    }
+    if (d.page == 0 && d.settings[0].value("enabled", false) &&
+        d.stats[0].value("individuals", 0) == 0) {
+        Json sample;
+        d.absent.clear();
+        if (rtapi::faunaSample({{"at", at}}, sample)) {
+            std::map<std::string, int> reasons;
+            int most = 0;
+            for (const auto& row : sample.at("species")) {
+                const auto reason = row.value("reason", "");
+                if (reason != "present" && ++reasons[reason] > most) {
+                    most = reasons[reason];
+                    d.absent = reason;
+                }
+            }
+        }
     }
     if (d.page == 0 && !d.catalog.contains("presets")) {
         check(rtapi::faunaSpecies(d.catalog));
@@ -274,6 +489,19 @@ void overview(Dock& d) {
             ImGui::TableNextColumn();
             if (d.settings[i].value("enabled", false)) {
                 ImGui::Text("%d active", counts[i]);
+                if (counts[i] == 0) {
+                    if (d.settings[i].value("density", 1.) == 0) {
+                        ImGui::TextWrapped("Density is zero");
+                    } else if (i == 0 && !d.absent.empty()) {
+                        ImGui::TextWrapped("Main limit: %s", d.absent.c_str());
+                    } else if (i == 3 && d.stats[i].value("volumes", 0) == 0) {
+                        ImGui::TextWrapped("No water nearby");
+                    } else if (i == 1 && d.stats[i].value("records", 0) > 0) {
+                        ImGui::TextWrapped("Records outside the active range");
+                    } else {
+                        ImGui::TextWrapped("Check species and population limits");
+                    }
+                }
             } else {
                 ImGui::TextDisabled("Off");
             }
@@ -310,6 +538,11 @@ void performance(const Dock& d) {
     ImGui::SeparatorText("Simulation");
     ImGui::TextWrapped("Insects   %.2f ms", insects.value("step_us_last", 0.) / 1000.);
     ImGui::TextWrapped("Wildlife   %.2f ms", animals.value("last_us", 0.) / 1000.);
+    for (int i : {2, 3}) {
+        ImGui::TextWrapped("%s   %.2f ms   %d active", pages[i + 1],
+                           d.stats[i].value("step_us_last", 0.) / 1000.,
+                           d.stats[i].value("total", 0));
+    }
     ImGui::TextWrapped("Full %d   Light %d   Records %d", animals.value("full", 0),
                        animals.value("light", 0), animals.value("records", 0));
     ImGui::TextWrapped("Budget stage %d", animals.value("budget_stage", 0));
@@ -363,6 +596,12 @@ void draw(const Camera* camera, int scatterGroup) {
             refresh(d, at);
         }
         switch (d.page) {
+            case 14:
+                if (ImGui::Button("Open Creature Creator Studio window", ImVec2(-1, 0))) {
+                    openCreatureStudioWindow();
+                }
+                drawCreatureAuthor(d.generation);
+                break;
             case 0:
                 overview(d);
                 break;
@@ -400,10 +639,12 @@ void draw(const Camera* camera, int scatterGroup) {
                 break;
             case 5:
                 if (scatterGroup >= 0) {
+                    drawHabitatTag(scatterGroup, d.error);
                     AppRuntime::drawWorldEcosystemUI(scatterGroup, at, d.profile, d.ecosystem);
                 } else {
-                    ImGui::TextWrapped("Select a layer in Scatter to inspect the habitat here.");
+                    ImGui::TextWrapped("Select a layer in Scatter to inspect its habitat tag.");
                 }
+                drawHabitatRegions(d, at);
                 break;
             case 8:
                 AppRuntime::drawWorldTimeUI();
@@ -425,5 +666,6 @@ void draw(const Camera* camera, int scatterGroup) {
     ImGui::EndChild();
     ImGui::PopStyleVar();
     ImGui::PopID();
+    drawCreatureStudioWindow(d.generation);
 }
 } // namespace LivingWorldUI

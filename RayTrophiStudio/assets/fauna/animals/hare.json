@@ -3,9 +3,23 @@
   "id": "animal.hare",
   "name": "European Hare",
   "enabled": true,
-  "model": "",
-  "shoulder_m": 0.30,
-  "length_m": 0.60,
+  "model": {
+    "recipe": {
+      "id": "animal.hare",
+      "plan": "quadruped",
+      "preset": "hare",
+      "seed": 1,
+      "params": {}
+    },
+    "scale": 1.0,
+    "forward": "+z",
+    "lod_distances_m": [
+      8.0,
+      24.0
+    ]
+  },
+  "shoulder_m": 0.3,
+  "length_m": 0.6,
   "mass_kg": 4.2,
   "density_per_km2": 18.0,
   "herd_min": 1,
@@ -21,9 +35,21 @@
   "food": "pasture",
   "diurnal": false,
   "look": {
-    "coat": [0.42, 0.33, 0.22],
-    "belly": [0.72, 0.67, 0.58],
-    "legs": [0.35, 0.27, 0.18],
+    "coat": [
+      0.42,
+      0.33,
+      0.22
+    ],
+    "belly": [
+      0.72,
+      0.67,
+      0.58
+    ],
+    "legs": [
+      0.35,
+      0.27,
+      0.18
+    ],
     "chest_m": 0.16,
     "neck_m": 0.09,
     "head_m": 0.13,
@@ -31,5 +57,12 @@
     "tail_m": 0.08,
     "antler_m": 0.0,
     "bounds": true
+  },
+  "sounds": {
+    "call": "hare_rustle",
+    "period_s": 0.0,
+    "gain": 0.25,
+    "max_distance_m": 30.0,
+    "min_speed_mps": 0.2
   }
 }

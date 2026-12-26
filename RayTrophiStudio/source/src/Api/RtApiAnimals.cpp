@@ -34,7 +34,9 @@ Result faunaAnimalsStatus(Json& out) {
     Fauna::AnimalStats stats;
     if (const auto* world = Fauna::animalWorld()) stats = world->stats();
     const auto timing = Fauna::animalTiming();
-    out = {{"enabled", Fauna::animalsEnabled()}, {"records", stats.records}, {"light", stats.light},
+    const auto* world = Fauna::animalWorld();
+    out = {{"world_buffer_bytes", world ? world->memoryBytes() : 0},
+           {"enabled", Fauna::animalsEnabled()}, {"records", stats.records}, {"light", stats.light},
            {"full", stats.full}, {"steps", timing.steps}, {"record_steps", timing.recordSteps},
            {"last_steps", stats.steps}, {"last_record_steps", stats.record_steps},
            {"rebuilds", stats.rebuilds}, {"last_us", timing.last_us}, {"max_us", timing.max_us},
@@ -85,6 +87,10 @@ Result faunaAnimalsAround(const Json& p, Json& out) {
             rows.push_back({{"key", keyJson(key)}, {"species", species[pose.species].id},
                             {"speed_mps", pose.speed_mps}, {"act", acts[static_cast<size_t>(pose.act)]},
                             {"form", forms[static_cast<size_t>(pose.form)]},
+                            {"climbing", pose.climbing},
+                            {"up", {pose.up.x, pose.up.y, pose.up.z}},
+                            {"blocked_by_los", pose.decision.blocked_by_los},
+                            {"memory_age_s", pose.decision.memory_age_s},
                             {"at", {pose.at.x, pose.at.y, pose.at.z}},
                             {"needs", {{"hunger", needs.hunger}, {"thirst", needs.thirst},
                                        {"tiredness", needs.tiredness}, {"fear", needs.fear}}}});

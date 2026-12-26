@@ -3,7 +3,18 @@
   "id": "animal.squirrel",
   "name": "Red Squirrel",
   "enabled": true,
-  "model": "",
+  "model": {
+    "recipe": {
+      "id": "animal.squirrel",
+      "plan": "quadruped",
+      "preset": "squirrel",
+      "seed": 1,
+      "params": {}
+    },
+    "scale": 1.0,
+    "forward": "+z",
+    "lod_distances_m": [6.0, 18.0]
+  },
   "shoulder_m": 0.12,
   "length_m": 0.24,
   "mass_kg": 0.35,

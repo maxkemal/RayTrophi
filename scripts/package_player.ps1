@@ -46,6 +46,7 @@ param(
     [switch]$NoSceneAudio,
     [switch]$NoPerception,
     [switch]$ShaderInventoryOnly,
+    [switch]$FaunaInventoryOnly,
     [switch]$ScenePreflightOnly,
     [switch]$AndroidAssetsOnly,
     [string]$ProfileRequest,
@@ -266,6 +267,166 @@ if ($AndroidAssetsOnly) {
     }
 }
 
+function Test-ExcludedRawMegascansPath([string]$Path) {
+    if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
+    $normalized = $Path.Replace('/', '\')
+    return ($normalized -match '(?i)(^|\\)bridgeKlasoru\\Downloaded(\\|$)' -or
+            $normalized -match '(?i)(^|\\)megascans_raw(\\|$)')
+}
+
+function Add-StructuredCreditEntry([object]$Entry, [string]$SceneLabel, [System.Collections.Generic.List[object]]$Credits) {
+    if ($null -eq $Entry) { return }
+    if ($Entry -is [string]) {
+        if (-not [string]::IsNullOrWhiteSpace($Entry)) {
+            $Credits.Add([PSCustomObject]@{
+                scene = $SceneLabel; source = ''; id = ''; title = $Entry.Trim()
+                revision = ''; license = ''; attribution = $Entry.Trim()
+            })
+        }
+        return
+    }
+    if ($Entry -isnot [System.Management.Automation.PSCustomObject]) { return }
+    $props = $Entry.PSObject.Properties
+    $src = if ($props['source']) { [string]$Entry.source } else { '' }
+    $id = if ($props['id']) { [string]$Entry.id } else { '' }
+    $title = if ($props['title']) { [string]$Entry.title } elseif ($props['name']) { [string]$Entry.name } else { '' }
+    $rev = if ($props['revision']) { [string]$Entry.revision } else { '' }
+    $lic = if ($props['license']) { [string]$Entry.license } else { '' }
+    $attr = if ($props['attribution']) { [string]$Entry.attribution } elseif ($props['author']) { [string]$Entry.author } else { '' }
+    if ([string]::IsNullOrWhiteSpace($id) -and [string]::IsNullOrWhiteSpace($title) -and
+        [string]::IsNullOrWhiteSpace($attr) -and [string]::IsNullOrWhiteSpace($lic)) {
+        return
+    }
+    $Credits.Add([PSCustomObject]@{
+        scene = $SceneLabel; source = $src; id = $id; title = $title
+        revision = $rev; license = $lic; attribution = $attr
+    })
+}
+
+function Collect-AssetCreditNodes(
+    [object]$Node,
+    [string]$SceneLabel,
+    [System.Collections.Generic.List[object]]$Credits,
+    [System.Collections.Generic.List[string]]$Refs,
+    [int]$Depth = 0
+) {
+    if ($null -eq $Node -or $Depth -gt 24) { return }
+    if ($Node -is [array]) {
+        foreach ($entry in $Node) {
+            Collect-AssetCreditNodes $entry $SceneLabel $Credits $Refs ($Depth + 1)
+        }
+        return
+    }
+    if ($Node -is [string]) {
+        if ($Node -match '(?i)\b(simready|CC-BY(?:-4\.0)?)\b') {
+            [void]$Refs.Add("$SceneLabel`: $($Node.Trim())")
+        }
+        return
+    }
+    if ($Node -isnot [System.Management.Automation.PSCustomObject]) { return }
+    $props = $Node.PSObject.Properties
+    $hasDirectCredit = $false
+    if (($props['license'] -and ([string]$Node.license) -match '(?i)CC-BY') -or
+        ($props['source'] -and ([string]$Node.source) -match '(?i)^simready$') -or
+        ($props['attribution'] -and ([string]$Node.attribution) -match '(?i)(simready|CC-BY)')) {
+        Add-StructuredCreditEntry $Node $SceneLabel $Credits
+        $hasDirectCredit = $true
+    }
+    foreach ($property in $props) {
+        if ($property.Name -eq 'credits' -or $property.Name -eq 'asset_credits') {
+            $val = $property.Value
+            if ($val -is [array]) {
+                foreach ($item in $val) { Add-StructuredCreditEntry $item $SceneLabel $Credits }
+            } elseif ($null -ne $val) {
+                Add-StructuredCreditEntry $val $SceneLabel $Credits
+            }
+            continue
+        }
+        if ($hasDirectCredit -and $property.Name -in @('source', 'id', 'title', 'name', 'revision', 'license', 'attribution', 'author')) {
+            continue
+        }
+        Collect-AssetCreditNodes $property.Value $SceneLabel $Credits $Refs ($Depth + 1)
+    }
+}
+
+function Write-AssetCreditsFile([object[]]$ScenePlans, [string]$OutputDir) {
+    $credits = New-Object System.Collections.Generic.List[object]
+    $refs = New-Object System.Collections.Generic.List[string]
+    foreach ($plan in $ScenePlans) {
+        Collect-AssetCreditNodes $plan.Document $plan.File $credits $refs 0
+        $auxPath = "$($plan.Project).aux.json"
+        if (Test-Path -LiteralPath $auxPath -PathType Leaf) {
+            try {
+                $auxDoc = Get-Content -LiteralPath $auxPath -Raw | ConvertFrom-Json
+                Collect-AssetCreditNodes $auxDoc "$($plan.File).aux.json" $credits $refs 0
+            } catch {
+                Warn "Could not parse aux metadata for credits ($auxPath): $($_.Exception.Message)"
+            }
+        }
+        foreach ($reference in $plan.References) {
+            if ($reference.Path -match '(?i)(simready|CC-BY)') {
+                [void]$refs.Add("$($plan.File): $($reference.Path)")
+            }
+        }
+    }
+    if ($credits.Count -eq 0 -and $refs.Count -eq 0) { return }
+
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add('RayTrophi Player - Asset Credits & Attributions')
+    $lines.Add('===============================================')
+    $lines.Add('')
+
+    $hasSimReadyOrCcBy = ($refs.Count -gt 0)
+    foreach ($c in $credits) {
+        if ($c.source -match '(?i)simready' -or $c.license -match '(?i)CC-BY' -or $c.attribution -match '(?i)(simready|CC-BY)') {
+            $hasSimReadyOrCcBy = $true
+            break
+        }
+    }
+    if ($hasSimReadyOrCcBy) {
+        $lines.Add('Creative Commons Attribution 4.0 (CC-BY-4.0) / NVIDIA SimReady References:')
+        $lines.Add('  NVIDIA SimReady Assets (https://huggingface.co/datasets/nvidia/simready-assets) - CC-BY-4.0')
+        $lines.Add('')
+    }
+
+    $seenCredits = @{}
+    if ($credits.Count -gt 0) {
+        $lines.Add('Asset Credit Entries:')
+        foreach ($c in $credits) {
+            $key = "{0}|{1}|{2}|{3}|{4}" -f $c.source, $c.id, $c.title, $c.license, $c.attribution
+            if ($seenCredits.ContainsKey($key)) { continue }
+            $seenCredits[$key] = $true
+            $label = if (-not [string]::IsNullOrWhiteSpace($c.title)) { $c.title } elseif (-not [string]::IsNullOrWhiteSpace($c.id)) { $c.id } else { 'Asset' }
+            if (-not [string]::IsNullOrWhiteSpace($c.id) -and $c.title -ne $c.id) {
+                $label = "$label ($($c.id))"
+            }
+            $meta = New-Object System.Collections.Generic.List[string]
+            if (-not [string]::IsNullOrWhiteSpace($c.source)) { $meta.Add("source: $($c.source)") }
+            if (-not [string]::IsNullOrWhiteSpace($c.license)) { $meta.Add("license: $($c.license)") }
+            if (-not [string]::IsNullOrWhiteSpace($c.revision)) { $meta.Add("revision: $($c.revision)") }
+            if (-not [string]::IsNullOrWhiteSpace($c.attribution)) { $meta.Add("attribution: $($c.attribution)") }
+            if (-not [string]::IsNullOrWhiteSpace($c.scene)) { $meta.Add("scene: $($c.scene)") }
+            $suffix = if ($meta.Count -gt 0) { " [" + ($meta -join '; ') + "]" } else { '' }
+            $lines.Add("  - $label$suffix")
+        }
+        $lines.Add('')
+    }
+
+    $seenRefs = @{}
+    if ($refs.Count -gt 0) {
+        $lines.Add('Detected SimReady / CC-BY References:')
+        foreach ($r in $refs) {
+            if ($seenRefs.ContainsKey($r)) { continue }
+            $seenRefs[$r] = $true
+            $lines.Add("  - $r")
+        }
+        $lines.Add('')
+    }
+
+    [IO.File]::WriteAllText((Join-Path $OutputDir 'ASSET_CREDITS.txt'),
+        ($lines -join "`r`n"), (New-Object Text.UTF8Encoding($false)))
+}
+
 function Get-ScenePackageReference([string]$Root, [string]$Path, [string]$Label, [switch]$Vfx) {
     if ([IO.Path]::IsPathRooted($Path) -or $Path.Contains(':')) {
         throw "$Label must be scene-relative: $Path"
@@ -369,10 +530,18 @@ function Get-ScenePackagePlan([string]$ProjectPath) {
     }
     $references = @(
         if ($document.world.hdri_path) {
-            Get-ScenePackageReference $src $document.world.hdri_path "$file HDRI"
+            if (Test-ExcludedRawMegascansPath $document.world.hdri_path) {
+                Warn "$file skips raw Megascans path: $($document.world.hdri_path)"
+            } else {
+                Get-ScenePackageReference $src $document.world.hdri_path "$file HDRI"
+            }
         }
         if ($document.world.advanced.env_overlay_path) {
-            Get-ScenePackageReference $src $document.world.advanced.env_overlay_path "$file sky overlay"
+            if (Test-ExcludedRawMegascansPath $document.world.advanced.env_overlay_path) {
+                Warn "$file skips raw Megascans path: $($document.world.advanced.env_overlay_path)"
+            } else {
+                Get-ScenePackageReference $src $document.world.advanced.env_overlay_path "$file sky overlay"
+            }
         }
         # Terrain binary heightmaps (.rthm), fallback PNG heightmaps and splatmaps.
         foreach ($terrain in $document.terrain_system.terrains) {
@@ -442,12 +611,20 @@ function Get-ScenePackagePlan([string]$ProjectPath) {
         foreach ($texture in $textures) {
             if ($texture.mode -eq 'path') {
                 if (-not $texture.path) { throw "$file texture $($texture.id) has no path" }
+                if (Test-ExcludedRawMegascansPath $texture.path) {
+                    Warn "$file skips raw Megascans path: $($texture.path)"
+                    continue
+                }
                 Get-ScenePackageReference $src $texture.path "$file texture / $($texture.id)"
             }
         }
         if (-not $NoSceneAudio) {
             foreach ($asset in $document.audio.assets) {
                 if ($asset.path) {
+                    if (Test-ExcludedRawMegascansPath $asset.path) {
+                        Warn "$file skips raw Megascans path: $($asset.path)"
+                        continue
+                    }
                     Get-ScenePackageReference $src $asset.path "$file audio / $($asset.id)"
                 }
             }
@@ -499,6 +676,89 @@ function Get-PlayerLocaleFiles([string]$ProjectDirectory) {
         $file
     }
     if (-not $seen.ContainsKey('en')) { throw "Missing English fallback in $manifest" }
+}
+
+function Get-FaunaModelPlan([string]$RepoRoot, [bool]$IsPublic) {
+    # Explicit hand-maintained lists (never inferred): public packages ship only first-party models.
+    $publicFaunaModels = [System.Collections.Generic.HashSet[string]]::new(
+        [StringComparer]::OrdinalIgnoreCase)
+    foreach ($name in @(
+        'bee.glb', 'bee_lod1.glb', 'bee_lod2.glb',
+        'butterfly.glb', 'butterfly_lod1.glb', 'butterfly_lod2.glb',
+        'dragonfly.glb', 'dragonfly_lod1.glb', 'dragonfly_lod2.glb',
+        'grasshopper.glb', 'grasshopper_lod1.glb', 'grasshopper_lod2.glb',
+        'ladybug.glb', 'ladybug_lod1.glb', 'ladybug_lod2.glb'
+    )) { [void]$publicFaunaModels.Add($name) }
+
+    $thirdPartyFaunaModels = [System.Collections.Generic.HashSet[string]]::new(
+        [StringComparer]::OrdinalIgnoreCase)
+    foreach ($name in @(
+        'fox.glb',
+        'hummingbird.glb', 'hummingbird_lod1.glb', 'hummingbird_lod2.glb',
+        'red_deer.glb', 'red_deer_female.glb',
+        'roe_deer.glb',
+        'sparrow.glb', 'sparrow_lod1.glb', 'sparrow_lod2.glb',
+        'wolf.glb'
+    )) { [void]$thirdPartyFaunaModels.Add($name) }
+
+    $modelsDir = Join-Path $RepoRoot 'RayTrophiStudio\assets\fauna\models'
+    $included = New-Object System.Collections.Generic.List[object]
+    $excluded = New-Object System.Collections.Generic.List[object]
+    if (Test-Path -LiteralPath $modelsDir) {
+        $files = @(Get-ChildItem -LiteralPath $modelsDir -File | Sort-Object Name)
+        foreach ($f in $files) {
+            if (-not $IsPublic) {
+                $included.Add($f)
+            } elseif ($publicFaunaModels.Contains($f.Name)) {
+                $included.Add($f)
+            } elseif ($thirdPartyFaunaModels.Contains($f.Name)) {
+                $excluded.Add([PSCustomObject]@{ name = $f.Name; reason = 'third-party' })
+            } else {
+                throw "Unclassified fauna model in public package: $($f.Name). Add it explicitly to `$publicFaunaModels or `$thirdPartyFaunaModels."
+            }
+        }
+        if ($IsPublic) {
+            foreach ($expected in $publicFaunaModels) {
+                $found = $false
+                foreach ($f in $included) {
+                    if ($f.Name.Equals($expected, [StringComparison]::OrdinalIgnoreCase)) { $found = $true; break }
+                }
+                if (-not $found) {
+                    throw "Required public fauna model missing: $expected"
+                }
+            }
+        }
+    }
+    $mode = if ($IsPublic) { 'public' } else { 'local' }
+    return [PSCustomObject]@{
+        Mode = $mode
+        Included = $included.ToArray()
+        Excluded = $excluded.ToArray()
+    }
+}
+
+$faunaModelPlan = Get-FaunaModelPlan -RepoRoot $repo -IsPublic $publicPackage
+if ($FaunaInventoryOnly) {
+    $speciesJsons = New-Object System.Collections.Generic.List[string]
+    foreach ($faunaKind in 'insects', 'animals', 'birds', 'fish') {
+        $faunaSource = Join-Path $repo "RayTrophiStudio\assets\fauna\$faunaKind"
+        if (Test-Path -LiteralPath $faunaSource) {
+            foreach ($jf in @(Get-ChildItem -LiteralPath $faunaSource -Filter '*.json' -File | Sort-Object Name)) {
+                $speciesJsons.Add("assets/fauna/$faunaKind/$($jf.Name)")
+            }
+        }
+    }
+    if ($publicPackage -and $faunaModelPlan.Excluded.Count -gt 0) {
+        $excludedNames = ($faunaModelPlan.Excluded | ForEach-Object { $_.name }) -join ', '
+        Write-Host "Fauna public package excludes third-party models ($($faunaModelPlan.Excluded.Count)): $excludedNames"
+    }
+    [PSCustomObject]@{
+        mode = $faunaModelPlan.Mode
+        species_json_count = $speciesJsons.Count
+        models_included = @($faunaModelPlan.Included | ForEach-Object { "assets/fauna/models/$($_.Name)" })
+        models_excluded = @($faunaModelPlan.Excluded)
+    } | ConvertTo-Json -Depth 4
+    return
 }
 
 if (-not $ShaderInventoryOnly) {
@@ -820,6 +1080,17 @@ foreach ($faunaKind in 'insects', 'animals', 'birds', 'fish') {
         }
     }
 }
+if ($faunaModelPlan.Included.Count -gt 0) {
+    $faunaModelsTarget = Join-Path $out 'assets/fauna/models'
+    New-Item -ItemType Directory -Force $faunaModelsTarget | Out-Null
+    foreach ($modelFile in $faunaModelPlan.Included) {
+        Copy-Item -LiteralPath $modelFile.FullName -Destination $faunaModelsTarget
+    }
+}
+if ($publicPackage -and $faunaModelPlan.Excluded.Count -gt 0) {
+    $excludedNames = ($faunaModelPlan.Excluded | ForEach-Object { $_.name }) -join ', '
+    Write-Host "Fauna public package excluded third-party models ($($faunaModelPlan.Excluded.Count)): $excludedNames"
+}
 $wildlifeTarget = Join-Path $out 'assets/audio/wildlife'
 New-Item -ItemType Directory -Force $wildlifeTarget | Out-Null
 Get-ChildItem -LiteralPath (Join-Path $repo 'RayTrophiStudio/assets/audio/wildlife') -File |
@@ -885,9 +1156,21 @@ for ($i = 0; $i -lt $Scenes.Count; $i++) {
         Warn "$file embeds audio from ${stem}_audio: check the clips' licence before giving this package to a customer."
     }
     foreach ($reference in $plan.References) {
+        if ((Test-ExcludedRawMegascansPath $reference.Path) -or
+            (Test-ExcludedRawMegascansPath $reference.Source)) {
+            Warn "$file excludes raw Megascans download path: $($reference.Path)"
+            continue
+        }
         $destination = Join-Path $dst $reference.Path
         New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
         Copy-Item -LiteralPath $reference.Source -Destination $destination -Force
+    }
+    foreach ($stagedEntry in @(Get-ChildItem -LiteralPath $dst -Recurse -Force -ErrorAction SilentlyContinue |
+        Where-Object { Test-ExcludedRawMegascansPath $_.FullName })) {
+        if (Test-Path -LiteralPath $stagedEntry.FullName) {
+            Warn "$file excludes raw Megascans download folder/file: $($stagedEntry.FullName)"
+            Remove-Item -LiteralPath $stagedEntry.FullName -Recurse -Force
+        }
     }
     # Apply only the reviewed legacy overlay; retain the RTP's authored game data.
     if ($plan.Distribution) {
@@ -955,6 +1238,7 @@ if ($AndroidAssetsOnly) {
 $assets = Join-Path $repo 'RayTrophiStudio\assets'
 if (Test-Path (Join-Path $assets 'licenses')) { Copy-Item (Join-Path $assets 'licenses') (Join-Path $out 'licenses') -Recurse }
 if (Test-Path (Join-Path $assets 'THIRD_PARTY_ASSETS.md')) { Copy-Item (Join-Path $assets 'THIRD_PARTY_ASSETS.md') $out }
+Write-AssetCreditsFile -ScenePlans $scenePlans -OutputDir $out
 Copy-Item -LiteralPath (Join-Path $repo 'RayTrophiStudio\source\LICENSE') -Destination (Join-Path $out 'LICENSE.txt')
 $notices = Get-Content -LiteralPath (Join-Path $repo 'LICENSE.txt') -Raw
 if ($notices -notmatch '(?ms)^Third-party components\r?\n.*\z') { throw 'Missing dependency notices.' }

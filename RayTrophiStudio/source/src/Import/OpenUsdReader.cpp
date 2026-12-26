@@ -1,5 +1,9 @@
 // Studio-only translation unit. No application headers, PCH or Python interpreter.
 #include "OpenUsdReader.h"
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable: 4244 4305)
+#endif
 #include <pxr/usd/usd/primRange.h>
 #include <pxr/usd/usd/stage.h>
 #include <pxr/usd/usdGeom/mesh.h>
@@ -35,6 +39,9 @@
 #include <pxr/usd/usdGeom/basisCurves.h>
 #include <pxr/usd/usdVol/volume.h>
 #include <pxr/usd/usdVol/openVDBAsset.h>
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 #include <algorithm>
 #include <cmath>
 #include <limits>

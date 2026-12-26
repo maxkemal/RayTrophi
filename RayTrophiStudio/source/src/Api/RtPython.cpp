@@ -108,7 +108,11 @@
 #include "RtPythonWorldTime.h"
 #include "RtPythonWorldNight.h"
 #include "RtPythonVolumetricLight.h"
+#include "RtPythonHairCards.h"
 #include "RtPythonFauna.h"
+#ifndef RT_PLAYER
+#include "RtPythonAssetLibrary.h"
+#endif
 #include "RtPythonInventory.h"
 #include "RtPythonEcosystem.h"
 #include "RtPythonPropertyKeys.h"
@@ -5267,6 +5271,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     });
 
     py::module_ hair = module.def_submodule("hair", "Deterministic hair groom generation and styling");
+    rtpy::registerHairCardBindings(hair);
     auto hair_settings_to_dict = [](const rtapi::HairSettings& s) {
         py::dict d;
 #define RT_HAIR_PY_FIELD(name) d[#name] = s.name
@@ -6068,6 +6073,10 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     rtpy::registerVolumetricLightBindings(light_volume);
     py::module_ fauna = module.def_submodule("fauna", "Living World fauna: settings, status, suitability");
     rtpy::registerFaunaBindings(fauna);
+#ifndef RT_PLAYER
+    py::module_ asset = module.def_submodule("asset", "Online and local asset library (SimReady, Megascans)");
+    rtpy::registerAssetLibraryBindings(asset);
+#endif
     auto inventory = module.def_submodule("inventory");
     rtpy::registerInventoryBindings(inventory);
     py::module_ ecosystem = module.def_submodule("ecosystem", "Living World vegetation suitability and fill density");

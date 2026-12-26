@@ -11,6 +11,7 @@ cl %FLAGS% /Fo"%OUT%\\" /Fe"%OUT%\fauna_n5_night_rhythm.exe" ^
   "%ROOT%\tests\fauna_n5_night_rhythm.cpp" ^
   "%SRC%\src\Fauna\Animals\AnimalSpecies.cpp" ^
   "%SRC%\src\Fauna\Animals\AnimalWorldImpl.cpp" ^
+  "%SRC%\src\Fauna\FaunaBehaviors.cpp" ^
   "%SRC%\src\Fauna\Animals\PredatorHunt.cpp" ^
   "%SRC%\src\Math\Vec3.cpp" || exit /b 1
 

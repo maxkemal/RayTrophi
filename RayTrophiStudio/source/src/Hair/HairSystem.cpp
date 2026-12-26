@@ -1840,6 +1840,7 @@ nlohmann::json HairSystem::serialize(std::ostream* binaryOut) const {
         g["transform"] = mat4ToJson(groom.transform);
         g["initialMeshTransform"] = mat4ToJson(groom.initialMeshTransform);
         g["materialName"] = groom.materialName;
+        g["visible"] = groom.isVisible;
         g["material"] = groom.material;
 
         if (binaryOut) {
@@ -1973,6 +1974,7 @@ void HairSystem::deserialize(const nlohmann::json& j, std::istream* binaryIn) {
             if (g.contains("transform")) groom.transform = jsonToMat4(g["transform"]);
             if (g.contains("initialMeshTransform")) groom.initialMeshTransform = jsonToMat4(g["initialMeshTransform"]);
             groom.materialName = g.value("materialName", "");
+            groom.isVisible = g.value("visible", true);
             if (g.contains("material")) groom.material = g["material"];
             
             std::string storage = g.value("storage", "json");

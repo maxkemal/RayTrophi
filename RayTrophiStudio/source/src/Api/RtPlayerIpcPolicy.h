@@ -73,12 +73,14 @@ inline bool supportsMethod(const std::string &method) {
          method == "fauna.species" || method == "fauna.get" ||
          method == "fauna.status" || method == "fauna.sample" ||
          method == "fauna.set" || method == "fauna.disturb" ||
+         method == "fauna.behavior.probe" ||
          method == "fauna.birds.get" || method == "fauna.birds.set" ||
          method == "fauna.birds.status" || method == "fauna.birds.around" ||
          method == "fauna.fish.get" || method == "fauna.fish.set" ||
          method == "fauna.fish.status" || method == "fauna.fish.around" ||
          method == "fauna.animals.get" || method == "fauna.animals.set" ||
          method == "fauna.animals.status" || method == "fauna.animals.around" ||
+         method == "fauna.habitat_regions.get" || method == "fauna.habitat_regions.set" ||
          method == "fauna.around" ||
          method == "ecosystem.preview" || method == "ecosystem.why" ||
          method == "world.set_background_color" ||

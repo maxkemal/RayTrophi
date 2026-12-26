@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "insect.stag_beetle",
+  "name": "Stag Beetle",
+  "enabled": true,
+  "model": {
+    "recipe": {
+      "id": "insect.stag_beetle",
+      "plan": "arthropod",
+      "preset": "stag_beetle",
+      "seed": 1,
+      "params": {}
+    },
+    "scale": 1.0,
+    "forward": "+z",
+    "lod_distances_m": [3.0, 9.0, 18.0]
+  },
+  "density": 0.6,
+  "group_size": [1, 1],
+  "flight": {
+    "speed_mps": [0.12, 0.28],
+    "height_m": [0.0, 0.02],
+    "wing_hz": [0.0, 0.0],
+    "wing_stroke_rad": 0.0,
+    "wing_rest_rad": 0.0,
+    "perch_wing_hz": [0.0, 0.0],
+    "perch_wing_stroke_rad": 0.0,
+    "perch_wing_rest_rad": 0.0,
+    "jitter_amp_m": 0.02,
+    "jitter_hz": 1.0,
+    "hover_probability": 0.0,
+    "perch_seconds": [5.0, 14.0]
+  },
+  "activity": {
+    "hour": [[0.65, 0.72, 0.92, 0.98]],
+    "season": [[0.28, 0.36, 0.72, 0.80]],
+    "temperature_k": [279.15, 285.15, 306.15, 312.15],
+    "rain_max_mm_per_h": 0.8,
+    "wind_max_mps": 8.0
+  },
+  "attraction": {
+    "kinds": ["shrub"],
+    "weights": [1.0],
+    "absent_factor": 0.5,
+    "max_distance_m": 15.0,
+    "revisit_penalty": 0.2
+  },
+  "water": { "required": false, "max_distance_m": 0.0 },
+  "escape": {
+    "distance_m": 0.7,
+    "speed_multiplier": 1.4,
+    "cooldown_seconds": [2.0, 5.0],
+    "hide_recovery_seconds": [8.0, 18.0]
+  },
+  "behaviors": {
+    "wander": true, "perch": true, "swarm": false,
+    "seek_light": false, "flee": true, "hide": true
+  },
+  "look": {
+    "body_color": [0.20, 0.08, 0.05],
+    "wing_color": [0.20, 0.08, 0.05],
+    "wing_edge_color": [0.09, 0.04, 0.03],
+    "glow_color": [0.0, 0.0, 0.0],
+    "glow_pulse_hz": 0.0,
+    "body_length_m": 0.048, "body_width_m": 0.018,
+    "wing_length_m": 0.0, "wing_width_m": 0.0,
+    "wing_pairs": 0,
+    "scale_range": [0.85, 1.15]
+  }
+}

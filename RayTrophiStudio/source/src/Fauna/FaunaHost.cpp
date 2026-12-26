@@ -1,4 +1,7 @@
+#include "SpeciesFiles.h"
 #include "FaunaHostState.h"
+#include "FaunaHabitatRegions.h"
+#include "FaunaAlerts.h"
 #include "PerfProfile.h"
 #include "LiveWorld/WorldState.h"
 #include "Vegetation/ScatterAttractors.h"
@@ -16,33 +19,11 @@ Settings settings;
 std::unique_ptr<Runtime> running;
 
 std::unique_ptr<Runtime> create(std::string& error) {
-    namespace fs = std::filesystem;
-    std::error_code ec;
-    fs::path root = "assets/fauna/insects";
-    if (!fs::is_directory(root, ec)) root = fs::path("RayTrophiStudio") / root;
-    std::vector<fs::path> files;
-    for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
-        if (it->path().extension() == ".json") files.push_back(it->path());
-    }
-    if (ec || files.empty()) {
-        error = "species: cannot read " + root.string();
-        return {};
-    }
-    std::sort(files.begin(), files.end());
     auto r = std::make_unique<Runtime>();
-    for (const auto& path : files) {
-        std::ifstream stream(path, std::ios::binary);
-        std::string data((std::istreambuf_iterator<char>(stream)), {});
-        if (!r->insects->setSpecies(data, error)) {
-            error = "species " + path.filename().string() + ": " + error;
-            return {};
-        }
+    if (!readSpeciesFiles("insects", *r->insects, error)) {
+        return {};
     }
     r->species = r->insects->species();
-    if (r->species.size() != files.size()) {
-        error = "species.id: duplicate";
-        return {};
-    }
     for (const auto& s : r->species) r->looks.push_back(s.look);
     return r;
 }
@@ -99,6 +80,15 @@ bool apply(const Json& patch, bool replace, std::string& error) {
         r = fresh.get();
     }
     if (r) {
+        if (replace) {
+            Json known = Json::object();
+            for (const auto& entry : r->species) {
+                if (next.species.contains(entry.id)) {
+                    known[entry.id] = next.species.at(entry.id);
+                }
+            }
+            next.species = std::move(known);
+        }
         for (const auto& [id,on] : next.species.items()) {
             if (std::none_of(r->species.begin(), r->species.end(), [&](const auto& s){ return s.id == id; }))
                 return bad("species." + id);
@@ -114,6 +104,13 @@ bool apply(const Json& patch, bool replace, std::string& error) {
     }
     if (!next.core.enabled) running.reset();
     else if (fresh) running = std::move(fresh);
+    if (!replace && patch.contains("species") && projectSpecies.contains("insects")) {
+        for (const auto& [id, enabled] : patch["species"].items()) {
+            if (projectSpecies["insects"].contains(id)) {
+                projectSpecies["insects"][id]["enabled"] = enabled;
+            }
+        }
+    }
     settings = std::move(next);
     return true;
 }
@@ -127,11 +124,101 @@ DrawFrame drawFrame() noexcept {
     return {running->insects->poses(), running->looks, running->species};
 }
 
-void saveFauna(Json& project) { project["fauna"] = encode(settings); }
+bool refreshInsectCatalog(std::string& error) {
+    auto fresh = makeInsectWorld();
+    std::string last;
+    if (!readSpeciesFiles("insects", *fresh, error, true, &last)) {
+        return false;
+    }
+    Json flags = Json::object();
+    const auto edits = projectSpecies.value("insects", Json::object());
+    for (const auto& info : fresh->species()) {
+        const auto edit = edits.value(info.id, Json::object());
+        const bool enabled = edit.value("enabled", settings.species.value(info.id, info.enabled));
+        flags[info.id] = enabled;
+        fresh->enableSpecies(info.id, enabled);
+    }
+    if (running) {
+        fresh->configure(settings.core);
+        // Insect snapshots are transient and require the same ordered IDs.
+        if (fresh->restore(running->insects->snapshot()) && !last.empty()) {
+            if (!fresh->setSpecies(last, error)) {
+                return false;
+            }
+            for (const auto& [id, enabled] : flags.items()) {
+                fresh->enableSpecies(id, enabled.get<bool>());
+            }
+        }
+        running->species = fresh->species();
+        running->looks.clear();
+        for (const auto& entry : running->species) {
+            running->looks.push_back(entry.look);
+        }
+        running->insects = std::move(fresh);
+    }
+    settings.species = std::move(flags);
+    return true;
+}
+
+void saveFauna(Json& project) {
+    project["fauna"] = encode(settings);
+    if (!projectSpecies.empty()) {
+        project["fauna"]["catalog"] = projectSpecies;
+    }
+    const Json habitats = habitatRegions().toJson();
+    if (!habitats.empty()) {
+        project["fauna"]["habitats"] = habitats;
+    }
+    const Json tags = scatterHabitatTagsJson();
+    if (!tags.empty()) {
+        project["fauna"]["habitat_tags"] = tags;
+    }
+}
 
 bool loadFauna(const Json& project, std::string& error) {
     if (!project.is_object()) { error = "project: expected object"; return false; }
     Json section = project.contains("fauna") ? project.at("fauna") : Json::object();
+    projectSpecies = Json::object();
+    catalogRows = Json::object();
+    catalogDefinitions = Json::object();
+    speciesErrors.clear();
+    ++catalogRevision;
+    if (section.is_object() && section.contains("catalog")) {
+        const auto& saved = section.at("catalog");
+        if (!saved.is_object()) {
+            error = "fauna.catalog: expected object";
+            return false;
+        }
+        for (const auto& [group, entries] : saved.items()) {
+            if ((group != "birds" && group != "fish" && group != "animals" && group != "insects") ||
+                !entries.is_object()) {
+                error = "fauna.catalog." + group + ": invalid group";
+                return false;
+            }
+            for (const auto& [id, edit] : entries.items()) {
+                if (!validSpeciesEdit(edit, id, error)) {
+                    return false;
+                }
+            }
+        }
+        projectSpecies = saved;
+        section.erase("catalog");
+    }
+    clearAlerts();
+    clearAllScatterHabitatTags();
+    if (section.is_object() && section.contains("habitat_tags")) {
+        if (!loadScatterHabitatTags(section.at("habitat_tags"), error)) {
+            return false;
+        }
+        section.erase("habitat_tags");
+    }
+    habitatRegions().clearAll();
+    if (section.is_object() && section.contains("habitats")) {
+        if (!habitatRegions().fromJson(section.at("habitats"), error)) {
+            return false;
+        }
+        section.erase("habitats");
+    }
     if (section.is_object()) section.erase("fish");
     if (section.is_object()) section.erase("birds");
     if (section.is_object()) section.erase("animals"); // loadAnimals() reads that part
@@ -176,8 +263,10 @@ void tickFauna(double dt, const HostInput& h) {
         r.publisher = p;
     }
     in.threats = h.threats;
+    in.spawnFilter = h.spawnFilter;
     r.insects->advance(in);
     in.threats = {};
+    in.spawnFilter = {};
     r.lastUs = std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count();
     rtperf::recordFast("fauna.insects.step", r.lastUs / 1000);
     r.maxUs = (std::max)(r.lastUs, r.maxUs);

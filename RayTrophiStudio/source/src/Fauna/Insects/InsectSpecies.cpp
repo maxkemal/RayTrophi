@@ -300,7 +300,7 @@ bool parseFlight(const Json& root, FlightParams& out, std::string& error) {
     }
     FlightParams f;
     if (!readRangeF(*obj, "speed_mps", "flight", f.speed_mps, 0.0f, 50.0f, error) ||
-        !readRangeF(*obj, "height_m", "flight", f.height_m, 0.05f, 100.0f, error) ||
+        !readRangeF(*obj, "height_m", "flight", f.height_m, 0.0f, 100.0f, error) ||
         !readRangeF(*obj, "wing_hz", "flight", f.wing_hz, 0.0f, 500.0f, error) ||
         !readFloat(*obj, "wing_stroke_rad", "flight", f.wing_stroke_rad, 0.0f, kTwoPi, error) ||
         !readFloat(*obj, "wing_rest_rad", "flight", f.wing_rest_rad, -kTwoPi, kTwoPi, error) ||
@@ -465,6 +465,11 @@ bool parseLook(const Json& root, Look& out, float& glow_pulse_hz, RangeF& scale_
     int64_t pairs = 1;
     float pulse = 0.0f;
     RangeF scale{1.0f, 1.0f};
+    if (!readInt(*obj, "wing_pairs", "look", pairs, 0, 2, error)) {
+        return false;
+    }
+    const float minWingLen = (pairs == 0) ? 0.0f : 0.001f;
+    const float minWingWid = (pairs == 0) ? 0.0f : 0.0005f;
     if (!readRgb(*obj, "body_color", "look", l.body_color, error) ||
         !readRgb(*obj, "wing_color", "look", l.wing_color, error) ||
         !readRgb(*obj, "wing_edge_color", "look", l.wing_edge_color, error) ||
@@ -472,9 +477,8 @@ bool parseLook(const Json& root, Look& out, float& glow_pulse_hz, RangeF& scale_
         !readFloat(*obj, "glow_pulse_hz", "look", pulse, 0.0f, 20.0f, error) ||
         !readFloat(*obj, "body_length_m", "look", l.body_length_m, 0.001f, 2.0f, error) ||
         !readFloat(*obj, "body_width_m", "look", l.body_width_m, 0.0005f, 1.0f, error) ||
-        !readFloat(*obj, "wing_length_m", "look", l.wing_length_m, 0.001f, 2.0f, error) ||
-        !readFloat(*obj, "wing_width_m", "look", l.wing_width_m, 0.0005f, 2.0f, error) ||
-        !readInt(*obj, "wing_pairs", "look", pairs, 0, 2, error) ||
+        !readFloat(*obj, "wing_length_m", "look", l.wing_length_m, minWingLen, 2.0f, error) ||
+        !readFloat(*obj, "wing_width_m", "look", l.wing_width_m, minWingWid, 2.0f, error) ||
         !readRangeF(*obj, "scale_range", "look", scale, 0.1f, 5.0f, error)) {
         return false;
     }
@@ -561,6 +565,9 @@ bool parseInsectSpecies(const std::string& json_text, InsectSpecies& out, std::s
     }
 
     parsed.source_id = LiveWorld::sourceId(parsed.id);
+    if (parsed.look.wing_pairs > 0 && parsed.flight.height_m.min < 0.05f) {
+        return fail(error, "flight.height_m", "flying species require min >= 0.05");
+    }
     ModelSpec spec;
     if (!parseOptionalModelSpec(root, spec, error)) return false;
     if (spec.present) parsed.modelSpec = std::make_shared<ModelSpec>(std::move(spec));

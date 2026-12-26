@@ -107,6 +107,7 @@ struct Library {
     std::string selected;
     std::string source; // the selected model with the sizes chosen in the panel
     int quality = 1;
+    float detailWidth = 280.0f;
     Message message;
 
     void load() {
@@ -321,6 +322,193 @@ void drawCards(UIContext& ctx, const std::vector<const rtapi::ModelLibraryItem*>
 } // namespace
 
 void open() { library.openRequested = true; }
+
+bool consumeOpenRequest() {
+    const bool requested = library.openRequested;
+    library.openRequested = false;
+    return requested;
+}
+
+void drawBrowser(UIContext& ctx) {
+    pictures.update();
+    ImGui::PushID("ModelLibraryBrowser");
+    if (!library.loaded) {
+        library.load();
+    } else {
+        library.refresh();
+    }
+
+    std::vector<const rtapi::ModelLibraryItem*> shown;
+    const rtapi::ModelLibraryItem* chosen = nullptr;
+    for (const auto& item : library.items) {
+        if (item.id == library.selected) {
+            chosen = &item;
+        }
+        if (rtapi::modelLibraryMatches(item, library.search)) {
+            shown.push_back(&item);
+        }
+    }
+
+    ImGui::SetNextItemWidth(260.0f);
+    ImGui::InputTextWithHint("##ModelSearch", "Search models...", library.search,
+                             sizeof(library.search));
+    ImGui::SameLine();
+    ImGui::TextDisabled("%zu models", shown.size());
+    for (const std::string& r : library.rejected) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("| Skipped %s", r.c_str());
+    }
+
+    const ImVec2 avail = ImGui::GetContentRegionAvail();
+    const bool showDetail = avail.x >= 540.0f;
+    const float splitterW = 6.0f;
+    const float splitterGap = 2.0f;
+    const float maxDetailW = std::max(220.0f, std::min(520.0f, avail.x - 180.0f));
+    library.detailWidth = std::clamp(library.detailWidth, 220.0f, maxDetailW);
+    const float detailW = showDetail ? library.detailWidth : 0.0f;
+    const float gridW = showDetail
+        ? std::max(120.0f, avail.x - detailW - (splitterW + splitterGap * 2.0f))
+        : avail.x;
+    const float paneH = std::max(120.0f, avail.y);
+    const float em = ImGui::GetFontSize();
+    const float gap = ImGui::GetStyle().ItemSpacing.x;
+
+    if (ImGui::BeginChild("##ModelBrowserGrid", ImVec2(gridW, paneH), true,
+                          ImGuiWindowFlags_AlwaysVerticalScrollbar)) {
+        const float innerW = ImGui::GetContentRegionAvail().x;
+        const float tileW = 112.0f;
+        const int columns = std::max(1, static_cast<int>((innerW + gap) / (tileW + gap)));
+        const float side = std::max(64.0f, (innerW - gap * static_cast<float>(columns - 1)) /
+                                               static_cast<float>(columns));
+        const float picture = std::min(side - 0.6f * em, 96.0f);
+        const float height = picture + 1.9f * em;
+
+        const bool searching = library.search[0] != 0;
+        std::map<std::string, int> counts;
+        for (const auto* item : shown) {
+            ++counts[item->category];
+        }
+        std::string group;
+        bool openGroup = false;
+        int index = 0;
+        for (const auto* item : shown) {
+            if (item->category != group) {
+                group = item->category;
+                index = 0;
+                const std::string title =
+                    categoryLabel(group) + "  (" + std::to_string(counts[group]) + ")###" +
+                    (searching ? "bfound_" : "bgroup_") + group;
+                openGroup = ImGui::CollapsingHeader(title.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+            }
+            if (!openGroup) {
+                continue;
+            }
+            if (index++ % columns) {
+                ImGui::SameLine();
+            }
+            ImGui::PushID(item->id.c_str());
+            const ImVec2 pos = ImGui::GetCursorScreenPos();
+            const bool selected = library.selected == item->id;
+            if (ImGui::Selectable("##card", selected, ImGuiSelectableFlags_AllowDoubleClick,
+                                  ImVec2(side, height))) {
+                library.select(*item);
+                if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+                    add(ctx, false);
+                }
+            }
+            if (ImGui::BeginDragDropSource()) {
+                beginDrag(*item);
+                ImGui::EndDragDropSource();
+            } else if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("%s\n%s\nDouble-click to add, or drag into the scene.",
+                                  item->title.c_str(), item->about.c_str());
+            }
+            if (ImGui::IsItemVisible()) {
+                ImDrawList* draw = ImGui::GetWindowDrawList();
+                const ImVec2 end(pos.x + side, pos.y + height);
+                const ImVec2 at(pos.x + (side - picture) * 0.5f, pos.y + 0.3f * em);
+                if (SDL_Texture* image = pictures.find(*item)) {
+                    draw->AddImageRounded(reinterpret_cast<ImTextureID>(image), at,
+                                          ImVec2(at.x + picture, at.y + picture),
+                                          ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f),
+                                          IM_COL32_WHITE, 4.0f);
+                }
+                draw->AddRect(pos, end,
+                              ImGui::GetColorU32(selected ? ImGuiCol_CheckMark : ImGuiCol_Border),
+                              4.0f, 0, selected ? 2.0f : 1.0f);
+                const float natural = ImGui::CalcTextSize(item->title.c_str()).x;
+                const float room = side - 0.5f * em;
+                const ImVec2 label(pos.x + 0.25f * em + std::max(0.0f, (room - natural) * 0.5f),
+                                   at.y + picture + 0.25f * em);
+                const ImVec2 right(end.x - 0.25f * em, label.y + 1.2f * em);
+                ImGui::RenderTextEllipsis(draw, label, right, right.x,
+                                          item->title.c_str(), nullptr, nullptr);
+            }
+            ImGui::PopID();
+        }
+        if (shown.empty()) {
+            ImGui::TextDisabled("No matching model.");
+        }
+    }
+    ImGui::EndChild();
+
+    if (showDetail) {
+        ImGui::SameLine(0.0f, splitterGap);
+        ImGui::InvisibleButton("##ModelDetailSplitter", ImVec2(splitterW, paneH));
+        const bool splitterHovered = ImGui::IsItemHovered();
+        const bool splitterActive = ImGui::IsItemActive();
+        if (splitterHovered || splitterActive) {
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+        }
+        if (splitterActive) {
+            library.detailWidth = std::clamp(
+                library.detailWidth - ImGui::GetIO().MouseDelta.x, 220.0f, maxDetailW);
+        }
+        {
+            const ImVec2 sMin = ImGui::GetItemRectMin();
+            const ImVec2 sMax = ImGui::GetItemRectMax();
+            const float cx = (sMin.x + sMax.x) * 0.5f;
+            const ImU32 lineCol = ImGui::GetColorU32(
+                splitterActive ? ImGuiCol_SeparatorActive
+                               : (splitterHovered ? ImGuiCol_SeparatorHovered
+                                                  : ImGuiCol_Separator));
+            ImGui::GetWindowDrawList()->AddRectFilled(
+                ImVec2(cx - 1.0f, sMin.y + 4.0f), ImVec2(cx + 1.0f, sMax.y - 4.0f), lineCol, 1.0f);
+        }
+        ImGui::SameLine(0.0f, splitterGap);
+        if (ImGui::BeginChild("##ModelBrowserDetail", ImVec2(detailW, paneH), true)) {
+            if (chosen) {
+                ImGui::TextUnformatted(chosen->title.c_str());
+                ImGui::TextWrapped("%s", chosen->about.c_str());
+                ImGui::Separator();
+                drawParameters(library.source, library.message);
+                ImGui::Combo("Quality", &library.quality, kQualityLabels);
+                if (ImGui::IsItemHovered()) {
+                    ImGui::SetTooltip("How finely curves are divided. Sizes stay exact.");
+                }
+                if (UIWidgets::PrimaryButton("Add to Scene", ImVec2(-1.0f, 0.0f))) {
+                    add(ctx, false);
+                }
+                const std::string target = selectedMesh(ctx);
+                const bool usable = !target.empty() && rtapi::meshBooleanTargetProblem(target).empty();
+                if (UIWidgets::SecondaryButton("Add as Cutter", ImVec2(-1.0f, 0.0f), usable)) {
+                    add(ctx, true);
+                }
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                    ImGui::SetTooltip(
+                        usable ? "Places it at the middle of the selected object, ready for Boolean."
+                               : "Select the closed object you want to cut first.");
+                }
+            } else {
+                ImGui::TextDisabled(
+                    "Select a model to inspect parameters, double-click or drag into viewport.");
+            }
+            library.message.draw();
+        }
+        ImGui::EndChild();
+    }
+    ImGui::PopID();
+}
 
 void drawLibrary(UIContext& ctx) {
     pictures.update();

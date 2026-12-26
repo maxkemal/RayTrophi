@@ -13,9 +13,12 @@
     "path": "../models/wolf.glb",
     "forward": "+z",
     "scale": 1.0,
-    "lod_distances_m": [12, 35]
+    "lod_distances_m": [
+      12,
+      35
+    ]
   },
-  "shoulder_m": 0.80,
+  "shoulder_m": 0.8,
   "length_m": 1.35,
   "mass_kg": 42.0,
   "density_per_km2": 0.8,
@@ -34,15 +37,34 @@
   "predator": true,
   "attack_player": false,
   "look": {
-    "coat": [0.34, 0.32, 0.29],
-    "belly": [0.62, 0.59, 0.54],
-    "legs": [0.28, 0.26, 0.23],
+    "coat": [
+      0.34,
+      0.32,
+      0.29
+    ],
+    "belly": [
+      0.62,
+      0.59,
+      0.54
+    ],
+    "legs": [
+      0.28,
+      0.26,
+      0.23
+    ],
     "chest_m": 0.42,
-    "neck_m": 0.30,
+    "neck_m": 0.3,
     "head_m": 0.28,
     "ear_m": 0.12,
     "tail_m": 0.42,
     "antler_m": 0.0,
     "bounds": false
+  },
+  "sounds": {
+    "call": "wolf_howl",
+    "period_s": 41.0,
+    "window_s": 1.0,
+    "gain": 0.55,
+    "max_distance_m": 60.0
   }
 }

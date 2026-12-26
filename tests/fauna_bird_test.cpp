@@ -1,3 +1,4 @@
+#include <bit>
 #include "Fauna/BirdWorld.h"
 #include "LiveWorld/Environment.h"
 
@@ -213,6 +214,69 @@ int main(int argc, char** argv) {
     bbad.pop_back();
     require(!w2->loadState(bbad), "B1c truncated snapshot rejected");
     std::cout << "  PASS B1c settingsJson & saveState/loadState\n";
+
+    // X1: saved birds are remapped by species ID when the catalog changes.
+    {
+        auto source = Fauna::makeBirdWorld();
+        std::string xerr;
+        require(source->setSpecies(readText(dir + "/sparrow.json"), xerr),
+                "X1 bird sparrow");
+        require(source->setSpecies(readText(dir + "/crow.json"), xerr), "X1 bird crow");
+        require(source->setSpecies(readText(dir + "/hawk.json"), xerr), "X1 bird hawk");
+        source->configure({true, 919, 2.0f, 250.0f, 180});
+        Fauna::BirdInput xin = in;
+        xin.clock.seconds = 0.0;
+        xin.clock.day_fraction = 0.5f;
+        xin.clock.jumped = true;
+        source->advance(xin);
+        const auto saved = source->saveState();
+        const auto old_species = source->species();
+        require(!source->poses().empty(), "X1 bird source populated");
+
+        auto changed = Fauna::makeBirdWorld();
+        require(changed->setSpecies(readText(dir + "/hawk.json"), xerr),
+                "X1 bird reordered hawk");
+        require(changed->setSpecies(readText(dir + "/sparrow.json"), xerr),
+                "X1 bird reordered sparrow");
+        require(changed->loadState(saved), "X1 smaller catalog");
+        const auto reducedCount = changed->poses().size();
+        require(reducedCount < source->poses().size(), "X1 deleted species had records");
+        // crow is deleted; duck is newly added and must start empty.
+        require(changed->setSpecies(readText(dir + "/duck.json"), xerr), "X1 bird added duck");
+        require(changed->loadState(saved), "X1 bird reorder/add/delete restore");
+        const auto new_species = changed->species();
+        size_t kept = 0;
+        for (const auto& old_pose : source->poses()) {
+            const std::string& old_id = old_species[old_pose.species].id;
+            if (old_id == "bird.crow") continue;
+            ++kept;
+            bool found = false;
+            for (const auto& new_pose : changed->poses()) {
+                if (new_pose.key != old_pose.key) continue;
+                require(new_species[new_pose.species].id == old_id,
+                        "X1 bird species ID follows record");
+                require(std::bit_cast<uint32_t>(new_pose.at.x) == std::bit_cast<uint32_t>(old_pose.at.x) &&
+                            std::bit_cast<uint32_t>(new_pose.at.y) == std::bit_cast<uint32_t>(old_pose.at.y) &&
+                            std::bit_cast<uint32_t>(new_pose.at.z) == std::bit_cast<uint32_t>(old_pose.at.z),
+                        "X1 bird position preserved by key");
+                found = true;
+                break;
+            }
+            require(found, "X1 bird retained record found by key");
+        }
+        require(changed->poses().size() == kept, "X1 bird deleted species dropped");
+        require(kept > 0, "X1 surviving records exercised");
+        require(changed->setSpecies(readText(dir + "/crow.json"), xerr), "X1 reintroduce removed species");
+        require(changed->loadState(saved), "X1 larger catalog");
+        require(changed->poses().size() == source->poses().size(), "X1 new species starts empty");
+        auto truncated = saved;
+        truncated.pop_back();
+        require(!changed->loadState(truncated), "X1 truncation rejected");
+        auto corrupt = saved;
+        corrupt.push_back(0xa5);
+        require(!changed->loadState(corrupt), "X1 bird trailing corruption rejected");
+        std::cout << "  PASS X1 bird species-ID save migration\n";
+    }
 
     std::cout << "PASS fauna_bird_test (" << g_checks << " checks)\n";
     return 0;

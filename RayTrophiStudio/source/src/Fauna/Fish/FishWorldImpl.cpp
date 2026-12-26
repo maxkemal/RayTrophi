@@ -1,3 +1,4 @@
+#include "../SpeciesRemap.h"
 #include "Fauna/FishWorld.h"
 #include "../ModelSpec.h"
 #include "LiveWorld/EntityKey.h"
@@ -83,6 +84,7 @@ struct FishSpecies {
     std::string name;
     uint64_t source_id = 0;
     bool enabled = true;
+    float catalogDensity = 1;
     float cruise_mps = 0.8f;
     float flee_mps = 2.6f;
     float tail_hz = 4.0f;
@@ -115,6 +117,10 @@ bool parseFishSpecies(const std::string& text, FishSpecies& out, std::string& er
     sp.id = root["id"].get<std::string>();
     sp.name = root["name"].get<std::string>();
     sp.source_id = LiveWorld::sourceId(sp.id);
+    if (root.contains("catalog_density") &&
+        !readFloat(root, "catalog_density", sp.catalogDensity, 0.f, 10.f, error)) {
+        return false;
+    }
     if (root.contains("enabled")) {
         if (!root["enabled"].is_boolean()) {
             error = "enabled: expected boolean";
@@ -193,6 +199,21 @@ class FishWorldImpl final : public FishWorld {
         const int64_t target_step =
             static_cast<int64_t>(std::floor(input.clock.seconds * kStepHz + 1e-9));
         alpha_ = static_cast<float>(std::clamp(input.clock.seconds * kStepHz - double(target_step), 0.0, 1.0));
+        const auto& filter = input.spawnFilter;
+        if (filter.revision != habitat_revision_) {
+            habitat_revision_ = filter.revision;
+            if (filter.allows) {
+                std::erase_if(fish_, [&](const auto& body) {
+                    const auto& sp = species_[body.pose.species];
+                    auto allowed = [&](const Vec3& at) {
+                        return filter.allows(sp.id.c_str(), at.x, at.z, filter.user);
+                    };
+                    const Vec3 at = body.prev_at + (body.pose.at - body.prev_at) * alpha_;
+                    return !allowed(body.pose.at) || !allowed(at);
+                });
+            }
+            needs_rebuild_ = true;
+        }
         if (!has_step_ || needs_rebuild_ || input.clock.jumped || target_step < current_step_) {
             rebuild(input, target_step);
             return;
@@ -326,14 +347,15 @@ class FishWorldImpl final : public FishWorld {
             !readPod(state, off, nh) || !readPod(state, off, nr) || !readPod(state, off, nstep)) {
             return false;
         }
+        SpeciesRemap remap(species_);
         uint32_t sc = 0;
-        if (!readPod(state, off, sc) || sc != species_.size()) return false;
+        if (!readPod(state, off, sc) || sc > 65536u) return false;
         for (uint32_t i = 0; i < sc; ++i) {
             uint32_t n = 0;
             if (!readPod(state, off, n) || off + n > state.size()) return false;
             std::string id(reinterpret_cast<const char*>(state.data() + off), n);
             off += n;
-            if (id != species_[i].id) return false;
+            if (!remap.append(id)) return false;
         }
         uint32_t fc = 0;
         if (!readPod(state, off, fc) || fc > 2000u) return false;
@@ -354,15 +376,21 @@ class FishWorldImpl final : public FishWorld {
                 !readPod(state, off, fb.safe_pos)) {
                 return false;
             }
-            if (fb.pose.species >= species_.size() || st >= static_cast<uint8_t>(FishState::Count)) {
+            if (fb.pose.species >= sc || st >= static_cast<uint8_t>(FishState::Count)) {
                 return false;
             }
             fb.pose.state = static_cast<FishState>(st);
         }
         if (off != state.size()) return false;
+        remap.apply(next, [](auto& row) -> uint16_t& { return row.pose.species; });
+        // Density updates merge by species, then by the original candidate order.
+        std::stable_sort(next.begin(), next.end(), [](const auto& a, const auto& b) {
+            return a.pose.species < b.pose.species;
+        });
         settings_ = ns;
         has_step_ = nh;
         needs_rebuild_ = nr;
+        habitat_revision_ = 0;
         current_step_ = nstep;
         fish_ = std::move(next);
         for (FishBody& fb : fish_) {
@@ -489,7 +517,7 @@ class FishWorldImpl final : public FishWorld {
             area[i] = total_area;
         }
         const float full = settings_.density > 0.0f ? 200.0f * settings_.density : 0.0f;
-        const uint32_t share = full > 0.0f && total_area > 0.0f
+        const uint32_t baseShare = full > 0.0f && total_area > 0.0f
             ? std::max(1u, static_cast<uint32_t>(full * std::min(1.0f, total_area / kFullArea)))
             : 0u;
 
@@ -499,6 +527,7 @@ class FishWorldImpl final : public FishWorld {
             while (cursor < previous.size() && previous[cursor].pose.species < si) ++cursor;
             size_t last = cursor;
             while (last < previous.size() && previous[last].pose.species == si) ++last;
+            const auto share = static_cast<uint32_t>(std::lround(baseShare * sp.catalogDensity));
             if (!sp.enabled || share == 0) {
                 continue;
             }
@@ -566,6 +595,10 @@ class FishWorldImpl final : public FishWorld {
                         at = center;
                         ws = column(input, v, at.x, at.z);
                         if (!swimmable(ws)) continue;
+                    }
+                    if (input.spawnFilter.allows &&
+                        !input.spawnFilter.allows(sp.id.c_str(), at.x, at.z, input.spawnFilter.user)) {
+                        continue;
                     }
                     at.y = layer(fb, ws);
                     fb.pose.at = at;
@@ -745,6 +778,7 @@ class FishWorldImpl final : public FishWorld {
     std::vector<FishPose> poses_;
     FishStats stats_;
     bool has_step_ = false;
+    uint64_t habitat_revision_ = 0;
     bool needs_rebuild_ = true;
     int64_t current_step_ = 0;
     float alpha_ = 1.0f; // where the picture is between the last two steps

@@ -96,9 +96,13 @@ void appendPrimitive(const GltfRigSource& src, const cgltf_skin& skin,
             const auto mode = p.material->alpha_mode;
             // Blender adds .001 and .002 to material names on the authored LODs.
             const std::string_view materialName = p.material->name ? p.material->name : "";
-            if (insect && materialName.substr(0, materialName.find('.')) == "wing_clear" &&
-                (mode == cgltf_alpha_mode_blend || mode == cgltf_alpha_mode_mask)) {
-                // The atlas is bounded below 2^31 words. Only this material opts in.
+            const auto name = materialName.substr(0, materialName.find('.'));
+            const bool cards = mode == cgltf_alpha_mode_mask &&
+                               (name == "mane_cards" || name == "EditableCards");
+            const bool wing = insect && name == "wing_clear" &&
+                              (mode == cgltf_alpha_mode_blend || mode == cgltf_alpha_mode_mask);
+            if (wing || cards) {
+                // Reuse the existing coverage flag in raster, shadows and any-hit.
                 words[materialOffset] |= 0x80000000u;
             }
             for (int i = 0; i < 3; ++i) {

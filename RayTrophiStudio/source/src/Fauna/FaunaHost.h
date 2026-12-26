@@ -26,6 +26,7 @@ struct HostInput {
     bool lightsKnown = false;
     std::span<const Threat> threats;
     float moonLight = -1.0f; // see InsectInput::moon_light
+    SpawnFilter spawnFilter;
 };
 bool faunaEnabled() noexcept;
 void tickFauna(double dt, const HostInput& input);

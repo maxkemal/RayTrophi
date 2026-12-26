@@ -1,0 +1,8 @@
+{
+  "id": "animal.bear",
+  "plan": "quadruped",
+  "preset": "bear",
+  "seed": 1,
+  "mix": {},
+  "params": {}
+}

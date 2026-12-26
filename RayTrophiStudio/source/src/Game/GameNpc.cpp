@@ -25,6 +25,8 @@
 #include "RigidBodySystem.h"
 #include "../Physics/Jolt/JoltWorld.h"
 #include "../LiveWorld/AnimalBodiesHost.h"
+#include "../Fauna/FaunaAlerts.h"
+#include "../Fauna/FaunaSceneFeed.h"
 #include "Transform.h"
 #include "TriangleMesh.h"
 #include "globals.h"
@@ -1091,6 +1093,7 @@ void tickNpcAgents(SceneData& scene,
         if (rec.health.enabled && rec.health.dead) {
             continue;
         }
+        Fauna::alertFauna(feet, 0.4f, Fauna::AlertSource::Npc, 0.5);
         const float height = npc.agent_height > 0.f ? npc.agent_height : geo.mesh_height;
         // A standing rig's thin rest-pose depth underestimates shoulder clearance.
         const float padding = std::clamp(height * 0.2f, 0.08f, 0.36f);

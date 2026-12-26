@@ -1,4 +1,5 @@
 #include "InsectWorldImpl.h"
+#include "../FaunaBehaviors.h"
 
 #include "LiveWorld/EntityKey.h"
 
@@ -270,6 +271,9 @@ std::vector<SpeciesInfo> InsectWorldImpl::species() const {
 void InsectWorldImpl::configure(const InsectSettings& settings) {
     if (settings_.enabled != settings.enabled || settings_.seed != settings.seed ||
         settings_.density != settings.density) {
+        if (settings_.seed != settings.seed) {
+            active_.clear();
+        }
         settings_ = settings;
         needs_rebuild_ = true;
     }
@@ -639,6 +643,10 @@ void InsectWorldImpl::generateRingCandidates(const InsectInput& input,
                     if (dist_sq > r_sq) {
                         continue;
                     }
+                    if (input.spawnFilter.allows &&
+                        !input.spawnFilter.allows(sp.id.c_str(), px, pz, input.spawnFilter.user)) {
+                        continue;
+                    }
 
                     Individual ind;
                     ind.key = key;
@@ -650,9 +658,11 @@ void InsectWorldImpl::generateRingCandidates(const InsectInput& input,
                     ind.ground_valid = 0;
 
                     const float rh = LiveWorld::random01(settings_.seed, key, kStreamHeight);
-                    const float height_offset = std::max(
-                        kMinGroundClearanceM,
-                        lerpF(sp.flight.height_m.min, sp.flight.height_m.max, rh));
+                    const float height_offset =
+                        (sp.look.wing_pairs == 0)
+                            ? 0.0f
+                            : std::max(kMinGroundClearanceM,
+                                       lerpF(sp.flight.height_m.min, sp.flight.height_m.max, rh));
 
                     ind.pos = Vec3(px, ind.ground_y + height_offset, pz);
                     ind.yaw = LiveWorld::random01(settings_.seed, key, kStreamYaw) * kTwoPi;
@@ -883,7 +893,9 @@ void InsectWorldImpl::pickWanderTarget(Individual& ind, const InsectSpecies& sp,
     const float h = lerpF(
         sp.flight.height_m.min, sp.flight.height_m.max,
         LiveWorld::random01(settings_.seed, ind.key, kStreamDynBase + ind.rng_counter++));
-    target.y = ind.ground_y + std::max(kMinGroundClearanceM, h);
+    target.y = (sp.look.wing_pairs == 0)
+                   ? ind.ground_y
+                   : (ind.ground_y + std::max(kMinGroundClearanceM, h));
     beginFlightTo(ind, target, sp, false, LiveWorld::EntityKey{});
 }
 
@@ -1084,6 +1096,32 @@ void InsectWorldImpl::updateIndividualBehaviour(Individual& ind, const InsectInp
         }
     }
 
+    // Wingless ground-walking arthropods (wing_pairs == 0): trail / ambush / ground walk.
+    if (sp.look.wing_pairs == 0 && ind.behavior != Behavior::Hidden &&
+        ind.behavior != Behavior::Fleeing) {
+        Fauna::Behaviors::SurfaceSample sample;
+        if (sp.behaviors.swarm) {
+            const Vec3 c(ind.swarm_center.x, ind.ground_y, ind.swarm_center.z);
+            const Vec3 trail[3] = {c + Vec3(1.8f, 0.0f, 0.0f),
+                                   c + Vec3(-0.9f, 0.0f, 1.6f),
+                                   c + Vec3(-0.9f, 0.0f, -1.6f)};
+            if (Fauna::Behaviors::evaluateAntTrail(ind.key, settings_.seed, step_clock.seconds,
+                                                   trail, nullptr, sample)) {
+                ind.pos = Vec3(sample.position.x, ind.ground_y, sample.position.z);
+                ind.yaw = sample.yaw;
+                ind.wing_phase = 0.0f;
+            }
+        } else if (sp.escape.speed_multiplier >= 2.0f) {
+            const Vec3 home(ind.swarm_center.x, ind.ground_y, ind.swarm_center.z);
+            if (Fauna::Behaviors::evaluateSpiderAmbush(ind.key, settings_.seed, step_clock.seconds,
+                                                       home, 2.5f, nullptr, sample)) {
+                ind.pos = Vec3(sample.position.x, ind.ground_y, sample.position.z);
+                ind.yaw = sample.yaw;
+                ind.wing_phase = 0.0f;
+            }
+        }
+    }
+
     // Safety clamps: no NaN, max step displacement, minimum ground clearance (INSECTS §9 #6).
     if (!isFiniteVec(ind.pos)) {
         ind.pos = old_pos;
@@ -1099,10 +1137,21 @@ void InsectWorldImpl::updateIndividualBehaviour(Individual& ind, const InsectInp
     if (step_len_sq > max_step * max_step) {
         ind.pos = old_pos + step_vec * (max_step / std::sqrt(step_len_sq));
     }
-    const float min_y = ind.ground_y + kMinGroundClearanceM;
-    if (ind.behavior != Behavior::Perched && ind.behavior != Behavior::Hidden &&
-        ind.pos.y < min_y) {
-        ind.pos.y = min_y;
+    if (sp.look.wing_pairs == 0) {
+        if (ind.behavior != Behavior::Hidden) {
+            // A walker follows the ground under it, not the ground of its last target.
+            if (input.environment) {
+                const auto g = input.environment->sample(ind.pos, step_clock, LiveWorld::kGround);
+                if (g.ground_y.known) ind.ground_y = g.ground_y.value;
+            }
+            ind.pos.y = ind.ground_y;
+        }
+    } else {
+        const float min_y = ind.ground_y + kMinGroundClearanceM;
+        if (ind.behavior != Behavior::Perched && ind.behavior != Behavior::Hidden &&
+            ind.pos.y < min_y) {
+            ind.pos.y = min_y;
+        }
     }
 }
 
@@ -1196,9 +1245,23 @@ void InsectWorldImpl::rebuild(const InsectInput& input, int64_t target_step) {
     reservations_.clear();
     updateAttractorCache(input);
 
+    std::vector<Individual> previous;
+    if (has_step_ && needs_rebuild_ && !input.clock.jumped && target_step >= current_step_) {
+        previous.swap(active_);
+    }
     active_.clear();
     generateRingCandidates(input, input.clock, input.viewer.ring_m, true, true, active_);
+    size_t cursor = 0;
+    for (auto& ind : active_) {
+        while (cursor < previous.size() && keyLess(previous[cursor].key, ind.key)) {
+            ++cursor;
+        }
+        if (cursor < previous.size() && previous[cursor].key == ind.key) {
+            ind = previous[cursor];
+        }
+    }
 
+    rebuildReservationCounts();
     curr_step_poses_.clear();
     for (const Individual& ind : active_) {
         Pose p;
@@ -1361,6 +1424,33 @@ void InsectWorldImpl::stepOnce(const InsectInput& input, int64_t step_index,
 }
 
 void InsectWorldImpl::advance(const InsectInput& input) {
+    const auto& filter = input.spawnFilter;
+    if (filter.revision != habitat_revision_) {
+        habitat_revision_ = filter.revision;
+        if (filter.allows && has_step_) {
+            blendPoses(input.clock.seconds);
+            size_t write = 0;
+            size_t visible = 0;
+            for (size_t i = 0; i < active_.size(); ++i) {
+                const Individual& ind = active_[i];
+                const auto& id = species_[ind.species].id;
+                const Vec3 at = ind.state == 2 ? ind.pos : poses_[visible++].at;
+                if (!filter.allows(id.c_str(), ind.pos.x, ind.pos.z, filter.user) ||
+                    !filter.allows(id.c_str(), at.x, at.z, filter.user)) {
+                    continue;
+                }
+                if (write != i) {
+                    active_[write] = ind;
+                    curr_step_poses_[write] = curr_step_poses_[i];
+                }
+                ++write;
+            }
+            active_.resize(write);
+            curr_step_poses_.resize(write);
+            rebuildReservationCounts();
+            updateStatsFromActive();
+        }
+    }
     const int64_t target_step = stepIndexFor(input.clock.seconds);
 
     if (!has_step_ || needs_rebuild_ || input.clock.jumped ||
@@ -1665,6 +1755,7 @@ bool InsectWorldImpl::restore(std::span<const uint8_t> state) {
     settings_ = new_settings;
     has_step_ = new_has_step;
     needs_rebuild_ = new_needs_rebuild;
+    habitat_revision_ = 0;
     current_step_ = new_step;
     last_seconds_ = new_last_seconds;
     last_day_fraction_ = new_day;

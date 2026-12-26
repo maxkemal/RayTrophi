@@ -10,7 +10,9 @@ class Vec3;
 // same functions as IPC model.library, model.add, model.set and model.save.
 namespace ModelLibraryUI {
 
-void open(); // unfolds the section the next time it is drawn
+void open(); // selects the Models tab the next time the Asset Browser is drawn
+bool consumeOpenRequest();
+void drawBrowser(UIContext& ctx);
 void drawLibrary(UIContext& ctx);
 // Sizes of the selected object, when it was built from a text with settings.
 void drawSettings(UIContext& ctx);

@@ -1,3 +1,4 @@
+#include "SpeciesFiles.h"
 #include "AnimalHost.h"
 #include "PerfProfile.h"
 #include "Fauna/Population.h"
@@ -47,33 +48,11 @@ Host host;
 
 bool createWorld(std::unique_ptr<AnimalWorld>& world, std::vector<AnimalSpeciesInfo>& species,
                  std::string& error) {
-    namespace fs = std::filesystem;
-    std::error_code ec;
-    fs::path root = "assets/fauna/animals";
-    if (!fs::is_directory(root, ec)) root = fs::path("RayTrophiStudio") / root;
-    std::vector<fs::path> files;
-    for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
-        if (it->path().extension() == ".json") files.push_back(it->path());
-    }
-    if (ec || files.empty()) {
-        error = "species: cannot read " + root.string();
-        return false;
-    }
-    std::sort(files.begin(), files.end());
     auto fresh = makeAnimalWorld();
-    for (const auto& path : files) {
-        std::ifstream stream(path, std::ios::binary);
-        std::string data((std::istreambuf_iterator<char>(stream)), {});
-        if (!fresh->setSpecies(data, error)) {
-            error = "species " + path.filename().string() + ": " + error;
-            return false;
-        }
+    if (!readSpeciesFiles("animals", *fresh, error)) {
+        return false;
     }
     species = fresh->species();
-    if (species.size() != files.size()) {
-        error = "species.id: duplicate";
-        return false;
-    }
     world = std::move(fresh);
     return true;
 }
@@ -127,6 +106,10 @@ bool apply(const Json& patch, AnimalSettings next, std::string& error) {
             else if (k == "light_m" && n >= 1 && n <= 2000) next.light_m = static_cast<float>(n);
             else if (k == "full_m" && n >= 0 && n <= 2000) next.full_m = static_cast<float>(n);
             else return bad(k);
+        } else if (k == "species") {
+            if (!v.is_object()) {
+                return bad(k);
+            }
         } else {
             error = k + ": unknown field";
             return false;
@@ -138,7 +121,17 @@ bool apply(const Json& patch, AnimalSettings next, std::string& error) {
     }
     std::unique_ptr<AnimalWorld> fresh;
     std::vector<AnimalSpeciesInfo> species;
-    if (next.enabled && !host.world && !createWorld(fresh, species, error)) return false;
+    if (patch.contains("species")) {
+        fresh = makeAnimalWorld();
+        if (!selectSpecies("animals", patch.at("species"), *fresh, error)) {
+            return false;
+        }
+        species = fresh->species();
+        host.pending.clear();
+        host.ecology = {};
+    } else if (next.enabled && !host.world && !createWorld(fresh, species, error)) {
+        return false;
+    }
     // A new population makes a loaded one meaningless.
     if (next.seed != host.settings.seed || next.density != host.settings.density) host.pending.clear();
     if (!next.enabled || !next.population || next.seed != host.settings.seed)
@@ -200,12 +193,37 @@ std::vector<uint8_t> fromBase64(const std::string& in) {
 }
 } // namespace
 
+bool refreshAnimalCatalog(std::string& error) {
+    auto fresh = makeAnimalWorld();
+    std::string last;
+    if (!readSpeciesFiles("animals", *fresh, error, true, &last)) {
+        return false;
+    }
+    if (host.world) {
+        if (!fresh->restore(host.world->snapshot())) {
+            error = "animals: could not migrate live state";
+            return false;
+        }
+        if (!last.empty() && !fresh->setSpecies(last, error)) {
+            return false;
+        }
+        host.species = fresh->species();
+        host.world = std::move(fresh);
+        host.ecology = {};
+    }
+    return true;
+}
+
 bool animalsEnabled() noexcept { return host.world != nullptr; }
 AnimalWorld* animalWorld() noexcept { return host.world.get(); }
 std::span<const AnimalSpeciesInfo> animalSpeciesList() noexcept { return host.species; }
 AnimalSettings animalSettings() noexcept { return host.settings; }
 AnimalTiming animalTiming() noexcept { return host.timing; }
-Json animalSettingsJson() { return encode(host.settings); }
+Json animalSettingsJson() {
+    Json out = encode(host.settings);
+    appendSpeciesFlags("animals", out);
+    return out;
+}
 bool setAnimals(const Json& patch, std::string& error) { return apply(patch, host.settings, error); }
 void resetAnimalHost() noexcept { host = Host{}; }
 

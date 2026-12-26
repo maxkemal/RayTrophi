@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "description": "Scene-matched Living World biome presets (mountain, meadow, coast, night) pairing cold/night-tolerant insects, birds, fish, and quadrupeds.",
+  "presets": {
+    "mountain": {
+      "label": "Mountain",
+      "suggested_temp_c": [2.0, 14.0],
+      "insects": ["insect.ant", "insect.wasp", "insect.spider"],
+      "birds": ["bird.hawk", "bird.crow", "bird.sparrow"],
+      "animals": ["animal.mountain_goat", "animal.red_deer", "animal.wolf", "animal.bear"],
+      "fish": ["fish.trout", "fish.minnow"],
+      "density": { "insects": 0.9, "birds": 1.0, "animals": 1.0, "fish": 1.0 }
+    },
+    "meadow": {
+      "label": "Meadow",
+      "suggested_temp_c": [14.0, 28.0],
+      "insects": ["insect.bee", "insect.butterfly", "insect.ladybug", "insect.grasshopper", "insect.ant"],
+      "birds": ["bird.sparrow", "bird.crow", "bird.hawk"],
+      "animals": ["animal.hare", "animal.roe_deer", "animal.fox", "animal.squirrel"],
+      "fish": ["fish.carp", "fish.minnow"],
+      "density": { "insects": 1.4, "birds": 1.2, "animals": 1.1, "fish": 1.0 }
+    },
+    "coast": {
+      "label": "Coast",
+      "suggested_temp_c": [8.0, 24.0],
+      "insects": ["insect.dragonfly", "insect.wasp", "insect.ant"],
+      "birds": ["bird.gull", "bird.duck", "bird.hawk"],
+      "animals": ["animal.fox", "animal.hare"],
+      "fish": ["fish.carp", "fish.trout", "fish.minnow"],
+      "density": { "insects": 0.8, "birds": 1.5, "animals": 0.6, "fish": 1.4 }
+    },
+    "night": {
+      "label": "Night",
+      "suggested_temp_c": [4.0, 18.0],
+      "insects": ["insect.moth", "insect.firefly", "insect.spider", "insect.stag_beetle"],
+      "birds": ["bird.owl"],
+      "animals": ["animal.fox", "animal.boar", "animal.bear", "animal.wolf"],
+      "fish": ["fish.carp", "fish.trout"],
+      "density": { "insects": 1.1, "birds": 0.7, "animals": 0.9, "fish": 0.8 }
+    }
+  }
+}

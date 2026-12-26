@@ -1,0 +1,56 @@
+{
+  "id": "bird.gull",
+  "name": "Herring Gull",
+  "enabled": true,
+  "solitary": false,
+  "gliders": true,
+  "cruise_mps": 14.5,
+  "flap_hz": 3.2,
+  "flight_alt_m": 24.0,
+  "flee_dist_m": 20.0,
+  "look": {
+    "body_color": [
+      0.78,
+      0.81,
+      0.84
+    ],
+    "wing_color": [
+      0.46,
+      0.5,
+      0.55
+    ],
+    "belly_color": [
+      0.94,
+      0.95,
+      0.96
+    ],
+    "body_length_m": 0.61,
+    "wingspan_m": 1.41,
+    "wing_width_m": 0.22,
+    "tail_length_m": 0.16,
+    "beak_length_m": 0.072
+  },
+  "model": {
+    "recipe": {
+      "id": "bird.gull",
+      "plan": "bird",
+      "preset": "gull",
+      "seed": 1,
+      "params": {}
+    },
+    "scale": 1.0,
+    "forward": "+z",
+    "lod_distances_m": [
+      10.0,
+      32.0,
+      75.0
+    ]
+  },
+  "sounds": {
+    "call": "hawk_cry",
+    "period_s": 31.0,
+    "window_s": 0.5,
+    "gain": 0.28,
+    "max_distance_m": 60.0
+  }
+}

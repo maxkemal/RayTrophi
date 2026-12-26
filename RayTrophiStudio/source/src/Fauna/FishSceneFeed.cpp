@@ -1,4 +1,8 @@
+#include <chrono>
+#include "SpeciesFiles.h"
 #include "FishSceneFeed.h"
+#include "FaunaAlerts.h"
+#include "FaunaHabitatRegions.h"
 #include "FaunaSceneFeed.h"
 #include "Camera.h"
 #include "LiveWorld/WorldState.h"
@@ -17,6 +21,7 @@ using Json = nlohmann::json;
 using rtapi::Result;
 
 struct Feed {
+    double stepUs = 0;
     std::unique_ptr<FishWorld> world;
     std::vector<FishSpeciesInfo> species;
     std::vector<WaterVolume> volumes;
@@ -94,30 +99,37 @@ void gather(const Vec3& eye, const SceneWater& water) {
 
 bool setup(std::string& error) {
     if (feed.world) return true;
-    namespace fs = std::filesystem;
-    fs::path root = "assets/fauna/fish";
-    std::error_code ec;
-    if (!fs::is_directory(root, ec)) root = fs::path("RayTrophiStudio") / root;
-    std::vector<fs::path> files;
-    for (fs::directory_iterator i(root, ec), end; !ec && i != end; i.increment(ec)) {
-        if (i->path().extension() == ".json") files.push_back(i->path());
-    }
-    if (ec || files.empty()) {
-        error = "fish: cannot read " + root.string();
-        return false;
-    }
-    std::sort(files.begin(), files.end());
     auto world = makeFishWorld();
-    for (const auto& path : files) {
-        std::ifstream file(path, std::ios::binary);
-        std::string data((std::istreambuf_iterator<char>(file)), {});
-        if (!world->setSpecies(data, error)) return false;
+    if (!readSpeciesFiles("fish", *world, error)) {
+        return false;
     }
     feed.species = world->species();
     feed.world = std::move(world);
     return true;
 }
 
+}
+
+bool refreshFishCatalog(std::string& error) {
+    auto fresh = makeFishWorld();
+    std::string last;
+    if (!readSpeciesFiles("fish", *fresh, error, true, &last)) {
+        return false;
+    }
+    if (feed.world) {
+        if (!fresh->loadState(feed.world->saveState())) {
+            error = "fish: could not migrate live state";
+            return false;
+        }
+        // Replacing an existing definition requests a key-preserving density merge.
+        if (!last.empty() && !fresh->setSpecies(last, error)) {
+            return false;
+        }
+        feed.species = fresh->species();
+        feed.world = std::move(fresh);
+        feed.restored = true;
+    }
+    return true;
 }
 
 void resetFish() { feed = {}; }
@@ -148,12 +160,19 @@ void tickFishForScene(SceneData& scene, double dt) {
     input.water = &water;
     input.volumes = feed.volumes;
     Threat player;
-    if (playerThreat(player)) input.threats = std::span<const Threat>(&player, 1);
+    std::vector<Threat> threats;
+    gatherThreats(input.clock.seconds, playerThreat(player), player, threats, false);
+    if (!threats.empty()) input.threats = threats;
+    input.spawnFilter = habitatRegions().makeSpawnFilter(&evaluateSceneTerrainMask);
+    const auto start = std::chrono::steady_clock::now();
     feed.world->advance(input);
+    feed.stepUs = std::chrono::duration<double, std::micro>(
+        std::chrono::steady_clock::now() - start).count();
 }
 
 Result fishGet(Json& out) {
     out = Json::parse(feed.world ? feed.world->settingsJson() : makeFishWorld()->settingsJson());
+    appendSpeciesFlags("fish", out);
     return Result::success();
 }
 Result fishSet(const Json& patch, Json& out) {
@@ -163,14 +182,28 @@ Result fishSet(const Json& patch, Json& out) {
     if (patch.contains("max_fish") && (!patch.at("max_fish").is_number_integer() ||
         patch.at("max_fish") < 0 || patch.at("max_fish") > 2000))
         return Result::fail("max_fish: expected 0..2000");
-    if (!feed.world->applySettingsJson(patch.dump(), error)) return Result::fail(error);
+    Json settings = patch;
+    if (settings.erase("species")) {
+        auto fresh = makeFishWorld();
+        fresh->configure(feed.world->settings());
+        if (!fresh->applySettingsJson(settings.dump(), error) ||
+            !selectSpecies("fish", patch.at("species"), *fresh, error)) {
+            return Result::fail(error);
+        }
+        feed.species = fresh->species();
+        feed.world = std::move(fresh);
+    } else if (!feed.world->applySettingsJson(settings.dump(), error)) {
+        return Result::fail(error);
+    }
     return fishGet(out);
 }
 Result fishStatus(Json& out) {
     const bool on = feed.world && feed.world->settings().enabled;
     const auto s = fishPoses().empty() ? FishStats{} : feed.world->stats();
     out = {{"enabled", on}, {"total", s.total}, {"schooling", s.schooling},
-           {"resting", s.resting}, {"fleeing", s.fleeing}, {"steps", s.steps}};
+           {"volumes", feed.volumes.size()},
+           {"resting", s.resting}, {"fleeing", s.fleeing}, {"steps", s.steps},
+           {"step_us_last", on ? feed.stepUs : 0.0}};
     return Result::success();
 }
 Result fishAround(const Json& p, Json& out) {
@@ -207,7 +240,7 @@ Result fishAround(const Json& p, Json& out) {
 void saveFish(Json& project) {
     if (!feed.world) return;
     auto& section = project["fauna"]["fish"];
-    fishGet(section);
+    section = Json::parse(feed.world->settingsJson());
     if (feed.world->settings().enabled) section["state"] = feed.world->saveState();
 }
 bool loadFish(const Json& project, std::string& error) {

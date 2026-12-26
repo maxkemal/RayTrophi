@@ -49,6 +49,7 @@ struct InsectInput {
     // kept, from the next step on. Its nextTransition() tells when one may return.
     const LiveWorld::ChangeLedger* ledger = nullptr;
     float moon_light = -1.0f; // < 0 unknown (no effect), 0 no moon, 1 full moon overhead
+    SpawnFilter spawnFilter;
 };
 
 struct ModelSpec;

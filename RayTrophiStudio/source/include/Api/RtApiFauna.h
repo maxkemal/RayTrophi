@@ -9,11 +9,20 @@
 namespace rtapi {
 
 Result faunaSpecies(nlohmann::json& out);
+Result faunaSpeciesSet(const nlohmann::json& request, nlohmann::json& out);
+Result faunaSpeciesRemove(const nlohmann::json& request, nlohmann::json& out);
+Result faunaReload(const nlohmann::json& request, nlohmann::json& out);
 Result faunaGet(nlohmann::json& out);
 Result faunaSet(const nlohmann::json& request, nlohmann::json& out);    // out: as faunaGet()
 Result faunaStatus(nlohmann::json& out);
 Result faunaSample(const nlohmann::json& request, nlohmann::json& out); // "why is nothing here?"
 Result faunaDisturb(const nlohmann::json& request);
+Result faunaBehaviorProbe(const nlohmann::json& request, nlohmann::json& out);
+Result faunaHabitatRegionsGet(nlohmann::json& out);
+Result faunaHabitatRegionsSet(const nlohmann::json& request, nlohmann::json& out);
+// {} lists the tags; {group, kind} makes a scatter layer count as flower, light, shore, shrub,
+// canopy or carrion; kind "" removes the tag. out: {tags, alerts}.
+Result faunaHabitatTag(const nlohmann::json& request, nlohmann::json& out);
 Result faunaAround(const nlohmann::json& request, nlohmann::json& out); // insects near point
 
 // Ground animals (fauna.animals.*). Off until enabled.

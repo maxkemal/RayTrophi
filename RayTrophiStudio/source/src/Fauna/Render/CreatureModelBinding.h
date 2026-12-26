@@ -28,7 +28,8 @@ bool selectModel(VkDevice device, const std::shared_ptr<const ModelSpec>& spec,
         draw.tint = p.coatTint;
         motion.initialPhase = p.stride;
         scale = p.scale;
-        strideM = p.stride_m;
+        // A recipe brings its own stride; the species may have borrowed another animal's behaviour.
+        strideM = selected->recipe ? 0.f : p.stride_m;
         up = p.up;
     } else {
         up = flightUp(p.yaw, p.pitch);

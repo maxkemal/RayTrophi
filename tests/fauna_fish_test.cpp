@@ -1,3 +1,4 @@
+#include <bit>
 #include "Fauna/FishWorld.h"
 
 #include <chrono>
@@ -228,6 +229,76 @@ int main(int argc, char** argv) {
     fbad.pop_back();
     require(!w_load->loadState(fbad), "F2 truncated snapshot rejected");
     std::cout << "  PASS F2 sloped lake, WaterQuery, settingsJson & saveState/loadState\n";
+
+    // X1: saved fish are remapped by species ID when the catalog changes.
+    {
+        auto source = Fauna::makeFishWorld();
+        std::string xerr;
+        require(source->setSpecies(readText(dir + "/trout.json"), xerr), "X1 fish trout");
+        require(source->setSpecies(readText(dir + "/carp.json"), xerr), "X1 fish carp");
+        require(source->setSpecies(readText(dir + "/minnow.json"), xerr), "X1 fish minnow");
+        source->configure({true, 929, 0.2f, 180});
+        Fauna::FishInput xin;
+        xin.volume = vol;
+        xin.clock.day_fraction = 0.5f;
+        xin.clock.seconds = 0.0;
+        xin.clock.jumped = true;
+        source->advance(xin);
+        const auto saved = source->saveState();
+        const auto old_species = source->species();
+        require(!source->poses().empty(), "X1 fish source populated");
+
+        auto changed = Fauna::makeFishWorld();
+        require(changed->setSpecies(readText(dir + "/minnow.json"), xerr),
+                "X1 fish reordered minnow");
+        require(changed->setSpecies(readText(dir + "/trout.json"), xerr),
+                "X1 fish reordered trout");
+        require(changed->loadState(saved), "X1 smaller catalog");
+        const auto reducedCount = changed->poses().size();
+        require(reducedCount < source->poses().size(), "X1 deleted species had records");
+        // carp is deleted; a renamed copy represents a newly added species slot.
+        std::string perch_json = readText(dir + "/carp.json");
+        const size_t carp_id = perch_json.find("fish.carp");
+        require(carp_id != std::string::npos, "X1 fish source ID found");
+        // The recipe carries the species id too, and must match it.
+        for (size_t at = carp_id; at != std::string::npos; at = perch_json.find("fish.carp", at)) {
+            perch_json.replace(at, 9, "fish.perch");
+        }
+        require(changed->setSpecies(perch_json, xerr), "X1 fish added perch");
+        require(changed->loadState(saved), "X1 fish reorder/add/delete restore");
+        const auto new_species = changed->species();
+        size_t kept = 0;
+        for (const auto& old_pose : source->poses()) {
+            const std::string& old_id = old_species[old_pose.species].id;
+            if (old_id == "fish.carp") continue;
+            ++kept;
+            bool found = false;
+            for (const auto& new_pose : changed->poses()) {
+                if (new_pose.key != old_pose.key) continue;
+                require(new_species[new_pose.species].id == old_id,
+                        "X1 fish species ID follows record");
+                require(std::bit_cast<uint32_t>(new_pose.at.x) == std::bit_cast<uint32_t>(old_pose.at.x) &&
+                            std::bit_cast<uint32_t>(new_pose.at.y) == std::bit_cast<uint32_t>(old_pose.at.y) &&
+                            std::bit_cast<uint32_t>(new_pose.at.z) == std::bit_cast<uint32_t>(old_pose.at.z),
+                        "X1 fish position preserved by key");
+                found = true;
+                break;
+            }
+            require(found, "X1 fish retained record found by key");
+        }
+        require(changed->poses().size() == kept, "X1 fish deleted species dropped");
+        require(kept > 0, "X1 surviving records exercised");
+        require(changed->setSpecies(readText(dir + "/carp.json"), xerr), "X1 reintroduce removed species");
+        require(changed->loadState(saved), "X1 larger catalog");
+        require(changed->poses().size() == source->poses().size(), "X1 new species starts empty");
+        auto truncated = saved;
+        truncated.pop_back();
+        require(!changed->loadState(truncated), "X1 truncation rejected");
+        auto corrupt = saved;
+        corrupt.push_back(0xa5);
+        require(!changed->loadState(corrupt), "X1 fish trailing corruption rejected");
+        std::cout << "  PASS X1 fish species-ID save migration\n";
+    }
 
     std::cout << "PASS fauna_fish_test (" << g_checks << " checks)\n";
     return 0;

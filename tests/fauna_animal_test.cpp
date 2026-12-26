@@ -1,3 +1,4 @@
+#include <bit>
 #include "Fauna/AnimalWorld.h"
 #include "../AnimalVariation.h"
 #include "LiveWorld/Environment.h"
@@ -303,7 +304,8 @@ int main(int argc, char** argv) {
         }
         const auto snap = w->snapshot();
         auto w2 = Fauna::makeAnimalWorld();
-        require(!w2->restore(snap), "reject snapshot with wrong species");
+        // X1: records of species the catalog lacks are dropped, never given to another species.
+        require(w2->restore(snap) && w2->poses().empty(), "unknown species leave no animals");
         require(w2->setSpecies(deer_json, err), "set deer on w2");
         require(w2->restore(snap), "restore succeeds");
         for (const auto& p : w->poses()) {
@@ -578,6 +580,78 @@ int main(int argc, char** argv) {
         require(w->stats().records <= many, "density: no duplicates");
         sameNear("density: still there after growth");
         passNote("density change keeps living animals");
+    }
+
+    // X1: saved records follow species IDs, not the saved array order.
+    {
+        auto source = Fauna::makeAnimalWorld();
+        std::string xerr;
+        require(source->setSpecies(deer_json, xerr), "X1 animal red_deer");
+        require(source->setSpecies(hare_json, xerr), "X1 animal hare");
+        require(source->setSpecies(readText(assets_dir + "/wolf.json"), xerr),
+                "X1 animal wolf");
+        Fauna::AnimalSettings xs;
+        xs.seed = 808;
+        xs.density = 8.0f;
+        xs.region_m = 180.0f;
+        xs.light_m = 500.0f;
+        xs.full_m = 180.0f;
+        source->configure(xs);
+        const auto xenv = makeEnv();
+        TestHabitat xhab;
+        Fauna::AnimalInput xin;
+        xin.environment = &xenv;
+        xin.habitat = &xhab;
+        xin.clock.day_fraction = 0.5f;
+        xin.clock.seconds = 0.0;
+        source->advance(xin);
+        const auto saved = source->snapshot();
+        const auto old_species = source->species();
+        require(!source->poses().empty(), "X1 animal source populated");
+
+        auto changed = Fauna::makeAnimalWorld();
+        require(changed->setSpecies(readText(assets_dir + "/wolf.json"), xerr),
+                "X1 animal reordered wolf");
+        require(changed->setSpecies(deer_json, xerr), "X1 animal reordered red_deer");
+        require(changed->restore(saved), "X1 smaller catalog");
+        const auto reducedCount = changed->poses().size();
+        require(reducedCount < source->poses().size(), "X1 deleted species had records");
+        // hare is deleted; boar is newly added and must have no restored records.
+        require(changed->setSpecies(readText(assets_dir + "/boar.json"), xerr),
+                "X1 animal added boar");
+        require(changed->restore(saved), "X1 animal reorder/add/delete restore");
+        const auto new_species = changed->species();
+        size_t kept = 0;
+        for (const auto& old_pose : source->poses()) {
+            const std::string& old_id = old_species[old_pose.species].id;
+            if (old_id == "animal.hare") continue;
+            ++kept;
+            bool found = false;
+            for (const auto& new_pose : changed->poses()) {
+                if (new_pose.key != old_pose.key) continue;
+                require(new_species[new_pose.species].id == old_id,
+                        "X1 animal species ID follows record");
+                require(std::bit_cast<uint32_t>(new_pose.at.x) == std::bit_cast<uint32_t>(old_pose.at.x) &&
+                            std::bit_cast<uint32_t>(new_pose.at.y) == std::bit_cast<uint32_t>(old_pose.at.y) &&
+                            std::bit_cast<uint32_t>(new_pose.at.z) == std::bit_cast<uint32_t>(old_pose.at.z),
+                        "X1 animal position preserved by key");
+                found = true;
+                break;
+            }
+            require(found, "X1 animal retained record found by key");
+        }
+        require(changed->poses().size() == kept, "X1 animal deleted species dropped");
+        require(kept > 0, "X1 surviving records exercised");
+        require(changed->setSpecies(hare_json, xerr), "X1 reintroduce removed species");
+        require(changed->restore(saved), "X1 larger catalog");
+        require(changed->poses().size() == source->poses().size(), "X1 new species starts empty");
+        auto truncated = saved;
+        truncated.pop_back();
+        require(!changed->restore(truncated), "X1 truncation rejected");
+        auto corrupt = saved;
+        corrupt.push_back(0xa5);
+        require(!changed->restore(corrupt), "X1 animal trailing corruption rejected");
+        passNote("X1 animal species-ID save migration");
     }
 
     std::cout << "PASS fauna_animal_test (" << g_checks << " checks)\n";

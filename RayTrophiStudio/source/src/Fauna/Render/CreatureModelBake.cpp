@@ -2,6 +2,7 @@
 #include "CreaturePosePacking.h"
 #include "CreatureBakeCache.h"
 #include "../ModelSpec.h"
+#include "../Authoring/RecipeBake.h"
 
 #include <algorithm>
 #include <bit>
@@ -69,8 +70,8 @@ static ModelBake bakeLevel(const ModelSpec& spec, CreatureKind kind) {
             }
         }
         // When no stride is supplied use the animal pose's stride_m at selection.
-        settings.strideM[size_t(Clip::Walk)] = 1.5f * spec.scale;
-        settings.strideM[size_t(Clip::Run)] = 3.f * spec.scale;
+        settings.strideM[size_t(Clip::Walk)] = spec.walkStride > 0 ? spec.walkStride : 1.5f * spec.scale;
+        settings.strideM[size_t(Clip::Run)] = spec.runStride > 0 ? spec.runStride : 3.f * spec.scale;
         auto& model = result.model;
         const auto source = assetPath(spec, kind);
         const auto file = BakeCache::entry(source, spec, kind);
@@ -139,6 +140,23 @@ static ModelBake bakeLevel(const ModelSpec& spec, CreatureKind kind) {
 }
 
 ModelBake bakeModelAsset(const ModelSpec& spec, CreatureKind kind) {
+    if (spec.recipe) {
+        ModelBake failed;
+        try {
+            Authoring::RecipeFiles files; // removed when the bake below has finished
+            ModelSpec resolved;
+            if (files.prepare(spec, resolved, failed.error)) {
+                // The recipe walks in its own metres.
+                resolved.walkStride *= spec.scale;
+                resolved.runStride *= spec.scale;
+                return bakeModelAsset(resolved, kind);
+            }
+            if (failed.error.empty()) failed.error = "model.recipe: build failed";
+        } catch (const std::exception& e) {
+            failed.error = e.what();
+        }
+        return failed;
+    }
     auto result = bakeLevel(spec, kind);
     if (!result.error.empty() || spec.lods.empty()) {
         return result;
