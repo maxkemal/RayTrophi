@@ -4,6 +4,8 @@ namespace {
 struct StudioClock {
     bool running = false;
     bool started = false;
+    bool inPlaytest = false;
+    bool previewBeforePlaytest = false;
     float last = 0.0f;
     float offset = 0.0f;
     float wind = -1.0f;
@@ -80,24 +82,47 @@ float studioAtmosphereFrame(UIContext& ctx, float timeline, float dt, bool allow
     ensureStudioSession(ctx);
     auto& world = ctx.renderer.world;
     const auto& scene = ctx.scene;
+    const bool playtest = Game::playtestActive();
+    if (playtest && !studio.inPlaytest) {
+        studio.previewBeforePlaytest = studio.running;
+        studio.inPlaytest = true;
+        studio.offset = 0.0f;
+        studio.last = timeline;
+        studio.started = true;
+    } else if (!playtest && studio.inPlaytest) {
+        studio.inPlaytest = false;
+        studio.running = studio.previewBeforePlaytest;
+        studio.previewBeforePlaytest = false;
+        studio.offset = 0.0f;
+        studio.last = timeline;
+        studio.started = true;
+        if (!studio.running) {
+            studio.wind = -1.0f;
+        }
+    }
     const float change = studio.started ? timeline - studio.last : 0.0f;
     const bool seek = change < 0 || change > 0.25f;
-    const bool manual = change != 0 || !allowPreview;
+    const bool manual = !playtest && (change != 0 || !allowPreview);
     if (manual) {
         studio.running = false;
         studio.offset = 0;
     }
-    const float delta = studio.running ? std::clamp(dt, 0.0f, 0.25f) : seek ? 0.0f : change;
-    if (studio.running) {
+    const bool previewTick = !playtest && studio.running;
+    const float delta =
+        previewTick ? std::clamp(dt, 0.0f, 0.25f) : (seek ? 0.0f : change);
+    if (previewTick) {
         studio.elapsed += delta;
         studio.offset += delta;
+        redraw = true;
+    } else if (playtest && delta > 0.0f) {
         redraw = true;
     }
     const float time = timeline + studio.offset;
     const float previousWind = studio.wind;
     if (manual) {
         studio.wind = -1.0f;
-    } else if (studio.running && (studio.wind < 0 || stepPlayerWind(delta))) {
+    } else if ((previewTick || (playtest && delta > 0.0f)) &&
+               (studio.wind < 0 || stepPlayerWind(delta))) {
         studio.wind = time;
     }
     const auto generation = g_scene_geometry_generation.load(std::memory_order_acquire);
@@ -150,6 +175,9 @@ Json studioAtmosphereCommand(UIContext& ctx, const std::string& operation, const
                 "Supply enabled as a boolean");
         if (preview) {
             studio.running = patch.at("enabled").get<bool>();
+            if (studio.inPlaytest) {
+                studio.previewBeforePlaytest = studio.running;
+            }
         } else {
             studio.playbackUndo = ctx.renderer.world.atmosphere_playback;
             session.undo = Checkpoint{capture(ctx), session.current, thunderConfig(ctx)};

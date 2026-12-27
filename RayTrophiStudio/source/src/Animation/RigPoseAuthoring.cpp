@@ -117,6 +117,7 @@ bool applyAuthoringPose(SceneData& scene,SceneData::ImportedModelContext& model,
  (void)cpu; // Keep canonical flat CPU positions/picking and weight overlays in sync too.
  for(const auto& o:scene.world.objects){auto mesh=std::dynamic_pointer_cast<TriangleMesh>(o);if(mesh&&mesh->hasSkinWeights()&&meshBelongsToRig(scene,model.importName,*mesh))changed=mesh->applySkinning(skin)||changed;}
  model.rigPoseViewCpuApplied=false;model.rigPoseViewCpuRestorePending=true;
+ model.restPoseApplied=false; // A clipless character must re-enter rest after the pose ends.
  if(active){state.acknowledgeEvaluation(scene.timeline.current_frame);state.placementAcknowledged=rigScenePlacement(scene,model.importName,state.evaluatedPlacement,error);scene.rigView.pose_view_dirty.erase(model.importName);}
  return true;
 }

@@ -1,7 +1,7 @@
 {
   "id": "bird.owl",
   "name": "Tawny Owl",
-  "enabled": true,
+  "enabled": false,
   "solitary": true,
   "gliders": true,
   "nocturnal": true,

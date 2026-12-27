@@ -1,4 +1,5 @@
 #include "Animation/SkinWeightContract.h"
+#include "DNA/MeshShapes.h"
 #include "Import/UfbxReader.h"
 #include "Import/UfbxSkeletonSeeds.h"
 #include "UfbxMaterials.h"
@@ -327,6 +328,43 @@ void emit(const ufbx_mesh& source, const Part& part, const std::string& name,
             color[v] = Vec3(float(c.x), float(c.y), float(c.z));
         }
     }
+    // FBX blend deformers are connected to the source mesh element. Convert
+    // each channel to sparse offsets in this emitted (corner-expanded) mesh.
+    for (const auto* deformer : source.blend_deformers) {
+        if (!deformer) continue;
+        for (const ufbx_blend_channel* channel : deformer->channels) {
+            if (!channel) continue;
+            const ufbx_blend_shape* shapeSource = channel->target_shape;
+            if (!shapeSource && channel->keyframes.count > 0) {
+                shapeSource = channel->keyframes[0].shape;
+            }
+            if (!shapeSource) continue;
+            DNA::MeshShape shape;
+            shape.name = str(channel->name);
+            if (shape.name.empty()) shape.name = str(shapeSource->name);
+            if (shape.name.empty()) shape.name = "blend_shape";
+            shape.kind = "expression";
+            shape.weight = float(channel->weight);
+
+            for (size_t v = 0; v < count; ++v) {
+                const uint32_t corner = part.corners[v];
+                if (corner >= source.vertex_indices.count) continue;
+                const uint32_t vertex = source.vertex_indices[corner];
+                const Vec3 dp = vec(ufbx_get_blend_shape_vertex_offset(shapeSource, vertex));
+                Vec3 dn(0.0f);
+                if (shapeSource->normal_offsets.count > 0) {
+                    const uint32_t offsetIndex = ufbx_get_blend_shape_offset_index(shapeSource, vertex);
+                    if (offsetIndex != UFBX_NO_INDEX && offsetIndex < shapeSource->normal_offsets.count)
+                        dn = vec(shapeSource->normal_offsets[offsetIndex]);
+                }
+                if (dp.length() <= 1e-12f && dn.length() <= 1e-12f) continue;
+                shape.deltas.push_back({static_cast<uint32_t>(v), dp, dn});
+            }
+            // Preserve empty targets so channel identity survives round trips.
+            geo.shapes.push_back(std::move(shape));
+        }
+    }
+
     // ── Skinning ──────────────────────────────────────────────────────
     // ufbx stores weights PER VERTEX while this geometry is per CORNER, so the
     // corner is mapped back through vertex_indices. ufbx already sorts each
@@ -363,6 +401,8 @@ void emit(const ufbx_mesh& source, const Part& part, const std::string& name,
         geo.skin_weights = std::move(weights);
         ++out.stats.skinned_mesh_count;
     }
+
+    if (!geo.shapes.empty()) mesh->applySkinning({});
 
     // Existing TriangleMesh consumers require an address table. It is strictly
     // sequential: the canonical geometry above is flat, one vertex per corner.
@@ -461,19 +501,11 @@ bool readUfbx(const std::string& path, const ImportOptions& requested,
             error = std::string("ufbx: ") + detail;
             return false;
         }
-        // Validate the increment's boundary BEFORE creating materials or objects.
-        // ★ Increment 2 adds SKINNING and TRANSFORM ANIMATION. Blend shapes and
-        // geometry caches are still unsupported, and that stays a LOUD failure on
-        // purpose: reading such a file and quietly ignoring those deformers gives
-        // a character frozen in its neutral expression with no error anywhere —
-        // the "plausible-looking result" this repo keeps paying for.
-        if (scene->blend_deformers.count || scene->cache_deformers.count) {
-            error = "ufbx: unsupported FBX deformers: blend_shapes=" +
-                    std::to_string(scene->blend_deformers.count) +
-                    ", geometry_caches=" + std::to_string(scene->cache_deformers.count) +
-                    ". These deformers are not supported yet. The file was NOT imported "
-                    "partially - importing it without those deformers would give a "
-                    "character frozen in its neutral pose and no error.";
+        // Geometry caches remain unsupported; blend deformers are converted by
+        // emit() into the flat MeshShape channel and are therefore accepted.
+        if (scene->cache_deformers.count) {
+            error = "ufbx: unsupported FBX geometry caches=" +
+                    std::to_string(scene->cache_deformers.count) + ".";
             return false;
         }
         ImportOptions options = requested;

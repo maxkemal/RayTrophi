@@ -14,6 +14,8 @@
 #include "scene_data.h"
 #include "Triangle.h"
 #include "TriangleMesh.h"
+#include "DNA/MeshShapes.h"
+#include "Import/MorphTargetExport.h"
 #include "HittableInstance.h"
 #include "InstanceManager.h"
 #include "InstanceGroup.h"
@@ -581,6 +583,7 @@ private:
     // plans its vertex buffers. Split out of emitFlatMesh so several sibling
     // meshes can land in ONE glTF mesh without their vertex data being written
     // twice — BinPlan has no dedup, every add() appends.
+    json planMorphTargets(const FlatEntry& e);
     bool buildFlatPrimitives(const FlatEntry& e, json& primitives, bool& wantSkinOut);
     int emitFlatMeshGroup(const std::vector<const FlatEntry*>& entries, const std::string& meshName);
     int  emitFlatMesh(const FlatEntry& e);   // -> glTF mesh index, or -1
@@ -1381,6 +1384,8 @@ void GltfWriter::collectScatter() {
 // Writes ONE flat SoA mesh (vertex buffers + one primitive per material) and
 // returns its glTF mesh index. Split out of planGeometry so a scatter source
 // and a scene object that are the SAME mesh share one copy of the vertex data.
+#include "GltfMorphTargets.inl"
+
 bool GltfWriter::buildFlatPrimitives(const FlatEntry& e, json& primitives, bool& wantSkinOut) {
     {
         const DNA::GeometryDetail& g = *e.geom;
@@ -1489,6 +1494,8 @@ bool GltfWriter::buildFlatPrimitives(const FlatEntry& e, json& primitives, bool&
             attributes["WEIGHTS_0"] = addAccessor(wView, kCompFloat, e.vertexCount, "VEC4");
         }
 
+        const json morphTargets = planMorphTargets(e);
+
         // One shared vertex set, one primitive per material. The Assimp path
         // duplicated the whole vertex array once per material batch.
         const size_t primitivesBefore = primitives.size();
@@ -1510,6 +1517,7 @@ bool GltfWriter::buildFlatPrimitives(const FlatEntry& e, json& primitives, bool&
             prim["indices"] = addAccessor(view, kCompUInt, indexCount, "SCALAR");
             prim["mode"] = 4; // TRIANGLES
             prim["material"] = materialIndexFor(kv.first);
+            if (!morphTargets.empty()) prim["targets"] = morphTargets;
             primitives.push_back(std::move(prim));
             ++stats_.primitive_count;
         }
@@ -1542,7 +1550,9 @@ int GltfWriter::emitFlatMeshGroup(const std::vector<const FlatEntry*>& entries,
     }
     if (primitives.empty()) return -1;
 
-    gltf_["meshes"].push_back({ {"name", meshName}, {"primitives", std::move(primitives)} });
+    json meshJson = {{"name", meshName}, {"primitives", std::move(primitives)}};
+    writeMorphMetadata(meshJson, entries.front()->geom->shapes);
+    gltf_["meshes"].push_back(std::move(meshJson));
     const int meshIndex = (int)gltf_["meshes"].size() - 1;
     for (const FlatEntry* e : entries) if (e) flatMeshIndex_[e->mesh] = meshIndex;
     if (wantSkin) skinnedMeshes_.insert(meshIndex);
@@ -1586,7 +1596,12 @@ void GltfWriter::planGeometry() {
         auto it = byName.find(e.mesh->nodeName);
         if (it != byName.end()) {
             for (size_t idx : it->second) {
-                if (groups[idx].transform == xf) { slot = idx; break; }
+                if (groups[idx].transform == xf &&
+                    rtimport::matchingShapeChannels(groups[idx].entries.front()->geom->shapes,
+                                                    e.geom->shapes)) {
+                    slot = idx;
+                    break;
+                }
             }
         }
         if (slot == groups.size()) {

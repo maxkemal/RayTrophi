@@ -48,10 +48,12 @@ struct EditorState {
     // window is closed — it is the selection, not a property of the window.
     std::string sim_graph_scope;
     std::string sim_graph_owner;
+    std::string properties_tab;
 };
 EditorState editorState();
 Result setBottomEditor(const std::string& name);
 Result setNodeEditorDomain(const std::string& name);
+Result setPropertiesTab(const std::string& name);
 // ★ Selecting a scope does not require a graph to exist there: the panel draws
 // an explicit empty state, which is how a user reaches graph creation at all.
 Result setSimGraphScope(const std::string& scope, const std::string& owner);

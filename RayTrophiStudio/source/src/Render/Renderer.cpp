@@ -8,6 +8,7 @@
 #include "VolumeEmissionTransport.h"
 #include "renderer.h"
 #include "Animation/RigPoseView.h"
+#include "Animation/RigBindingScope.h"
 #include "Animation/PhysicalAnimation.h"
 #include "../Game/NpcAnimationGate.h"
 #include "Animation/CharacterSkinPalette.h"
@@ -865,12 +866,38 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
             return applied;
         };
 
+        // Rest editing shows the untouched skeleton.
+        const bool facing = PhysicalAnimation::faceActive(ctx.importName) &&
+            !(scene.rigView.edit_mode && scene.rigView.edit_character == ctx.importName) &&
+            !Input::externalBodyRigOwns(scene, ctx.importName);
+        // The face multiplies the base pose, so force the rest view to recapture it.
+        if (facing && ctx.rigPoseSource == "rest_view") ctx.rigPoseSource = "bind";
         if (RigAuthoring::applyRestPoseView(scene, ctx, this->finalBoneMatrices,
                                             apply_cpu_skinning, modelChanged)) {
             PhysicalAnimation::release(ctx.importName);
+            if (facing) {
+                PhysicalAnimation::applyFace(scene, index, poseDelta, this->finalBoneMatrices);
+                modelChanged = PhysicalAnimation::facePoseChanged(scene, index, this->finalBoneMatrices);
+                // The authoring pose keeps CPU positions in sync even on the GPU path.
+                const bool posing = scene.rigView.pose.active &&
+                    scene.rigView.pose.character == ctx.importName;
+                if (modelChanged && (apply_cpu_skinning || posing)) {
+                    for (const auto& object : scene.world.objects) {
+                        const auto mesh = std::dynamic_pointer_cast<TriangleMesh>(object);
+                        if (mesh && mesh->hasSkinWeights() &&
+                            RigAuthoring::meshBelongsToRig(scene, ctx.importName, *mesh)) {
+                            mesh->applySkinning(this->finalBoneMatrices);
+                        }
+                    }
+                }
+            }
             anyChanged = anyChanged || modelChanged;
             continue;
         }
+        const bool noClip = !(ctx.useAnimGraph && (ctx.runtimeGraph || ctx.graph)) &&
+            (!ctx.animator || ctx.animator->getCurrentClipName().empty());
+        // Nothing else rewrites a clipless palette: restore rest before layering.
+        if (facing && noClip) ctx.restPoseApplied = false;
         const bool physicalHold = PhysicalAnimation::holdsMovement(ctx.importName);
         auto activeGraph = ctx.runtimeGraph ? ctx.runtimeGraph : ctx.graph;
         if (ctx.useAnimGraph && activeGraph) {
@@ -1148,10 +1175,16 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
             }
         }
         
+        if (facing && noClip && !ctx.animator) applyModelRestPose();
         if (PhysicalAnimation::apply(scene, index, deltaTime, this->finalBoneMatrices)) {
             modelChanged = true;
         }
+        modelChanged = PhysicalAnimation::applySecondary(
+            scene, index, deltaTime, this->finalBoneMatrices) || modelChanged;
+        modelChanged = DNA::driveCorrectives(scene, index, this->finalBoneMatrices) || modelChanged;
         anyChanged=RigAuthoring::applyPoseViewResume(scene,ctx,this->finalBoneMatrices,apply_cpu_skinning) || anyChanged;
+        // With a face the final palette decides, so a held pose does not reset accumulation.
+        if (facing) modelChanged = PhysicalAnimation::facePoseChanged(scene, index, this->finalBoneMatrices);
         if (modelChanged) {
             anyChanged = true;
             
@@ -1160,7 +1193,7 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
             // If ctx.members is empty (e.g. after project load), lazy-init
             // by matching triangle nodeName prefix to ctx.importName.
             // ============================================================
-            if (apply_cpu_skinning && !modelBoneMatrices.empty()) {
+            if (apply_cpu_skinning && (!modelBoneMatrices.empty() || facing)) {
                 // Lazy populate members if empty (project load doesn't serialize them)
                 if (ctx.members.empty() && !ctx.importName.empty()) {
                     std::string prefix = ctx.importName + "_";
@@ -1340,8 +1373,11 @@ bool Renderer::updateAnimationState(SceneData& scene, float current_time, bool a
     lastAnimationUpdateTime = current_time;
 
     // Unified Animation Check: If we have clips and bones, use the Controller
-    bool useAnimationController = (!scene.animationDataList.empty() &&
-        !scene.boneData.boneNameToIndex.empty()) || Input::hasExternalBodyRigs(scene);
+    // Clipless scenes still need evaluation for pose mode, view changes and faces.
+    bool useAnimationController = (!scene.boneData.boneNameToIndex.empty() &&
+        (!scene.animationDataList.empty() || PhysicalAnimation::anyFaceActive() ||
+         RigAuthoring::needsFileAnimationEvaluation(scene))) ||
+        Input::hasExternalBodyRigs(scene);
 
     if (useAnimationController) {
         static float last_sim_time = -1.0f;
@@ -2393,6 +2429,7 @@ void Renderer::create_scene(SceneData& scene, Backend::IBackend* backend, const 
         }
         RigAuthoring::clearSelection(scene); scene.rigView.edit_mode=false; scene.rigView.edit_character.clear(); scene.rigView.pose_views.clear(); scene.rigView.pose_view_dirty.clear();
         scene.importedModelContexts.clear();
+        PhysicalAnimation::clear(); // Actor and face settings belong to the old scene.
 
         // ---- 1c. Clear renderer's cached bone matrices ----
         this->finalBoneMatrices.clear();
@@ -6135,17 +6172,30 @@ void Renderer::uploadHairToGPU() {
                     cb = cb * (1.0f - t) + mat.tintColor.z * t;
                 }
 
-                auto emitLines = [&](const std::vector<Hair::HairPoint>& pts) {
+                auto emitLines = [&](const Hair::HairStrand& strand) {
+                    const auto& pts = strand.points;
                     const size_t n = pts.size();
                     if (n < 2) return;
+                    float sr = cr, sg = cg, sb = cb;
+                    if (strand.hasCoatColor) {
+                        sr = strand.coatColor.x;
+                        sg = strand.coatColor.y;
+                        sb = strand.coatColor.z;
+                        if (mat.tint > 0.0f) {
+                            float t = std::min(mat.tint, 1.0f);
+                            sr = sr * (1.0f - t) + mat.tintColor.x * t;
+                            sg = sg * (1.0f - t) + mat.tintColor.y * t;
+                            sb = sb * (1.0f - t) + mat.tintColor.z * t;
+                        }
+                    }
                     const float invN = 1.0f / float(n - 1);
                     for (size_t i = 0; i + 1 < n; ++i) {
                         Vec3 p0 = xf.transform_point(pts[i].position);
                         Vec3 p1 = xf.transform_point(pts[i + 1].position);
                         // 8 floats per vertex: pos(3) + vcoord(1) + thickness(1) + color(3)
                         lineVerts.insert(lineVerts.end(),
-                            { p0.x, p0.y, p0.z, float(i)     * invN, groom->params.rootRadius * 2.0f, cr, cg, cb,
-                              p1.x, p1.y, p1.z, float(i + 1) * invN, groom->params.rootRadius * 2.0f, cr, cg, cb });
+                            { p0.x, p0.y, p0.z, float(i)     * invN, groom->params.rootRadius * 2.0f, sr, sg, sb,
+                              p1.x, p1.y, p1.z, float(i + 1) * invN, groom->params.rootRadius * 2.0f, sr, sg, sb });
                     }
                 };
 
@@ -6157,11 +6207,11 @@ void Renderer::uploadHairToGPU() {
                         for (uint32_t c = 0; c < vpChildren; ++c) {
                             Hair::generateChildStrand(childBuf, guide, static_cast<uint32_t>(gi), c,
                                                       groom->params, vpBaseSeed);
-                            emitLines(childBuf.points);
+                            emitLines(childBuf);
                         }
                     }
                 } else {
-                    for (const auto& strand : groom->guides) emitLines(strand.points);
+                    for (const auto& strand : groom->guides) emitLines(strand);
                 }
             }
             vpb->uploadHairViewportLines(lineVerts, uint32_t(lineVerts.size() / 8));
@@ -6242,12 +6292,25 @@ void Renderer::uploadHairToGPU() {
         // (tiny) + per-groom dispatch metadata; the GPU expands children + tessellates +
         // fills the segment/AABB buffers, and the ping-pong prepass refits the BLAS/TLAS.
         // CPU produces NO children/segments here.
+        bool anyCoatColor = false;
+        for (const auto& name : groomNames) {
+            const Hair::HairGroom* g = hairSystem.getGroom(name);
+            if (!g || !g->isVisible || g->guides.empty()) continue;
+            for (const auto& s : g->guides) {
+                if (s.hasCoatColor) {
+                    anyCoatColor = true;
+                    break;
+                }
+            }
+            if (anyCoatColor) break;
+        }
         if (vulkanBackend->hairGpuAvailable()) {
             using HairPush = VulkanRT::VulkanDevice::HairExpandPush;
             std::vector<float> guidePts;                 // vec4 flat: pos.xyz, radius (guide-major)
+            std::vector<uint32_t> guideCoatColors;       // packedCoatColor per guide
             std::vector<HairPush> dispatches;
             std::vector<Backend::IBackend::HairMaterialData> gpuMaterials;
-            uint32_t groomIndex = 0, pointBase = 0, segBase = 0;
+            uint32_t groomIndex = 0, pointBase = 0, colorBase = 0, segBase = 0;
             bool anyDynamic = false;   // any dynamic groom → force hair BLAS MODE_BUILD (BVH health)
 
             for (const auto& name : groomNames) {
@@ -6274,7 +6337,20 @@ void Renderer::uploadHairToGPU() {
 
                 // Guide control points, raw local (pos + radius); pad short strands.
                 guidePts.reserve(guidePts.size() + (size_t)guideCount * P * 4);
+                guideCoatColors.reserve(guideCoatColors.size() + guideCount);
+                auto packU8 = [](float v) -> uint32_t {
+                    float c = std::clamp(v, 0.0f, 1.0f);
+                    return static_cast<uint32_t>(c * 255.0f + 0.5f) & 0xFFu;
+                };
                 for (const auto& g : groom->guides) {
+                    uint32_t packedCoat = 0u;
+                    if (g.hasCoatColor) {
+                        packedCoat = packU8(g.coatColor.x)
+                                   | (packU8(g.coatColor.y) << 8u)
+                                   | (packU8(g.coatColor.z) << 16u)
+                                   | 0xFF000000u;
+                    }
+                    guideCoatColors.push_back(packedCoat);
                     for (uint32_t p = 0; p < P; ++p) {
                         const Hair::HairPoint& hp = (p < g.points.size()) ? g.points[p] : g.points.back();
                         guidePts.push_back(hp.position.x);
@@ -6300,9 +6376,11 @@ void Renderer::uploadHairToGPU() {
                 pc.clumpiness       = groom->params.clumpiness;
                 pc.frizz            = groom->params.frizz;
                 pc.childBaseSeed    = 54321u + (uint32_t)name.length();
+                pc.guideColorOffset = colorBase;
                 dispatches.push_back(pc);
 
                 pointBase += guideCount * P;
+                colorBase += guideCount;
                 segBase   += segThisGroom;
                 anyDynamic |= groom->params.useDynamics;
                 gpuMaterials.push_back(buildHairMaterial(groom, groomIndex));
@@ -6312,7 +6390,7 @@ void Renderer::uploadHairToGPU() {
             const uint32_t worstSegments = segBase;
             if (!dispatches.empty() && worstSegments > 0) {
                 if (!gpuMaterials.empty()) vulkanBackend->uploadHairMaterials(gpuMaterials);
-                if (vulkanBackend->uploadHairGuidesGPU(guidePts, dispatches, worstSegments, anyDynamic)) {
+                if (vulkanBackend->uploadHairGuidesGPU(guidePts, dispatches, worstSegments, anyDynamic, guideCoatColors)) {
                     static size_t s_lastGpuSeg = SIZE_MAX;
                     if (worstSegments != s_lastGpuSeg) {
                         s_lastGpuSeg = worstSegments;
@@ -6376,11 +6454,14 @@ void Renderer::uploadHairToGPU() {
             // Writes through a reference so the parallel child loop below can target a
             // pre-sized slot instead of appending.
             auto fillStrand = [&](Backend::HairStrandData& sd,
-                                  const std::vector<Hair::HairPoint>& pts, const Vec2& rootUV) {
+                                  const std::vector<Hair::HairPoint>& pts, const Vec2& rootUV,
+                                  bool hasCoat, const Vec3& coatCol) {
                 if (pts.size() < 4) return;
                 sd.materialID   = groomMaterialIndex;   // groom index into the hair material buffer
                 sd.rootUV       = rootUV;
                 sd.subdivisions = useBSpline ? groom->params.subdivisions : 0u;
+                sd.hasCoatColor = hasCoat;
+                sd.coatColor    = coatCol;
                 sd.points.clear();
                 sd.radii.clear();
                 sd.points.reserve(pts.size() + (useBSpline ? 4 : 0));
@@ -6398,10 +6479,10 @@ void Renderer::uploadHairToGPU() {
                 if (useBSpline) { addPoint(pts.back()); addPoint(pts.back()); }
             };
 
-            auto emitStrand = [&](const std::vector<Hair::HairPoint>& pts, const Vec2& rootUV) {
-                if (pts.size() < 4) return;
+            auto emitStrand = [&](const Hair::HairStrand& s) {
+                if (s.points.size() < 4) return;
                 combinedStrands.emplace_back();
-                fillStrand(combinedStrands.back(), pts, rootUV);
+                fillStrand(combinedStrands.back(), s.points, s.rootUV, s.hasCoatColor, s.coatColor);
             };
 
             if (childrenPerGuide > 0u) {
@@ -6424,7 +6505,8 @@ void Renderer::uploadHairToGPU() {
                         if (guide.points.size() < 4) continue;   // leaves an empty entry
                         Hair::generateChildStrand(childBuf, guide, static_cast<uint32_t>(gi), c,
                                                   groom->params, childBaseSeed);
-                        fillStrand(sd, childBuf.points, childBuf.rootUV);
+                        fillStrand(sd, childBuf.points, childBuf.rootUV,
+                                   childBuf.hasCoatColor, childBuf.coatColor);
                     }
                 }
 
@@ -6434,7 +6516,7 @@ void Renderer::uploadHairToGPU() {
                                    [](const Backend::HairStrandData& sd) { return sd.points.empty(); }),
                     combinedStrands.end());
             } else {
-                for (const auto& s : groom->guides) emitStrand(s.points, s.rootUV);
+                for (const auto& s : groom->guides) emitStrand(s);
             }
 
             // Collect material for this groom

@@ -1066,6 +1066,13 @@ if (-not $AndroidAssetsOnly -and $playerVfxFiles.Count) {
         Copy-Item -LiteralPath $vfxFile.FullName -Destination $packageVfxDirectory
     }
 }
+$characterRoot = Join-Path $repo 'RayTrophiStudio/assets/characters'
+foreach ($folder in @('rigs', 'motions')) {
+    $target = Join-Path $out "assets/characters/$folder"
+    New-Item -ItemType Directory -Force $target | Out-Null
+    Get-ChildItem -LiteralPath (Join-Path $characterRoot $folder) -Filter '*.json' -File |
+        Copy-Item -Destination $target
+}
 $itemTarget = Join-Path $out 'assets/items'
 New-Item -ItemType Directory -Force $itemTarget | Out-Null
 Get-ChildItem -LiteralPath (Join-Path $repo 'RayTrophiStudio/assets/items') -Filter '*.json' -File |

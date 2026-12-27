@@ -17,7 +17,7 @@ struct ViewState {
     std::vector<std::string> selected_bones;
     std::string selection_character, selection_anchor;
     std::string selection_pivot = "active";
-    bool visible = true;
+    bool visible = false;
     bool joint_limits_visible=true,joint_limits_edit=false;
     bool envelope_overlay_visible = false;
     std::string envelope_overlay_character;

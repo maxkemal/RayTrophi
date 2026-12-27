@@ -5,6 +5,7 @@
 // ===============================================================================
 
 #include "scene_ui.h"
+#include "CharacterStudioView.h"
 #include "UI/AudioUI.h"
 #ifndef RT_PLAYER
 #include "Vegetation/VegetationScene.h"
@@ -320,6 +321,7 @@ void syncSelectionSceneState(UIContext& ctx, bool syncLights, bool syncCamera) {
 
 
 void SceneUI::handleMarqueeSelection(UIContext& ctx) {
+    if (CharacterStudio::isolated()) return;
     if(ctx.scene.rigView.edit_mode)return;
     ImGuiIO& io = ImGui::GetIO();
 
@@ -772,6 +774,7 @@ void SceneUI::handleMouseSelection(UIContext& ctx) {
                 ? ctx.scene.camera->get_viewport_ray(u, v)
                 : ctx.scene.camera->get_ray(u, v);
 
+            if (CharacterStudio::pick(ctx, r)) return;
             const bool edit_mode_locked =
                 mesh_overlay_settings.enabled &&
                 mesh_overlay_settings.edit_mode &&

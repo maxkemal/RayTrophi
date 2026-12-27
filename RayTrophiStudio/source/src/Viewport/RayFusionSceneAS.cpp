@@ -1,4 +1,5 @@
 #include "Backend/VulkanBackend.h"
+#include "Backend/VulkanShapePass.h"
 #include "Backend/MeshTopologyEdits.h"
 #include "PerfProfile.h"
 #include "RayFusionShadowBuild.h"
@@ -1075,7 +1076,12 @@ void VulkanBackendAdapter::noteSkinnedPose(const std::vector<Matrix4x4>& boneMat
                                       boneMatrices.size() * sizeof(Matrix4x4));
     // The COUNT goes in as well: a rig swap that happens to hash the same bytes
     // over a different number of bones is a different pose.
-    const uint64_t signature = hashMix(poseHash, uint64_t(boneMatrices.size()));
+    uint64_t signature = hashMix(poseHash, uint64_t(boneMatrices.size()));
+    for (const auto& entry : m_rasterMeshes) {
+        if (entry.second.shapeBinding) {
+            signature = hashMix(signature, entry.second.shapeBinding->applied);
+        }
+    }
     if (signature == m_rasterSkinPoseHash) return;
     m_rasterSkinPoseHash = signature;
     ++m_rasterSkinGeneration;
@@ -1089,6 +1095,9 @@ void VulkanBackendAdapter::noteSkinnedPose(const std::vector<Matrix4x4>& boneMat
             continue;
         }
         uint64_t paletteHash = 1469598103934665603ull;
+        if (mesh.shapeBinding) {
+            paletteHash = hashMix(paletteHash, mesh.shapeBinding->applied);
+        }
         for (const uint32_t bone : mesh.rasterSkinPaletteIndices) {
             if (bone < boneMatrices.size()) {
                 paletteHash = hashMix(paletteHash, uint64_t(bone));

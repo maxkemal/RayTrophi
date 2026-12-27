@@ -113,6 +113,8 @@
 #include "Api/RtIpcPanel.h"
 #include "UI/VegetationUI.h"
 #include "LivingWorldPanel.h"
+#include "CharacterStudioPanel.h"
+#include "CharacterStudioView.h"
 #include "Api/RtApiViewport.h"
 #include "Api/RtApiRender.h"
 #include "Api/RtApiUpscale.h"
@@ -2419,6 +2421,7 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
         if (tab_to_focus == "Terrain")    { active_properties_tab = 2; tab_to_focus = ""; }
         if (tab_to_focus == "Scatter")    { active_properties_tab = 11; tab_to_focus = ""; }
         if (tab_to_focus == "Vegetation Studio") { active_properties_tab = VegetationUI::tab; tab_to_focus.clear(); }
+        if (tab_to_focus == "Character Studio")  { active_properties_tab = CharacterStudio::tab; tab_to_focus.clear(); }
         if (tab_to_focus == "Water")      { active_properties_tab = 3; tab_to_focus = ""; }
         if (tab_to_focus == "Volumetric" || tab_to_focus == "VDB" || tab_to_focus == "Gas") { active_properties_tab = 4; tab_to_focus = ""; }
         if (tab_to_focus == "Force Field" || tab_to_focus == "Simulation"){ active_properties_tab = 5; tab_to_focus = ""; }
@@ -2460,7 +2463,7 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
 
         auto drawTabButton = [&](int index, UIWidgets::IconType icon, const char* tooltip) {
             bool is_active = (active_properties_tab == index);
-            constexpr int kPropertyTabCount = LivingWorldUI::tab + 1;
+            constexpr int kPropertyTabCount = CharacterStudio::tab + 1;
             if (index < 0 || index >= kPropertyTabCount) {
                 return;
             }
@@ -2682,6 +2685,7 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
         
         // 2. Geometry Creation & Modeling / Sculpting / Hair
         drawTabButton(7, UIWidgets::IconType::Mesh, "Modeling");
+        drawTabButton(CharacterStudio::tab, UIWidgets::IconType::Bone, "Character Studio");
         drawTabButton(14, UIWidgets::IconType::Bone, "Edit Bone");
         drawTabButton(13, UIWidgets::IconType::Sculpt, "Sculpting");
         if (show_paint_tab)      drawTabButton(10, UIWidgets::IconType::PaintTool,  "Paint Mode");
@@ -2794,6 +2798,7 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
             // design follows the plain selection. Not poppable (popped array is 16).
             case 16: GameDesignUI::drawSection(gameDesignSelectedObject(ctx)); break;
             case VegetationUI::tab: VegetationUI::drawRail(); break;
+            case CharacterStudio::tab: CharacterStudio::drawRail(); break;
             case LivingWorldUI::tab:
                 LivingWorldUI::draw(ctx.scene.camera.get(), scatter_brush.active_group_id >= 0
                     ? scatter_brush.active_group_id : foliage_brush.active_group_id);
@@ -3794,6 +3799,10 @@ void SceneUI::draw(UIContext& ctx)
         tab_to_focus.clear();
         active_properties_tab = VegetationUI::tab;
     }
+    if (CharacterStudio::takeRequest()) {
+        showSidePanel = focus_properties_panel_next_frame = true;
+        active_properties_tab = CharacterStudio::tab;
+    }
     drawPanels(ctx);
     left_offset = showSidePanel ? side_panel_width : 0.0f;
     drawPoppedPropertyWindows(ctx); // detachable Properties sub-tabs (floating/dockable)
@@ -4065,6 +4074,11 @@ void SceneUI::draw(UIContext& ctx)
     
     drawAuxWindows(ctx);
     UvEditorUI::draw(ctx, [this](const char* window) { dockToBottom(window); });
+    CharacterStudio::maintain(showSidePanel && active_properties_tab == CharacterStudio::tab);
+    if (showSidePanel && active_properties_tab == CharacterStudio::tab) {
+        CharacterStudio::drawDocks(docking_enabled ? dock_right_id : 0,
+                                   docking_enabled ? dock_bottom_id : 0);
+    }
     VegetationUI::draw(showSidePanel && active_properties_tab == VegetationUI::tab,
                        docking_enabled ? dock_right_id : 0, docking_enabled ? dockspace_id : 0);
     

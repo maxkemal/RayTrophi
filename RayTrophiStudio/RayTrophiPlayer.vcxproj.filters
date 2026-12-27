@@ -624,10 +624,16 @@
     <ClCompile Include="source\src\Animation\AnimationNodes.cpp">
       <Filter>source\src\Animation</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Animation\BodyCage.cpp">
+      <Filter>source\src\Animation</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Animation\BoneAttachment.cpp">
       <Filter>source\src\Animation</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Animation\ClipBinding.cpp">
+      <Filter>source\src\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\FaceMotion.cpp">
       <Filter>source\src\Animation</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Animation\GeometryCache.cpp">
@@ -678,6 +684,9 @@
     <ClCompile Include="source\src\Animation\RigBindMath.cpp">
       <Filter>source\src\Animation</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Animation\RigBodyMotion.cpp">
+      <Filter>source\src\Animation</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Animation\RigBoneCurves.cpp">
       <Filter>source\src\Animation</Filter>
     </ClCompile>
@@ -721,6 +730,9 @@
       <Filter>source\src\Animation</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigMirror.cpp">
+      <Filter>source\src\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\RigMotionSolver.cpp">
       <Filter>source\src\Animation</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigPoseAuthoring.cpp">
@@ -768,6 +780,9 @@
     <ClCompile Include="source\src\Animation\RootMotionUnroll.cpp">
       <Filter>source\src\Animation</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Animation\SecondaryMotion.cpp">
+      <Filter>source\src\Animation</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\EcosystemWhy.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -784,6 +799,9 @@
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiAnimals.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiAssetLibrary.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiAtmosphere.cpp">
@@ -957,6 +975,9 @@
     <ClCompile Include="source\src\Api\RtApiMeshEdit.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiMeshShapes.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiMeshTransaction.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -1024,6 +1045,9 @@
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigBinding.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiRigBody.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigEditing.cpp">
@@ -1167,6 +1191,9 @@
     <ClCompile Include="source\src\Api\RtIpcAnimals.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcAssetLibrary.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcAudit.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -1219,6 +1246,9 @@
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcMeshEdit.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcMeshShapes.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcMeshToolDescriptors.cpp">
@@ -1503,6 +1533,9 @@
     <ClCompile Include="source\src\Backend\VulkanRTPipelineBuild.cpp">
       <Filter>source\src\Backend</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Backend\VulkanShapePass.cpp">
+      <Filter>source\src\Backend</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanSkinningBatch.cpp">
       <Filter>source\src\Backend</Filter>
     </ClCompile>
@@ -1626,6 +1659,9 @@
     <ClCompile Include="source\src\Core\RtPch.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Core\RtpShapeSerialization.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Core\RuntimeFrameStep.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
@@ -1674,6 +1710,9 @@
     <ClCompile Include="source\src\Fauna\Animals\AnimalWorldImpl.cpp">
       <Filter>source\src\Fauna\Animals</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Fauna\Animals\AttackProbe.cpp">
+      <Filter>source\src\Fauna\Animals</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Fauna\Animals\PredatorHunt.cpp">
       <Filter>source\src\Fauna\Animals</Filter>
     </ClCompile>
@@ -1695,7 +1734,13 @@
     <ClCompile Include="source\src\Fauna\Authoring\BodySurface.cpp">
       <Filter>source\src\Fauna\Authoring</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Fauna\Authoring\CreatureEditLayer.cpp">
+      <Filter>source\src\Fauna\Authoring</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Fauna\Authoring\CreatureGlb.cpp">
+      <Filter>source\src\Fauna\Authoring</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Fauna\Authoring\CreatureManeCards.cpp">
       <Filter>source\src\Fauna\Authoring</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Fauna\Authoring\CreatureRecipe.cpp">
@@ -3073,6 +3118,9 @@
       <Filter>source\src\Scene</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Scene\Mesh.cpp">
+      <Filter>source\src\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Scene\MeshShapes.cpp">
       <Filter>source\src\Scene</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Scene\ObjectSubstance.cpp">

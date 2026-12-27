@@ -132,6 +132,11 @@ void from_json(const nlohmann::json& j, HairStrand& s) {
     s.baseLength = j.value("baseLength", 0.1f);
     s.clumpScale = j.value("clumpScale", 1.0f);
     s.meshMaterialID = j.value("meshMaterialID", (uint16_t)0xFFFF);
+    if (j.contains("coatColor") && j["coatColor"].is_array() && j["coatColor"].size() >= 3) {
+        const auto& c = j["coatColor"];
+        s.coatColor = Vec3(c[0].get<float>(), c[1].get<float>(), c[2].get<float>());
+        s.hasCoatColor = true;
+    }
     
     if (j.contains("groomedPositions") && j["groomedPositions"].is_array()) {
         s.groomedPositions.clear();
@@ -201,6 +206,9 @@ void to_json(nlohmann::json& j, const HairStrand& s) {
         {"prevPositions", nlohmann::json::array()}
     };
     
+    if (s.hasCoatColor) {
+        j["coatColor"] = {s.coatColor.x, s.coatColor.y, s.coatColor.z};
+    }
     for (const auto& pos : s.groomedPositions) {
         j["groomedPositions"].push_back({pos.x, pos.y, pos.z});
     }

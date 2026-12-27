@@ -1087,6 +1087,9 @@
     <ClInclude Include="source\include\Api\RtApiMeshTools.h">
       <Filter>Kaynak Dosyalar\Api</Filter>
     </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiMeshShapes.h">
+      <Filter>Header Files\Api</Filter>
+    </ClInclude>
     <ClInclude Include="source\include\RtPch.h">
       <Filter>Kaynak Dosyalar\Api</Filter>
     </ClInclude>
@@ -1805,6 +1808,18 @@
     <ClInclude Include="source\include\Animation\RigWalkRecipe.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
+    <ClInclude Include="source\include\Animation\BodyCage.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiRigBody.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Animation\RigMotionSolver.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Animation\RigBodyMotion.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
     <ClInclude Include="source\include\Animation\RigRomTest.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
@@ -2369,6 +2384,12 @@
     <ClCompile Include="source\src\Api\RtIpcMeshTools.cpp">
       <Filter>Kaynak Dosyalar\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiMeshShapes.cpp">
+      <Filter>Source Files\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcMeshShapes.cpp">
+      <Filter>Source Files\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcMeshEdit.cpp">
       <Filter>Kaynak Dosyalar\Api</Filter>
     </ClCompile>
@@ -2895,6 +2916,9 @@
     <ClCompile Include="source\src\Core\ProjectManager.cpp">
       <Filter>Kaynak Dosyalar\Core</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Core\RtpShapeSerialization.cpp">
+      <Filter>Kaynak Dosyalar\Core</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Template\TemplateRegistry.cpp">
       <Filter>Kaynak Dosyalar\Core</Filter>
     </ClCompile>
@@ -3180,6 +3204,9 @@
     <ClCompile Include="source\src\Animation\PhysicalAnimation.cpp">
       <Filter>Kaynak Dosyalar\Animation</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Animation\SecondaryMotion.cpp">
+      <Filter>Kaynak Dosyalar\Animation</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Animation\PhysicalBalance.cpp">
       <Filter>Kaynak Dosyalar\Animation</Filter>
     </ClCompile>
@@ -3286,6 +3313,9 @@
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanSkinningBatch.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Backend\VulkanShapePass.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBackend_Volumes.cpp">
@@ -4004,6 +4034,9 @@
     <ClCompile Include="source\src\Scene\TriangleMesh.cpp">
       <Filter>Kaynak Dosyalar\Scene</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Scene\MeshShapes.cpp">
+      <Filter>Kaynak Dosyalar\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Utils\TriangleProxyConverter.cpp">
       <Filter>Kaynak Dosyalar\Utils</Filter>
     </ClCompile>
@@ -4605,6 +4638,18 @@
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigWalkRecipe.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\BodyCage.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiRigBody.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\RigMotionSolver.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\RigBodyMotion.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigRomTest.cpp">

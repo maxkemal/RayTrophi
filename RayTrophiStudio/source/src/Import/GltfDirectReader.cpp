@@ -1,4 +1,5 @@
 #include "Animation/SkinWeightContract.h"
+#include "DNA/MeshShapes.h"
 /*
 * =========================================================================
 * Project:       RayTrophi Studio
@@ -48,9 +49,13 @@ double gltfJsonNumber(const char* text) {
 #define CGLTF_IMPLEMENTATION
 #include "cgltf.h"
 #undef CGLTF_ATOF
+#undef CGLTF_IMPLEMENTATION
 
 #include "Import/GltfDirectReader.h"
 #include "Import/GltfRigSource.h"
+#ifndef RT_GLTF_RIG_ONLY
+#include "Import/MorphTargetImport.h"
+#endif
 #ifdef RT_GLTF_RIG_ONLY
 #include <cstdio>
 #define SCENE_LOG_WARN(msg) std::fprintf(stderr, "%s\n", std::string(msg).c_str())
@@ -972,6 +977,13 @@ void GltfReader::emitPrimitive(const cgltf_node* node,
 
     if (origPositions) std::memcpy(origPositions, positions, vCount * sizeof(Vec3));
     if (origNormals)   std::memcpy(origNormals, normals, vCount * sizeof(Vec3));
+
+    appendGltfMorphTargets(node, prim, vCount, *triMesh->geometry);
+
+    // Publish the authored initial morph weights into the live flat arrays.
+    // P_orig/N_orig remain the bind source, so export can still write an
+    // undeformed base even when a file authored non-zero default weights.
+    if (!triMesh->geometry->shapes.empty()) triMesh->applySkinning({});
 
     // ── Skinning ────────────────────────────────────────────────────────────
     // ★ glTF hands over JOINTS_0/WEIGHTS_0 as fixed 4-wide arrays, while

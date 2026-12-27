@@ -66,14 +66,20 @@ void main() {
     }
 
     // Blender fur_shells.py in the model's +Z forward, +Y up frame.
+    // Smooth leg-to-torso combing transition to avoid a hard flow seam.
     vec3 back = -vec3(sin(rotation.w), 0.0, cos(rotation.w));
     vec3 up = rotation.xyz;
-    vec3 grain = dot(p.world - place.xyz, up) < shell.legHeight
-        ? back * 0.1 - up : back - up * 0.45;
+    float localH = dot(p.world - place.xyz, up);
+    float legBlend = smoothstep(shell.legHeight - 0.12, shell.legHeight + 0.14, localH);
+    vec3 grain = mix(back * 0.16 - up * 0.98, back * 0.92 - up * 0.38, legBlend);
     grain -= p.normal * dot(grain, p.normal);
     grain *= inversesqrt(max(1e-10, dot(grain, grain)));
-    p.world += lengthM * (p.normal * h * (1.0 - 0.45 * h) + grain * h * h * 0.8);
-    vGrain = grain;
+    // Subtle natural gravity droop toward the strand tips.
+    p.world += lengthM * (p.normal * h * (1.0 - 0.42 * h) +
+                          grain * (h * h * 0.85) -
+                          up * (h * h * h * 0.22));
+    // Curved tangent along the hair flow for dual-lobe Kajiya-Kay highlights.
+    vGrain = normalize(grain + p.normal * (0.35 * (1.0 - h)) - up * (0.25 * h));
 
     vView = frame.eye.xyz - p.world;
     vSkyUp = skyRadiance(vec3(0.0, 1.0, 0.0));

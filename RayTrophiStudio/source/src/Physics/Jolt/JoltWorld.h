@@ -396,6 +396,14 @@ public:
                              bool must_fit);
     bool setCharacterFeet(JoltCharacterHandle handle, const Vec3& feet);
 
+    struct VehicleWorldAccess {
+        void* physicsSystem = nullptr;
+        uint32_t movingLayer = 1;
+        uint32_t nonMovingLayer = 0;
+    };
+    VehicleWorldAccess vehicleWorldAccess() const;
+    uint32_t rawBodyId(JoltBodyHandle handle) const;
+
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

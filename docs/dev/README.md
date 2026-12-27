@@ -82,6 +82,8 @@ checkpoints, not proof that a later build/listening/physics gate passed.
 | [HYBRID_RASTER_COST_ROADVALLEY.md](HYBRID_RASTER_COST_ROADVALLEY.md) | **REFERANS 2026-12-25:** hibrit raster maliyeti (RT gölge, prob, ekran GI) ve sıçrama açıkken prob alanının sürekli sıfırlanması |
 | [HANDOFF_HYBRID_ANTIGRAVITY.md](HANDOFF_HYBRID_ANTIGRAVITY.md) | **AKTİF 2026-12-25:** hibrit raster işlerinin Antigravity'ye devri |
 | [HANDOFF_REALTIME_RT_RESEARCH.md](HANDOFF_REALTIME_RT_RESEARCH.md) | **AKTİF 2026-12-25:** hibrit + tam RT'yi oyuna taşıma araştırması, OIDN kararı ve yol haritası görevi (Antigravity) |
+| [MECHANICAL_RIG_SYSTEM.md](MECHANICAL_RIG_SYSTEM.md) | **AKTİF 2026-12-27:** Araba, uçak ve diğer mekanik yapılar için parça tanımı, tek hesaplayıcı, fizik kipleri, iş paketleri M1–M4 |
+| [CHARACTER_SYSTEM.md](CHARACTER_SYSTEM.md) | **AKTİF 2026-12-27:** Hayvan ve insan için tek karakter sistemi: iskelet ve şekil sözleşmesi, panel düzeni, iş paketleri P1–P9; iskelet ve sekiz hareket motorda, derleme bekliyor |
 | [FAUNA_CREATOR_STUDIO_MASTER_PLAN.md](FAUNA_CREATOR_STUDIO_MASTER_PLAN.md) | **AKTİF 2026-12-26:** Gerçekçi canlı üretimi ana planı ve iş sırası F1–F8; ilk hedef tek inandırıcı kurt |
 | [CREATURE_STUDIO_PLAN.md](CREATURE_STUDIO_PLAN.md) | **AKTİF 2026-12-26:** Creature Studio: tarifle hayvan, kuş, balık ve böcek üretimi; Living World inceleme bulguları; Codex X1–X8, Antigravity A1–A8, kapılar |
 | [HANDOFF_LIVING_WORLD.md](HANDOFF_LIVING_WORLD.md) | **AKTİF 2026-12-22:** Yaşayan Dünya devir notu: ne bitti, sırada W3 |

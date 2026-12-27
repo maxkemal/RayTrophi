@@ -113,6 +113,7 @@
     ],
     "SceneGeometry": [
       "skinning.spv",
+      "mesh_shapes.spv",
       "material_preview_volume.spv",
       "material_preview_volume_shadow.spv",
       "material_preview_sdf_surface.spv"

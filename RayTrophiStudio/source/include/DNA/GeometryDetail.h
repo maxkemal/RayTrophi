@@ -13,6 +13,7 @@
 #include "AlignedAllocator.h"
 #include "Vec3.h"
 #include "Vec2.h"
+#include "DNA/MeshShapes.h"
 
 namespace DNA {
 
@@ -329,6 +330,8 @@ namespace DNA {
         // Bone indices and weights for skinning (flat, per-vertex)
         std::vector<std::vector<std::pair<int, float>>> skin_weights;
         
+        std::vector<MeshShape> shapes;
+
         // Bone hash to avoid redundant skinning calculations
         uint64_t last_skinned_pose_hash = 0;
 
@@ -339,6 +342,7 @@ namespace DNA {
             vertex_count = other.vertex_count;
             indices = other.indices;
             skin_weights = other.skin_weights;
+            shapes = other.shapes;
             last_skinned_pose_hash = other.last_skinned_pose_hash;
             active_state_dirty = true;
             cached_pointers_dirty = true;
@@ -360,6 +364,7 @@ namespace DNA {
             vertex_count = other.vertex_count;
             indices = other.indices;
             skin_weights = other.skin_weights;
+            shapes = other.shapes;
             last_skinned_pose_hash = other.last_skinned_pose_hash;
             for (auto& p : core_base) p.reset();
             for (auto& p : core_active) p.reset();

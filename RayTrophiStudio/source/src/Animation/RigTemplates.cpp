@@ -1,4 +1,7 @@
 #include "Animation/RigTemplates.h"
+#include "Animation/RigBodyMotion.h"
+#include "Animation/RigMotionSolver.h"
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -354,9 +357,83 @@ Definition avian() {
         d.pair(std::string("Left")+joint,std::string("Right")+joint);
     return d;
 }
+// Rest angle of a joint in the walking plane; above 180 is hyperextension.
+double interior(const RigMotion::V3& a, const RigMotion::V3& b, const RigMotion::V3& c) {
+    const double angle = std::atan2(a.z - b.z, a.y - b.y) - std::atan2(c.z - b.z, c.y - b.y);
+    return std::fmod(angle * 180 / 3.14159265358979323846 + 720, 360);
+}
+// Anatomical rigs live in assets/characters/rigs; roles are the joint names used by the motion
+// solver, so a rig made here can play every motion of its plan.
+bool fromDocument(const nlohmann::json& doc, Definition& d) {
+    RigMotion::Rig rig;
+    std::string error;
+    if (!RigMotion::readRig(doc, rig, error)) return false;
+    auto bone = [](std::string role) {
+        std::replace(role.begin(), role.end(), '.', '_');
+        return role;
+    };
+    double top = 0;
+    for (const auto& p : rig.rest) top = (std::max)(top, p.y);
+    d.id = doc["id"].get<std::string>();
+    d.version = doc.value("version", 1);
+    d.label = doc.contains("label") && doc["label"].is_string() ? doc["label"].get<std::string>() : d.id;
+    d.family = doc["plan"].get<std::string>();
+    d.defaultHeight = static_cast<float>(top);
+    for (size_t i = 0; i < rig.names.size(); ++i) {
+        const auto& p = rig.rest[i];
+        d.joints.push_back({bone(rig.names[i]), rig.parent[i],
+                            Vec3(float(p.x / top), float(p.y / top), float(p.z / top)), rig.names[i]});
+        if (rig.names[i].compare(0, 5, "left_") == 0)
+            d.pair(bone(rig.names[i]), bone("right_" + rig.names[i].substr(5)));
+    }
+    if (d.family == "bird") {
+        return true;
+    }
+    d.chain("spine", {"pelvis", "spine_1", "spine_2", "spine_3", "chest", "neck_1", "neck_2", "neck_3", "head", "head_tip"});
+    d.chain("tail", {"tail_1", "tail_2", "tail_3", "tail_4", "tail_tip"});
+    auto limit = [&](const std::string& side, const char* limb, const char* angle, const char* above,
+                     const char* joint, const char* below, bool mirrored, float swing) {
+        const auto at = [&](const char* name) { return rig.rest[rig.index(side + limb + "." + name)]; };
+        const auto range = rig.limits.at(std::string(limb) + "." + angle);
+        const double rest = interior(at(above), at(joint), at(below));
+        // Turning the joint by +x closes a direct angle and opens a mirrored one.
+        const double low = mirrored ? range.first - (360 - rest) : rest - range.second;
+        const double high = mirrored ? range.second - (360 - rest) : rest - range.first;
+        JointRule rule;
+        rule.bone = bone(side + limb + "." + joint);
+        rule.type = "ball";
+        rule.enabled = true;
+        rule.minimum = float((std::max)(-180.0, (std::min)(0.0, low) - 3)); // The solver holds the exact limit.
+        rule.maximum = float((std::min)(180.0, (std::max)(0.0, high) + 3));
+        rule.swing = swing;
+        d.anatomy.joints.push_back(rule);
+    };
+    for (const std::string side : {"left_", "right_"}) {
+        d.chain(side + "front_leg", {side + "front_scapula", side + "front_upper", side + "front_lower",
+                                     side + "front_wrist", side + "front_toe", side + "front_tip"});
+        d.chain(side + "hind_leg", {side + "hind_upper", side + "hind_lower", side + "hind_wrist",
+                                    side + "hind_toe", side + "hind_tip"});
+        d.bend(side + "front_leg", Vec3(0, 0, -1));
+        d.bend(side + "hind_leg", Vec3(0, 0, 1));
+        limit(side, "front", "shoulder", "scapula", "upper", "lower", false, 60);
+        limit(side, "front", "elbow", "upper", "lower", "wrist", true, 30);
+        limit(side, "front", "wrist", "lower", "wrist", "toe", false, 60);
+        limit(side, "hind", "stifle", "upper", "lower", "wrist", false, 30);
+        limit(side, "hind", "hock", "lower", "wrist", "toe", true, 60);
+    }
+    return true;
+}
 const std::vector<Definition>& definitions() {
-    static const std::vector<Definition> values = {
-        basic(false), basic(true), humanoid(), detailedHumanoid(), quadruped(), insect(), avian()};
+    static const std::vector<Definition> values = [] {
+        std::vector<Definition> all = {basic(false), basic(true), humanoid(), detailedHumanoid(),
+                                       quadruped(), insect()};
+        for (const auto& doc : characterRigDefinitions()) {
+            Definition d;
+            const bool known = std::any_of(all.begin(), all.end(), [&](const Definition& other) { return other.id == doc["id"].get<std::string>(); });
+            if (!known && fromDocument(doc, d)) all.push_back(std::move(d));
+        }
+        return all;
+    }();
     return values;
 }
 }
@@ -390,6 +467,7 @@ bool buildRigTemplate(const std::string& id,const std::string& character,float h
     for(auto& rule:a.fitRules) {
         rule.bone=prefix+rule.bone;rule.start=prefix+rule.start;rule.end=prefix+rule.end;
     }
+    for(auto& rule:a.joints)rule.bone=prefix+rule.bone;
     for(auto& pivot:a.footPivots){pivot.heel=pivot.heel*height;pivot.ball=pivot.ball*height;pivot.tip=pivot.tip*height;}
     for (auto& control : a.drivenControls) {
         control.anchor = prefix + control.anchor;

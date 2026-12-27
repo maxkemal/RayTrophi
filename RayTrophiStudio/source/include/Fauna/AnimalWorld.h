@@ -44,6 +44,7 @@ struct AnimalSettings {
     bool population = false;
     uint8_t tracks = 0; // 0 off, 1 snow, 2 mud, 3 sand
     bool sounds = false;
+    bool attack_player = false; // explicit opt-in; predators never target the player by default
     float region_m = 1000.0f; // half side of the populated square
 };
 
@@ -91,6 +92,11 @@ struct AnimalInput {
     const void* sight_scene = nullptr;
     std::span<const Behaviors::TrunkTarget> trunks;
     bool trunks_sorted_x = false;
+    Vec3 player_at{0.0f};
+    bool player_present = false;
+    float bite_seconds = 0.0f;
+    // Zero damage queries health. A missing provider disables contact attacks.
+    float (*combat)(bool player, float hp, float damage) = nullptr;
 };
 
 struct AnimalPose {
@@ -167,6 +173,8 @@ class AnimalWorld {
     virtual AnimalSettings settings() const = 0;
 
     virtual void advance(const AnimalInput& input) = 0;
+    virtual bool birdStrike(const LiveWorld::EntityKey& key, float damage,
+                            LiveWorld::ChangeLedger& ledger, double now) = 0;
     virtual void disturb(const Vec3& at, float radius) = 0;
 
     // Light and Full only, blended between the last two steps. Valid until the next non-const call.

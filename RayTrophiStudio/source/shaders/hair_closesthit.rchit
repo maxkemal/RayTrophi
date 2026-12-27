@@ -144,7 +144,7 @@ struct HairSegmentGPU {
     uint strandID;
     uint groomID;
     uint materialID;
-    uint padding;
+    uint packedCoatColor;
 };
 layout(set = 0, binding = 10, scalar) readonly buffer HairSegmentSSBO {
     HairSegmentGPU hairSegs[];
@@ -508,7 +508,22 @@ void shadeHairHit()
     // ─── Compute sigma_a based on color mode ─────────────────────────────
     vec3 sigma_a;
     vec3 hairColor;
-    if (mat.colorMode == 1u) {
+    if ((seg.packedCoatColor & 0xFF000000u) != 0u) {
+        // Per-strand coat_color overrides material color mode so RT strands match skin/cards.
+        hairColor = vec3(
+            float(seg.packedCoatColor & 0xFFu),
+            float((seg.packedCoatColor >> 8u) & 0xFFu),
+            float((seg.packedCoatColor >> 16u) & 0xFFu)
+        ) / 255.0;
+        hairColor = max(hairColor, vec3(0.001));
+        vec3 hsv = rgb_to_hsv(hairColor);
+        hsv.x = fract(hsv.x + (r1 - 0.5) * mat.randomHue);
+        hsv.z = clamp(hsv.z + (r2 - 0.5) * mat.randomValue, 0.0, 2.0);
+        hairColor = hsv_to_rgb(hsv);
+        vec3 c = clamp(hairColor, vec3(0.001), vec3(0.99));
+        // Halve absorption so A*A in MS/TRT matches linear coatColor without darkening.
+        sigma_a = -log(c) * 0.25;
+    } else if (mat.colorMode == 1u) {
         // Melanin (physical)
         float m = clamp(mat.melanin + (r1 - 0.5) * mat.randomValue, 0.0, 1.0);
         float red = clamp(mat.melaninRedness + (r2 - 0.5) * mat.randomHue, 0.0, 1.0);
@@ -519,8 +534,9 @@ void shadeHairHit()
         sigma_a = mat.absorption;
         hairColor = exp(-sigma_a * 0.5);
     } else {
-        // Direct color (0) or Root UV Map (3) — derive sigma from color
-        hairColor = max(mat.baseColor, vec3(0.001));
+        // Direct color (0) or Root UV Map (3)
+        hairColor = mat.baseColor;
+        hairColor = max(hairColor, vec3(0.001));
         // Apply HSV variation
         vec3 hsv = rgb_to_hsv(hairColor);
         hsv.x = fract(hsv.x + (r1 - 0.5) * mat.randomHue);
@@ -543,7 +559,8 @@ void shadeHairHit()
     vec3 skyDir_amb = normalize(normal + vec3(0.0, 1.0, 0.0));
     vec3 skyColor = get_ambient_sky(skyDir_amb);
     vec3 ambient_bsdf = hairColor * (0.318309886); // 1.0 / PI
-    vec3 radiance = ambient_bsdf * skyColor * 0.15;
+    float ambScale = ((seg.packedCoatColor & 0xFF000000u) != 0u) ? 0.25 : 0.15;
+    vec3 radiance = ambient_bsdf * skyColor * ambScale;
     radiance += 0.01 * hairColor; 
 
     // ─── Light Loop ──────────────────────────────────────────────────────

@@ -20,16 +20,18 @@ void main() {
     
     vec3 baseColor = fColor;
     
-    // Simple directional + ambient lighting
-    vec3 fakeLightDir = normalize(vec3(0.5, 0.8, 0.3));
+    // Balanced directional + ambient lighting matching Material Preview cards,
+    // plus linear->sRGB gamma encoding since hair_viewport draws in the post-tonemap overlay.
+    vec3 fakeLightDir = normalize(vec3(0.35, 0.55, 0.75));
     vec3 viewNormal = vec3(0.0, 0.0, 1.0); // Billboard normal facing camera
     float ndotl = max(dot(viewNormal, fakeLightDir), 0.0);
     
-    vec3 ambient = vec3(0.15, 0.15, 0.18); // Neutral ambient
-    vec3 diffuse = baseColor * (ambient + ndotl * 0.7);
+    vec3 ambient = vec3(0.45, 0.45, 0.48);
+    vec3 diffuse = baseColor * (ambient + ndotl * 0.75);
     
     // Add a subtle rim/specular highlight for depth
-    float rim = pow(1.0 - abs(dot(viewNormal, fakeLightDir)), 3.0) * 0.1;
+    float rim = pow(1.0 - abs(dot(viewNormal, fakeLightDir)), 3.0) * 0.06;
+    vec3 srgb = pow(clamp(diffuse + vec3(rim), vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2));
     
-    outColor = vec4(diffuse + vec3(rim), 1.0);
+    outColor = vec4(srgb, 1.0);
 }

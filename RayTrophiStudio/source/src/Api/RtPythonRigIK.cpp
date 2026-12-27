@@ -76,6 +76,63 @@ void registerRigIKPython(py::module_ &rig) {
         py::arg("stride") = .35f, py::arg("step_height") = .06f, py::arg("body_bounce") = 0.f,
         py::arg("arm_swing") = .7f, py::arg("body_motion") = .75f, py::arg("leg_reach") = .998f,
         py::arg("stance_knee_deg") = 18.f, py::arg("heel_strike_deg") = 15.f, py::arg("toe_off_deg") = 30.f);
+    auto motionSettings = [](const std::string &motion, const std::string &definition, float fps,
+                             int cycles, bool travel, float variation, int seed, bool mirror,
+                         float slope, float radius, const std::string& transition) {
+        RigAuthoring::BodyMotionSettings value;
+        value.motion = motion;
+        value.definition = definition;
+        value.fps = fps;
+        value.cycles = cycles;
+        value.travel = travel;
+        value.variation = variation;
+        value.seed = seed;
+        value.mirror = mirror;
+        value.slopeDegrees = slope;
+        value.turnRadius = radius;
+        value.transition = transition;
+        return value;
+    };
+    rig.def("list_motions", [](const std::string &definition) {
+        nlohmann::json out;
+        require(rtapi::listRigMotions(out, definition));
+        return py::module_::import("json").attr("loads")(out.dump());
+    }, py::arg("definition") = "");
+    rig.def(
+        "preview_motion",
+        [motionSettings](const std::string &c, const std::string &motion, const std::string &definition,
+                         float fps, int cycles, bool travel, double poseSeconds,
+                         float variation, int seed, bool mirror,
+                         float slope, float radius, const std::string& transition) {
+            nlohmann::json out;
+            require(rtapi::previewRigMotion(c, motionSettings(motion, definition, fps, cycles, travel,
+                                                            variation, seed, mirror,
+                                                            slope, radius, transition),
+                                            poseSeconds, out));
+            return py::module_::import("json").attr("loads")(out.dump());
+        },
+        py::arg("character"), py::arg("motion"), py::arg("definition") = "", py::arg("fps") = 30.f,
+        py::arg("cycles") = 1, py::arg("travel") = false, py::arg("pose_seconds") = -1.0,
+        py::arg("variation") = 0.f, py::arg("seed") = 0, py::arg("mirror") = false,
+        py::arg("slope_degrees") = 0.f, py::arg("turn_radius") = 0.f,
+        py::arg("transition") = "");
+    rig.def(
+        "create_motion_clip",
+        [motionSettings](const std::string &c, const std::string &name, uint64_t revision,
+                         const std::string &motion, const std::string &definition, float fps, int cycles,
+                         bool travel, float variation, int seed, bool mirror,
+                         float slope, float radius, const std::string& transition) {
+            require(rtapi::createRigMotionClip(
+                c, name, motionSettings(motion, definition, fps, cycles, travel,
+                                                            variation, seed, mirror,
+                                                            slope, radius, transition), revision));
+        },
+        py::arg("character"), py::arg("name"), py::arg("rig_revision").noconvert(), py::arg("motion"),
+        py::arg("definition") = "", py::arg("fps") = 30.f, py::arg("cycles") = 1,
+        py::arg("travel") = false,
+        py::arg("variation") = 0.f, py::arg("seed") = 0, py::arg("mirror") = false,
+        py::arg("slope_degrees") = 0.f, py::arg("turn_radius") = 0.f,
+        py::arg("transition") = "");
     auto romSettings = [](float scale, int framesPerMotion, float fps) {
         RigAuthoring::RomTestSettings value;
         value.scale = scale;

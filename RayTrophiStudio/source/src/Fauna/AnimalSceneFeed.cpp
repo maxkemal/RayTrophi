@@ -1,4 +1,5 @@
 #include "AnimalSceneFeed.h"
+#include "../LiveWorld/WorldEventModule.h"
 #include "FaunaAlerts.h"
 #include "FaunaHabitatRegions.h"
 #include "../LiveWorld/Regrowth.h"
@@ -302,6 +303,13 @@ void resetAnimals() noexcept {
     resetAnimalHost();
 }
 
+void birdStrike(const LiveWorld::EntityKey& key, float damage) {
+    if (auto* world = animalWorld()) {
+        auto& state = LiveWorld::worldState();
+        world->birdStrike(key, damage, state.ledger, state.clock.seconds);
+    }
+}
+
 std::span<const AnimalPose> animalPoses() noexcept {
     const auto* world = animalWorld();
     return world ? world->poses() : std::span<const AnimalPose>{};
@@ -408,7 +416,12 @@ void tickAnimalsForScene(SceneData& scene, double dt) {
     in.huntLedger = &state.ledger;
     Threat player;
     std::vector<Threat> threats;
-    gatherThreats(state.clock.seconds, playerThreat(player), player, threats);
+    in.player_present = playerThreat(player);
+    if (in.player_present) {
+        in.player_at = player.at;
+    }
+    gatherThreats(state.clock.seconds, in.player_present, player, threats);
+    LiveWorld::bindCombat(in);
     if (!threats.empty()) in.threats = threats;
     in.spawnFilter = habitatRegions().makeSpawnFilter(&evaluateSceneTerrainMask);
     const Vec3 forward = scene.camera ? scene.camera->lookat - scene.camera->lookfrom : Vec3(0);

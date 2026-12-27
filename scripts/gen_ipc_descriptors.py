@@ -618,6 +618,11 @@ def build(overlay, namespaces):
         if method in blocks:
             body = brace_block(physical, physical.index("bool " + reader + "("))
             blocks[method] = re.sub(r"\bfields\(j,", "fields(params,", body)
+    if "anim.physical.secondary" in blocks:
+        secondary = read(os.path.join(API, "../Animation/SecondaryMotion.cpp"))
+        blocks["anim.physical.secondary"] = (
+            brace_block(physical, physical.index("bool command(")) +
+            brace_block(secondary, secondary.index("bool configure(")))
     macros = macro_table(source)
     helpers = helper_table(source)
     records = []
@@ -647,6 +652,12 @@ def build(overlay, namespaces):
                     current["type"] = info["type"]
                 if current["default"] is None:
                     current["default"] = info["default"]
+        # These two methods share a dispatcher. Only the write branch reads the revision.
+        if method == "rig.preview_motion":
+            params.pop("rig_revision", None)
+            params.pop("name", None)
+        if method == "rig.create_motion_clip":
+            params.pop("pose_seconds", None)
         described = entry.get("params", {})
         order = list(described)
         rows = []

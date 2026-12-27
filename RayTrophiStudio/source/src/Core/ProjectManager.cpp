@@ -2,6 +2,7 @@
 #include "Import/StudioUsd.h"
 #endif
 #include "ProjectManager.h"
+#include "Mech/MechScene.h"
 #include "Core/AnimationBinaryCodec.h"
 #include "Core/FastEmbeddedTextureCache.h"
 #if defined(_WIN32) && defined(RT_PLAYER)
@@ -19,6 +20,8 @@
 #endif
 #include "Prefab/LinkedPrefab.h"
 #include "Animation/AnimationData.h"
+#include "Animation/PhysicalAnimation.h"
+#include "Animation/FaceMotion.h"
 #include "Animation/RigAnatomy.h"
 #include "Animation/RigBindingScope.h"
 #include "Animation/RigEditing.h"
@@ -79,6 +82,7 @@
 #include "SpotLight.h"
 #include "SubstanceLibrary.h"
 #include "Triangle.h"
+#include "Core/RtpShapeSerialization.h"
 #include "UI/TemplateHubUI.h"
 #include "WaterSystem.h"
 #include "Water/WaterWorld.h"
@@ -1408,6 +1412,7 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   // The game design is project state: a queued document and the live paint
   // surfaces/demo of the previous project never survive into the next one.
   Game::resetGameDesign();
+  Mech::instances(scene).clear();
   scene.keep_surface_paint_compute = false;
   Prefab::resetLinkedPrefabs();
   // Per-object camera/shadow flags are project state, keyed by object name.
@@ -1600,6 +1605,7 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   scene.rigView.pose_views.clear();
   scene.rigView.pose_view_dirty.clear();
   scene.importedModelContexts.clear();
+  PhysicalAnimation::clear();
 
   // Clear scene-level animation and bone data
   scene.animationDataList.clear();
@@ -2416,6 +2422,7 @@ bool ProjectManager::saveProjectImpl(
     // Rigid Bodies
     if (progress_callback)
       progress_callback(84, "Saving rigid bodies...");
+    if (!Mech::instances(scene).empty()) root["mech"] = Mech::saveScene(scene);
     root["rigid_bodies"] = serializeRigidBodies(scene);
     if (scene.rigid_body_system)
       root["rigid_constraints"] = RayTrophiSim::saveRigidConstraints(*scene.rigid_body_system);
@@ -2480,6 +2487,10 @@ bool ProjectManager::saveProjectImpl(
       c["animGraphFollowTimeline"] = ctx.animGraphFollowTimeline;
       c["preferOzzRuntime"] = ctx.preferOzzRuntime;
       c["visible"] = ctx.visible;
+      if (auto fj = PhysicalAnimation::serializeFace(ctx.importName);
+          !fj.is_null()) {
+        c["faceMotion"] = fj;
+      }
       j_contexts.push_back(c);
     }
     root["importedModelContexts"] = j_contexts;
@@ -3628,6 +3639,9 @@ bool ProjectManager::openProject(
           SCENE_LOG_WARN("[ProjectManager] " + w);
       }
 
+      simdjson::dom::element mech_el;
+      if (!root["mech"].get(mech_el)) Mech::loadScene(scene, sjsonToNlohmann(mech_el));
+
       SCENE_LOG_INFO("[ProjectManager] load step: hair");
       // Hair System
       // newProject already cleared HairSystem + uploaded empty hair to GPU.
@@ -3738,6 +3752,7 @@ bool ProjectManager::openProject(
         scene.rigView.pose_views.clear();
         scene.rigView.pose_view_dirty.clear();
         scene.importedModelContexts.clear();
+        PhysicalAnimation::clear(); // Runtime settings belong to the old scene.
         for (auto j_ctx_el : imc_arr) {
           auto j_ctx = sjsonToNlohmann(j_ctx_el);
           SceneData::ImportedModelContext ctx;
@@ -3774,6 +3789,7 @@ bool ProjectManager::openProject(
               j_ctx.value("rigWeightAlgorithm", std::string{});
           if (ctx.rigWeightAlgorithm != "" &&
               ctx.rigWeightAlgorithm != "nearest_segment" &&
+              ctx.rigWeightAlgorithm != "authored" &&
               ctx.rigWeightAlgorithm != "anatomical_capsule_v1" &&
               ctx.rigWeightAlgorithm != "geodesic_voxel_v1") {
             throw std::runtime_error("Invalid rig weight algorithm");
@@ -3853,6 +3869,10 @@ bool ProjectManager::openProject(
                                                      ctx.rigAnatomy, error))
               throw std::runtime_error("Rig anatomy " + ctx.importName + ": " +
                                        error);
+          }
+          if (j_ctx.contains("faceMotion")) {
+            PhysicalAnimation::deserializeFace(ctx.importName,
+                                               j_ctx["faceMotion"]);
           }
           if (!ctx.animGraphAssetKey.empty()) {
             auto itGraph = g_animGraphUI.graphs.find(ctx.animGraphAssetKey);
@@ -4412,9 +4432,97 @@ bool ProjectManager::readZipPackage(const std::string &filepath) {
 // ============================================================================
 
 // Binary format magic number and version
-// v8 migrates to flat DNA (GeometryDetail) block serialization for meshes
-static constexpr char RTP_MAGIC[4] = {'R', 'T', 'P', '8'};
-static constexpr uint32_t RTP_VERSION = 8;
+// v8 migrated to flat DNA (GeometryDetail) block serialization for meshes.
+// v9 appends a shape table in mesh group order after the v8 payload.
+static constexpr char RTP_MAGIC[4] = {'R', 'T', 'P', '9'};
+static constexpr uint32_t RTP_VERSION = 9;
+
+// Optional tagged tail after the shape table: authored fur attributes, keyed by
+// mesh group index. Written only when a mesh carries them; older readers stop
+// before it (later .bin sections are addressed by offset).
+namespace {
+constexpr char kFurTag[8] = {'R', 'T', 'P', 'F', 'U', 'R', '0', '1'};
+
+void writeFurAttributes(std::ostream &out,
+                        const std::vector<std::shared_ptr<TriangleMesh>> &meshes) {
+  auto put = [&out](const void *data, size_t bytes) {
+    out.write(static_cast<const char *>(data), bytes);
+  };
+  auto maskOf = [](const DNA::GeometryDetail &g) {
+    return static_cast<uint8_t>(
+        (g.get_attribute_data<float>("fur_length") ? 1 : 0) |
+        (g.get_attribute_data<Vec3>("fur_dir") ? 2 : 0) |
+        (g.get_attribute_data<Vec3>("coat_color") ? 4 : 0));
+  };
+  uint32_t count = 0;
+  for (const auto &mesh : meshes)
+    count += maskOf(*mesh->geometry) != 0;
+  if (count == 0)
+    return;
+  put(kFurTag, sizeof(kFurTag));
+  put(&count, sizeof(count));
+  for (uint32_t index = 0; index < meshes.size(); ++index) {
+    const DNA::GeometryDetail &g = *meshes[index]->geometry;
+    const uint8_t mask = maskOf(g);
+    if (mask == 0)
+      continue;
+    const uint32_t vertices = static_cast<uint32_t>(g.get_vertex_count());
+    put(&index, sizeof(index));
+    put(&vertices, sizeof(vertices));
+    put(&mask, sizeof(mask));
+    if (mask & 1)
+      put(g.get_attribute_data<float>("fur_length"), vertices * sizeof(float));
+    if (mask & 2)
+      put(g.get_attribute_data<Vec3>("fur_dir"), vertices * sizeof(Vec3));
+    if (mask & 4)
+      put(g.get_attribute_data<Vec3>("coat_color"), vertices * sizeof(Vec3));
+  }
+}
+
+// Leaves the stream where it was when the tag is absent (older files).
+bool readFurAttributes(std::istream &in,
+                       const std::vector<std::shared_ptr<TriangleMesh>> &meshes) {
+  const std::streampos start = in.tellg();
+  char tag[sizeof(kFurTag)] = {};
+  in.read(tag, sizeof(tag));
+  if (!in || std::memcmp(tag, kFurTag, sizeof(tag)) != 0) {
+    in.clear();
+    in.seekg(start);
+    return true;
+  }
+  uint32_t count = 0;
+  in.read(reinterpret_cast<char *>(&count), sizeof(count));
+  if (!in || count > meshes.size())
+    return false;
+  for (uint32_t i = 0; i < count; ++i) {
+    uint32_t index = 0, vertices = 0;
+    uint8_t mask = 0;
+    in.read(reinterpret_cast<char *>(&index), sizeof(index));
+    in.read(reinterpret_cast<char *>(&vertices), sizeof(vertices));
+    in.read(reinterpret_cast<char *>(&mask), sizeof(mask));
+    if (!in || index >= meshes.size() ||
+        vertices != meshes[index]->geometry->get_vertex_count() || (mask & ~7))
+      return false;
+    DNA::GeometryDetail &g = *meshes[index]->geometry;
+    if (mask & 1) {
+      g.add_attribute<float>("fur_length");
+      in.read(reinterpret_cast<char *>(g.get_attribute_data_mut<float>("fur_length")),
+              vertices * sizeof(float));
+    }
+    if (mask & 2) {
+      g.add_attribute<Vec3>("fur_dir");
+      in.read(reinterpret_cast<char *>(g.get_attribute_data_mut<Vec3>("fur_dir")),
+              vertices * sizeof(Vec3));
+    }
+    if (mask & 4) {
+      g.add_attribute<Vec3>("coat_color");
+      in.read(reinterpret_cast<char *>(g.get_attribute_data_mut<Vec3>("coat_color")),
+              vertices * sizeof(Vec3));
+    }
+  }
+  return static_cast<bool>(in);
+}
+} // namespace
 
 bool ProjectManager::writeGeometryBinary(
     std::ofstream &out, const std::vector<std::shared_ptr<Hittable>> &objects,
@@ -4700,6 +4808,17 @@ bool ProjectManager::writeGeometryBinary(
     }
   }
 
+  // Keep the v9 extension after the complete v8 payload. The new magic requires a v9 reader.
+  if (RTP_VERSION >= 9) {
+    for (const auto& pm : flat_meshes) {
+      if (!RtpShapeSerialization::write(out, *pm->geometry)) {
+        SCENE_LOG_ERROR("[ProjectManager] Refusing to write invalid mesh-shape data.");
+        return false;
+      }
+    }
+    writeFurAttributes(out, flat_meshes);
+  }
+
   SCENE_LOG_INFO("[ProjectManager] Wrote " + std::to_string(mesh_group_count) +
                  " flat meshes, " + std::to_string(standalone_count) +
                  " standalone triangles, " + std::to_string(transform_count) +
@@ -4709,7 +4828,7 @@ bool ProjectManager::writeGeometryBinary(
 
 bool ProjectManager::readGeometryBinary(std::istream &in, SceneData &scene,
                                         const json &prefabSources) {
-  // Read and validate header (accept RTP3, RTP4, RTP5, RTP6, RTP7, RTP8
+  // Read and validate header (accept RTP3, RTP4, RTP5, RTP6, RTP7, RTP8, RTP9
   // formats)
   char magic[4];
   in.read(magic, 4);
@@ -4727,8 +4846,10 @@ bool ProjectManager::readGeometryBinary(std::istream &in, SceneData &scene,
                 magic[3] == '7');
   bool is_v8 = (magic[0] == 'R' && magic[1] == 'T' && magic[2] == 'P' &&
                 magic[3] == '8');
+  bool is_v9 = (magic[0] == 'R' && magic[1] == 'T' && magic[2] == 'P' &&
+                magic[3] == '9');
 
-  if (!is_v3 && !is_v4 && !is_v5 && !is_v6 && !is_v7 && !is_v8) {
+  if (!is_v3 && !is_v4 && !is_v5 && !is_v6 && !is_v7 && !is_v8 && !is_v9) {
     SCENE_LOG_ERROR("[ProjectManager] Invalid geometry file format.");
     return false;
   }
@@ -4859,6 +4980,8 @@ bool ProjectManager::readGeometryBinary(std::istream &in, SceneData &scene,
       return false;
     }
 
+    std::vector<std::shared_ptr<TriangleMesh>> loaded_meshes;
+    if (version >= 9) loaded_meshes.reserve((std::min)(mesh_group_count, 65536u));
     for (uint32_t mg = 0; mg < mesh_group_count; ++mg) {
       std::string nodeName = readStringBinary(in);
       uint32_t tr_idx;
@@ -4988,6 +5111,7 @@ bool ProjectManager::readGeometryBinary(std::istream &in, SceneData &scene,
           }
         }
       }
+      if (version >= 9) loaded_meshes.push_back(triMesh);
       if (PlantSourceIO::ReadScope::capture(prefabSources, mg, triMesh)) continue;
       // Prefabs are authored as flat meshes even when legacy emission is enabled.
       const bool emit_flat =
@@ -5007,6 +5131,7 @@ bool ProjectManager::readGeometryBinary(std::istream &in, SceneData &scene,
           scene.world.objects.push_back(triangle);
         }
       }
+
 
       // For static flat meshes, apply root transform if not identity (use
       // real_has_skin so a phantom-skin mesh that just collapsed to flat still
@@ -5120,12 +5245,27 @@ bool ProjectManager::readGeometryBinary(std::istream &in, SceneData &scene,
       scene.world.objects.push_back(tri);
     }
 
+    if (version >= 9) {
+      for (const auto& mesh : loaded_meshes) {
+        const uint32_t vertex_count =
+            static_cast<uint32_t>(mesh->geometry->get_vertex_count());
+        if (!RtpShapeSerialization::read(in, *mesh->geometry, vertex_count))
+          return false;
+        if (!mesh->geometry->shapes.empty()) mesh->applySkinning({});
+      }
+      if (!readFurAttributes(in, loaded_meshes)) {
+        SCENE_LOG_ERROR("[ProjectManager] Geometry binary: invalid fur attribute section.");
+        return false;
+      }
+    }
+
     // v8 standalone facades (e.g. a re-saved sculpt file whose mesh
     // round-tripped as a parentMesh-less soup) must collapse here too — this
     // path returns before the pre-v8 collapse below would ever run.
     collapseStandaloneFacadesToFlat();
 
-    SCENE_LOG_INFO("[ProjectManager] Loaded flat geometry (v8): " +
+    SCENE_LOG_INFO("[ProjectManager] Loaded flat geometry (v" +
+                   std::to_string(version) + "): " +
                    std::to_string(mesh_group_count) + " meshes, " +
                    std::to_string(standalone_tri_count) +
                    " standalone triangles, " + std::to_string(transform_count) +

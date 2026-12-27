@@ -58,6 +58,16 @@ struct BirdPerch {
     LiveWorld::EntityKey key;
     Vec3 at{0.0f, 5.0f, 0.0f};
     bool active = true;
+    float radius_m = 0.0f;
+    float thickness_m = 0.1f;
+    float slope_deg = 0.0f;
+    bool branch = true;
+    float base_y = -1e6f;
+};
+
+struct BirdPrey {
+    LiveWorld::EntityKey key;
+    Vec3 at;
 };
 
 struct BirdInput {
@@ -70,9 +80,13 @@ struct BirdInput {
     std::span<const Threat> threats;
     float moon_light = -1.0f; // < 0 unknown (no effect), 0 no moon, 1 full moon overhead
     SpawnFilter spawnFilter;
+    std::span<const BirdPrey> prey;
+    void (*strike)(const BirdPrey&, double seconds) = nullptr;
 };
 
-enum class BirdAction : uint8_t { Default, Alert, Escape, Rest, Touchdown };
+enum class BirdAction : uint8_t {
+    Default, Alert, Escape, Rest, Touchdown, Preen, Ruffle, Dive, Strike, Mob, Thermal, Hover
+};
 
 struct BirdPose {
     LiveWorld::EntityKey key;
@@ -81,8 +95,13 @@ struct BirdPose {
     float yaw = 0.0f;
     float pitch = 0.0f;
     float roll = 0.0f;
-    float wing_phase = 0.0f;  // advances while flapping, pauses while gliding
-    float wing_spread = 0.0f; // 0 closed, 1 fully open
+    float wing_phase = 0.0f; // radians, zero at upper reversal
+    float flap_power = 0.0f; // 0 glide, 1 full stroke
+    float wing_fold = 1.0f;  // 0 extended, 1 against body
+    float tail_fan = 0.0f;
+    float legs_down = 1.0f;
+    float head_yaw = 0.0f;   // body-relative radians
+    float head_pitch = 0.0f;
     float speed_mps = 0.0f;
     uint16_t species = 0;
     BirdState state = BirdState::Perched;

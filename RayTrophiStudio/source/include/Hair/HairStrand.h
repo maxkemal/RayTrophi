@@ -1,4 +1,4 @@
-﻿/*
+/*
  * =========================================================================
  * Project:       RayTrophi Studio
  * File:          HairStrand.h
@@ -68,6 +68,8 @@ struct HairStrand {
     
     // Root normal for brush operations
     Vec3 rootNormal;
+    Vec3 coatColor = Vec3(0.4f, 0.25f, 0.15f); // Root color from mesh coat_color attribute
+    bool hasCoatColor = false;                 // True when sampled from mesh fur map
     
     // Base geometry for non-destructive styling
     Vec3 baseRootPos;               // Anchored position on mesh surface

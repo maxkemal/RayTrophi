@@ -21,10 +21,12 @@
  * =========================================================================
  */
 #include "Backend/VulkanBackend.h"
+#include "Backend/VulkanShapePass.h"
 #include "Backend/MeshTopologyEdits.h"
 #include "BlasGeometryUpload.h"
 #include "Water/WaterDynamicWaves.h"
 #include "Water/WaterVulkanRenderer.h"
+#include "../Viewport/PlantTintWord.h"
 #include "../Viewport/RayFusionScatterRevision.h"
 #include "../Viewport/RayFusionShadowQueue.h"
 #include "../Viewport/RayFusionUpload.h"
@@ -994,6 +996,10 @@ void VulkanDevice::shutdown() {
         m_lutImagesStorageCapable = false;
 
         // Destroy skinning compute resources (persistent across frames).
+        if (m_shapePipeline) {
+            vkDestroyPipeline(m_device, m_shapePipeline, nullptr);
+            m_shapePipeline = VK_NULL_HANDLE;
+        }
         if (m_skinningPipeline) {
             vkDestroyPipeline(m_device, m_skinningPipeline, nullptr);
             m_skinningPipeline = VK_NULL_HANDLE;
@@ -5914,9 +5920,12 @@ bool VulkanDevice::recordHairBlasRefit(VkCommandBuffer cmd, uint32_t blasIndex, 
 // Upload the guide points and (re)size guide + segment + AABB buffers for a worst-case
 // segment count. The segment SSBO and AABB buffer are device-local and compute-writable.
 bool VulkanDevice::prepareHairExpandBuffers(const std::vector<float>& guidePointsXYZR,
-                                            uint32_t worstCaseSegmentCount) {
+                                            uint32_t worstCaseSegmentCount,
+                                            const std::vector<uint32_t>& guideCoatColors) {
     if (guidePointsXYZR.empty() || worstCaseSegmentCount == 0) return false;
     const uint64_t guideBytes = guidePointsXYZR.size() * sizeof(float);
+    const uint32_t coatCount  = (std::max)(1u, static_cast<uint32_t>(guideCoatColors.size()));
+    const uint64_t coatBytes  = (uint64_t)coatCount * sizeof(uint32_t);
     const uint64_t segBytes   = (uint64_t)worstCaseSegmentCount * sizeof(VulkanRT::HairSegmentGPU);
     const uint64_t aabbBytes  = (uint64_t)worstCaseSegmentCount * sizeof(VkAabbPositionsKHR);
 
@@ -5924,6 +5933,7 @@ bool VulkanDevice::prepareHairExpandBuffers(const std::vector<float>& guidePoint
     // frame's in-flight compute may still reference. A resize is a topology change (rare),
     // so drain the GPU first — the guide-only fast path (no resize) never reaches this.
     const bool willResize = (m_hairGuideBuffer.size < guideBytes * 2ull)   // double-buffered
+                         || (m_hairGuideCoatBuffer.size < coatBytes * 2ull)
                          || (m_hairSegmentBuffer.size < segBytes)
                          || (m_hairAabbBuffer.size < aabbBytes)
                          || (m_hairExpandDescSet == VK_NULL_HANDLE);
@@ -5968,6 +5978,34 @@ bool VulkanDevice::prepareHairExpandBuffers(const std::vector<float>& guidePoint
     // Alternate the destination region, then publish its point base for the dispatches.
     m_hairGuideSlot       = m_hairGuideSlot ^ 1u;
     m_hairGuideBasePoints = m_hairGuideSlot * m_hairGuideSlotPoints;
+    m_hairGuideColorSlotCount = coatCount;
+    m_hairGuideColorBase      = m_hairGuideSlot * m_hairGuideColorSlotCount;
+    if (m_hairGuideCoatBuffer.size < coatBytes * 2ull) {
+        if (m_hairGuideCoatBuffer.buffer) destroyBuffer(m_hairGuideCoatBuffer);
+        BufferCreateInfo ci; ci.size = coatBytes * 2ull;
+        ci.usage = BufferUsage::STORAGE | BufferUsage::TRANSFER_DST;
+        ci.location = MemoryLocation::GPU_ONLY;
+        m_hairGuideCoatBuffer = createBuffer(ci);
+        if (!m_hairGuideCoatBuffer.buffer) return false;
+    }
+    if (m_hairGuideCoatStaging.size < coatBytes) {
+        if (m_hairGuideCoatStaging.buffer) {
+            if (m_hairGuideCoatStagingPtr) { vkUnmapMemory(m_device, m_hairGuideCoatStaging.memory); m_hairGuideCoatStagingPtr = nullptr; }
+            destroyBuffer(m_hairGuideCoatStaging);
+        }
+        BufferCreateInfo sci; sci.size = coatBytes;
+        sci.usage = BufferUsage::TRANSFER_SRC;
+        sci.location = MemoryLocation::CPU_TO_GPU;
+        m_hairGuideCoatStaging = createBuffer(sci);
+        if (!m_hairGuideCoatStaging.buffer) return false;
+        vkMapMemory(m_device, m_hairGuideCoatStaging.memory, 0, VK_WHOLE_SIZE, 0, &m_hairGuideCoatStagingPtr);
+    }
+    if (!m_hairGuideCoatStagingPtr) return false;
+    if (guideCoatColors.empty()) {
+        std::memset(m_hairGuideCoatStagingPtr, 0, coatBytes);
+    } else {
+        memcpy(m_hairGuideCoatStagingPtr, guideCoatColors.data(), coatBytes);
+    }
     {
         VkCommandBuffer cmd = beginSingleTimeCommands();
         if (cmd == VK_NULL_HANDLE) return false;
@@ -5975,6 +6013,10 @@ bool VulkanDevice::prepareHairExpandBuffers(const std::vector<float>& guidePoint
         region.size      = guideBytes;
         region.dstOffset = (VkDeviceSize)m_hairGuideSlot * guideRegionBytes;
         vkCmdCopyBuffer(cmd, m_hairGuideStaging.buffer, m_hairGuideBuffer.buffer, 1, &region);
+        VkBufferCopy coatRegion{};
+        coatRegion.size      = coatBytes;
+        coatRegion.dstOffset = (VkDeviceSize)m_hairGuideSlot * coatBytes;
+        vkCmdCopyBuffer(cmd, m_hairGuideCoatStaging.buffer, m_hairGuideCoatBuffer.buffer, 1, &coatRegion);
         endSingleTimeCommands(cmd);
     }
 
@@ -6021,21 +6063,24 @@ bool VulkanDevice::prepareHairExpandBuffers(const std::vector<float>& guidePoint
     }
     if (m_hairExpandDescBuffers[0] != m_hairGuideBuffer.buffer ||
         m_hairExpandDescBuffers[1] != m_hairSegmentBuffer.buffer ||
-        m_hairExpandDescBuffers[2] != m_hairAabbBuffer.buffer) {
-        VkDescriptorBufferInfo bInfo[3]{};
-        bInfo[0].buffer = m_hairGuideBuffer.buffer;   bInfo[0].range = VK_WHOLE_SIZE;
-        bInfo[1].buffer = m_hairSegmentBuffer.buffer; bInfo[1].range = VK_WHOLE_SIZE;
-        bInfo[2].buffer = m_hairAabbBuffer.buffer;    bInfo[2].range = VK_WHOLE_SIZE;
-        VkWriteDescriptorSet w[3]{};
-        for (int i = 0; i < 3; ++i) {
+        m_hairExpandDescBuffers[2] != m_hairAabbBuffer.buffer ||
+        m_hairExpandDescBuffers[3] != m_hairGuideCoatBuffer.buffer) {
+        VkDescriptorBufferInfo bInfo[4]{};
+        bInfo[0].buffer = m_hairGuideBuffer.buffer;     bInfo[0].range = VK_WHOLE_SIZE;
+        bInfo[1].buffer = m_hairSegmentBuffer.buffer;   bInfo[1].range = VK_WHOLE_SIZE;
+        bInfo[2].buffer = m_hairAabbBuffer.buffer;      bInfo[2].range = VK_WHOLE_SIZE;
+        bInfo[3].buffer = m_hairGuideCoatBuffer.buffer; bInfo[3].range = VK_WHOLE_SIZE;
+        VkWriteDescriptorSet w[4]{};
+        for (int i = 0; i < 4; ++i) {
             w[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             w[i].dstSet = m_hairExpandDescSet; w[i].dstBinding = i; w[i].descriptorCount = 1;
             w[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER; w[i].pBufferInfo = &bInfo[i];
         }
-        vkUpdateDescriptorSets(m_device, 3, w, 0, nullptr);
+        vkUpdateDescriptorSets(m_device, 4, w, 0, nullptr);
         m_hairExpandDescBuffers[0] = m_hairGuideBuffer.buffer;
         m_hairExpandDescBuffers[1] = m_hairSegmentBuffer.buffer;
         m_hairExpandDescBuffers[2] = m_hairAabbBuffer.buffer;
+        m_hairExpandDescBuffers[3] = m_hairGuideCoatBuffer.buffer;
     }
     return true;
 }
@@ -9152,10 +9197,16 @@ uint32_t VulkanBackendAdapter::uploadTriangleMeshIndexed(const TriangleMesh* mes
     if (it != m_meshRegistry.end()) {
         const auto index = it->second;
         if (index < m_device->m_blasList.size()) {
-            const auto &cached = m_device->m_blasList[index];
+            auto &cached = m_device->m_blasList[index];
             if (cached.allowUpdate && cached.indexCount == mesh->geometry->indices.size() &&
                 cached.vertexCount == mesh->geometry->get_vertex_count()) {
                 m_soloBlasIndexedMesh[index] = {const_cast<TriangleMesh *>(mesh), useOriginalSpace};
+                if (!mesh->geometry->shapes.empty()) {
+                    cached.shapeBinding = VulkanRT::bindShapes(mesh->geometry, false);
+                    if (!cached.hasSkinning && !refitIndexedSoloBLAS(index, false)) {
+                        return UINT32_MAX;
+                    }
+                }
             }
         }
         return it->second;
@@ -9174,6 +9225,9 @@ uint32_t VulkanBackendAdapter::uploadTriangleMeshIndexed(const TriangleMesh* mes
     const Vec3* srcN = useOriginalSpace ? geom.get_normals_orig()   : geom.get_normals();
     if (!srcP) srcP = geom.get_positions();
     if (!srcN) srcN = geom.get_normals();
+    if (!srcP) return UINT32_MAX;
+    DNA::ShapeBase shaped;
+    if (useOriginalSpace) shaped.evaluate(geom, srcP, srcN);
     if (!srcP) return UINT32_MAX;
     const Vec2* srcUV = geom.get_uvs();
     const uint16_t* srcMat = geom.get_material_ids();
@@ -9205,7 +9259,8 @@ uint32_t VulkanBackendAdapter::uploadTriangleMeshIndexed(const TriangleMesh* mes
     // share a material id (the weld key includes materialID), so corner 0 is representative.
     std::vector<uint32_t> materialIndices(triCount);
     for (size_t t = 0; t < triCount; ++t) {
-        uint16_t mId = srcMat ? srcMat[geom.indices[t * 3 + 0]] : 0;
+        const uint32_t i0 = geom.indices[t * 3 + 0];
+        uint16_t mId = srcMat ? srcMat[i0] : 0;
         if (mId == MaterialManager::INVALID_MATERIAL_ID) mId = 0;
         materialIndices[t] = static_cast<uint32_t>(mId);
     }
@@ -9357,6 +9412,7 @@ uint32_t VulkanBackendAdapter::uploadTriangleMeshIndexed(const TriangleMesh* mes
 
     m_meshRegistry[meshName] = blasIndex;
     m_blasMaterialIds[blasIndex] = std::move(materialIndices);
+    m_device->m_blasList[blasIndex].shapeBinding = VulkanRT::bindShapes(mesh->geometry, false);
     m_soloBlasIndexedMesh[blasIndex] = SoloIndexedMeshInfo{ const_cast<TriangleMesh*>(mesh), useOriginalSpace };
     m_blasBuiltNonOpaque[blasIndex] = !opaqueGeometry;
     {
@@ -9600,6 +9656,9 @@ bool VulkanBackendAdapter::refitIndexedSoloBLAS(uint32_t blasIndex, bool refresh
         return false;
     }
 
+    DNA::ShapeBase shaped;
+    if (info.localSpace) shaped.evaluate(geom, srcP, srcN);
+    if (!srcP) return false;
     // Edge-triggered: a keyframed mesh refits EVERY frame, and an unconditional
     // log here cost a string build + logger mutex + file write per frame per
     // animated mesh. Report only when the shape of the operation changes.
@@ -10685,6 +10744,17 @@ uint32_t VulkanBackendAdapter::uploadHairStrands(const std::vector<HairStrandDat
         size_t out = segOffset[si];
         const uint32_t matID = strand.materialID;
         const uint32_t Kmax  = 1u << (std::min)(strand.subdivisions, 4u);
+        uint32_t packedCoat = 0u;
+        if (strand.hasCoatColor) {
+            auto packU8 = [](float v) -> uint32_t {
+                float c = std::clamp(v, 0.0f, 1.0f);
+                return static_cast<uint32_t>(c * 255.0f + 0.5f) & 0xFFu;
+            };
+            packedCoat = packU8(strand.coatColor.x)
+                       | (packU8(strand.coatColor.y) << 8u)
+                       | (packU8(strand.coatColor.z) << 16u)
+                       | 0xFF000000u;
+        }
 
         // Store a segment from its 4 cubic-B-spline control points and its LSS-tight AABB.
         // The AABB spans the two endpoints curve(0)=(cp0+4cp1+cp2)/6 and
@@ -10697,7 +10767,7 @@ uint32_t VulkanBackendAdapter::uploadHairStrands(const std::vector<HairStrandDat
                 seg.cp0[k] = cp0[k]; seg.cp1[k] = cp1[k];
                 seg.cp2[k] = cp2[k]; seg.cp3[k] = cp3[k];
             }
-            seg.strandID = (uint32_t)si; seg.groomID = matID; seg.materialID = matID; seg.padding = 0;
+            seg.strandID = (uint32_t)si; seg.groomID = matID; seg.materialID = matID; seg.packedCoatColor = packedCoat;
 
             const float inv6 = 1.0f / 6.0f;
             const float p0x = (cp0[0] + 4.0f * cp1[0] + cp2[0]) * inv6;
@@ -10878,22 +10948,22 @@ uint32_t VulkanBackendAdapter::uploadHairStrands(const std::vector<HairStrandDat
 // ── GPU hair path ────────────────────────────────────────────────────────────────────
 bool VulkanBackendAdapter::uploadHairGuidesGPU(const std::vector<float>& guidePointsXYZR,
     const std::vector<VulkanRT::VulkanDevice::HairExpandPush>& dispatches,
-    uint32_t worstCaseSegmentCount, bool anyDynamic) {
+    uint32_t worstCaseSegmentCount, bool anyDynamic,
+    const std::vector<uint32_t>& guideCoatColors) {
     if (!hairGpuAvailable() || guidePointsXYZR.empty() || dispatches.empty() || worstCaseSegmentCount == 0)
         return false;
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
 
-    // NOTE: no drain here. The guide buffer is DOUBLE-BUFFERED (see prepareHairExpandBuffers),
-    // so this upload writes the region the in-flight prepass is not reading. An earlier fix
-    // drained every in-flight trace here instead; it was correct but ran on EVERY frame of
-    // dynamic hair, serializing CPU and GPU and collapsing the 2-slot ping-pong throughput
-    // (the "GPU pegged but never progresses" report). Ping-pong removes hazard and stall both.
-    if (!m_device->prepareHairExpandBuffers(guidePointsXYZR, worstCaseSegmentCount)) return false;
+    if (!m_device->prepareHairExpandBuffers(guidePointsXYZR, worstCaseSegmentCount, guideCoatColors)) return false;
     m_hairGpuDispatches = dispatches;
     // Re-base every dispatch onto the guide region just written.
     {
         const uint32_t base = m_device->hairGuideBasePoints();
-        for (auto& d : m_hairGpuDispatches) d.guideOffset += base;
+        const uint32_t colorBase = m_device->hairGuideColorBase();
+        for (auto& d : m_hairGpuDispatches) {
+            d.guideOffset += base;
+            d.guideColorOffset += colorBase;
+        }
     }
     m_hairAnyDynamic    = anyDynamic;   // dynamic hair → force MODE_BUILD in the prepass refit
 
@@ -11169,6 +11239,12 @@ void VulkanBackendAdapter::updateSceneGeometry(const std::vector<std::shared_ptr
         // preparation happens before submission; retain the established
         // single-BLAS implementation as a correctness fallback.
         if (!b.empty()) {
+            for (auto& blas : m_device->m_blasList) {
+                if (blas.hasSkinning && blas.shapeBinding) {
+                    VulkanRT::updateShapeBase(*m_device, *blas.shapeBinding,
+                        blas.baseVertexBuffer, blas.baseNormalBuffer, blas.vertexCount);
+                }
+            }
             if (!m_device->dispatchSkinningBatch(b)) {
                 for (uint32_t i = 0;
                      i < static_cast<uint32_t>(m_device->m_blasList.size());
@@ -19640,6 +19716,7 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
                             "Run compile_shaders.bat.");
         }
 
+        m_device->shapeShaderPath = shaderDir + "/mesh_shapes.spv";
         // Load Skinning Compute Shader
         if (!m_device->hasSkinningPipeline() && std::filesystem::exists(shaderDir + "/skinning.spv")) {
             std::vector<std::uint32_t> skinningSPV = loadSPV(shaderDir + "/skinning.spv");

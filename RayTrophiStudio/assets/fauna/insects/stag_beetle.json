@@ -2,14 +2,24 @@
   "schema_version": 1,
   "id": "insect.stag_beetle",
   "name": "Stag Beetle",
-  "enabled": true,
+  "enabled": false,
   "model": {
     "recipe": {
       "id": "insect.stag_beetle",
       "plan": "arthropod",
       "preset": "stag_beetle",
       "seed": 1,
-      "params": {}
+      "params": {
+        "mandible_length": 0.34,
+        "head_ratio": 0.24,
+        "thorax_ratio": 0.34,
+        "thorax_width": 1.24,
+        "abdomen_width": 0.98,
+        "waist_pinch": 0.08,
+        "leg_span": 1.02,
+        "leg_thickness": 0.052,
+        "roughness": 0.21
+      }
     },
     "scale": 1.0,
     "forward": "+z",

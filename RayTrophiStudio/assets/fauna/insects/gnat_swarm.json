@@ -2,7 +2,19 @@
   "schema_version": 1,
   "id": "insect.gnat_swarm",
   "name": "Gnat Swarm",
-  "enabled": true,
+  "enabled": false,
+  "model": {
+    "recipe": {
+      "id": "insect.gnat_swarm",
+      "plan": "arthropod",
+      "preset": "gnat_swarm",
+      "seed": 1,
+      "params": {}
+    },
+    "scale": 1.0,
+    "forward": "+z",
+    "lod_distances_m": [1.0, 3.0, 8.0]
+  },
   "density": 1.2,
   "group_size": [
     6,

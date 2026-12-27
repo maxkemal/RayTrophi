@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="tr"><meta charset="utf-8"><title>Kurt iskeleti</title>
+<style>
+body{margin:0;background:#17191d;color:#dfe3e8;font:14px system-ui;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;cursor:grab}
+#top{position:fixed;left:16px;right:16px;top:14px;pointer-events:none}#bar{pointer-events:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{background:#262a31;color:inherit;border:1px solid #3a4049;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
+button.on{border-color:#e89646;color:#fff}
+#info{margin-top:10px;color:#9aa3ae;line-height:1.5}
+label{color:#9aa3ae;margin-left:8px}
+</style><canvas id="c"></canvas><div id="top"><div id="bar"></div><div id="info"></div></div>
+<script>
+const D=/*DATA*/null, cv=document.getElementById('c'), g=cv.getContext('2d'), bar=document.getElementById('bar');
+const title={walk:'Yürüyüş',trot:'Tırıs',gallop:'Dörtnal',sprint:'Tam hız',stalk:'Sinsi yürüyüş',leap:'Zıplama',lie:'Yatma',roll:'Yuvarlanma'}, col=n=>n.startsWith('left')?'#e89646':n.startsWith('right')?'#5a8fd6':'#e6e8eb';
+let clip='walk', yaw=0, tilt=.08, speed=1, play=true, phase=0, last=0, run=0, zoom=1;
+const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{f();mark()};bar.append(b);return b};
+const cb=Object.keys(D.clips).map(k=>[k,btn(title[k]||k,()=>{clip=k;phase=0;run=0})]);
+const pb=btn('Durdur',()=>play=!play);
+[['Yan',0],['Ön',Math.PI/2],['Çapraz',.7]].forEach(([t,a])=>btn(t,()=>{yaw=a;tilt=a==.7?.3:.08}));
+const lab=document.createElement('label');lab.innerHTML='Hız <input type="range" min="0.05" max="1.5" step="0.05" value="1">';lab.querySelector('input').oninput=e=>speed=+e.target.value;bar.append(lab);
+function mark(){cb.forEach(([k,b])=>b.classList.toggle('on',k==clip));pb.textContent=play?'Durdur':'Oynat';
+ const r=D.clips[clip].report,out=Object.keys(r.outside_limits).join(', ')||'yok';if(D.clips[clip].action){document.getElementById('info').innerHTML=`${r.seconds} sn · basan ayak kayması en çok ${r.slip_mm_per_frame} mm/kare · zemine girme en çok ${Math.abs(r.deepest_mm[0]).toFixed(1)} mm · sınır dışı eklem: ${out}${r.flight_g?'<br>Havada ölçülen yerçekimi '+r.flight_g+' m/s²':''}<br>Turuncu sol, mavi sağ. Sürükle: döndür. Tekerlek: yaklaş.`;return}document.getElementById('info').innerHTML=`${r.speed_mps} m/s · basan ayak kayması ${r.slip_mm_per_frame} mm/kare · sınır dışı eklem: ${Object.keys(r.outside_limits).join(', ')||'yok'}<br>Bakış oynaması ${r.gaze_wobble_deg}° (göğüs ${r.chest_wobble_deg}°) · kulak ${r.ear_back_deg}° geride, uç salınımı ${(r.ear_swing_deg.base+r.ear_swing_deg.mid).toFixed(1)}°<br>Turuncu sol, mavi sağ. Sürükle: döndür. Tekerlek: yaklaş.`}
+let drag=null;cv.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,tilt];cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(drag){yaw=drag[2]+(e.clientX-drag[0])*.008;tilt=Math.max(0,Math.min(1.5,drag[3]+(e.clientY-drag[1])*.006))}};
+cv.onpointerup=()=>drag=null;cv.onwheel=e=>zoom=Math.max(.5,Math.min(3,zoom*Math.exp(-e.deltaY*.001)));
+function strip(c,W,H,q){const rows=Object.entries(c.contacts),L=440*q,x0=W*.5-180*q,y0=H-(rows.length*17+18)*q,p=Math.min(phase,1);g.font=12*q+'px system-ui';
+ c.phases.forEach(([t,name],k)=>{const a=t/c.seconds,b=(k+1<c.phases.length?c.phases[k+1][0]:c.seconds)/c.seconds;g.fillStyle=p>=a&&p<b?'#fff':'#6f7884';g.save();g.beginPath();g.rect(x0+a*L,y0-26*q,(b-a)*L-3*q,20*q);g.clip();g.fillText(name,x0+a*L,y0-11*q);g.restore();g.fillStyle='#3a4049';g.fillRect(x0+a*L,y0-5*q,q,rows.length*17*q+5*q)});
+ rows.forEach(([name,on],r)=>{const y=y0+r*17*q;g.fillStyle='#9aa3ae';g.fillText(name,x0-90*q,y+9*q);g.fillStyle='#262a31';g.fillRect(x0,y,L,10*q);g.fillStyle=name.startsWith('Sol')?'#e89646':name.startsWith('Sağ')?'#5a8fd6':'#b9c0c9';
+  for(let i=0;i<on.length;i++)if(on[i]){let j=i;while(j+1<on.length&&on[j+1])j++;g.fillRect(x0+i/on.length*L,y,(j-i+1)/on.length*L,10*q);i=j}});
+ g.fillStyle='#fff';g.fillRect(x0+p*L,y0-5*q,2*q,(rows.length*17+4)*q)}
+function draw(now){const dt=Math.min(.05,(now-last)/1000);last=now;const c=D.clips[clip];
+ if(play&&c.action){phase+=dt*speed/c.seconds;if(phase>1+.6/c.seconds)phase=0}else if(play){phase=(phase+dt*speed/c.seconds)%1;run+=dt*speed*c.stride/c.seconds}
+ const q=devicePixelRatio,W=cv.width=innerWidth*q,H=cv.height=innerHeight*q,S=Math.min(W/2.1,H/1.35)*zoom;
+ const n=c.frames.length,u=c.action?Math.min(phase,1)*(n-1):phase*n,i=Math.floor(u)%n,j=c.action?Math.min(i+1,n-1):(i+1)%n,f=u%1,A=c.frames[i],B=c.frames[j];
+ let fx=0,fz=0;if(c.action){const a=D.names.indexOf('pelvis')*3,b=D.names.indexOf('chest')*3,m=k=>((A[a+k]+A[b+k])*(1-f)+(B[a+k]+B[b+k])*f)/2;fx=m(0);fz=m(2)}
+ const cy=Math.cos(yaw),sy=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);
+ const P=(x,y,z)=>{z-=.12+fz;x-=fx;const a=z*cy+x*sy,b=-z*sy+x*cy;y-=.42;return[W/2+a*S,H*.55-(y*ct-b*st)*S,b]};
+ g.fillStyle='#17191d';g.fillRect(0,0,W,H);g.lineWidth=q;g.strokeStyle='#2f343c';
+ const X=Math.round(fx/.4)*.4;for(let i=-6;i<=6;i++){const z=c.action?Math.round(fz/.25)*.25+i*.25+.1:((i*.25-run)%3+4.5)%3-1.4;let a=P(X-.4,0,z),b=P(X+.4,0,z);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+ for(const x of[-.4,0,.4]){let a=P(X+x,0,fz-1.4),b=P(X+x,0,fz+1.6);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+ const pts=D.names.map((_,k)=>P(...[0,1,2].map(m=>A[k*3+m]*(1-f)+B[k*3+m]*f)));
+ const bones=D.names.map((nm,k)=>[nm,k,D.parents[k]]).filter(b=>b[2]>0).sort((a,b)=>pts[a[1]][2]-pts[b[1]][2]);
+ g.lineCap='round';for(const[nm,k,p]of bones){g.strokeStyle=g.fillStyle=col(nm);g.lineWidth=5*q;g.beginPath();g.moveTo(pts[p][0],pts[p][1]);g.lineTo(pts[k][0],pts[k][1]);g.stroke();g.beginPath();g.arc(pts[k][0],pts[k][1],4.5*q,0,7);g.fill()}
+ if(c.action){strip(c,W,H,q);return requestAnimationFrame(draw)}
+ const names=[['left_front','Sol ön'],['right_front','Sağ ön'],['left_hind','Sol arka'],['right_hind','Sağ arka']],x0=W*.5-220*q,y0=H-110*q,L=440*q;
+ g.font=12*q+'px system-ui';names.forEach(([l,t],r)=>{const y=y0+r*20*q,td=c.touchdown[l];g.fillStyle='#9aa3ae';g.fillText(t,x0-70*q,y+9*q);g.fillStyle='#262a31';g.fillRect(x0,y,L,11*q);g.fillStyle=col(l);
+  const e=td+c.duty;g.fillRect(x0+td*L,y,(Math.min(1,e)-td)*L,11*q);if(e>1)g.fillRect(x0,y,(e-1)*L,11*q)});
+ g.fillStyle='#fff';g.fillRect(x0+phase*L,y0-4*q,2*q,82*q);requestAnimationFrame(draw)}
+mark();requestAnimationFrame(draw);
+</script></html>

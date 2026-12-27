@@ -3,11 +3,15 @@
  */
 
 #include "RtApiInternal.h"
+#include "Hair/BodyMane.h"
 #include "Hair/HairSystem.h"
+#include "ProjectManager.h"
 #include "Renderer.h"
+#include "SceneHistory.h"
 #include "Triangle.h"
 #include "TriangleMesh.h"
 #include <algorithm>
+#include <optional>
 #include "Api/RtApiMeshTools.h"
 
 namespace rtapi {
@@ -27,6 +31,7 @@ HairSettings fromCore(const Hair::HairGenerationParams& p) {
     s.physics_damping = p.physicsDamping; s.physics_stiffness = p.physicsStiffness;
     s.physics_mass = p.physicsMass; s.use_tangent_shading = p.useTangentShading;
     s.use_bspline = p.useBSpline; s.subdivisions = p.subdivisions;
+    s.use_mesh_map = p.useMeshMap; s.lift = p.lift;
     return s;
 }
 
@@ -44,6 +49,7 @@ Hair::HairGenerationParams toCore(const HairSettings& s) {
     p.physicsDamping = s.physics_damping; p.physicsStiffness = s.physics_stiffness;
     p.physicsMass = s.physics_mass; p.useTangentShading = s.use_tangent_shading;
     p.useBSpline = s.use_bspline; p.subdivisions = s.subdivisions;
+    p.useMeshMap = s.use_mesh_map; p.lift = s.lift;
     return p;
 }
 
@@ -54,15 +60,25 @@ Result validate(const HairSettings& s) {
     if (s.root_radius < 0.0f || s.tip_radius < 0.0f)
         return Result::fail("hair radii cannot be negative");
     if (s.subdivisions > 8) return Result::fail("hair subdivisions must be between 0 and 8");
+    if (!std::isfinite(s.lift) || s.lift < 0.0f || s.lift > 1.0f)
+        return Result::fail("hair lift must be between 0 and 1");
     return Result::success();
 }
 
 HairGroomInfo describe(const Hair::HairGroom& groom) {
     HairGroomInfo info;
     info.name = groom.name; info.bound_mesh = groom.boundMeshName;
-    info.guide_count = groom.guides.size(); info.child_count = groom.interpolated.size();
-    for (const auto& strand : groom.guides) info.point_count += strand.points.size();
-    for (const auto& strand : groom.interpolated) info.point_count += strand.points.size();
+    info.guide_count = groom.guides.size();
+    size_t guidePoints = 0;
+    for (const auto& strand : groom.guides) guidePoints += strand.points.size();
+    if (groom.interpolated.empty() && groom.params.interpolatedPerGuide > 0) {
+        info.child_count = groom.guides.size() * static_cast<size_t>(groom.params.interpolatedPerGuide);
+        info.point_count = guidePoints * (1u + static_cast<size_t>(groom.params.interpolatedPerGuide));
+    } else {
+        info.child_count = groom.interpolated.size();
+        info.point_count = guidePoints;
+        for (const auto& strand : groom.interpolated) info.point_count += strand.points.size();
+    }
     info.material = groom.materialName; info.visible = groom.isVisible;
     info.dirty = groom.isDirty; info.settings = fromCore(groom.params);
     return info;
@@ -92,12 +108,53 @@ std::string uniqueName(Hair::HairSystem& system, const std::string& requested) {
     return candidate;
 }
 
-void syncHairRenderer() {
-    auto& renderer = g_ctx->renderer;
+void syncHairRenderer(UIContext& ctx) {
+    auto& renderer = ctx.renderer;
     renderer.getHairSystem().buildBVH(!renderer.hideInterpolatedHair);
     renderer.uploadHairToGPU();
     renderer.resetCPUAccumulation();
 }
+
+void syncHairRenderer() {
+    if (g_ctx) syncHairRenderer(*g_ctx);
+}
+
+class HairGroomCommand final : public SceneCommand {
+  public:
+    HairGroomCommand(std::optional<Hair::HairGroom> before,
+                     std::optional<Hair::HairGroom> after,
+                     std::string description)
+        : before_(std::move(before)),
+          after_(std::move(after)),
+          description_(std::move(description)) {}
+
+    void execute(UIContext& ctx) override { apply(ctx, after_, before_); }
+    void undo(UIContext& ctx) override { apply(ctx, before_, after_); }
+    Type getType() const override { return Type::Heavy; }
+    std::string getDescription() const override { return description_; }
+
+  private:
+    static void apply(UIContext& ctx,
+                      const std::optional<Hair::HairGroom>& target,
+                      const std::optional<Hair::HairGroom>& previous) {
+        auto& system = ctx.renderer.getHairSystem();
+        if (previous.has_value() && system.exists(previous->name)) {
+            system.removeGroom(previous->name);
+        }
+        if (target.has_value()) {
+            if (system.exists(target->name)) {
+                system.removeGroom(target->name);
+            }
+            system.appendGroom(Hair::HairGroom(*target));
+        }
+        syncHairRenderer(ctx);
+        ProjectManager::getInstance().markModified();
+    }
+
+    std::optional<Hair::HairGroom> before_;
+    std::optional<Hair::HairGroom> after_;
+    std::string description_;
+};
 
 } // namespace
 
@@ -113,11 +170,24 @@ Result listHairGrooms(std::vector<HairGroomInfo>& out_grooms) {
     return Result::success();
 }
 
-Result getHairGroom(const std::string& groom_name, HairGroomInfo& out_info) {
+Result getHairGroom(const std::string& groom_name, HairGroomInfo& out_info, bool include_strands) {
     if (!g_ctx) return notBound();
     const auto* groom = g_ctx->renderer.getHairSystem().getGroom(groom_name);
     if (!groom) return Result::fail("hair groom not found: " + groom_name);
     out_info = describe(*groom);
+    if (include_strands) {
+        const size_t limit = (std::min)(size_t(1000), groom->guides.size());
+        out_info.strands.reserve(limit);
+        for (size_t i = 0; i < limit; ++i) {
+            const auto& g = groom->guides[i];
+            HairStrandSample s;
+            s.points.reserve(g.points.size());
+            for (const auto& pt : g.points) s.points.push_back(pt.position);
+            s.has_coat_color = g.hasCoatColor;
+            s.coat_color = g.coatColor;
+            out_info.strands.push_back(std::move(s));
+        }
+    }
     return Result::success();
 }
 
@@ -129,16 +199,51 @@ Result createHairGroom(const std::string& mesh_name, const std::string& requeste
     if (triangles.empty()) return Result::fail("hair target mesh not found or has no triangles: " + mesh_name);
     auto& system = g_ctx->renderer.getHairSystem();
     const std::string name = uniqueName(system, requested_name);
-    system.generateOnMesh(triangles, toCore(settings), name);
-    syncHairRenderer();
+    const Hair::HairGenerationParams coreParams = toCore(settings);
+    system.generateOnMesh(triangles, coreParams, name);
+    std::vector<Hair::HairGroom> createdExtra;
+    Hair::maybeCreateBodyManeGroom(*g_ctx, mesh_name, name, coreParams, triangles, &createdExtra);
+    if (g_history) {
+        if (const auto* created = system.getGroom(name)) {
+            Hair::HairGroom after(*created);
+            system.removeGroom(name);
+            for (const auto& eg : createdExtra) system.removeGroom(eg.name);
+            g_history->runAtomic(*g_ctx, 1 + createdExtra.size(), [&] {
+                g_history->executeAndRecord(
+                    *g_ctx,
+                    std::make_unique<HairGroomCommand>(std::nullopt, std::move(after),
+                                                       "Create hair groom " + name));
+                for (auto& eg : createdExtra) {
+                    const std::string egName = eg.name;
+                    g_history->executeAndRecord(
+                        *g_ctx,
+                        std::make_unique<HairGroomCommand>(std::nullopt, std::move(eg),
+                                                           "Create hair groom " + egName));
+                }
+                return true;
+            });
+        }
+    } else {
+        syncHairRenderer();
+    }
     return getHairGroom(name, out_info);
 }
 
 Result removeHairGroom(const std::string& groom_name) {
     if (!g_ctx) return notBound();
     auto& system = g_ctx->renderer.getHairSystem();
-    if (!system.exists(groom_name)) return Result::fail("hair groom not found: " + groom_name);
-    system.removeGroom(groom_name); syncHairRenderer();
+    const auto* existing = system.getGroom(groom_name);
+    if (!existing) return Result::fail("hair groom not found: " + groom_name);
+    if (g_history) {
+        Hair::HairGroom before(*existing);
+        g_history->executeAndRecord(
+            *g_ctx,
+            std::make_unique<HairGroomCommand>(std::move(before), std::nullopt,
+                                               "Remove hair groom " + groom_name));
+    } else {
+        system.removeGroom(groom_name);
+        syncHairRenderer();
+    }
     return Result::success();
 }
 
@@ -161,6 +266,7 @@ Result updateHairGroom(const std::string& groom_name, const HairSettings& settin
     auto& system = g_ctx->renderer.getHairSystem();
     auto* groom = system.getGroom(groom_name);
     if (!groom) return Result::fail("hair groom not found: " + groom_name);
+    Hair::HairGroom before(*groom);
     const auto material = groom->material;
     const std::string material_name = groom->materialName;
     const bool old_visible = groom->isVisible;
@@ -171,7 +277,15 @@ Result updateHairGroom(const std::string& groom_name, const HairSettings& settin
     groom = system.getGroom(groom_name);
     groom->material = material; groom->materialName = material_name;
     groom->isVisible = visible ? *visible : old_visible;
-    syncHairRenderer();
+    if (g_history) {
+        Hair::HairGroom after(*groom);
+        g_history->executeAndRecord(
+            *g_ctx,
+            std::make_unique<HairGroomCommand>(std::move(before), std::move(after),
+                                               "Update hair groom " + groom_name));
+    } else {
+        syncHairRenderer();
+    }
     return Result::success();
 }
 

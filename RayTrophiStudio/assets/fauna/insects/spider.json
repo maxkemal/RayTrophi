@@ -2,14 +2,20 @@
   "schema_version": 1,
   "id": "insect.spider",
   "name": "Forest Spider",
-  "enabled": true,
+  "enabled": false,
   "model": {
     "recipe": {
       "id": "insect.spider",
       "plan": "arthropod",
       "preset": "spider",
       "seed": 1,
-      "params": {}
+      "params": {
+        "leg_span": 2.05,
+        "leg_thickness": 0.025,
+        "thorax_width": 0.89,
+        "head_ratio": 0.09,
+        "abdomen_width": 0.84
+      }
     },
     "scale": 1.0,
     "forward": "+z",

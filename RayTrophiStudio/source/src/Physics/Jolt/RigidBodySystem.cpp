@@ -1,5 +1,6 @@
 #include "RigidBodySystem.h"
 #include "FractureFooting.h"
+#include "Mech/MechScene.h"
 #include "Water/WaterDynamicWaves.h"
 #include "Water/WaterQuery.h"
 #include "Water/WaterWorld.h"
@@ -34,7 +35,11 @@ inline float energyLimitScale(const Vec3& v0, const Vec3& dv, float v_allow) {
 } // namespace
 
 RigidBodySystem::RigidBodySystem() : constraints_(std::make_unique<RigidConstraintSet>()) {}
-RigidBodySystem::~RigidBodySystem() = default;  // defined here where JoltWorld is complete
+RigidBodySystem::~RigidBodySystem() {
+    if (world_) {
+        Mech::clearVehiclesForWorld(world_.get());
+    }
+}
 
 bool RigidBodySystem::ensureSharedWorld() {
     return ensureWorld();

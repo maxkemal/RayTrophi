@@ -1,5 +1,7 @@
 #include "Animation/PhysicalAnimation.h"
 #include "PhysicalPose.h"
+#include "SecondaryMotion.h"
+#include "FaceMotionInternal.h"
 #include "Animation/RigPoseView.h"
 #include "AnimationController.h"
 #include "Game/GameEvents.h"
@@ -416,6 +418,9 @@ bool command(SceneData& scene, const std::string& op, const Json& params, Json& 
         if (model.importName != character) {
             continue;
         }
+        if (op == "secondary") {
+            return Secondary::configure(model, params, output, error);
+        }
         auto it = actors.find(character);
         Actor* actor = it != actors.end() && matches(model, it->second) ? &it->second : nullptr;
         if (op == "configure") {
@@ -657,11 +662,63 @@ void blocked(const std::string& character, float dx, float dz, float dt) {
 void clear() {
     std::lock_guard<std::mutex> lock(guard);
     actors.clear();
+    Secondary::clear();
+    Face::clear();
 }
 
 void release(const std::string& character) {
     std::lock_guard<std::mutex> lock(guard);
     actors.erase(character);
+    Secondary::release(character);
+}
+
+bool faceActive(const std::string& character) { return Face::active(character); }
+bool anyFaceActive() { return Face::anyActive(); }
+bool faceNeedsEvaluation(int frame) { return Face::needsEvaluation(frame); }
+
+bool facePoseChanged(const SceneData& scene, size_t index, const std::vector<Matrix4x4>& palette) {
+    return Face::poseChanged(scene.importedModelContexts[index], palette,
+                             scene.timeline.current_frame);
+}
+
+namespace {
+// A character with no evaluated clip has no joint globals; the face then sits on bind.
+void ensureBindGlobals(Model& model) {
+    if (!model.rigJointGlobals.empty()) return;
+    for (const auto& node : model.skeletonNodes)
+        model.rigJointGlobals.emplace(node.name, node.globalBindTransform);
+}
+} // namespace
+
+void applyFace(SceneData& scene, size_t index, float dt, std::vector<Matrix4x4>& palette) {
+    std::lock_guard<std::mutex> lock(guard);
+    auto& model = scene.importedModelContexts[index];
+    if (model.rigTemplateId.empty() || !Face::active(model.importName)) return;
+    ensureBindGlobals(model);
+    static const Actor defaultPlacement;
+    const Matrix4x4 world = placement(scene, model, defaultPlacement);
+    const float determinant = world.determinant();
+    if (!std::isfinite(determinant) || std::abs(determinant) < 1e-12f) return;
+    Pose corrections;
+    Face::evaluate(model, world, dt, corrections);
+    if (!corrections.empty()) publish(model, scene.boneData, world, corrections, palette);
+}
+
+bool applySecondary(SceneData& scene, size_t index, float dt, std::vector<Matrix4x4>& palette) {
+    std::lock_guard<std::mutex> lock(guard);
+    auto& model = scene.importedModelContexts[index];
+    if (model.rigTemplateId.empty()) return false;
+    if (Face::active(model.importName)) ensureBindGlobals(model);
+    if (model.rigJointGlobals.empty()) return false;
+    static const Actor defaultPlacement;
+    const Matrix4x4 world = placement(scene, model, defaultPlacement);
+    const float determinant = world.determinant();
+    if (!std::isfinite(determinant) || std::abs(determinant) < 1e-12f) return false;
+    Pose corrections;
+    const bool faceChanged = Face::evaluate(model, world, dt, corrections);
+    const bool changed = Secondary::evaluate(model, world, dt, corrections) || faceChanged;
+    if (!corrections.empty()) publish(model, scene.boneData, world, corrections, palette);
+    return changed;
 }
 
 bool apply(SceneData& scene, size_t index, float dt, std::vector<Matrix4x4>& palette) {

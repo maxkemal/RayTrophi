@@ -18,6 +18,8 @@ struct CardStrand {
     float rootRadius = 0.0005f;
     float tipRadius = 0.0001f;
     uint32_t owner = 0;       // caller's id, e.g. the guide that carries the skin weights
+    Vec3 coatColour = Vec3(0.4f, 0.25f, 0.15f); // linear coat_color from fur map
+    bool hasCoatColour = false;
 };
 
 struct CardSettings {
@@ -29,6 +31,9 @@ struct CardSettings {
     Vec3 rootColour = Vec3(0.16f, 0.10f, 0.06f); // sRGB
     Vec3 tipColour = Vec3(0.40f, 0.25f, 0.15f);
     float variation = 0.2f;   // brightness difference between strands, 0..1
+    bool undercoatLayer = false; // add wider low-lying base cards to prevent bare skin gaps
+    std::vector<Vec3> palette;   // optional fixed linear palette (shared across LODs)
+    std::string stripSheetPath;  // optional 4-column grayscale strip sheet (e.g. strip_long.png)
 };
 
 struct CardMesh {
@@ -38,6 +43,7 @@ struct CardMesh {
     std::vector<uint32_t> indices; // one-sided winding; the material must be two-sided
     uint32_t imageWidth = 0, imageHeight = 0;
     std::vector<uint8_t> rgba;   // sRGB colour, linear alpha
+    std::vector<Vec3> palette;   // linear RGB palette rows stacked vertically in rgba
     uint32_t cards = 0;          // may be below the request: never more cards than strands
     float coverage = 0;          // share of opaque texels at alpha 0.5
 };

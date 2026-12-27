@@ -83,6 +83,7 @@ namespace TerrainRaster { struct Grid; }
 namespace Backend::MaterialTextureStorage { class Storage; }
 
 namespace VulkanRT {
+struct ShapeBinding;
 
 // ============================================================================
 // Capability Detection
@@ -237,7 +238,7 @@ struct HairSegmentGPU {
     uint32_t strandID;
     uint32_t groomID;
     uint32_t materialID;
-    uint32_t padding;
+    uint32_t packedCoatColor; // RGBA8: bits 24..31 = 0xFF when per-strand coatColor is valid
 };
 static_assert(sizeof(HairSegmentGPU) == 80, "HairSegmentGPU size mismatch");
 
@@ -516,6 +517,7 @@ struct AccelStructHandle {
     // BVH topology, so after enough deformation the tree degenerates — we force a
     // periodic in-place rebuild to reset it.
     uint32_t refitCount = 0;
+    std::shared_ptr<ShapeBinding> shapeBinding;
     BufferHandle baseVertexBuffer;
     BufferHandle baseNormalBuffer;
     BufferHandle boneIndexBuffer;
@@ -912,13 +914,15 @@ public:
         float    clumpiness;
         float    frizz;
         uint32_t childBaseSeed;
+        uint32_t guideColorOffset;
     };
     bool createHairExpandPipeline(const std::vector<uint32_t>& computeSPV);
     void destroyHairExpandPipeline();
     // (Re)size guide + segment + AABB buffers for a worst-case segment count and upload the
     // guide points. Returns false if any allocation failed (caller falls back to CPU path).
     bool prepareHairExpandBuffers(const std::vector<float>& guidePointsXYZR,
-                                  uint32_t worstCaseSegmentCount);
+                                  uint32_t worstCaseSegmentCount,
+                                  const std::vector<uint32_t>& guideCoatColors = {});
     // Record the compute dispatches into `cmd` (one per groom). Does not submit.
     void recordHairExpand(VkCommandBuffer cmd, const std::vector<HairExpandPush>& dispatches);
     // Accessors the adapter needs to build the hair BLAS from the compute output.
@@ -928,6 +932,7 @@ public:
     // upload frame N+1's guides while the GPU still reads frame N's — callers must add this
     // to each dispatch's guideOffset. See prepareHairExpandBuffers.
     uint32_t hairGuideBasePoints() const { return m_hairGuideBasePoints; }
+    uint32_t hairGuideColorBase() const { return m_hairGuideColorBase; }
     
     /**
      * @brief Update existing BLAS (for animation)
@@ -1419,6 +1424,8 @@ public:
     // raster viewport and Vulkan RT, and the only trace was one INFO line.
     void freeSkinningDescriptorSet(VkDescriptorSet& set);
 
+    VkPipeline m_shapePipeline = VK_NULL_HANDLE;
+    std::string shapeShaderPath;
     VkPipeline m_skinningPipeline = VK_NULL_HANDLE;
     VkPipelineLayout m_skinningPipelineLayout = VK_NULL_HANDLE;
     VkDescriptorSetLayout m_skinningDescLayout = VK_NULL_HANDLE;
@@ -1829,7 +1836,12 @@ private:
     // binds it — never allocates per frame, so no in-flight set can be reset out from
     // under the GPU. m_hairExpandDescBuffers caches the buffers it currently points at.
     VkDescriptorSet       m_hairExpandDescSet = VK_NULL_HANDLE;
-    VkBuffer              m_hairExpandDescBuffers[3] = { VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE };
+    VkBuffer              m_hairExpandDescBuffers[4] = { VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE };
+    BufferHandle          m_hairGuideCoatBuffer;
+    BufferHandle          m_hairGuideCoatStaging;
+    void*                 m_hairGuideCoatStagingPtr = nullptr;
+    uint32_t              m_hairGuideColorBase = 0;
+    uint32_t              m_hairGuideColorSlotCount = 0;
 
     // Foam point-sphere buffer (binding 18). One combined buffer for the whole
     // sphere cloud: { vec4 centreRadius, uint matId, float objectRandom,
@@ -2195,7 +2207,8 @@ public:
     bool uploadHairGuidesGPU(const std::vector<float>& guidePointsXYZR,
                              const std::vector<VulkanRT::VulkanDevice::HairExpandPush>& dispatches,
                              uint32_t worstCaseSegmentCount,
-                             bool anyDynamic = false);
+                             bool anyDynamic = false,
+                             const std::vector<uint32_t>& guideCoatColors = {});
     // Records the hair GPU prepass (expand → in-place BLAS rebuild/refit + barriers) into a
     // trace command buffer. Passed as the `prepass` callback to submitTraceTonemapAsync.
     void recordHairPrepass(VkCommandBuffer cmd);
@@ -3742,6 +3755,7 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
         VulkanRT::BufferHandle matIdBuffer;    // uint32 per-vertex materialID — for MaterialPreview
         VulkanRT::BufferHandle indexBuffer;     // uint32 indices (optional)
         VulkanRT::BufferHandle instanceBuffer;  // per-instance model matrices
+        std::shared_ptr<VulkanRT::ShapeBinding> shapeBinding;
         VulkanRT::BufferHandle baseVertexBuffer;
         VulkanRT::BufferHandle baseNormalBuffer;
         VulkanRT::BufferHandle boneIndexBuffer;

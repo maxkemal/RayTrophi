@@ -62,10 +62,21 @@ def namespace_table(source):
 
 def required(method, namespaces):
     """Mirror of RtIpcSecurity.cpp::requiredCapabilities (name-level only)."""
+    if method in ("mech.get", "mech.get_channels", "mech.state"):
+        return "Read"
+    if method == "mech.load":
+        return "SceneWrite|FilesRead"
+    if method == "mech.save":
+        return "SceneWrite|FilesWrite"
+    if method.startswith("mech."):
+        return "SceneWrite"
     if method == "terrain.get_lod":
         return "Read"
     if method == "terrain.set_lod":
         return "SceneWrite"
+    if method in ("audio.physical_bake_start", "audio.physical_bake_apply",
+                  "audio.physical_bake_cancel", "audio.physical_history_finish"):
+        return "SceneWrite|FilesRead|FilesWrite"
     if method == "player.operator":
         return "Admin|SceneWrite|FilesRead|FilesWrite"
     if method == "game.android_release":
@@ -249,6 +260,16 @@ def required(method, namespaces):
     if method in ("mesh.asset.validate", "mesh.operation.plan",
                   "mesh.operation.self_test", "mesh.tools.describe"):
         return "Read"
+    if method == "anim.physical.secondary":
+        return "SceneWrite"
+    if method == "mesh.shapes.list":
+        return "Read"
+    if method in ("mesh.shapes.add", "mesh.shapes.set_weight"):
+        return "SceneWrite"
+    if method == "rig.face.get":
+        return "Read"
+    if method == "rig.face.set":
+        return "SceneWrite"
     if method == "mesh.operation.commit_positions":
         return "SceneWrite"
     # Polygon editing. get_state/get_selection build the editable cache to
@@ -312,7 +333,8 @@ def required(method, namespaces):
                   "anim.preview_clip_binding", "anim.sample_clip_binding",
                   "rig.preview_bind", "rig.preview_fit", "rig.preflight",
                   "rig.weight_stats", "rig.suggest_joint_profile",
-                  "rig.preview_envelope_weights", "rig.preview_rom_test",
+                  "rig.preview_envelope_weights", "rig.preview_rom_test", "rig.preview_motion", "rig.list_motions", "rig.list_bodies",
+                  "material.memory", "gas.measure_plume", "gas.field_stats", "gas.step_stats",
                   "rig.auto_landmarks", "rig.preview_geodesic_weights",
                   "anim.source_clips", "anim.source_channels", "msf.fields",
                   "msf.water_budget", "matter.exchanges",
@@ -362,6 +384,22 @@ def required(method, namespaces):
     if any(method.startswith(prefix) for prefix in namespaces):
         return "SceneWrite"
     return None
+
+
+def bindings_without_stl():
+    """Python binding files with a std container default but no pybind11/stl.h.
+
+    pybind11 converts defaults while registering, so one such file throws at start-up and takes the
+    whole embedded interpreter down (2026-12-27, RtPythonHairCards.cpp).
+    """
+    bad = []
+    for name in sorted(os.listdir(API)):
+        if name.startswith("RtPython") and name.endswith(".cpp"):
+            source = read(os.path.join(API, name))
+            if (re.search(r'arg\("\w+"\)\s*=\s*std::(vector|map|optional|nullopt|array|set)', source)
+                    and "pybind11/stl.h" not in source):
+                bad.append(name)
+    return bad
 
 
 def main():
@@ -414,8 +452,12 @@ def main():
         print("DOMAIN MATERIAL DRIFT - fluid.set_param must expose default_substance "
               "and omit retired material setters")
 
+    no_stl = bindings_without_stl()
+    for name in no_stl:
+        print("MISSING pybind11/stl.h: %s has a std container default; embedded Python will not start" % name)
+
     if (not unreachable and not dead and not drift and not broken_recipes
-            and not descriptors_stale and not material_drift):
+            and not no_stl and not descriptors_stale and not material_drift):
         print("OK - every dispatched method is classified, mirror agrees with "
               "RtIpcSecurity.cpp, no dead prefixes, workflow recipes valid, "
               "descriptors current.")
@@ -439,16 +481,16 @@ def main():
 # C++ names explicitly is extracted with the capability it returns, and the
 # mirror has to agree.
 
+# One quantifier only: the earlier nested form backtracked exponentially on long `||` lists.
 EXPLICIT_RULE_RE = re.compile(
-    r'((?:\s*(?:\|\||if)\s*\(?\s*method\s*==\s*"[^"]+"[^;{]*?)+)'
-    r'\breturn\s+([A-Za-z]+(?:\s*\|\s*[A-Za-z]+)*)\s*;',
+    r'\bif\s*(\([^;{}]*?)\{?\s*\breturn\s+([A-Za-z]+(?:\s*\|\s*[A-Za-z]+)*)\s*;',
     re.S)
 
 
 def explicit_cpp_rules(source):
     """(method, capability) pairs the C++ states by name, in source order."""
     body = source[source.index("uint32_t requiredCapabilities"):]
-    body = body[:body.index("\n}\n")]
+    body = re.sub(r"//[^\n]*", "", body[:body.index("\n}\n")])   # a ';' in a comment would split a rule
     rules = []
     for match in EXPLICIT_RULE_RE.finditer(body):
         names = re.findall(r'method\s*==\s*"([^"]+)"', match.group(1))

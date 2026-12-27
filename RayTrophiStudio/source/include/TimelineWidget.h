@@ -139,6 +139,7 @@ public:
     // covers the whole timeline regardless of render output settings.
     int getStartFrame() const { return start_frame; }
     int getEndFrame() const { return end_frame; }
+    void setEndFrame(int frame) { end_frame = (std::max)(start_frame + 1, frame); }
     bool isPlaying() const { return is_playing; }
     bool isLooping() const { return loop_enabled; }
     void setPlayback(UIContext& context, bool playing);

@@ -208,6 +208,10 @@ void poll() {
         ++revision;
         try {
             a.baked = a.work.get();
+            // The shaders follow these offsets unchecked: a wild one loses the GPU device.
+            if (a.baked.error.empty()) {
+                if (auto bad = a.baked.addressError(); !bad.empty()) a.baked.error = "model table: " + bad;
+            }
             if (!a.baked.error.empty()) {
                 a.status.state = "error";
                 a.status.error = a.baked.error;

@@ -9,7 +9,7 @@
 // Attack-player is strictly separate and OFF by default.
 namespace Fauna::Animals {
 
-enum class HuntPhase : uint8_t { Idle = 0, Track, Stalk, Chase, Eat, Rest };
+enum class HuntPhase : uint8_t { Idle = 0, Track, Stalk, Chase, Eat, Rest, Circle, Lunge, Bite, Retreat };
 
 struct HuntSettings {
     bool attack_player = false; // strictly off by default

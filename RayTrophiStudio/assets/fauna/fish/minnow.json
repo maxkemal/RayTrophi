@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "fish.minnow",
   "name": "River Minnow",
-  "enabled": true,
+  "enabled": false,
   "cruise_mps": 0.75,
   "flee_mps": 2.8,
   "tail_hz": 6.5,

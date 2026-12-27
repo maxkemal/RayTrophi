@@ -43,6 +43,14 @@ struct HairSettings {
     bool use_tangent_shading = true;
     bool use_bspline = true;
     uint32_t subdivisions = 2;
+    bool use_mesh_map = false;
+    float lift = 0.25f;
+};
+
+struct HairStrandSample {
+    std::vector<Vec3> points;
+    bool has_coat_color = false;
+    Vec3 coat_color{0.0f, 0.0f, 0.0f};
 };
 
 struct HairGroomInfo {
@@ -55,10 +63,11 @@ struct HairGroomInfo {
     bool visible = true;
     bool dirty = false;
     HairSettings settings;
+    std::vector<HairStrandSample> strands;
 };
 
 Result listHairGrooms(std::vector<HairGroomInfo>& out_grooms);
-Result getHairGroom(const std::string& groom_name, HairGroomInfo& out_info);
+Result getHairGroom(const std::string& groom_name, HairGroomInfo& out_info, bool include_strands = false);
 Result createHairGroom(const std::string& mesh_name, const std::string& requested_name,
                        const HairSettings& settings, HairGroomInfo& out_info);
 Result removeHairGroom(const std::string& groom_name);

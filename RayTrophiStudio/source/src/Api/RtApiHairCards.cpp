@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <map>
 
 namespace rtapi {
@@ -122,7 +123,7 @@ uint16_t cardMaterial(const Hair::CardMesh& cards, float roughness, std::string&
         "generated_tex_" + name + "_base.png");
     material->coverage.alphaCutout = true;
     material->opacityProperty.texture = material->albedoProperty.texture;
-    material->roughnessProperty.intensity = std::clamp(roughness, 0.35f, 1.f);
+    material->roughnessProperty.intensity = std::clamp(roughness, 0.75f, 1.f);
     material->metallicProperty.intensity = 0.0f;
     material->translucent = 0.15f;
     const auto id = MaterialManager::getInstance().addUniqueMaterial(name, material);
@@ -148,14 +149,17 @@ bool nameTaken(const std::string& name) {
 // Adds the cards and hides the strands they replace; undo brings the strands back.
 class BakeHairCardsCommand final : public SceneCommand {
   public:
-    BakeHairCardsCommand(std::shared_ptr<TriangleMesh> mesh, std::string groom, bool hide)
-        : add_(std::move(mesh)), groom_(std::move(groom)), hide_(hide) {}
+    BakeHairCardsCommand(std::vector<std::shared_ptr<TriangleMesh>> meshes, std::string groom, bool hide)
+        : groom_(std::move(groom)), hide_(hide) {
+        adds_.reserve(meshes.size());
+        for (auto& m : meshes) adds_.emplace_back(std::move(m));
+    }
     void execute(UIContext& ctx) override {
-        add_.execute(ctx);
+        for (auto& a : adds_) a.execute(ctx);
         show(ctx, false);
     }
     void undo(UIContext& ctx) override {
-        add_.undo(ctx);
+        for (auto it = adds_.rbegin(); it != adds_.rend(); ++it) it->undo(ctx);
         show(ctx, true);
     }
     Type getType() const override { return Type::Heavy; }
@@ -170,7 +174,7 @@ class BakeHairCardsCommand final : public SceneCommand {
         ctx.renderer.uploadHairToGPU();
         ctx.renderer.resetCPUAccumulation();
     }
-    AddObjectCommand add_;
+    std::vector<AddObjectCommand> adds_;
     std::string groom_;
     bool hide_;
 };
@@ -216,95 +220,185 @@ Result bakeHairCards(const HairCardsRequest& request, nlohmann::json& out) {
         const auto& guide = groom->guides[g];
         const Carrier& carrier = carriers[owner];
         const Vec3 root = groom->transform.transform_point(guide.points.front().position);
-        const auto add = [&](const Hair::HairStrand& strand) {
+        const auto add = [&](const Hair::HairStrand& strand, uint32_t childIdx) {
+            if (groom->params.useMeshMap && strand.points.size() >= 2) {
+                const float len = (groom->transform.transform_point(strand.points.back().position) - root).length();
+                if (len < 0.012f) return;
+                if (len < 0.020f) {
+                    const float keepProb = (len - 0.012f) / 0.008f;
+                    uint32_t h = g * 2654435761u ^ childIdx * 2246822519u ^ 0x9E3779B9u;
+                    h ^= h >> 16; h *= 0x85ebca6bu; h ^= h >> 13;
+                    const float r = float(h & 0xFFFFFFu) / 16777216.0f;
+                    if (r > keepProb) return;
+                }
+            }
             Hair::CardStrand s;
             s.owner = owner;
             s.normal = carrier.bind.normal;
             s.rootRadius = strand.points.front().radius * carrier.shrink(posed);
             s.tipRadius = strand.points.back().radius * carrier.shrink(posed);
+            s.coatColour = strand.coatColor;
+            s.hasCoatColour = strand.hasCoatColor;
             for (const auto& point : strand.points)
                 s.points.push_back(carrier.toBind(groom->transform.transform_point(point.position) - root, posed));
             segments += strand.points.size() - 1;
             strands.push_back(std::move(s));
         };
-        add(guide);
+        add(guide, 0u);
         for (uint32_t c = 0; c < groom->params.interpolatedPerGuide; ++c) {
             Hair::HairStrand child;
             Hair::generateChildStrand(child, guide, g, c, groom->params, seed);
-            add(child);
+            add(child, c + 1u);
+        }
+    }
+    if (strands.empty()) {
+        for (uint32_t owner = 0; owner < carriers.size(); ++owner) {
+            const auto& guide = groom->guides[bound[owner]];
+            const Carrier& carrier = carriers[owner];
+            const Vec3 root = groom->transform.transform_point(guide.points.front().position);
+            Hair::CardStrand s;
+            s.owner = owner;
+            s.normal = carrier.bind.normal;
+            s.rootRadius = guide.points.front().radius * carrier.shrink(posed);
+            s.tipRadius = guide.points.back().radius * carrier.shrink(posed);
+            s.coatColour = guide.coatColor;
+            s.hasCoatColour = guide.hasCoatColor;
+            for (const auto& point : guide.points)
+                s.points.push_back(carrier.toBind(groom->transform.transform_point(point.position) - root, posed));
+            segments += guide.points.size() - 1;
+            strands.push_back(std::move(s));
         }
     }
     if (!scalp || !scalp->geometry) return Result::fail("hair groom has no live scalp mesh: " + request.groom);
 
+    std::vector<int> lodCounts = request.lod_cards;
+    // Game budget with the undercoat layer: about 80k / 24k / 6k triangles.
+    const bool isManeGroom = request.groom.size() > 5 &&
+        request.groom.compare(request.groom.size() - 5, 5, "_mane") == 0;
+    const bool budgetLods = lodCounts.empty() && request.lods;
+    if (budgetLods) {
+        lodCounts = isManeGroom ? std::vector<int>{1300, 500, 250}
+                                : std::vector<int>{8800, 3000, 1500};
+    }
+    if (lodCounts.empty()) lodCounts = {isManeGroom ? std::min(request.cards, 1300) : request.cards};
+    for (int c : lodCounts) {
+        if (c < 1 || c > 20000) return Result::fail("cards: 1..20000");
+    }
+
+    // The scalp's name in front keeps the cards with its character.
+    std::string baseName = request.object;
+    if (baseName.empty()) {
+        const std::string stem = scalp->nodeName + "_HairCards";
+        baseName = stem;
+        for (int i = 2; nameTaken(baseName); ++i) baseName = stem + "_" + std::to_string(i);
+    } else if (nameTaken(baseName)) {
+        return Result::fail("object: \"" + baseName + "\" already exists; choose another name or leave it empty");
+    }
+
     Hair::CardSettings settings;
-    settings.cards = uint32_t(request.cards);
     settings.segments = uint32_t(request.segments);
     settings.tiles = uint32_t(request.tiles);
     settings.tileWidth = uint32_t(request.tile_width);
     settings.widthScale = request.width_scale;
     settings.variation = request.variation;
+    settings.undercoatLayer = request.undercoat || groom->params.useMeshMap;
+    if (isManeGroom) {
+        for (const char* cand : {"RayTrophiStudio/assets/characters/textures/strip_long.png",
+                                 "assets/characters/textures/strip_long.png"}) {
+            std::error_code ec;
+            if (std::filesystem::exists(cand, ec)) {
+                settings.stripSheetPath = cand;
+                break;
+            }
+        }
+        if (settings.stripSheetPath.empty()) {
+            SCENE_LOG_WARN("[HairCards] strip_long.png not found for mane/tail groom '" + request.groom + "'");
+        }
+    }
     const Vec3 colour = hairColour(groom->material);
     settings.rootColour = srgb(colour, 0.5f);
     settings.tipColour = srgb(colour, 1.1f);
-    Hair::CardMesh cards;
-    std::string error;
-    if (!Hair::buildHairCards(strands, settings, cards, error)) return Result::fail(error);
 
-    // The scalp's name in front keeps the cards with its character.
-    std::string name = request.object;
-    if (name.empty()) {
-        const std::string base = scalp->nodeName + "_HairCards";
-        name = base;
-        for (int i = 2; nameTaken(name); ++i) name = base + "_" + std::to_string(i);
-    } else if (nameTaken(name)) {
-        return Result::fail("object: \"" + name + "\" already exists; choose another name or leave it empty");
-    }
-    std::string materialName;
-    const auto material = cardMaterial(cards, groom->material.roughness, materialName);
-    if (material == MaterialManager::INVALID_MATERIAL_ID) return Result::fail("the material table is full");
-
-    auto mesh = std::make_shared<TriangleMesh>();
-    mesh->nodeName = name;
-    mesh->transform = std::make_shared<Transform>();
-    if (scalp->transform) mesh->transform->setBase(scalp->transform->getFinal());
-    auto& geometry = *mesh->geometry;
-    geometry.resize_vertices(cards.positions.size());
-    for (const char* attribute : {"P", "P_orig", "N", "N_orig"}) geometry.add_attribute<Vec3>(attribute);
-    geometry.add_attribute<Vec2>("uv");
-    geometry.add_attribute<uint16_t>("materialID");
-    auto* p = geometry.get_attribute_data_mut<Vec3>("P");
-    auto* p0 = geometry.get_attribute_data_mut<Vec3>("P_orig");
-    auto* n = geometry.get_attribute_data_mut<Vec3>("N");
-    auto* n0 = geometry.get_attribute_data_mut<Vec3>("N_orig");
-    auto* uv = geometry.get_attribute_data_mut<Vec2>("uv");
-    auto* ids = geometry.get_attribute_data_mut<uint16_t>("materialID");
     const bool skinned = scalp->hasSkinWeights();
-    if (skinned) geometry.skin_weights.resize(cards.positions.size());
-    for (size_t i = 0; i < cards.positions.size(); ++i) {
-        p[i] = p0[i] = cards.positions[i];
-        n[i] = n0[i] = cards.normals[i];
-        uv[i] = Vec2(cards.uvs[i].u, 1.0f - cards.uvs[i].v); // image row 0 is v = 1
-        ids[i] = material;
-        if (skinned) geometry.skin_weights[i] = carriers[cards.owners[i]].weights;
-    }
-    geometry.indices.assign(cards.indices.begin(), cards.indices.end());
-    GeometryNodesV2::rebakeFromOrig(*mesh);
-    if (skinned && !g_ctx->renderer.finalBoneMatrices.empty()) mesh->applySkinning(g_ctx->renderer.finalBoneMatrices);
+    const bool multiLod = lodCounts.size() > 1;
+    std::vector<std::shared_ptr<TriangleMesh>> builtMeshes;
+    nlohmann::json lodEntries = nlohmann::json::array();
+    std::string materialName;
+    uint16_t material = MaterialManager::INVALID_MATERIAL_ID;
+    Hair::CardMesh firstCards;
 
-    auto command = std::make_unique<BakeHairCardsCommand>(mesh, request.groom, request.hide_groom);
+    for (size_t li = 0; li < lodCounts.size(); ++li) {
+        settings.cards = uint32_t(lodCounts[li]);
+        if (budgetLods) {
+            const uint32_t segBudget = li == 0 ? 3u : (li == 1 ? 2u : 1u);
+            settings.segments = std::min<uint32_t>(uint32_t(request.segments), segBudget);
+        }
+        if (budgetLods) settings.segments = uint32_t((std::min)(request.segments, 3 - int(li)));
+        Hair::CardMesh cards;
+        std::string error;
+        if (!Hair::buildHairCards(strands, settings, cards, error)) return Result::fail(error);
+        if (li == 0) {
+            material = cardMaterial(cards, groom->material.roughness, materialName);
+            if (material == MaterialManager::INVALID_MATERIAL_ID) return Result::fail("the material table is full");
+            firstCards = cards;
+            settings.palette = firstCards.palette;
+        }
+        std::string objName = multiLod ? (baseName + "_LOD" + std::to_string(li)) : baseName;
+        if (multiLod && nameTaken(objName)) {
+            return Result::fail("object: \"" + objName + "\" already exists; choose another name");
+        }
+        auto mesh = std::make_shared<TriangleMesh>();
+        mesh->nodeName = objName;
+        if (multiLod && li > 0) {
+            // Only LOD0 is visible by default; LOD1/LOD2 stay hidden like FurStrips.
+            mesh->visible = false;
+        }
+        mesh->transform = std::make_shared<Transform>();
+        if (scalp->transform) mesh->transform->setBase(scalp->transform->getFinal());
+        auto& geometry = *mesh->geometry;
+        geometry.resize_vertices(cards.positions.size());
+        for (const char* attribute : {"P", "P_orig", "N", "N_orig"}) geometry.add_attribute<Vec3>(attribute);
+        geometry.add_attribute<Vec2>("uv");
+        geometry.add_attribute<uint16_t>("materialID");
+        auto* p = geometry.get_attribute_data_mut<Vec3>("P");
+        auto* p0 = geometry.get_attribute_data_mut<Vec3>("P_orig");
+        auto* n = geometry.get_attribute_data_mut<Vec3>("N");
+        auto* n0 = geometry.get_attribute_data_mut<Vec3>("N_orig");
+        auto* uv = geometry.get_attribute_data_mut<Vec2>("uv");
+        auto* ids = geometry.get_attribute_data_mut<uint16_t>("materialID");
+        if (skinned) geometry.skin_weights.resize(cards.positions.size());
+        for (size_t i = 0; i < cards.positions.size(); ++i) {
+            p[i] = p0[i] = cards.positions[i];
+            n[i] = n0[i] = cards.normals[i];
+            uv[i] = Vec2(cards.uvs[i].u, 1.0f - cards.uvs[i].v); // image row 0 is v = 1
+            ids[i] = material;
+            if (skinned) geometry.skin_weights[i] = carriers[cards.owners[i]].weights;
+        }
+        geometry.indices.assign(cards.indices.begin(), cards.indices.end());
+        GeometryNodesV2::rebakeFromOrig(*mesh);
+        if (skinned && !g_ctx->renderer.finalBoneMatrices.empty()) mesh->applySkinning(g_ctx->renderer.finalBoneMatrices);
+        builtMeshes.push_back(mesh);
+        lodEntries.push_back({{"lod", int(li)}, {"object", objName}, {"cards", cards.cards},
+                              {"triangles", cards.indices.size() / 3}, {"vertices", cards.positions.size()}});
+    }
+
+    auto command = std::make_unique<BakeHairCardsCommand>(builtMeshes, request.groom, request.hide_groom);
     command->execute(*g_ctx);
     g_history->record(std::move(command));
     ProjectManager::getInstance().markModified();
 
-    out = {{"object", name}, {"groom", request.groom}, {"scalp", scalp->nodeName}, {"material", materialName},
-           {"cards", cards.cards}, {"triangles", cards.indices.size() / 3}, {"vertices", cards.positions.size()},
+    const std::string primaryName = builtMeshes.front()->nodeName;
+    out = {{"object", primaryName}, {"groom", request.groom}, {"scalp", scalp->nodeName}, {"material", materialName},
+           {"cards", firstCards.cards}, {"triangles", firstCards.indices.size() / 3}, {"vertices", firstCards.positions.size()},
            {"strands", strands.size()}, {"strand_segments", segments}, {"skinned", skinned}, {"strands_posed", posed},
-           {"texture", {cards.imageWidth, cards.imageHeight}}, {"coverage", cards.coverage},
+           {"undercoat", settings.undercoatLayer}, {"fur_map", !firstCards.palette.empty()},
+           {"texture", {firstCards.imageWidth, firstCards.imageHeight}}, {"coverage", firstCards.coverage},
            {"milliseconds", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count()}};
+    if (multiLod) out["lods"] = std::move(lodEntries);
     nlohmann::json warnings = nlohmann::json::array();
     if (unbound) warnings.push_back(std::to_string(unbound) + " guides have no scalp triangle and were left out");
     if (!skinned) warnings.push_back("the scalp has no bone weights: parent the cards to it if it moves");
-    if (cards.coverage < 0.3f) warnings.push_back("thin coverage: raise children_per_guide or strand radius");
+    if (firstCards.coverage < 0.3f) warnings.push_back("thin coverage: raise children_per_guide or strand radius");
     if (!warnings.empty()) out["warnings"] = std::move(warnings);
     return Result::success();
 }

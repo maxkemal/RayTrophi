@@ -15,6 +15,7 @@ void tickAnimalsForScene(SceneData& scene, double dt);
 // Project reset: settings back to off, population and pasture map dropped.
 std::span<const Tracks::TrackPoint> animalTracks() noexcept;
 void resetAnimals() noexcept;
+void birdStrike(const LiveWorld::EntityKey& key, float damage);
 
 // For drawing. Read between ticks; valid until the next tick, load or settings change.
 std::span<const AnimalPose> animalPoses() noexcept;

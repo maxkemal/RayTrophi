@@ -46,8 +46,8 @@ bool geometryBinaryHeaderReadable(const std::filesystem::path& path, std::string
         error = "project geometry binary is truncated before its header: " + path.generic_string();
         return false;
     }
-    static const std::array<const char*, 6> kMagics = {"RTP3", "RTP4", "RTP5",
-                                                       "RTP6", "RTP7", "RTP8"};
+    static const std::array<const char*, 7> kMagics = {"RTP3", "RTP4", "RTP5",
+                                                       "RTP6", "RTP7", "RTP8", "RTP9"};
     bool magic_ok = false;
     for (const char* magic : kMagics) {
         if (std::memcmp(header, magic, 4) == 0) {

@@ -58,7 +58,7 @@ bool createWorld(std::unique_ptr<AnimalWorld>& world, std::vector<AnimalSpeciesI
 }
 
 Json encode(const AnimalSettings& s) {
-    return {{"adaptive_budget", host.adaptive}, {"tracks", s.tracks == 4 ? Json("auto") : Json(s.tracks)}, {"sounds", s.sounds}, {"population", s.population}, {"enabled", s.enabled},     {"density", s.density},   {"light_m", s.light_m},
+    return {{"adaptive_budget", host.adaptive}, {"tracks", s.tracks == 4 ? Json("auto") : Json(s.tracks)}, {"sounds", s.sounds}, {"attack_player", s.attack_player}, {"population", s.population}, {"enabled", s.enabled},     {"density", s.density},   {"light_m", s.light_m},
             {"full_m", s.full_m},       {"max_light", s.max_light},
             {"max_full", s.max_full},   {"seed", s.seed}};
 }
@@ -84,6 +84,9 @@ bool apply(const Json& patch, AnimalSettings next, std::string& error) {
         } else if (k == "sounds") {
             if (!v.is_boolean()) return bad(k);
             next.sounds = v.get<bool>();
+        } else if (k == "attack_player") {
+            if (!v.is_boolean()) return bad(k);
+            next.attack_player = v.get<bool>();
         } else if (k == "population") {
             if (!v.is_boolean()) return bad(k);
             next.population = v.get<bool>();

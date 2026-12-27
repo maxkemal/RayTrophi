@@ -18,6 +18,7 @@
  */
 
 #include "Api/RtApiEditor.h"
+#include "CharacterStudioPanel.h"
 #include "RtApiInternal.h"
 #include "scene_ui.h"
 
@@ -93,7 +94,19 @@ EditorState editorState() {
     // Nodes window is closed: it is the selection, not a property of the window.
     out.sim_graph_scope = ui.sim_graph_scope;
     out.sim_graph_owner = ui.sim_graph_owner;
+    out.properties_tab = (ui.active_properties_tab == CharacterStudio::tab)
+        ? "character_studio"
+        : std::to_string(ui.active_properties_tab);
     return out;
+}
+
+Result setPropertiesTab(const std::string& name) {
+    if (name == "character_studio" || name == "Character Studio") {
+        ui.active_properties_tab = CharacterStudio::tab;
+        ui.tab_to_focus = "Character Studio";
+        return Result::success();
+    }
+    return Result::fail("unknown properties tab: " + name);
 }
 
 Result setSimGraphScope(const std::string& scope, const std::string& owner) {

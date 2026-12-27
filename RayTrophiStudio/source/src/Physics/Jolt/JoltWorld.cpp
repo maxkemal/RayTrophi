@@ -1907,5 +1907,17 @@ bool JoltWorld::setCharacterFeet(JoltCharacterHandle handle, const Vec3& feet) {
     return true;
 }
 
+JoltWorld::VehicleWorldAccess JoltWorld::vehicleWorldAccess() const {
+    if (!impl_ || !impl_->initialized || !impl_->physics_system) return {};
+    return {impl_->physics_system.get(), Layers::MOVING, Layers::NON_MOVING};
+}
+
+uint32_t JoltWorld::rawBodyId(JoltBodyHandle handle) const {
+    if (!impl_ || !impl_->initialized || handle >= impl_->bodies.size()) {
+        return JPH::BodyID::cInvalidBodyID;
+    }
+    return impl_->bodies[handle].GetIndexAndSequenceNumber();
+}
+
 } // namespace JoltIntegration
 } // namespace RayTrophiSim

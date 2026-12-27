@@ -21,7 +21,7 @@ constexpr int kMaxCatchUpHops = 12;  // bounded wake-up work
 constexpr float kHerdMaxRadiusM = 25.0f;
 
 constexpr uint32_t kSnapMagic = 0x4D494E41u; // "ANIM"
-constexpr uint32_t kSnapVersion = 3u;
+constexpr uint32_t kSnapVersion = 4u;
 
 constexpr uint32_t kStreamPosX = 10;
 constexpr uint32_t kStreamPosZ = 11;
@@ -179,7 +179,8 @@ std::vector<AnimalSpeciesInfo> AnimalWorldImpl::species() const {
 }
 
 void AnimalWorldImpl::configure(const AnimalSettings& settings) {
-    if (settings_.enabled != settings.enabled || settings_.seed != settings.seed ||
+    if (settings_.attack_player != settings.attack_player ||
+        settings_.enabled != settings.enabled || settings_.seed != settings.seed ||
         settings_.density != settings.density || settings_.light_m != settings.light_m ||
         settings_.full_m != settings.full_m || settings_.max_light != settings.max_light ||
         settings_.max_full != settings.max_full || settings_.region_m != settings.region_m ||
@@ -678,6 +679,171 @@ const AnimalWorldImpl::HerdCenter* AnimalWorldImpl::findHerdCenter(uint64_t herd
     return nullptr;
 }
 
+bool AnimalWorldImpl::attack(Record& r, const AnimalInput& input, double now, float dt,
+                             float& speed, float& yaw) {
+    const auto& sp = species_[r.species];
+    auto phase = [&](HuntPhase p) { r.hunt_phase = static_cast<uint8_t>(p); };
+    auto finish = [&] {
+        r.attacking = false;
+        r.attack_player_target = false;
+        r.prey_key = {};
+        r.pursuit_s = 0.f;
+        r.lunge_s = 0.f;
+        r.hunt_timer = sp.cooldown_s;
+        phase(HuntPhase::Retreat);
+    };
+    r.act = AnimalAct::Alert;
+    if (r.hunt_timer > 0.f) {
+        r.hunt_timer = std::max(0.f, r.hunt_timer - dt);
+        if (r.hunt_timer > sp.cooldown_s - 0.4f) {
+            phase(HuntPhase::Retreat);
+            speed = -sp.walk_mps;
+            return true;
+        }
+        phase(HuntPhase::Rest);
+        r.act = AnimalAct::Rest;
+        return false;
+    }
+    if (!input.combat || !(input.bite_seconds > 0.f)) {
+        finish();
+        return false;
+    }
+
+    // Keep the same target throughout a strike, even if another crosses its path.
+    Record* prey = nullptr;
+    float distance = sp.detect_m;
+    bool player = false;
+    int busy = 0;
+    if (settings_.attack_player && sp.attack_player && input.player_present &&
+        (!r.attacking || r.attack_player_target)) {
+        const float d = (input.player_at - r.pos).length();
+        if (d <= distance && input.combat(true, 0.f, 0.f) > 0.f &&
+            !Behaviors::sightBlocked(input, r.pos, input.player_at)) {
+            distance = d;
+            player = true;
+        }
+    }
+    for (size_t i : near_indices_) {
+        auto& other = records_[i];
+        if (&other == &r || other.dead) {
+            continue;
+        }
+        if (other.herd == r.herd && other.attacking) {
+            ++busy;
+        }
+        if (r.attacking && (r.attack_player_target || !(other.key == r.prey_key))) {
+            continue;
+        }
+        const float d = (other.pos - r.pos).length();
+        if (d > distance || std::find(sp.targets.begin(), sp.targets.end(),
+                                     species_[other.species].id) == sp.targets.end() ||
+            Behaviors::sightBlocked(input, r.pos, other.pos)) {
+            continue;
+        }
+        distance = d;
+        prey = &other;
+        player = false;
+    }
+    if (!prey && !player) {
+        if (r.attacking) {
+            finish();
+        } else {
+            phase(HuntPhase::Idle);
+            r.act = AnimalAct::Walk;
+            yaw = strollYaw(r, now);
+            speed = sp.walk_mps;
+        }
+        return true;
+    }
+    const Vec3 delta = (player ? input.player_at : prey->pos) - r.pos;
+    yaw = std::atan2(delta.x, delta.z);
+    if (!r.attacking && busy >= 2) {
+        phase(HuntPhase::Circle);
+        yaw += (r.key.candidate % 2 ? 1.f : -1.f) * (distance > 5.f ? 1.f : 1.8f);
+        r.act = AnimalAct::Walk;
+        speed = sp.walk_mps;
+        return true;
+    }
+    if (!r.attacking) {
+        r.attacking = true;
+        r.attack_player_target = player;
+        if (prey) {
+            r.prey_key = prey->key;
+        }
+        phase(HuntPhase::Track);
+        return true;
+    }
+    r.pursuit_s += dt;
+    if (r.pursuit_s > 15.f) {
+        finish();
+        return true;
+    }
+    const bool facing = std::abs(angleDiff(r.yaw, yaw)) <= 0.65f;
+    if (r.lunge_s == 0.f && (distance > sp.reach_m * 1.6f || !facing)) {
+        const bool stalk = distance > sp.detect_m * 0.6f;
+        phase(stalk ? HuntPhase::Stalk : HuntPhase::Chase);
+        r.act = stalk ? AnimalAct::Walk : AnimalAct::Trot;
+        if (facing) {
+            speed = std::min(stalk ? sp.walk_mps : sp.flee_mps, distance / dt);
+        }
+        return true;
+    }
+    phase(HuntPhase::Lunge);
+    r.lunge_s += dt;
+    if (r.lunge_s < input.bite_seconds) {
+        if (facing) {
+            speed = std::clamp((distance - sp.reach_m * 0.7f) / dt, 0.f, sp.flee_mps);
+        }
+        return true;
+    }
+
+    // Crossing the event consumes it even on a miss. No damage during recovery.
+    finish();
+    if (distance > sp.reach_m || !facing) {
+        return true;
+    }
+    phase(HuntPhase::Bite);
+    const float hp = input.combat(player, player ? 0.f : prey->hp, sp.damage);
+    if (prey) {
+        applyHit(*prey, hp, delta * (1.f / std::max(.001f, distance)), input.huntLedger, now);
+        if (prey->dead) {
+            intakes_.push_back({r.key, prey->pos, sp.food_kind, species_[prey->species].mass_kg});
+            r.needs.hunger = clamp01(r.needs.hunger - 0.6f);
+        }
+    }
+    return true;
+}
+
+void AnimalWorldImpl::applyHit(Record& prey, float hp, const Vec3& away,
+                               LiveWorld::ChangeLedger* ledger, double now) {
+    prey.hp = std::max(0.f, hp);
+    prey.attacking = false;
+    prey.attack_player_target = false;
+    if (prey.hp <= 0.f) {
+        prey.dead = 1;
+        prey.form = AnimalForm::Record;
+        if (ledger && prey.key.valid()) {
+            ledger->record({prey.key, LiveWorld::ChangeKind::Removed, now, -1.0});
+        }
+        return;
+    }
+    prey.pursuit_s = prey.lunge_s = 0.f;
+    prey.fleeing = 1;
+    prey.flee_timer = 5.f;
+    prey.needs.fear = 1.f;
+    prey.flee_dir = away;
+}
+
+bool AnimalWorldImpl::birdStrike(const LiveWorld::EntityKey& key, float damage,
+                                 LiveWorld::ChangeLedger& ledger, double now) {
+    if (!(damage > 0.f) || !std::isfinite(damage)) return false;
+    auto it = std::lower_bound(records_.begin(), records_.end(), key,
+        [](const Record& record, const auto& id) { return keyLess(record.key, id); });
+    if (it == records_.end() || it->key != key || it->dead) return false;
+    applyHit(*it, it->hp - damage, Vec3(std::sin(it->yaw), 0.f, std::cos(it->yaw)), &ledger, now);
+    return true;
+}
+
 void AnimalWorldImpl::stepFastAnimal(Record& r, const AnimalInput& input,
                                      const LiveWorld::ClockSample& clock, float dt) {
     if (r.dead) {
@@ -753,7 +919,9 @@ void AnimalWorldImpl::stepFastAnimal(Record& r, const AnimalInput& input,
     float desired_yaw = r.yaw;
     bool has_move_dir = false;
 
-    if (!r.fleeing && r.memory != Cue::None) {
+    if (sp.predator && !sp.targets.empty() && !r.fleeing) {
+        has_move_dir = attack(r, input, clock.seconds, dt, desired_speed, desired_yaw);
+    } else if (!r.fleeing && r.memory != Cue::None) {
         r.act = AnimalAct::Alert;
     } else if (!r.fleeing && cue && cue->kind == Cue::Food) {
         if (distXZ(r.pos, cue->at) <= 2.f) {
@@ -765,7 +933,7 @@ void AnimalWorldImpl::stepFastAnimal(Record& r, const AnimalInput& input,
             desired_yaw = std::atan2(cue->at.x - r.pos.x, cue->at.z - r.pos.z);
             has_move_dir = true;
         }
-    } else if (sp.predator) {
+    } else if (sp.predator && sp.targets.empty()) {
         // Predator hunt state machine (P5b). attack_player is OFF by default.
         constexpr HuntSettings kHunt{};
         if (r.hunt_timer > 0.0f) {
@@ -963,7 +1131,7 @@ void AnimalWorldImpl::stepFastAnimal(Record& r, const AnimalInput& input,
 
     // Forward motion strictly along heading (zero lateral sliding!).
     const float move_dist = desired_speed * dt;
-    if (move_dist > 0.0f) {
+    if (move_dist != 0.0f) {
         r.pos.x += std::sin(r.yaw) * move_dist;
         r.pos.z += std::cos(r.yaw) * move_dist;
     }
@@ -1296,6 +1464,11 @@ std::vector<uint8_t> AnimalWorldImpl::snapshot() const {
         writePod(buf, r.last_record_step);
         writePod(buf, r.flee_dir);
         writeKey(buf, r.prey_key);
+        writePod(buf, r.hp);
+        writePod(buf, r.pursuit_s);
+        writePod(buf, r.lunge_s);
+        writePod(buf, static_cast<uint8_t>(r.attacking));
+        writePod(buf, static_cast<uint8_t>(r.attack_player_target));
         writePod(buf, r.memory);
         writePod(buf, r.sensed_step);
         writePod(buf, r.flee_delay);
@@ -1314,7 +1487,7 @@ bool AnimalWorldImpl::restore(std::span<const uint8_t> state) {
     uint32_t magic = 0;
     uint32_t ver = 0;
     if (!readPod(state, off, magic) || !readPod(state, off, ver) ||
-        magic != kSnapMagic || (ver != 2u && ver != kSnapVersion)) {
+        magic != kSnapMagic || (ver < 2u || ver > kSnapVersion)) {
         return false;
     }
 
@@ -1368,6 +1541,18 @@ bool AnimalWorldImpl::restore(std::span<const uint8_t> state) {
             !readPod(state, off, r.needs) || !readPod(state, off, r.last_record_step) ||
             !readPod(state, off, r.flee_dir) || !readKey(state, off, r.prey_key)) {
             return false;
+        }
+        if (ver >= 4) {
+            uint8_t attacking = 0, player = 0;
+            if (!readPod(state, off, r.hp) || !(r.hp >= 0.f && r.hp <= 100.f) ||
+                !readPod(state, off, r.pursuit_s) || !(r.pursuit_s >= 0 && r.pursuit_s <= 15) ||
+                !readPod(state, off, r.lunge_s) || !(r.lunge_s >= 0 && r.lunge_s <= 10) ||
+                !readPod(state, off, attacking) || attacking > 1 ||
+                !readPod(state, off, player) || player > attacking) {
+                return false;
+            }
+            r.attacking = attacking != 0;
+            r.attack_player_target = player != 0;
         }
         if (ver >= 3 && (!readPod(state, off, r.memory) || r.memory > Cue::Threat ||
                          !readPod(state, off, r.sensed_step) || r.sensed_step > nfast ||

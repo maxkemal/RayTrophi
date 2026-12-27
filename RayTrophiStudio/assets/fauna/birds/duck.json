@@ -1,7 +1,7 @@
 {
   "id": "bird.duck",
   "name": "Mallard Duck",
-  "enabled": true,
+  "enabled": false,
   "solitary": false,
   "gliders": false,
   "waterfowl": true,

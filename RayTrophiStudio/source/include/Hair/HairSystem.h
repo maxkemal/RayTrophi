@@ -1,4 +1,4 @@
-﻿/*
+/*
  * =========================================================================
  * Project:       RayTrophi Studio
  * File:          HairSystem.h
@@ -82,6 +82,10 @@ struct HairGenerationParams {
     uint16_t defaultMaterialID = 0;     // Hair material
     bool useTangentShading = true;      // Anisotropic highlight
     
+    // Mesh fur map (P14a): when enabled and scalp carries fur_length/fur_dir/coat_color
+    bool useMeshMap = false;            // Sample length, direction and color from mesh attributes
+    float lift = 0.25f;                 // Blend between fur_dir (0) and surface normal (1)
+
     // Quality & Curves
     bool useBSpline = true;            // Use B-Spline curves for smoothness (otherwise linear)
     uint32_t subdivisions = 2;          // Embree tessellation level (0-4)

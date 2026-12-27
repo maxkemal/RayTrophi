@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // Parsed representation and strict type-checked JSON loader for animal species files
 // (assets/fauna/animals/<name>.json). Part of Living World package H2/H3; owner: Antigravity.
@@ -44,6 +45,11 @@ struct AnimalSpecies {
     bool diurnal = true;
     bool predator = false;
     bool attack_player = false; // strictly off by default
+    std::vector<std::string> targets;
+    float reach_m = 0.0f;
+    float damage = 0.0f;
+    float cooldown_s = 0.0f;
+    float detect_m = 0.0f;
     AnimalLook look;
 
     AnimalSpeciesInfo toInfo() const;

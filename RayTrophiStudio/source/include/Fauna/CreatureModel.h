@@ -86,6 +86,13 @@ struct CreatureMotion {
     float dt = 0;
     float initialPhase = 0; // normalized cycles, only read on first update
     float strideM = 0; // optional simulation distance per gait cycle in model space
+    bool birdPoseDriven = false;
+    float flapPower = 0;
+    float wingFold = 0;
+    float tailFan = 0;
+    float legsDown = 0;
+    float headYaw = 0;
+    float headPitch = 0;
 };
 
 struct FramePair {

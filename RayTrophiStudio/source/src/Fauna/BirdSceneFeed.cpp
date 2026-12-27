@@ -1,6 +1,7 @@
 #include "SpeciesFiles.h"
 #include "AnimalSceneFeed.h"
 #include "BirdSceneFeed.h"
+#include "BirdSceneObstacleFeed.h"
 #include "FaunaAlerts.h"
 #include "FaunaHabitatRegions.h"
 #include "FaunaSceneFeed.h"
@@ -26,11 +27,13 @@ struct Feed {
     std::unique_ptr<BirdWorld> world;
     std::vector<BirdSpeciesInfo> species;
     std::vector<BirdPerch> perches;
+    std::vector<BirdPrey> prey;
     struct Slot { int group; size_t index; };
     std::vector<Slot> slots; // the plant behind each perch
     Vegetation::ScatterCursor cursor;
     std::chrono::steady_clock::time_point builtAt{};
     uint64_t placement = 0;
+    uint64_t sceneGeneration = 0;
     uint64_t perchRevision = 0;
     // Kept between frames: a new one copies the whole shore field on its first ground query.
     std::optional<LiveWorld::EngineEnvironment> environment;
@@ -51,19 +54,21 @@ bool setup(std::string& error) {
     return true;
 }
 
-void updatePerches() {
+void updatePerches(SceneData& scene) {
     const auto& manager = InstanceManager::getInstance();
     const auto& groups = manager.getGroups();
     const auto placement = scatterPlacementKey(groups, 0);
     const auto now = std::chrono::steady_clock::now();
     // Only a new placement rebuilds the list, at most once per second under a brush.
     // A cut or leafless tree only changes `active`.
-    if (feed.built && (feed.placement == placement ||
+    const uint64_t sceneGeneration = g_scene_geometry_generation.load(std::memory_order_acquire);
+    if (feed.built && feed.sceneGeneration == sceneGeneration &&
+        (feed.placement == placement ||
                        now - feed.builtAt < std::chrono::seconds(1))) {
         bool edited = false;
         const bool all = manager.scatterEdits().read(feed.cursor, [&](const auto&) { edited = true; });
         if (!all && !edited) return;
-        for (size_t i = 0; i < feed.perches.size(); ++i) {
+        for (size_t i = 0; i < feed.slots.size() && i < feed.perches.size(); ++i) {
             const auto* group = manager.getGroup(feed.slots[i].group);
             feed.perches[i].active = group && manager.isScatterVisible(*group, feed.slots[i].index);
         }
@@ -91,12 +96,20 @@ void updatePerches() {
             if (h < 3) continue;
             feed.perches.push_back({group.scatter.keys[i], t.position + Vec3(0, h, 0),
                                     manager.isScatterVisible(group, i)});
+            auto& crown = feed.perches.back();
+            const auto& box = group.sources[t.source_index].local_bbox;
+            const Vec3 size = box.max - box.min;
+            crown.radius_m = .5f * std::hypot(size.x * t.scale.x, size.z * t.scale.z);
+            crown.base_y = t.position.y;
+            crown.thickness_m = std::clamp(h * .006f, .012f, .18f);
             feed.slots.push_back({group.id, i});
         }
     }
+    gatherSceneObstaclePerches(scene, feed.perches, feed.perchRevision);
     feed.built = true;
     ++feed.perchRevision;
     feed.placement = placement;
+    feed.sceneGeneration = sceneGeneration;
     feed.builtAt = now;
 }
 }
@@ -123,7 +136,10 @@ bool refreshBirdCatalog(std::string& error) {
     return true;
 }
 
-void resetBirds() { feed = {}; }
+void resetBirds() {
+    feed = {};
+    detail::birdObstacleCache() = {};
+}
 std::span<const BirdPose> birdPoses() {
     return feed.world && feed.world->settings().enabled ? feed.world->poses()
                                                        : std::span<const BirdPose>{};
@@ -133,7 +149,7 @@ std::span<const BirdSpeciesInfo> birdSpecies() { return feed.species; }
 void tickBirdsForScene(SceneData& scene, double dt) {
     if (!feed.world || !feed.world->settings().enabled || !(dt > 0)) return;
     const auto& state = LiveWorld::worldState();
-    updatePerches();
+    updatePerches(scene);
     if (!feed.environment || feed.environmentWorld != faunaWorld()) {
         feed.environmentWorld = faunaWorld();
         feed.environment.emplace(faunaWorld());
@@ -148,6 +164,22 @@ void tickBirdsForScene(SceneData& scene, double dt) {
     input.moon_light = moonLight(faunaWorld());
     input.perches = feed.perches;
     input.perch_revision = feed.perchRevision;
+    feed.prey.clear();
+    const auto species = animalSpecies();
+    for (const auto& pose : animalPoses()) {
+        if (pose.species >= species.size()) continue;
+        const auto& animal = species[pose.species];
+        if (animal.predator || animal.mass_kg * pose.scale * pose.scale * pose.scale > 6.f) {
+            continue;
+        }
+        const float height = .65f * animal.shoulder_m * pose.scale;
+        feed.prey.push_back({pose.key, pose.at + Vec3(0.f, height, 0.f)});
+    }
+    input.prey = feed.prey;
+    input.strike = [](const BirdPrey& prey, double now) {
+        birdStrike(prey.key, 55.f);
+        pushAlert(prey.at, 8.f, AlertSource::Npc, now, 2.f);
+    };
     Threat player;
     std::vector<Threat> threats;
     gatherThreats(state.clock.seconds, playerThreat(player), player, threats);
@@ -160,8 +192,29 @@ void tickBirdsForScene(SceneData& scene, double dt) {
 }
 
 Result birdGet(Json& out) {
-    out = Json::parse(feed.world ? feed.world->settingsJson() : makeBirdWorld()->settingsJson());
+    std::string error;
+    if (!setup(error)) return Result::fail(error);
+    out = Json::parse(feed.world->settingsJson());
     appendSpeciesFlags("birds", out);
+    // Keep the editable flight recipe visible to tools without duplicating it in
+    // BirdSpeciesInfo.  The catalog owns these definitions and may include
+    // project overrides, so this remains useful even before a flock is enabled.
+    if (catalogDefinitions.contains("birds") && catalogDefinitions.at("birds").is_object()) {
+        Json catalog = Json::object();
+        static constexpr const char* kFlightFields[] = {
+            "glide_ratio", "beats_min", "beats_max", "glide_s", "thermal",
+            "hunter", "mob", "wind_sway", "group_size"};
+        for (const auto& [id, definition] : catalogDefinitions.at("birds").items()) {
+            if (!definition.is_object()) continue;
+            Json row = Json::object();
+            row["name"] = definition.value("name", id);
+            for (const char* field : kFlightFields) {
+                if (definition.contains(field)) row[field] = definition.at(field);
+            }
+            catalog[id] = std::move(row);
+        }
+        out["species_catalog"] = std::move(catalog);
+    }
     return Result::success();
 }
 Result birdSet(const Json& patch, Json& out) {
@@ -169,6 +222,7 @@ Result birdSet(const Json& patch, Json& out) {
     if (!patch.is_object()) return Result::fail("birds: expected object");
     if (!setup(error)) return Result::fail(error);
     Json settings = patch;
+    settings.erase("species_catalog"); // read-only metadata returned by birdGet
     if (settings.erase("species")) {
         auto fresh = makeBirdWorld();
         fresh->configure(feed.world->settings());
@@ -219,9 +273,15 @@ Result birdAround(const Json& p, Json& out) {
     Json rows = Json::array();
     for (auto b : nearBirds) {
         if (rows.size() == limit) break;
-        rows.push_back({{"species", feed.species[b->species].id}, {"state", int(b->state)},
+        rows.push_back({{"key", {b->key.source, b->key.cell.x, b->key.cell.z, b->key.candidate}},
+                        {"species", feed.species[b->species].id}, {"state", int(b->state)},
                         {"action", int(b->action)}, {"speed_mps", b->speed_mps},
-                        {"at", {b->at.x, b->at.y, b->at.z}}, {"wing_phase", b->wing_phase}});
+                        {"at", {b->at.x, b->at.y, b->at.z}}, {"yaw", b->yaw},
+                        {"pitch", b->pitch}, {"roll", b->roll},
+                        {"wing_phase", b->wing_phase}, {"flap_power", b->flap_power},
+                        {"wing_fold", b->wing_fold}, {"tail_fan", b->tail_fan},
+                        {"legs_down", b->legs_down}, {"head_yaw", b->head_yaw},
+                        {"head_pitch", b->head_pitch}, {"flock", b->flock}});
     }
     out = {{"birds", std::move(rows)}, {"total", nearBirds.size()}};
     return Result::success();
@@ -252,7 +312,11 @@ bool loadBirds(const Json& project, std::string& error) {
         error = result.error;
         return false;
     }
-    if (state.is_array() && state.size() < 500000) {
+    if (state.is_array() && state.size() >= 1000000) {
+        error = "birds: state too large";
+        return false;
+    }
+    if (state.is_array()) {
         for (const auto& v : state)
             if (!v.is_number_integer() || v < 0 || v > 255) {
                 error = "birds: invalid state byte";

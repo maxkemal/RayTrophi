@@ -39,6 +39,7 @@ void drawAnimalSection(int page, std::string& error) {
         return value;
     };
     toggle("enabled", "Enable wildlife");
+    toggle("attack_player", "Allow predators to attack player");
     if (page == 7 || page == 0) {
         ImGui::SeparatorText("Sounds & tracks");
         toggle("sounds", "Wildlife sounds");

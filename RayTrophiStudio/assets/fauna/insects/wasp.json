@@ -2,14 +2,19 @@
   "schema_version": 1,
   "id": "insect.wasp",
   "name": "Mountain Wasp",
-  "enabled": true,
+  "enabled": false,
   "model": {
     "recipe": {
       "id": "insect.wasp",
       "plan": "arthropod",
       "preset": "wasp",
       "seed": 1,
-      "params": {}
+      "params": {
+        "wing_chord": 0.24,
+        "wing_span": 1.68,
+        "waist_pinch": 0.88,
+        "roughness": 0.25
+      }
     },
     "scale": 1.0,
     "forward": "+z",

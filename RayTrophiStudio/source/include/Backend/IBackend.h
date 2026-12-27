@@ -433,6 +433,8 @@ struct HairStrandData {
     // kinked curls); >0 = each span sampled into (1<<subdivisions) short LSS sub-segments
     // so the silhouette follows the curve. Set from HairGenerationParams.subdivisions.
     uint32_t subdivisions = 0;
+    Vec3 coatColor = Vec3(0.4f, 0.25f, 0.15f);
+    bool hasCoatColor = false;
 };
 
 struct ShaderProgramData {

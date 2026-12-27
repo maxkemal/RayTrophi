@@ -1,6 +1,7 @@
 #include "Api/RtApiRigMotion.h"
 #include "Animation/RigPoseAuthoring.h"
 #include "Animation/RigClipRuntimeSync.h"
+#include "scene_ui.h"
 #include "Backend/IBackend.h"
 #include "ProjectManager.h"
 #include "RtApiInternal.h"
@@ -44,6 +45,13 @@ class WalkClipCommand final : public SceneCommand {
         context.scene.rigView.pose.hasPreview = false;
         context.scene.rigView.pose.limitHits.clear();
         context.scene.animationDataList.swap(pendingClips);
+        int maxEnd = ui.timeline.getEndFrame();
+        for (const auto &c : context.scene.animationDataList) {
+            if (c && c->endFrame > maxEnd) maxEnd = c->endFrame;
+        }
+        if (maxEnd > ui.timeline.getEndFrame()) {
+            ui.timeline.setEndFrame(maxEnd);
+        }
         RigAuthoring::synchronizeClipRuntime(
             context.scene, context.scene.rigView.pose.character);
         wake(context);
@@ -246,6 +254,70 @@ Result createRigHumanWalkClip(const std::string &character, const std::string &n
                                                     clip, error);
         },
         "Generate human walk clip", "rig_walk_failed");
+}
+
+// A character plays with the limits, contacts and motions of the rig it was made from.
+static RigAuthoring::BodyMotionSettings ownDefinition(const SceneData::ImportedModelContext &model,
+                                                      RigAuthoring::BodyMotionSettings settings) {
+    if (settings.definition.empty()) {
+        for (const auto &doc : RigAuthoring::characterRigDefinitions()) {
+            if (doc["id"] == model.rigTemplateId) {
+                settings.definition = model.rigTemplateId;
+            }
+        }
+    }
+    return settings;
+}
+
+Result listRigMotions(nlohmann::json &output, const std::string &definition) {
+    output = nullptr;
+    try {
+        output = RigAuthoring::listBodyMotions(definition);
+        return output.is_null() ? Result::fail("rig_motion_unknown_definition") : Result::success();
+    } catch (const std::exception &) {
+        return Result::fail("rig_motion_failed");
+    }
+}
+
+Result previewRigMotion(const std::string &character, const RigAuthoring::BodyMotionSettings &settings,
+                        double poseSeconds, nlohmann::json &output) {
+    output = nullptr;
+    if (!g_ctx) {
+        return Result::fail("api_not_bound");
+    }
+    if (renderJobActive()) {
+        return Result::fail("scene_locked");
+    }
+    try {
+        for (const auto &model : g_ctx->scene.importedModelContexts) {
+            if (model.importName != character) {
+                continue;
+            }
+            std::string error;
+            if (!RigAuthoring::inspectBodyMotion(model.nodeHierarchy, model.rigAnatomy, ownDefinition(model, settings),
+                                                 poseSeconds, output, error)) {
+                return Result::fail(error);
+            }
+            output["character"] = character;
+            output["rig_revision"] = model.rigRevision;
+            return Result::success();
+        }
+        return Result::fail("unknown_character");
+    } catch (const std::exception &) {
+        return Result::fail("rig_motion_failed");
+    }
+}
+
+Result createRigMotionClip(const std::string &character, const std::string &name,
+                           const RigAuthoring::BodyMotionSettings &settings, uint64_t revision) {
+    return publishAuthoredClip(
+        character, name, revision,
+        [&](const SceneData::ImportedModelContext &model, AnimationData &clip,
+            std::string &error) {
+            return RigAuthoring::buildBodyMotionClip(model.nodeHierarchy, model.rigAnatomy, ownDefinition(model, settings),
+                                                     clip, error);
+        },
+        "Generate body motion clip", "rig_motion_failed");
 }
 
 Result previewRigRomTest(const std::string &character, const RigAuthoring::RomTestSettings &settings,

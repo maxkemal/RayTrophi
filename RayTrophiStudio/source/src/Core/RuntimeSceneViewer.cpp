@@ -107,6 +107,44 @@ rtapi::Result validateProjectSlice(const std::string& path) {
     // sidecar and the rigid bodies carry the group membership. Only the cutter
     // (Studio) is absent; the recipe's authoring data (sites, seed) is ignored here
     // and reconcileFractureShards() drops bodies whose shard did not come back.
+    const bool hasHairGrooms =
+        metadata.contains("hair") && metadata["hair"].is_object() &&
+        metadata["hair"].contains("grooms") && metadata["hair"]["grooms"].is_object() &&
+        !metadata["hair"]["grooms"].empty();
+    if (hasHairGrooms) {
+        bool hasBakedCards = false;
+        auto scanNodes = [&](const nlohmann::json& arr) {
+            if (!arr.is_array() || hasBakedCards) return;
+            for (const auto& obj : arr) {
+                if (!obj.is_object()) continue;
+                const std::string n = obj.value("node_name", obj.value("name", std::string()));
+                if (n.find("_HairCards") != std::string::npos ||
+                    n.find("HairCards") != std::string::npos) {
+                    hasBakedCards = true;
+                    return;
+                }
+            }
+        };
+        if (metadata.contains("objects")) scanNodes(metadata["objects"]);
+        if (!hasBakedCards && metadata.contains("scene") && metadata["scene"].is_object() &&
+            metadata["scene"].contains("objects")) {
+            scanNodes(metadata["scene"]["objects"]);
+        }
+        if (!hasBakedCards && metadata.contains("models") && metadata["models"].is_array()) {
+            for (const auto& m : metadata["models"]) {
+                if (m.is_object() && m.contains("objects")) scanNodes(m["objects"]);
+            }
+        }
+        if (!hasBakedCards && metadata.contains("instances") && metadata["instances"].is_array()) {
+            for (const auto& inst : metadata["instances"]) {
+                if (inst.is_object() && inst.contains("objects")) scanNodes(inst["objects"]);
+            }
+        }
+        if (!hasBakedCards) {
+            return rtapi::Result::fail(
+                "unsupported_in_player_scene: hair runtime requires baked fur cards (_HairCards)");
+        }
+    }
     return rtapi::Result::success();
 }
 
@@ -409,7 +447,23 @@ rtapi::Result RuntimeSceneViewer::prepareScene() {
         return rtapi::Result::fail("Player character controller setup: missing actor, clips or collision meshes");
     }
     if (context_.renderer.getHairSystem().getGroomCount() != 0) {
-        return rtapi::Result::fail("unsupported_in_player_scene: hair runtime");
+        bool hasBakedFurCards = false;
+        for (const auto& obj : context_.scene.world.objects) {
+            if (auto mesh = std::dynamic_pointer_cast<TriangleMesh>(obj)) {
+                if (mesh->nodeName.find("_HairCards") != std::string::npos ||
+                    mesh->nodeName.find("HairCards") != std::string::npos) {
+                    hasBakedFurCards = true;
+                    break;
+                }
+            }
+        }
+        if (hasBakedFurCards) {
+            context_.renderer.getHairSystem().clearAll();
+            context_.renderer.uploadHairToGPU();
+        } else {
+            return rtapi::Result::fail(
+                "unsupported_in_player_scene: hair runtime requires baked fur cards (_HairCards)");
+        }
     }
 
     // The reference grid is an editor overlay that a project carries in its

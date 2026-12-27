@@ -1,4 +1,5 @@
 #include "Animation/RigPoseView.h"
+#include "Animation/PhysicalAnimation.h"
 #include "Input/ExternalBodyRig.h"
 #include "Animation/RigPoseAuthoring.h"
 #include "Animation/RigPosePreview.h"
@@ -71,6 +72,7 @@ bool needsFileAnimationEvaluation(const SceneData& scene) {
     if (Input::hasExternalBodyRigs(scene)) {
         return true;
     }
+    if(PhysicalAnimation::faceNeedsEvaluation(scene.timeline.current_frame))return true;
     const auto& pose=scene.rigView.pose;
     if(pose.needsEvaluation(scene.timeline.current_frame))return true;
     if(needsIKPlacementEvaluation(scene))return true;

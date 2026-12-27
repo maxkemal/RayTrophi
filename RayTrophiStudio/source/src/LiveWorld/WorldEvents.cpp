@@ -1,4 +1,8 @@
 #include "WorldEventModule.h"
+#include "../Game/HealthDamage.h"
+#include "Game/GameCombat.h"
+#include "Fauna/AnimalWorld.h"
+#include "Animation/RigBodyMotion.h"
 #include "Game/GameModule.h"
 #include "Fauna/AnimalSceneFeed.h"
 #include "Calendar.h"
@@ -98,15 +102,70 @@ struct Events {
     Keys dead;
 };
 }
+namespace {
+bool combatRegistered = false;
+bool playerCombatActive = false;
+
+float contactDamage(bool player, float hp, float damage) {
+    if (!player) {
+        Game::HealthComponent health;
+        health.enabled = true;
+        health.current = hp;
+        health.on_damage_event.clear();
+        health.on_death_event.clear();
+        std::vector<Game::Event> ignored;
+        Game::damageHealth(health, {}, damage, 0.0, ignored);
+        return health.current;
+    }
+    auto& entities = Game::components();
+    const auto* target = entities.find("player");
+    if (!target || !target->health.enabled || target->health.dead) {
+        return 0.f;
+    }
+    if (damage > 0.f) {
+        std::vector<Game::Event> events;
+        std::string error;
+        if (entities.applyDamage("player", damage, Game::runtimeClockSeconds(), events, error)) {
+            for (auto& event : events) {
+                Game::postEvent(std::move(event));
+            }
+        }
+    }
+    return target->health.current;
+}
+}
+
+void bindCombat(Fauna::AnimalInput& input) {
+    if (combatRegistered) {
+        static const float seconds = RigAuthoring::lungeBiteSeconds();
+        input.bite_seconds = seconds;
+        input.combat = contactDamage;
+        input.player_present = input.player_present && playerCombatActive;
+    }
+}
+
 void registerWorldEvents(Game::ModuleRegistry& registry) {
     Game::ModuleHooks hooks;
     hooks.module="living_world";
     hooks.display_name="Living World";
     hooks.optional=false;
     auto events=std::make_shared<Events>();
-    hooks.before_project_open=[events]{ *events=Events{}; };
-    hooks.playtest_start=hooks.playtest_stop=[events](SceneData&){ *events=Events{}; };
-    hooks.live_tick=[events](SceneData& scene,float){ events->tick(eventViewer(scene)); };
+    hooks.before_project_open = [events] {
+        *events = Events{};
+        playerCombatActive = false;
+    };
+    hooks.playtest_start = [events](SceneData&) {
+        *events = Events{};
+        playerCombatActive = true;
+    };
+    hooks.playtest_stop = [events](SceneData&) {
+        *events = Events{};
+        playerCombatActive = false;
+    };
+    hooks.live_tick = [events](SceneData& scene, float) {
+        playerCombatActive = true;
+        events->tick(eventViewer(scene));
+    };
     hooks.playtest_status=[events](SceneData&){
         return nlohmann::json{{"total",events->total},{"recent",events->recent}};
     };
@@ -114,5 +173,6 @@ void registerWorldEvents(Game::ModuleRegistry& registry) {
     for (auto type:types)
         if (!registry.registerEventType(type,hooks.module,error)) throw std::logic_error(error);
     if (!registry.registerHooks(std::move(hooks),error)) throw std::logic_error(error);
+    combatRegistered = true;
 }
 } // namespace LiveWorld

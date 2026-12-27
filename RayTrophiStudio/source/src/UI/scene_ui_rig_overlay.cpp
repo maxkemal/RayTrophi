@@ -20,6 +20,12 @@ struct RigBox {
     std::string character;
     ImVec2 start;
 } box;
+
+bool isFeatherBoneName(const std::string& name) {
+    return name.find("feather") != std::string::npos ||
+           name.find("covert") != std::string::npos ||
+           name.find("plum") != std::string::npos;
+}
 }
 void SceneUI::drawSkeletonOverlay(UIContext& ctx, bool& gizmo_hit) {
     if (ctx.scene.rigView.edit_mode) {
@@ -110,8 +116,10 @@ void SceneUI::drawSkeletonOverlay(UIContext& ctx, bool& gizmo_hit) {
                 RigAuthoring::isBoneSelected(ctx.scene.rigView, b.character, b.name);
             const bool active =
                 ctx.scene.rigView.character == b.character && ctx.scene.rigView.bone == b.name;
+            const bool feather = isFeatherBoneName(b.name);
             const ImU32 color = active       ? IM_COL32(255, 170, 45, 255)
                                 : selected   ? IM_COL32(150, 245, 135, 255)
+                                : feather    ? IM_COL32(120, 175, 200, 65)
                                 : b.weighted ? IM_COL32(90, 215, 245, 215)
                                              : IM_COL32(170, 145, 245, 210);
             const auto parent = points.find(b.parent);
@@ -125,14 +133,17 @@ void SceneUI::drawSkeletonOverlay(UIContext& ctx, bool& gizmo_hit) {
                         ctx.scene.rigView, start.character, start.name);
                     const bool segmentActive = ctx.scene.rigView.character == start.character &&
                                                ctx.scene.rigView.bone == start.name;
+                    const bool segmentFeather = feather || isFeatherBoneName(start.name);
                     const ImU32 segmentColor = segmentActive     ? IM_COL32(255, 170, 45, 255)
                                                : segmentSelected ? IM_COL32(150, 245, 135, 255)
+                                               : segmentFeather  ? IM_COL32(120, 175, 200, 55)
                                                : start.weighted  ? IM_COL32(90, 215, 245, 215)
                                                                  : IM_COL32(170, 145, 245, 210);
-                    draw->AddLine(parent->second, p, segmentColor, segmentSelected ? 3.f : 1.5f);
+                    const float thickness = segmentSelected ? 3.f : (segmentFeather ? 1.f : 1.5f);
+                    draw->AddLine(parent->second, p, segmentColor, thickness);
                 }
             }
-            draw->AddCircleFilled(p, selected ? 5.5f : 3.5f, color);
+            draw->AddCircleFilled(p, selected ? 5.5f : (feather ? 2.f : 3.5f), color);
             if (active)
                 draw->AddText(ImVec2(p.x + 9, p.y - 8), color, b.name.c_str());
             const float dx = io.MousePos.x - p.x, dy = io.MousePos.y - p.y;

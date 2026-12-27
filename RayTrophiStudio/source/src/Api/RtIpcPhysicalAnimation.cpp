@@ -7,6 +7,11 @@ namespace {
 using json = nlohmann::json;
 
 const char* operationFor(const std::string& method) {
+    if (method == "anim.physical.secondary") {
+        return "secondary";
+    }
+    if (method == "rig.face.get") return "face.get";
+    if (method == "rig.face.set") return "face.set";
     if (method == "anim.physical.configure") {
         return "configure";
     }
@@ -35,8 +40,12 @@ bool dispatchPhysicalAnimationIpc(const std::string& method,
 
     output = enqueue([operation, params](UIContext&) {
         json result;
-        const rtapi::Result status = rtapi::physicalAnimationCommand(
-            operation, params, result);
+        const rtapi::Result status = operation == std::string("face.get") ||
+                                             operation == std::string("face.set")
+                                         ? rtapi::faceMotionCommand(
+                                               operation == std::string("face.get") ? "get" : "set",
+                                               params, result)
+                                         : rtapi::physicalAnimationCommand(operation, params, result);
         return status.ok ? std::move(result) : json{{"__error", status.error}};
     });
     return true;

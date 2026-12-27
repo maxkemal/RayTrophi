@@ -229,6 +229,8 @@ inline bool supportsMethod(const std::string &method) {
          method == "anim.set_graph_param" ||
          method == "anim.trigger_graph_param" ||
          method == "anim.state_machines" || method == "anim.force_state" ||
+         method == "rig.face.get" || method == "rig.face.set" ||
+         method == "anim.physical.secondary" ||
          method == "anim.physical.configure" ||
          method == "anim.physical.impact" ||
          method == "anim.physical.status" ||
@@ -253,8 +255,14 @@ inline bool supportsMethod(const std::string &method) {
          method == "game.dynamic_textures" ||
          method == "game.input_record" || method == "game.state" ||
          method == "game.objectives" ||
+         method == "mech.create" || method == "mech.get" ||
+         method == "mech.set_part" || method == "mech.set_channel" ||
+         method == "mech.get_channels" || method == "mech.state" ||
+         method == "mech.remove" || method == "mech.load" ||
+         method == "mech.save" || method == "mech.set_mode" ||
          method.rfind("physics.collider.proxy_set.", 0) == 0 ||
          method == "physics.collider.proxy.set" ||
          method == "physics.collider.proxy.delete";
 }
+
 } // namespace rtipc_product

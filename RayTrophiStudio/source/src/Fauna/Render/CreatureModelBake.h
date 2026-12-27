@@ -20,6 +20,8 @@ struct ModelBake {
     uint64_t localBytes() const;
     uint64_t byteSize() const;
     uint64_t offset(unsigned level) const;
+    // Empty when every offset, index and frame in the table stays inside it.
+    std::string addressError() const;
     uint32_t corners(unsigned level) const;
     void pack(void* mapped) const;
 };

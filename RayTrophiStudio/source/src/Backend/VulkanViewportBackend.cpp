@@ -1,4 +1,5 @@
 #include "Backend/VulkanStartupDiagnostics.h"
+#include "../UI/CharacterStudioView.h"
 #include "Viewport/TreeCardBake.h"
 #include "Backend/TerrainRasterVulkan.h"
 #include "../Viewport/RayFusionScatterRevision.h"
@@ -13,6 +14,7 @@
 #include "Backend/VulkanFailureReporting.h"
 #include "Backend/VulkanMaterialTextureBinding.h"
 #include "Backend/VulkanViewportBackend.h"
+#include "Backend/VulkanShapePass.h"
 #include "../Fauna/Render/InsectRender.h"
 #include "../Fauna/Render/CreatureModelSweep.h"
 #include "Backend/MeshTopologyEdits.h"
@@ -1366,6 +1368,7 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
     std::vector<uint32_t> skinningSPV =
         loadViewportSPV(shaderDir + "/skinning.spv");
     if (!skinningSPV.empty()) {
+      m_device->shapeShaderPath = shaderDir + "/mesh_shapes.spv";
       if (m_device->createSkinningPipeline(skinningSPV)) {
         for (auto &[meshKey, mesh] : m_rasterMeshes) {
           mesh.skinningDescSet = VK_NULL_HANDLE;
@@ -4296,7 +4299,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     mixGrid(::render_settings.grid_fade_distance);
     mixGrid(::render_settings.grid_opacity);
     mixGrid(
-        static_cast<float>(::render_settings.material_preview_lighting_preset));
+        static_cast<float>(CharacterStudio::lighting(::render_settings.material_preview_lighting_preset)));
 
     // ★★★★ Goruntuleme donusumu de bu hash'e GIRMEK ZORUNDA. Girmedigi
     //   surece `post.set_exposure`, tone_mapping, ISO/enstantane/diyafram
@@ -5043,7 +5046,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   const bool rtShadowFrame = prepareRtShadowFrame(
       cmd, sceneWidth, sceneHeight, acquiredFrameSlot,
       useMaterialPreview && hdrPassActive &&
-          ::render_settings.material_preview_lighting_preset ==
+          CharacterStudio::lighting(::render_settings.material_preview_lighting_preset) ==
               MaterialPreviewLightingPreset::Scene &&
           m_interactiveViewport.hdrRenderPassLoad != VK_NULL_HANDLE &&
           m_interactiveViewport.materialPreviewDepthPrepassPipeline !=
@@ -5481,7 +5484,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
               (m_materialPreviewTransmission ? (1u << 8u) : 0u) |
               (depthOnlyPass ? (1u << 30u) : 0u);
           mpPush.materialMeta[2] = static_cast<uint32_t>(
-              ::render_settings.material_preview_lighting_preset);
+              CharacterStudio::lighting(::render_settings.material_preview_lighting_preset));
           mpPush.materialMeta[3] =
               m_interactiveViewport.materialPreviewTextureArrayLen;
 
@@ -5669,7 +5672,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
               2u | (m_materialPreviewTransmission ? (1u << 8u) : 0u) |
               (depthOnlyPass ? (1u << 30u) : 0u);
           mpPush.materialMeta[2] = static_cast<uint32_t>(
-              ::render_settings.material_preview_lighting_preset);
+              CharacterStudio::lighting(::render_settings.material_preview_lighting_preset));
           mpPush.materialMeta[3] =
               m_interactiveViewport.materialPreviewTextureArrayLen;
           vkCmdPushConstants(
@@ -5736,7 +5739,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
             previewQuality | (m_materialPreviewTransmission ? (1u << 8u) : 0u) |
             (depthOnlyPass ? (1u << 30u) : 0u);
         spherePush.materialMeta[2] = static_cast<uint32_t>(
-            ::render_settings.material_preview_lighting_preset);
+            CharacterStudio::lighting(::render_settings.material_preview_lighting_preset));
         spherePush.materialMeta[3] =
             m_interactiveViewport.materialPreviewTextureArrayLen;
         if (depthOnlyPass) {
@@ -5790,7 +5793,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
                    : 2u) |
               (m_materialPreviewTransmission ? (1u << 8u) : 0u);
           visibilityPush.materialMeta[2] = static_cast<uint32_t>(
-              ::render_settings.material_preview_lighting_preset);
+              CharacterStudio::lighting(::render_settings.material_preview_lighting_preset));
           visibilityPush.materialMeta[3] =
               m_interactiveViewport.materialPreviewTextureArrayLen;
           vkCmdEndRenderPass(cmd);
@@ -7785,6 +7788,8 @@ bool VulkanViewportBackend::refitRasterMeshSoA(
     Norig = g->get_attribute_data<Vec3>("N");
   const Vec2 *UV = g->get_attribute_data<Vec2>("uv");
   const uint16_t *matIDs = g->get_attribute_data<uint16_t>("materialID");
+  DNA::ShapeBase shaped;
+  shaped.evaluate(*g, Porig, Norig);
   if (!Porig)
     return false;
 
@@ -7967,7 +7972,7 @@ bool VulkanViewportBackend::refitRasterMeshSoA(
           }
         }
 
-        const uint32_t mid = matIDs ? static_cast<uint32_t>(matIDs[soaV]) : 0u;
+        uint32_t mid = matIDs ? static_cast<uint32_t>(matIDs[soaV]) : 0u;
         if (rmb.cpuMatIds[slot] != mid) {
           rmb.cpuMatIds[slot] = mid;
           if (s < mLo)
@@ -8407,7 +8412,13 @@ bool VulkanViewportBackend::patchRasterMeshTriangles(
 }
 
 void VulkanViewportBackend::buildRasterGeometry(
-    const std::vector<std::shared_ptr<Hittable>> &objects) {
+    const std::vector<std::shared_ptr<Hittable>> &sourceObjects) {
+#ifdef RT_PLAYER
+  const auto& objects = sourceObjects;
+#else
+  CharacterStudio::Objects subset;
+  const auto& objects = CharacterStudio::filter(sourceObjects, subset) ? subset : sourceObjects;
+#endif
   RTPERF_SCOPE("accel.vulkan_solid.raster_geometry");
   if (!m_device || !m_device->isInitialized()) {
     SCENE_LOG_WARN("[ViewportRaster] buildRasterGeometry skipped: device not "
@@ -9195,6 +9206,7 @@ void VulkanViewportBackend::buildRasterGeometry(
     bool spawned = false;
     RasterKeep::Stamp stamp;
     bool kept = false; // nothing staged: the mesh of the last build stays
+    std::shared_ptr<VulkanRT::ShapeBinding> shapeBinding;
     const DNA::GeometryDetail *source = nullptr; // its corners outlive a kept group
   };
 
@@ -9344,6 +9356,9 @@ void VulkanViewportBackend::buildRasterGeometry(
       if (!Po)
         return;
 
+      DNA::ShapeBase shaped;
+      shaped.evaluate(*geom, Po, No);
+      if (!Po) return;
       std::string nodeName =
           mesh->nodeName.empty()
               ? ("[Solo-" + std::to_string(groups.size()) + "]")
@@ -9367,8 +9382,9 @@ void VulkanViewportBackend::buildRasterGeometry(
         g.visible = mesh->visible;
         g.spawned = LiveWorld::sceneSpawns().owns(nodeName);
         g.source = geom;
+        g.shapeBinding = VulkanRT::bindShapes(mesh->geometry, true);
         g.stamp.terrain = g.terrain;
-        if (!mesh->hasSkinWeights()) {
+        if (!g.shapeBinding && !mesh->hasSkinWeights()) {
           g.stamp.indices = RasterKeep::hash(geom->indices);
           g.stamp.tint = PlantVertexTint::stamp(mesh, *geom);
           // Spawned copies are staged: they may share the mesh of another object.
@@ -9546,7 +9562,7 @@ void VulkanViewportBackend::buildRasterGeometry(
     if (!grp.boneIndices.empty())
       grp.stamp.skin = RasterKeep::mix(RasterKeep::hash(grp.boneIndices),
                                        RasterKeep::hash(grp.boneWeights));
-    if (!grp.kept && !triangleSkin) {
+    if (!grp.kept && !triangleSkin && !grp.shapeBinding) {
       const auto *old = previous.candidate(grp.meshKey);
       const auto stamp = keptBefore.stamps.find(grp.meshKey);
       grp.kept = old && stamp != keptBefore.stamps.end() && stamp->second == grp.stamp &&
@@ -9739,6 +9755,7 @@ void VulkanViewportBackend::buildRasterGeometry(
       rmb.matIdsHashValid = false; // RayFusion bounce signature cache
       rmb.cpuUVs = std::move(grp.uvs);
       rmb.shadowGroups = Backend::ShadowGroupPlan::make(rmb, grp.indices, grp.transform);
+      rmb.shapeBinding = grp.shapeBinding;
       m_rasterMeshes[grp.meshKey] = std::move(rmb);
     }
     m_rasterMeshes.at(grp.meshKey).spawnOwned = grp.spawned;
@@ -10614,6 +10631,13 @@ void VulkanViewportBackend::syncRasterSkinnedVertices(
   if (m_device) {
     if (!m_rasterSkinningBatch) {
       m_rasterSkinningBatch = std::make_shared<RasterSkinningBatchState>();
+    }
+    for (auto& entry : m_rasterMeshes) {
+        auto& mesh = entry.second;
+        if (mesh.hasSkinning && mesh.shapeBinding) {
+            VulkanRT::updateShapeBase(*m_device, *mesh.shapeBinding, mesh.baseVertexBuffer,
+                                      mesh.baseNormalBuffer, mesh.vertexCount);
+        }
     }
     const bool batchOk = dispatchRasterSkinningBatchAsync(
         *m_device, *m_rasterSkinningBatch, m_rasterMeshes, boneMatrices,

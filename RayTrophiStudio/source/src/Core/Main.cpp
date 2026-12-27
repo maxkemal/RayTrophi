@@ -12,6 +12,7 @@
 #include "Backend/VulkanRecoveryPolicy.h"
 #include "Viewport/ViewportGpuWorkPolicy.h"
 #include "Game/GameRuntime.h"
+#include "Mech/MechScene.h"
 #include "Game/DynamicTextures.h"
 #include "Viewport/ViewportPresentationStats.h"
 #include "PostProcess/PostService.h"
@@ -7162,7 +7163,8 @@ int main(int argc, char* argv[]) try {
         const auto& playtest = Game::playtest();
         const bool live_work = playtest.active
             ? (!playtest.paused || playtest.step_pending)
-            : (!g_sim_timeline_mode && ui_ctx.scene.anySimulationRuntimeEnabled());
+            : (!g_sim_timeline_mode &&
+               (ui_ctx.scene.anySimulationRuntimeEnabled() || Mech::hasActiveVehicles(ui_ctx.scene)));
         const bool rendering_active = live_work || did_render_this_frame || start_render ||
                            autonomous_anim_graph_playing || pending_scene_refresh ||
                                        ui_ctx.render_settings.is_rendering_active;

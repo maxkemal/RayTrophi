@@ -33,6 +33,7 @@
 #include "RtUpscaleBindings.h"
 #include "RtReflectionBindings.h"
 #include "RtRigBindings.h"
+#include "RtPythonMech.h"
 #include "RtClipBindingBindings.h"
 /*
 * =========================================================================
@@ -76,6 +77,7 @@
 #include "Api/RtApiScene.h"
 #include "Api/RtApiPerf.h"
 #include "Api/RtApiMeshTools.h"
+#include "RtPythonMeshShapes.h"
 #include "Api/RtApiViewport.h"
 #include "Api/RtApiTerrain.h"
 #include "Api/RtApiCore.h"
@@ -761,6 +763,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     mesh.def("recompute_normals", [](const std::string& name) {
         requireResult(rtapi::recomputeMeshNormals(name));
     }, py::arg("name"));
+    rtpy::registerMeshShapes(mesh);
     rtpy::registerMeshEditBindings(mesh);
 
     // ── 2D Spline authoring (shared rtapi core) ─────────────────────────
@@ -5287,6 +5290,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         RT_HAIR_PY_FIELD(physics_damping); RT_HAIR_PY_FIELD(physics_stiffness);
         RT_HAIR_PY_FIELD(physics_mass); RT_HAIR_PY_FIELD(use_tangent_shading);
         RT_HAIR_PY_FIELD(use_bspline); RT_HAIR_PY_FIELD(subdivisions);
+        RT_HAIR_PY_FIELD(use_mesh_map); RT_HAIR_PY_FIELD(lift);
 #undef RT_HAIR_PY_FIELD
         return d;
     };
@@ -5297,6 +5301,19 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["point_count"] = info.point_count; d["material"] = info.material;
         d["visible"] = info.visible; d["dirty"] = info.dirty;
         d["settings"] = hair_settings_to_dict(info.settings);
+        if (!info.strands.empty()) {
+            py::list strands_list;
+            for (const auto& s : info.strands) {
+                py::list pts;
+                for (const auto& p : s.points) pts.append(py::make_tuple(p.x, p.y, p.z));
+                py::dict sd;
+                sd["points"] = pts;
+                sd["has_coat_color"] = s.has_coat_color;
+                sd["coat_color"] = py::make_tuple(s.coat_color.x, s.coat_color.y, s.coat_color.z);
+                strands_list.append(sd);
+            }
+            d["strands"] = strands_list;
+        }
         return d;
     };
     auto apply_hair_kwargs = [](rtapi::HairSettings& s, const py::kwargs& k) {
@@ -5313,6 +5330,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         RT_HAIR_KW(physics_damping, float); RT_HAIR_KW(physics_stiffness, float);
         RT_HAIR_KW(physics_mass, float); RT_HAIR_KW(use_tangent_shading, bool);
         RT_HAIR_KW(use_bspline, bool); RT_HAIR_KW(subdivisions, uint32_t);
+        RT_HAIR_KW(use_mesh_map, bool); RT_HAIR_KW(lift, float);
 #undef RT_HAIR_KW
     };
     hair.def("list", [hair_info_to_dict]() {
@@ -5321,10 +5339,10 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         py::list out; for (const auto& groom : grooms) out.append(hair_info_to_dict(groom));
         return out;
     });
-    hair.def("get", [hair_info_to_dict](const std::string& name) {
-        rtapi::HairGroomInfo info; requireResult(rtapi::getHairGroom(name, info));
+    hair.def("get", [hair_info_to_dict](const std::string& name, bool include_strands) {
+        rtapi::HairGroomInfo info; requireResult(rtapi::getHairGroom(name, info, include_strands));
         return hair_info_to_dict(info);
-    }, py::arg("name"));
+    }, py::arg("name"), py::arg("include_strands") = false);
     hair.def("create", [hair_info_to_dict, apply_hair_kwargs](const std::string& mesh,
              const std::string& name, const py::kwargs& kwargs) {
         rtapi::HairSettings settings; apply_hair_kwargs(settings, kwargs);
@@ -6440,6 +6458,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
 
     registerUvPython(module);
     registerRigPython(module);
+    registerMechPython(module);
     py::module_ project = module.def_submodule("project", "Project file operations");
     project.def("path", &rtapi::currentProjectPath);
     project.def("save", [](const std::string& path) {
@@ -7229,6 +7248,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["open_editors"] = s.open_editors;
         d["sim_graph_scope"] = s.sim_graph_scope;
         d["sim_graph_owner"] = s.sim_graph_owner;
+        d["properties_tab"] = s.properties_tab;
         return d;
     }, "Which bottom editor is on screen right now.");
     editor.def("set_bottom_editor", [](const std::string& name) {
@@ -7236,6 +7256,10 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     }, py::arg("name"),
        "none|dope_sheet|graph_editor|console|assets|simulation|geometry|"
        "material|terrain|anim_graph");
+    editor.def("set_properties_tab", [](const std::string& name) {
+        requireResult(rtapi::setPropertiesTab(name));
+    }, py::arg("name"),
+       "character_studio");
     editor.def("set_node_domain", [](const std::string& name) {
         requireResult(rtapi::setNodeEditorDomain(name));
     }, py::arg("name"),

@@ -25,6 +25,12 @@ py::object run(const char* operation, const py::dict& params) {
     return toPython(output);
 }
 
+py::object runFace(const char* operation, const py::dict& params) {
+    nlohmann::json output;
+    requireResult(rtapi::faceMotionCommand(operation, fromPython(params), output));
+    return toPython(output);
+}
+
 } // namespace
 
 namespace rtpy {
@@ -32,6 +38,9 @@ namespace rtpy {
 void registerPhysicalAnimationBindings(py::module_& anim) {
     py::module_ physical = anim.def_submodule(
         "physical", "Physics-driven animation pose and impact controls");
+    physical.def("secondary", [](const py::dict& params) {
+        return run("secondary", params);
+    }, py::arg("params"));
     physical.def("configure", [](const py::dict& params) {
         return run("configure", params);
     }, py::arg("params") = py::dict());
@@ -44,6 +53,16 @@ void registerPhysicalAnimationBindings(py::module_& anim) {
     physical.def("reset", [](const py::dict& params) {
         return run("reset", params);
     }, py::arg("params") = py::dict());
+}
+
+void registerFaceMotionBindings(py::module_& rig) {
+    auto face = rig.def_submodule("face", "Character face and expression controls");
+    face.def("get", [](const py::dict& params) {
+        return runFace("get", params);
+    }, py::arg("params"));
+    face.def("set", [](const py::dict& params) {
+        return runFace("set", params);
+    }, py::arg("params"));
 }
 
 } // namespace rtpy

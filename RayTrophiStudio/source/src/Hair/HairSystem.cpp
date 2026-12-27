@@ -1,4 +1,4 @@
-﻿/*
+/*
  * =========================================================================
  * Project:       RayTrophi Studio
  * File:          HairSystem.cpp
@@ -310,14 +310,43 @@ void HairSystem::generateOnMesh(
     
     if (totalArea < 1e-6f) return;
     
-    // Build CDF for importance sampling triangles by area
+    // Build CDF for importance sampling triangles by area (culling zero-fur triangles and
+    // scaling density inversely with fur_length when useMeshMap is on so short-furred
+    // regions like face and paws receive >=3x higher strand density).
     std::vector<float> cdf;
     cdf.reserve(triangles.size());
     float cumulative = 0.0f;
-    for (float area : triangleAreas) {
-        cumulative += area / totalArea;
+    const float refFurLen = (std::max)(params.length, 0.02f);
+    for (size_t ti = 0; ti < triangles.size(); ++ti) {
+        float weight = triangleAreas[ti];
+        if (params.useMeshMap) {
+            const auto& parent = triangles[ti]->parentMesh;
+            const uint32_t fi = triangles[ti]->faceIndex;
+            if (parent && parent->geometry) {
+                const auto* furLen = parent->geometry->get_attribute_data<float>("fur_length");
+                if (furLen && fi * 3 + 2 < parent->geometry->indices.size()) {
+                    const uint32_t i0 = parent->geometry->indices[fi * 3 + 0];
+                    const uint32_t i1 = parent->geometry->indices[fi * 3 + 1];
+                    const uint32_t i2 = parent->geometry->indices[fi * 3 + 2];
+                    if (furLen[i0] < 0.001f && furLen[i1] < 0.001f && furLen[i2] < 0.001f) {
+                        weight = 0.0f;
+                    } else {
+                        const float avgLen = (furLen[i0] + furLen[i1] + furLen[i2]) / 3.0f;
+                        const float densityBoost = std::clamp(
+                            refFurLen / (std::max)(avgLen, 0.005f), 1.0f, 4.0f);
+                        weight *= densityBoost;
+                    }
+                }
+            }
+        }
+        cumulative += weight;
         cdf.push_back(cumulative);
     }
+    if (cumulative <= 1e-12f) {
+        groom.guides.clear();
+        return;
+    }
+    for (float& c : cdf) c /= cumulative;
     
     // Generate guide strands. Each guide is independent (samples the surface, builds its
     // own strand), so pre-size and fill in parallel. A per-guide deterministic RNG (seeded
@@ -334,21 +363,59 @@ void HairSystem::generateOnMesh(
     for (int i = 0; i < static_cast<int>(params.guideCount); ++i) {
         ThreadSafeRNG rng(guideSeedBase + static_cast<uint32_t>(i) * 2654435761u);
 
-        // Sample triangle by area
-        float r = rng.random();
-        auto it = std::lower_bound(cdf.begin(), cdf.end(), r);
-        size_t triIndex = std::distance(cdf.begin(), it);
-        triIndex = std::min(triIndex, triangles.size() - 1);
+        // Sample triangle by area (retry up to 8 times if interpolated fur_length < 0.001 m)
+        size_t triIndex = 0;
+        float u = 0.0f, v = 0.0f;
+        float mapFurLen = 1.0f;
+        bool hasMapLen = false;
+        bool hasMapDir = false;
+        bool hasMapColor = false;
+        Vec3 mapDirLocal(0, 1, 0);
+        Vec3 mapColor(0.4f, 0.25f, 0.15f);
+
+        for (int attempt = 0; attempt < 8; ++attempt) {
+            float r = rng.random();
+            auto it = std::lower_bound(cdf.begin(), cdf.end(), r);
+            triIndex = std::distance(cdf.begin(), it);
+            triIndex = std::min(triIndex, triangles.size() - 1);
+
+            u = rng.random();
+            v = rng.random();
+            if (u + v > 1.0f) {
+                u = 1.0f - u;
+                v = 1.0f - v;
+            }
+            if (!params.useMeshMap) break;
+
+            const auto& parent = triangles[triIndex]->parentMesh;
+            const uint32_t fi = triangles[triIndex]->faceIndex;
+            if (!parent || !parent->geometry || fi * 3 + 2 >= parent->geometry->indices.size()) break;
+            const auto& geom = *parent->geometry;
+            const uint32_t i0 = geom.indices[fi * 3 + 0];
+            const uint32_t i1 = geom.indices[fi * 3 + 1];
+            const uint32_t i2 = geom.indices[fi * 3 + 2];
+            const float w = 1.0f - u - v;
+
+            const auto* furLenAttr = geom.get_attribute_data<float>("fur_length");
+            if (furLenAttr) {
+                hasMapLen = true;
+                mapFurLen = furLenAttr[i0] * w + furLenAttr[i1] * u + furLenAttr[i2] * v;
+                if (mapFurLen < 0.001f && attempt < 7) continue;
+            }
+            const auto* furDirAttr = geom.get_attribute_data<Vec3>("fur_dir");
+            if (furDirAttr) {
+                hasMapDir = true;
+                mapDirLocal = furDirAttr[i0] * w + furDirAttr[i1] * u + furDirAttr[i2] * v;
+            }
+            const auto* coatColAttr = geom.get_attribute_data<Vec3>("coat_color");
+            if (coatColAttr) {
+                hasMapColor = true;
+                mapColor = coatColAttr[i0] * w + coatColAttr[i1] * u + coatColAttr[i2] * v;
+            }
+            break;
+        }
 
         const auto& tri = triangles[triIndex];
-
-        // Sample point on triangle (barycentric)
-        float u = rng.random();
-        float v = rng.random();
-        if (u + v > 1.0f) {
-            u = 1.0f - u;
-            v = 1.0f - v;
-        }
 
         Vec3 normal;
         Vec2 rootUV;
@@ -391,6 +458,29 @@ void HairSystem::generateOnMesh(
         // Calculate strand length with variation
         float lengthVariation = 1.0f + (rng.random() - 0.5f) * 2.0f * params.lengthVariation;
         float strandLength = params.length * lengthVariation;
+        if (params.useMeshMap && hasMapLen) {
+            strandLength = (mapFurLen >= 0.001f) ? (params.length * mapFurLen * lengthVariation) : 0.0f;
+        }
+
+        Vec3 guideDir = normal;
+        if (params.useMeshMap && hasMapDir) {
+            const Matrix4x4& xform = meshSkinned ? groom.initialMeshTransform : tri->getTransformMatrix();
+            Vec3 worldDir = xform.transform_vector(mapDirLocal);
+            if (worldDir.length_squared() > 1e-12f) {
+                worldDir.normalize();
+                const float lift = std::clamp(params.lift, 0.0f, 1.0f);
+                Vec3 blended = worldDir * (1.0f - lift) + normal * lift;
+                if (blended.length_squared() > 1e-12f) {
+                    guideDir = blended.normalize();
+                }
+            }
+        }
+        if (params.useMeshMap && hasMapColor) {
+            strand.hasCoatColor = true;
+            strand.coatColor = mapColor;
+        } else {
+            strand.hasCoatColor = false;
+        }
 
         strand.baseRootPos = rootPos;
         strand.baseLength = strandLength;
@@ -401,7 +491,7 @@ void HairSystem::generateOnMesh(
         float div = (params.pointsPerStrand > 1) ? static_cast<float>(params.pointsPerStrand - 1) : 1.0f;
         for (uint32_t p = 0; p < params.pointsPerStrand; ++p) {
             float t = static_cast<float>(p) / div;
-            strand.groomedPositions[p] = rootPos + normal * (t * strandLength);
+            strand.groomedPositions[p] = rootPos + guideDir * (t * strandLength);
         }
 
         // Skinning Data Initialization
@@ -481,6 +571,8 @@ void generateChildStrand(HairStrand& child, const HairStrand& guide,
     child.meshMaterialID = guide.meshMaterialID;
     child.type           = StrandType::INTERPOLATED;
     child.rootUV         = guide.rootUV;
+    child.coatColor      = guide.coatColor;
+    child.hasCoatColor   = guide.hasCoatColor;
     child.randomSeed     = rng.random();
     child.rootRadius     = guide.rootRadius * rng.random(0.7f, 1.0f);
 
@@ -1774,7 +1866,9 @@ void to_json(nlohmann::json& j, const HairGenerationParams& p) {
         {"useDynamics", p.useDynamics},
         {"physicsDamping", p.physicsDamping},
         {"physicsStiffness", p.physicsStiffness},
-        {"physicsMass", p.physicsMass}
+        {"physicsMass", p.physicsMass},
+        {"useMeshMap", p.useMeshMap},
+        {"lift", p.lift}
     };
 }
 
@@ -1806,6 +1900,8 @@ void from_json(const nlohmann::json& j, HairGenerationParams& p) {
     p.physicsDamping = j.value("physicsDamping", 0.95f);
     p.physicsStiffness = j.value("physicsStiffness", 0.1f);
     p.physicsMass = j.value("physicsMass", 1.0f);
+    p.useMeshMap = j.value("useMeshMap", false);
+    p.lift = j.value("lift", 0.25f);
 }
 static nlohmann::json mat4ToJson(const Matrix4x4& m) {
     nlohmann::json j = nlohmann::json::array();
@@ -1846,10 +1942,8 @@ nlohmann::json HairSystem::serialize(std::ostream* binaryOut) const {
         if (binaryOut) {
             // Binary Serialization (Fast)
             g["storage"] = "binary";
-            // v2 appends the scalp-binding fields (triangleIndex, barycentricUV) and the
-            // rest pose. Without them a reloaded groom could not skin: it had no idea
-            // which face each guide sat on. Readers without the key fall back to v1.
-            g["binaryVersion"] = 2;
+            // v2 appends scalp-binding + rest pose; v3 appends per-strand coatColor.
+            g["binaryVersion"] = 3;
             
             // Record start offset
             std::streampos startPos = binaryOut->tellp();
@@ -1896,6 +1990,9 @@ nlohmann::json HairSystem::serialize(std::ostream* binaryOut) const {
                 if (numRest > 0) {
                     binaryOut->write(reinterpret_cast<const char*>(strand.restGroomedPositions.data()), numRest * sizeof(Vec3));
                 }
+                const uint8_t hasCoat = strand.hasCoatColor ? 1u : 0u;
+                binaryOut->write(reinterpret_cast<const char*>(&hasCoat), sizeof(hasCoat));
+                binaryOut->write(reinterpret_cast<const char*>(&strand.coatColor), sizeof(strand.coatColor));
             }
 
             // Write Interpolated (Optional - can be regenerated, but saving preserves exact state)
@@ -1936,6 +2033,9 @@ nlohmann::json HairSystem::serialize(std::ostream* binaryOut) const {
                 uint32_t numRest = (uint32_t)strand.restGroomedPositions.size();
                 binaryOut->write(reinterpret_cast<const char*>(&numRest), sizeof(numRest));
                 if (numRest > 0) binaryOut->write(reinterpret_cast<const char*>(strand.restGroomedPositions.data()), numRest * sizeof(Vec3));
+                const uint8_t hasCoat = strand.hasCoatColor ? 1u : 0u;
+                binaryOut->write(reinterpret_cast<const char*>(&hasCoat), sizeof(hasCoat));
+                binaryOut->write(reinterpret_cast<const char*>(&strand.coatColor), sizeof(strand.coatColor));
             }
 
             std::streampos endPos = binaryOut->tellp();
@@ -2024,6 +2124,12 @@ void HairSystem::deserialize(const nlohmann::json& j, std::istream* binaryIn) {
                             s.restGroomedPositions.resize(numRest);
                             binaryIn->read(reinterpret_cast<char*>(s.restGroomedPositions.data()), numRest * sizeof(Vec3));
                         }
+                        if (binVersion >= 3) {
+                            uint8_t hasCoat = 0u;
+                            binaryIn->read(reinterpret_cast<char*>(&hasCoat), sizeof(hasCoat));
+                            s.hasCoatColor = (hasCoat != 0u);
+                            binaryIn->read(reinterpret_cast<char*>(&s.coatColor), sizeof(s.coatColor));
+                        }
                     } else {
                         // v1 never stored the binding; the rest pose is the loaded groom pose,
                         // which is what the pre-v2 runtime effectively used anyway.
@@ -2066,5 +2172,20 @@ void HairSystem::deserialize(const nlohmann::json& j, std::istream* binaryIn) {
 // ============================================================================
 // GPU Grooming / Brushing Implementation
 // ============================================================================
+
+bool HairSystem::appendGroom(HairGroom&& groom) {
+    std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    if (groom.name.empty() || groom.guides.empty()) {
+        return false;
+    }
+    const auto name = groom.name;
+    if (!m_grooms.try_emplace(name, std::move(groom)).second) {
+        return false;
+    }
+    m_statsDirty = true;
+    m_cpuBvhDirty = true;
+    m_bvhDirty = true;
+    return true;
+}
 
 } // namespace Hair

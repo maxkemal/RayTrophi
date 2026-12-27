@@ -1,0 +1,30 @@
+#version 450
+layout(local_size_x = 128) in;
+// Each output record contains the bind pose and a range in the sparse tail.
+// Raster records can reference the same range at several triangle corners.
+layout(std430, binding = 0) readonly buffer Records { uint words[]; };
+layout(std430, binding = 5) writeonly buffer Positions { float positions[]; };
+layout(std430, binding = 6) writeonly buffer Normals { float normals[]; };
+layout(push_constant) uniform Params { uint count; uint first; } pc;
+
+vec3 triple(uint i) {
+    return uintBitsToFloat(uvec3(words[i], words[i+1], words[i+2]));
+}
+
+void main() {
+    uint v = pc.first + gl_GlobalInvocationID.x;
+    if (v >= pc.count) return;
+    uint r = v * 8;
+    vec3 p = triple(r);
+    vec3 n = triple(r + 3);
+    for (uint i = words[r+6]; i < words[r+7]; i += 7) {
+        float w = uintBitsToFloat(words[i]);
+        p += w * triple(i+1);
+        n += w * triple(i+4);
+    }
+    if (dot(n,n) > 0.0) n = normalize(n);
+    for (uint c = 0; c < 3; ++c) {
+        positions[3*v+c] = p[c];
+        normals[3*v+c] = n[c];
+    }
+}

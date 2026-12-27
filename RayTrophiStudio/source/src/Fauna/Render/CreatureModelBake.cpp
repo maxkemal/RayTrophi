@@ -1,4 +1,5 @@
 #include "CreatureModelBake.h"
+#include "BirdModelBake.h"
 #include "CreaturePosePacking.h"
 #include "CreatureBakeCache.h"
 #include "../ModelSpec.h"
@@ -140,6 +141,11 @@ static ModelBake bakeLevel(const ModelSpec& spec, CreatureKind kind) {
 }
 
 ModelBake bakeModelAsset(const ModelSpec& spec, CreatureKind kind) {
+    if (isBirdBodySpec(spec, kind)) {
+        ModelBake birdOut;
+        bakeBirdBodyAsset(spec, birdOut);
+        return birdOut;
+    }
     if (spec.recipe) {
         ModelBake failed;
         try {
@@ -192,6 +198,53 @@ ModelBake bakeModelAsset(const ModelSpec& spec, CreatureKind kind) {
         result.error = e.what();
     }
     return result;
+}
+
+std::string ModelBake::addressError() const {
+    const auto& words = model.textureWords;
+    const size_t vertices = model.surface.size();
+    auto badMap = [&](uint32_t slot) {
+        const uint64_t map = slot & 0x7fffffffu;
+        if (map == 0) return false;
+        if (map + 5 > words.size() || words[map] == 0 || words[map + 1] == 0 || words[map + 2] > 31 ||
+            map + 6 + words[map + 2] > words.size()) return true;
+        for (uint32_t level = 0; level <= words[map + 2]; ++level) {
+            const uint64_t w = (std::max)(1u, words[map] >> level), h = (std::max)(1u, words[map + 1] >> level);
+            if (words[map + 5 + level] + w * h > words.size()) return true;
+        }
+        return false;
+    };
+    if (!model.materialOffsets.empty() && model.materialOffsets.size() != vertices) return "material offset count";
+    uint32_t checked = 0;
+    for (const uint32_t block : model.materialOffsets) {
+        if (block == 0 || block == checked) continue;
+        if (uint64_t(block) + 6 > words.size()) return "material offset out of range";
+        if (badMap(words[block]) || badMap(words[block + 1])) return "texture map out of range";
+        checked = block;
+    }
+    for (const auto& detail : model.detail) {
+        for (const uint32_t index : detail.indices) {
+            if (index >= vertices) return "vertex index out of range";
+        }
+    }
+    if (skeletal) {
+        if (poseWords.size() < 2) return "skeletal table is empty";
+        const uint64_t joints = poseWords[0], frames = poseWords[1];
+        if (!joints || !frames || poseWords.size() < 2 + vertices * 12 + joints * frames * 12) return "skeletal table size";
+        for (size_t v = 0; v < vertices; ++v) {
+            for (const size_t k : {size_t(6), size_t(7)}) {
+                const uint32_t ids = poseWords[2 + v * 12 + k];
+                if ((ids & 65535u) >= joints || (ids >> 16) >= joints) return "joint index out of range";
+            }
+        }
+        for (const auto& clip : model.clips) {
+            if (clip.frames && uint64_t(clip.firstFrame) + clip.frames > frames) return "clip frame out of range";
+        }
+    }
+    for (const auto& level : levels) {
+        if (auto error = level.addressError(); !error.empty()) return error;
+    }
+    return {};
 }
 
 uint32_t ModelBake::corners(unsigned level) const {

@@ -26,12 +26,15 @@ layout(std430, set = 0, binding = 0) readonly buffer GuideBuf { vec4 guidePts[];
 // Output: matches VulkanRT::HairSegmentGPU (80 bytes) and the .rint's HairSegmentGPU.
 struct HairSegmentGPU {
     vec4 cp0; vec4 cp1; vec4 cp2; vec4 cp3;   // xyz = pos, w = radius
-    uint strandID; uint groomID; uint materialID; uint padding;
+    uint strandID; uint groomID; uint materialID; uint packedCoatColor;
 };
 layout(std430, set = 0, binding = 1) writeonly buffer SegBuf { HairSegmentGPU segs[]; };
 
 // Output: matches VkAabbPositionsKHR (6 floats: min.xyz, max.xyz), tightly packed.
 layout(std430, set = 0, binding = 2) writeonly buffer AabbBuf { float aabb[]; };
+
+// Per-guide packed RGBA8 coat_color (bits 24..31 = 0xFF when valid, 0 when unused).
+layout(std430, set = 0, binding = 3) readonly buffer GuideCoatBuf { uint guideCoat[]; };
 
 layout(push_constant) uniform PC {
     mat4 transform;      // groom.transform (delta) applied to every emitted point
@@ -48,6 +51,7 @@ layout(push_constant) uniform PC {
     float clumpiness;
     float frizz;
     uint  childBaseSeed;     // 54321 + name.length()
+    uint  guideColorOffset;  // first guide of this groom in guideCoat
 } pc;
 
 const float PI     = 3.14159265358979323846;
@@ -102,20 +106,20 @@ uint spanRate(vec4 c0, vec4 c1, vec4 c2, vec4 c3, uint Kmax) {
 // Degenerate segment + AABB written into an unused reserved slot: a zero-length point at
 // the origin. hair_intersection.rint's rounded-cone solve produces no hit for it, and the
 // zero-size AABB is culled by the BVH.
-void writeDegenerate(uint slot, uint strandID) {
+void writeDegenerate(uint slot, uint strandID, uint packedCoat) {
     HairSegmentGPU s;
     s.cp0 = vec4(0.0); s.cp1 = vec4(0.0); s.cp2 = vec4(0.0); s.cp3 = vec4(0.0);
-    s.strandID = strandID; s.groomID = pc.groomIndex; s.materialID = pc.groomIndex; s.padding = 0u;
+    s.strandID = strandID; s.groomID = pc.groomIndex; s.materialID = pc.groomIndex; s.packedCoatColor = packedCoat;
     segs[slot] = s;
     uint a = slot * 6u;
     aabb[a+0u]=0.0; aabb[a+1u]=0.0; aabb[a+2u]=0.0;
     aabb[a+3u]=0.0; aabb[a+4u]=0.0; aabb[a+5u]=0.0;
 }
 
-void writeSeg(uint slot, uint strandID, vec4 cp0, vec4 cp1, vec4 cp2, vec4 cp3) {
+void writeSeg(uint slot, uint strandID, uint packedCoat, vec4 cp0, vec4 cp1, vec4 cp2, vec4 cp3) {
     HairSegmentGPU s;
     s.cp0 = cp0; s.cp1 = cp1; s.cp2 = cp2; s.cp3 = cp3;
-    s.strandID = strandID; s.groomID = pc.groomIndex; s.materialID = pc.groomIndex; s.padding = 0u;
+    s.strandID = strandID; s.groomID = pc.groomIndex; s.materialID = pc.groomIndex; s.packedCoatColor = packedCoat;
     segs[slot] = s;
 
     // LSS-tight AABB over the two spline endpoints (matches uploadHairStrands exactly).
@@ -209,6 +213,7 @@ void main() {
     // the SAME for every strand of a groom (spans depends only on pointsPerStrand), so the
     // host reserves guideCount*kids*spans*Kmax and this index is collision-free.
     uint strandSegBase = pc.segmentBase + tid * spans * Kmax;
+    uint packedCoat = guideCoat[pc.guideColorOffset + localGuide];
 
     for (uint span = 0u; span < spans; ++span) {
         vec4 c0 = ext[span];
@@ -220,8 +225,8 @@ void main() {
         uint K = (pc.useBSpline != 0u) ? spanRate(c0, c1, c2, c3, Kmax) : 1u;
 
         if (K <= 1u) {
-            writeSeg(spanSlot, strandID, c0, c1, c2, c3);
-            for (uint k = 1u; k < Kmax; ++k) writeDegenerate(spanSlot + k, strandID);
+            writeSeg(spanSlot, strandID, packedCoat, c0, c1, c2, c3);
+            for (uint k = 1u; k < Kmax; ++k) writeDegenerate(spanSlot + k, strandID, packedCoat);
             continue;
         }
 
@@ -234,9 +239,9 @@ void main() {
             vec4 scp2 = cur;
             vec4 scp0 = 2.0 * prev - cur;
             vec4 scp3 = 2.0 * cur - prev;
-            writeSeg(spanSlot + (k - 1u), strandID, scp0, scp1, scp2, scp3);
+            writeSeg(spanSlot + (k - 1u), strandID, packedCoat, scp0, scp1, scp2, scp3);
             prev = cur;
         }
-        for (uint k = K; k < Kmax; ++k) writeDegenerate(spanSlot + k, strandID);
+        for (uint k = K; k < Kmax; ++k) writeDegenerate(spanSlot + k, strandID, packedCoat);
     }
 }

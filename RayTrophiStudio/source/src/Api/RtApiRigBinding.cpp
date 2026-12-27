@@ -105,6 +105,16 @@ Result bindRigMesh(const std::string& character,const std::string& mesh,const nl
         return Result::success();
     }catch(const std::exception&){return Result::fail("rig_bind_failed");}
 }
+Result bindAuthoredSkin(const std::string& character,const RigAuthoring::AuthoredSkin& skin) {
+    if(!g_ctx)return Result::fail("api_not_bound");if(renderJobActive())return Result::fail("scene_locked");if(!g_history)return Result::fail("history_not_bound");
+    try {
+        RigAuthoring::RigBindState state;std::string error;
+        if(!RigAuthoring::stageAuthoredBinding(g_ctx->scene,character,skin,state,error))return Result::fail(error);
+        auto command=std::make_unique<RigBindCommand>(std::move(state),"Bind mesh to rig: ");auto* recorded=command.get();
+        recorded->prepare(*g_ctx);g_history->record(std::move(command));recorded->execute(*g_ctx);
+        return Result::success();
+    }catch(const std::exception&){return Result::fail("rig_bind_failed");}
+}
 Result unbindRigMesh(const std::string& character) {
     if(!g_ctx)return Result::fail("api_not_bound");
     if(renderJobActive())return Result::fail("scene_locked");

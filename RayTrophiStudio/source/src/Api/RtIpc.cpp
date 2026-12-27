@@ -125,7 +125,9 @@
 #include "RtIpcRayFusion.h"
 #include "RtIpcAgentDiscovery.h"
 #include "RtIpcMeshTools.h"
+#include "RtIpcMeshShapes.h"
 #include "RtIpcMeshEdit.h"
+#include "RtIpcMech.h"
 #include "RtIpcParamValidation.h"
 #include "scene_ui.h"
 
@@ -1290,10 +1292,21 @@ json dispatchMethod(const std::string& method, const json& params) {
     if (dispatchClipBindingIpc(method, params, [](RtIpcTemplateQuery q) { return enqueueQuery(std::move(q)); }, clip_binding_result)) return clip_binding_result;
     json rig_result;
     if (dispatchRigIpc(method, params, [](RtIpcTemplateQuery q) { return enqueueQuery(std::move(q)); }, rig_result)) return rig_result;
+    nlohmann::json mech_result;
+    if (dispatchMechIpc(method, params, [](RtIpcTemplateQuery q) { return enqueueQuery(std::move(q)); }, mech_result)) return mech_result;
     json rayfusion_result;
     if (dispatchRayFusionIpc(method, params, [](RtIpcTemplateQuery q) { return enqueueQuery(std::move(q)); }, rayfusion_result)) return rayfusion_result;
     json mesh_tool_result;
     if (dispatchMeshToolMethod(method, params, mesh_tool_result)) return mesh_tool_result;
+    if (method.rfind("mesh.shapes.", 0) == 0) {
+        return enqueueQuery([method, params](UIContext&) {
+            json result;
+            if (!dispatchMeshShapesIpc(method, params, result)) {
+                return json{{"__error", "unknown mesh shape operation"}};
+            }
+            return result;
+        });
+    }
     // Polygon editing (mesh.edit.* selection + the extrude/inset/bevel/loop
     // cut/dissolve/weld operators) runs through enqueueQuery so the frame loop
     // owns the topology change, unlike the read-only tool catalogue above.
@@ -6114,19 +6127,30 @@ json dispatchMethod(const std::string& method, const json& params) {
 
     // ── Undo / Redo ─────────────────────────────────────────────────────
     auto hairSettingsJson = [](const rtapi::HairSettings& s) {
-        return json{{"guide_count",s.guide_count},{"children_per_guide",s.children_per_guide},{"points_per_strand",s.points_per_strand},{"length",s.length},{"length_variation",s.length_variation},{"root_radius",s.root_radius},{"tip_radius",s.tip_radius},{"clumpiness",s.clumpiness},{"child_radius",s.child_radius},{"curl_frequency",s.curl_frequency},{"curl_radius",s.curl_radius},{"wave_frequency",s.wave_frequency},{"wave_amplitude",s.wave_amplitude},{"frizz",s.frizz},{"roughness",s.roughness},{"gravity",s.gravity},{"force_influence",s.force_influence},{"use_dynamics",s.use_dynamics},{"physics_damping",s.physics_damping},{"physics_stiffness",s.physics_stiffness},{"physics_mass",s.physics_mass},{"use_tangent_shading",s.use_tangent_shading},{"use_bspline",s.use_bspline},{"subdivisions",s.subdivisions}};
+        return json{{"guide_count",s.guide_count},{"children_per_guide",s.children_per_guide},{"points_per_strand",s.points_per_strand},{"length",s.length},{"length_variation",s.length_variation},{"root_radius",s.root_radius},{"tip_radius",s.tip_radius},{"clumpiness",s.clumpiness},{"child_radius",s.child_radius},{"curl_frequency",s.curl_frequency},{"curl_radius",s.curl_radius},{"wave_frequency",s.wave_frequency},{"wave_amplitude",s.wave_amplitude},{"frizz",s.frizz},{"roughness",s.roughness},{"gravity",s.gravity},{"force_influence",s.force_influence},{"use_dynamics",s.use_dynamics},{"physics_damping",s.physics_damping},{"physics_stiffness",s.physics_stiffness},{"physics_mass",s.physics_mass},{"use_tangent_shading",s.use_tangent_shading},{"use_bspline",s.use_bspline},{"subdivisions",s.subdivisions},{"use_mesh_map",s.use_mesh_map},{"lift",s.lift}};
     };
     auto hairInfoJson = [hairSettingsJson](const rtapi::HairGroomInfo& i) {
-        return json{{"name",i.name},{"bound_mesh",i.bound_mesh},{"guide_count",i.guide_count},{"child_count",i.child_count},{"point_count",i.point_count},{"material",i.material},{"visible",i.visible},{"dirty",i.dirty},{"settings",hairSettingsJson(i.settings)}};
+        json j{{"name",i.name},{"bound_mesh",i.bound_mesh},{"guide_count",i.guide_count},{"child_count",i.child_count},{"point_count",i.point_count},{"material",i.material},{"visible",i.visible},{"dirty",i.dirty},{"settings",hairSettingsJson(i.settings)}};
+        if (!i.strands.empty()) {
+            json arr = json::array();
+            for (const auto& s : i.strands) {
+                json pts = json::array();
+                for (const auto& p : s.points) pts.push_back({p.x, p.y, p.z});
+                arr.push_back({{"points", std::move(pts)}, {"has_coat_color", s.has_coat_color},
+                               {"coat_color", {s.coat_color.x, s.coat_color.y, s.coat_color.z}}});
+            }
+            j["strands"] = std::move(arr);
+        }
+        return j;
     };
     auto readHairSettings = [](const json& p, rtapi::HairSettings s) {
 #define RT_HAIR_JSON(n,t) if (p.contains(#n)) s.n=p.at(#n).get<t>()
-        RT_HAIR_JSON(guide_count,uint32_t); RT_HAIR_JSON(children_per_guide,uint32_t); RT_HAIR_JSON(points_per_strand,uint32_t); RT_HAIR_JSON(length,float); RT_HAIR_JSON(length_variation,float); RT_HAIR_JSON(root_radius,float); RT_HAIR_JSON(tip_radius,float); RT_HAIR_JSON(clumpiness,float); RT_HAIR_JSON(child_radius,float); RT_HAIR_JSON(curl_frequency,float); RT_HAIR_JSON(curl_radius,float); RT_HAIR_JSON(wave_frequency,float); RT_HAIR_JSON(wave_amplitude,float); RT_HAIR_JSON(frizz,float); RT_HAIR_JSON(roughness,float); RT_HAIR_JSON(gravity,float); RT_HAIR_JSON(force_influence,float); RT_HAIR_JSON(use_dynamics,bool); RT_HAIR_JSON(physics_damping,float); RT_HAIR_JSON(physics_stiffness,float); RT_HAIR_JSON(physics_mass,float); RT_HAIR_JSON(use_tangent_shading,bool); RT_HAIR_JSON(use_bspline,bool); RT_HAIR_JSON(subdivisions,uint32_t);
+        RT_HAIR_JSON(guide_count,uint32_t); RT_HAIR_JSON(children_per_guide,uint32_t); RT_HAIR_JSON(points_per_strand,uint32_t); RT_HAIR_JSON(length,float); RT_HAIR_JSON(length_variation,float); RT_HAIR_JSON(root_radius,float); RT_HAIR_JSON(tip_radius,float); RT_HAIR_JSON(clumpiness,float); RT_HAIR_JSON(child_radius,float); RT_HAIR_JSON(curl_frequency,float); RT_HAIR_JSON(curl_radius,float); RT_HAIR_JSON(wave_frequency,float); RT_HAIR_JSON(wave_amplitude,float); RT_HAIR_JSON(frizz,float); RT_HAIR_JSON(roughness,float); RT_HAIR_JSON(gravity,float); RT_HAIR_JSON(force_influence,float); RT_HAIR_JSON(use_dynamics,bool); RT_HAIR_JSON(physics_damping,float); RT_HAIR_JSON(physics_stiffness,float); RT_HAIR_JSON(physics_mass,float); RT_HAIR_JSON(use_tangent_shading,bool); RT_HAIR_JSON(use_bspline,bool); RT_HAIR_JSON(subdivisions,uint32_t); RT_HAIR_JSON(use_mesh_map,bool); RT_HAIR_JSON(lift,float);
 #undef RT_HAIR_JSON
         return s;
     };
     if (method == "hair.list") return enqueueQuery([hairInfoJson](UIContext&) { std::vector<rtapi::HairGroomInfo> v; auto r=rtapi::listHairGrooms(v); if(!r.ok)return json{{"__error",r.error}}; json out=json::array(); for(const auto& i:v)out.push_back(hairInfoJson(i)); return out; });
-    if (method == "hair.get") { auto name=requireString(params,"name"); return enqueueQuery([name,hairInfoJson](UIContext&){rtapi::HairGroomInfo i; auto r=rtapi::getHairGroom(name,i); return r.ok?hairInfoJson(i):json{{"__error",r.error}};}); }
+    if (method == "hair.get") { auto name=requireString(params,"name"); bool inc=optionalBool(params,"include_strands",false); return enqueueQuery([name,inc,hairInfoJson](UIContext&){rtapi::HairGroomInfo i; auto r=rtapi::getHairGroom(name,i,inc); return r.ok?hairInfoJson(i):json{{"__error",r.error}};}); }
     if (method == "hair.create") { auto mesh=requireString(params,"mesh"); auto name=optionalString(params,"name","HairGroom"); auto s=readHairSettings(params,{}); return enqueueQuery([mesh,name,s,hairInfoJson](UIContext&){rtapi::HairGroomInfo i; auto r=rtapi::createHairGroom(mesh,name,s,i); return r.ok?hairInfoJson(i):json{{"__error",r.error}};}); }
     if (method == "hair.update") { auto name=requireString(params,"name"); if(params.contains("visible")) (void)requireBool(params,"visible"); return enqueueResult([name,params,readHairSettings](UIContext&){rtapi::HairGroomInfo i; auto r=rtapi::getHairGroom(name,i); if(!r.ok)return r; i.settings=readHairSettings(params,i.settings); bool visible=params.value("visible",i.visible); return rtapi::updateHairGroom(name,i.settings,params.contains("visible")?&visible:nullptr);}); }
     if (method == "hair.rename") { auto name=requireString(params,"name"); auto next=requireString(params,"new_name"); return enqueueQuery([name,next,hairInfoJson](UIContext&){rtapi::HairGroomInfo i; auto r=rtapi::renameHairGroom(name,next,i); return r.ok?hairInfoJson(i):json{{"__error",r.error}};}); }
@@ -7015,7 +7039,8 @@ json dispatchMethod(const std::string& method, const json& params) {
                         {"node_editor_open", s.node_editor_open},
                         {"open_editors", s.open_editors},
                         {"sim_graph_scope", s.sim_graph_scope},
-                        {"sim_graph_owner", s.sim_graph_owner}};
+                        {"sim_graph_owner", s.sim_graph_owner},
+                        {"properties_tab", s.properties_tab}};
         });
     }
     // ── rt.perf: where the time went ────────────────────────────────────────
@@ -7141,6 +7166,10 @@ json dispatchMethod(const std::string& method, const json& params) {
     if (method == "editor.set_bottom_editor") {
         std::string name = requireString(params, "name");
         return enqueueResult([name](UIContext&) { return rtapi::setBottomEditor(name); });
+    }
+    if (method == "editor.set_properties_tab") {
+        std::string name = requireString(params, "name");
+        return enqueueResult([name](UIContext&) { return rtapi::setPropertiesTab(name); });
     }
     if (method == "editor.set_node_domain") {
         std::string name = requireString(params, "name");

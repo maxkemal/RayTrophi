@@ -27,7 +27,7 @@ struct Token {
 };
 bool finite(const Vec3& p){return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z);}
 Vec3 position(const Matrix4x4& matrix){return Vec3(matrix.m[0][3],matrix.m[1][3],matrix.m[2][3]);}
-bool build(const SceneData& scene,const std::string& character,const std::string& target,bool confirmed,RigBindState& output,nlohmann::json& report,std::string& error) {
+bool build(const SceneData& scene,const std::string& character,const std::string& target,bool confirmed,RigBindState& output,nlohmann::json& report,std::string& error,const AuthoredSkin* authored=nullptr) {
     report=nullptr;error.clear();
     if(!confirmed){error="rig_bind_axes_unconfirmed";return false;}
     const SceneData::ImportedModelContext* model=nullptr;
@@ -47,7 +47,15 @@ bool build(const SceneData& scene,const std::string& character,const std::string
     if(!deserializeRigPlacement(serializeRigPlacement(model->rigSceneTransform),actor,error))return false;
     Matrix4x4 inverseActor;if(!bindAffineInverse(actor,inverseActor)){error="rig_bind_invalid_transform";return false;}
     std::vector<std::shared_ptr<TriangleMesh>> parts;
-    if(!resolveFitParts(scene,target,parts,error))return false;
+    if(authored) {
+        for(const auto& item:authored->parts) {
+            std::vector<std::shared_ptr<TriangleMesh>> found;
+            if(!resolveFitParts(scene,item.mesh,found,error))return false;
+            if(found.size()!=1 || found[0]->num_vertices()!=item.weights.size()){error="rig_bind_weight_count_mismatch";return false;}
+            parts.push_back(found[0]);
+        }
+        if(parts.empty()){error="unknown_mesh";return false;}
+    } else if(!resolveFitParts(scene,target,parts,error))return false;
     if(parts.size()>256){error="rig_bind_limit";return false;}
     std::vector<PreviewJoint> joints;
     if(!sampleRigPose(model->nodeHierarchy,nullptr,0,joints,error))return false;
@@ -59,6 +67,11 @@ bool build(const SceneData& scene,const std::string& character,const std::string
         if(found==scene.boneData.boneNameToIndex.end() || found->second>static_cast<unsigned int>(std::numeric_limits<int>::max()) ||
            !indices.insert(found->second).second){error="rig_bind_invalid_indices";return false;}
         for(const auto& entry:scene.boneData.boneNameToIndex)if(entry.second==found->second && entry.first!=node.uniqueName){error="rig_bind_invalid_indices";return false;}
+    }
+    std::vector<int> authoredBones;
+    if(authored)for(const auto& name:authored->bones) {
+        if(!model->nodeHierarchy.find(name)){error="unknown_bone";return false;}
+        authoredBones.push_back(static_cast<int>(scene.boneData.boneNameToIndex.at(name)));
     }
     std::vector<SkinSegment> segments;
     Token rigToken;rigToken.name(character);rigToken.matrix(actor);
@@ -130,7 +143,7 @@ bool build(const SceneData& scene,const std::string& character,const std::string
     bound.rigBoundMeshes.clear();
     bound.members.clear();
     bound.globalInverseTransform = Matrix4x4::identity();
-    bound.rigWeightAlgorithm = "nearest_segment";
+    bound.rigWeightAlgorithm = authored ? "authored" : "nearest_segment";
     bound.rigEnvelopeProfiles.clear();
     staged.rig.bones.perModelInverses[character]=Matrix4x4::identity();
     for(size_t i=0;i<joints.size();++i) {
@@ -156,7 +169,15 @@ bool build(const SceneData& scene,const std::string& character,const std::string
             const double length=std::sqrt(double(normal.x)*normal.x+double(normal.y)*normal.y+double(normal.z)*normal.z);
             if(!finite(normal) || !std::isfinite(length) || length<=0){error="rig_bind_invalid_normals";return false;}
             n[vertex]=bindN[vertex]=Vec3(static_cast<float>(double(normal.x)/length),static_cast<float>(double(normal.y)/length),static_cast<float>(double(normal.z)/length));
-            double distance;auto weights=distanceSkinWeights(p[vertex],segments,floor,distance);
+            double distance=0;std::vector<std::pair<int,float>> weights;
+            if(authored) {
+                double total=0;
+                for(const auto& weight:authored->parts[index].weights[vertex]) {
+                    if(weight.first<0 || static_cast<size_t>(weight.first)>=authoredBones.size() || !std::isfinite(weight.second) || weight.second<=0){error="rig_bind_invalid_weights";return false;}
+                    weights.push_back({authoredBones[static_cast<size_t>(weight.first)],weight.second});total+=weight.second;
+                }
+                if(weights.size()>4 || std::fabs(total-1)>1e-4){error="rig_bind_invalid_weights";return false;}
+            } else weights=distanceSkinWeights(p[vertex],segments,floor,distance);
             if(weights.empty()){error="rig_bind_empty_weights";return false;}
             double sum=0;for(const auto& weight:weights){sum+=weight.second;weighted.insert(weight.first);}
             minSum=std::min(minSum,sum);maxSum=std::max(maxSum,sum);maxInfluences=std::max(maxInfluences,weights.size());totalDistance+=distance;maxDistance=std::max(maxDistance,distance);
@@ -209,6 +230,9 @@ bool stageMeshBinding(const SceneData& scene,const std::string& character,const 
     if(!build(scene,character,mesh,preview["axes_confirmed"].get<bool>(),staged,verified,error))return false;
     if(preview["rig_revision"]!=verified["rig_revision"] || preview["rig_token"]!=verified["rig_token"] || preview["mesh_token"]!=verified["mesh_token"]){error="rig_bind_stale_preview";return false;}
     output=std::move(staged);return true; // Ignore caller-supplied weights and can_bind.
+}
+bool stageAuthoredBinding(const SceneData& scene,const std::string& character,const AuthoredSkin& skin,RigBindState& output,std::string& error) {
+    nlohmann::json report;return build(scene,character,{},true,output,report,error,&skin);
 }
 bool stageMeshUnbinding(const SceneData& scene,const std::string& character,
                         RigBindState& output,std::string& error) {

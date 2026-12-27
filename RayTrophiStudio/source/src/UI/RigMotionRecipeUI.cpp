@@ -1,16 +1,145 @@
 #include "UI/RigMotionRecipeUI.h"
 #include "Api/RtApiResult.h"
 #include "Api/RtApiRigMotion.h"
+#include "Animation/RigBodyMotion.h"
 #include "Animation/RigWalkRecipe.h"
 #include "Animation/RigRomTest.h"
 #include "imgui.h"
 #include "scene_ui.h"
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
 
 namespace RigUI {
+namespace {
+// Gaits and whole-body actions for rigs with anatomical roles.
+void drawBodyMotions(UIContext &ctx, const std::string &character, uint64_t revision) {
+    static nlohmann::json motions, plan;
+    static RigAuthoring::BodyMotionSettings settings;
+    static char name[129] = "Walk";
+    static std::string message, planCharacter, motionRig;
+    static uint64_t planRevision = 0;
+    std::string rig;
+    for (const auto &model : ctx.scene.importedModelContexts) {
+        if (model.importName == character) {
+            rig = model.rigTemplateId;
+        }
+    }
+    if (!motions.is_array() || motionRig != rig) { // A rig made elsewhere gets the shared set.
+        if (!rtapi::listRigMotions(motions, rig).ok && !rtapi::listRigMotions(motions).ok) {
+            return;
+        }
+        motionRig = rig;
+        const auto listed = [&](const std::string &id) {
+            return std::any_of(motions.begin(), motions.end(), [&](const auto &row) { return row["motion"] == id; });
+        };
+        if (!listed(settings.motion)) {
+            settings.motion = "walk";
+        }
+        if (!settings.transition.empty() && !listed(settings.transition)) {
+            settings.transition.clear();
+        }
+    }
+    if (planCharacter != character || planRevision != revision) {
+        plan = nullptr;
+        message.clear();
+        planCharacter = character;
+        planRevision = revision;
+    }
+    ImGui::TextUnformatted("Animal motion");
+    bool changed = false, loops = true;
+    if (ImGui::BeginCombo("Motion", settings.motion.c_str())) {
+        for (const auto &row : motions) {
+            const auto id = row["motion"].get<std::string>();
+            if (ImGui::Selectable(id.c_str(), id == settings.motion)) {
+                settings.motion = id;
+                settings.transition.clear();
+                settings.slopeDegrees = 0.f;
+                settings.turnRadius = 0.f;
+                std::snprintf(name, sizeof(name), "%c%s", static_cast<char>(std::toupper(id[0])), id.c_str() + 1);
+                changed = true;
+            }
+        }
+        ImGui::EndCombo();
+    }
+    for (const auto &row : motions) {
+        if (row["motion"] == settings.motion) {
+            loops = row["loops"].get<bool>();
+        }
+    }
+    ImGui::InputText("Clip name##body_motion", name, sizeof(name));
+    if (loops) {
+        changed |= ImGui::SliderInt("Cycles##body_motion", &settings.cycles, 1, 16);
+        changed |= ImGui::SliderFloat("Slope (degrees)", &settings.slopeDegrees, -30.f, 30.f);
+        changed |= ImGui::InputFloat("Turn radius (m)", &settings.turnRadius, .25f, 1.f);
+        if (ImGui::BeginCombo("Transition to", settings.transition.empty()
+                ? "None" : settings.transition.c_str())) {
+            if (ImGui::Selectable("None", settings.transition.empty())) {
+                settings.transition.clear();
+                changed = true;
+            }
+            for (const auto& row : motions) {
+                const auto id = row["motion"].get<std::string>();
+                if (id != settings.motion && ImGui::Selectable(id.c_str(), settings.transition == id)) {
+                    settings.transition = id;
+                    changed = true;
+                }
+            }
+            ImGui::EndCombo();
+        }
+        const bool route = settings.turnRadius != 0 || settings.slopeDegrees != 0 ||
+                           !settings.transition.empty();
+        if (route) {
+            ImGui::TextWrapped("Path moves the root. Radius 0 is straight. A negative radius reverses the turn.");
+        } else {
+            changed |= ImGui::Checkbox("Move forward", &settings.travel);
+        }
+        changed |= ImGui::SliderFloat("Variation", &settings.variation, 0.f, 1.f, "%.3f");
+        if (ImGui::InputInt("Seed", &settings.seed)) {
+            settings.seed = (std::max)(0, settings.seed);
+            changed = true;
+        }
+    }
+    changed |= ImGui::Checkbox("Mirror sides", &settings.mirror);
+    settings.fps = static_cast<float>(ctx.render_settings.animation_fps);
+    if (changed) {
+        plan = nullptr;
+        message.clear();
+    }
+    if (ImGui::Button("Check motion")) {
+        const auto result = rtapi::previewRigMotion(character, settings, -1, plan);
+        message = result.ok ? "" : result.error;
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(ctx.scene.rigView.pose.hasPreview);
+    if (ImGui::Button("Generate motion clip")) {
+        const auto result = rtapi::createRigMotionClip(character, name, settings, revision);
+        message = result.ok ? "Clip generated; play or scrub the timeline." : result.error;
+    }
+    ImGui::EndDisabled();
+    if (plan.is_object()) {
+        const auto &metrics = plan["metrics"];
+        ImGui::Text("%d frames | %.2f s | size %.2f", plan["frames"].get<int>(), plan["seconds"].get<double>(),
+                    plan["size"].get<double>());
+        ImGui::Text("Paw slip %.2f mm per frame | ground %.1f mm", metrics["slip_per_frame"].get<double>() * 1000,
+                    metrics["deepest"].get<double>() * 1000);
+        for (const auto &limit : metrics["outside_limits"].items()) {
+            ImGui::Text("%s %.1f deg outside its range at %.2f s", limit.key().c_str(),
+                        limit.value()["degrees"].get<double>(), limit.value()["seconds"].get<double>());
+        }
+    }
+    if (!message.empty()) {
+        ImGui::TextWrapped("%s", message.c_str());
+    }
+    ImGui::Separator();
+}
+} // namespace
+
 void drawRigMotionRecipes(UIContext &ctx, const std::string &character, uint64_t revision) {
     if (!UIWidgets::CollapsingHeader("Quick Motion")) {
         return;
     }
+    drawBodyMotions(ctx, character, revision);
     static char name[129] = "Walk_Loop";
     static RigAuthoring::HumanWalkRecipe recipe;
     static nlohmann::json plan;

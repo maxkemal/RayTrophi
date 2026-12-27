@@ -114,7 +114,7 @@ void addBirds() {
         c.at = p.at;
         c.size_m = c.reach_m = look.wingspan_m;
         put(c.body.place, p.at, look.body_length_m);
-        put(c.body.gait, Vec3(p.yaw, p.wing_phase, p.wing_spread), p.pitch);
+        put(c.body.gait, Vec3(p.yaw, p.wing_phase, 1.f - p.wing_fold), p.pitch);
         put(c.body.up, look.body_color, look.wingspan_m);
         put(c.body.mood, look.wing_color, p.state == BirdState::Glide ? 2.0f : 1.0f);
         g_creatures.push_back(c);
@@ -200,7 +200,7 @@ uint64_t creatureMark() {
     }
     for (const auto& p : birds) {
         authored |= p.species < air.size() && bool(air[p.species].modelSpec);
-        mixInto(mark, {p.at.x, p.at.y, p.at.z, p.wing_phase, p.yaw + p.wing_spread});
+        mixInto(mark, {p.at.x, p.at.y, p.at.z, p.wing_phase, p.yaw + 1.f - p.wing_fold});
     }
     const auto insects = drawFrame();
     for (const auto& p : insects.poses) {

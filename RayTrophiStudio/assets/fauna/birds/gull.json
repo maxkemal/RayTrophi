@@ -1,7 +1,7 @@
 {
   "id": "bird.gull",
   "name": "Herring Gull",
-  "enabled": true,
+  "enabled": false,
   "solitary": false,
   "gliders": true,
   "cruise_mps": 14.5,

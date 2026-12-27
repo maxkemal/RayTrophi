@@ -153,7 +153,7 @@ struct ArthropodParams {
 const std::vector<std::string>& arthropodPresets() {
     static const std::vector<std::string> list{
         "bee", "butterfly", "ladybug", "dragonfly", "grasshopper",
-        "ant", "spider", "stag_beetle", "moth", "wasp"
+        "ant", "spider", "stag_beetle", "moth", "wasp", "firefly", "gnat_swarm"
     };
     return list;
 }
@@ -273,6 +273,34 @@ Json presetOverrides(const std::string& preset) {
             {"secondary_color", {0.22, 0.30, 0.12}}, {"wing_color", {0.48, 0.60, 0.26}},
             {"roughness", 0.50}, {"fur_length", 0.0}, {"stride_ratio", 0.24},
             {"wingbeat_hz", 20.0}
+        };
+    }
+    if (preset == "firefly") {
+        return {
+            {"body_length", 0.016}, {"clearance", 0.16}, {"thorax_ratio", 0.26},
+            {"thorax_width", 0.89}, {"abdomen_ratio", 0.58}, {"abdomen_width", 0.48},
+            {"abdomen_taper", 0.22}, {"waist_pinch", 0.10}, {"head_ratio", 0.16},
+            {"eye_scale", 0.52}, {"antenna_length", 0.32}, {"mandible_length", 0.02},
+            {"leg_pairs", 3}, {"leg_span", 0.67}, {"leg_thickness", 0.019},
+            {"wing_pairs", 1}, {"wing_span", 2.24}, {"wing_chord", 0.42},
+            {"wing_clear", true}, {"wing_fold_deg", 79.0}, {"pattern", "solid"},
+            {"primary_color", {0.084, 0.060, 0.044}}, {"secondary_color", {0.15, 0.10, 0.06}},
+            {"wing_color", {0.30, 0.26, 0.20}}, {"roughness", 0.42}, {"fur_length", 0.0},
+            {"stride_ratio", 0.23}, {"wingbeat_hz", 23.0}
+        };
+    }
+    if (preset == "gnat_swarm") {
+        return {
+            {"body_length", 0.008}, {"clearance", 0.29}, {"thorax_ratio", 0.30},
+            {"thorax_width", 0.62}, {"abdomen_ratio", 0.54}, {"abdomen_width", 0.25},
+            {"abdomen_taper", 0.55}, {"waist_pinch", 0.25}, {"head_ratio", 0.16},
+            {"eye_scale", 0.70}, {"antenna_length", 0.31}, {"mandible_length", 0.02},
+            {"leg_pairs", 3}, {"leg_span", 1.25}, {"leg_thickness", 0.015},
+            {"wing_pairs", 1}, {"wing_span", 2.25}, {"wing_chord", 0.35},
+            {"wing_clear", true}, {"wing_fold_deg", 62.0}, {"pattern", "solid"},
+            {"primary_color", {0.22, 0.10, 0.06}}, {"secondary_color", {0.10, 0.05, 0.04}},
+            {"wing_color", {0.62, 0.56, 0.48}}, {"roughness", 0.51}, {"fur_length", 0.0},
+            {"stride_ratio", 0.35}, {"wingbeat_hz", 42.0}
         };
     }
     if (preset == "ant") {
@@ -810,7 +838,9 @@ Image buildAtlas(const ArthropodParams& p, uint64_t seed, const LiveWorld::Entit
                 const float vein2 = std::abs(wv - (0.55f + 0.12f * wu));
                 const float vein3 = std::abs(wv - (0.80f - 0.10f * wu));
                 const float minVein = (std::min)(vein1, (std::min)(vein2, vein3));
-                const bool onVein = minVein < 0.022f || wv < 0.06f;
+                const float branch = std::abs(std::fmod(wu + 0.21f * wv, 0.23f) - 0.115f);
+                const bool onVein = minVein < 0.014f || wv < 0.045f ||
+                                    (branch < 0.009f && wv > 0.28f && wv < 0.74f);
 
                 if (p.wingClear) {
                     col = onVein ? c2 : cw;
@@ -946,7 +976,7 @@ RigLayout buildRig(const ArthropodParams& p, CreatureSource& src) {
                 std::string(sideRole[s]) + "_elytron");
         }
         if (p.wingPairs >= 1) {
-            r.forePivot[s] = {sideSign[s] * r.thoraxR * 0.68f, r.thoraxH + r.thoraxR * 0.58f,
+            r.forePivot[s] = {sideSign[s] * r.thoraxR * 0.68f, r.thoraxH + r.thoraxR * 0.94f,
                               r.thoraxLen * 0.14f};
             r.wingFore[s] = addJointWithRole(
                 src, std::string("wing_fore.") + sideTag[s], r.thorax,
@@ -954,7 +984,7 @@ RigLayout buildRig(const ArthropodParams& p, CreatureSource& src) {
                 std::string(sideRole[s]) + "_wing_fore");
         }
         if (p.wingPairs >= 2) {
-            r.hindPivot[s] = {sideSign[s] * r.thoraxR * 0.65f, r.thoraxH + r.thoraxR * 0.48f,
+            r.hindPivot[s] = {sideSign[s] * r.thoraxR * 0.65f, r.thoraxH + r.thoraxR * 0.92f,
                               -r.thoraxLen * 0.16f};
             r.wingHind[s] = addJointWithRole(
                 src, std::string("wing_hind.") + sideTag[s], r.thorax,
@@ -971,13 +1001,15 @@ RigLayout buildRig(const ArthropodParams& p, CreatureSource& src) {
         const float footZ = lerpF(r.thoraxLen * 0.72f + halfSpan * 0.55f,
                                   -r.thoraxLen * 0.75f - halfSpan * 0.65f, uPair);
         const float footX = halfSpan * (0.85f + 0.25f * std::sin(uPair * kPi));
-        const float hipX = r.thoraxR * 0.72f;
-        const float hipY = r.thoraxH * 0.76f;
+        // Attach within the thoracic shell even at its narrow front and rear.
+        const float hipX = r.thoraxR * (0.59f - 0.15f * std::abs(2.f * uPair - 1.f));
+        const float hipY = r.thoraxH - r.thoraxR * 0.24f;
         const float kneeX = lerpF(hipX, footX, 0.56f) * (isJumpHind ? 0.85f : 1.05f);
         const float kneeY = isJumpHind ? (r.thoraxH + L * 0.24f * p.hindJump)
                                        : (r.thoraxH * 1.18f);
         const float kneeZ = isJumpHind ? (hipZ - L * 0.30f * p.hindJump)
-                                       : lerpF(hipZ, footZ, 0.45f);
+                                       : lerpF(hipZ, footZ, 0.45f) +
+                                         halfSpan * (0.12f - uPair * 0.24f);
 
         for (int s = 0; s < 2; ++s) {
             const float sg = sideSign[s];
@@ -1012,50 +1044,37 @@ void buildLevelMesh(const ArthropodParams& p, const RigLayout& r, int lod, Level
     const uint32_t wingMat = (p.wingPairs > 0) ? 2u : 0u;
     const float fur = (lod == 0) ? p.furLength : 0.0f;
 
-    const unsigned bodySides = (lod == 0) ? 14u : ((lod == 1) ? 6u : 4u);
-    const unsigned headSectors = (lod == 0) ? 12u : ((lod == 1) ? 6u : 4u);
-    const unsigned headBands = (lod == 0) ? 8u : ((lod == 1) ? 4u : 3u);
+    const unsigned bodySides = lod == 0 ? 18u : (lod == 1 ? 6u : 3u);
+    const unsigned headSectors = lod == 0 ? 14u : (lod == 1 ? 6u : 3u);
+    const unsigned headBands = lod == 0 ? 9u : (lod == 1 ? 4u : 3u);
 
-    // 1. Thorax + waist + segmented abdomen as one continuous profiled tube (closed skin).
-    const unsigned bodyRings = (lod == 0) ? 16u : ((lod == 1) ? 7u : 4u);
-    std::vector<TubeRing> torso;
-    torso.reserve(bodyRings);
-    const float zFront = r.thoraxLen * 0.52f;
-    const float zBack = r.abdStartZ - r.abdLen;
-    for (unsigned k = 0; k < bodyRings; ++k) {
-        const float t = float(k) / float(bodyRings - 1);
-        const float z = lerpF(zFront, zBack, t);
-        TubeRing ring;
-        ring.center = {0.0f, r.thoraxH, z};
-        ring.fur = fur;
-
-        if (z >= r.abdStartZ) {
-            const float u = (zFront - z) / (std::max)(zFront - r.abdStartZ, 1e-5f);
-            const float bulge = std::sin(std::clamp(u, 0.0f, 1.0f) * kPi * 0.88f + 0.12f);
-            const float pinch = (u > 0.72f) ? lerpF(1.0f, 1.0f - p.waistPinch * 0.82f,
-                                                    (u - 0.72f) / 0.28f)
-                                            : 1.0f;
-            ring.rx = (std::max)(L * 0.006f, r.thoraxR * bulge * pinch);
-            ring.ry = ring.rx * 0.92f;
-            ring.bone0 = r.thorax;
-            ring.bone1 = r.abdomen;
-            ring.w1 = (u > 0.82f) ? (u - 0.82f) / 0.18f * 0.5f : 0.0f;
-        } else {
-            const float u = (r.abdStartZ - z) / (std::max)(r.abdLen, 1e-5f);
-            const float swell = std::sin(std::pow(std::clamp(u, 0.0f, 1.0f), 0.78f) * kPi);
-            const float segRipple = (lod == 0) ? (1.0f - 0.06f * std::pow(std::sin(u * kPi * 6.0f), 2.0f)) : 1.0f;
-            const float taper = 1.0f - p.abdomenTaper * 0.45f * u;
-            const float startPinch = (u < 0.16f) ? lerpF(1.0f - p.waistPinch * 0.82f, 1.0f, u / 0.16f) : 1.0f;
-            ring.rx = (std::max)(L * 0.005f, r.abdR * (0.18f + 0.88f * swell) * taper * startPinch * segRipple);
-            ring.ry = ring.rx * 0.90f;
-            ring.center.y = r.thoraxH - r.abdR * 0.14f * u * u;
-            ring.bone0 = r.abdomen;
-            ring.bone1 = r.abdomenMid;
-            ring.w1 = std::clamp((u - 0.28f) / 0.35f, 0.0f, 1.0f);
+    // Separate rigid shells. The petiole overlaps the two caps at the abdomen pivot.
+    const unsigned rings = lod == 0 ? 13u : (lod == 1 ? 6u : 3u);
+    const float neck = r.thoraxLen * 0.52f;
+    const float waist = L * (0.012f + 0.08f * p.waistPinch);
+    for (int part = 0; part < 2; ++part) {
+        const bool rear = part == 1;
+        const uint16_t joint = rear ? r.abdomen : r.thorax;
+        std::vector<TubeRing> shell;
+        shell.reserve(rings);
+        for (unsigned k = 0; k < rings; ++k) {
+            const float t = static_cast<float>(k) / static_cast<float>(rings - 1);
+            const float z = rear ? r.abdStartZ - r.abdLen * t
+                                 : lerpF(neck, r.abdStartZ - L * 0.009f, t);
+            const float swell = std::sin(kPi * t);
+            const float radius = rear ? r.abdR : r.thoraxR;
+            const float base = radius * (0.24f + 0.76f * std::sqrt((std::max)(0.f, swell)));
+            const float pinch = rear ? t : 1.f - t;
+            const float collar = std::clamp(pinch * L / waist, 0.f, 1.f);
+            const float taper = rear ? 1.f - p.abdomenTaper * t * t * 0.65f : 1.f;
+            const float ripple = rear && lod == 0 ? 1.f - 0.045f * std::cos(12.f * kPi * t) : 1.f;
+            const float rx = base * taper * ripple * (1.f - p.waistPinch * (1.f - collar));
+            const float y = r.thoraxH - (rear ? r.abdR * 0.14f * t * t : 0.f);
+            shell.push_back({{0.f, y, z}, rx, rx * 0.92f, joint, joint, 0.f, fur});
         }
-        torso.push_back(ring);
+        addTube(level, bodyMat, shell, bodySides, 0.02f, 0.48f,
+                rear ? 0.39f : 0.02f, rear ? 0.98f : 0.39f, true);
     }
-    addTube(level, bodyMat, torso, bodySides, 0.02f, 0.48f, 0.02f, 0.98f, lod < 2);
 
     // 2. Head capsule + compound eyes.
     const Point headCenter{0.0f, r.thoraxH - r.headR * 0.08f, r.headZ + r.headLen * 0.12f};
@@ -1084,7 +1103,8 @@ void buildLevelMesh(const ArthropodParams& p, const RigLayout& r, int lod, Level
         for (int s = 0; s < 2; ++s) {
             const float sg = (s == 0) ? 1.0f : -1.0f;
             const Point p0 = r.antennaPivot[s];
-            const Point p1 = p0 + Point{sg * antLen * 0.24f, antLen * 0.34f, antLen * 0.42f};
+            const float bend = p.waistPinch > 0.7f ? 0.10f : 0.24f;
+            const Point p1 = p0 + Point{sg * antLen * bend, antLen * 0.34f, antLen * 0.42f};
             const Point p2 = p0 + Point{sg * antLen * 0.52f, antLen * 0.22f, antLen * 0.88f};
             const uint16_t b = static_cast<uint16_t>(r.antenna[s]);
             addTube(level, bodyMat,
@@ -1103,7 +1123,17 @@ void buildLevelMesh(const ArthropodParams& p, const RigLayout& r, int lod, Level
             const float sg = (s == 0) ? 1.0f : -1.0f;
             const Point p0 = headCenter + Point{sg * r.headR * 0.42f, -r.headR * 0.22f, r.headLen * 0.46f};
             const Point p1 = p0 + Point{sg * mLen * 0.32f, -mLen * 0.05f, mLen * 0.55f};
-            const Point p2 = p0 + Point{sg * mLen * 0.06f, 0.0f, mLen * 1.0f};
+            const Point p2 = p0 + Point{sg * mLen * 0.06f, 0.0f, mLen};
+            if (lod == 0 && mLen > r.headLen) {
+                for (float fraction : {0.18f, 0.49f}) {
+                    const auto base = lerpP(p1, p2, fraction);
+                    const auto tip = base + Point{-sg * mLen * 0.16f, 0.f, mLen * 0.07f};
+                    addTube(level, bodyMat,
+                            {{base, mR, mR, r.head, r.head, 0.f, 0.f},
+                             {tip, mR * 0.12f, mR * 0.12f, r.head, r.head, 0.f, 0.f}},
+                            5, 0.76f, 0.96f, 0.55f, 0.95f, true);
+                }
+            }
             addTube(level, bodyMat,
                     {{p0, mR, mR * 0.8f, r.head, r.head, 0.0f, 0.0f},
                      {p1, mR * 0.85f, mR * 0.7f, r.head, r.head, 0.0f, 0.0f},
@@ -1172,7 +1202,22 @@ void buildLevelMesh(const ArthropodParams& p, const RigLayout& r, int lod, Level
                     {leg.footWorld, rFoot, rFoot, leg.shinJoint, leg.shinJoint, 0.0f, 0.0f}
                 };
             }
-            addTube(level, bodyMat, segs, legSides, 0.76f, 0.96f, 0.55f, 0.95f, false);
+            if (lod == 0) {
+                // Pair the narrow hinge with collars rigidly attached to either segment.
+                const auto before = lerpP(midFemur, leg.kneeWorld, 0.83f);
+                const auto after = lerpP(leg.kneeWorld, ankle, 0.10f);
+                const float band = legR * 1.10f;
+                segs[2].rx = segs[2].ry = legR * 0.57f;
+                segs.insert(segs.begin() + 3, TubeRing{after, band, band, leg.shinJoint,
+                                                       leg.shinJoint, 0.f, 0.f});
+                segs.insert(segs.begin() + 2, TubeRing{before, band, band, leg.hipJoint,
+                                                       leg.hipJoint, 0.f, 0.f});
+                const float cuff = legR * 0.79f;
+                const auto toe = lerpP(ankle, leg.footWorld, 0.32f);
+                segs.insert(segs.end() - 1, TubeRing{toe, cuff, cuff, leg.shinJoint,
+                                                     leg.shinJoint, 0.f, 0.f});
+            }
+            addTube(level, bodyMat, segs, legSides, 0.76f, 0.96f, 0.55f, 0.95f, lod == 0);
         }
     }
 }
@@ -1359,9 +1404,21 @@ ClipTrack makeClip(const CreatureSource& src, const ArthropodParams& p, const Ri
                 eulerXYZ(-24.0f * elytronOpen, sg * 48.0f * elytronOpen, -sg * 38.0f * elytronOpen)
                     .store(frame[r.elytron[s]].rotation);
             }
+            // Elevate in the hinge frame before sweeping back. In the reverse order the
+            // trailing edge dips into the abdomen as the wing folds across the midline.
+            auto wingRotation = [&](float twist, float back, float up) {
+                if (back < 20.f || p.shellDome) {
+                    return eulerXYZ(twist, sg * back, sg * up);
+                }
+                const float rise = (std::max)(0.f, r.abdR - 0.88f * r.thoraxR);
+                const float run = 0.30f * r.abdLen + 0.30f * r.thoraxLen;
+                const float clearance = std::atan2(rise, run) / kDegToRad + 5.f;
+                const auto sweep = axisAngle({0.f, 1.f, 0.f}, sg * back * kDegToRad);
+                const auto lift = eulerXYZ(twist, 0.f, sg * (std::max)(up, clearance));
+                return mulQuat(sweep, lift);
+            };
             if (r.wingFore[s] >= 0) {
-                eulerXYZ(wingTwist, sg * wingBack, sg * wingUp)
-                    .store(frame[r.wingFore[s]].rotation);
+                wingRotation(wingTwist, wingBack, wingUp).store(frame[r.wingFore[s]].rotation);
                 if (p.shellDome && elytronOpen < 0.4f) {
                     frame[r.wingFore[s]].scale[0] = 0.40f;
                     frame[r.wingFore[s]].scale[1] = 0.15f;
@@ -1369,7 +1426,7 @@ ClipTrack makeClip(const CreatureSource& src, const ArthropodParams& p, const Ri
                 }
             }
             if (r.wingHind[s] >= 0) {
-                eulerXYZ(wingTwist * 0.85f, sg * hindBack, sg * hindUp)
+                wingRotation(wingTwist * 0.85f, hindBack, hindUp)
                     .store(frame[r.wingHind[s]].rotation);
             }
         }
@@ -1384,7 +1441,7 @@ ClipTrack makeClip(const CreatureSource& src, const ArthropodParams& p, const Ri
 class ArthropodFamilyImpl final : public Family {
   public:
     BodyPlan plan() const override { return BodyPlan::Arthropod; }
-    uint32_t version() const override { return 1; }
+    uint32_t version() const override { return 3; }
     std::vector<std::string> presets() const override { return arthropodPresets(); }
     std::vector<Parameter> parameters() const override { return arthropodParameters(); }
     Json presetParams(const std::string& preset) const override {

@@ -6,7 +6,9 @@
 
 Kullanıcı ya da ajan bir canlı tasarlar, hareketini dener, tür olarak kaydeder ve sahnede yaşatır. **İlk ölçüt gerçekçilik:** yakın planda inandırıcı tek bir kurt, on orta karar türden önce gelir.
 
-Kapsam dışı: organ ve kas simülasyonu, evrimsel genetik, dinamik kas denetimi, yavru ve üreme (C5 kararı bekliyor).
+**Kapsam genişledi (kullanıcı kararı, 2026-12-27):** kas ve yağ simülasyonu, derinin kayması ve sallanması, yüz mimikleri artık HEDEF. Aynı çekirdek sonra insan üreticisini (Human Creator) taşıyacak; bkz. §11.
+
+Kapsam dışı: organ simülasyonu, evrimsel genetik, kasın hareketi üretmesi (kas kuvvetiyle yürüme denetimi), yavru ve üreme (C5 kararı bekliyor).
 
 ## 2. Taslaktan ne değişti
 
@@ -76,14 +78,14 @@ Bir faz kapanmadan sonrakinin çekirdek işine başlanmaz. Her faz tek derlemede
 
 | Faz | İş | Kabul |
 |---|---|---|
-| **F1 · Kurt anatomisi** | Kürek kemiği; ön bacakta üst kol, ön kol, bilek, el tarağı, parmak; arka bacakta uyluk, baldır, topuk, ayak tarağı, parmak. Kas hacimleri omuz, but ve göğüste ayrı. Dört parmaklı pati, tırnak. Baş: alın kırığı, elmacık, çene, burun, göz kapağı, dudak çizgisi. Göğüs derinliği ve bel çekikliği ayrı parametre | §5.1–5.3, kurtta. Kullanıcı yan yana görüntüde onaylar |
+| **F1 · Kurt anatomisi** (ilk iki taslak 26 Aralık'ta reddedildi, geri alındı; yeni yol §11) | Kürek kemiği; ön bacakta üst kol, ön kol, bilek, el tarağı, parmak; arka bacakta uyluk, baldır, topuk, ayak tarağı, parmak. Kas hacimleri omuz, but ve göğüste ayrı. Dört parmaklı pati, tırnak. Baş: alın kırığı, elmacık, çene, burun, göz kapağı, dudak çizgisi. Göğüs derinliği ve bel çekikliği ayrı parametre | §5.1–5.3, kurtta. Kullanıcı yan yana görüntüde onaylar |
 | **F2 · Kurt hareketi** | Yeni bacakla yürüyüş, tırıs, koşu, dönüş, duruş; omurga ve kürek hareketi, baş dengesi, kuyruk gecikmesi. Hıza göre geçiş | §5.4. Düz ve 15° eğimde ölçülür |
 | **F3 · Kurt yüzeyi** | Kürk yön haritası ve bölgesel boy, alt ve üst kürk rengi, ıslak burun ve göz. Kabuk tüyünün GPU ölçümü ve ucuzlatılması (C6), yele ve kuyrukta saç kartı | Yakın plan onayı. Yakındaki dört hayvanda tüy ≤ 1 ms |
 | **F4 · Çalışma alanı** | §6'daki Biçim, Yüzey, Hareket. S1 düzenlenebilir mesh köprüsü, S2 düzeltme katmanı, parametre kilidi | Aynı tarif yeniden üretilince sculpt sapması ≤ 0,5 mm, boya piksel aynı. IPC ile panel aynı sonuç |
 | **F5 · Vücut planları** | Aynı kalite kapısıyla kedigil, toynaklı (geyik, keçi), ayı, tavşan, domuz. Ayak tipi: pati, toynak, tabanına basan | Her plan §5'in dört kapısından geçer; kurt çıktısı değişmez |
 | **F6 · Davranış denemesi** | `fauna` altında uyaran ver, adım at, kararı açıkla. Görüş engeli, ses, kısa hafıza. Mevcut karar kodu genişler, yenisi yazılmaz | Aynı tohum ve olaylar aynı kararı verir. Duvar arkasındaki tehdit görülmez |
 | **F7 · Habitat ve nüfus** | X8'i tamamla: kural yaşayan bireye de uygulansın, kuşun yeni evi kurala baksın, API ve panel. Biyom dosyasındaki tür listeleri çalışsın. Gerçek ağaç gövdesiyle sincap tırmanışı | Bölge dışında birey 0. 10, 100, 1000 bireyde CPU, GPU ve bellek ölçülür |
-| **F8 · Kuş ve diğerleri** | Kuş, sürüngen, balık ailelerini aynı kalite kapısından geçir. İnsan ayrı karar | Aile başına bir tür kullanıcı onaylı |
+| **F8 · Kuş ve diğerleri** | Kuş, sürüngen, balık ailelerini aynı kalite kapısından geçir. İnsan aynı çekirdekle, §11 | Aile başına bir tür kullanıcı onaylı |
 
 **Paralel yürüyebilir:** F7'nin X8 ve biyom maddeleri F1–F3 ile dosya paylaşmaz. F3'ün tüy ölçümü F1'i beklemez.
 
@@ -112,3 +114,28 @@ Bir faz kapanmadan sonrakinin çekirdek işine başlanmaz. Her faz tek derlemede
 3. `QuadrupedFamily.cpp`'de bacağı ve kürek kemiğini kur, sonra kas hacimleri, pati ve baş. Diğer yedi ön ayar bu turda eski görünüşünü korur.
 4. `quality_sheet.py` ile önce/sonra: yan, ön, üst siluet, bükülmüş eklem ve yürüyüş kareleri. Görüntüler scratchpad'e.
 5. Dur ve kullanıcı onayını bekle; F2'ye geçme.
+
+## 11. Tam karakter sistemi (kullanıcı kararı, 2026-12-27)
+
+Hayvan ve insan için tek çekirdek. Kapsül-SDF ve ayrı borulu gövde reddedildi; önerilen gövde yolu tek parça kontrol kafesidir (kullanıcı onayı bekliyor).
+
+| Katman | Hedef |
+|---|---|
+| İskelet | Veriyle tanımlı şablon, eklem sınırları, FK/IK; ayak, el, omurga ve bakış hedefleri |
+| Kas | Başlangıç ve bitiş noktası, lif yönü, hacmini koruyan kısalma |
+| Yağ ve deri | Kasın üstünde kayan, gecikmeyle sallanan katman |
+| Yüz | Çene, göz, göz kapağı, dudak kemikleri + ifade şekilleri |
+| Yüzey | Sabit köşe düzenli kafes; şekil düzeltmeleri aynı köşe numaralarına yazılır |
+
+**İki kalite:** Studio'da tam doku simülasyonu çalışır, sonucu yardımcı kemiklere ve şekil düzeltmelerine pişer. Oyunda pişmiş sonuç ile yakın karakterde ucuz yay hareketi oynar. Sürü simülasyon koşturmaz.
+
+**Kodda bugünkü boşluk (kaynak araması, 2026-12-27):** ifade/düzeltme şekli desteği yok (`UfbxReader.cpp` blend shape'i reddeder), yay kemiği yok, `skinning.comp` yalnız dört ağırlıklı doğrusal karışım yapar. Raster, RT ve Player yolları aynı şekli göstermek zorunda.
+
+| Adım | İş | Kapı |
+|---|---|---|
+| T1 | Ortak iskelet + kurt FK/IK ve yürüyüşü | Çubuk iskelet onayı |
+| T2 | Kurt kafesi, ağırlıklar | Gri siluet onayı |
+| T3 | Motora şekil düzeltmesi kanalı (raster, RT, Player) | Üç yolda aynı görüntü |
+| T4 | Kas, yağ, deri simülasyonu ve pişirme | Uç pozlar, hacim, kendine geçme |
+| T5 | Oyunda yay hareketi; kurt yüzü | Süre ölçümü, görsel onay |
+| T6 | İnsan: gövde, el, yüz; sonra saç ve giysi | Her biri ayrı onay |

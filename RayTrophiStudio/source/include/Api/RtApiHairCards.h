@@ -4,6 +4,7 @@
 #include "json.hpp"
 
 #include <string>
+#include <vector>
 
 namespace rtapi {
 // Bakes a groom into a game-ready card mesh (Hair/HairCards.h) and adds it to the scene. The new
@@ -19,6 +20,9 @@ struct HairCardsRequest {
     float width_scale = 1.15f;
     float variation = 0.2f;
     bool hide_groom = true;    // the strands stay in the project for the next bake
+    bool undercoat = false;    // forced true automatically when groom uses mesh fur map
+    bool lods = false;         // when true (and lod_cards empty), bakes {8800, 3000, 1500}
+    std::vector<int> lod_cards;
 };
 Result bakeHairCards(const HairCardsRequest& request, nlohmann::json& out);
 } // namespace rtapi

@@ -62,7 +62,7 @@ bool validateRigAnatomy(const RigAnatomy& a, const RayTrophi::NodeHierarchy& h,
                         std::string& error) {
     error.clear();
     if (a.family != "custom" && a.family != "humanoid" && a.family != "quadruped" &&
-        a.family != "insect" && a.family != "avian") {
+        a.family != "insect" && a.family != "avian" && a.family != "bird") {
         error = "rig_anatomy_invalid_family";
         return false;
     }
@@ -589,7 +589,12 @@ bool buildLimbIKControls(const RigAnatomy& anatomy, const RayTrophi::NodeHierarc
             chain.name.size() >= 4 && chain.name.compare(chain.name.size() - 4, 4, "_leg") == 0;
         if (!arm && !leg)
             continue;
-        const size_t first = arm && anatomy.family == "humanoid" ? 1 : 0;
+        size_t first = arm && anatomy.family == "humanoid" ? 1 : 0;
+        // An anatomical front leg starts at the shoulder blade; the two-bone solve starts below it.
+        for (const auto& role : anatomy.roles)
+            if (leg && role.bone == chain.bones[0] && role.role.size() > 8 &&
+                role.role.compare(role.role.size() - 8, 8, ".scapula") == 0)
+                first = 1;
         if (chain.bones.size() < first + 3) {
             error = "rig_ik_invalid_chain";
             return false;

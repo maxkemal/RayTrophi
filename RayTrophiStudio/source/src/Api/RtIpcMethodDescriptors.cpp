@@ -602,6 +602,23 @@ static const MethodDescriptor desc_anim_physical_reset = {
 };
 static const MethodRegistration reg_anim_physical_reset(desc_anim_physical_reset);
 
+static const MethodParam params_anim_physical_secondary[] = {
+    {"character", "string", true, "", nullptr, nullptr, nullptr, false},
+    {"enabled", "bool", false, "", nullptr, nullptr, "bool", false},
+};
+static const MethodDescriptor desc_anim_physical_secondary = {
+    "anim.physical.secondary", "anim",
+    "Inspect or enable the rig definition's secondary joint springs",
+    nullptr,
+    "write", "SceneWrite", false, "{enabled, links}",
+    "anim|physical|secondary",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_anim_physical_secondary, 2,
+    true
+};
+static const MethodRegistration reg_anim_physical_secondary(desc_anim_physical_secondary);
+
 static const MethodParam params_anim_physical_status[] = {
     {"character", "string", true, "Sorgulanacak karakter adı", nullptr, nullptr, nullptr, false},
 };
@@ -1891,6 +1908,22 @@ static const MethodDescriptor desc_editor_set_node_domain = {
 };
 static const MethodRegistration reg_editor_set_node_domain(desc_editor_set_node_domain);
 
+static const MethodParam params_editor_set_properties_tab[] = {
+    {"name", "string", true, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_editor_set_properties_tab = {
+    "editor.set_properties_tab", "editor",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "editor|set|properties|tab",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_editor_set_properties_tab, 1,
+    false
+};
+static const MethodRegistration reg_editor_set_properties_tab(desc_editor_set_properties_tab);
+
 static const MethodParam params_editor_set_sim_graph_scope[] = {
     {"scope", "string", true, "", nullptr, nullptr, "string", false},
     {"owner", "string", false, "", "", nullptr, "string", false},
@@ -1937,7 +1970,7 @@ static const MethodRegistration reg_fauna_animals_get(desc_fauna_animals_get);
 static const MethodDescriptor desc_fauna_animals_set = {
     "fauna.animals.set", "fauna",
     "Change ground animal settings; all fields are accepted or none.",
-    "Fields: enabled (default false), seed (>=0), density (0..4), light_m (1..2000), full_m (0..light_m), max_light (0..5000), max_full (0..500), population, tracks (0 off, 1 snow, 2 mud, 3 sand), sounds, adaptive_budget, species (catalog ID to boolean, rebuilds the group).",
+    "Fields: enabled (default false), seed (>=0), density (0..4), light_m (1..2000), full_m (0..light_m), max_light (0..5000), max_full (0..500), population, tracks (0 off, 1 snow, 2 mud, 3 sand), sounds, attack_player (default false; explicit opt-in), adaptive_budget, species (catalog ID to boolean, rebuilds the group).",
     "write", "SceneWrite", false, "any",
     "fauna|animals|set",
     nullptr,
@@ -2093,7 +2126,7 @@ static const MethodRegistration reg_fauna_author_save(desc_fauna_author_save);
 static const MethodDescriptor desc_fauna_behavior_probe = {
     "fauna.behavior.probe", "fauna",
     "Probe a deterministic animal behavior decision for an ordered stimulus sequence.",
-    "Optional species, seed, steps (1..600 at 10 Hz), stimuli and obstacles. Each stimulus requires kind (sound, threat, food) and relative at [x,y,z], with optional intensity (0..1), start_s and duration_s. Obstacles are [minXYZ,maxXYZ] boxes. Returns the final decision and trace.",
+    "Use attack=true alone for miss, hit, death and pack timing scenarios. Otherwise optional species, seed, steps (1..600 at 10 Hz), stimuli and obstacles. Each stimulus requires kind (sound, threat, food) and relative at [x,y,z], with optional intensity (0..1), start_s and duration_s. Obstacles are [minXYZ,maxXYZ] boxes. Returns the final decision and trace.",
     "read", "Read", false, "any",
     "fauna|behavior|probe",
     nullptr,
@@ -2105,7 +2138,7 @@ static const MethodRegistration reg_fauna_behavior_probe(desc_fauna_behavior_pro
 
 static const MethodDescriptor desc_fauna_birds_around = {
     "fauna.birds.around", "fauna",
-    "Read birds nearest to at [x,y,z] within radius, limit 1..32. Each row has species, state, at, wing_phase, speed_mps and action (0 default, 1 alert, 2 escape, 3 rest, 4 touchdown).",
+    "Read birds nearest to at [x,y,z] within radius, limit 1..32 with full pose fields and action.",
     nullptr,
     "read", "Read", false, "any",
     "fauna|birds|around",
@@ -2118,7 +2151,7 @@ static const MethodRegistration reg_fauna_birds_around(desc_fauna_birds_around);
 
 static const MethodDescriptor desc_fauna_birds_get = {
     "fauna.birds.get", "fauna",
-    "Read flock settings.",
+    "Read flock settings and authored species flight metadata (species_catalog).",
     nullptr,
     "read", "Read", false, "any",
     "fauna|birds|get",
@@ -4476,7 +4509,7 @@ static const MethodDescriptor desc_gas_field_stats = {
     "gas.field_stats", "gas",
     "Measure percentiles and histograms of a live gas field and of the same cells through the emission chain",
     "Read-only over cells above density_threshold (default 0.01, bins default 64). Check `measured`, `temperature_measured` and `emission_measured` first: a channel not computed reads 0, which is not a measured zero. Emission needs independent_emission and an enabled color ramp, and omits the flame field. `limited_cells` counts cells above the radiance limiter's knee; emission_luminance is before the limit; voxel_optical_depth is peak RGB after soot burnout. Temperature is solver heat x 3000. `flame` covers burning cells only, above 1e-3; `flame_measured` false means the field is not on the host.",
-    "write", "SceneWrite", false, "any",
+    "read", "Read", false, "any",
     "gas|field|stats|measure|verify|volume|temperature|emission|histogram",
     "gas.measure_plume|gas.fit_temperature_range",
     nullptr, nullptr, nullptr, nullptr,
@@ -4575,7 +4608,7 @@ static const MethodDescriptor desc_gas_measure_plume = {
     "gas.measure_plume", "gas",
     "Measure a live gas field: plume extent, cap height above the domain floor, widest slice, peak/mean heat, lid clipping",
     "Check `measured` FIRST: every extent reads 0 both for an empty domain and for one that could not be sampled. `touching_ceiling` true means the cap's shape is the domain lid, not the stratification, and the other numbers describe a clipped cloud.",
-    "write", "SceneWrite", false, "any",
+    "read", "Read", false, "any",
     "gas|measure|plume|verify|volume",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
@@ -4805,7 +4838,7 @@ static const MethodDescriptor desc_gas_step_stats = {
     "gas.step_stats", "gas",
     "Per-stage timing breakdown of the last gas solver step, including physical inventory advection, grid size, CFL and field peaks",
     "Read `measured` FIRST - every timing is 0.0 both for a free stage and for a step that never ran, so an idle domain otherwise records as a 0 ms step, which in an optimisation A/B reads as a total win. inventory_advection_ms measures GPU kg/J transport/conservation on the resident path. inventory_transport is idle, cpu, gpu_resident_idle, gpu_resident or gpu_failed. Resident physics has zero full-grid kg/J upload/download; snapshot/query counters report explicit consumers separately. Timeline cache can still read snapshots every frame. inventory_step_held/error require reset after device failure. gpu_surface_exchange_ms includes compact parcel publication. Times are HOST WALL TIME around each call, so a GPU row includes the submit/fence the host waited on; that is the cost the frame pays, not isolated kernel time. cfl above 1 means the semi-Lagrangian trace jumps more than one cell per step and smears detail. liquid_boundary_cells and liquid_boundary_mean_velocity report the overlapping liquid cells imposed on gas as moving walls.",
-    "write", "SceneWrite", false, "any",
+    "read", "Read", false, "any",
     "gas|step|stats|simulation|performance|timing|profiling|optimisation|cfl",
     "particle.stats|gas.get_settings|gas.measure_plume|perf.get_gpu_memory",
     nullptr, nullptr, nullptr, nullptr,
@@ -4944,26 +4977,49 @@ static const MethodRegistration reg_hair_bake(desc_hair_bake);
 static const MethodParam params_hair_bake_cards[] = {
     {"cards", "int", false, "", nullptr, nullptr, "number", false},
     {"hide_groom", "bool", false, "", nullptr, nullptr, "bool", false},
+    {"lod_cards", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"lods", "bool", false, "", nullptr, nullptr, "bool", false},
     {"name", "string", false, "", nullptr, nullptr, "string", false},
     {"object", "string", false, "", nullptr, nullptr, "string", false},
     {"segments", "int", false, "", nullptr, nullptr, "number", false},
     {"tile_width", "int", false, "", nullptr, nullptr, "number", false},
     {"tiles", "int", false, "", nullptr, nullptr, "number", false},
+    {"undercoat", "bool", false, "", nullptr, nullptr, "bool", false},
     {"variation", "float", false, "", nullptr, nullptr, "number", false},
     {"width_scale", "float", false, "", nullptr, nullptr, "number", false},
 };
 static const MethodDescriptor desc_hair_bake_cards = {
     "hair.bake_cards", "hair",
-    "Bake a groom into a textured card mesh for games: skinned, shadowed, ray traced, one draw",
-    "The new object is an ordinary mesh named <scalp>_HairCards unless object is given. It keeps the scalp's bone weights in the bind pose. width_scale 0.25..4, segments 1..32, tiles 1..16, tile_width 16..256 px. The strands are hidden, not deleted. One undo step. Studio only.",
+    "Bake a groom into a textured card mesh for games: fur map coat_color, optional undercoat base layer, and 3 LODs (12000/4000/1000)",
+    "The new object is an ordinary mesh named <scalp>_HairCards unless object is given. It keeps the scalp's bone weights in the bind pose. width_scale 0.25..4, segments 1..32, tiles 1..16, tile_width 16..256 px, undercoat (auto-enabled when groom uses mesh fur map), lods (bool) or lod_cards ([12000,4000,1000]). The strands are hidden, not deleted. One undo step. Studio only.",
     "write", "SceneWrite", false, "any",
     "hair|bake|cards|game|mesh",
     "hair.create|hair.update",
     nullptr, nullptr, nullptr, nullptr,
-    params_hair_bake_cards, 9,
+    params_hair_bake_cards, 12,
     true
 };
 static const MethodRegistration reg_hair_bake_cards(desc_hair_bake_cards);
+
+static const MethodParam params_hair_bake_game_fur[] = {
+    {"character", "string", false, "", nullptr, nullptr, "string", false},
+    {"hide_groom", "bool", false, "", nullptr, nullptr, "bool", false},
+    {"lods", "bool", false, "", nullptr, nullptr, "bool", false},
+    {"quality", "string", false, "", nullptr, nullptr, "string", false},
+    {"resolution", "float", false, "", nullptr, nullptr, "number", false},
+};
+static const MethodDescriptor desc_hair_bake_game_fur = {
+    "hair.bake_game_fur", "hair",
+    "Unwrap character Body, bake 3D LIC skin albedo/normal textures, and generate wide fringed fur strips + whiskers",
+    "quality: 'light' (skin texture + <=12k LOD0 / <=4k LOD1 strips & whiskers; mane/tail always cards) or 'cinematic_light' (adds body hair cards <=80k LOD0). resolution: 2048 default, 4096 optional. One undo step. Studio only.",
+    "write", "SceneWrite", false, "any",
+    "hair|bake|game|fur|texture",
+    "hair.bake_cards|rig.create_body",
+    nullptr, nullptr, nullptr, nullptr,
+    params_hair_bake_game_fur, 5,
+    true
+};
+static const MethodRegistration reg_hair_bake_game_fur(desc_hair_bake_game_fur);
 
 static const MethodParam params_hair_comb[] = {
     {"direction", "vec3", true, "", nullptr, nullptr, "vec3", false},
@@ -4997,6 +5053,7 @@ static const MethodParam params_hair_create[] = {
     {"guide_count", "int", false, "", nullptr, nullptr, "number", false},
     {"length", "float", false, "", nullptr, nullptr, "number", false},
     {"length_variation", "float", false, "", nullptr, nullptr, "number", false},
+    {"lift", "float", false, "", nullptr, nullptr, "number", false},
     {"name", "string", false, "", "HairGroom", nullptr, "string", false},
     {"physics_damping", "float", false, "", nullptr, nullptr, "number", false},
     {"physics_mass", "float", false, "", nullptr, nullptr, "number", false},
@@ -5008,25 +5065,27 @@ static const MethodParam params_hair_create[] = {
     {"tip_radius", "float", false, "", nullptr, nullptr, "number", false},
     {"use_bspline", "bool", false, "", nullptr, nullptr, "bool", false},
     {"use_dynamics", "bool", false, "", nullptr, nullptr, "bool", false},
+    {"use_mesh_map", "bool", false, "", nullptr, nullptr, "bool", false},
     {"use_tangent_shading", "bool", false, "", nullptr, nullptr, "bool", false},
     {"wave_amplitude", "float", false, "", nullptr, nullptr, "number", false},
     {"wave_frequency", "float", false, "", nullptr, nullptr, "number", false},
 };
 static const MethodDescriptor desc_hair_create = {
     "hair.create", "hair",
-    "Create a hair groom bound to a mesh",
+    "Create a hair groom bound to a mesh; optional use_mesh_map (bool, default false) and lift (0..1) sample fur_length, fur_dir, coat_color attributes",
     nullptr,
     "write", "SceneWrite", false, "any",
     "hair|create|fur|grass",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    params_hair_create, 26,
+    params_hair_create, 28,
     true
 };
 static const MethodRegistration reg_hair_create(desc_hair_create);
 
 static const MethodParam params_hair_get[] = {
     {"name", "string", true, "", nullptr, nullptr, "string", false},
+    {"include_strands", "bool", false, "", "false", nullptr, "bool", false},
 };
 static const MethodDescriptor desc_hair_get = {
     "hair.get", "hair",
@@ -5036,7 +5095,7 @@ static const MethodDescriptor desc_hair_get = {
     "hair|get",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    params_hair_get, 1,
+    params_hair_get, 2,
     true
 };
 static const MethodRegistration reg_hair_get(desc_hair_get);
@@ -5197,6 +5256,7 @@ static const MethodParam params_hair_update[] = {
     {"guide_count", "int", false, "", nullptr, nullptr, "number", false},
     {"length", "float", false, "", nullptr, nullptr, "number", false},
     {"length_variation", "float", false, "", nullptr, nullptr, "number", false},
+    {"lift", "float", false, "", nullptr, nullptr, "number", false},
     {"physics_damping", "float", false, "", nullptr, nullptr, "number", false},
     {"physics_mass", "float", false, "", nullptr, nullptr, "number", false},
     {"physics_stiffness", "float", false, "", nullptr, nullptr, "number", false},
@@ -5207,6 +5267,7 @@ static const MethodParam params_hair_update[] = {
     {"tip_radius", "float", false, "", nullptr, nullptr, "number", false},
     {"use_bspline", "bool", false, "", nullptr, nullptr, "bool", false},
     {"use_dynamics", "bool", false, "", nullptr, nullptr, "bool", false},
+    {"use_mesh_map", "bool", false, "", nullptr, nullptr, "bool", false},
     {"use_tangent_shading", "bool", false, "", nullptr, nullptr, "bool", false},
     {"visible", "bool", false, "", nullptr, nullptr, "bool", false},
     {"wave_amplitude", "float", false, "", nullptr, nullptr, "number", false},
@@ -5214,13 +5275,13 @@ static const MethodParam params_hair_update[] = {
 };
 static const MethodDescriptor desc_hair_update = {
     "hair.update", "hair",
-    "Update hair groom settings, keeping what you do not send",
+    "Update hair groom settings (including use_mesh_map and lift), keeping what you do not send",
     nullptr,
     "write", "SceneWrite", false, "any",
     "hair|update|configure",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    params_hair_update, 26,
+    params_hair_update, 28,
     true
 };
 static const MethodRegistration reg_hair_update(desc_hair_update);
@@ -6095,7 +6156,7 @@ static const MethodDescriptor desc_material_memory = {
     "material.memory", "material",
     "List material textures, slot references and resident Vulkan bytes",
     nullptr,
-    "write", "SceneWrite", false, "any",
+    "read", "Read", false, "any",
     "material|memory|texture",
     "material.purge_unused",
     nullptr, nullptr, nullptr, nullptr,
@@ -6218,6 +6279,186 @@ static const MethodDescriptor desc_matter_exchanges = {
     true
 };
 static const MethodRegistration reg_matter_exchanges(desc_matter_exchanges);
+
+static const MethodParam params_mech_create[] = {
+    {"mode", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"node_map", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"translation_scale", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_mech_create = {
+    "mech.create", "mech",
+    "Create a mechanical rig",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "mech|create|vehicle",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mech_create, 3,
+    true
+};
+static const MethodRegistration reg_mech_create(desc_mech_create);
+
+static const MethodParam params_mech_get[] = {
+    {"mode", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"node_map", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"translation_scale", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_mech_get = {
+    "mech.get", "mech",
+    "Read a mechanical rig definition",
+    nullptr,
+    "read", "Read", false, "any",
+    "mech|get|vehicle",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mech_get, 3,
+    true
+};
+static const MethodRegistration reg_mech_get(desc_mech_get);
+
+static const MethodParam params_mech_get_channels[] = {
+    {"mode", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"node_map", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"translation_scale", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_mech_get_channels = {
+    "mech.get_channels", "mech",
+    "Read mechanical rig channels",
+    nullptr,
+    "read", "Read", false, "any",
+    "mech|get|channels|vehicle",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mech_get_channels, 3,
+    true
+};
+static const MethodRegistration reg_mech_get_channels(desc_mech_get_channels);
+
+static const MethodParam params_mech_load[] = {
+    {"mode", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"node_map", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"translation_scale", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_mech_load = {
+    "mech.load", "mech",
+    "Load a mechanical rig definition",
+    "Requires FilesRead and SceneWrite.",
+    "write", "SceneWrite|FilesRead", false, "any",
+    "mech|load|vehicle",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mech_load, 3,
+    true
+};
+static const MethodRegistration reg_mech_load(desc_mech_load);
+
+static const MethodParam params_mech_remove[] = {
+    {"mode", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"node_map", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"translation_scale", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_mech_remove = {
+    "mech.remove", "mech",
+    "Remove a mechanical rig",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "mech|remove|vehicle",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mech_remove, 3,
+    true
+};
+static const MethodRegistration reg_mech_remove(desc_mech_remove);
+
+static const MethodParam params_mech_save[] = {
+    {"mode", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"node_map", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"translation_scale", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_mech_save = {
+    "mech.save", "mech",
+    "Save a mechanical rig definition",
+    "Requires FilesWrite and SceneWrite.",
+    "write", "SceneWrite|FilesWrite", false, "any",
+    "mech|save|vehicle",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mech_save, 3,
+    true
+};
+static const MethodRegistration reg_mech_save(desc_mech_save);
+
+static const MethodParam params_mech_set_channel[] = {
+    {"mode", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"node_map", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"translation_scale", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_mech_set_channel = {
+    "mech.set_channel", "mech",
+    "Set a mechanical rig channel",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "mech|set|channel|vehicle",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mech_set_channel, 3,
+    true
+};
+static const MethodRegistration reg_mech_set_channel(desc_mech_set_channel);
+
+static const MethodParam params_mech_set_mode[] = {
+    {"mode", "string", true, "", nullptr, nullptr, nullptr, false},
+    {"node_map", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"translation_scale", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_mech_set_mode = {
+    "mech.set_mode", "mech",
+    "Set the mechanical rig mode",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "mech|set|mode|vehicle",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mech_set_mode, 3,
+    true
+};
+static const MethodRegistration reg_mech_set_mode(desc_mech_set_mode);
+
+static const MethodParam params_mech_set_part[] = {
+    {"mode", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"node_map", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"translation_scale", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_mech_set_part = {
+    "mech.set_part", "mech",
+    "Patch one mechanical rig part",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "mech|set|part|vehicle",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mech_set_part, 3,
+    true
+};
+static const MethodRegistration reg_mech_set_part(desc_mech_set_part);
+
+static const MethodParam params_mech_state[] = {
+    {"mode", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"node_map", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"translation_scale", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_mech_state = {
+    "mech.state", "mech",
+    "Read mechanical rig state",
+    nullptr,
+    "read", "Read", false, "any",
+    "mech|state|vehicle",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mech_state, 3,
+    true
+};
+static const MethodRegistration reg_mech_state(desc_mech_state);
 
 static const MethodParam params_mesh_asset_validate[] = {
     {"object", "string", false, "", "", nullptr, "string", false},
@@ -6661,6 +6902,57 @@ static const MethodDescriptor desc_mesh_profile_sweep_self_test = {
     false
 };
 static const MethodRegistration reg_mesh_profile_sweep_self_test(desc_mesh_profile_sweep_self_test);
+
+static const MethodParam params_mesh_shapes_add[] = {
+    {"object", "string", true, "", "", nullptr, "string", false},
+    {"shape", "object", true, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_mesh_shapes_add = {
+    "mesh.shapes.add", "mesh",
+    "Add a sparse mesh shape channel",
+    "Shape deltas use local bind-space metre offsets. Supported kinds are expression, corrective and body; corrective shapes require joint, non-zero axis and increasing angle range.",
+    "write", "SceneWrite", false, "any",
+    "mesh|shapes|add|morph|expression|corrective",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mesh_shapes_add, 2,
+    true
+};
+static const MethodRegistration reg_mesh_shapes_add(desc_mesh_shapes_add);
+
+static const MethodParam params_mesh_shapes_list[] = {
+    {"object", "string", true, "", "", nullptr, "string", false},
+};
+static const MethodDescriptor desc_mesh_shapes_list = {
+    "mesh.shapes.list", "mesh",
+    "List morph and corrective shape channels on a flat mesh",
+    "Returns channel name, kind, weight, sparse delta count and corrective driver metadata from canonical flat SoA geometry.",
+    "read", "Read", false, "any",
+    "mesh|shapes|list|morph|expression|corrective",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mesh_shapes_list, 1,
+    true
+};
+static const MethodRegistration reg_mesh_shapes_list(desc_mesh_shapes_list);
+
+static const MethodParam params_mesh_shapes_set_weight[] = {
+    {"object", "string", true, "", "", nullptr, "string", false},
+    {"shape", "string", true, "", "", nullptr, "string", false},
+    {"weight", "float", true, "", "-1.0", nullptr, "number", false},
+};
+static const MethodDescriptor desc_mesh_shapes_set_weight = {
+    "mesh.shapes.set_weight", "mesh",
+    "Set a mesh shape channel weight",
+    "Weight must be finite and in [0,1]. The standard scene geometry invalidation path refreshes CPU, raster and ray-tracing consumers.",
+    "write", "SceneWrite", false, "any",
+    "mesh|shapes|set|weight|morph",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mesh_shapes_set_weight, 3,
+    true
+};
+static const MethodRegistration reg_mesh_shapes_set_weight(desc_mesh_shapes_set_weight);
 
 static const MethodParam params_mesh_tools_describe[] = {
     {"tool", "string", false, "", "", nullptr, "string", false},
@@ -11075,6 +11367,24 @@ static const MethodDescriptor desc_rig_create_aim_control = {
 };
 static const MethodRegistration reg_rig_create_aim_control(desc_rig_create_aim_control);
 
+static const MethodParam params_rig_create_body[] = {
+    {"character", "string", true, "New character identity", nullptr, nullptr, "string", false},
+    {"body", "string", true, "From rig.list_bodies", nullptr, nullptr, "string", false},
+    {"height", "float", false, "Height of the highest joint in scene units; 0 keeps the data file's size", "0.0", nullptr, "number", false},
+};
+static const MethodDescriptor desc_rig_create_body = {
+    "rig.create_body", "rig",
+    "Create a character with rig, generated body mesh and authored skin weights",
+    "One undo step. The character name must be new. Meshes are named character_ plus Body, Mouth, Nose, Eyes, Pupils, Claws, Teeth and Tongue and carry their own weights. Body also carries the fur map as vertex attributes: fur_length (metres), fur_dir, coat_color. Weights read back as rig.get_binding algorithm authored. Materials stay after undo. UVs are zero for now. Errors: unknown_body, body_rig_not_found, mesh_name_conflict, invalid_body_definition: field, plus the rig.create errors.",
+    "write", "SceneWrite", true, "{character, body, template_id, height, meshes:[{mesh, vertices, triangles}]}",
+    "rig|create|body|character|animal|wolf|mesh|skin|weights|generate",
+    "rig.list_bodies|rig.create_motion_clip|rig.get_binding|rig.weight_stats",
+    nullptr, nullptr, nullptr, nullptr,
+    params_rig_create_body, 3,
+    true
+};
+static const MethodRegistration reg_rig_create_body(desc_rig_create_body);
+
 static const MethodParam params_rig_create_chain_control[] = {
     {"character", "string", true, "", nullptr, nullptr, "string", true},
     {"rig_revision", "integer", true, "", nullptr, nullptr, "number", true},
@@ -11162,6 +11472,35 @@ static const MethodDescriptor desc_rig_create_mirrored_bone = {
     true
 };
 static const MethodRegistration reg_rig_create_mirrored_bone(desc_rig_create_mirrored_bone);
+
+static const MethodParam params_rig_create_motion_clip[] = {
+    {"character", "string", true, "", nullptr, nullptr, "string", true},
+    {"rig_revision", "integer", true, "", nullptr, nullptr, "number", true},
+    {"motion", "string", true, "From rig.list_motions: gaits walk, trot, gallop, sprint, stalk; actions leap, lie, roll", nullptr, nullptr, "string", false},
+    {"definition", "string", false, "Rig definition id for limits and contact spheres; empty takes the template the character was made from, else the first of its family", "", nullptr, "string", false},
+    {"fps", "float", false, "", "30.0", nullptr, "number", false},
+    {"cycles", "integer", false, "Gaits only, 1..64", "1", nullptr, "number", false},
+    {"slope_degrees", "float", false, "Ground pitch -30..30 degrees", "0", nullptr, "number", false},
+    {"turn_radius", "float", false, "Signed radius in scene units, 0 straight", "0", nullptr, "number", false},
+    {"transition", "string", false, "Next gait or action. Routes move the root.", "", nullptr, "string", false},
+    {"variation", "float", false, "Gait variation, 0..1", "0.0", nullptr, "number", false},
+    {"seed", "integer", false, "0..2147483647", "0", nullptr, "number", false},
+    {"mirror", "bool", false, "Reflect all joints and swap sides", "False", nullptr, "bool", false},
+    {"travel", "bool", false, "Gaits only: move the root forward instead of walking in place", "False", nullptr, "bool", false},
+    {"name", "string", true, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_rig_create_motion_clip = {
+    "rig.create_motion_clip", "rig",
+    "Generate an editable gait or action clip for an anatomical rig",
+    "Pose mode, matching rig_revision, no pending preview. One undo step; replaces a same-name rig-authored clip, an imported name returns rig_pose_clip_name_conflict. Actions carry their own root travel and do not loop cleanly.",
+    "write", "SceneWrite", false, "ok; selects the new authored bone clip",
+    "rig|create|motion|clip|animation|gait|walk|run|jump|lie|roll|generate|animal",
+    "rig.preview_motion|rig.set_mode|rig.get_pose_state",
+    nullptr, nullptr, nullptr, nullptr,
+    params_rig_create_motion_clip, 14,
+    true
+};
+static const MethodRegistration reg_rig_create_motion_clip(desc_rig_create_motion_clip);
 
 static const MethodParam params_rig_create_pose_clip[] = {
     {"fps", "float", false, "Clip ticks per second, 1..240; does not change the scene FPS.", "24.", nullptr, "number", false},
@@ -11257,6 +11596,32 @@ static const MethodDescriptor desc_rig_edit_pose_key = {
 };
 static const MethodRegistration reg_rig_edit_pose_key(desc_rig_edit_pose_key);
 
+static const MethodDescriptor desc_rig_face_get = {
+    "rig.face.get", "rig",
+    "Read the current character face controls",
+    "Returns target, expression, strength, jaw, tongue and enabled state for the named character.",
+    "read", "Read", false, "any",
+    "rig|face|get|expression|jaw|tongue",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_rig_face_get(desc_rig_face_get);
+
+static const MethodDescriptor desc_rig_face_set = {
+    "rig.face.set", "rig",
+    "Set character face controls",
+    "Target is [x,y,z] or null; strength is 0..1, jaw is 0..35 degrees, and tongue is rest, pant or lick.",
+    "write", "SceneWrite", false, "any",
+    "rig|face|set|expression|jaw|tongue",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_rig_face_set(desc_rig_face_set);
+
 static const MethodParam params_rig_get_anatomy[] = {
     {"character", "string", false, "", nullptr, nullptr, "string", false},
 };
@@ -11279,7 +11644,7 @@ static const MethodParam params_rig_get_binding[] = {
 static const MethodDescriptor desc_rig_get_binding = {
     "rig.get_binding", "rig",
     "Report canonical bound part identities and current presence for a rig",
-    "Read-only authoring binding registry, not imported skin inventory. Returns character, bound, algorithm (nearest_segment, anatomical_capsule_v1 or null), parts[{mesh,present}], rig_revision. anatomical_capsule_v1 also returns persisted envelope_settings. Uses exact persisted names; ownership takes precedence over original source hierarchy. Deleted/missing parts remain recorded with present=false. Errors unknown_character, api_not_bound, scene_locked, rig_bind_failed. Python rt.rig.get_binding(character).",
+    "Read-only authoring binding registry, not imported skin inventory. Returns character, bound, algorithm (nearest_segment, anatomical_capsule_v1, geodesic_voxel_v1, authored for a mesh that brought its own weights, or null), parts[{mesh,present}], rig_revision. anatomical_capsule_v1 also returns persisted envelope_settings. Uses exact persisted names; ownership takes precedence over original source hierarchy. Deleted/missing parts remain recorded with present=false. Errors unknown_character, api_not_bound, scene_locked, rig_bind_failed. Python rt.rig.get_binding(character).",
     "Read", "Read", false, "RigMeshBindingInfo",
     "rig|get|binding",
     "rig.preview_bind|rig.bind_mesh|rig.weight_stats",
@@ -11699,6 +12064,19 @@ static const MethodDescriptor desc_rig_insert_pose_keys = {
 };
 static const MethodRegistration reg_rig_insert_pose_keys(desc_rig_insert_pose_keys);
 
+static const MethodDescriptor desc_rig_list_bodies = {
+    "rig.list_bodies", "rig",
+    "List generated character bodies and the rig template each one belongs to",
+    "Read from assets/characters/bodies at first use; restart to pick up new files. rig_found false means the rig file is missing and create_body will fail.",
+    "read", "Read", false, "[{body, label, template_id, default_height, rig_found}]",
+    "rig|list|bodies|body|character|animal|mesh|generate",
+    "rig.create_body|rig.list_templates",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_rig_list_bodies(desc_rig_list_bodies);
+
 static const MethodParam params_rig_list_bones[] = {
     {"character", "string", false, "Import name from rig.list_characters", nullptr, nullptr, "string", false},
 };
@@ -11740,6 +12118,22 @@ static const MethodDescriptor desc_rig_list_fit_targets = {
     true
 };
 static const MethodRegistration reg_rig_list_fit_targets(desc_rig_list_fit_targets);
+
+static const MethodParam params_rig_list_motions[] = {
+    {"definition", "string", false, "Rig definition id, e.g. puma: lists the motions of that rig, its own set merged over the shared one", "", nullptr, "string", false},
+};
+static const MethodDescriptor desc_rig_list_motions = {
+    "rig.list_motions", "rig",
+    "List gaits and whole-body actions that anatomical rigs can play",
+    "Read from assets/characters/motions; an empty list means the assets were not copied next to the executable. Without definition only the shared sets are listed; a species set (feline) needs its definition.",
+    "read", "Read", false, "[{motion, family, library, loops, seconds, stride|phases}]",
+    "rig|list|motions|animation|gait|walk|run|jump|lie|roll|animal|motion",
+    "rig.preview_motion|rig.create_motion_clip|rig.list_templates",
+    nullptr, nullptr, nullptr, nullptr,
+    params_rig_list_motions, 1,
+    true
+};
+static const MethodRegistration reg_rig_list_motions(desc_rig_list_motions);
 
 static const MethodDescriptor desc_rig_list_templates = {
     "rig.list_templates", "rig",
@@ -11968,6 +12362,34 @@ static const MethodDescriptor desc_rig_preview_human_walk = {
     true
 };
 static const MethodRegistration reg_rig_preview_human_walk(desc_rig_preview_human_walk);
+
+static const MethodParam params_rig_preview_motion[] = {
+    {"character", "string", true, "", nullptr, nullptr, "string", true},
+    {"motion", "string", true, "From rig.list_motions: gaits walk, trot, gallop, sprint, stalk; actions leap, lie, roll", nullptr, nullptr, "string", false},
+    {"definition", "string", false, "Rig definition id for limits and contact spheres; empty takes the template the character was made from, else the first of its family", "", nullptr, "string", false},
+    {"fps", "float", false, "", "30.0", nullptr, "number", false},
+    {"cycles", "integer", false, "Gaits only, 1..64", "1", nullptr, "number", false},
+    {"slope_degrees", "float", false, "Ground pitch -30..30 degrees", "0", nullptr, "number", false},
+    {"turn_radius", "float", false, "Signed radius in scene units, 0 straight", "0", nullptr, "number", false},
+    {"transition", "string", false, "Next gait or action. Routes move the root.", "", nullptr, "string", false},
+    {"variation", "float", false, "Gait variation, 0..1", "0.0", nullptr, "number", false},
+    {"seed", "integer", false, "0..2147483647", "0", nullptr, "number", false},
+    {"mirror", "bool", false, "Reflect all joints and swap sides", "False", nullptr, "bool", false},
+    {"travel", "bool", false, "Gaits only: move the root forward instead of walking in place", "False", nullptr, "bool", false},
+    {"pose_seconds", "float", false, "", "-1.0", nullptr, "number", false},
+};
+static const MethodDescriptor desc_rig_preview_motion = {
+    "rig.preview_motion", "rig",
+    "Solve one gait or action on a character and measure it without storing a clip",
+    "Needs a rig whose anatomy roles match the definition, e.g. rig.create with template wolf; errors name the first missing role. Works in any mode. Metrics are metres of the reference size. pose_seconds adds pose: role to [x, y, z] in the same units, which scripts/character/check_port.py compares with the Python reference.",
+    "read", "Read", false, "{motion, definition, size, loops, seconds, frames, speed_world, metrics:{slip_per_frame, deepest, outside_limits, max_reach|paw_miss|flight_gravity, contacts: four paw names mapped to normalized [start,end) intervals for the source motion}, pose?}",
+    "rig|preview|motion|animation|gait|contact|slip|limits|animal",
+    "rig.list_motions|rig.create_motion_clip",
+    nullptr, nullptr, nullptr, nullptr,
+    params_rig_preview_motion, 13,
+    true
+};
+static const MethodRegistration reg_rig_preview_motion(desc_rig_preview_motion);
 
 static const MethodParam params_rig_preview_pose_locals[] = {
     {"local_transforms", "any", false, "Object mapping bone names to absolute local row-major rigid matrices.", nullptr, nullptr, nullptr, false},
@@ -12529,6 +12951,22 @@ static const MethodDescriptor desc_rig_set_weight_map_visible = {
     true
 };
 static const MethodRegistration reg_rig_set_weight_map_visible(desc_rig_set_weight_map_visible);
+
+static const MethodParam params_rig_studio[] = {
+    {"character", "string", true, "Rig name or empty to restore the scene", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_rig_studio = {
+    "rig.studio", "rig",
+    "Open Character Studio for an existing character",
+    "Studio only. Pass an empty character to restore the scene view.",
+    "SceneWrite", "SceneWrite", false, "{ok:true}",
+    "rig|studio",
+    "rig.list_characters|rig.list_bones",
+    nullptr, nullptr, nullptr, nullptr,
+    params_rig_studio, 1,
+    true
+};
+static const MethodRegistration reg_rig_studio(desc_rig_studio);
 
 static const MethodParam params_rig_suggest_joint_profile[] = {
     {"character", "string", false, "Exact character name from rig.list_characters.", nullptr, nullptr, "string", false},

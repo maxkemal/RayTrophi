@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 #include "UV/UvLayout.h"
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <limits>
 #include <utility>
+#include <vector>
 
 #if defined(RAYTROPHI_HAS_XATLAS) && RAYTROPHI_HAS_XATLAS
 #include <xatlas.h>
@@ -46,9 +48,23 @@ bool atlas(Layout& layout, bool unwrap, uint32_t resolution, uint32_t padding,
         return false;
     }
     xatlas::AddMeshError added;
+    // xatlas drops faces below an absolute area (FLT_EPSILON), which in metres is a real 0.5 mm
+    // triangle. Unwrap a copy scaled to a fixed size so only truly collapsed faces are dropped.
+    std::vector<Vec3> scaled;
+    if (unwrap) {
+        Vec3 low = layout.positions.empty() ? Vec3(0.0f, 0.0f, 0.0f) : layout.positions[0], high = low;
+        for (const Vec3& p : layout.positions) {
+            low = Vec3((std::min)(low.x, p.x), (std::min)(low.y, p.y), (std::min)(low.z, p.z));
+            high = Vec3((std::max)(high.x, p.x), (std::max)(high.y, p.y), (std::max)(high.z, p.z));
+        }
+        const float diagonal = (high - low).length();
+        const float scale = std::isfinite(diagonal) && diagonal > 1e-12f ? 1000.0f / diagonal : 1.0f;
+        scaled.reserve(layout.positions.size());
+        for (const Vec3& p : layout.positions) scaled.push_back((p - low) * scale);
+    }
     if (unwrap) {
         xatlas::MeshDecl input;
-        input.vertexPositionData = layout.positions.data();
+        input.vertexPositionData = scaled.data();
         input.vertexPositionStride = sizeof(Vec3);
         input.vertexCount = static_cast<uint32_t>(layout.positions.size());
         input.indexData = layout.indices.data();
@@ -95,8 +111,7 @@ bool atlas(Layout& layout, bool unwrap, uint32_t resolution, uint32_t padding,
         const uint32_t c = layout.indices[face * 3 + 2];
         float area;
         if (unwrap) {
-            area = 0.5f * Vec3::cross(layout.positions[b] - layout.positions[a],
-                                     layout.positions[c] - layout.positions[a]).length();
+            area = 0.5f * Vec3::cross(scaled[b] - scaled[a], scaled[c] - scaled[a]).length();
         } else {
             const Vec2 x = layout.coordinates[b] - layout.coordinates[a];
             const Vec2 y = layout.coordinates[c] - layout.coordinates[a];

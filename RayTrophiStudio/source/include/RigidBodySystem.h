@@ -412,6 +412,7 @@ public:
     std::uint64_t writebackBakeCalls() const { return writeback_bake_calls_; }
     std::uint64_t writebackTransformCalls() const { return writeback_transform_calls_; }
     std::uint64_t writebackSkippedSleeping() const { return writeback_skipped_sleeping_; }
+    JoltIntegration::JoltWorld* joltWorld() const { return world_.get(); }
     void resetWritebackStats() {
         writeback_bake_calls_ = 0;
         writeback_transform_calls_ = 0;

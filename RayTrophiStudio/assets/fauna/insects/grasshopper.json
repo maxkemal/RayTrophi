@@ -5,10 +5,7 @@
   "enabled": true,
   "model": {
     "path": "../models/grasshopper.glb",
-    "lods": [
-      "grasshopper_lod1.glb",
-      "grasshopper_lod2.glb"
-    ]
+    "lods": ["grasshopper_lod1.glb", "grasshopper_lod2.glb"]
   },
   "density": 1.2,
   "group_size": [

@@ -315,7 +315,7 @@ void EmbreeBVH::build(const std::vector<std::shared_ptr<Hittable>>& objects) {
                     // in the dynamic-triangle refit list), which left the CPU picking BVH at a stale
                     // position while Vulkan rendered the current one. Baking from P_orig keeps both
                     // backends in lockstep on every rebuild.
-                    const Vec3* sourceP = group.mesh->hasSkinWeights()
+                    const Vec3* sourceP = (!group.mesh->geometry->shapes.empty() || group.mesh->hasSkinWeights())
                         ? group.mesh->geometry->get_positions()
                         : group.mesh->geometry->get_positions_orig();
                     if (!sourceP) sourceP = group.mesh->geometry->get_attribute_data<Vec3>("P");
@@ -836,7 +836,7 @@ void EmbreeBVH::updateGeometryFromTrianglesFromSource(const std::vector<std::sha
                                 // mesh, so memcpy-ing it would refit to a stale pose (the old "only the
                                 // rep facade moved" bug). P_orig is authoritative local rest (also what
                                 // sculpt/rigid deform write), so this stays correct under deformation too.
-                                const Vec3* sourceP = group.mesh->hasSkinWeights()
+                                const Vec3* sourceP = (!group.mesh->geometry->shapes.empty() || group.mesh->hasSkinWeights())
                                     ? group.mesh->geometry->get_positions()
                                     : group.mesh->geometry->get_positions_orig();
                                 if (!sourceP) sourceP = group.mesh->geometry->get_attribute_data<Vec3>("P");

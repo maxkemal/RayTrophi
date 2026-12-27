@@ -966,6 +966,15 @@ inline void HairUI::drawGenerationSettingsPanel(HairSystem& hairSystem, Renderer
     }
     
     if (ImGui::SliderFloat("Length Variation", &m_editParams.lengthVariation, 0.0f, 1.0f)) stylingChanged = true;
+
+    if (ImGui::Checkbox("Use Mesh Fur Map", &m_editParams.useMeshMap)) {
+        structuralChanged = true;
+    }
+    if (m_editParams.useMeshMap) {
+        if (ImGui::SliderFloat("Fur Lift", &m_editParams.lift, 0.0f, 1.0f)) {
+            structuralChanged = true;
+        }
+    }
     
     // Radius
     float rootRadius_mm = m_editParams.rootRadius * 1000.0f;

@@ -2,7 +2,19 @@
   "schema_version": 1,
   "id": "insect.firefly",
   "name": "Firefly",
-  "enabled": true,
+  "enabled": false,
+  "model": {
+    "recipe": {
+      "id": "insect.firefly",
+      "plan": "arthropod",
+      "preset": "firefly",
+      "seed": 1,
+      "params": {}
+    },
+    "scale": 1.0,
+    "forward": "+z",
+    "lod_distances_m": [1.0, 3.0, 8.0]
+  },
   "density": 1.0,
   "group_size": [1, 1],
   "flight": {

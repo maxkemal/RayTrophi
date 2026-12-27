@@ -12,6 +12,7 @@
 #include "Api/RtApiRigTemplates.h"
 #include "Api/RtApiRigSelection.h"
 #include "Api/RtApiRigEditing.h"
+#include "Api/RtApiRigBody.h"
 #include "Api/RtApiRig.h"
 #include "Animation/RigTemplates.h"
 #include "scene_ui.h"
@@ -94,6 +95,15 @@ void drawRigEditing(UIContext& ctx) {
         const auto r=rtapi::createRig(rigName,templates[preset].id,height);
         message=r.ok?"Created: "+std::string(rigName):r.error;
         if(r.ok){character=rigName;ctx.selection.clearSelection();ctx.selection.transform_mode=TransformMode::Translate;}
+    }
+    static const nlohmann::json bodies=[]{nlohmann::json value;rtapi::listRigBodies(value);return value;}();
+    for(const auto& body:bodies)if(body["template_id"]==templates[preset].id) {
+        const auto label="Create "+body["label"].get<std::string>()+" with body";
+        if(ImGui::Button(label.c_str())) {
+            nlohmann::json report;const auto r=rtapi::createRigBody(rigName,body["body"].get<std::string>(),height,report);
+            message=r.ok?"Created with body: "+std::string(rigName):r.error;
+            if(r.ok){character=rigName;ctx.selection.clearSelection();ctx.selection.transform_mode=TransformMode::Translate;}
+        }
     }
     ImGui::EndDisabled();
     }

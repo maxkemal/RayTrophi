@@ -2,14 +2,19 @@
   "schema_version": 1,
   "id": "insect.moth",
   "name": "Night Moth",
-  "enabled": true,
+  "enabled": false,
   "model": {
     "recipe": {
       "id": "insect.moth",
       "plan": "arthropod",
       "preset": "moth",
       "seed": 1,
-      "params": {}
+      "params": {
+        "wing_chord": 0.73,
+        "wing_span": 2.55,
+        "wing_fold_deg": 52.0,
+        "fur_length": 0.0014
+      }
     },
     "scale": 1.0,
     "forward": "+z",

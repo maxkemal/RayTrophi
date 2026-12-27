@@ -479,6 +479,7 @@
     <ClInclude Include="source\include\Api\RtApiScene.h" />
     <ClInclude Include="source\include\Api\RtApiCamera.h" />
     <ClInclude Include="source\include\Api\RtApiMaterial.h" />
+    <ClInclude Include="source\include\Api\RtApiMech.h" />
     <ClInclude Include="source\include\Api\RtApiWorld.h" />
     <ClInclude Include="source\include\Api\RtApiRender.h" />
     <ClInclude Include="source\include\Api\RtApiViewport.h" />
@@ -494,6 +495,7 @@
     <ClInclude Include="source\include\Api\RtApiFluid.h" />
     <ClInclude Include="source\include\Api\RtApiTerrain.h" />
     <ClInclude Include="source\include\Api\RtApiMeshTools.h" />
+    <ClInclude Include="source\include\Api\RtApiMeshShapes.h" />
     <ClInclude Include="source\include\RtPch.h" />
     <ClInclude Include="source\include\Api\RtApiResult.h" />
     <ClInclude Include="source\include\Api\RtApiKinematicCollider.h" />
@@ -2437,6 +2439,7 @@
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanSkinningBatch.cpp" />
+    <ClCompile Include="source\src\Backend\VulkanShapePass.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend_Volumes.cpp" />
     <ClCompile Include="source\src\Backend\VulkanVolumeResidency.cpp" />
     <ClCompile Include="source\src\Backend\VulkanVolumeStageSplit.cpp" />
@@ -2457,6 +2460,7 @@
     <ClCompile Include="source\src\Paint\PaintLayerStack.cpp" />
     <ClCompile Include="source\src\Render\HitMaterialResolver.cpp" />
     <ClCompile Include="source\src\Scene\TriangleMesh.cpp" />
+    <ClCompile Include="source\src\Scene\MeshShapes.cpp" />
     <ClCompile Include="source\src\Backend\VulkanViewportParticles.cpp" />
     <ClCompile Include="source\src\Backend\TransientVfxRaster.cpp" />
     <ClCompile Include="source\src\simdjson.cpp" />
@@ -2464,7 +2468,10 @@
     <ClCompile Include="source\src\Hair\HairStrand.cpp" />
     <ClCompile Include="source\src\Hair\HairSystem.cpp" />
     <ClCompile Include="source\src\Hair\HairCards.cpp" />
+    <ClCompile Include="source\src\Hair\BodyMane.cpp" />
+    <ClCompile Include="source\src\Hair\GameFurBaker.cpp" />
     <ClCompile Include="source\src\Api\RtApiHairCards.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameFur.cpp" />
     <ClCompile Include="source\src\Api\RtIpcHairCards.cpp" />
     <ClCompile Include="source\src\Api\RtPythonHairCards.cpp" />
     <ClCompile Include="source\src\UI\HairCardsUI.cpp" />
@@ -2474,6 +2481,8 @@
     <ClCompile Include="source\src\Animation\RootMotionUnroll.cpp" />
     <ClCompile Include="source\src\Animation\PhysicalPose.cpp" />
     <ClCompile Include="source\src\Animation\PhysicalAnimation.cpp" />
+    <ClCompile Include="source\src\Animation\SecondaryMotion.cpp" />
+    <ClCompile Include="source\src\Animation\FaceMotion.cpp" />
     <ClCompile Include="source\src\Animation\BoneAttachment.cpp" />
     <ClCompile Include="source\src\Animation\PhysicalBalance.cpp" />
     <ClCompile Include="source\src\Animation\PhysicalFall.cpp" />
@@ -2974,6 +2983,7 @@
     <ClCompile Include="source\src\Scene\PointLight.cpp" />
     <ClCompile Include="source\src\Scene\PrincipledBSDF.cpp" />
     <ClCompile Include="source\src\Core\ProjectManager.cpp" />
+    <ClCompile Include="source\src\Core\RtpShapeSerialization.cpp" />
     <ClCompile Include="source\src\Template\TemplateRegistry.cpp" />
     <ClCompile Include="source\src\Template\TemplateLoader.cpp" />
     <ClCompile Include="source\src\Template\TemplateRecipeStage.cpp" />
@@ -3345,7 +3355,6 @@
     <ClCompile Include="source\src\Fauna\Authoring\ReptileFamily.cpp" />
     <ClCompile Include="source\src\Fauna\Authoring\AuthorPreview.cpp" />
     <ClCompile Include="source\src\Fauna\Authoring\PreviewSheet.cpp" />
-    <ClCompile Include="source\src\UI\CreatureAuthorPanel.cpp" />
     <ClCompile Include="source\src\Api\RtApiFaunaAuthor.cpp" />
     <ClCompile Include="source\src\Api\RtApiAssetLibrary.cpp" />
     <ClCompile Include="source\src\Api\RtIpcAssetLibrary.cpp" />
@@ -3361,6 +3370,7 @@
     <ClCompile Include="source\src\Fauna\Render\CreatureInstances.cpp" />
     <ClCompile Include="source\src\Fauna\Models\CreatureModel.cpp" />
     <ClCompile Include="source\src\Fauna\Models\CreatureTexture.cpp" />
+    <ClCompile Include="source\src\Fauna\Render\BirdModelBake.cpp" />
     <ClCompile Include="source\src\Fauna\Render\CreatureModelBake.cpp" />
     <ClCompile Include="source\src\Fauna\Render\CreatureBakeCache.cpp" />
     <ClCompile Include="source\src\Fauna\Render\CreatureModelGpu.cpp" />
@@ -3374,6 +3384,7 @@
     <ClCompile Include="source\src\Fauna\AnimalSceneFeed.cpp" />
     <ClCompile Include="source\src\Fauna\Animals\AnimalSpecies.cpp" />
     <ClCompile Include="source\src\Fauna\Animals\AnimalWorldImpl.cpp" />
+    <ClCompile Include="source\src\Fauna\Animals\AttackProbe.cpp" />
     <ClCompile Include="source\src\Fauna\Render\FaunaShadow.cpp" />
     <ClCompile Include="source\src\Fauna\FishSceneFeed.cpp" />
     <ClCompile Include="source\src\Game\InventoryDrops.cpp" />
@@ -3951,6 +3962,13 @@
     
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcMech.cpp" />
+    <ClCompile Include="source\src\Api\RtApiMech.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonMech.cpp" />
+    <ClCompile Include="source\src\Mech\MechRig.cpp" />
+    <ClCompile Include="source\src\Mech\MechEvaluate.cpp" />
+    <ClCompile Include="source\src\Mech\MechScene.cpp" />
+    <ClCompile Include="source\src\Mech\MechVehicleJolt.cpp" />
     <ClCompile Include="source\src\Api\RtPythonRig.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
@@ -4026,6 +4044,8 @@
     <ClCompile Include="source\src\Prefab\PrefabLibrary.cpp" />
     <ClCompile Include="source\src\UI\MeshEditToolDock.cpp" />
     <ClCompile Include="source\src\Api\RtIpcMeshTools.cpp" />
+    <ClCompile Include="source\src\Api\RtApiMeshShapes.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcMeshShapes.cpp" />
     <ClCompile Include="source\src\Api\RtIpcMeshEdit.cpp" />
     <ClCompile Include="source\src\Api\RtIpcMeshToolDescriptors.cpp" />
     <ClCompile Include="source\src\Api\RtApiMeshEdit.cpp" />
@@ -4281,9 +4301,13 @@
     <ItemGroup>
       <RayTrophiFaunaAsset Include="$(ProjectDir)assets\fauna\**\*.json" />
       <RayTrophiItemAsset Include="$(ProjectDir)assets\items\*.json" />
+      <RayTrophiCharacterAsset Include="$(ProjectDir)assets\characters\**\*.json" />
+      <RayTrophiCharacterTex Include="$(ProjectDir)assets\characters\textures\*" />
     </ItemGroup>
     <Copy SourceFiles="@(RayTrophiFaunaAsset)" DestinationFiles="@(RayTrophiFaunaAsset->'$(OutDir)assets\fauna\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(RayTrophiItemAsset)" DestinationFolder="$(OutDir)assets\items" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(RayTrophiCharacterAsset)" DestinationFiles="@(RayTrophiCharacterAsset->'$(OutDir)assets\characters\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(RayTrophiCharacterTex)" DestinationFolder="$(OutDir)assets\characters\textures" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="CopyAudioStarterAssets" AfterTargets="Build" Condition="Exists('$(ProjectDir)assets\audio')">
     <ItemGroup>
@@ -4506,6 +4530,11 @@
     <ClInclude Include="source\include\Animation\RigChainIK.h" />
     <ClInclude Include="source\include\Animation\RigAimIK.h" />
     <ClInclude Include="source\include\Animation\RigWalkRecipe.h" />
+    <ClInclude Include="source\include\Animation\BodyCage.h" />
+    <ClInclude Include="source\include\Animation\BirdBody.h" />
+    <ClInclude Include="source\include\Api\RtApiRigBody.h" />
+    <ClInclude Include="source\include\Animation\RigMotionSolver.h" />
+    <ClInclude Include="source\include\Animation\RigBodyMotion.h" />
     <ClInclude Include="source\include\Animation\RigRomTest.h" />
     <ClInclude Include="source\include\Animation\RigGeodesicWeights.h" />
     <ClInclude Include="source\include\Animation\RigAutoLandmarks.h" />
@@ -4520,6 +4549,36 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
     
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\BodyCage.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\BirdBody.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\BirdPose.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiRigBody.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\RigMotionSolver.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\RigBodyMotion.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigWalkRecipe.cpp">
@@ -4569,6 +4628,12 @@
     <ClInclude Include="source\include\UI\RigMotionRecipeUI.h" />
     <ClInclude Include="source\include\UI\RigEnvelopeOverlay.h" />
     <ClInclude Include="source\include\UI\RigEnvelopeEditorUI.h" />
+    <ClCompile Include="source\src\UI\CharacterStudioPanel.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="source\src\UI\RigMotionRecipeUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>

@@ -8,6 +8,15 @@
   "flap_hz": 2.4,
   "flight_alt_m": 38.0,
   "flee_dist_m": 25.0,
+  "glide_ratio": 12,
+  "beats_min": 3,
+  "beats_max": 5,
+  "glide_s": 7,
+  "thermal": true,
+  "hunter": true,
+  "mob": false,
+  "wind_sway": 0.04,
+  "group_size": 1,
   "look": {
     "body_color": [
       0.3,

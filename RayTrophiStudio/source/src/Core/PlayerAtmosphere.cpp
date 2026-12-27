@@ -2,6 +2,7 @@
 #include "../LiveWorld/Calendar.h"
 #ifndef RT_PLAYER
 #include "../Atmosphere/StudioAtmosphere.h"
+#include "Game/GameRuntime.h"
 #include <atomic>
 extern std::atomic<std::uint64_t> g_scene_geometry_generation;
 #endif

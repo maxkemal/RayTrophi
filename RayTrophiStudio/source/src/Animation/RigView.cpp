@@ -2,6 +2,7 @@
 #include "Input/ExternalBodyRig.h"
 #include "Animation/RigSelection.h"
 #include "Animation/RigPoseView.h"
+#include "Animation/PhysicalAnimation.h"
 #include "Animation/RigPoseAuthoring.h"
 #include "OzzRuntime.h"
 #include <algorithm>
@@ -86,7 +87,10 @@ bool listBones(const SceneData& scene, const std::string& character, std::vector
                 b.in_ozz_skeleton = std::find(names.begin(), names.end(), node.name) != names.end();
             }
             const auto it = evaluated.find(node.name);
-            const bool rest = isRestPoseView(scene, ctx.importName) &&
+            // A face layered on the rest view is what is on screen, so report it.
+            const bool faced = PhysicalAnimation::faceActive(ctx.importName) &&
+                               !(scene.rigView.edit_mode && scene.rigView.edit_character == ctx.importName);
+            const bool rest = isRestPoseView(scene, ctx.importName) && !faced &&
                               !Input::externalBodyRigOwns(scene, ctx.importName);
             b.pose_source = posing ? "pose"
                             : rest ? "rest"

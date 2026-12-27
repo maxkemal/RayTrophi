@@ -28,8 +28,15 @@ bool holdsMovement(const std::string& character);
 void setDefeated(const std::string& character, bool defeated);
 float graphTime(const std::string& character, float timelineSeconds, float dt);
 void blocked(const std::string& character, float dx, float dz, float dt);
+bool applySecondary(SceneData& scene, size_t index, float dt, std::vector<Matrix4x4>& palette);
 bool apply(SceneData& scene, size_t modelIndex, float dt, std::vector<Matrix4x4>& palette);
 void clear();
-void release(const std::string& character);
+void release(const std::string& character); // Physics and secondary; face settings stay.
+// Face layer: active while enabled, or until a disabled face is restored once.
+bool faceActive(const std::string& character);
+bool anyFaceActive();
+bool faceNeedsEvaluation(int frame); // New setting, new timeline frame or pending restore.
+void applyFace(SceneData& scene, size_t index, float dt, std::vector<Matrix4x4>& palette);
+bool facePoseChanged(const SceneData& scene, size_t index, const std::vector<Matrix4x4>& palette);
 
 } // namespace PhysicalAnimation

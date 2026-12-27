@@ -1,6 +1,7 @@
 // Compiled once by scene_ui_world.cpp. Keep the frame state local to the Studio dock.
 #include "LivingWorldPanel.h"
-#include "CreatureAuthorPanel.h"
+#include "CharacterStudioPanel.h"
+#include "Api/RtApiRigBody.h"
 #include "InstanceManager.h"
 #include <iterator>
 #include <map>
@@ -36,7 +37,7 @@ using Point = std::array<float, 3>;
 constexpr const char* pages[] = {
     "Overview", "Insects", "Wildlife", "Birds", "Fish", "Habitats",
     "Population", "Sounds & tracks", "Calendar & seasons", "Night sky",
-    "Models & fur", "Performance", "World memory", "Inventory", "Create creature"
+    "Models & fur", "Performance", "World memory", "Inventory"
 };
 
 struct Group {
@@ -587,6 +588,9 @@ void draw(const Camera* camera, int scatterGroup) {
         d.error.clear();
         d.nextUpdate = 0;
     }
+    if (ImGui::Button("Open Character Studio", ImVec2(-1, 0))) {
+        CharacterStudio::request({});
+    }
     // Keep navigation visible when a long species list or ledger is scrolled.
     if (ImGui::BeginChild(pages[d.page], ImVec2(0, 0))) {
         if (previous != d.page && d.page == 0) {
@@ -595,13 +599,24 @@ void draw(const Camera* camera, int scatterGroup) {
         if (d.page == 0 || d.page == 2 || d.page == 11) {
             refresh(d, at);
         }
-        switch (d.page) {
-            case 14:
-                if (ImGui::Button("Open Creature Creator Studio window", ImVec2(-1, 0))) {
-                    openCreatureStudioWindow();
+        if ((d.page == 2 || d.page == 3) && ImGui::CollapsingHeader("Character Studio species")) {
+            Json bodies;
+            if (d.catalog.empty()) rtapi::faunaSpecies(d.catalog);
+            const auto key = groups[d.page - 1].key;
+            if (rtapi::listRigBodies(bodies) && d.catalog.contains("groups") &&
+                d.catalog["groups"].contains(key)) {
+                for (const auto& row : d.catalog["groups"][key]) {
+                    const auto species = row.value("id", "");
+                    const auto id = species.substr(species.find_last_of('.') + 1);
+                    for (const auto& body : bodies) {
+                        if (!body.value("rig_found", false) || body.value("body", "") != id) continue;
+                        const auto label = body.value("label", id) + "##open_" + species;
+                        if (ImGui::Selectable(label.c_str())) CharacterStudio::request(species);
+                    }
                 }
-                drawCreatureAuthor(d.generation);
-                break;
+            }
+        }
+        switch (d.page) {
             case 0:
                 overview(d);
                 break;
@@ -666,6 +681,5 @@ void draw(const Camera* camera, int scatterGroup) {
     ImGui::EndChild();
     ImGui::PopStyleVar();
     ImGui::PopID();
-    drawCreatureStudioWindow(d.generation);
 }
 } // namespace LivingWorldUI

@@ -40,6 +40,13 @@ bool selectModel(VkDevice device, const std::shared_ptr<const ModelSpec>& spec,
             motion.wingCycles = p.wing_phase / 6.2831853f;
             strideM = p.action == BirdAction::Escape ? spec->runStride : spec->walkStride;
             motion.initialPhase = p.wing_phase / 6.2831853f;
+            motion.birdPoseDriven = true;
+            motion.flapPower = p.flap_power;
+            motion.wingFold = p.wing_fold;
+            motion.tailFan = p.tail_fan;
+            motion.legsDown = p.legs_down;
+            motion.headYaw = p.head_yaw;
+            motion.headPitch = p.head_pitch;
         } else {
             motion.kind = CreatureKind::Fish;
             motion.fish = p.state;

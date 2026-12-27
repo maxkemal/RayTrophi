@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "fish.trout",
   "name": "Brown Trout",
-  "enabled": true,
+  "enabled": false,
   "cruise_mps": 0.9,
   "flee_mps": 3.2,
   "tail_hz": 4.2,

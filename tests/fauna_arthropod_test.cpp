@@ -78,10 +78,10 @@ int main() try {
     require(fam.version() >= 1, "version >= 1");
 
     const auto presets = fam.presets();
-    require(presets.size() == 10, "expected 10 presets");
+    require(presets.size() == 12, "expected 12 presets");
     const std::set<std::string> presetSet(presets.begin(), presets.end());
     for (const char* req : {"bee", "butterfly", "ladybug", "dragonfly", "grasshopper",
-                            "ant", "spider", "stag_beetle", "moth", "wasp"}) {
+                            "ant", "spider", "stag_beetle", "moth", "wasp", "firefly", "gnat_swarm"}) {
         require(presetSet.contains(req), std::string("missing preset ") + req);
         require(fam.presetParams(req).is_object() && !fam.presetParams(req).empty(),
                 std::string("presetParams non-empty for ") + req);
@@ -90,7 +90,7 @@ int main() try {
     const auto params = fam.parameters();
     require(params.size() >= 25, "rich parametric schema");
 
-    // 1. All 10 presets x 5 seeds = 50 builds, all pass checkSource and stay within triangle budgets.
+    // Check source validity and triangle budgets for every preset across five seeds.
     constexpr size_t kBudgets[3] = {8500, 700, 80};
     for (const auto& preset : presets) {
         for (uint64_t seed = 1; seed <= 5; ++seed) {
@@ -197,7 +197,7 @@ int main() try {
         require(out.joints.empty(), "out untouched on failure");
     }
 
-    std::cout << "PASS fauna_arthropod_test (" << g_checks << " checks, 10 presets x 5 seeds)\n";
+    std::cout << "PASS fauna_arthropod_test (" << g_checks << " checks, " << presets.size() << " presets x 5 seeds)\n";
     return 0;
 } catch (const std::exception& e) {
     std::cerr << "UNCAUGHT EXCEPTION: " << e.what() << "\n";

@@ -14,6 +14,7 @@ TriangleMesh::TriangleMesh() {
 void TriangleMesh::clear() {
     if (geometry) {
         geometry->indices.clear();
+        geometry->shapes.clear();
         geometry->clear_deltas();
         geometry->resize_vertices(0);
     }
@@ -33,7 +34,9 @@ bool TriangleMesh::hasSkinWeights() const {
 }
 
 bool TriangleMesh::applySkinning(const std::vector<Matrix4x4>& finalBoneMatrices) {
-    if (!geometry || finalBoneMatrices.empty() || !hasSkinWeights()) return false;
+    if (!geometry) return false;
+    const bool shaped = !geometry->shapes.empty();
+    if (!shaped && (finalBoneMatrices.empty() || !hasSkinWeights())) return false;
 
     // Pose hash prevents the same shared mesh from being deformed repeatedly when
     // several editor/runtime references point at it during the facade migration.
@@ -49,13 +52,21 @@ bool TriangleMesh::applySkinning(const std::vector<Matrix4x4>& finalBoneMatrices
             hash *= 1099511628211ull;
         }
     }
+    hash = DNA::shapeHash(*geometry, hash);
     if (geometry->last_skinned_pose_hash == hash) return false;
 
     const size_t vertexCount = geometry->get_vertex_count();
-    if (geometry->skin_weights.size() < vertexCount) return false;
+    if (!shaped && geometry->skin_weights.size() < vertexCount) return false;
 
     const Vec3* bindPositions = geometry->get_positions_orig();
     const Vec3* bindNormals = geometry->get_normals_orig();
+    if (shaped && (!bindPositions || geometry->get_positions_orig_count() < vertexCount ||
+                   geometry->get_core_attribute_count(DNA::Attr::P) < vertexCount ||
+                   geometry->get_core_attribute_count(DNA::Attr::N) < vertexCount)) {
+        return false;
+    }
+    DNA::ShapeBase shapeBase;
+    shapeBase.evaluate(*geometry, bindPositions, bindNormals);
     if (!bindPositions) bindPositions = geometry->get_positions();
     if (!bindNormals) bindNormals = geometry->get_normals();
     Vec3* positions = geometry->get_positions_mut();
@@ -67,6 +78,11 @@ bool TriangleMesh::applySkinning(const std::vector<Matrix4x4>& finalBoneMatrices
     // a skinned flat mesh.
     #pragma omp parallel for num_threads(get_omp_threads_limit()) schedule(static)
     for (int vertex = 0; vertex < static_cast<int>(vertexCount); ++vertex) {
+        if (static_cast<size_t>(vertex) >= geometry->skin_weights.size()) {
+            positions[vertex] = bindPositions[vertex];
+            if (normals && bindNormals) normals[vertex] = bindNormals[vertex];
+            continue;
+        }
         const auto& weights = geometry->skin_weights[static_cast<size_t>(vertex)];
         if (weights.empty()) {
             positions[vertex] = bindPositions[vertex];
@@ -116,7 +132,7 @@ bool TriangleMesh::bounding_box(float time0, float time1, AABB& output_box) cons
     // konumlar YEREL olmali. `hit()` ile ayni kaynagi okumak zorunda, yoksa
     // kutu ile isabet farkli yerleri tarif eder ve BVH budamasi dogru objeyi
     // eler -- hicbir hata vermeden.
-    const Vec3* positions = hasSkinWeights() ? geometry->get_positions()
+    const Vec3* positions = (!geometry->shapes.empty() || hasSkinWeights()) ? geometry->get_positions()
                                              : geometry->get_positions_orig();
     if (!positions) positions = geometry->get_attribute_data<Vec3>("P");
     if (!positions) return false;
@@ -203,10 +219,10 @@ bool TriangleMesh::hit(const Ray& r, float t_min, float t_max, HitRecord& rec, b
         //
         // ★★★ Skinli mesh ISTISNA ve EmbreeBVH de ayni istisnayi yapiyor:
         //   orada canli skin ciktisi "P"de yasar ve P_orig bind pozudur.
-        const Vec3* positions = hasSkinWeights() ? geometry->get_positions()
+        const Vec3* positions = (!geometry->shapes.empty() || hasSkinWeights()) ? geometry->get_positions()
                                                  : geometry->get_positions_orig();
         if (!positions) positions = geometry->get_attribute_data<Vec3>("P");
-        const Vec3* normals = hasSkinWeights() ? geometry->get_normals()
+        const Vec3* normals = (!geometry->shapes.empty() || hasSkinWeights()) ? geometry->get_normals()
                                                : geometry->get_normals_orig();
         if (!normals) normals = geometry->get_attribute_data<Vec3>("N");
         const Vec2* uvs = geometry->get_attribute_data<Vec2>("uv");

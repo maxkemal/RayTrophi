@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "animal.bear",
   "name": "Brown Bear",
-  "enabled": true,
+  "enabled": false,
   "model": {
     "recipe": {
       "id": "animal.bear",

@@ -41,21 +41,6 @@
 #include <SDL.h>
 extern void markWorldDirty();
 
-bool Hair::HairSystem::appendGroom(Hair::HairGroom&& groom) {
-    std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    if (groom.name.empty() || groom.guides.empty()) {
-        return false;
-    }
-    const auto name = groom.name;
-    if (!m_grooms.try_emplace(name, std::move(groom)).second) {
-        return false;
-    }
-    m_statsDirty = true;
-    m_cpuBvhDirty = true;
-    m_bvhDirty = true;
-    return true;
-}
-
 namespace StudioUsd {
 namespace {
 using Json = nlohmann::json;

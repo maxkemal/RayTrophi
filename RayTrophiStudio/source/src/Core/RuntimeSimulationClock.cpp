@@ -1,3 +1,4 @@
+#include "Mech/MechScene.h"
 #include "Core/RuntimeSimulationClock.h"
 #include "NightSkySync.h"
 #include <sstream>
@@ -189,7 +190,15 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
     // game time stands, and changes made by a script or the panel still show.
     const double world_dt = input.live_mode && !input.ui_editing ? input.dt_seconds : 0.0;
     tickLivingWorld(scene, input.world, world_dt);
-    if (!scene.anySimulationRuntimeEnabled()) {
+    if (scene.rigid_body_system) {
+        if (Mech::hasActiveVehicles(scene)) {
+            scene.rigid_body_system->ensureSharedWorld();
+        }
+        Mech::setPhysicsWorld(scene, scene.rigid_body_system->joltWorld());
+    }
+    if (Mech::tickBeforePhysics(scene, world_dt)) result.render_updated = true;
+    const bool has_vehicles = Mech::hasActiveVehicles(scene);
+    if (!scene.anySimulationRuntimeEnabled() && !has_vehicles) {
         accumulator_ = 0.0f;
         interp_.alpha = 1.0f;
         interp_.interpolated_domains = 0;
@@ -328,6 +337,9 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
         RTPERF_FRAME_SCOPE("simulation.timeline");
         scene.updateSimulationTimeline(input.timeline_frame, input.playing, dt, 24.0f,
                                        input.live_mode, input.ui_editing, live_steps);
+        if (Mech::tickAfterPhysics(scene, fixed_rate_live ? dt * static_cast<float>(live_steps) : dt)) {
+            result.render_updated = true;
+        }
     }
     result.drove = true;
     ++stats_.driven_ticks;

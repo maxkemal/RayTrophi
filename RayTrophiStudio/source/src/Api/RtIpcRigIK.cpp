@@ -69,6 +69,35 @@ bool romSettings(const json &params, RigAuthoring::RomTestSettings &output) {
     output.framesPerMotion = params.value("frames_per_motion", 12);
     return true;
 }
+bool motionSettings(const json &params, RigAuthoring::BodyMotionSettings &output) {
+    if (!params.contains("motion") || !params["motion"].is_string() ||
+        (params.contains("definition") && !params["definition"].is_string()) ||
+        (params.contains("fps") && !params["fps"].is_number()) ||
+        (params.contains("cycles") && (!params["cycles"].is_number_integer() ||
+            params["cycles"] < 1 || params["cycles"] > 64)) ||
+        (params.contains("slope_degrees") && !params["slope_degrees"].is_number()) ||
+        (params.contains("turn_radius") && !params["turn_radius"].is_number()) ||
+        (params.contains("transition") && !params["transition"].is_string()) ||
+        (params.contains("variation") && !params["variation"].is_number()) ||
+        (params.contains("mirror") && !params["mirror"].is_boolean()) ||
+        (params.contains("seed") && (!params["seed"].is_number_integer() ||
+            params["seed"] < 0 || params["seed"] > 2147483647)) ||
+        (params.contains("travel") && !params["travel"].is_boolean())) {
+        return false;
+    }
+    output.motion = params["motion"].get<std::string>();
+    output.definition = params.value("definition", std::string());
+    output.fps = params.value("fps", 30.f);
+    output.cycles = params.value("cycles", 1);
+    output.travel = params.value("travel", false);
+    output.slopeDegrees = params.value("slope_degrees", 0.f);
+    output.turnRadius = params.value("turn_radius", 0.f);
+    output.transition = params.value("transition", std::string());
+    output.variation = params.value("variation", 0.f);
+    output.seed = params.value("seed", 0);
+    output.mirror = params.value("mirror", false);
+    return true;
+}
 json response(const rtapi::Result &r) {
     return r.ok ? json{{"ok", true}} : json{{"__error", r.error}, {"code", r.error}};
 }
@@ -99,6 +128,44 @@ bool dispatchRigIKIpc(const std::string &method, const json &params,
             out = enqueue([c, recipe](UIContext &) {
                 json value;
                 const auto result = rtapi::previewRigHumanWalk(c, recipe, value);
+                return result.ok ? value : response(result);
+            });
+        }
+        return true;
+    }
+    if (method == "rig.list_motions") {
+        if (params.contains("definition") && !params["definition"].is_string()) {
+            return invalid();
+        }
+        const auto definition = params.value("definition", std::string());
+        out = enqueue([definition](UIContext &) {
+            json value;
+            const auto result = rtapi::listRigMotions(value, definition);
+            return result.ok ? value : response(result);
+        });
+        return true;
+    }
+    if (method == "rig.preview_motion" || method == "rig.create_motion_clip") {
+        RigAuthoring::BodyMotionSettings settings;
+        const bool create = method == "rig.create_motion_clip";
+        if (!character(params) || !motionSettings(params, settings) ||
+            (params.contains("pose_seconds") && !params["pose_seconds"].is_number()) ||
+            (create &&
+             (!revision(params) || !params.contains("name") || !params["name"].is_string()))) {
+            return invalid();
+        }
+        const auto c = params.at("character").get<std::string>();
+        if (create) {
+            const auto name = params.at("name").get<std::string>();
+            const auto r = params.at("rig_revision").get<uint64_t>();
+            out = enqueue([c, name, settings, r](UIContext &) {
+                return response(rtapi::createRigMotionClip(c, name, settings, r));
+            });
+        } else {
+            const double at = params.value("pose_seconds", -1.0);
+            out = enqueue([c, settings, at](UIContext &) {
+                json value;
+                const auto result = rtapi::previewRigMotion(c, settings, at, value);
                 return result.ok ? value : response(result);
             });
         }

@@ -241,7 +241,7 @@ bool VulkanDevice::createHairExpandPipeline(const std::vector<uint32_t>& compute
     destroyHairExpandPipeline();
 
     const uint32_t kMaxSets = 8;   // one groom = one descriptor set; a few grooms at once
-    VkDescriptorPoolSize poolSizes[] = { {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, kMaxSets * 3} };
+    VkDescriptorPoolSize poolSizes[] = { {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, kMaxSets * 4} };
     VkDescriptorPoolCreateInfo poolInfo{};
     poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
     poolInfo.poolSizeCount = 1;
@@ -249,8 +249,8 @@ bool VulkanDevice::createHairExpandPipeline(const std::vector<uint32_t>& compute
     poolInfo.maxSets = kMaxSets;
     if (vkCreateDescriptorPool(m_device, &poolInfo, nullptr, &m_hairExpandDescPool) != VK_SUCCESS) return false;
 
-    std::vector<VkDescriptorSetLayoutBinding> bindings(3);
-    for (int i = 0; i < 3; ++i) {
+    std::vector<VkDescriptorSetLayoutBinding> bindings(4);
+    for (int i = 0; i < 4; ++i) {
         bindings[i].binding = i;
         bindings[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         bindings[i].descriptorCount = 1;
@@ -310,7 +310,7 @@ void VulkanDevice::destroyHairExpandPipeline() {
     // The set is freed with the pool; drop the cached handle + buffer pointers so a later
     // recreate re-allocates and rewrites.
     m_hairExpandDescSet = VK_NULL_HANDLE;
-    m_hairExpandDescBuffers[0] = m_hairExpandDescBuffers[1] = m_hairExpandDescBuffers[2] = VK_NULL_HANDLE;
+    m_hairExpandDescBuffers[0] = m_hairExpandDescBuffers[1] = m_hairExpandDescBuffers[2] = m_hairExpandDescBuffers[3] = VK_NULL_HANDLE;
 }
 
 bool VulkanDevice::createInstancePreparePipeline(const std::vector<uint32_t>& spv) {

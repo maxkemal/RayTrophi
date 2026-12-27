@@ -1,0 +1,550 @@
+{
+  "format": "raytrophi.rig",
+  "version": 2,
+  "id": "jackal",
+  "label": "Golden Jackal (Canis aureus)",
+  "plan": "quadruped",
+  "units": "metres, +Y up, +Z forward, +X left; rest pose, paws at y = 0",
+  "notes": {
+    "sourced": "Canis aureus: shoulder height 0.469 m (380-500 mm), head-and-body 0.713 m (700-1050 mm), tail 240 mm (200-330 mm), condylobasal skull 154 mm (129-166 mm), ear 90 mm (70-121 mm) (KORA / NIH / Canids.org); humerus 132 mm (110-140), radius 138 mm (120-150), femur 141 mm (130-160), tibia 147 mm (140-170) (comparative canid osteometry)",
+    "estimated": "scapula, carpus/tarsus height above metapodials, hip height, vertebra spacing, body widths and gait timing scaled from wolf/dog proportions",
+    "limits": "interior joint angles and spread limits inherited from canid baseline (Jaegger et al. 2002); contact spheres padded to keep lie/roll/death <= 5 mm"
+  },
+  "face": {
+    "calm": [
+      0,
+      0,
+      0,
+      "rest"
+    ],
+    "alert": [
+      2,
+      -12,
+      0,
+      "rest"
+    ],
+    "pant": [
+      18,
+      12,
+      0,
+      "pant"
+    ],
+    "snarl": [
+      12,
+      36,
+      1,
+      "rest"
+    ],
+    "bite": [
+      32,
+      55,
+      0.8,
+      "rest"
+    ],
+    "howl": [
+      26,
+      18,
+      0.15,
+      "rest"
+    ],
+    "pain": [
+      14,
+      65,
+      0.4,
+      "lick"
+    ]
+  },
+  "lids": {"axis": [0.475, 0.4053, -0.7811], "upper": 57.2, "lower": 14.3},
+  "secondary": [
+    {
+      "role": "tail.",
+      "hz": 3.5,
+      "damping": 0.72,
+      "gain": 0.48,
+      "limit": 8
+    },
+    {
+      "role": "left_ear.mid",
+      "hz": 7,
+      "damping": 0.65,
+      "gain": 0.55,
+      "limit": 9
+    },
+    {
+      "role": "right_ear.mid",
+      "hz": 7,
+      "damping": 0.65,
+      "gain": 0.55,
+      "limit": 9
+    },
+    {
+      "role": "left_cheek",
+      "hz": 8,
+      "damping": 0.75,
+      "gain": 0.22,
+      "limit": 4
+    },
+    {
+      "role": "right_cheek",
+      "hz": 8,
+      "damping": 0.75,
+      "gain": 0.22,
+      "limit": 4
+    },
+    {
+      "role": "helper.",
+      "hz": 6,
+      "damping": 0.8,
+      "gain": 0.35,
+      "limit": 5
+    }
+  ],
+  "joints": [
+    [
+      "root",
+      null,
+      [
+        0.0,
+        0.02962,
+        0.0
+      ]
+    ],
+    [
+      "pelvis",
+      "root",
+      [
+        0.0,
+        0.40313,
+        -0.1674
+      ]
+    ],
+    [
+      "spine.1",
+      "pelvis",
+      [
+        0.0,
+        0.4125,
+        -0.0868
+      ]
+    ],
+    [
+      "spine.2",
+      "spine.1",
+      [
+        0.0,
+        0.41563,
+        -0.0062
+      ]
+    ],
+    [
+      "spine.3",
+      "spine.2",
+      [
+        0.0,
+        0.40938,
+        0.0744
+      ]
+    ],
+    [
+      "chest",
+      "spine.3",
+      [
+        0.0,
+        0.4,
+        0.1488
+      ]
+    ],
+    [
+      "neck.1",
+      "chest",
+      [
+        0.0,
+        0.40938,
+        0.217
+      ]
+    ],
+    [
+      "neck.2",
+      "neck.1",
+      [
+        0.0,
+        0.43125,
+        0.2542
+      ]
+    ],
+    [
+      "neck.3",
+      "neck.2",
+      [
+        0.0,
+        0.45937,
+        0.2914
+      ]
+    ],
+    [
+      "head",
+      "neck.3",
+      [
+        0.0,
+        0.48438,
+        0.3255
+      ]
+    ],
+    [
+      "head.tip",
+      "head",
+      [
+        0.0,
+        0.46656,
+        0.47862
+      ]
+    ],
+    [
+      "jaw",
+      "head",
+      [
+        0.0,
+        0.46148,
+        0.3651
+      ]
+    ],
+    [
+      "jaw.tip",
+      "jaw",
+      [
+        0.0,
+        0.45189,
+        0.4575
+      ]
+    ],
+    [
+      "left_eye",
+      "head",
+      [
+        0.01657,
+        0.49136,
+        0.39645
+      ]
+    ],
+    [
+      "left_lid.upper",
+      "head",
+      [
+        0.01657,
+        0.49136,
+        0.39645
+      ]
+    ],
+    [
+      "left_lid.lower",
+      "head",
+      [
+        0.01657,
+        0.49136,
+        0.39645
+      ]
+    ],
+    [
+      "tongue.1",
+      "jaw",
+      [
+        0.0,
+        0.45662,
+        0.4113
+      ]
+    ],
+    [
+      "tongue.2",
+      "tongue.1",
+      [
+        0.0,
+        0.45614,
+        0.441
+      ]
+    ],
+    [
+      "tongue.tip",
+      "tongue.2",
+      [
+        0.0,
+        0.45803,
+        0.46872
+      ]
+    ],
+    [
+      "left_ear",
+      "head",
+      [
+        0.02309,
+        0.51309,
+        0.3321
+      ]
+    ],
+    [
+      "left_ear.mid",
+      "left_ear",
+      [
+        0.02948,
+        0.56025,
+        0.33408
+      ]
+    ],
+    [
+      "left_ear.tip",
+      "left_ear.mid",
+      [
+        0.03385,
+        0.60713,
+        0.3321
+      ]
+    ],
+    [
+      "tail.1",
+      "pelvis",
+      [
+        0.0,
+        0.39687,
+        -0.2418
+      ]
+    ],
+    [
+      "tail.2",
+      "tail.1",
+      [
+        0.0,
+        0.36762,
+        -0.27082
+      ]
+    ],
+    [
+      "tail.3",
+      "tail.2",
+      [
+        0.0,
+        0.32712,
+        -0.28421
+      ]
+    ],
+    [
+      "tail.4",
+      "tail.3",
+      [
+        0.0,
+        0.28662,
+        -0.28867
+      ]
+    ],
+    [
+      "tail.tip",
+      "tail.4",
+      [
+        0.0,
+        0.24612,
+        -0.29537
+      ]
+    ],
+    [
+      "left_front.scapula",
+      "chest",
+      [
+        0.0286,
+        0.42875,
+        0.17794
+      ]
+    ],
+    [
+      "left_front.upper",
+      "left_front.scapula",
+      [
+        0.0442,
+        0.33799,
+        0.23064
+      ]
+    ],
+    [
+      "left_front.lower",
+      "left_front.upper",
+      [
+        0.0416,
+        0.23647,
+        0.15562
+      ]
+    ],
+    [
+      "left_front.wrist",
+      "left_front.lower",
+      [
+        0.0364,
+        0.10473,
+        0.16244
+      ]
+    ],
+    [
+      "left_front.toe",
+      "left_front.wrist",
+      [
+        0.0364,
+        0.03324,
+        0.17546
+      ]
+    ],
+    [
+      "left_front.tip",
+      "left_front.toe",
+      [
+        0.0364,
+        0.01543,
+        0.2108
+      ]
+    ],
+    [
+      "left_hind.upper",
+      "pelvis",
+      [
+        0.0312,
+        0.36438,
+        -0.2046
+      ]
+    ],
+    [
+      "left_hind.lower",
+      "left_hind.upper",
+      [
+        0.039,
+        0.23443,
+        -0.15686
+      ]
+    ],
+    [
+      "left_hind.wrist",
+      "left_hind.lower",
+      [
+        0.0338,
+        0.10875,
+        -0.23622
+      ]
+    ],
+    [
+      "left_hind.toe",
+      "left_hind.wrist",
+      [
+        0.0338,
+        0.01875,
+        -0.22506
+      ]
+    ],
+    [
+      "left_hind.tip",
+      "left_hind.toe",
+      [
+        0.0338,
+        0.0075,
+        -0.18972
+      ]
+    ]
+  ],
+  "mirror": "left_ -> right_, negate x",
+  "bone_lengths_m": {
+    "front.upper": 0.1263,
+    "front.lower": 0.132,
+    "hind.upper": 0.1387,
+    "hind.lower": 0.1487
+  },
+  "limits_deg": {
+    "front.shoulder": [
+      57,
+      165
+    ],
+    "front.elbow": [
+      36,
+      165
+    ],
+    "front.wrist": [
+      32,
+      196
+    ],
+    "hind.stifle": [
+      42,
+      162
+    ],
+    "hind.hock": [
+      39,
+      164
+    ],
+    "front.spread": [
+      -20,
+      35
+    ],
+    "hind.spread": [
+      -20,
+      60
+    ]
+  },
+  "body_contacts": [
+    ["head", [0.0, 0.0031, 0.036], 0.05],
+    ["left_ear", [0.0, 0.0, 0.0], 0.0218],
+    ["right_ear", [0.0, 0.0, 0.0], 0.0218],
+    ["chest", [0.0, 0.025, 0.0409], 0.0518],
+    ["neck.1", [0.0, 0.0125, 0.0], 0.0553],
+    ["neck.2", [0.0, 0.0, 0.0], 0.0547],
+    ["left_front.scapula", [0.0052, 0.01, 0.0434], 0.0247],
+    ["right_front.scapula", [-0.0052, 0.01, 0.0434], 0.0247],
+    ["chest", [0.0, -0.0312, 0.0], 0.0588],
+    ["chest", [0.0, -0.1187, 0.0], 0.0588],
+    ["spine.2", [0.0, -0.025, 0.0], 0.0559],
+    ["spine.2", [0.0, -0.0938, 0.0], 0.053],
+    ["spine.1", [0.0, -0.025, 0.0], 0.053],
+    ["spine.1", [0.0, -0.0688, 0.0], 0.05],
+    ["pelvis", [0.0, -0.0187, 0.0], 0.053],
+    ["pelvis", [0.0, -0.0562, -0.0062], 0.0588],
+    ["neck.2", [0.0, -0.0125, 0.0], 0.0382],
+    ["head", [0.0, -0.0063, 0.031], 0.0353],
+    ["head.tip", [0.0, 0.0, -0.0124], 0.0165],
+    ["left_hind.upper", [0.0, 0.0, 0.0], 0.05],
+    ["right_hind.upper", [0.0, 0.0, 0.0], 0.05],
+    ["left_front.upper", [0.0, 0.0, 0.0], 0.0294],
+    ["right_front.upper", [0.0, 0.0, 0.0], 0.0294],
+    ["left_front.lower", [0, 0, 0], 0.0382],
+    ["right_front.lower", [0, 0, 0], 0.0382],
+    ["left_hind.lower", [0, 0, 0], 0.0412],
+    ["right_hind.lower", [0, 0, 0], 0.0412],
+    ["left_front.wrist", [0, 0, 0], 0.032],
+    ["right_front.wrist", [0, 0, 0], 0.032],
+    ["left_hind.wrist", [0, 0, 0], 0.032],
+    ["right_hind.wrist", [0, 0, 0], 0.032]
+  ],
+  "limb_contacts": [
+    ["tail.3", [0.0, 0.0, 0.0], 0.0366],
+    ["tail.4", [0.0, 0.0, 0.0], 0.0366],
+    ["tail.tip", [0.0, 0.0, 0.0], 0.0388],
+    ["left_ear.mid", [0.0, 0.0, 0.0], 0.0186],
+    ["right_ear.mid", [0.0, 0.0, 0.0], 0.0186],
+    ["left_front.tip", [-0.0172, 0.0031, 0.0031], 0.0051],
+    ["left_front.tip", [0.0172, 0.0031, 0.0031], 0.0051],
+    ["left_hind.tip", [-0.0172, 0.0031, 0.0031], 0.0051],
+    ["left_hind.tip", [0.0172, 0.0031, 0.0031], 0.0051],
+    ["right_front.tip", [-0.0172, 0.0031, 0.0031], 0.0051],
+    ["right_front.tip", [0.0172, 0.0031, 0.0031], 0.0051],
+    ["right_hind.tip", [-0.0172, 0.0031, 0.0031], 0.0051],
+    ["right_hind.tip", [0.0172, 0.0031, 0.0031], 0.0051],
+    ["left_front.upper", [0.0, 0.0, 0.0], 0.0197],
+    ["left_front.lower", [0.0, 0.0, 0.0], 0.0158],
+    ["left_front.wrist", [0.0, 0.0, 0.0], 0.0112],
+    ["left_front.toe", [0.0, 0.0, 0.0], 0.0146],
+    ["left_front.tip", [0.0, 0.0, 0.0], 0.0056],
+    ["left_hind.lower", [0.0, 0.0, 0.0], 0.0197],
+    ["left_hind.wrist", [0.0, 0.0, 0.0], 0.0112],
+    ["left_hind.toe", [0.0, 0.0, 0.0], 0.0146],
+    ["left_hind.tip", [0.0, 0.0, 0.0], 0.0056],
+    ["right_front.upper", [0.0, 0.0, 0.0], 0.0197],
+    ["right_front.lower", [0.0, 0.0, 0.0], 0.0158],
+    ["right_front.wrist", [0.0, 0.0, 0.0], 0.0112],
+    ["right_front.toe", [0.0, 0.0, 0.0], 0.0146],
+    ["right_front.tip", [0.0, 0.0, 0.0], 0.0056],
+    ["right_hind.lower", [0.0, 0.0, 0.0], 0.0197],
+    ["right_hind.wrist", [0.0, 0.0, 0.0], 0.0112],
+    ["right_hind.toe", [0.0, 0.0, 0.0], 0.0146],
+    ["right_hind.tip", [0.0, 0.0, 0.0], 0.0056],
+    ["tail.2", [0, 0, 0], 0.0125]
+  ]
+}

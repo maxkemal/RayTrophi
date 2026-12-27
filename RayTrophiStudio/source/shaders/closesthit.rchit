@@ -1133,8 +1133,19 @@ void shadeSceneHit() {
     // Foliage normals are bent toward the crown and may still face away from the ray.
     // Lit like that, a leaf's Fresnel saturates and it mirrors the sky.
     // Same rule as material_preview_frag.frag.
-    if (dot(worldNormal, rayDir) > 0.0) {
-        worldNormal = -worldNormal;
+    float awayFromViewer = dot(worldNormal, rayDir);
+    if (awayFromViewer > 0.0) {
+        // On a closed smooth surface (skinned bodies) this happens in a thin rim along the
+        // silhouette. Mirroring the normal there points it into the body and the rim goes
+        // black, so lean it toward the face normal just until it faces the ray.
+        float faceTowardViewer = -dot(geomNormal, rayDir);
+        if ((mat.flags & MATERIAL_FLAG_ALPHA_CUTOUT) == 0u &&
+            dot(worldNormal, geomNormal) > 0.0 && faceTowardViewer > 1e-4) {
+            float lean = awayFromViewer / (awayFromViewer + faceTowardViewer);
+            worldNormal = normalize(mix(worldNormal, geomNormal, min(lean + 0.02, 1.0)));
+        } else {
+            worldNormal = -worldNormal;
+        }
     }
 
     // Closed triangle-mesh volume boundary.  Do not shade the shell as a

@@ -123,8 +123,8 @@ uint64_t FaunaShadow::prepare(const Vec3& eye, VkDevice device, VkRenderPass pas
         const auto& b = birds[p.species].look;
         const bool glide = p.state == BirdState::Glide;
         rows[count++] = {p.at.x, p.at.y, p.at.z, p.yaw, b.body_length_m, p.pitch,
-                         b.wingspan_m, glide || p.wing_spread == 0 ? 0.f : p.wing_phase,
-                         0, 0, p.wing_spread, 1, 0, 1, 0, glide ? 1.f : 0.f};
+                         b.wingspan_m, glide || p.wing_fold >= 1.f ? 0.f : p.wing_phase,
+                         0, 0, 1.f - p.wing_fold, 1, 0, 1, 0, glide ? 1.f : 0.f};
         useModel(birds[p.species], p, lod);
         ++nearby;
     }

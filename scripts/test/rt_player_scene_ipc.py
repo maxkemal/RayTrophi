@@ -27,6 +27,17 @@ def runtime(ipc):
     return ipc.call("agent.get_state_summary", include_probe=False)["runtime"]
 
 
+def animating(ipc):
+    """A playing character keeps the Player rendering, so it never settles."""
+    for character in ipc.call("anim.characters"):
+        if not character["has_animation"] or not character["visible"]:
+            continue
+        status = ipc.call("anim.status", character=character["name"])
+        if character["uses_graph"] or (status["playing"] and not status["paused"]):
+            return True
+    return False
+
+
 def wait_image(ipc, revision, minimum_render_calls=1, timeout=60):
     deadline = time.monotonic() + timeout
     latest = None
@@ -37,12 +48,10 @@ def wait_image(ipc, revision, minimum_render_calls=1, timeout=60):
         if (latest["scene_revision"] == revision and latest["scene_ready"] and
                 latest["frame_scene_revision"] == revision and
                 latest["frame_available"] and latest["render_calls"] >= minimum_render_calls and
-                not latest["render_pending"]):
-            assert latest["telemetry_available"], latest
-            if latest["async_present"]:
-                assert latest["frames_consumed"] > 0, latest
-            assert latest["draw_calls"] > 0, latest
-            assert latest["visible_triangles"] > 0, latest
+                latest["telemetry_available"] and latest["draw_calls"] > 0 and
+                latest["visible_triangles"] > 0 and
+                (not latest["async_present"] or latest["frames_consumed"] > 0) and
+                (not latest["render_pending"] or animating(ipc))):
             return latest
         time.sleep(0.05)
     raise AssertionError(f"Player did not produce a settled Vulkan image: {latest}")

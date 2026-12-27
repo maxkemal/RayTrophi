@@ -689,21 +689,27 @@ uint32_t gather(Resources& r, VkPhysicalDevice physical, const std::string& dir,
             }
         });
     for (const Pose& p : frame.poses) {
-        if (drawn[&p - frame.poses.data()]) continue;
+        const bool hasMesh = drawn[&p - frame.poses.data()];
         if (p.species >= frame.looks.size() || p.species >= kMaxLooks || !(p.scale > 0.0f)) continue;
         const Look& look = frame.looks[p.species];
         const float reach = p.scale * (std::max)(look.wing_length_m, look.body_length_m);
-        if (p.species < frame.species.size() && frame.species[p.species].modelSpec) {
+        bool drawStamp = !hasMesh;
+        if (drawStamp && p.species < frame.species.size() && frame.species[p.species].modelSpec) {
             const auto it = r.detail.previous.find(insectId(p));
-            if (it == r.detail.previous.end() || it->second == InsectDetail::hidden) continue;
+            drawStamp = it != r.detail.previous.end() && it->second != InsectDetail::hidden;
         }
+        const Vec3& c = look.glow_color;
+        const bool drawGlow = p.glow > 0.001f && c.x + c.y + c.z > 0.0f &&
+                              g_glowing.size() < kMaxInstances / 2;
+        if (!drawStamp && !drawGlow) continue;
         // A glow is wider than its body, a sub-pixel insect is drawn larger: leave room.
         const float distance = (p.at - eye).length();
         const float room = 3.0f * reach + 4.0f * distance / (std::max)(pixels, 1.0f);
         if (!inView(vp, p.at, room)) continue;
-        if (count >= kMaxInstances / 2) { // half of the buffer is left for glows
+        if (drawStamp && count >= kMaxInstances / 2) { // half is reserved for glows
             ++lastFrame().dropped;
-            continue;
+            drawStamp = false;
+            if (!drawGlow) continue;
         }
         const float px = 2.0f * reach * pixels / (std::max)(distance, 0.05f);
         GpuInsect g{};
@@ -722,10 +728,13 @@ uint32_t gather(Resources& r, VkPhysicalDevice physical, const std::string& dir,
             std::memcpy(g.oldPose, old->second.pose, sizeof(g.oldPose));
         }
         r.nextPoses.insects[id] = g;
-        g_levels[px > 60.0f ? 0 : px > 12.0f ? 1 : 2].push_back(g);
-        ++count;
-        const Vec3& c = look.glow_color;
-        if (p.glow > 0.001f && c.x + c.y + c.z > 0.0f) g_glowing.push_back(g);
+        if (drawStamp) {
+            g_levels[px > 60.0f ? 0 : px > 12.0f ? 1 : 2].push_back(g);
+            ++count;
+        }
+        if (drawGlow) {
+            g_glowing.push_back(g);
+        }
     }
     return count;
 }

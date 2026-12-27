@@ -47,7 +47,12 @@ int main(int argc, char** argv) {
                           "RayTrophiStudio/assets/fauna/birds/hawk.json",
                           "RayTrophiStudio/assets/fauna/birds/owl.json",
                           "RayTrophiStudio/assets/fauna/birds/duck.json"}) {
-        require(world->setSpecies(readText(f), err), std::string(f) + ": " + err);
+        auto recipe = readText(f);
+        const auto disabled = recipe.find(R"("enabled": false)");
+        if (disabled != std::string::npos) {
+            recipe.replace(disabled, 16, R"("enabled": true)");
+        }
+        require(world->setSpecies(recipe, err), std::string(f) + ": " + err);
     }
     require(world->applySettingsJson(R"({"enabled":true,"density":6.0,"max_birds":300,"active_radius_m":240})", err),
             "cfg: " + err);
@@ -121,7 +126,10 @@ int main(int argc, char** argv) {
                         a.state == b.state && a.action == b.action &&
                         a.at.x == b.at.x && a.at.y == b.at.y && a.at.z == b.at.z &&
                         a.yaw == b.yaw && a.pitch == b.pitch && a.roll == b.roll &&
-                        a.wing_phase == b.wing_phase && a.wing_spread == b.wing_spread &&
+                        a.wing_phase == b.wing_phase && a.wing_fold == b.wing_fold &&
+                        a.flap_power == b.flap_power && a.tail_fan == b.tail_fan &&
+                        a.legs_down == b.legs_down && a.head_pitch == b.head_pitch &&
+                        a.head_yaw == b.head_yaw &&
                         a.speed_mps == b.speed_mps,
                     "bit-identical bird pose mismatch at idx " + std::to_string(i));
         }

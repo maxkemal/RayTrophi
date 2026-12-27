@@ -43,8 +43,26 @@ def main() -> int:
         check("birds_around_shape", isinstance(birds, list)
               and len(birds) == min(32, around["total"])
               and all(len(row["at"]) == 3 and row["species"] and row["speed_mps"] >= 0
-                      and row["action"] in range(5) for row in birds),
+                      and row["action"] in range(12) and len(row["key"]) == 4
+                      and all(key in row for key in ("yaw", "pitch", "roll", "flap_power",
+                                                     "wing_fold", "tail_fan", "legs_down",
+                                                     "head_yaw", "head_pitch", "flock"))
+                      for row in birds),
               f"count={len(birds)}")
+
+        if birds:
+            single = ipc.call("fauna.birds.around", at=birds[0]["at"], radius=10.0, limit=1)
+            check("birds_single_pose", len(single["birds"]) == 1)
+        catalog = ipc.call("fauna.birds.get").get("species_catalog", {})
+        check("birds_species_catalog", isinstance(catalog, dict) and bool(catalog),
+              f"species={len(catalog) if isinstance(catalog, dict) else 'invalid'}")
+        if catalog:
+            flight = catalog.get("bird.crow", {})
+            check("birds_flight_metadata_shape", isinstance(flight, dict)
+                  and all(key in flight for key in ("name", "glide_ratio", "beats_min",
+                                                     "beats_max", "glide_s", "thermal", "hunter",
+                                                     "mob", "wind_sway", "group_size")),
+                  f"fields={sorted(flight) if isinstance(flight, dict) else 'invalid'}")
 
         ipc.call("fauna.birds.set", seed=321)
         after = ipc.call("fauna.birds.get")

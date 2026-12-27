@@ -24,6 +24,8 @@ class AnimalWorldImpl final : public AnimalWorld {
     AnimalSettings settings() const override;
 
     void advance(const AnimalInput& input) override;
+    bool birdStrike(const LiveWorld::EntityKey& key, float damage,
+                    LiveWorld::ChangeLedger& ledger, double now) override;
     void disturb(const Vec3& at, float radius) override;
 
     std::span<const AnimalPose> poses() const override;
@@ -45,7 +47,16 @@ class AnimalWorldImpl final : public AnimalWorld {
         float radius = 0.0f;
     };
 
+    friend struct AttackProbe;
+    struct Record;
+    static void applyHit(Record& prey, float hp, const Vec3& away,
+                         LiveWorld::ChangeLedger* ledger, double now);
     struct Record {
+        float hp = 100.0f;
+        float pursuit_s = 0.0f;
+        float lunge_s = 0.0f;
+        bool attacking = false;
+        bool attack_player_target = false;
         LiveWorld::EntityKey key;
         uint64_t herd = 0;
         uint16_t species = 0;
@@ -104,6 +115,8 @@ class AnimalWorldImpl final : public AnimalWorld {
     void catchUpRecord(Record& r, const AnimalInput& input, int64_t target_record_step);
     void stepRecordCoarse(Record& r, const AnimalInput& input,
                           const LiveWorld::ClockSample& clock, float dt);
+    bool attack(Record& r, const AnimalInput& input, double now, float dt,
+                float& speed, float& yaw);
     void stepFastAnimal(Record& r, const AnimalInput& input,
                         const LiveWorld::ClockSample& clock, float dt);
     void buildHerdCenters(const AnimalInput& input);

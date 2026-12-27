@@ -1205,6 +1205,125 @@
       }
     }
   },
+  "rig.list_motions": {
+    "summary": "List gaits and whole-body actions that anatomical rigs can play",
+    "returns": "[{motion, family, library, loops, seconds, stride|phases}]",
+    "tags": "rig|animation|gait|walk|run|jump|lie|roll|animal|motion",
+    "related": "rig.preview_motion|rig.create_motion_clip|rig.list_templates",
+    "notes": "Read from assets/characters/motions; an empty list means the assets were not copied next to the executable. Without definition only the shared sets are listed; a species set (feline) needs its definition.",
+    "params": {
+      "definition": {
+        "type": "string",
+        "required": false,
+        "description": "Rig definition id, e.g. puma: lists the motions of that rig, its own set merged over the shared one"
+      }
+    }
+  },
+  "rig.preview_motion": {
+    "summary": "Solve one gait or action on a character and measure it without storing a clip",
+    "returns": "{motion, definition, size, loops, seconds, frames, speed_world, metrics:{slip_per_frame, deepest, outside_limits, max_reach|paw_miss|flight_gravity, contacts: four paw names mapped to normalized [start,end) intervals for the source motion}, pose?}",
+    "tags": "rig|animation|gait|preview|contact|slip|limits|animal",
+    "related": "rig.list_motions|rig.create_motion_clip",
+    "notes": "Needs a rig whose anatomy roles match the definition, e.g. rig.create with template wolf; errors name the first missing role. Works in any mode. Metrics are metres of the reference size. pose_seconds adds pose: role to [x, y, z] in the same units, which scripts/character/check_port.py compares with the Python reference.",
+    "params": {
+      "character": {
+        "type": "string",
+        "required": true
+      },
+      "motion": {
+        "type": "string",
+        "required": true,
+        "description": "From rig.list_motions: gaits walk, trot, gallop, sprint, stalk; actions leap, lie, roll"
+      },
+      "definition": {
+        "type": "string",
+        "required": false,
+        "description": "Rig definition id for limits and contact spheres; empty takes the template the character was made from, else the first of its family"
+      },
+      "fps": {
+        "type": "float",
+        "required": false,
+        "default": 30.0
+      },
+      "cycles": {
+        "type": "integer",
+        "required": false,
+        "default": 1,
+        "description": "Gaits only, 1..64"
+      },
+      "slope_degrees": {"type": "float", "default": 0, "description": "Ground pitch -30..30 degrees"},
+      "turn_radius": {"type": "float", "default": 0, "description": "Signed radius in scene units, 0 straight"},
+      "transition": {"type": "string", "default": "", "description": "Next gait or action. Routes move the root."},
+      "variation": {"type": "float", "default": 0.0, "description": "Gait variation, 0..1"},
+      "seed": {"type": "integer", "default": 0, "description": "0..2147483647"},
+      "mirror": {"type": "bool", "default": false, "description": "Reflect all joints and swap sides"},
+      "travel": {
+        "type": "bool",
+        "required": false,
+        "default": false,
+        "description": "Gaits only: move the root forward instead of walking in place"
+      },
+      "pose_seconds": {
+        "type": "float",
+        "required": false,
+        "default": -1.0
+      }
+    }
+  },
+  "rig.create_motion_clip": {
+    "summary": "Generate an editable gait or action clip for an anatomical rig",
+    "returns": "ok; selects the new authored bone clip",
+    "tags": "rig|animation|gait|walk|run|jump|lie|roll|clip|generate|animal",
+    "related": "rig.preview_motion|rig.set_mode|rig.get_pose_state",
+    "notes": "Pose mode, matching rig_revision, no pending preview. One undo step; replaces a same-name rig-authored clip, an imported name returns rig_pose_clip_name_conflict. Actions carry their own root travel and do not loop cleanly.",
+    "params": {
+      "character": {
+        "type": "string",
+        "required": true
+      },
+      "motion": {
+        "type": "string",
+        "required": true,
+        "description": "From rig.list_motions: gaits walk, trot, gallop, sprint, stalk; actions leap, lie, roll"
+      },
+      "definition": {
+        "type": "string",
+        "required": false,
+        "description": "Rig definition id for limits and contact spheres; empty takes the template the character was made from, else the first of its family"
+      },
+      "fps": {
+        "type": "float",
+        "required": false,
+        "default": 30.0
+      },
+      "cycles": {
+        "type": "integer",
+        "required": false,
+        "default": 1,
+        "description": "Gaits only, 1..64"
+      },
+      "slope_degrees": {"type": "float", "default": 0, "description": "Ground pitch -30..30 degrees"},
+      "turn_radius": {"type": "float", "default": 0, "description": "Signed radius in scene units, 0 straight"},
+      "transition": {"type": "string", "default": "", "description": "Next gait or action. Routes move the root."},
+      "variation": {"type": "float", "default": 0.0, "description": "Gait variation, 0..1"},
+      "seed": {"type": "integer", "default": 0, "description": "0..2147483647"},
+      "mirror": {"type": "bool", "default": false, "description": "Reflect all joints and swap sides"},
+      "travel": {
+        "type": "bool",
+        "required": false,
+        "default": false,
+        "description": "Gaits only: move the root forward instead of walking in place"
+      },
+      "name": {
+        "type": "string",
+        "required": true
+      },
+      "rig_revision": {
+        "type": "integer",
+        "required": true
+      }
+    }
+  },
   "rig.preview_rom_test": {
     "summary": "Range-of-motion test: bend every limb and spine joint and measure how the bound skin deforms",
     "returns": "{kind, motions, meshes, vertices, triangles, thresholds, summary{min_area_ratio, pinched_motions, stretched_motions, folded_motions, limited_motions, unknown_influences}, worst[10], rows[]}",
@@ -4097,7 +4216,7 @@
     "tags": "hair"
   },
   "hair.create": {
-    "summary": "Create a hair groom bound to a mesh",
+    "summary": "Create a hair groom bound to a mesh; optional use_mesh_map (bool, default false) and lift (0..1) sample fur_length, fur_dir, coat_color attributes",
     "tags": "hair|fur|grass|create"
   },
   "hair.remove": {
@@ -4109,7 +4228,7 @@
     "tags": "hair"
   },
   "hair.update": {
-    "summary": "Update hair groom settings, keeping what you do not send",
+    "summary": "Update hair groom settings (including use_mesh_map and lift), keeping what you do not send",
     "tags": "hair|configure"
   },
   "hair.grow": {
@@ -4145,10 +4264,16 @@
     "tags": "hair|bake"
   },
   "hair.bake_cards": {
-    "summary": "Bake a groom into a textured card mesh for games: skinned, shadowed, ray traced, one draw",
-    "notes": "The new object is an ordinary mesh named <scalp>_HairCards unless object is given. It keeps the scalp's bone weights in the bind pose. width_scale 0.25..4, segments 1..32, tiles 1..16, tile_width 16..256 px. The strands are hidden, not deleted. One undo step. Studio only.",
+    "summary": "Bake a groom into a textured card mesh for games: fur map coat_color, optional undercoat base layer, and 3 LODs (12000/4000/1000)",
+    "notes": "The new object is an ordinary mesh named <scalp>_HairCards unless object is given. It keeps the scalp's bone weights in the bind pose. width_scale 0.25..4, segments 1..32, tiles 1..16, tile_width 16..256 px, undercoat (auto-enabled when groom uses mesh fur map), lods (bool) or lod_cards ([12000,4000,1000]). The strands are hidden, not deleted. One undo step. Studio only.",
     "related": "hair.create|hair.update",
     "tags": "hair|bake|game|mesh"
+  },
+  "hair.bake_game_fur": {
+    "summary": "Unwrap character Body, bake 3D LIC skin albedo/normal textures, and generate wide fringed fur strips + whiskers",
+    "notes": "quality: 'light' (skin texture + <=12k LOD0 / <=4k LOD1 strips & whiskers; mane/tail always cards) or 'cinematic_light' (adds body hair cards <=80k LOD0). resolution: 2048 default, 4096 optional. One undo step. Studio only.",
+    "related": "hair.bake_cards|rig.create_body",
+    "tags": "hair|fur|bake|game|texture"
   },
   "hair.reset_simulation": {
     "summary": "Reset hair dynamics to the rest pose",
@@ -4505,6 +4630,14 @@
   "anim.status": {
     "summary": "Report a character layer's playback state",
     "tags": "animation|progress"
+  },
+  "anim.physical.secondary": {
+    "summary": "Inspect or enable the rig definition's secondary joint springs",
+    "returns": "{enabled, links}",
+    "params": {
+      "character": {"type": "string", "required": true},
+      "enabled": {"type": "bool", "required": false}
+    }
   },
   "anim.physical.configure": {
     "summary": "Configure runtime physical animation response for a skinned character",
@@ -6808,6 +6941,36 @@
       }
     }
   },
+  "rig.list_bodies": {
+    "summary": "List generated character bodies and the rig template each one belongs to",
+    "returns": "[{body, label, template_id, default_height, rig_found}]",
+    "tags": "rig|body|character|animal|mesh|generate|list",
+    "related": "rig.create_body|rig.list_templates",
+    "notes": "Read from assets/characters/bodies at first use; restart to pick up new files. rig_found false means the rig file is missing and create_body will fail."
+  },
+  "rig.studio": {
+    "summary": "Open Character Studio for an existing character",
+    "returns": "{ok:true}",
+    "access": "SceneWrite",
+    "related": "rig.list_characters|rig.list_bones",
+    "params": {
+      "character": {"type": "string", "required": true, "description": "Rig name or empty to restore the scene"}
+    },
+    "notes": "Studio only. Pass an empty character to restore the scene view."
+  },
+  "rig.create_body": {
+    "summary": "Create a character with rig, generated body mesh and authored skin weights",
+    "returns": "{character, body, template_id, height, meshes:[{mesh, vertices, triangles}]}",
+    "tags": "rig|body|character|animal|wolf|mesh|skin|weights|create|generate",
+    "related": "rig.list_bodies|rig.create_motion_clip|rig.get_binding|rig.weight_stats",
+    "notes": "One undo step. The character name must be new. Meshes are named character_ plus Body, Mouth, Nose, Eyes, Pupils, Claws, Teeth and Tongue and carry their own weights. Body also carries the fur map as vertex attributes: fur_length (metres), fur_dir, coat_color. Weights read back as rig.get_binding algorithm authored. Materials stay after undo. UVs are zero for now. Errors: unknown_body, body_rig_not_found, mesh_name_conflict, invalid_body_definition: field, plus the rig.create errors.",
+    "undoable": true,
+    "params": {
+      "character": {"type": "string", "required": true, "description": "New character identity"},
+      "body": {"type": "string", "required": true, "description": "From rig.list_bodies"},
+      "height": {"type": "float", "required": false, "default": 0.0, "description": "Height of the highest joint in scene units; 0 keeps the data file's size"}
+    }
+  },
   "rig.create_mirrored_bone": {
     "summary": "Create one opposite non-root bone and its explicit symmetry pair",
     "returns": "{ok:true}",
@@ -6878,7 +7041,7 @@
     "summary": "Report canonical bound part identities and current presence for a rig",
     "returns": "RigMeshBindingInfo",
     "related": "rig.preview_bind|rig.bind_mesh|rig.weight_stats",
-    "notes": "Read-only authoring binding registry, not imported skin inventory. Returns character, bound, algorithm (nearest_segment, anatomical_capsule_v1 or null), parts[{mesh,present}], rig_revision. anatomical_capsule_v1 also returns persisted envelope_settings. Uses exact persisted names; ownership takes precedence over original source hierarchy. Deleted/missing parts remain recorded with present=false. Errors unknown_character, api_not_bound, scene_locked, rig_bind_failed. Python rt.rig.get_binding(character).",
+    "notes": "Read-only authoring binding registry, not imported skin inventory. Returns character, bound, algorithm (nearest_segment, anatomical_capsule_v1, geodesic_voxel_v1, authored for a mesh that brought its own weights, or null), parts[{mesh,present}], rig_revision. anatomical_capsule_v1 also returns persisted envelope_settings. Uses exact persisted names; ownership takes precedence over original source hierarchy. Deleted/missing parts remain recorded with present=false. Errors unknown_character, api_not_bound, scene_locked, rig_bind_failed. Python rt.rig.get_binding(character).",
     "access": "Read"
   },
   "rig.get_fit_setup": {
@@ -10629,7 +10792,7 @@
   },
   "fauna.behavior.probe": {
     "summary": "Probe a deterministic animal behavior decision for an ordered stimulus sequence.",
-    "notes": "Optional species, seed, steps (1..600 at 10 Hz), stimuli and obstacles. Each stimulus requires kind (sound, threat, food) and relative at [x,y,z], with optional intensity (0..1), start_s and duration_s. Obstacles are [minXYZ,maxXYZ] boxes. Returns the final decision and trace.",
+    "notes": "Use attack=true alone for miss, hit, death and pack timing scenarios. Otherwise optional species, seed, steps (1..600 at 10 Hz), stimuli and obstacles. Each stimulus requires kind (sound, threat, food) and relative at [x,y,z], with optional intensity (0..1), start_s and duration_s. Obstacles are [minXYZ,maxXYZ] boxes. Returns the final decision and trace.",
     "access": "read"
   },
   "fauna.set": {
@@ -10703,7 +10866,7 @@
     "summary": "Find up to 32 nearest insects by at [x,y,z], radius and optional limit."
   },
   "fauna.birds.get": {
-    "summary": "Read flock settings."
+    "summary": "Read flock settings and authored species flight metadata (species_catalog)."
   },
   "fauna.birds.set": {
     "summary": "Patch enabled, seed, density, active_radius_m and max_birds (0..2000).",
@@ -10713,7 +10876,7 @@
     "summary": "Count perched, grounded, flying and gliding birds, the known tree tops (perches) and the last simulation steps."
   },
   "fauna.birds.around": {
-    "summary": "Read birds nearest to at [x,y,z] within radius, limit 1..32. Each row has species, state, at, wing_phase, speed_mps and action (0 default, 1 alert, 2 escape, 3 rest, 4 touchdown)."
+    "summary": "Read birds nearest to at [x,y,z] within radius, limit 1..32 with full pose fields and action."
   },
   "fauna.fish.get": {
     "summary": "Read fish settings."
@@ -10760,7 +10923,7 @@
   },
   "fauna.animals.set": {
     "summary": "Change ground animal settings; all fields are accepted or none.",
-    "notes": "Fields: enabled (default false), seed (>=0), density (0..4), light_m (1..2000), full_m (0..light_m), max_light (0..5000), max_full (0..500), population, tracks (0 off, 1 snow, 2 mud, 3 sand), sounds, adaptive_budget, species (catalog ID to boolean, rebuilds the group)."
+    "notes": "Fields: enabled (default false), seed (>=0), density (0..4), light_m (1..2000), full_m (0..light_m), max_light (0..5000), max_full (0..500), population, tracks (0 off, 1 snow, 2 mud, 3 sand), sounds, attack_player (default false; explicit opt-in), adaptive_budget, species (catalog ID to boolean, rebuilds the group)."
   },
   "fauna.animals.status": {
     "summary": "Read animal counts, cumulative steps and record_steps, last_steps and last_record_steps, budget_stage, population, advance cost in microseconds, world_buffer_bytes and the day fraction animals live in."
@@ -10903,5 +11066,60 @@
   "asset.credits": {
     "summary": "List attribution credits (e.g. CC-BY-4.0) for library assets added to the scene.",
     "tags": "asset|library|read"
+  },
+  "mesh.shapes.list": {
+    "params": {"object": {"type": "string", "required": true}},
+    "summary": "List morph and corrective shape channels on a flat mesh",
+    "notes": "Returns channel name, kind, weight, sparse delta count and corrective driver metadata from canonical flat SoA geometry.",
+    "access": "read",
+    "tags": "mesh|shapes|morph|expression|corrective"
+  },
+  "mesh.shapes.add": {
+    "params": {"object": {"type": "string", "required": true}, "shape": {"type": "object", "required": true}},
+    "summary": "Add a sparse mesh shape channel",
+    "notes": "Shape deltas use local bind-space metre offsets. Supported kinds are expression, corrective and body; corrective shapes require joint, non-zero axis and increasing angle range.",
+    "access": "write",
+    "tags": "mesh|shapes|morph|expression|corrective"
+  },
+  "mesh.shapes.set_weight": {
+    "params": {"object": {"type": "string", "required": true}, "shape": {"type": "string", "required": true}, "weight": {"type": "float", "required": true}},
+    "summary": "Set a mesh shape channel weight",
+    "notes": "Weight must be finite and in [0,1]. The standard scene geometry invalidation path refreshes CPU, raster and ray-tracing consumers.",
+    "access": "write",
+    "tags": "mesh|shapes|morph|weight"
+  },
+  "mech.create": {"summary": "Create a mechanical rig", "access": "write", "params": {"name": {"type": "string", "required": true}, "definition": {"type": "object", "required": true}}, "tags": "mech|create|vehicle"},
+  "mech.get": {"summary": "Read a mechanical rig definition", "access": "read", "params": {"name": {"type": "string", "required": true}}, "tags": "mech|get|vehicle"},
+  "mech.set_part": {"summary": "Patch one mechanical rig part", "access": "write", "params": {"name": {"type": "string", "required": true}, "part": {"type": "object", "required": true}}, "tags": "mech|part|vehicle"},
+  "mech.set_channel": {"summary": "Set a mechanical rig channel", "access": "write", "params": {"name": {"type": "string", "required": true}, "channel": {"type": "string", "required": true}, "value": {"type": "float", "required": true}}, "tags": "mech|channel|vehicle"},
+  "mech.get_channels": {"summary": "Read mechanical rig channels", "access": "read", "params": {"name": {"type": "string", "required": true}}, "tags": "mech|channels|vehicle"},
+  "mech.state": {"summary": "Read mechanical rig state", "access": "read", "params": {"name": {"type": "string", "required": true}}, "tags": "mech|state|vehicle"},
+  "mech.remove": {"summary": "Remove a mechanical rig", "access": "write", "params": {"name": {"type": "string", "required": true}}, "tags": "mech|remove|vehicle"},
+  "mech.load": {"summary": "Load a mechanical rig definition", "access": "write", "notes": "Requires FilesRead and SceneWrite.", "params": {"name": {"type": "string", "required": true}, "path": {"type": "string", "required": true}}, "tags": "mech|load|vehicle"},
+  "mech.save": {"summary": "Save a mechanical rig definition", "access": "write", "notes": "Requires FilesWrite and SceneWrite.", "params": {"name": {"type": "string", "required": true}, "path": {"type": "string", "required": true}}, "tags": "mech|save|vehicle"},
+  "mech.set_mode": {"summary": "Set the mechanical rig mode", "access": "write", "params": {"name": {"type": "string", "required": true}, "mode": {"type": "string", "required": true}}, "tags": "mech|mode|vehicle"},
+  "rig.face.get": {
+    "summary": "Read the current character face controls",
+    "notes": "Returns target, expression, strength, jaw, tongue and enabled state for the named character.",
+    "access": "read",
+    "params": {
+      "character": {"description": "Character import name", "type": "string", "required": true}
+    },
+    "tags": "rig|face|expression|jaw|tongue"
+  },
+  "rig.face.set": {
+    "summary": "Set character face controls",
+    "notes": "Target is [x,y,z] or null; strength is 0..1, jaw is 0..35 degrees, and tongue is rest, pant or lick.",
+    "access": "write",
+    "params": {
+      "character": {"description": "Character import name", "type": "string", "required": true},
+      "target": {"description": "Look target [x,y,z] or null", "type": "object"},
+      "expression": {"description": "Data-defined expression name", "type": "string"},
+      "strength": {"description": "Expression strength in [0,1]", "type": "float"},
+      "jaw": {"description": "Jaw opening in degrees [0,35]", "type": "float"},
+      "tongue": {"description": "Tongue mode: rest, pant or lick", "type": "string"},
+      "enabled": {"description": "Enable face layer", "type": "bool"}
+    },
+    "tags": "rig|face|expression|jaw|tongue"
   }
 }

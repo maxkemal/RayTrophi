@@ -1,5 +1,6 @@
 #include "RtRigBindings.h"
 #include "RtRigIKBindings.h"
+#include "RtPythonPhysicalAnimation.h"
 #include "Api/RtApiResult.h"
 #include "Api/RtApiRigWeightMap.h"
 #include "Api/RtApiRigTemplates.h"
@@ -11,10 +12,14 @@
 #include "Api/RtApiRigEnvelopeWeights.h"
 #include "Api/RtApiRigEditing.h"
 #include "Api/RtApiRigBinding.h"
+#include "Api/RtApiRigBody.h"
 #include "Api/RtApiRigAnatomy.h"
 #include "Animation/RigGeodesicWeights.h"
 #include "Animation/RigEnvelopeWeights.h"
 #include "Api/RtApiRig.h"
+#ifndef RT_PLAYER
+#include "../UI/CharacterStudioView.h"
+#endif
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <stdexcept>
@@ -43,6 +48,7 @@ Matrix4x4 rigRestMatrix(const std::vector<float>& values) {
 void registerRigPython(py::module_& module) {
     auto rig = module.def_submodule("rig", "Shared skeleton view and bone selection; works without mesh/skin.");
     registerRigIKPython(rig);
+    rtpy::registerFaceMotionBindings(rig);
     rig.def("get_joint_limit_view",[](const std::string& character,const std::string& bone){nlohmann::json out;require(rtapi::getRigJointLimitView(character,bone,out));return py::module_::import("json").attr("loads")(out.dump());},py::arg("character"),py::arg("bone"));
     rig.def("set_joint_limits",[](const std::string& character,const std::string& bone,float minimum,float maximum,float swing,uint64_t revision){require(rtapi::setRigJointLimits(character,bone,minimum,maximum,swing,revision));},py::arg("character"),py::arg("bone"),py::arg("minimum"),py::arg("maximum"),py::arg("swing"),py::arg("rig_revision").noconvert());
     rig.def("get_joint_limit_overlay",[](){nlohmann::json out;require(rtapi::getRigJointLimitOverlay(out));return py::module_::import("json").attr("loads")(out.dump());});
@@ -305,6 +311,19 @@ void registerRigPython(py::module_& module) {
             require(rtapi::createRig(character, id, height));
         },
         py::arg("character"), py::arg("template_id") = "root", py::arg("height") = 1.8f);
+    rig.def("list_bodies", []() {
+        nlohmann::json value;
+        require(rtapi::listRigBodies(value));
+        return py::module_::import("json").attr("loads")(value.dump());
+    });
+    rig.def(
+        "create_body",
+        [](const std::string &character, const std::string &body, float height) {
+            nlohmann::json value;
+            require(rtapi::createRigBody(character, body, height, value));
+            return py::module_::import("json").attr("loads")(value.dump());
+        },
+        py::arg("character"), py::arg("body"), py::arg("height") = 0.f);
     rig.def(
         "add_bone",
         [](const std::string &character, const std::string &name, const std::string &parent,
@@ -317,6 +336,11 @@ void registerRigPython(py::module_& module) {
     rig.def("set_rest_transform",[](const std::string& character,const std::string& bone,const std::vector<float>& rest){require(rtapi::setRigRestTransform(character,bone,rigRestMatrix(rest)));},
             py::arg("character"),py::arg("bone"),py::arg("rest_transform"));
     rig.def("list_characters", []() { std::vector<std::string> names; require(rtapi::listRigCharacters(names)); py::list out; for (const auto& name : names) out.append(name); return out; });
+#ifndef RT_PLAYER
+    rig.def("studio", [](const std::string& character) {
+        require(rtapi::characterStudioView(character));
+    }, py::arg("character"));
+#endif
     rig.def("list_bones", [](const std::string& character) { std::vector<RigAuthoring::BoneView> bones; require(rtapi::listRigBones(character, bones)); py::list out; for (const auto& b : bones) out.append(boneDict(b)); return out; }, py::arg("character"));
     rig.def("select_bone", [](const std::string& character, const std::string& bone) { require(rtapi::selectRigBone(character, bone)); }, py::arg("character"), py::arg("bone"));
     rig.def("get_selected_bone", []() -> py::object { RigAuthoring::BoneView b; bool selected; require(rtapi::getSelectedRigBone(b, selected)); if (selected) return boneDict(b); return py::none(); });

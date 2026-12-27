@@ -1002,9 +1002,15 @@ bool tickStudioPlayer(SceneData &scene, float dt, bool blocked) {
   if (!controller.ready()) {
     releaseStudioMouse();
     const auto &state = playtest();
-    if (state.ejected || (state.paused && !state.stepping_frame) ||
-        gameplayFrozen()) {
+    if ((state.paused && !state.stepping_frame) || gameplayFrozen()) {
       return false;
+    }
+    const float step = state.stepping_frame
+                           ? kStudioPlaytestStepSeconds
+                           : std::clamp(dt, 0.0f, 0.25f);
+    studio_player.elapsed += step;
+    if (state.ejected) {
+      return true;
     }
     PlayerInputContext ctx;
     ctx.window = SDL_GetMouseFocus();
@@ -1013,16 +1019,15 @@ bool tickStudioPlayer(SceneData &scene, float dt, bool blocked) {
     ctx.ui_captures_mouse = blocked;
     ctx.actor_interacts = false;
     ctx.window_focused = !blocked;
-    bool changed = false;
     for (const auto &hooks : registry().hooks()) {
       if (!registry().isModuleEnabled(hooks.module)) {
         continue;
       }
-      if (hooks.flush_input && hooks.flush_input(ctx)) {
-        changed = true;
+      if (hooks.flush_input) {
+        (void)hooks.flush_input(ctx);
       }
     }
-    return changed;
+    return true;
   }
   const auto &state = playtest();
   // game_state pause also suspends the controller and releases the mouse; the
@@ -1072,7 +1077,7 @@ bool studioPlayerOwnsInteraction() {
 }
 
 float studioPlayerAnimationTime(float timeline_time) {
-  if (!playtestActive() || !AppRuntime::characterController().ready()) {
+  if (!playtestActive()) {
     return timeline_time;
   }
   if (!studio_player.animation_started) {

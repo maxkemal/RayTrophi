@@ -518,6 +518,11 @@ uint32_t requiredCapabilities(const std::string& method) {
         method == "mesh.profile.loft.commit") return SceneWrite;
     if (method == "mesh.asset.validate" || method == "mesh.operation.plan" ||
         method == "mesh.operation.self_test" || method == "mesh.tools.describe") return Read;
+    if (method == "anim.physical.secondary") return SceneWrite;
+    if (method == "rig.face.get") return Read;
+    if (method == "rig.face.set") return SceneWrite;
+    if (method == "mesh.shapes.list") return Read;
+    if (method == "mesh.shapes.add" || method == "mesh.shapes.set_weight") return SceneWrite;
     if (method == "mesh.operation.commit_positions") return SceneWrite;
     // Polygon editing. Selection and state are reads; every operator rebuilds
     // topology and records undo, so they are SceneWrite.
@@ -541,8 +546,20 @@ uint32_t requiredCapabilities(const std::string& method) {
         method == "rig.preflight" || method == "rig.weight_stats" ||
         method == "rig.suggest_joint_profile" ||
         method == "rig.preview_envelope_weights" || method == "rig.preview_rom_test" ||
+        method == "rig.preview_motion" || method == "rig.list_motions" || method == "rig.list_bodies" ||
         method == "rig.auto_landmarks" || method == "rig.preview_geodesic_weights")
         return Read;
+#ifndef RT_PLAYER
+    if (method == "rig.studio") return SceneWrite;
+#endif
+    if (method == "mech.get" || method == "mech.get_channels" || method == "mech.state")
+        return Read;
+    if (method == "mech.load") return SceneWrite | FilesRead;
+    if (method == "mech.save") return SceneWrite | FilesWrite;
+    if (method == "mech.create" || method == "mech.set_part" ||
+        method == "mech.set_channel" || method == "mech.remove" ||
+        method == "mech.set_mode")
+        return SceneWrite;
     // Read-only methods whose names miss the substring heuristics below.
     if (method == "material.info" || method == "material.of_object" ||
         method == "anim.preview_clip_binding" || method == "anim.sample_clip_binding" ||
@@ -838,6 +855,8 @@ bool editsProject(const std::string& method) {
                                "vegetation.", "water.", "world.", "lights."}) {
         if (method.rfind(prefix, 0) == 0) return (requiredCapabilities(method) & SceneWrite) != 0;
     }
+    if (method == "mesh.shapes.add" || method == "mesh.shapes.set_weight") return true;
+    if (method == "rig.face.set") return true;
     return false;
 }
 

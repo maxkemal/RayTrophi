@@ -1,4 +1,5 @@
 #include "Game/GameComponents.h"
+#include "HealthDamage.h"
 #include "Game/NpcGroupTags.h"
 #include "Game/GameRuntime.h"
 #include "Matrix4x4.h"
@@ -775,36 +776,7 @@ bool EntityComponentRegistry::applyDamage(const std::string &entity_id, float am
         error = "entity_has_no_health_component: " + entity_id;
         return false;
     }
-    if (rec->health.dead) {
-        return true;
-    }
-    if (current_time_s < rec->health.invulnerable_until_s) {
-        return true;
-    }
-    rec->health.current = (std::max)(0.0f, rec->health.current - amount);
-    if (rec->health.invulnerable_s > 0.0f) {
-        rec->health.invulnerable_until_s = current_time_s + rec->health.invulnerable_s;
-    }
-    if (!rec->health.on_damage_event.empty()) {
-        Event ev;
-        ev.type = rec->health.on_damage_event;
-        ev.target = entity_id;
-        ev.value = amount;
-        ev.time_s = current_time_s;
-        emitted.push_back(std::move(ev));
-    }
-    if (rec->health.current <= 0.0f && !rec->health.dead) {
-        rec->health.dead = true;
-        if (!rec->health.on_death_event.empty()) {
-            Event ev;
-            ev.type = rec->health.on_death_event;
-            ev.target = entity_id;
-            ev.value = 0.0f;
-            ev.time_s = current_time_s;
-            emitted.push_back(std::move(ev));
-        }
-    }
-    return true;
+    return damageHealth(rec->health, entity_id, amount, current_time_s, emitted);
 }
 
 bool EntityComponentRegistry::heal(const std::string &entity_id, float amount, std::string &error) {

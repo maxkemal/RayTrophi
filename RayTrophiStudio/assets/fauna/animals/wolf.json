@@ -35,7 +35,14 @@
   "food": "pasture",
   "diurnal": false,
   "predator": true,
-  "attack_player": false,
+  "attack_player": true,
+  "attack": {
+    "targets": ["animal.hare", "animal.roe_deer", "animal.red_deer", "animal.mountain_goat"],
+    "reach_m": 1.05,
+    "damage": 35,
+    "cooldown_s": 2.5,
+    "detect_m": 28
+  },
   "look": {
     "coat": [
       0.34,

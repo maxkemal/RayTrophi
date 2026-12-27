@@ -357,7 +357,7 @@ std::string AnimationController::findBestRootMotionBone(const std::string& clipN
 // ========================================================================
 
 bool AnimationController::update(float deltaTime, const BoneData& boneData) {
-    if (globalPaused || (deltaTime <= 0.0f && !boneMatricesDirty)) {
+    if ((globalPaused || deltaTime <= 0.0f) && !boneMatricesDirty) {
         return false;
     }
     
@@ -365,9 +365,11 @@ bool AnimationController::update(float deltaTime, const BoneData& boneData) {
     
     bool stateChanged = false;
     
-    // Update each layer
-    for (auto& layer : layers) {
-        updateLayer(layer, deltaTime, boneData);
+    // A paused seek changes the sample, never the blend clock, queue or event cursor.
+    if (!globalPaused) {
+        for (auto& layer : layers) {
+            updateLayer(layer, deltaTime, boneData);
+        }
     }
     
     // Recalculate bone matrices if dirty
@@ -461,9 +463,10 @@ bool AnimationController::update(float deltaTime, const BoneData& boneData) {
         for (const auto& entry : globalTransformCache) {
             if (cachedJointGlobals.find(entry.first) == cachedJointGlobals.end()) cachedJointGlobals.emplace(entry);
         }
+        if (globalPaused) boneMatricesDirty = false;
         stateChanged = true;
     }
-    
+
     return stateChanged;
 }
 

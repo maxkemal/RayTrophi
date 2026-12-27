@@ -11,10 +11,15 @@
 #include "Api/RtApiRigEnvelopeWeights.h"
 #include "Api/RtApiRigEditing.h"
 #include "Api/RtApiRigBinding.h"
+#include "Api/RtApiRigBody.h"
 #include "Api/RtApiRigAnatomy.h"
 #include "Animation/RigGeodesicWeights.h"
 #include "Animation/RigEnvelopeWeights.h"
 #include "Api/RtApiRig.h"
+#ifndef RT_PLAYER
+#include "../UI/CharacterStudioView.h"
+#include "../UI/CharacterStudioPanel.h"
+#endif
 using json = nlohmann::json;
 namespace {
 json boneJson(const RigAuthoring::BoneView& b) {
@@ -681,6 +686,18 @@ bool dispatchRigIpc(const std::string &method, const json &params,
         const std::string id=params.at("template_id").get<std::string>();const float height=params.value("height",1.8f);
         out=enqueue([id,height](UIContext&){json value;auto r=rtapi::getRigTemplate(id,height,value);return r.ok?value:failure(r);});return true;
     }
+    if(method=="rig.list_bodies") {
+        out=enqueue([](UIContext&){json value;auto r=rtapi::listRigBodies(value);return r.ok?value:failure(r);});return true;
+    }
+    if(method=="rig.create_body") {
+        if(!params.contains("character")||!params["character"].is_string()||!params.contains("body")||!params["body"].is_string()||
+           (params.contains("height")&&!params["height"].is_number())) {
+            out={{"__error","Expected character and body strings and numeric height"},{"code","invalid_parameter"}};return true;
+        }
+        const std::string character=params.at("character").get<std::string>();const std::string body=params.at("body").get<std::string>();
+        const float height=params.value("height",0.f);
+        out=enqueue([character,body,height](UIContext&){json value;auto r=rtapi::createRigBody(character,body,height,value);return r.ok?value:failure(r);});return true;
+    }
     if(method=="rig.create") {
         if(!params.contains("character")||!params["character"].is_string() ||
            (params.contains("template_id")&&!params["template_id"].is_string()) || (params.contains("height")&&!params["height"].is_number())) {
@@ -712,6 +729,32 @@ bool dispatchRigIpc(const std::string &method, const json &params,
     if (method == "rig.list_characters") {
         out = enqueue([](UIContext&) { std::vector<std::string> names; auto r = rtapi::listRigCharacters(names); return r.ok ? json(names) : failure(r); }); return true;
     }
+#ifndef RT_PLAYER
+    if (method == "rig.studio") {
+        if (params.empty()) {
+            out = enqueue([](UIContext&) {
+                json result = CharacterStudio::panelStateJson();
+                result["ok"] = true;
+                return result;
+            });
+            return true;
+        }
+        if (params.size() != 1 || !params.contains("character") || !params["character"].is_string()) {
+            out = {{"__error", "expected character string (empty to exit)"},
+                   {"code", "invalid_parameter"}};
+            return true;
+        }
+        const std::string character = params.at("character").get<std::string>();
+        out = enqueue([character](UIContext&) {
+            const auto r = rtapi::characterStudioView(character);
+            if (!r.ok) return failure(r);
+            json result = CharacterStudio::panelStateJson();
+            result["ok"] = true;
+            return result;
+        });
+        return true;
+    }
+#endif
     if (method == "rig.list_bones") {
         if (!params.contains("character") || !params["character"].is_string()) {
             out = {{"__error", "character must be a string"}, {"code", "invalid_parameter"}}; return true;

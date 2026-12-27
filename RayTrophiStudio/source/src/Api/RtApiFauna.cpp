@@ -3,6 +3,7 @@
 #include "../Fauna/SpeciesFiles.h"
 #include "Api/RtApiFauna.h"
 #include "Fauna/AnimalWorld.h"
+#include "Fauna/Animals/AttackProbe.h"
 #include "../Fauna/FaunaHostState.h"
 #include "../Fauna/FaunaAlerts.h"
 #include "LiveWorld/WorldState.h"
@@ -275,6 +276,13 @@ Result faunaBehaviorProbe(const Json& request, Json& out) {
     using namespace Fauna;
     if (!request.is_object()) {
         return Result::fail("probe: expected object");
+    }
+    if (request.contains("attack")) {
+        if (request.size() != 1 || request["attack"] != true) {
+            return Result::fail("attack probe expects only attack=true");
+        }
+        out = Animals::AttackProbe::run();
+        return Result::success();
     }
     for (const auto& [key, value] : request.items()) {
         if (key != "species" && key != "seed" && key != "steps" &&

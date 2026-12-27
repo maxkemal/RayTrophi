@@ -228,6 +228,24 @@ bool parseAnimalSpecies(const std::string& json_text, AnimalSpecies& out, std::s
         }
         sp.attack_player = atk_it->get<bool>();
     }
+    if (const auto it = root.find("attack"); it != root.end()) {
+        if (!sp.predator || !it->is_object() || !it->contains("targets") ||
+            !it->at("targets").is_array() || it->at("targets").empty()) {
+            return fail(error, "attack", "expected predator and nonempty target list");
+        }
+        for (const auto& target : it->at("targets")) {
+            if (!target.is_string() || target.get_ref<const std::string&>().empty()) {
+                return fail(error, "targets", "expected a species id");
+            }
+            sp.targets.push_back(target.get<std::string>());
+        }
+        if (!readFloat(*it, "reach_m", sp.reach_m, 0.05f, 10.f, error) ||
+            !readFloat(*it, "damage", sp.damage, 0.01f, 10000.f, error) ||
+            !readFloat(*it, "cooldown_s", sp.cooldown_s, 0.1f, 300.f, error) ||
+            !readFloat(*it, "detect_m", sp.detect_m, sp.reach_m, 250.f, error)) {
+            return false;
+        }
+    }
 
     const auto look_it = root.find("look");
     if (look_it != root.end()) {

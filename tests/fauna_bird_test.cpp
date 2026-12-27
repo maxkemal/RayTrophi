@@ -28,7 +28,12 @@ std::string readText(const std::string& p) {
     require(f.is_open(), "open bird species");
     std::ostringstream ss;
     ss << f.rdbuf();
-    return ss.str();
+    auto text = ss.str();
+    const auto disabled = text.find(R"("enabled": false)");
+    if (disabled != std::string::npos) {
+        text.replace(disabled, 16, R"("enabled": true)");
+    }
+    return text;
 }
 
 } // namespace
@@ -94,18 +99,24 @@ int main(int argc, char** argv) {
     w->configure({true, 42, 1.0f, 250.0f, 64});
     in.clock.seconds = 0.0;
     w->advance(in);
-    float hawk_p0 = 0.0f;
-    for (const auto& p : w->poses()) {
-        if (p.species == 2) hawk_p0 = p.wing_phase;
-    }
-    in.clock.seconds = 2.0;
-    w->advance(in);
-    for (const auto& p : w->poses()) {
-        if (p.species == 2) {
-            require(p.wing_phase == hawk_p0, "B1#2 gliding hawk pauses wing_phase");
-            require(p.wing_spread == 1.0f, "B1#2 gliding wing_spread == 1");
+
+    bool paused = false;
+    for (int tick = 1; tick <= 80; ++tick) {
+        const auto poses = w->poses();
+        const std::vector<Fauna::BirdPose> before(poses.begin(), poses.end());
+        in.clock.seconds = tick * .1;
+        w->advance(in);
+        for (size_t i = 0; i < before.size(); ++i) {
+            const auto& p = w->poses()[i];
+            if (p.species == 2 && p.state == Fauna::BirdState::Glide &&
+                before[i].state == p.state && p.flap_power == 0.f) {
+                require(p.wing_phase == before[i].wing_phase, "B1#2 glide pauses wing phase");
+                require(p.wing_fold == 0.f, "B1#2 gliding wings open");
+                paused = true;
+            }
         }
     }
+    require(paused, "observed a glide between bursts");
 
     // 3. Unique perches (no two birds share a perch).
     std::vector<Fauna::BirdPerch> perches;
