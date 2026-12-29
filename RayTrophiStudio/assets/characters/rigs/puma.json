@@ -4,7 +4,7 @@
   "id": "puma",
   "label": "Puma (Puma concolor)",
   "plan": "quadruped",
-  "motions": "feline",
+  "motions": "wild_feline",
   "units": "metres, +Y up, +Z forward, +X left; rest pose, paws at y = 0",
   "notes": {
     "sourced": "scapula 154, humerus 225, radius 181, femur 260, tibia 237 mm: one male Andean puma, Rev Inv Vet Peru 2017 28(4) 1047-1054 table 1; head and body 1.02-1.54 m, tail 0.68-0.96 m (males): Animal Diversity Web",

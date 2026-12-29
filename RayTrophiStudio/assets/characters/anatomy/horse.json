@@ -1,0 +1,2806 @@
+{
+  "schema": "raytrophi.osteology.v1",
+  "rig": "horse",
+  "label": "At",
+  "region": "Arka bacak",
+  "landmarks": [
+    "coxa",
+    "femur",
+    "patella",
+    "tibia",
+    "fibula",
+    "talus",
+    "calcaneus",
+    "mt3",
+    "p1",
+    "p3"
+  ],
+  "camera": {
+    "centre": [
+      0,
+      760,
+      -505
+    ],
+    "height": 1930
+  },
+  "units": "mm",
+  "sides": [
+    "left",
+    "right"
+  ],
+  "roles": {
+    "girdle": "pelvis",
+    "thigh": "{side}_hind.upper",
+    "crus": "{side}_hind.lower",
+    "tarsus": "{side}_hind.wrist",
+    "digit": "{side}_hind.toe"
+  },
+  "groups": [
+    {
+      "id": "hip",
+      "name": "Pelvis",
+      "focus": "thigh",
+      "height": 0.56
+    },
+    {
+      "id": "femur",
+      "name": "Uyluk ve diz",
+      "focus": "thigh",
+      "height": 0.63,
+      "offset": [
+        0,
+        -165,
+        80
+      ]
+    },
+    {
+      "id": "crus",
+      "name": "Baldır",
+      "focus": "crus",
+      "height": 0.64,
+      "offset": [
+        0,
+        -170,
+        -110
+      ]
+    },
+    {
+      "id": "hock",
+      "name": "Tarsus",
+      "focus": "tarsus",
+      "height": 0.32
+    },
+    {
+      "id": "metatarsus",
+      "name": "Metatarsus",
+      "focus": "tarsus",
+      "height": 0.47,
+      "offset": [
+        0,
+        -220,
+        0
+      ]
+    },
+    {
+      "id": "foot",
+      "name": "Bukağılık ve toynak",
+      "focus": "digit",
+      "height": 0.34,
+      "offset": [
+        0,
+        -75,
+        38
+      ]
+    }
+  ],
+  "muscles": [
+    {
+      "id": "gluteus_medius",
+      "name": "Gluteus medius",
+      "width_axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": {
+        "bone": "coxa",
+        "hints": [
+          [
+            135,
+            18,
+            22
+          ],
+          [
+            155,
+            8,
+            32
+          ],
+          [
+            125,
+            -8,
+            12
+          ],
+          [
+            160,
+            -4,
+            48
+          ],
+          [
+            110,
+            10,
+            5
+          ]
+        ]
+      },
+      "insertion": {
+        "bone": "femur",
+        "hints": [
+          [
+            60,
+            42,
+            -12
+          ],
+          [
+            68,
+            34,
+            -8
+          ],
+          [
+            56,
+            30,
+            -16
+          ],
+          [
+            64,
+            44,
+            -4
+          ]
+        ]
+      },
+      "via": [
+        {
+          "bone": "coxa",
+          "point": [
+            168,
+            -28,
+            -32
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "u": 0.0,
+          "width": 72,
+          "thickness": 26,
+          "twist": 0
+        },
+        {
+          "u": 0.2,
+          "width": 98,
+          "thickness": 44,
+          "twist": 8
+        },
+        {
+          "u": 0.42,
+          "width": 106,
+          "thickness": 52,
+          "twist": 14
+        },
+        {
+          "u": 0.65,
+          "width": 84,
+          "thickness": 46,
+          "twist": 10
+        },
+        {
+          "u": 0.85,
+          "width": 44,
+          "thickness": 30,
+          "twist": 4
+        },
+        {
+          "u": 1.0,
+          "width": 24,
+          "thickness": 18,
+          "twist": 0
+        }
+      ],
+      "tendon": [
+        0.04,
+        0.14
+      ],
+      "source": "",
+      "status": "draft",
+      "max_mm": 95
+    },
+    {
+      "id": "rectus_femoris",
+      "name": "Rectus femoris",
+      "width_axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": {
+        "bone": "coxa",
+        "hints": [
+          [
+            118,
+            -108,
+            12
+          ],
+          [
+            126,
+            -112,
+            2
+          ],
+          [
+            112,
+            -118,
+            4
+          ],
+          [
+            122,
+            -104,
+            -4
+          ]
+        ]
+      },
+      "insertion": {
+        "bone": "patella",
+        "hints": [
+          [
+            38,
+            -184,
+            180
+          ],
+          [
+            46,
+            -190,
+            178
+          ],
+          [
+            32,
+            -192,
+            182
+          ],
+          [
+            40,
+            -198,
+            179
+          ]
+        ]
+      },
+      "via": [
+        {
+          "bone": "femur",
+          "point": [
+            38,
+            -135,
+            148
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "u": 0.0,
+          "width": 32,
+          "thickness": 20,
+          "twist": 0
+        },
+        {
+          "u": 0.18,
+          "width": 56,
+          "thickness": 36,
+          "twist": 5
+        },
+        {
+          "u": 0.45,
+          "width": 74,
+          "thickness": 48,
+          "twist": 10
+        },
+        {
+          "u": 0.7,
+          "width": 62,
+          "thickness": 40,
+          "twist": 6
+        },
+        {
+          "u": 0.86,
+          "width": 36,
+          "thickness": 24,
+          "twist": 2
+        },
+        {
+          "u": 1.0,
+          "width": 24,
+          "thickness": 14,
+          "twist": 0
+        }
+      ],
+      "tendon": [
+        0.08,
+        0.17
+      ],
+      "source": "",
+      "status": "draft",
+      "max_mm": 78
+    },
+    {
+      "id": "gastrocnemius",
+      "name": "Gastrocnemius",
+      "width_axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": {
+        "bone": "femur",
+        "hints": [
+          [
+            52,
+            -208,
+            92
+          ],
+          [
+            60,
+            -214,
+            96
+          ],
+          [
+            46,
+            -218,
+            86
+          ],
+          [
+            56,
+            -220,
+            94
+          ]
+        ]
+      },
+      "insertion": {
+        "bone": "calcaneus",
+        "hints": [
+          [
+            8,
+            82,
+            -52
+          ],
+          [
+            16,
+            76,
+            -54
+          ],
+          [
+            2,
+            76,
+            -54
+          ],
+          [
+            10,
+            70,
+            -62
+          ]
+        ]
+      },
+      "via": [
+        {
+          "bone": "tibia",
+          "point": [
+            24,
+            -76,
+            -116
+          ]
+        },
+        {
+          "bone": "tibia",
+          "point": [
+            18,
+            -198,
+            -212
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "u": 0.0,
+          "width": 30,
+          "thickness": 18,
+          "twist": 0
+        },
+        {
+          "u": 0.16,
+          "width": 62,
+          "thickness": 36,
+          "twist": -6
+        },
+        {
+          "u": 0.34,
+          "width": 68,
+          "thickness": 40,
+          "twist": -8
+        },
+        {
+          "u": 0.56,
+          "width": 44,
+          "thickness": 26,
+          "twist": -4
+        },
+        {
+          "u": 0.78,
+          "width": 20,
+          "thickness": 14,
+          "twist": 0
+        },
+        {
+          "u": 1.0,
+          "width": 16,
+          "thickness": 12,
+          "twist": 0
+        }
+      ],
+      "tendon": [
+        0.06,
+        0.44
+      ],
+      "source": "",
+      "status": "draft",
+      "max_mm": 58
+    },
+    {
+      "id": "gluteus_superficialis",
+      "name": "Gluteus superficialis",
+      "width_axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": {
+        "bone": "coxa",
+        "hints": [
+          [
+            192,
+            -20,
+            90
+          ],
+          [
+            196,
+            -24,
+            92
+          ],
+          [
+            188,
+            -24,
+            88
+          ],
+          [
+            194,
+            -18,
+            88
+          ]
+        ]
+      },
+      "insertion": {
+        "bone": "femur",
+        "hints": [
+          [
+            82,
+            -94,
+            44
+          ],
+          [
+            88,
+            -100,
+            42
+          ],
+          [
+            78,
+            -104,
+            45
+          ],
+          [
+            84,
+            -98,
+            46
+          ]
+        ]
+      },
+      "via": [
+        {
+          "bone": "coxa",
+          "point": [
+            212,
+            -52,
+            46
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "u": 0.0,
+          "width": 32,
+          "thickness": 14,
+          "twist": 0
+        },
+        {
+          "u": 0.25,
+          "width": 40,
+          "thickness": 16,
+          "twist": 4
+        },
+        {
+          "u": 0.5,
+          "width": 38,
+          "thickness": 16,
+          "twist": 6
+        },
+        {
+          "u": 0.75,
+          "width": 28,
+          "thickness": 12,
+          "twist": 2
+        },
+        {
+          "u": 1.0,
+          "width": 16,
+          "thickness": 10,
+          "twist": 0
+        }
+      ],
+      "tendon": [
+        0.08,
+        0.16
+      ],
+      "source": "",
+      "status": "draft",
+      "max_mm": 95
+    },
+    {
+      "id": "tensor_fasciae_latae",
+      "name": "Tensor fasciae latae",
+      "width_axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": {
+        "bone": "coxa",
+        "hints": [
+          [
+            182,
+            -18,
+            92
+          ],
+          [
+            188,
+            -22,
+            88
+          ],
+          [
+            178,
+            -24,
+            94
+          ],
+          [
+            184,
+            -16,
+            90
+          ]
+        ]
+      },
+      "insertion": {
+        "bone": "patella",
+        "hints": [
+          [
+            54,
+            -200,
+            180
+          ],
+          [
+            58,
+            -204,
+            178
+          ],
+          [
+            52,
+            -208,
+            180
+          ],
+          [
+            56,
+            -202,
+            174
+          ]
+        ]
+      },
+      "via": [],
+      "sections": [
+        {
+          "u": 0.0,
+          "width": 28,
+          "thickness": 14,
+          "twist": 0
+        },
+        {
+          "u": 0.22,
+          "width": 40,
+          "thickness": 16,
+          "twist": 6
+        },
+        {
+          "u": 0.48,
+          "width": 42,
+          "thickness": 16,
+          "twist": 8
+        },
+        {
+          "u": 0.76,
+          "width": 28,
+          "thickness": 12,
+          "twist": 2
+        },
+        {
+          "u": 1.0,
+          "width": 16,
+          "thickness": 8,
+          "twist": 0
+        }
+      ],
+      "tendon": [
+        0.06,
+        0.55
+      ],
+      "source": "",
+      "status": "draft",
+      "max_mm": 50
+    },
+    {
+      "id": "biceps_femoris",
+      "name": "Biceps femoris",
+      "width_axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": {
+        "bone": "coxa",
+        "hints": [
+          [
+            118,
+            -194,
+            -184
+          ],
+          [
+            124,
+            -198,
+            -186
+          ],
+          [
+            114,
+            -202,
+            -182
+          ],
+          [
+            120,
+            -204,
+            -188
+          ]
+        ]
+      },
+      "insertion": {
+        "bone": "tibia",
+        "hints": [
+          [
+            40,
+            -28,
+            -10
+          ],
+          [
+            44,
+            -34,
+            -14
+          ],
+          [
+            38,
+            -36,
+            -8
+          ],
+          [
+            42,
+            -30,
+            -18
+          ]
+        ]
+      },
+      "via": [
+        {
+          "bone": "femur",
+          "point": [
+            58,
+            -148,
+            -30
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "u": 0.0,
+          "width": 28,
+          "thickness": 16,
+          "twist": 0
+        },
+        {
+          "u": 0.24,
+          "width": 44,
+          "thickness": 22,
+          "twist": 4
+        },
+        {
+          "u": 0.5,
+          "width": 46,
+          "thickness": 24,
+          "twist": 6
+        },
+        {
+          "u": 0.76,
+          "width": 36,
+          "thickness": 18,
+          "twist": 2
+        },
+        {
+          "u": 1.0,
+          "width": 20,
+          "thickness": 12,
+          "twist": 0
+        }
+      ],
+      "tendon": [
+        0.06,
+        0.14
+      ],
+      "source": "",
+      "status": "draft",
+      "max_mm": 125
+    },
+    {
+      "id": "semitendinosus",
+      "name": "Semitendinosus",
+      "width_axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": {
+        "bone": "coxa",
+        "hints": [
+          [
+            96,
+            -208,
+            -196
+          ],
+          [
+            102,
+            -214,
+            -200
+          ],
+          [
+            90,
+            -216,
+            -194
+          ],
+          [
+            96,
+            -220,
+            -198
+          ]
+        ]
+      },
+      "insertion": {
+        "bone": "tibia",
+        "hints": [
+          [
+            -24,
+            -76,
+            -46
+          ],
+          [
+            -28,
+            -84,
+            -52
+          ],
+          [
+            -20,
+            -88,
+            -44
+          ],
+          [
+            -26,
+            -78,
+            -56
+          ]
+        ]
+      },
+      "via": [
+        {
+          "bone": "femur",
+          "point": [
+            4,
+            -175,
+            -80
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "u": 0.0,
+          "width": 24,
+          "thickness": 14,
+          "twist": 0
+        },
+        {
+          "u": 0.24,
+          "width": 36,
+          "thickness": 20,
+          "twist": -4
+        },
+        {
+          "u": 0.52,
+          "width": 38,
+          "thickness": 20,
+          "twist": -6
+        },
+        {
+          "u": 0.78,
+          "width": 26,
+          "thickness": 16,
+          "twist": -2
+        },
+        {
+          "u": 1.0,
+          "width": 16,
+          "thickness": 10,
+          "twist": 0
+        }
+      ],
+      "tendon": [
+        0.06,
+        0.16
+      ],
+      "source": "",
+      "status": "draft",
+      "max_mm": 70
+    },
+    {
+      "id": "semimembranosus",
+      "name": "Semimembranosus",
+      "width_axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": {
+        "bone": "coxa",
+        "hints": [
+          [
+            58,
+            -212,
+            -176
+          ],
+          [
+            64,
+            -216,
+            -182
+          ],
+          [
+            52,
+            -218,
+            -174
+          ],
+          [
+            58,
+            -222,
+            -184
+          ]
+        ]
+      },
+      "insertion": {
+        "bone": "femur",
+        "hints": [
+          [
+            8,
+            -234,
+            112
+          ],
+          [
+            14,
+            -240,
+            108
+          ],
+          [
+            4,
+            -244,
+            114
+          ],
+          [
+            10,
+            -246,
+            104
+          ]
+        ]
+      },
+      "via": [
+        {
+          "bone": "femur",
+          "point": [
+            -14,
+            -155,
+            -36
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "u": 0.0,
+          "width": 28,
+          "thickness": 16,
+          "twist": 0
+        },
+        {
+          "u": 0.24,
+          "width": 44,
+          "thickness": 24,
+          "twist": -4
+        },
+        {
+          "u": 0.5,
+          "width": 48,
+          "thickness": 26,
+          "twist": -6
+        },
+        {
+          "u": 0.76,
+          "width": 34,
+          "thickness": 20,
+          "twist": -2
+        },
+        {
+          "u": 1.0,
+          "width": 20,
+          "thickness": 12,
+          "twist": 0
+        }
+      ],
+      "tendon": [
+        0.06,
+        0.14
+      ],
+      "source": "",
+      "status": "draft",
+      "max_mm": 85
+    },
+    {
+      "id": "vastus_lateralis",
+      "name": "Vastus lateralis",
+      "width_axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": {
+        "bone": "femur",
+        "hints": [
+          [
+            70,
+            -42,
+            20
+          ],
+          [
+            73,
+            -46,
+            18
+          ],
+          [
+            69,
+            -48,
+            22
+          ],
+          [
+            72,
+            -44,
+            16
+          ]
+        ]
+      },
+      "insertion": {
+        "bone": "patella",
+        "hints": [
+          [
+            54,
+            -198,
+            179
+          ],
+          [
+            57,
+            -200,
+            178
+          ],
+          [
+            53,
+            -202,
+            179
+          ],
+          [
+            55,
+            -199,
+            176
+          ]
+        ]
+      },
+      "via": [
+        {
+          "bone": "femur",
+          "point": [
+            84,
+            -125,
+            130
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "u": 0.0,
+          "width": 24,
+          "thickness": 14,
+          "twist": 0
+        },
+        {
+          "u": 0.25,
+          "width": 38,
+          "thickness": 22,
+          "twist": 4
+        },
+        {
+          "u": 0.52,
+          "width": 42,
+          "thickness": 24,
+          "twist": 6
+        },
+        {
+          "u": 0.78,
+          "width": 28,
+          "thickness": 18,
+          "twist": 2
+        },
+        {
+          "u": 1.0,
+          "width": 16,
+          "thickness": 10,
+          "twist": 0
+        }
+      ],
+      "tendon": [
+        0.06,
+        0.16
+      ],
+      "source": "",
+      "status": "draft",
+      "max_mm": 95
+    },
+    {
+      "id": "vastus_medialis",
+      "name": "Vastus medialis",
+      "width_axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": {
+        "bone": "femur",
+        "hints": [
+          [
+            14,
+            -50,
+            26
+          ],
+          [
+            18,
+            -56,
+            22
+          ],
+          [
+            12,
+            -60,
+            28
+          ],
+          [
+            16,
+            -52,
+            18
+          ]
+        ]
+      },
+      "insertion": {
+        "bone": "patella",
+        "hints": [
+          [
+            16,
+            -196,
+            180
+          ],
+          [
+            20,
+            -200,
+            178
+          ],
+          [
+            14,
+            -204,
+            180
+          ],
+          [
+            18,
+            -198,
+            174
+          ]
+        ]
+      },
+      "via": [
+        {
+          "bone": "femur",
+          "point": [
+            -4,
+            -130,
+            132
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "u": 0.0,
+          "width": 22,
+          "thickness": 14,
+          "twist": 0
+        },
+        {
+          "u": 0.25,
+          "width": 36,
+          "thickness": 20,
+          "twist": -4
+        },
+        {
+          "u": 0.52,
+          "width": 38,
+          "thickness": 22,
+          "twist": -6
+        },
+        {
+          "u": 0.78,
+          "width": 26,
+          "thickness": 16,
+          "twist": -2
+        },
+        {
+          "u": 1.0,
+          "width": 16,
+          "thickness": 10,
+          "twist": 0
+        }
+      ],
+      "tendon": [
+        0.06,
+        0.16
+      ],
+      "source": "",
+      "status": "draft",
+      "max_mm": 62
+    },
+    {
+      "id": "tibialis_cranialis",
+      "name": "Tibialis cranialis",
+      "width_axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": {
+        "bone": "tibia",
+        "hints": [
+          [
+            -16,
+            -40,
+            12
+          ],
+          [
+            -20,
+            -46,
+            8
+          ],
+          [
+            -14,
+            -50,
+            14
+          ],
+          [
+            -18,
+            -42,
+            4
+          ]
+        ]
+      },
+      "insertion": {
+        "bone": "talus",
+        "hints": [
+          [
+            -14,
+            -8,
+            26
+          ],
+          [
+            -18,
+            -12,
+            22
+          ],
+          [
+            -12,
+            -14,
+            26
+          ],
+          [
+            -16,
+            -10,
+            20
+          ]
+        ]
+      },
+      "via": [
+        {
+          "bone": "tibia",
+          "point": [
+            -17,
+            -180,
+            -68
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "u": 0.0,
+          "width": 18,
+          "thickness": 12,
+          "twist": 0
+        },
+        {
+          "u": 0.22,
+          "width": 28,
+          "thickness": 16,
+          "twist": -3
+        },
+        {
+          "u": 0.48,
+          "width": 26,
+          "thickness": 16,
+          "twist": -4
+        },
+        {
+          "u": 0.76,
+          "width": 16,
+          "thickness": 10,
+          "twist": 0
+        },
+        {
+          "u": 1.0,
+          "width": 12,
+          "thickness": 8,
+          "twist": 0
+        }
+      ],
+      "tendon": [
+        0.06,
+        0.34
+      ],
+      "source": "",
+      "status": "draft",
+      "max_mm": 40
+    },
+    {
+      "id": "peroneus_tertius",
+      "name": "Peroneus tertius",
+      "width_axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": {
+        "bone": "femur",
+        "hints": [
+          [
+            36,
+            -230,
+            150
+          ],
+          [
+            40,
+            -236,
+            146
+          ],
+          [
+            34,
+            -240,
+            152
+          ],
+          [
+            38,
+            -232,
+            142
+          ]
+        ]
+      },
+      "insertion": {
+        "bone": "talus",
+        "hints": [
+          [
+            3,
+            -10,
+            28
+          ],
+          [
+            7,
+            -14,
+            24
+          ],
+          [
+            1,
+            -16,
+            28
+          ],
+          [
+            5,
+            -12,
+            22
+          ]
+        ]
+      },
+      "via": [
+        {
+          "bone": "tibia",
+          "point": [
+            3,
+            -165,
+            -62
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "u": 0.0,
+          "width": 12,
+          "thickness": 8,
+          "twist": 0
+        },
+        {
+          "u": 0.25,
+          "width": 14,
+          "thickness": 10,
+          "twist": 0
+        },
+        {
+          "u": 0.5,
+          "width": 13,
+          "thickness": 9,
+          "twist": 0
+        },
+        {
+          "u": 0.75,
+          "width": 12,
+          "thickness": 8,
+          "twist": 0
+        },
+        {
+          "u": 1.0,
+          "width": 10,
+          "thickness": 8,
+          "twist": 0
+        }
+      ],
+      "tendon": [
+        0.18,
+        0.42
+      ],
+      "source": "",
+      "status": "draft",
+      "max_mm": 24
+    },
+    {
+      "id": "flexor_digitorum_superficialis",
+      "name": "Flexor digitorum superficialis",
+      "width_axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": {
+        "bone": "femur",
+        "hints": [
+          [
+            20,
+            -218,
+            102
+          ],
+          [
+            24,
+            -222,
+            98
+          ],
+          [
+            18,
+            -226,
+            102
+          ],
+          [
+            22,
+            -220,
+            94
+          ]
+        ]
+      },
+      "insertion": {
+        "bone": "calcaneus",
+        "hints": [
+          [
+            -8,
+            62,
+            -52
+          ],
+          [
+            -12,
+            58,
+            -54
+          ],
+          [
+            -6,
+            56,
+            -56
+          ],
+          [
+            -10,
+            54,
+            -58
+          ]
+        ]
+      },
+      "via": [
+        {
+          "bone": "tibia",
+          "point": [
+            -2,
+            -105,
+            -100
+          ]
+        },
+        {
+          "bone": "tibia",
+          "point": [
+            -3,
+            -215,
+            -188
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "u": 0.0,
+          "width": 16,
+          "thickness": 10,
+          "twist": 0
+        },
+        {
+          "u": 0.2,
+          "width": 24,
+          "thickness": 14,
+          "twist": -4
+        },
+        {
+          "u": 0.42,
+          "width": 22,
+          "thickness": 14,
+          "twist": -4
+        },
+        {
+          "u": 0.72,
+          "width": 14,
+          "thickness": 10,
+          "twist": 0
+        },
+        {
+          "u": 1.0,
+          "width": 12,
+          "thickness": 8,
+          "twist": 0
+        }
+      ],
+      "tendon": [
+        0.06,
+        0.45
+      ],
+      "source": "",
+      "status": "draft",
+      "max_mm": 36
+    },
+    {
+      "id": "flexor_digitorum_profundus",
+      "name": "Flexor digitorum profundus",
+      "width_axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": {
+        "bone": "tibia",
+        "hints": [
+          [
+            -12,
+            -56,
+            -40
+          ],
+          [
+            -16,
+            -60,
+            -44
+          ],
+          [
+            -10,
+            -64,
+            -38
+          ],
+          [
+            -14,
+            -58,
+            -46
+          ]
+        ]
+      },
+      "insertion": {
+        "bone": "calcaneus",
+        "hints": [
+          [
+            -12,
+            -12,
+            -16
+          ],
+          [
+            -16,
+            -16,
+            -20
+          ],
+          [
+            -10,
+            -18,
+            -14
+          ],
+          [
+            -14,
+            -14,
+            -22
+          ]
+        ]
+      },
+      "via": [
+        {
+          "bone": "tibia",
+          "point": [
+            -16,
+            -185,
+            -185
+          ]
+        },
+        {
+          "bone": "tibia",
+          "point": [
+            -16,
+            -275,
+            -242
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "u": 0.0,
+          "width": 18,
+          "thickness": 12,
+          "twist": 0
+        },
+        {
+          "u": 0.25,
+          "width": 26,
+          "thickness": 16,
+          "twist": -3
+        },
+        {
+          "u": 0.52,
+          "width": 24,
+          "thickness": 14,
+          "twist": -3
+        },
+        {
+          "u": 0.78,
+          "width": 14,
+          "thickness": 10,
+          "twist": 0
+        },
+        {
+          "u": 1.0,
+          "width": 12,
+          "thickness": 8,
+          "twist": 0
+        }
+      ],
+      "tendon": [
+        0.06,
+        0.36
+      ],
+      "source": "",
+      "status": "draft",
+      "max_mm": 42
+    },
+    {
+      "id": "extensor_digitorum_longus",
+      "name": "Extensor digitorum longus",
+      "width_axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": {
+        "bone": "femur",
+        "hints": [
+          [
+            58,
+            -228,
+            147
+          ],
+          [
+            62,
+            -232,
+            143
+          ],
+          [
+            56,
+            -236,
+            147
+          ],
+          [
+            60,
+            -230,
+            139
+          ]
+        ]
+      },
+      "insertion": {
+        "bone": "talus",
+        "hints": [
+          [
+            16,
+            -8,
+            24
+          ],
+          [
+            20,
+            -12,
+            20
+          ],
+          [
+            14,
+            -14,
+            24
+          ],
+          [
+            18,
+            -10,
+            18
+          ]
+        ]
+      },
+      "via": [
+        {
+          "bone": "tibia",
+          "point": [
+            20,
+            -65,
+            -2
+          ]
+        },
+        {
+          "bone": "tibia",
+          "point": [
+            18,
+            -210,
+            -118
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "u": 0.0,
+          "width": 12,
+          "thickness": 8,
+          "twist": 0
+        },
+        {
+          "u": 0.24,
+          "width": 16,
+          "thickness": 10,
+          "twist": 3
+        },
+        {
+          "u": 0.5,
+          "width": 15,
+          "thickness": 10,
+          "twist": 3
+        },
+        {
+          "u": 0.76,
+          "width": 11,
+          "thickness": 8,
+          "twist": 0
+        },
+        {
+          "u": 1.0,
+          "width": 10,
+          "thickness": 8,
+          "twist": 0
+        }
+      ],
+      "tendon": [
+        0.08,
+        0.36
+      ],
+      "source": "",
+      "status": "draft",
+      "max_mm": 36
+    },
+    {
+      "id": "extensor_digitorum_lateralis",
+      "name": "Extensor digitorum lateralis",
+      "width_axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": {
+        "bone": "fibula",
+        "hints": [
+          [
+            40,
+            -52,
+            -33
+          ],
+          [
+            44,
+            -56,
+            -37
+          ],
+          [
+            38,
+            -58,
+            -31
+          ],
+          [
+            42,
+            -54,
+            -39
+          ]
+        ]
+      },
+      "insertion": {
+        "bone": "talus",
+        "hints": [
+          [
+            16,
+            -10,
+            4
+          ],
+          [
+            19,
+            -12,
+            0
+          ],
+          [
+            15,
+            -14,
+            4
+          ],
+          [
+            18,
+            -12,
+            -2
+          ]
+        ]
+      },
+      "via": [
+        {
+          "bone": "tibia",
+          "point": [
+            21,
+            -175,
+            -108
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "u": 0.0,
+          "width": 10,
+          "thickness": 8,
+          "twist": 0
+        },
+        {
+          "u": 0.25,
+          "width": 12,
+          "thickness": 8,
+          "twist": 2
+        },
+        {
+          "u": 0.52,
+          "width": 11,
+          "thickness": 8,
+          "twist": 2
+        },
+        {
+          "u": 0.78,
+          "width": 10,
+          "thickness": 8,
+          "twist": 0
+        },
+        {
+          "u": 1.0,
+          "width": 9,
+          "thickness": 7,
+          "twist": 0
+        }
+      ],
+      "tendon": [
+        0.06,
+        0.38
+      ],
+      "source": "",
+      "status": "draft",
+      "max_mm": 28
+    }
+  ],
+  "bones": [
+    {
+      "id": "coxa",
+      "name": "Os coxae",
+      "group": "hip",
+      "role": "girdle",
+      "step": 4,
+      "smooth": 1.55,
+      "note": "İlium, ischium ve pubis birleşik. Femur başı için asetabulum ve obturator açıklığı.",
+      "forms": [
+        [
+          103,
+          -152,
+          -60,
+          39,
+          47,
+          49
+        ],
+        [
+          105,
+          -128,
+          -40,
+          28,
+          103,
+          -53,
+          20,
+          26
+        ],
+        [
+          36,
+          55,
+          -8,
+          15,
+          208,
+          -21,
+          103,
+          17
+        ],
+        [
+          35,
+          54,
+          -12,
+          18,
+          51,
+          11,
+          -21,
+          19
+        ],
+        [
+          43,
+          27,
+          -9,
+          16,
+          200,
+          -44,
+          85,
+          19
+        ],
+        [
+          51,
+          4,
+          -11,
+          17,
+          179,
+          -61,
+          69,
+          17
+        ],
+        [
+          61,
+          -17,
+          -8,
+          17,
+          151,
+          -72,
+          51,
+          16
+        ],
+        [
+          72,
+          -39,
+          -3,
+          17,
+          135,
+          -85,
+          32,
+          17
+        ],
+        [
+          80,
+          -63,
+          -5,
+          18,
+          118,
+          -98,
+          12,
+          18
+        ],
+        [
+          199,
+          -24,
+          98,
+          24,
+          34,
+          17,
+          -12
+        ],
+        [
+          108,
+          -164,
+          -80,
+          24,
+          110,
+          -214,
+          -200,
+          19
+        ],
+        [
+          106,
+          -204,
+          -189,
+          30,
+          31,
+          38,
+          -20
+        ],
+        [
+          105,
+          -221,
+          -191,
+          17,
+          14,
+          -222,
+          -153,
+          16
+        ],
+        [
+          99,
+          -176,
+          -59,
+          21,
+          10,
+          -201,
+          -59,
+          16
+        ],
+        [
+          12,
+          -202,
+          -55,
+          13,
+          12,
+          -221,
+          -160,
+          14
+        ],
+        [
+          12,
+          -210,
+          -99,
+          12,
+          15,
+          76,
+          10
+        ]
+      ],
+      "cut": [
+        [
+          132,
+          -160,
+          -60,
+          32,
+          32,
+          32
+        ],
+        [
+          56,
+          -210,
+          -125,
+          35,
+          55,
+          45
+        ]
+      ]
+    },
+    {
+      "id": "femur",
+      "name": "Femur",
+      "group": "femur",
+      "role": "thigh",
+      "step": 3,
+      "note": "Medial baş, büyük ve üçüncü trokanter, distal kondiller ve ön troklear oluk.",
+      "forms": [
+        [
+          0,
+          0,
+          0,
+          28,
+          29,
+          28
+        ],
+        [
+          8,
+          -7,
+          0,
+          22,
+          54,
+          -28,
+          5,
+          29
+        ],
+        [
+          58,
+          1,
+          -9,
+          23,
+          46,
+          26,
+          -15
+        ],
+        [
+          68,
+          -12,
+          18,
+          19,
+          28,
+          17
+        ],
+        [
+          48,
+          -25,
+          2,
+          30,
+          44,
+          -133,
+          52,
+          23
+        ],
+        [
+          44,
+          -133,
+          52,
+          23,
+          40,
+          -238,
+          119,
+          32
+        ],
+        [
+          55,
+          -82,
+          24,
+          21,
+          78,
+          -101,
+          40,
+          13
+        ],
+        [
+          21,
+          -244,
+          119,
+          24,
+          27,
+          30,
+          -18
+        ],
+        [
+          61,
+          -244,
+          119,
+          23,
+          27,
+          30,
+          -18
+        ],
+        [
+          21,
+          -227,
+          152,
+          19,
+          45,
+          20,
+          -24
+        ],
+        [
+          57,
+          -232,
+          151,
+          18,
+          39,
+          18,
+          -24
+        ],
+        [
+          40,
+          -225,
+          135,
+          34,
+          33,
+          25
+        ]
+      ],
+      "cut": [
+        [
+          40,
+          -266,
+          98,
+          10,
+          18,
+          22
+        ],
+        [
+          41,
+          -228,
+          174,
+          12,
+          45,
+          16,
+          -24
+        ]
+      ]
+    },
+    {
+      "id": "patella",
+      "name": "Patella",
+      "group": "femur",
+      "role": "thigh",
+      "step": 1.8,
+      "note": "Troklea önünde. Bağımsız kayma ve kilitlenme henüz çözülmüyor.",
+      "forms": [
+        [
+          38,
+          -204,
+          180,
+          26,
+          25,
+          14,
+          -23
+        ],
+        [
+          38,
+          -206,
+          180,
+          16,
+          40,
+          -233,
+          172,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "tibia",
+      "name": "Tibia",
+      "group": "crus",
+      "role": "crus",
+      "step": 3,
+      "note": "Proksimal plato, öndeki tibial çıkıntı ve distal eklem yüzü.",
+      "forms": [
+        [
+          0,
+          -24,
+          -10,
+          46,
+          20,
+          38,
+          18
+        ],
+        [
+          0,
+          -34,
+          -12,
+          29,
+          0,
+          -125,
+          -78,
+          23
+        ],
+        [
+          0,
+          -125,
+          -78,
+          23,
+          -10,
+          -317,
+          -208,
+          21
+        ],
+        [
+          -10,
+          -322,
+          -212,
+          32,
+          26,
+          26,
+          26
+        ],
+        [
+          0,
+          -35,
+          21,
+          20,
+          -2,
+          -116,
+          -48,
+          12
+        ],
+        [
+          -31,
+          -334,
+          -219,
+          11,
+          22,
+          14
+        ],
+        [
+          11,
+          -329,
+          -219,
+          11,
+          19,
+          13
+        ]
+      ]
+    },
+    {
+      "id": "fibula",
+      "name": "Fibula",
+      "group": "crus",
+      "role": "crus",
+      "step": 1.7,
+      "smooth": 0.65,
+      "note": "Tibianın dış yanında incelen kısa gövde. Distal kalıntı tibia ile birleşik.",
+      "forms": [
+        [
+          44,
+          -31,
+          -24,
+          11,
+          15,
+          12
+        ],
+        [
+          44,
+          -35,
+          -25,
+          8,
+          32,
+          -98,
+          -75,
+          5
+        ],
+        [
+          32,
+          -98,
+          -75,
+          5,
+          17,
+          -205,
+          -136,
+          2.5
+        ]
+      ]
+    },
+    {
+      "id": "talus",
+      "name": "Talus",
+      "group": "hock",
+      "role": "tarsus",
+      "step": 1.6,
+      "note": "Tibia altında iki troklear sırt.",
+      "forms": [
+        [
+          0,
+          -9,
+          5,
+          23,
+          19,
+          23
+        ],
+        [
+          -12,
+          -3,
+          13,
+          10,
+          23,
+          21,
+          22
+        ],
+        [
+          12,
+          -3,
+          13,
+          10,
+          23,
+          21,
+          22
+        ]
+      ]
+    },
+    {
+      "id": "calcaneus",
+      "name": "Calcaneus",
+      "group": "hock",
+      "role": "tarsus",
+      "step": 1.7,
+      "note": "Arkaya ve yukarı uzanan topuk çıkıntısı. Ortak kalkaneal tendonun gelecekteki bağlantısı.",
+      "forms": [
+        [
+          7,
+          -16,
+          -20,
+          17,
+          9,
+          59,
+          -48,
+          12
+        ],
+        [
+          9,
+          64,
+          -49,
+          16,
+          20,
+          15
+        ],
+        [
+          4,
+          -20,
+          -17,
+          21,
+          19,
+          15
+        ],
+        [
+          -13,
+          -4,
+          -19,
+          11,
+          12,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "central",
+      "name": "Os tarsi centrale",
+      "group": "hock",
+      "role": "tarsus",
+      "step": 1.3,
+      "forms": [
+        [
+          -5,
+          -34,
+          8,
+          21,
+          8,
+          19
+        ]
+      ]
+    },
+    {
+      "id": "t12",
+      "name": "Tarsale I + II",
+      "group": "hock",
+      "role": "tarsus",
+      "step": 1.2,
+      "forms": [
+        [
+          -18,
+          -47,
+          -7,
+          9,
+          9,
+          13
+        ]
+      ]
+    },
+    {
+      "id": "t3",
+      "name": "Tarsale III",
+      "group": "hock",
+      "role": "tarsus",
+      "step": 1.2,
+      "forms": [
+        [
+          -3,
+          -49,
+          11,
+          17,
+          7,
+          14
+        ]
+      ]
+    },
+    {
+      "id": "t4",
+      "name": "Tarsale IV",
+      "group": "hock",
+      "role": "tarsus",
+      "step": 1.2,
+      "forms": [
+        [
+          18,
+          -41,
+          -6,
+          10,
+          16,
+          17
+        ]
+      ]
+    },
+    {
+      "id": "mt3",
+      "name": "Metatarsale III",
+      "group": "metatarsus",
+      "role": "tarsus",
+      "step": 2.3,
+      "note": "Yük taşıyan ana tarak kemiği. İki yanda ince tarak kemikleri bulunur.",
+      "forms": [
+        [
+          0,
+          -67,
+          3,
+          24,
+          14,
+          24
+        ],
+        [
+          0,
+          -72,
+          4,
+          19,
+          0,
+          -214,
+          4,
+          15
+        ],
+        [
+          0,
+          -214,
+          4,
+          15,
+          0,
+          -364,
+          3,
+          16
+        ],
+        [
+          0,
+          -369,
+          3,
+          23,
+          20,
+          20
+        ],
+        [
+          0,
+          -372,
+          4,
+          5,
+          20,
+          22
+        ]
+      ]
+    },
+    {
+      "id": "mt2",
+      "name": "Metatarsale II",
+      "group": "metatarsus",
+      "role": "tarsus",
+      "step": 1.7,
+      "forms": [
+        [
+          -17,
+          -67,
+          -13,
+          8,
+          -16,
+          -152,
+          -11,
+          5
+        ],
+        [
+          -16,
+          -152,
+          -11,
+          5,
+          -13,
+          -274,
+          -11,
+          2.5
+        ],
+        [
+          -13,
+          -274,
+          -11,
+          4,
+          6,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "mt4",
+      "name": "Metatarsale IV",
+      "group": "metatarsus",
+      "role": "tarsus",
+      "step": 1.7,
+      "forms": [
+        [
+          17,
+          -67,
+          -13,
+          8,
+          16,
+          -151,
+          -11,
+          5
+        ],
+        [
+          16,
+          -151,
+          -11,
+          5,
+          13,
+          -281,
+          -11,
+          2.5
+        ],
+        [
+          13,
+          -281,
+          -11,
+          4,
+          6,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "ses_med",
+      "name": "Proksimal sesamoid · medial",
+      "group": "foot",
+      "role": "digit",
+      "step": 1.1,
+      "forms": [
+        [
+          -10,
+          9,
+          -22,
+          9,
+          16,
+          9,
+          -21
+        ]
+      ]
+    },
+    {
+      "id": "ses_lat",
+      "name": "Proksimal sesamoid · lateral",
+      "group": "foot",
+      "role": "digit",
+      "step": 1.1,
+      "forms": [
+        [
+          10,
+          9,
+          -22,
+          9,
+          16,
+          9,
+          -21
+        ]
+      ]
+    },
+    {
+      "id": "p1",
+      "name": "P1 · Phalanx proximalis",
+      "group": "foot",
+      "role": "digit",
+      "step": 1.6,
+      "forms": [
+        [
+          0,
+          -12,
+          6,
+          23,
+          13,
+          20
+        ],
+        [
+          0,
+          -15,
+          8,
+          16,
+          0,
+          -67,
+          34,
+          12
+        ],
+        [
+          0,
+          -70,
+          36,
+          18,
+          13,
+          14
+        ]
+      ]
+    },
+    {
+      "id": "p2",
+      "name": "P2 · Phalanx media",
+      "group": "foot",
+      "role": "digit",
+      "step": 1.4,
+      "forms": [
+        [
+          0,
+          -91,
+          47,
+          19,
+          14,
+          16
+        ],
+        [
+          0,
+          -93,
+          48,
+          14,
+          0,
+          -111,
+          60,
+          15
+        ],
+        [
+          0,
+          -111,
+          60,
+          21,
+          13,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "navicular",
+      "name": "Distal sesamoid · Naviküler",
+      "group": "foot",
+      "role": "digit",
+      "step": 1.1,
+      "forms": [
+        [
+          0,
+          -122,
+          36,
+          22,
+          7,
+          9,
+          -24
+        ]
+      ]
+    },
+    {
+      "id": "p3",
+      "name": "P3 · Phalanx distalis",
+      "group": "foot",
+      "role": "digit",
+      "step": 1.7,
+      "smooth": 0.65,
+      "note": "Toynak içindeki distal falanks. Parmak eklemleri mevcut rig üzerinde birlikte hareket eder.",
+      "forms": [
+        [
+          0,
+          -141,
+          79,
+          37,
+          19,
+          48,
+          19
+        ],
+        [
+          0,
+          -134,
+          72,
+          26,
+          19,
+          27,
+          20
+        ],
+        [
+          0,
+          -153,
+          102,
+          31,
+          10,
+          25,
+          12
+        ],
+        [
+          22,
+          -141,
+          64,
+          13,
+          32,
+          -151,
+          29,
+          7
+        ],
+        [
+          -22,
+          -141,
+          64,
+          13,
+          -32,
+          -151,
+          29,
+          7
+        ]
+      ],
+      "cut": [
+        [
+          0,
+          -180,
+          71,
+          57,
+          17,
+          75
+        ]
+      ]
+    }
+  ]
+}

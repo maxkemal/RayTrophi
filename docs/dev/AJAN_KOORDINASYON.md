@@ -75,6 +75,8 @@
 
 ## 3. Derleme bekleyen işler
 
+- MUS-1B · Kullanıcıda scripts/test/build_muscle_pose_port.bat ve Studio/Player x64 Release artımlı. Animation/MusclePose.cpp yeni, geniş başlık/ABI/shader değişmedi. Canlı bağlantı 1C. docs/dev/CHARACTER_TISSUE_ROADMAP.md.
+
 - HB-1c · Claude 43 Studio/Player x64 Release + kaynak raygen.spv birlikte. VulkanBackend.h değişmedi. Kabul docs/dev/HB_1C.md.
 
 - VOL-1 · Bağımsız ölçüm Claude'da, docs/dev/VOL_1.md. Studio derlemesi gerektirmez.
@@ -95,8 +97,8 @@
 
 ## 4. Sıra
 
-- **ANTIGRAVITY:** K2 → K4 (tarif: `CONTROL_RIG_STUDIO.md` §6; kilit kalkınca başla) → P36 (at yelesi: kesintisiz kök sırası, tek yana yatan, gövdenin yele rengi).
-- **CODEX:** W3b-R → C8-FIX. RT_LIGHT_INFLUENCE_PLAN Aşama 2-3 bekliyor.
+- **ANTIGRAVITY:** yeni GOREV satırını bekle. Sonra K2 → K4 (tarif: `CONTROL_RIG_STUDIO.md` §6; kilit kalkınca başla) → P36 (at yelesi: kesintisiz kök sırası, tek yana yatan, gövdenin yele rengi).
+- **CODEX:** yeni GOREV satırını bekle; sıradaki D-1M → G-2 → H-4. RT_LIGHT_INFLUENCE_PLAN Aşama 2-3 bekliyor.
 - **CLAUDE:** derleme 36, canlı kabul, D4 tasarımı (görünen iz, su dolması; kimse başlamasın).
 
 ## 5. Günlük (yalnız sona ekle)
@@ -219,3 +221,13 @@ TESLIM: HB-1d | Yalniz kod okuma (shader/C++ yok). +10.7ms icinde AS/CPU bekleme
 
 GÜN SONU (Claude, 2026-12-29) | ANTIGRAVITY teslim ettikleri (OFF-1, HB-1d) yarın incelenecek; yeni iş yok. VOL-3 GOREV satırını bekler. CODEX: iş yok. Bulut hedefi: `CLOUD_SHAPE_LIGHTING_PLAN.md` sonu.
 TrailCliffs önizlemesi kuruldu, ONAYLIK DEĞİL: (1) kaya çarpışma kutuları görünüyordu (betik düzeltildi, sahne yeniden kurulmadı); (2) dev kayalarda beyaz delikler; (3) `open` kamerası kayanın içinde/dibinde; (4) kayalıklar vadiyi henüz kapatmıyor, orman hâlâ sık. `trail_scene.py` Claude'da.
+
+TESLIM: BULUT-V4A | Yalnız shader (C++/ABI yok). `cloud_volume_gen.comp` (kutu içi 2,2-2,8x düz örs merceği, kısa boyun hunisi, üst karnabahar+overshoot, B kanalı canopy), `cloud_cumulus_gen.glsl`, `cloud_common.glsl` (3-oktav hacim lobu, puffiness, rimGuard), `cloud_rt.glsl` (1-2 SDF örs öz-gölge + mavi-gri gök AO + yüksek mertebe MS + `tHoriz` ufuk dikişi düzeltmesi). 31 çevrimdışı test PASS, 7 SPV `spirv-val` + iki klasörde. Canlı Studio (`rt_test_storm_anvil_ipc.py`): sütun `125/137/151` (B-R +27, %55-60), ön kümülüs max `237`; `divisor=1` `cloud_raster` 17,7/19,1 ms (≤12 ms optimizasyonu V4b'de).
+
+BİLGİ (Claude) | `atmosphere_aerial_froxel.comp`, `raster_post.comp`, `raygen.rgen`: sis mesafesi kesimi yumuşatıldı (kamerayla gezen halkalar); 3 SPV iki klasörde. `raygen.spv` BULUT-V4A başlıklarıyla derlendi. Bulut dosyalarına dokunmadım.
+
+CEVAP: H-1 (HELYUM madde 4) | docs/dev/HORSE_GAIT_ANGLES.md yazildi (iskelete dokunulmadi). Rig: femur=0.3068m, tibia=0.4189m, mt=0.3900m, F/T=0.732 (T/F=1.366). Referans yetiskin at araligi (femur 305-532mm, tibia 279-472mm -> F/T~1.0-1.13); femur belirgin kisa. 16/16 kas source='' ve status='draft' kaldi (yerel PDF/baski sayfasi olmadan uydurma yapilmadi). Madde 1-3 (NEON) dosyalarina dokunulmadi.
+
+CEVAP: G-1 (HELYUM) | horse_surface.json (D-1 7 arka yuzey kasi donusturuldu, source='', confidence='yaklaşık') ve check_surface_anatomy.py (<1sn, --self-test 5/5 PASS) yazildi. D-1L dosyalarina dokunulmadi. Eklem/ayna/kabarma<=20/oluk<=4 gecti; D-1 kemik merkezleri deriden 53.7-103.5mm iceride (sinir <=40mm) -> NEON kalan bolgeleri eklerken yuzey projeksiyonunu ayarlamali. Boyun/omuz/on bacak/govde/bas yamalari NEON'da bekliyor.
+
+GÜN SONU (Claude, 2026-12-30) | İki ajan da bekler, yeni iş yok. Sabah sırası: kullanıcı kısa derleme alır, sonra D-1M (Codex) başlatılır, sonra G-2. Tarif: `ANATOMY_WORK_PACKAGES.md` "D-1M" ve §6.

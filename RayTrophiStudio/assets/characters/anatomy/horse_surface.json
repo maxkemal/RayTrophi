@@ -1,0 +1,1687 @@
+{
+  "schema": "raytrophi.surface_anatomy.v1",
+  "rig": "horse",
+  "units": "mm",
+  "sides": [
+    "left",
+    "right"
+  ],
+  "note": "G-1: Tum govde at yuzey anatomisi (35 cift yama, 6 bolge). Arka 7 kas D-1'den (anatomy/horse.json) yuzey yamasina donusturuldu. Kaynaksiz olculer 'yaklasik'.",
+  "regions": [
+    "neck",
+    "shoulder_chest",
+    "forelimb",
+    "trunk",
+    "head",
+    "hind"
+  ],
+  "patches": [
+    {
+      "id": "brachiocephalicus",
+      "name": "Brachiocephalicus",
+      "region": "neck",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "head",
+        "local_mm": [
+          102.4,
+          -108.4,
+          -14.9
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.upper",
+        "local_mm": [
+          17.1,
+          3.1,
+          47.8
+        ]
+      },
+      "via": [
+        {
+          "joint": "neck.3",
+          "local_mm": [
+            130.4,
+            -65.9,
+            7.8
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            161.8,
+            -59.1,
+            68.7
+          ]
+        },
+        {
+          "joint": "neck.1",
+          "local_mm": [
+            194.5,
+            -52.9,
+            151.8
+          ]
+        }
+      ],
+      "width_mm": 95.0,
+      "bulge_mm": 11.0,
+      "groove_mm": 2.5,
+      "driver_joints": [
+        "neck.1",
+        "neck.2",
+        "neck.3",
+        "{side}_front.upper"
+      ],
+      "driver_motion": "forelimb_protraction_and_neck_lateral_bend",
+      "origin_note": "Mastoid process / nuchal crest and atlas wing (cleidomastoideus & cleidobrachialis)",
+      "insertion_note": "Deltoid tuberosity and humeral crest",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "sternocephalicus",
+      "name": "Sternocephalicus",
+      "region": "neck",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "chest",
+        "local_mm": [
+          85.2,
+          -333.2,
+          321.6
+        ]
+      },
+      "insertion": {
+        "joint": "jaw",
+        "local_mm": [
+          84.2,
+          -121.7,
+          -89.8
+        ]
+      },
+      "via": [
+        {
+          "joint": "neck.1",
+          "local_mm": [
+            78.7,
+            -90.8,
+            228.5
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            72.6,
+            -96.9,
+            140.9
+          ]
+        },
+        {
+          "joint": "neck.3",
+          "local_mm": [
+            100.8,
+            -158.5,
+            12.3
+          ]
+        },
+        {
+          "joint": "neck.3",
+          "local_mm": [
+            45.0,
+            -70.0,
+            90.0
+          ]
+        }
+      ],
+      "width_mm": 62.0,
+      "bulge_mm": 8.0,
+      "groove_mm": 2.5,
+      "driver_joints": [
+        "neck.1",
+        "neck.2",
+        "neck.3",
+        "head"
+      ],
+      "driver_motion": "neck_flexion_and_head_nod",
+      "origin_note": "Manubrium of sternum",
+      "insertion_note": "Caudal border of mandibular ramus",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "jugular_groove",
+      "name": "Sulcus jugularis (Sah damari olugu)",
+      "region": "neck",
+      "bilateral": true,
+      "kind": "groove",
+      "origin": {
+        "joint": "neck.3",
+        "local_mm": [
+          90.7,
+          -39.6,
+          152.8
+        ]
+      },
+      "insertion": {
+        "joint": "neck.1",
+        "local_mm": [
+          147.9,
+          -141.1,
+          182.8
+        ]
+      },
+      "via": [
+        {
+          "joint": "neck.3",
+          "local_mm": [
+            103.6,
+            -68.9,
+            47.4
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            117.0,
+            35.3,
+            162.5
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            122.4,
+            -104.2,
+            112.7
+          ]
+        },
+        {
+          "joint": "neck.1",
+          "local_mm": [
+            153.9,
+            -30.1,
+            202.9
+          ]
+        }
+      ],
+      "width_mm": 28.0,
+      "bulge_mm": 0.0,
+      "groove_mm": 3.2,
+      "driver_joints": [
+        "neck.1",
+        "neck.2",
+        "neck.3"
+      ],
+      "driver_motion": "neck_extension_and_lateral_bend",
+      "origin_note": "Parotid/throatlatch junction between brachiocephalicus and sternocephalicus",
+      "insertion_note": "Thoracic inlet above manubrium",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "splenius",
+      "name": "Splenius",
+      "region": "neck",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "neck.1",
+        "local_mm": [
+          106.0,
+          291.6,
+          107.9
+        ]
+      },
+      "insertion": {
+        "joint": "head",
+        "local_mm": [
+          81.3,
+          5.1,
+          -67.2
+        ]
+      },
+      "via": [
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            90.6,
+            261.4,
+            92.2
+          ]
+        },
+        {
+          "joint": "neck.3",
+          "local_mm": [
+            85.7,
+            139.8,
+            26.4
+          ]
+        }
+      ],
+      "width_mm": 90.0,
+      "bulge_mm": 10.0,
+      "groove_mm": 2.0,
+      "driver_joints": [
+        "neck.1",
+        "neck.2",
+        "neck.3",
+        "head"
+      ],
+      "driver_motion": "neck_elevation_and_lateral_flexion",
+      "origin_note": "Spinous processes of cranial thoracic vertebrae (withers) and funicular nuchal ligament",
+      "insertion_note": "Nuchal crest, mastoid process, and atlas wing",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "trapezius",
+      "name": "Trapezius (cervicis et thoracis)",
+      "region": "neck",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "neck.2",
+        "local_mm": [
+          45.8,
+          300.8,
+          65.1
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.scapula",
+        "local_mm": [
+          20.1,
+          -63.3,
+          17.9
+        ]
+      },
+      "via": [
+        {
+          "joint": "chest",
+          "local_mm": [
+            67.9,
+            193.9,
+            119.6
+          ]
+        }
+      ],
+      "width_mm": 110.0,
+      "bulge_mm": 7.0,
+      "groove_mm": 1.8,
+      "driver_joints": [
+        "neck.1",
+        "neck.2",
+        "{side}_front.scapula"
+      ],
+      "driver_motion": "scapular_elevation_and_rotation",
+      "origin_note": "Funicular nuchal ligament and supraspinous ligament over withers",
+      "insertion_note": "Spine of scapula (tuber spinae)",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "serratus_ventralis_cervicis",
+      "name": "Serratus ventralis cervicis",
+      "region": "neck",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "neck.3",
+        "local_mm": [
+          117.5,
+          -3.8,
+          -19.3
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.scapula",
+        "local_mm": [
+          55.7,
+          -137.2,
+          133.0
+        ]
+      },
+      "via": [
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            143.8,
+            41.7,
+            26.5
+          ]
+        }
+      ],
+      "width_mm": 95.0,
+      "bulge_mm": 9.0,
+      "groove_mm": 2.0,
+      "driver_joints": [
+        "neck.1",
+        "neck.2",
+        "{side}_front.scapula"
+      ],
+      "driver_motion": "neck_support_and_scapular_swing",
+      "origin_note": "Transverse processes of cervical vertebrae C4-C7",
+      "insertion_note": "Cranial serrated face of scapula",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "scapular_spine",
+      "name": "Spina scapulae (Kurek kemigi cikintisi)",
+      "region": "shoulder_chest",
+      "bilateral": true,
+      "kind": "bone_landmark",
+      "origin": {
+        "joint": "{side}_front.scapula",
+        "local_mm": [
+          23.4,
+          -66.6,
+          -0.7
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.upper",
+        "local_mm": [
+          41.1,
+          83.4,
+          -40.9
+        ]
+      },
+      "via": [
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            71.6,
+            -159.3,
+            79.4
+          ]
+        }
+      ],
+      "width_mm": 26.0,
+      "bulge_mm": 5.0,
+      "groove_mm": 2.2,
+      "driver_joints": [
+        "{side}_front.scapula"
+      ],
+      "driver_motion": "scapular_rotation",
+      "origin_note": "Dorsal border of scapular spine near withers",
+      "insertion_note": "Distal scapular spine above shoulder joint",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "supraspinatus",
+      "name": "Supraspinatus",
+      "region": "shoulder_chest",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "{side}_front.scapula",
+        "local_mm": [
+          35.2,
+          -86.0,
+          73.4
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.upper",
+        "local_mm": [
+          29.6,
+          39.7,
+          23.1
+        ]
+      },
+      "via": [
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            78.5,
+            -208.6,
+            140.5
+          ]
+        }
+      ],
+      "width_mm": 75.0,
+      "bulge_mm": 10.0,
+      "groove_mm": 2.2,
+      "driver_joints": [
+        "{side}_front.scapula",
+        "{side}_front.upper"
+      ],
+      "driver_motion": "shoulder_extension",
+      "origin_note": "Supraspinous fossa of scapula",
+      "insertion_note": "Cranial part of greater and lesser tubercles of humerus",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "infraspinatus",
+      "name": "Infraspinatus",
+      "region": "shoulder_chest",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "{side}_front.scapula",
+        "local_mm": [
+          47.8,
+          -108.4,
+          -58.1
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.upper",
+        "local_mm": [
+          43.9,
+          28.8,
+          -76.5
+        ]
+      },
+      "via": [
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            90.4,
+            -209.1,
+            4.6
+          ]
+        }
+      ],
+      "width_mm": 80.0,
+      "bulge_mm": 11.0,
+      "groove_mm": 2.2,
+      "driver_joints": [
+        "{side}_front.scapula",
+        "{side}_front.upper"
+      ],
+      "driver_motion": "shoulder_stabilization_and_abduction",
+      "origin_note": "Infraspinous fossa and scapular cartilage",
+      "insertion_note": "Caudal part of greater tubercle of humerus",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "deltoideus",
+      "name": "Deltoideus",
+      "region": "shoulder_chest",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "{side}_front.scapula",
+        "local_mm": [
+          90.4,
+          -209.1,
+          4.6
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.upper",
+        "local_mm": [
+          42.5,
+          -44.2,
+          -94.3
+        ]
+      },
+      "via": [
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            63.4,
+            48.5,
+            -161.4
+          ]
+        }
+      ],
+      "width_mm": 68.0,
+      "bulge_mm": 10.0,
+      "groove_mm": 2.4,
+      "driver_joints": [
+        "{side}_front.scapula",
+        "{side}_front.upper"
+      ],
+      "driver_motion": "shoulder_flexion",
+      "origin_note": "Spine of scapula via aponeurosis over infraspinatus",
+      "insertion_note": "Deltoid tuberosity of humerus",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "triceps_long_head",
+      "name": "Triceps brachii (caput longum)",
+      "region": "shoulder_chest",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "{side}_front.scapula",
+        "local_mm": [
+          92.0,
+          -175.9,
+          -126.7
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.lower",
+        "local_mm": [
+          77.7,
+          50.0,
+          -21.7
+        ]
+      },
+      "via": [
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            87.9,
+            14.7,
+            -240.9
+          ]
+        }
+      ],
+      "width_mm": 105.0,
+      "bulge_mm": 15.0,
+      "groove_mm": 3.0,
+      "driver_joints": [
+        "{side}_front.upper",
+        "{side}_front.lower"
+      ],
+      "driver_motion": "elbow_extension_and_shoulder_flexion",
+      "origin_note": "Caudal border of scapula",
+      "insertion_note": "Tuber olecrani of ulna",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "triceps_lateral_head",
+      "name": "Triceps brachii (caput laterale)",
+      "region": "shoulder_chest",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "{side}_front.upper",
+        "local_mm": [
+          50.3,
+          -51.0,
+          -138.0
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.lower",
+        "local_mm": [
+          71.3,
+          20.1,
+          -1.2
+        ]
+      },
+      "via": [
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            78.5,
+            81.6,
+            39.9
+          ]
+        }
+      ],
+      "width_mm": 72.0,
+      "bulge_mm": 12.0,
+      "groove_mm": 2.6,
+      "driver_joints": [
+        "{side}_front.lower"
+      ],
+      "driver_motion": "elbow_extension",
+      "origin_note": "Tricipital line and deltoid tuberosity of humerus",
+      "insertion_note": "Lateral surface of olecranon",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "pectoralis_descendens",
+      "name": "Pectoralis descendens",
+      "region": "shoulder_chest",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "chest",
+        "local_mm": [
+          79.6,
+          -296.1,
+          332.0
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.upper",
+        "local_mm": [
+          -0.1,
+          -138.3,
+          -6.7
+        ]
+      },
+      "via": [
+        {
+          "joint": "chest",
+          "local_mm": [
+            124.5,
+            -341.9,
+            297.9
+          ]
+        }
+      ],
+      "width_mm": 85.0,
+      "bulge_mm": 14.0,
+      "groove_mm": 2.8,
+      "driver_joints": [
+        "{side}_front.upper"
+      ],
+      "driver_motion": "forelimb_adduction_and_protraction",
+      "origin_note": "Manubrium of sternum",
+      "insertion_note": "Humeral crest",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "pectoralis_ascendens",
+      "name": "Pectoralis ascendens (profundus)",
+      "region": "shoulder_chest",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "spine.3",
+        "local_mm": [
+          134.0,
+          -505.4,
+          41.4
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.upper",
+        "local_mm": [
+          24.3,
+          -129.6,
+          -30.5
+        ]
+      },
+      "via": [
+        {
+          "joint": "chest",
+          "local_mm": [
+            228.8,
+            -495.0,
+            48.2
+          ]
+        }
+      ],
+      "width_mm": 95.0,
+      "bulge_mm": 11.0,
+      "groove_mm": 2.2,
+      "driver_joints": [
+        "{side}_front.upper"
+      ],
+      "driver_motion": "forelimb_retraction",
+      "origin_note": "Caudal sternum, xiphoid cartilage, and abdominal tunic",
+      "insertion_note": "Lesser and greater tubercles of humerus",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "olecranon_eminence",
+      "name": "Tuber olecrani (Dirsek kemik cikintisi)",
+      "region": "forelimb",
+      "bilateral": true,
+      "kind": "bone_landmark",
+      "origin": {
+        "joint": "{side}_front.lower",
+        "local_mm": [
+          71.1,
+          45.7,
+          -70.3
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.lower",
+        "local_mm": [
+          29.3,
+          -35.7,
+          -69.7
+        ]
+      },
+      "via": [],
+      "width_mm": 36.0,
+      "bulge_mm": 6.0,
+      "groove_mm": 2.0,
+      "driver_joints": [
+        "{side}_front.lower"
+      ],
+      "driver_motion": "elbow_flexion_extension",
+      "origin_note": "Caudal prominence of olecranon process of ulna",
+      "insertion_note": "Distal border of olecranon",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "extensor_carpi_radialis",
+      "name": "Extensor carpi radialis",
+      "region": "forelimb",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "{side}_front.lower",
+        "local_mm": [
+          46.7,
+          -61.1,
+          144.4
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.wrist",
+        "local_mm": [
+          10.7,
+          15.9,
+          48.0
+        ]
+      },
+      "via": [
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            22.8,
+            -231.6,
+            138.4
+          ]
+        }
+      ],
+      "width_mm": 54.0,
+      "bulge_mm": 10.0,
+      "groove_mm": 2.2,
+      "driver_joints": [
+        "{side}_front.lower",
+        "{side}_front.wrist"
+      ],
+      "driver_motion": "carpal_extension",
+      "origin_note": "Lateral epicondylar crest of humerus",
+      "insertion_note": "Metacarpal tuberosity (proximal dorsal MC3)",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "extensor_digitorum_communis",
+      "name": "Extensor digitorum communis (Ortak parmak uzaticisi)",
+      "region": "forelimb",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "{side}_front.lower",
+        "local_mm": [
+          58.1,
+          -72.7,
+          74.3
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.toe",
+        "local_mm": [
+          10.7,
+          83.9,
+          31.0
+        ]
+      },
+      "via": [
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            48.8,
+            -258.7,
+            102.2
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            30.5,
+            -0.8,
+            28.9
+          ]
+        }
+      ],
+      "width_mm": 40.0,
+      "bulge_mm": 7.5,
+      "groove_mm": 2.0,
+      "driver_joints": [
+        "{side}_front.wrist",
+        "{side}_front.toe"
+      ],
+      "driver_motion": "carpal_and_fetlock_extension",
+      "origin_note": "Lateral epicondyle of humerus and proximal radius/ulna",
+      "insertion_note": "Extensor process of distal phalanx (via dorsal cannon tendon)",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "ulnaris_lateralis",
+      "name": "Ulnaris lateralis (Extensor carpi ulnaris)",
+      "region": "forelimb",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "{side}_front.lower",
+        "local_mm": [
+          45.2,
+          -60.4,
+          -9.1
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.wrist",
+        "local_mm": [
+          27.0,
+          15.9,
+          -33.0
+        ]
+      },
+      "via": [
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            31.9,
+            -238.5,
+            25.9
+          ]
+        }
+      ],
+      "width_mm": 46.0,
+      "bulge_mm": 8.0,
+      "groove_mm": 2.2,
+      "driver_joints": [
+        "{side}_front.lower",
+        "{side}_front.wrist"
+      ],
+      "driver_motion": "carpal_flexion",
+      "origin_note": "Lateral epicondyle of humerus",
+      "insertion_note": "Accessory carpal bone and proximal MC4",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "fore_flexor_tendons",
+      "name": "Forelimb flexor tendons (SDFT/DDFT)",
+      "region": "forelimb",
+      "bilateral": true,
+      "kind": "tendon",
+      "origin": {
+        "joint": "{side}_front.wrist",
+        "local_mm": [
+          5.2,
+          -0.8,
+          -47.3
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.toe",
+        "local_mm": [
+          4.0,
+          27.4,
+          -38.2
+        ]
+      },
+      "via": [
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            3.8,
+            -125.7,
+            -33.9
+          ]
+        }
+      ],
+      "width_mm": 28.0,
+      "bulge_mm": 5.5,
+      "groove_mm": 2.4,
+      "driver_joints": [
+        "{side}_front.wrist",
+        "{side}_front.toe"
+      ],
+      "driver_motion": "fetlock_dorsiflexion_load",
+      "origin_note": "Distal carpal canal (superficial and deep digital flexor tendons)",
+      "insertion_note": "Palmar aspect of fetlock / proximal sesamoids",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "carpal_eminence",
+      "name": "Carpus (Bilek kemik cikintisi)",
+      "region": "forelimb",
+      "bilateral": true,
+      "kind": "bone_landmark",
+      "origin": {
+        "joint": "{side}_front.wrist",
+        "local_mm": [
+          37.7,
+          32.0,
+          18.9
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.wrist",
+        "local_mm": [
+          29.4,
+          -35.3,
+          -26.0
+        ]
+      },
+      "via": [
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            40.1,
+            -0.8,
+            0.5
+          ]
+        }
+      ],
+      "width_mm": 38.0,
+      "bulge_mm": 4.5,
+      "groove_mm": 1.8,
+      "driver_joints": [
+        "{side}_front.wrist"
+      ],
+      "driver_motion": "carpal_flexion",
+      "origin_note": "Dorsolateral carpal bones",
+      "insertion_note": "Accessory carpal bone prominence",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "longissimus_dorsi",
+      "name": "Longissimus thoracis et lumborum",
+      "region": "trunk",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "pelvis",
+        "local_mm": [
+          104.5,
+          137.2,
+          88.9
+        ]
+      },
+      "insertion": {
+        "joint": "chest",
+        "local_mm": [
+          78.8,
+          153.1,
+          -20.1
+        ]
+      },
+      "via": [
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            96.2,
+            78.6,
+            60.2
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            101.6,
+            66.9,
+            28.3
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            96.8,
+            94.3,
+            10.5
+          ]
+        }
+      ],
+      "width_mm": 115.0,
+      "bulge_mm": 12.0,
+      "groove_mm": 2.0,
+      "driver_joints": [
+        "spine.1",
+        "spine.2",
+        "spine.3"
+      ],
+      "driver_motion": "spinal_extension_and_lateral_bending",
+      "origin_note": "Iliac crest, sacrum, and lumbar spinous processes",
+      "insertion_note": "Thoracic and caudal cervical transverse processes",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "latissimus_dorsi",
+      "name": "Latissimus dorsi",
+      "region": "trunk",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "spine.1",
+        "local_mm": [
+          195.8,
+          -13.4,
+          100.0
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.upper",
+        "local_mm": [
+          87.8,
+          14.7,
+          -241.7
+        ]
+      },
+      "via": [
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            237.1,
+            -78.3,
+            68.8
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            253.6,
+            -130.4,
+            9.2
+          ]
+        }
+      ],
+      "width_mm": 125.0,
+      "bulge_mm": 9.0,
+      "groove_mm": 2.2,
+      "driver_joints": [
+        "{side}_front.upper",
+        "spine.2",
+        "spine.3"
+      ],
+      "driver_motion": "forelimb_retraction_and_trunk_flexion",
+      "origin_note": "Thoracolumbar fascia from lumbar and thoracic spinous processes",
+      "insertion_note": "Teres major tuberosity of humerus",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "serratus_ventralis_thoracis",
+      "name": "Serratus ventralis thoracis",
+      "region": "trunk",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "spine.2",
+        "local_mm": [
+          268.1,
+          -260.6,
+          68.2
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_front.scapula",
+        "local_mm": [
+          112.4,
+          -243.4,
+          -77.1
+        ]
+      },
+      "via": [
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            270.6,
+            -221.9,
+            -26.5
+          ]
+        }
+      ],
+      "width_mm": 110.0,
+      "bulge_mm": 8.0,
+      "groove_mm": 2.0,
+      "driver_joints": [
+        "{side}_front.scapula",
+        "spine.3"
+      ],
+      "driver_motion": "trunk_suspension_and_forelimb_stance",
+      "origin_note": "Lateral surfaces of ribs 4-8",
+      "insertion_note": "Caudal serrated face of scapula",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "obliquus_externus_abdominis",
+      "name": "Obliquus externus abdominis",
+      "region": "trunk",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "spine.2",
+        "local_mm": [
+          241.8,
+          -341.1,
+          -15.1
+        ]
+      },
+      "insertion": {
+        "joint": "pelvis",
+        "local_mm": [
+          228.3,
+          -347.1,
+          129.9
+        ]
+      },
+      "via": [
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            224.0,
+            -351.8,
+            53.7
+          ]
+        }
+      ],
+      "width_mm": 120.0,
+      "bulge_mm": 7.5,
+      "groove_mm": 2.2,
+      "driver_joints": [
+        "spine.1",
+        "spine.2",
+        "pelvis"
+      ],
+      "driver_motion": "trunk_flexion_and_abdominal_compression",
+      "origin_note": "Lateral surfaces of ribs 4-18 and thoracolumbar fascia",
+      "insertion_note": "Linea alba and prepubic tendon / inguinal ligament",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "rib_cage_relief",
+      "name": "Arcus costalis (Kaburga izi)",
+      "region": "trunk",
+      "bilateral": true,
+      "kind": "bone_landmark",
+      "origin": {
+        "joint": "spine.3",
+        "local_mm": [
+          262.6,
+          -319.0,
+          -27.0
+        ]
+      },
+      "insertion": {
+        "joint": "spine.1",
+        "local_mm": [
+          242.1,
+          -201.4,
+          56.1
+        ]
+      },
+      "via": [
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            266.4,
+            -255.5,
+            27.3
+          ]
+        }
+      ],
+      "width_mm": 90.0,
+      "bulge_mm": 4.5,
+      "groove_mm": 1.6,
+      "driver_joints": [
+        "spine.2",
+        "spine.3"
+      ],
+      "driver_motion": "thoracic_lateral_bend_and_respiration",
+      "origin_note": "Mid-thoracic rib curve behind elbow",
+      "insertion_note": "Last ribs (15-18) and costal arch toward flank",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "tuber_coxae",
+      "name": "Tuber coxae (Kalca kemigi cikintisi)",
+      "region": "trunk",
+      "bilateral": true,
+      "kind": "bone_landmark",
+      "origin": {
+        "joint": "pelvis",
+        "local_mm": [
+          219.1,
+          23.8,
+          113.8
+        ]
+      },
+      "insertion": {
+        "joint": "pelvis",
+        "local_mm": [
+          243.7,
+          -22.6,
+          84.5
+        ]
+      },
+      "via": [],
+      "width_mm": 48.0,
+      "bulge_mm": 7.0,
+      "groove_mm": 2.4,
+      "driver_joints": [
+        "pelvis"
+      ],
+      "driver_motion": "pelvic_tilt_and_yaw",
+      "origin_note": "Dorsal prominence of tuber coxae (point of hip)",
+      "insertion_note": "Ventral prominence of tuber coxae",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "masseter",
+      "name": "Masseter",
+      "region": "head",
+      "bilateral": true,
+      "kind": "muscle",
+      "origin": {
+        "joint": "head",
+        "local_mm": [
+          104.0,
+          -152.9,
+          115.9
+        ]
+      },
+      "insertion": {
+        "joint": "jaw",
+        "local_mm": [
+          91.8,
+          -143.2,
+          -16.1
+        ]
+      },
+      "via": [
+        {
+          "joint": "jaw",
+          "local_mm": [
+            109.8,
+            -70.6,
+            -2.9
+          ]
+        }
+      ],
+      "width_mm": 85.0,
+      "bulge_mm": 12.0,
+      "groove_mm": 2.2,
+      "driver_joints": [
+        "jaw"
+      ],
+      "driver_motion": "mandible_elevation_chewing",
+      "origin_note": "Facial crest and zygomatic arch",
+      "insertion_note": "Lateral surface and ventral angle of mandible",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "facial_crest",
+      "name": "Crista facialis (Yuz kemigi sirti)",
+      "region": "head",
+      "bilateral": true,
+      "kind": "bone_landmark",
+      "origin": {
+        "joint": "head",
+        "local_mm": [
+          113.1,
+          -113.7,
+          106.4
+        ]
+      },
+      "insertion": {
+        "joint": "head",
+        "local_mm": [
+          85.5,
+          -217.2,
+          237.2
+        ]
+      },
+      "via": [
+        {
+          "joint": "head",
+          "local_mm": [
+            99.1,
+            -176.0,
+            178.9
+          ]
+        }
+      ],
+      "width_mm": 22.0,
+      "bulge_mm": 4.5,
+      "groove_mm": 2.0,
+      "driver_joints": [
+        "head"
+      ],
+      "driver_motion": "head_orientation",
+      "origin_note": "Zygomatic arch below orbit",
+      "insertion_note": "Rostral end of facial crest on maxilla",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "gluteus_medius",
+      "name": "Gluteus medius",
+      "region": "hind",
+      "bilateral": true,
+      "kind": "muscle",
+      "converted_from": "D-1 (anatomy/horse.json)",
+      "origin": {
+        "joint": "pelvis",
+        "local_mm": [
+          203.3,
+          88.9,
+          12.4
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_hind.upper",
+        "local_mm": [
+          116.5,
+          179.8,
+          -1.9
+        ]
+      },
+      "via": [
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            221.2,
+            68.4,
+            -36.0
+          ]
+        }
+      ],
+      "width_mm": 106.0,
+      "bulge_mm": 14.0,
+      "groove_mm": 2.5,
+      "driver_joints": [
+        "{side}_hind.upper"
+      ],
+      "driver_motion": "hip_extension",
+      "origin_note": "Gluteal surface of ilium and aponeurosis of longissimus",
+      "insertion_note": "Greater trochanter of femur",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "gluteus_superficialis",
+      "name": "Gluteus superficialis",
+      "region": "hind",
+      "bilateral": true,
+      "kind": "muscle",
+      "converted_from": "D-1 (anatomy/horse.json)",
+      "origin": {
+        "joint": "pelvis",
+        "local_mm": [
+          246.4,
+          18.2,
+          9.3
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_hind.upper",
+        "local_mm": [
+          146.9,
+          -82.6,
+          -21.9
+        ]
+      },
+      "via": [
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            261.5,
+            -37.3,
+            6.8
+          ]
+        }
+      ],
+      "width_mm": 40.0,
+      "bulge_mm": 8.0,
+      "groove_mm": 2.0,
+      "driver_joints": [
+        "{side}_hind.upper"
+      ],
+      "driver_motion": "hip_flexion_and_abduction",
+      "origin_note": "Tuber coxae and gluteal fascia",
+      "insertion_note": "Third trochanter of femur",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "tensor_fasciae_latae",
+      "name": "Tensor fasciae latae",
+      "region": "hind",
+      "bilateral": true,
+      "kind": "muscle",
+      "converted_from": "D-1 (anatomy/horse.json)",
+      "origin": {
+        "joint": "pelvis",
+        "local_mm": [
+          237.5,
+          -29.8,
+          111.4
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_hind.upper",
+        "local_mm": [
+          118.7,
+          -129.5,
+          190.7
+        ]
+      },
+      "via": [],
+      "width_mm": 42.0,
+      "bulge_mm": 9.0,
+      "groove_mm": 2.0,
+      "driver_joints": [
+        "{side}_hind.upper",
+        "{side}_hind.lower"
+      ],
+      "driver_motion": "hip_flexion_and_stifle_extension",
+      "origin_note": "Tuber coxae",
+      "insertion_note": "Fascia lata and lateral patellar ligament",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "biceps_femoris",
+      "name": "Biceps femoris",
+      "region": "hind",
+      "bilateral": true,
+      "kind": "muscle",
+      "converted_from": "D-1 (anatomy/horse.json)",
+      "origin": {
+        "joint": "pelvis",
+        "local_mm": [
+          223.5,
+          -221.5,
+          -194.3
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_hind.lower",
+        "local_mm": [
+          81.0,
+          -5.7,
+          -111.4
+        ]
+      },
+      "via": [
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            143.4,
+            -100.8,
+            -48.8
+          ]
+        }
+      ],
+      "width_mm": 46.0,
+      "bulge_mm": 15.0,
+      "groove_mm": 3.0,
+      "driver_joints": [
+        "{side}_hind.upper",
+        "{side}_hind.lower"
+      ],
+      "driver_motion": "hip_extension_and_stifle_action",
+      "origin_note": "Sacral spines, sacrosciatic ligament, and ischiatic tuberosity",
+      "insertion_note": "Patella, tibial crest, and calcaneal tendon",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "semitendinosus",
+      "name": "Semitendinosus",
+      "region": "hind",
+      "bilateral": true,
+      "kind": "muscle",
+      "converted_from": "D-1 (anatomy/horse.json)",
+      "origin": {
+        "joint": "pelvis",
+        "local_mm": [
+          175.7,
+          -237.3,
+          -239.7
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_hind.lower",
+        "local_mm": [
+          71.0,
+          -11.0,
+          -205.3
+        ]
+      },
+      "via": [
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            64.6,
+            -180.5,
+            -171.3
+          ]
+        }
+      ],
+      "width_mm": 38.0,
+      "bulge_mm": 11.0,
+      "groove_mm": 2.5,
+      "driver_joints": [
+        "{side}_hind.upper",
+        "{side}_hind.lower"
+      ],
+      "driver_motion": "hip_extension_and_stifle_flexion",
+      "origin_note": "Ischiatic tuberosity and first caudal vertebrae",
+      "insertion_note": "Cranial border of tibia and calcaneal tendon",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "vastus_lateralis",
+      "name": "Vastus lateralis",
+      "region": "hind",
+      "bilateral": true,
+      "kind": "muscle",
+      "converted_from": "D-1 (anatomy/horse.json)",
+      "origin": {
+        "joint": "{side}_hind.upper",
+        "local_mm": [
+          147.9,
+          -54.4,
+          -19.6
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_hind.upper",
+        "local_mm": [
+          107.7,
+          -115.7,
+          343.0
+        ]
+      },
+      "via": [
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            130.1,
+            -121.2,
+            162.9
+          ]
+        }
+      ],
+      "width_mm": 42.0,
+      "bulge_mm": 12.0,
+      "groove_mm": 2.5,
+      "driver_joints": [
+        "{side}_hind.lower"
+      ],
+      "driver_motion": "stifle_extension",
+      "origin_note": "Lateral surface of proximal femur",
+      "insertion_note": "Patella and straight patellar ligaments",
+      "source": "",
+      "confidence": "yaklaşık"
+    },
+    {
+      "id": "gastrocnemius",
+      "name": "Gastrocnemius",
+      "region": "hind",
+      "bilateral": true,
+      "kind": "muscle",
+      "converted_from": "D-1 (anatomy/horse.json)",
+      "origin": {
+        "joint": "{side}_hind.upper",
+        "local_mm": [
+          124.6,
+          -181.7,
+          -72.0
+        ]
+      },
+      "insertion": {
+        "joint": "{side}_hind.wrist",
+        "local_mm": [
+          7.7,
+          56.0,
+          -69.1
+        ]
+      },
+      "via": [
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            31.0,
+            -46.5,
+            -282.7
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            2.1,
+            -277.7,
+            -294.3
+          ]
+        }
+      ],
+      "width_mm": 68.0,
+      "bulge_mm": 10.0,
+      "groove_mm": 2.5,
+      "driver_joints": [
+        "{side}_hind.lower",
+        "{side}_hind.wrist"
+      ],
+      "driver_motion": "hock_extension_and_stifle_flexion",
+      "origin_note": "Supracondylar tuberosities of femur",
+      "insertion_note": "Tuber calcanei (Achilles tendon)",
+      "source": "",
+      "confidence": "yaklaşık"
+    }
+  ]
+}

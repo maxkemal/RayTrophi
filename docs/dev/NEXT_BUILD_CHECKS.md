@@ -2,6 +2,15 @@
 
 > **Durum:** CANLI — 2026-12-28 gün sonu. Aşağıdaki her madde kendi başına, boş sahnede koşar.
 
+## Sıradaki derleme: hayvan yürüyüşü (30 Aralık)
+
+`RigMotionSolver.cpp` + yeni `MusclePose.cpp` (hiçbir yerden çağrılmıyor); yeni `motions/{bear,cat,small_canid,wild_feline}.json` derlemeyle kopyalanır.
+
+1. At, yürüyüş ve dörtnal: arka bacak öne gelirken kalça katlanıp dizi karna çekmiyor. Eskisi gibiyse derleme ya da `ungulate.json` kopyası eski.
+2. Köpek ve kurt: hiçbir fark olmamalı. Fark varsa varsayılan 22 / -24 değeri bozulmuş.
+3. Kedi, puma, vaşak, ayı, tilki, çakal açılıyor ve yürüyor. "motion bulunamadı" çıkarsa yeni JSON kopyalanmamış.
+4. **Sinsi:** at yürüyüşü "biraz farklı" görünür ama Python ile aynı değildir. Aynı karede kalça açısı karşılaştırılmadan C++ tarafı doğrulanmış sayılmaz.
+
 ## Shader: sis mesafesi halkaları (derleme gerekmez, Studio/Player yeniden açılır)
 
 1. (✔ Player, kullanıcı 29 Aralık) Karlı/yağışlı sahnede göğe bak, kamerayı çevir: ekran ortasında kamerayla gezen iç içe halka YOK. Varsa eski `atmosphere_aerial_froxel.spv` okunuyor.

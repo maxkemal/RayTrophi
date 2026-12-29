@@ -176,5 +176,5 @@
     ["left_hind.wrist", [0, -0.149, -0.006], 0.036],
     ["right_hind.wrist", [0, -0.149, -0.006], 0.036]
   ],
-  "motions": "quadruped"
+  "motions": "bear"
 }

@@ -1,0 +1,11 @@
+{
+  "schema": "raytrophi.muscle_pose.v1",
+  "rig": "horse",
+  "drivers": [
+    {"name": "triceps", "origin": "{side}_front.scapula", "insertion": "{side}_front.lower", "peak_mm": 15},
+    {"name": "pectoral", "origin": "chest", "insertion": "{side}_front.upper", "peak_mm": 8},
+    {"name": "gluteal", "origin": "pelvis", "insertion": "{side}_hind.upper", "peak_mm": 14},
+    {"name": "biceps femoris", "origin": "pelvis", "insertion": "{side}_hind.lower", "peak_mm": 13},
+    {"name": "quadriceps", "origin": "{side}_hind.upper", "insertion": "{side}_hind.lower", "peak_mm": 12}
+  ]
+}

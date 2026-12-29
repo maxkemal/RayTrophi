@@ -4,6 +4,7 @@
   "id": "jackal",
   "label": "Golden Jackal (Canis aureus)",
   "plan": "quadruped",
+  "motions": "small_canid",
   "units": "metres, +Y up, +Z forward, +X left; rest pose, paws at y = 0",
   "notes": {
     "sourced": "Canis aureus: shoulder height 0.469 m (380-500 mm), head-and-body 0.713 m (700-1050 mm), tail 240 mm (200-330 mm), condylobasal skull 154 mm (129-166 mm), ear 90 mm (70-121 mm) (KORA / NIH / Canids.org); humerus 132 mm (110-140), radius 138 mm (120-150), femur 141 mm (130-160), tibia 147 mm (140-170) (comparative canid osteometry)",

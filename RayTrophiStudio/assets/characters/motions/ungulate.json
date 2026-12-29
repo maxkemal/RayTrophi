@@ -12,7 +12,7 @@
       "seconds": 0.98,
       "stride": 0.64,
       "duty": 0.64,
-      "lift": 0.048,
+      "lift": 0.029,
       "drop": 0.016,
       "bob": 0.006,
       "yaw": 3.5,
@@ -23,6 +23,8 @@
       "nose": 6,
       "ears": 0,
       "fold": 68,
+      "hind_swing_lean": -10,
+      "hind_reach_lean": -30,
       "touchdown": {
         "left_hind": 0.0,
         "left_front": 0.25,
@@ -34,7 +36,7 @@
       "seconds": 0.54,
       "stride": 0.96,
       "duty": 0.42,
-      "lift": 0.075,
+      "lift": 0.045,
       "drop": 0.03,
       "bob": 0.012,
       "yaw": 2.5,
@@ -45,6 +47,8 @@
       "nose": 4,
       "ears": 8,
       "fold": 74,
+      "hind_swing_lean": -10,
+      "hind_reach_lean": -30,
       "touchdown": {
         "left_hind": 0.0,
         "right_front": 0.02,
@@ -56,7 +60,7 @@
       "seconds": 0.44,
       "stride": 1.85,
       "duty": 0.22,
-      "lift": 0.095,
+      "lift": 0.057,
       "drop": 0.045,
       "bob": 0.022,
       "yaw": 1.5,
@@ -67,12 +71,61 @@
       "nose": 2,
       "ears": 25,
       "fold": 78,
+      "hind_swing_lean": -10,
+      "hind_reach_lean": -30,
       "touchdown": {
         "left_hind": 0.0,
         "right_hind": 0.14,
         "left_front": 0.44,
         "right_front": 0.56
       }
+    },
+    "sprint": {
+      "seconds": 0.36,
+      "stride": 2.35,
+      "duty": 0.16,
+      "lift": 0.06,
+      "drop": 0.065,
+      "bob": 0.016,
+      "yaw": 1.5,
+      "roll": 1.0,
+      "flex": 10.0,
+      "tail": 14,
+      "neck": 16,
+      "nose": 4,
+      "ears": 42,
+      "fold": 74,
+      "hind_swing_lean": -10,
+      "hind_reach_lean": -30,
+      "touchdown": {
+        "left_hind": 0.0,
+        "right_hind": 0.1,
+        "right_front": 0.42,
+        "left_front": 0.52
+      }
+    },
+    "stalk": {
+      "seconds": 1.7,
+      "stride": 0.56,
+      "duty": 0.72,
+      "lift": 0.027,
+      "drop": 0.105,
+      "bob": 0.003,
+      "yaw": 4,
+      "roll": 2,
+      "flex": 0,
+      "tail": 2,
+      "neck": 44,
+      "nose": 4,
+      "ears": -8,
+      "touchdown": {
+        "left_hind": 0,
+        "left_front": 0.24,
+        "right_hind": 0.5,
+        "right_front": 0.74
+      },
+      "hind_swing_lean": 0,
+      "hind_reach_lean": -30
     }
   },
   "actions": {

@@ -4,7 +4,7 @@
   "id": "cat",
   "label": "House Cat",
   "plan": "quadruped",
-  "motions": "feline",
+  "motions": "cat",
   "units": "metres, +Y up, +Z forward, +X left; rest pose, paws at y = 0",
   "notes": {"sourced": "Sized to a common house cat: about 25 cm at the shoulder, 46 cm head and body.", "eye": "everything else is the puma, reshaped by eye"},
   "face": {

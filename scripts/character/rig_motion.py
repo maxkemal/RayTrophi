@@ -154,7 +154,9 @@ def paw(gait, limb, tt):
     if limb == "front":
         lean = keyed([(0, -20), (d*.5, -9), (d, 30), (d + w*.38, gait.get("fold", 86)), (d + w*.78, 5)], tt)
     else:
-        lean = keyed([(0, -24), (d*.5, -6), (d, 30), (d + w*.35, 22), (d + w*.80, -24)], tt)
+        lean = keyed([(0, -24), (d*.5, -6), (d, 30),
+                      (d + w*.35, gait.get("hind_swing_lean", 22)),
+                      (d + w*.80, gait.get("hind_reach_lean", -24))], tt)
     heel = keyed([(0, 0), (d*.68, 0), (d, 34), (d + w*.35, 48), (d + w*.85, -4)], tt)
     return np.array([0, y, z]), lean, heel
 

@@ -4,7 +4,7 @@
   "id": "lynx",
   "label": "Eurasian Lynx",
   "plan": "quadruped",
-  "motions": "feline",
+  "motions": "wild_feline",
   "units": "metres, +Y up, +Z forward, +X left; rest pose, paws at y = 0",
   "notes": {
     "sourced": "Sized to a Eurasian lynx: about 65 cm at the shoulder, 1 m head and body, tail under 20 cm, long legs, wide paws.",

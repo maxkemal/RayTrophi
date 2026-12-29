@@ -1,0 +1,250 @@
+{
+  "format": "raytrophi.motions",
+  "version": 1,
+  "plan": "quadruped",
+  "reference_hip_height": 0.645,
+  "units": "metres and degrees for the reference rig size; time in seconds, gait phases 0..1",
+  "id": "bear",
+  "base": "quadruped",
+  "notes": "Bear-specific hind swing/reach and lower lift from H-2 measured gait audit; other gaits/actions inherit unchanged.",
+  "gaits": {
+    "gallop": {
+      "seconds": 0.44,
+      "stride": 2.1,
+      "duty": 0.21,
+      "lift": 0.078,
+      "drop": 0.06,
+      "bob": 0.016,
+      "yaw": 2,
+      "roll": 1,
+      "flex": 9,
+      "tail": 6,
+      "neck": 22,
+      "nose": 3,
+      "ears": 48,
+      "touchdown": {
+        "left_hind": 0,
+        "right_hind": 0.1,
+        "right_front": 0.42,
+        "left_front": 0.53
+      },
+      "hind_swing_lean": -10,
+      "hind_reach_lean": -40
+    },
+    "sprint": {
+      "seconds": 0.34,
+      "stride": 3.0,
+      "duty": 0.15,
+      "lift": 0.06,
+      "drop": 0.088,
+      "bob": 0.012,
+      "yaw": 1.5,
+      "roll": 1,
+      "flex": 10,
+      "tail": 5,
+      "neck": 32,
+      "nose": 4,
+      "ears": 78,
+      "fold": 70,
+      "touchdown": {
+        "left_hind": 0,
+        "right_hind": 0.09,
+        "right_front": 0.42,
+        "left_front": 0.52
+      },
+      "hind_swing_lean": -10,
+      "hind_reach_lean": -40
+    },
+    "walk": {
+      "seconds": 0.92,
+      "stride": 0.8,
+      "duty": 0.62,
+      "lift": 0.033,
+      "drop": 0.022,
+      "bob": 0.008,
+      "yaw": 5,
+      "roll": 3,
+      "flex": 0,
+      "tail": 9,
+      "neck": 0,
+      "nose": 0,
+      "ears": 0,
+      "touchdown": {
+        "left_hind": 0,
+        "left_front": 0.23,
+        "right_hind": 0.5,
+        "right_front": 0.73
+      },
+      "hind_swing_lean": -10,
+      "hind_reach_lean": -40
+    }
+  },
+  "actions": {
+    "recoil": {
+      "seconds": 0.75,
+      "phases": [
+        [
+          0,
+          "Contact",
+          "Temas"
+        ],
+        [
+          0.18,
+          "Recoil",
+          "Geri çekilme"
+        ],
+        [
+          0.75,
+          "Ready",
+          "Hazır"
+        ]
+      ],
+      "channels": {
+        "z": [
+          [
+            0,
+            0
+          ],
+          [
+            0.18,
+            -0.18
+          ],
+          [
+            0.75,
+            0
+          ]
+        ],
+        "pitch": [
+          [
+            0,
+            5.6
+          ],
+          [
+            0.18,
+            -7.0
+          ],
+          [
+            0.75,
+            0.0
+          ]
+        ],
+        "neck": [
+          [
+            0,
+            10
+          ],
+          [
+            0.18,
+            -10
+          ],
+          [
+            0.75,
+            0
+          ]
+        ],
+        "nod": [
+          [
+            0,
+            12
+          ],
+          [
+            0.18,
+            -8
+          ],
+          [
+            0.75,
+            0
+          ]
+        ],
+        "jaw": [
+          [
+            0,
+            30
+          ],
+          [
+            0.18,
+            12
+          ],
+          [
+            0.35,
+            0
+          ],
+          [
+            0.75,
+            0
+          ]
+        ],
+        "y": [
+          [
+            0,
+            0
+          ],
+          [
+            0.18,
+            -0.03
+          ],
+          [
+            0.75,
+            0
+          ]
+        ]
+      },
+      "legs": {
+        "front": {
+          "hold": [
+            [
+              0,
+              1
+            ],
+            [
+              0.18,
+              1
+            ],
+            [
+              0.3,
+              0
+            ],
+            [
+              0.75,
+              1
+            ]
+          ],
+          "plant": [
+            [
+              0,
+              [
+                0,
+                0,
+                0
+              ]
+            ]
+          ]
+        },
+        "hind": {
+          "hold": [
+            [
+              0,
+              1
+            ],
+            [
+              0.75,
+              1
+            ]
+          ],
+          "plant": [
+            [
+              0,
+              [
+                0,
+                0,
+                0
+              ]
+            ]
+          ]
+        }
+      },
+      "events": [],
+      "markers": []
+    }
+  }
+}

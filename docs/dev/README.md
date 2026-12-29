@@ -85,6 +85,13 @@ checkpoints, not proof that a later build/listening/physics gate passed.
 | [MECHANICAL_RIG_SYSTEM.md](MECHANICAL_RIG_SYSTEM.md) | **AKTİF 2026-12-27:** Araba, uçak ve diğer mekanik yapılar için parça tanımı, tek hesaplayıcı, fizik kipleri, iş paketleri M1–M4 |
 | [CONTROL_RIG_STUDIO.md](CONTROL_RIG_STUDIO.md) | **AKTİF 2026-12-28:** Canlı ve araç için tek kol sistemi (Maya/Blender düzeyi): mevcut panel incelemesi, sözleşme, ekran, paketler K1–K8 |
 | [VEHICLE_STUDIO.md](VEHICLE_STUDIO.md) | Araç üretimi: kaporta işlemleri, montaj, tam fizik, panel; paketler V1–V5 |
+| [ANATOMY_WORK_PACKAGES.md](ANATOMY_WORK_PACKAGES.md) | **AKTİF 2026-12-29:** Anatomi paketleri AN-1–AN-6: at arka bacağı kasları, deri sürme, veteriner eğitim kipi; kabul akışı |
+| [MOTION_QUALITY.md](MOTION_QUALITY.md) | **REFERANS:** Dört ayaklı hareket denetçisi: ölçüler, sürüm karşılaştırma, en kötü bulgular |
+| [SKIN_EFFECTS_D1K.md](SKIN_EFFECTS_D1K.md) | **REFERANS:** Kaslardan deri düzeltmesi, açı ızgarasıyla eğitim ve ölçümler |
+| [MUSCLE_RELIEF_D1L.md](MUSCLE_RELIEF_D1L.md) | **REFERANS:** Kalçada sık ağ, kas olukları ve ondan pişen normal; ölçümler |
+| [MOTION_QUALITY_H3.md](MOTION_QUALITY_H3.md) | **REFERANS:** Eylem ölçümleri (yatma, zıplama, yuvarlanma) ve tür düzeltmelerinin önce/sonra tablosu |
+| [HORSE_GAIT_ANGLES.md](HORSE_GAIT_ANGLES.md) | **TASLAK:** At arka bacak açıları ve kemik oranı; kaynaklar doğrulanmadı |
+| [CHARACTER_TISSUE_ROADMAP.md](CHARACTER_TISSUE_ROADMAP.md) | **AKTİF 2026-12-29:** Kas ve doku araştırması, at ölçümleri, C++ kas çekirdeği |
 | [CHARACTER_SYSTEM.md](CHARACTER_SYSTEM.md) | **AKTİF 2026-12-27:** Hayvan ve insan için tek karakter sistemi: iskelet ve şekil sözleşmesi, panel düzeni, iş paketleri P1–P9; iskelet ve sekiz hareket motorda, derleme bekliyor |
 | [FAUNA_CREATOR_STUDIO_MASTER_PLAN.md](FAUNA_CREATOR_STUDIO_MASTER_PLAN.md) | **AKTİF 2026-12-26:** Gerçekçi canlı üretimi ana planı ve iş sırası F1–F8; ilk hedef tek inandırıcı kurt |
 | [CREATURE_STUDIO_PLAN.md](CREATURE_STUDIO_PLAN.md) | **AKTİF 2026-12-26:** Creature Studio: tarifle hayvan, kuş, balık ve böcek üretimi; Living World inceleme bulguları; Codex X1–X8, Antigravity A1–A8, kapılar |

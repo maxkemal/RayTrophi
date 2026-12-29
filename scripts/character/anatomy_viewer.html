@@ -1,0 +1,473 @@
+<!doctype html><html lang="tr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Character Studio · Anatomi</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#e7eeef;background:#10191f;font:14px "Segoe UI",sans-serif;overflow:hidden}
+main{display:grid;height:100dvh;grid-template-columns:minmax(0,1fr) 288px;grid-template-rows:1fr auto}
+#stage{position:relative;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 52% 40%,#31424b,#18252e 65%,#101b21)}
+canvas{width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+canvas:active{cursor:grabbing}
+header{position:absolute;top:21px;left:24px;pointer-events:none;text-shadow:0 1px 5px #132028}
+small,summary{font-size:11px;letter-spacing:1.6px;font-weight:650;color:#8fd8cd}
+h1{margin:4px 0;font-size:23px;font-weight:550}
+#caption{position:absolute;bottom:18px;left:22px;right:16px;color:#bfced4;font-size:13px;pointer-events:none}
+aside{grid-row:1/3;grid-column:2;background:#141f26;overflow:auto;padding:18px;border-left:1px solid #314049}
+footer{padding:12px 18px;background:#111d24;border-top:1px solid #32434c}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}
+button,select{color:inherit;background:#202e37;border:1px solid #394952;border-radius:6px;font:inherit;cursor:pointer;min-height:32px;padding:5px 10px}
+button:hover,select:hover{border-color:#70b8af}
+button.on{color:#b5f8ea;background:#214542;border-color:#4a8f84}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #f6bd79}
+select{max-width:100%}aside select{width:100%;display:block;margin:9px 0}
+input{accent-color:#79ccba;min-width:0}input[type=range]{width:100%;flex:1}
+label{display:flex;align-items:center;gap:7px;min-height:31px;cursor:pointer}
+label b{width:9px;height:9px;border-radius:50%}
+label span{margin-left:auto;color:#92aab5;font-size:12px}
+p{margin:9px 0;color:#adbec7;font-size:13px;line-height:1.45}
+section{padding:13px 0;border-top:1px solid #304048;margin-top:12px}
+aside .row button{flex:1;padding:4px 7px}
+output{font-variant-numeric:tabular-nums;color:#b3c9d1;font-size:13px}
+#info{border-left:2px solid #72b7a8;padding-left:10px}
+#warning{position:absolute;inset:20% 10% auto;background:#362928;padding:18px}
+#tags{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+#tags text{font:12px 'Segoe UI';fill:#e0ebec;stroke:#1a2931;stroke-width:3;paint-order:stroke}
+#tags path{fill:none;stroke:#91b9b8;stroke-width:.85;opacity:.8}
+#tags circle{fill:#9fe9d4;stroke:#20363b}
+@media(max-width:810px){main{grid-template-columns:minmax(0,1fr) 216px}aside{padding:12px}body{font-size:13px}header{left:14px;top:12px}h1{font-size:18px}footer{padding:6px 10px}#caption{font-size:11px;left:12px;bottom:10px}}
+@media(max-width:550px){main{grid-template-columns:1fr;grid-template-rows:1fr auto 32vh}aside{grid-column:1;grid-row:3;border-top:1px solid #34454d}footer{grid-row:2}.row{margin:4px 0}h1{font-size:16px}}
+</style>
+<main>
+<div id="stage"><canvas id="cv"></canvas><svg id="tags" aria-hidden="true"></svg><header><small>CHARACTER STUDIO &nbsp; / &nbsp; 1B.2</small>
+<h1 id="heading">Arka bacak</h1></header><div id="caption"></div><div hidden id="warning"></div></div>
+<aside>
+<small>ANATOMİ</small>
+<div class="row" id="sides"></div>
+<select id="region" aria-label="Anatomik bölge"><option value="">Tüm arka bacak</option></select>
+<select id="bone" aria-label="Kemik"><option value="">Tüm kemikler</option></select>
+<div class="row"><button id="solo">İzole et</button><button id="reset">Sıfırla</button></div>
+<p id="info"></p>
+<section><small>KATMANLAR</small><div id="layers"></div>
+<label>Deri<input type="range" id="opacity" aria-label="Deri opaklığı" min="0" max="100" value="12"><output id="percent">12%</output></label>
+<p id="guideNames" hidden></p>
+<p id="guideNote">Şematik katmanlar yerleşim denemesidir. Doku fiziği ve ölçülmüş kalınlık içermez.</p></section>
+<small>GÖRÜNÜM</small>
+<div class="row" id="views"></div><label><input type="checkbox" id="labels" checked>Kemik adları</label>
+<p>Sürükle ve döndür · Tekerlekle yaklaş · Kemik seçmek için üzerine tıkla.</p>
+<p>Referanslara dayalı yaklaşık geometri. Patella ve parmaklar ortak rig dönüşümlerini kullanır.</p>
+</aside>
+<footer>
+<div class="row"><select id="clip" aria-label="Hareket"><option value="">Duruş</option></select>
+<button id="play">Oynat</button><button id="prev" aria-label="Önceki kare">‹</button><button id="next" aria-label="Sonraki kare">›</button>
+<select id="speed" aria-label="Hız"><option value=".25">¼ hız</option><option value=".5" selected>½ hız</option><option value="1">1× hız</option></select></div>
+<div class="row"><input type="range" id="frame" aria-label="Kare" min="0" max="0" value="0"><output id="counter"></output></div>
+</footer></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+function fail(e){$('warning').hidden=false;$('warning').textContent='Önizleme durdu. '+e}
+window.addEventListener('error',e=>fail(e.message));
+const D=/*DATA*/null,A=D.anatomy,cv=$('cv'),g=cv.getContext('webgl2',{antialias:true,alpha:true});
+if(!g)throw Error('WebGL 2 gerekli.');
+const decode=(s,T=Float32Array)=>{const a=atob(s),u=new Uint8Array(a.length);for(let i=0;i<a.length;i++)u[i]=a.charCodeAt(i);return new T(u.buffer)};
+const add=(a,b)=>a.map((v,i)=>v+b[i]), sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,k)=>a.map(v=>v*k);
+const dot=(a,b)=>a.reduce((v,x,i)=>v+x*b[i],0), unit=a=>mul(a,1/Math.max(1e-9,Math.hypot(...a)));
+const cross=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u];
+const rgb=s=>s.match(/../g).map(x=>parseInt(x,16)/255);
+const program=g.createProgram();
+function compile(type,code){
+ const h=g.createShader(type);g.shaderSource(h,'#version 300 es\nprecision highp float;\n'+code);
+ g.compileShader(h);if(!g.getShaderParameter(h,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(h));g.attachShader(program,h);
+}
+compile(g.VERTEX_SHADER,`
+layout(location=0)in vec3 p;layout(location=1)in vec3 n;
+uniform mat4 view,model;uniform vec3 eye;uniform float inset;
+out vec3 N,W;out float depth;
+void main(){
+ vec4 v=model*vec4(p-n*inset,1.);W=v.xyz;N=mat3(model)*n;
+ gl_Position=view*v;depth=gl_Position.z;
+}`);
+compile(g.FRAGMENT_SHADER,`
+in vec3 N,W;in float depth;uniform vec3 tint,light,eye;uniform float alpha;
+uniform int mode;out vec4 color;
+void main(){
+ if(mode==2){color=vec4(tint,1.);return;}
+ vec3 n=normalize(N),v=normalize(eye);if(dot(n,v)<0.)n=-n;
+ float l=dot(n,normalize(light)),sky=n.y*.5+.5;
+ float rim=pow(1.-max(0.,dot(n,v)),3.);
+ float spec=pow(max(0.,dot(n,normalize(light+v))),24.);
+ float grain=.009*sin(W.x*643.+sin(W.y*513.))*cos(W.z*811.);
+ vec3 clay=tint*(.41+.16*sky+.44*max(0.,l)+.07*l+grain)
+            +vec3(.105,.15,.18)*rim+.09*spec;
+ if(mode==1){color=vec4(tint*(.7+.3*l),alpha*(.45+1.6*rim));return;}
+ color=vec4(clay,alpha);
+}`);
+g.linkProgram(program);if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program));
+g.useProgram(program);
+const U=Object.fromEntries(['model','view','eye','light','mode','alpha','inset','tint'].map(k=>[k,g.getUniformLocation(program,k)]));
+const identity=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+function geometry(p,n,t){
+ const vao=g.createVertexArray();g.bindVertexArray(vao);
+ const buffers=[p,n].map((a,i)=>{
+  const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,a,g.STATIC_DRAW);
+  g.enableVertexAttribArray(i);g.vertexAttribPointer(i,3,g.FLOAT,false,0,0);return b;
+ });
+ g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ELEMENT_ARRAY_BUFFER,t,g.STATIC_DRAW);
+ return {vao,buffers,count:t.length,type:t instanceof Uint32Array?g.UNSIGNED_INT:g.UNSIGNED_SHORT};
+}
+function update(mesh,p,n){
+ [p,n].forEach((a,i)=>{g.bindBuffer(g.ARRAY_BUFFER,mesh.buffers[i]);g.bufferSubData(g.ARRAY_BUFFER,0,a)});
+}
+function draw(mesh,model,color,alpha=1,mode=0,inset=0){
+ g.uniformMatrix4fv(U.model,false,model);g.uniform3fv(U.tint,color);g.uniform1f(U.alpha,alpha);
+ g.uniform1f(U.inset,inset);g.uniform1i(U.mode,mode);g.bindVertexArray(mesh.vao);
+ g.drawElements(g.TRIANGLES,mesh.count,mesh.type,0);
+}
+for(const bone of A.bones)bone.mesh=geometry(decode(bone.p),decode(bone.n),decode(bone.t,Uint32Array));
+const base=decode(D.p),norm=decode(D.n),joints=decode(D.j,Uint8Array),weights=decode(D.w);
+const skin=geometry(base,norm,decode(D.t,Uint16Array)),pos=base.slice(),sn=norm.slice();
+for(const c of Object.values(D.clips)){
+ c.m=decode(c.m);if(c.fit){c.fit.delta=decode(c.fit.delta,Int16Array);c.fit.muscle=decode(c.fit.muscle,Int8Array)}
+}
+const matrices=A.names.map(()=>identity.slice());
+function point(j,p){
+ const m=matrices[j];return [0,1,2].map(a=>m[a]*p[0]+m[a+4]*p[1]+m[a+8]*p[2]+m[a+12]);
+}
+function pose(c,i){
+ matrices.forEach((m,b)=>{
+  if(!c){m.set(identity);return}
+  for(let a=0;a<3;a++)for(let k=0;k<4;k++)m[k*4+a]=c.m[(i*D.bones+b)*12+a*4+k];
+ });
+ for(let v=0,b=0;v<base.length;v+=3,b+=4){
+  for(let a=0;a<3;a++){
+   let x=0,y=0;
+   for(let k=b;k<b+4;k++){
+    const m=matrices[joints[k]],w=weights[k];
+    x+=w*(m[a]*base[v]+m[a+4]*base[v+1]+m[a+8]*base[v+2]+m[a+12]);
+    y+=w*(m[a]*norm[v]+m[a+4]*norm[v+1]+m[a+8]*norm[v+2]);
+   }
+   pos[v+a]=x;sn[v+a]=y;
+  }
+ }
+ if(c?.fit)D.patch.forEach((id,l)=>{
+  for(let a=0;a<3;a++){
+   const k=3*(i*D.patch.length+l)+a;
+   pos[3*id+a]+=c.fit.delta[k]/50000+c.fit.muscle[k]/5000;
+  }
+ });
+ update(skin,pos,sn);
+}
+const roles=(role,side)=>A.names.indexOf(A.roles[role].replace('{side}',side));
+const anchor=(a,side)=>{
+ const j=roles(a[0],side),off=mul(a.slice(1),.001);if(side==='right')off[0]*=-1;
+ return point(j,add(D.rest.slice(j*3,j*3+3),off));
+};
+const colors={bone:'f5dfba',muscle:'cb5145',tendon:'e9e6cf',fiber:'ffb674',fascia:'86d7cc',fat:'f2b954',skin:'a9c3d2'};
+const layers={};
+const muscleList=A.muscles||[];
+$('guideNames').textContent=muscleList.map(x=>x.name+(x.status==='draft'?' (taslak)':'')).join(' · ');
+for(const [key,name] of Object.entries({bone:'Kemik',muscle:'Kas',tendon:'Tendon',fiber:'Lif',fascia:'Fasya',fat:'Yağ',skin:'Deri'})){
+ const row=document.createElement('label'),box=document.createElement('input');
+ box.type='checkbox';box.checked=['bone','skin'].includes(key);layers[key]=box;
+ const swatch=document.createElement('b');swatch.style.background='#'+colors[key];
+ const help=document.createElement('span');help.textContent=key==='bone'?A.bones.length+' parça':key==='skin'?'Yüzey':key==='muscle'?muscleList.length+' kas':'Halka';
+ row.append(box,swatch,name,help);$('layers').append(row);
+ box.onchange=()=>{if(key==='skin'&&box.checked&&+$('opacity').value===0)$('opacity').value=15;dirty=true};
+}
+// Muscles, tendons, fibers, and fascia all render directly from Python-packed rings & triangles.
+const muscleDrawables=[];
+function makeRingMesh(rings,sides,closed=true,packedTris=null){
+ let idxArr;
+ if(packedTris){
+  idxArr=packedTris;
+ }else{
+  const t=[];
+  for(let i=0;i<rings-1;i++)for(let j=0;j<sides;j++){
+   const a=i*sides+j,b=i*sides+(j+1)%sides,c=(i+1)*sides+j,d=(i+1)*sides+(j+1)%sides;
+   t.push(a,b,c,b,d,c);
+  }
+  idxArr=new Uint16Array(t);
+ }
+ const count=rings*sides+(closed?2:0);
+ const p=new Float32Array(3*count),n=p.slice();
+ return {mesh:geometry(p,n,idxArr),p,n,rings,sides,closed};
+}
+for(const m of muscleList){
+ const R=m.rings,S=m.sides_count;
+ for(const side of A.sides){
+  const sd=m.sides?.[side];if(!sd)continue;
+  const rGrid=sd.r?decode(sd.r):null,frGrid=sd.fascia_r?decode(sd.fascia_r):rGrid;
+  const rx=decode(sd.rx),ry=decode(sd.ry),rest=decode(sd.rest);
+  const frx=sd.fascia_rx?decode(sd.fascia_rx):rx,fry=sd.fascia_ry?decode(sd.fascia_ry):ry;
+  const fibOff=sd.fiber_offset?decode(sd.fiber_offset):new Float32Array(R);
+  const fibR=sd.fiber_r?decode(sd.fiber_r):new Float32Array(R).fill(.001);
+  const tris=sd.triangles?decode(sd.triangles,Uint16Array):null;
+  const mTris=sd.muscle_triangles?decode(sd.muscle_triangles,Uint16Array):tris;
+  const tTris=sd.tendon_triangles?decode(sd.tendon_triangles,Uint16Array):tris;
+  const clipBuf={};for(const [k,v] of Object.entries(sd.clips||{}))clipBuf[k]=decode(v);
+  const clipRScale={};for(const [k,v] of Object.entries(sd.clip_r_scale||{}))clipRScale[k]=decode(v,Uint8Array);
+  const shared={spec:m,side,R,S,rGrid,frGrid,rx,ry,frx,fry,fibOff,fibR,rest,clipBuf,clipRScale};
+  muscleDrawables.push({...shared,key:'muscle',...makeRingMesh(R,S,true,mTris)});
+  muscleDrawables.push({...shared,key:'tendon',...makeRingMesh(R,S,true,tTris)});
+  muscleDrawables.push({...shared,key:'fascia',...makeRingMesh(R,S,true,tris)});
+  for(let k=0;k<8;k++)muscleDrawables.push({...shared,key:'fiber',angle:k*2*Math.PI/8,fIdx:k*2,...makeRingMesh(R,6,false,null)});
+ }
+}
+function ringAt(buf,offset,k){
+ const i=offset+k*10;
+ return [buf[i],buf[i+1],buf[i+2],buf[i+3],buf[i+4],buf[i+5],buf[i+6],buf[i+7],buf[i+8],buf[i+9]];
+}
+function drawMuscleLayer(d,clipName,frameIdx){
+ const {R,S,rGrid,frGrid,rx,ry,frx,fry,fibOff,fibR,rest,clipBuf,clipRScale,key,angle,fIdx,p,n,sides}=d;
+ const hasClip=!!(clipName&&clipBuf[clipName]);
+ const buf=hasClip?clipBuf[clipName]:rest;
+ const offset=hasClip?frameIdx*R*10:0;
+ const rsBuf=(hasClip&&clipRScale[clipName])?clipRScale[clipName]:null;
+ const rsOff=rsBuf?frameIdx*R*S:0;
+ const cosT=new Float32Array(sides),sinT=new Float32Array(sides);
+ for(let j=0;j<sides;j++){const a=2*Math.PI*j/sides;cosT[j]=Math.cos(a);sinT[j]=Math.sin(a)}
+ const activeGrid=(key==='fascia')?frGrid:rGrid;
+ for(let k=0;k<R;k++){
+  const [cx,cy,cz,ux,uy,uz,vx,vy,vz,sc]=ringAt(buf,offset,k);
+  if(key==='fiber'){
+   const ca=Math.cos(angle),sa=Math.sin(angle),fo=fibOff[k],sj=fIdx%S;
+   const rMult=rsBuf?rsBuf[rsOff+k*S+sj]/127.5:sc;
+   const rad=rGrid?rGrid[k*S+sj]*rMult:Math.hypot(rx[k]*ca,ry[k]*sa)*sc;
+   const midx=cx+(ux*ca+vx*sa)*rad*fo,midy=cy+(uy*ca+vy*sa)*rad*fo,midz=cz+(uz*ca+vz*sa)*rad*fo;
+   const w=fibR[k];
+   for(let j=0;j<sides;j++){
+    const ct=cosT[j],st=sinT[j],idx=3*(k*sides+j);
+    p[idx]=midx+(ux*ct+vx*st)*w;p[idx+1]=midy+(uy*ct+vy*st)*w;p[idx+2]=midz+(uz*ct+vz*st)*w;
+    n[idx]=ux*ct+vx*st;n[idx+1]=uy*ct+vy*st;n[idx+2]=uz*ct+vz*st;
+   }
+  }else{
+   for(let j=0;j<sides;j++){
+    const ct=cosT[j],st=sinT[j],idx=3*(k*sides+j);
+    const dx=ux*ct+vx*st,dy=uy*ct+vy*st,dz=uz*ct+vz*st;
+    const rMult=rsBuf?rsBuf[rsOff+k*sides+j]/127.5:sc;
+    const rad=activeGrid?activeGrid[k*sides+j]*rMult:Math.hypot((key==='fascia'?frx[k]:rx[k])*ct,(key==='fascia'?fry[k]:ry[k])*st)*sc;
+    p[idx]=cx+dx*rad;p[idx+1]=cy+dy*rad;p[idx+2]=cz+dz*rad;
+   }
+  }
+ }
+ if(key!=='fiber'){
+  for(let k=0;k<R;k++){
+   const kp=Math.max(0,k-1),kn=Math.min(R-1,k+1);
+   for(let j=0;j<sides;j++){
+    const jp=(j+sides-1)%sides,jn=(j+1)%sides;
+    const ip=3*(k*sides+jp),in_=3*(k*sides+jn),ia=3*(kp*sides+j),ib=3*(kn*sides+j);
+    const tx=p[in_]-p[ip],ty=p[in_+1]-p[ip+1],tz=p[in_+2]-p[ip+2];
+    const ax=p[ib]-p[ia],ay=p[ib+1]-p[ia+1],az=p[ib+2]-p[ia+2];
+    const nx=ty*az-tz*ay,ny=tz*ax-tx*az,nz=tx*ay-ty*ax;
+    const inv=1/Math.max(1e-9,Math.hypot(nx,ny,nz)),idx=3*(k*sides+j);
+    n[idx]=nx*inv;n[idx+1]=ny*inv;n[idx+2]=nz*inv;
+   }
+  }
+ }
+ if(d.closed){
+  const c0=ringAt(buf,offset,0),c1=ringAt(buf,offset,R-1);
+  const i0=3*R*sides,i1=i0+3;
+  p[i0]=c0[0];p[i0+1]=c0[1];p[i0+2]=c0[2];
+  p[i1]=c1[0];p[i1+1]=c1[1];p[i1+2]=c1[2];
+  const n0=unit(cross([c0[3],c0[4],c0[5]],[c0[6],c0[7],c0[8]]));
+  const n1=unit(cross([c1[3],c1[4],c1[5]],[c1[6],c1[7],c1[8]]));
+  n[i0]=-n0[0];n[i0+1]=-n0[1];n[i0+2]=-n0[2];
+  n[i1]=n1[0];n[i1+1]=n1[1];n[i1+2]=n1[2];
+ }
+ update(d.mesh,p,n);draw(d.mesh,identity,rgb(colors[key]),key==='fascia'?.36:1);
+}
+const region=$('region'),bone=$('bone'),clip=$('clip'),frame=$('frame');
+let side='left',solo=false,playing=false,index=0,yaw=1.24,tilt=.08,zoom=1,dirty=true,lastPose='',last=0;
+const buttons=(id,labels,fn)=>labels.map(([label,value])=>{
+ const b=document.createElement('button');b.textContent=label;$(id).append(b);
+ b.onclick=()=>{fn(value);dirty=true};return b;
+});
+$('labels').onchange=()=>dirty=true;
+const sides=buttons('sides',[['Sol','left'],['Sağ','right'],['İkisi','both']],value=>{
+ side=value;yaw=value==='right'?-1.3:1.3;
+});
+buttons('views',[['Yan',1.57],['Ön',0],['Çapraz',.92],['Arka',3.14]],a=>{yaw=(side==='right'?-1:1)*a;tilt=.05});
+const label={walk:'Yürüyüş',trot:'Tırıs',gallop:'Dörtnal',sprint:'Tam hız',kick:'Tekme'};
+for(const id of Object.keys(D.clips))clip.add(new Option(label[id]||id,id));
+A.groups.forEach(r=>region.add(new Option(r.name,r.id)));
+function list(){
+ bone.length=1;const ids=new Set();
+ for(const b of A.bones)if(!ids.has(b.id)&&(!region.value||region.value===b.group)){
+  bone.add(new Option(b.name,b.id));ids.add(b.id);
+ }
+}
+function select(id){
+ const b=A.bones.find(b=>b.id===id);
+ if(b){region.value=b.group;list();bone.value=id}
+ else{bone.value='';solo=false}
+ zoom=1;dirty=true;
+}
+region.onchange=()=>{list();select('')};bone.onchange=()=>select(bone.value);
+$('solo').onclick=()=>{if(!bone.value&&!region.value)select(bone.options[1].value);solo=!solo;dirty=true};
+$('opacity').oninput=()=>{layers.skin.checked=+$('opacity').value>0;dirty=true};
+function stop(){playing=false;$('play').textContent='Oynat';dirty=true}
+clip.onchange=()=>{index=0;frame.max=(D.clips[clip.value]?.count||1)-1;stop()};
+$('play').onclick=()=>{
+ if(playing){stop();return}
+ if(!clip.value){clip.selectedIndex=1;clip.onchange()}
+ if(index>=+frame.max)index=0;
+ playing=true;$('play').textContent='Duraklat';dirty=true;
+};
+frame.oninput=()=>{stop();index=+frame.value};
+function step(d){stop();index=Math.max(0,Math.min(+frame.max,Math.floor(index)+d))}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('reset').onclick=()=>{
+ region.value='';list();select('');clip.value='';clip.onchange();
+ side='left';yaw=1.24;tilt=.08;zoom=1;$('opacity').value=12;$('labels').checked=true;
+ for(const k in layers)layers[k].checked=k==='bone'||k==='skin';
+};
+list();
+let drag=null;
+cv.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,tilt];cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{
+ if(!drag)return;
+ yaw=drag[2]-(e.clientX-drag[0])*.009;tilt=Math.max(-1.45,Math.min(1.45,drag[3]+(e.clientY-drag[1])*.008));dirty=true;
+};
+cv.onpointerup=e=>{
+ if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<4){
+  render(true);
+  const rect=cv.getBoundingClientRect(),pixel=new Uint8Array(4);
+  g.readPixels(Math.floor((e.clientX-rect.left)*cv.width/rect.width),cv.height-1-Math.floor((e.clientY-rect.top)*cv.height/rect.height),1,1,g.RGBA,g.UNSIGNED_BYTE,pixel);
+  const item=A.bones[pixel[0]-1];if(item)select(item.id);dirty=true;
+ }
+ drag=null;
+};
+cv.onpointercancel=()=>drag=null;
+cv.onwheel=e=>{e.preventDefault();zoom=Math.max(.32,Math.min(6,zoom*Math.exp(-e.deltaY*.001)));dirty=true};
+new ResizeObserver(()=>dirty=true).observe(cv);
+// Fit the complete motion envelope once per clip/side. A fixed view avoids
+// scaling the horse as the leg extends and retracts.
+const envelopes=new Map();
+function envelope(c){
+ const key=clip.value+'/'+side;
+ if(envelopes.has(key))return envelopes.get(key);
+ const bounds=[];
+ for(const b of A.bones){
+  if(side!=='both'&&b.side!==side)continue;
+  const [x,y,z]=b.centre;
+  for(let i=0;i<c.count;i++){
+   const p=[0,1,2].map(a=>{
+    const k=(i*D.bones+b.joint)*12+4*a;
+    return c.m[k]*x+c.m[k+1]*y+c.m[k+2]*z+c.m[k+3];
+   });
+   bounds.push([p,b.span*.58]);
+  }
+ }
+ envelopes.set(key,bounds);return bounds;
+}
+function motionFit(c,centre,right,up,aspect){
+ const bounds=envelope(c);
+ function range(axis){
+  let lo=Infinity,hi=-Infinity;
+  for(const [p,r] of bounds){
+   const value=dot(p,axis);lo=Math.min(lo,value-r);hi=Math.max(hi,value+r);
+  }
+  const offset=(hi+lo)*.5-dot(centre,axis);
+  for(let a=0;a<3;a++)centre[a]+=axis[a]*offset;
+  return hi-lo;
+ }
+ return Math.max(range(right)/aspect,range(up))*1.1;
+}
+function annotate(items,centre,x,y){
+ const root=$('tags'),width=cv.clientWidth,height=cv.clientHeight;
+ root.replaceChildren();
+ if(!$('labels').checked||width<310||!layers.bone.checked||playing)return;
+ function tag(name,props){
+  const el=document.createElementNS('http://www.w3.org/2000/svg',name);
+  for(const [k,v] of Object.entries(props))el.setAttribute(k,v);
+  root.append(el);return el;
+ }
+ const layout=items.map(b=>{
+  const v=sub(point(b.joint,b.centre),centre);
+  return {name:b.name.split(' · ')[0],u:(1+dot(x,v))*width/2,v:(1-dot(y,v))*height/2};
+ }).filter(b=>b.u>4&&b.u<width-4&&b.v>65&&b.v<height-42).sort((a,b)=>a.v-b.v);
+ const last=[57,57];
+ for(const b of layout){
+  let right=b.u>width*.5?0:1;
+  if(last[right]>b.v-22)right=1-right;
+  const py=Math.max(last[right]+22,b.v),px=right?width-14:14;
+  const edge=px+(right?-1:1)*(b.name.length*6.35+9);
+  if(py>height-45||py>b.v+68||Math.abs(edge-b.u)<20)continue;
+  last[right]=py;
+  tag('path',{d:'M'+b.u+','+b.v+' L'+(edge*.6+b.u*.4)+','+py+' H'+edge});
+  tag('circle',{cx:b.u,cy:b.v,r:2.6});
+  tag('text',{x:px,y:py+4,'text-anchor':right?'end':'start'}).textContent=b.name;
+ }
+}
+function render(pick=false){
+ const ratio=Math.min(devicePixelRatio,2),w=Math.max(1,Math.round(cv.clientWidth*ratio)),h=Math.max(1,Math.round(cv.clientHeight*ratio));
+ if(cv.width!==w)cv.width=w;if(cv.height!==h)cv.height=h;
+ const i=Math.floor(index),c=D.clips[clip.value],key=clip.value+'/'+i;
+ if(key!==lastPose){pose(c,i);lastPose=key}
+ const which=side==='right'?'right':'left';
+ const chosen=A.bones.find(b=>b.id===bone.value&&b.side===which);
+ const group=A.groups.find(r=>r.id===region.value);
+ const centre=chosen&&solo?point(chosen.joint,chosen.centre):group?anchor([group.focus,...(group.offset||[0,0,0])],which):mul(A.camera.centre,.001);
+ let span=chosen&&solo?chosen.span*1.42:group?group.height:A.camera.height*.001;
+ if(side==='both'){
+  const other=chosen&&solo?A.bones.find(b=>b.side==='right'&&b.id===chosen.id):null;
+  const rightCentre=other?point(other.joint,other.centre):group?anchor([group.focus,...(group.offset||[0,0,0])],'right'):centre;
+  const distance=Math.hypot(...sub(centre,rightCentre));
+  span+=distance*Math.min(1,Math.abs(Math.cos(yaw))+Math.abs(Math.sin(tilt)));
+  for(let a=0;a<3;a++)centre[a]=(centre[a]+rightCentre[a])*.5;
+ }
+ const e=[Math.sin(yaw)*Math.cos(tilt),Math.sin(tilt),Math.cos(yaw)*Math.cos(tilt)];
+ const right=unit(cross([0,1,0],e)),up=cross(e,right);
+ const scale=c&&!group?2*zoom/motionFit(c,centre,right,up,w/h):
+  2*zoom/span*Math.min(1,w/h*(group?1.1:1.9));
+ const x=mul(right,scale*h/w),y=mul(up,scale),z=mul(e,-.25);
+ const view=[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,centre),-dot(y,centre),-dot(z,centre),1];
+ g.viewport(0,0,w,h);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
+ g.enable(g.DEPTH_TEST);g.disable(g.BLEND);g.uniformMatrix4fv(U.view,false,view);g.uniform3fv(U.eye,e);
+ g.uniform3fv(U.light,unit(add(add(mul(right,-.52),mul(up,.84)),mul(e,.6))));
+ const visible=b=>(side==='both'||side===b.side)&&(!solo||(chosen?chosen.id===b.id:b.group===region.value));
+ if(layers.bone.checked)A.bones.forEach((b,k)=>{
+  if(!visible(b))return;
+  const color=chosen?(chosen.id===b.id?'ffc679':'9daaa9'):(group&&b.group!==group.id?'97a7a9':colors.bone);
+  draw(b.mesh,matrices[b.joint],pick?[(k+1)/255,0,0]:rgb(color),1,pick?2:0);
+ });
+ if(pick)return;
+ const named=A.bones.filter(b=>visible(b)&&b.side===which&&
+  (group?b.group===group.id:A.landmarks.includes(b.id)));
+ annotate(named,centre,x,y);
+ if(!solo){
+  for(const d of muscleDrawables)if(d.key!=='fascia'&&layers[d.key].checked&&(side==='both'||side===d.side))drawMuscleLayer(d,clip.value,i);
+  g.enable(g.BLEND);g.blendFuncSeparate(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA,g.ONE,g.ONE_MINUS_SRC_ALPHA);
+  g.depthMask(false);
+  if(layers.fascia.checked)for(const d of muscleDrawables)if(d.key==='fascia'&&(side==='both'||side===d.side))drawMuscleLayer(d,clip.value,i);
+  g.enable(g.CULL_FACE);g.cullFace(g.BACK);
+  if(layers.fat.checked)draw(skin,identity,rgb(colors.fat),.46,1,.008);
+  if(layers.skin.checked)draw(skin,identity,rgb(colors.skin),+$('opacity').value/100,1);
+  g.disable(g.CULL_FACE);g.depthMask(true);g.disable(g.BLEND);
+ }
+ $('percent').textContent=$('opacity').value+'%';
+ $('heading').textContent=A.label+' · '+(chosen?.name||group?.name||A.region);
+ $('caption').textContent=(side==='both'?'İki taraf':side==='left'?'Sol':'Sağ')+'   /   '+(layers.bone.checked?A.bones.filter(visible).length:0)+' kemik   ·   '+(solo?'İzole görünüm':'Anatomik önizleme');
+ $('info').textContent=chosen?(chosen.note||'Rig bağlantısı: '+A.names[chosen.joint]):'Bir kemiğe tıkla veya listeden bölge seç.';
+ $('guideNames').hidden=solo||!['muscle','tendon','fiber','fascia'].some(key=>layers[key].checked);
+ $('guideNote').textContent=solo?'Diğer katmanlar izolasyon sırasında gizli.':layers.fat.checked?
+  'Yağ katmanı 8 mm içeri alınmış örnek yüzeydir. Dağılım ölçülmedi.':
+  'Şematik katmanlar yerleşim denemesidir. Doku fiziği ve ölçülmüş kalınlık içermez.';
+ $('counter').textContent=c?(i+1)+' / '+c.count:'Dinlenme pozu';
+ frame.value=i;$('solo').classList.toggle('on',solo);
+ sides.forEach((b,i)=>b.classList.toggle('on',side===['left','right','both'][i]));
+}
+function tick(now){
+ const c=D.clips[clip.value];
+ if(playing&&c){
+  index+=Math.min(.08,(now-last)/1000)*Number($('speed').value)*(c.loop?c.count:c.count-1)/c.seconds;
+  if(c.loop)index%=c.count;
+  else if(index>=c.count-1){index=c.count-1;stop()}
+  dirty=true;
+ }
+ last=now;
+ if(dirty){render();dirty=false}
+ requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script></html>
