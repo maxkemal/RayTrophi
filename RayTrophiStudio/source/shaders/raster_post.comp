@@ -124,12 +124,9 @@ vec3 applyHazeToColor(vec3 c, vec2 uv, float d) {
     vec2 fuv = vec2(uv.x, 1.0 - uv.y);
     if (d >= 1.0) {
         // Sky: the sky-view LUT already holds the air to infinity -- only the
-        // height fog layer, out to fog_distance, covers it.
-        float aspect = float(max(pc.width, 1u)) / float(max(pc.height, 1u));
-        vec2 ndc = fuv * 2.0 - 1.0;
-        vec2 slope = ndc * vec2(pc.tanHalfFovY * aspect, pc.tanHalfFovY);
-        float cosView = inversesqrt(1.0 + dot(slope, slope));
-        return afApply(c, sampleHaze(fuv, pc.fogDistance * cosView, true));
+        // height fog layer covers it. The froxel ends that layer at fog_distance
+        // itself: read the last slice, not a point inside a 440 m wide one.
+        return afApply(c, sampleHaze(fuv, AF_MAX_DEPTH, true));
     }
     return afApply(c, sampleHaze(fuv, linearDepth(d), false));
 }

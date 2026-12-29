@@ -1389,7 +1389,9 @@ void main() {
         if (rayLen > 0.0 &&
             afProjectDirection(camOrigin, cam.lowerLeft.xyz, cam.horizontal.xyz, cam.vertical.xyz,
                                viewDir, froxelUV, cosView)) {
-            AerialSample a = afSample(atmosphereLUTs[3], froxelUV, rayLen * cosView, fogOnly);
+            // Sky: the froxel ends the fog at fog_distance itself, read its last slice.
+            AerialSample a = afSample(atmosphereLUTs[3], froxelUV,
+                                      fogOnly ? AF_MAX_DEPTH : rayLen * cosView, fogOnly);
             radiance = afApply(radiance, a);
         }
     }

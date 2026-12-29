@@ -2,6 +2,12 @@
 
 > **Durum:** CANLI — 2026-12-28 gün sonu. Aşağıdaki her madde kendi başına, boş sahnede koşar.
 
+## Shader: sis mesafesi halkaları (derleme gerekmez, Studio/Player yeniden açılır)
+
+1. (✔ Player, kullanıcı 29 Aralık) Karlı/yağışlı sahnede göğe bak, kamerayı çevir: ekran ortasında kamerayla gezen iç içe halka YOK. Varsa eski `atmosphere_aerial_froxel.spv` okunuyor.
+2. Ufukta ve arazide sis öncekiyle aynı; gökte sis biraz (~%10) daha yoğun olabilir (artık tam `fog_distance` kadar).
+3. RT görünümünde aynı bakış aynı sonucu verir (`raygen.spv` değişti).
+
 ## Derleme 44 — bulut şekli bölümü
 
 1. World > Clouds > **Cloud shape**: Puffiness 0 → 1 kümülüste kubbe açar; `world.get_clouds` aynı değeri döner.
