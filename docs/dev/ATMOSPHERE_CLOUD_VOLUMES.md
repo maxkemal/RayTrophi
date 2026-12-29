@@ -15,7 +15,7 @@
     (CloudParamsGPU 17552 B), RGBA16F atlas, `cloud_volume_gen.comp`
     (TEST elipsoidi). Kabuk yuvası 3 içinde, kutunun içindeki noktalar
     hacimden okunuyor. IPC: `sample_clouds mode=volume_sdf`,
-    `cloud_stats.backends[].volumes`. Panel: Storms → "Cell volumes".
+    `cloud_stats.backends[].volumes`. Panel: World > Clouds > Cloud shape → "Cell volumes".
 - **2026-10-14 derlendi, V0+V1 CANLI PASS** (Probe-CloudVolumes, viewport):
   LCL/tropopoz eşit; 8 yuva, 6 hacim; yükseklik 8252/8259 m, genişlik
   3373/3375 m (±2 voksel); iç sönüm sabit 0.261 = 0.261; kapatınca 5 taban

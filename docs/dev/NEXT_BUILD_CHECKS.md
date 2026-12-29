@@ -2,6 +2,12 @@
 
 > **Durum:** CANLI — 2026-12-28 gün sonu. Aşağıdaki her madde kendi başına, boş sahnede koşar.
 
+## Derleme 44 — bulut şekli bölümü
+
+1. World > Clouds > **Cloud shape**: Puffiness 0 → 1 kümülüste kubbe açar; `world.get_clouds` aynı değeri döner.
+2. Fırtına hücresi varken Anvil spread / Updraft turrets / Cell volumes bu bölümden değişir ve sonraki karede **geri sıçramaz** (sıçrarsa alan kayıt yamasında eksik).
+3. Hava bölümündeki fırtına ayarları (hücre sayısı, yarıçap, ömür) çalışmaya devam eder; nesne özelliklerindeki World clouds panelinde de aynı bölüm görünür.
+
 ## Derleme 43 — önce bunlar (29 Aralık gün sonu)
 
 1. **Hızlı shader derlemesi:** `raygen.spv` değiştir, Studio aç, Rendered'a geç → `render.rt_pipeline_status` `variant=linked`, ~5 sn; bir süre sonra `optimizing=false`. Çökerse `RT_VK_PIPELINE_LIBRARIES=0` ile aç. Kapanış derlemeyi beklememeli.

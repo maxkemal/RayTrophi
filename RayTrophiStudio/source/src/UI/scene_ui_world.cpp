@@ -1258,6 +1258,8 @@ void SceneUI::drawWorldContent(UIContext& ctx) {
                                 dw.freezing_level_m, dw.lightning_per_minute);
         }
 
+        cloudsChanged |= cloud_ui::drawShapeControls(clouds);
+
         static const char* kLayerNames[atmosphere::kMaxCloudLayers] = { "Layer 1 (low)", "Layer 2 (mid)", "Layer 3" };
         for (int i = 0; i < atmosphere::kMaxCloudLayers; ++i) {
             atmosphere::CloudLayer& l = clouds.layers[i];

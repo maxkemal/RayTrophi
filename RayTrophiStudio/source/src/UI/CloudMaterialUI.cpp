@@ -83,42 +83,7 @@ static bool drawStormControls(atmosphere::CloudState& clouds) {
     changed |= ImGui::DragFloat("Storm domain extent (m)", &s.extent_m, 100.0f, 1000.0f, 500000.0f, "%.0f");
     changed |= ImGui::DragFloat("Cell radius (m)", &s.cell_radius_m, 10.0f, 500.0f, 20000.0f, "%.0f");
     changed |= ImGui::DragFloat("Cell lifetime (s)", &s.lifetime_s, 10.0f, 120.0f, 14400.0f, "%.0f");
-    changed |= ImGui::SliderFloat("Updraft turrets", &s.turrets, 0.0f, 1.0f, "%.2f");
-    changed |= ImGui::SliderFloat("Rotation", &s.rotation, -1.0f, 1.0f, "%.2f");
-    changed |= ImGui::Checkbox("Storm column (cloud base to tropopause)", &s.column);
-    ImGui::BeginDisabled(!s.column);
-    changed |= ImGui::DragFloat("Tropopause / anvil altitude (m)", &s.column_top_m,
-                                10.0f, 2000.0f, 20000.0f, "%.0f");
-    changed |= ImGui::SliderFloat("Anvil spread", &s.anvil, 0.0f, 1.0f, "%.2f");
-    changed |= ImGui::SliderFloat("Wall cloud", &s.wall_cloud, 0.0f, 1.0f, "%.2f");
-    changed |= ImGui::SliderFloat("Mammatus", &s.mammatus, 0.0f, 1.0f, "%.2f");
-    ImGui::EndDisabled();
-    ImGui::TextWrapped("Storm column: each cell is its own cloud from the lowest layer's base "
-                       "to the tropopause (towers, overshooting tops, anvil downwind, wall cloud, "
-                       "mammatus); the layers step aside inside the cells. Off: the cells only "
-                       "raise the cover of the layers they sit in.");
-    // Storm cell volumes (docs/dev/ATMOSPHERE_CLOUD_VOLUMES.md).
-    ImGui::BeginDisabled(!s.column);
-    atmosphere::CloudVolumes& v = clouds.volumes;
-    changed |= ImGui::Checkbox("Cell volumes (3D signed distance)", &v.enabled);
-    ImGui::BeginDisabled(!v.enabled);
-    changed |= ImGui::SliderInt("Volume slots", &v.slots, 1, atmosphere::kMaxCloudVolumeSlots);
-    changed |= ImGui::DragFloat("Voxel size (m)", &v.voxel_m, 1.0f, 20.0f, 400.0f, "%.0f");
-    changed |= ImGui::DragFloat("Surface skin (m)", &v.skin_m, 1.0f, 5.0f, 500.0f, "%.0f");
-    changed |= ImGui::SliderFloat("Min development", &v.min_tower, 0.0f, 1.0f, "%.2f");
-    ImGui::EndDisabled();
-    ImGui::EndDisabled();
-    {
-        const atmosphere::ColumnLevels lv = atmosphere::columnLevels(clouds);
-        if (lv.valid) {
-            ImGui::Text("Column: LCL %.0f m, freezing %.0f m, tropopause %.0f m",
-                        lv.lcl_m, lv.freezing_m, lv.tropopause_m);
-        }
-    }
-    ImGui::TextWrapped("Cell volumes: developed cells are drawn from a generated 3D volume "
-                       "(%d m wide box, 16 MB per slot): thermal bubble towers, flat base with a "
-                       "wall cloud, anvil at the tropopause. The rest keep the column surface.",
-                       static_cast<int>(v.voxel_m * atmosphere::kCloudVolumeVoxels));
+    ImGui::TextDisabled("Tower, anvil and 3D volume settings: World > Clouds > Cloud shape");
     ImGui::Checkbox("Show cells in viewport", &StormGizmoUI::visible);
     ImGui::TextWrapped("Cells grow, mature (heavy rain, lightning) and dissipate (light, wide "
                        "rain), drifting with the climate wind. Stratiform rain = broad light "
@@ -270,9 +235,62 @@ static bool drawLightningControls(atmosphere::CloudState& clouds) {
 }
 
 bool drawMaterialControls(atmosphere::CloudState& clouds) {
-    bool changed = drawOpticalControls(clouds.material);
+    return drawOpticalControls(clouds.material);
+}
+
+// Every setting that changes the silhouette of the clouds, in one place. The
+// storm fields live in CloudStorms / CloudVolumes; where and when it storms
+// stays in drawStormControls.
+bool drawShapeControls(atmosphere::CloudState& clouds) {
+    bool changed = false;
+    if (!ImGui::TreeNodeEx("Cloud shape", ImGuiTreeNodeFlags_DefaultOpen)) {
+        return false;
+    }
     changed |= ImGui::SliderFloat("Puffiness (cumulus lobes)", &clouds.puffiness,
                                   0.0f, 1.0f, "%.2f");
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Round cauliflower lobes on cumulus layers and storm towers.\n"
+                          "0 = off. Flat stratus layers are not affected.");
+
+    ImGui::SeparatorText("Storm clouds");
+    atmosphere::CloudStorms& s = clouds.storms;
+    if (!s.enabled) {
+        ImGui::TextWrapped("No storm cells now: these settings show once cells exist "
+                           "(Weather > Storms / convective cells).");
+    }
+    changed |= ImGui::SliderFloat("Updraft turrets", &s.turrets, 0.0f, 1.0f, "%.2f");
+    changed |= ImGui::SliderFloat("Rotation", &s.rotation, -1.0f, 1.0f, "%.2f");
+    changed |= ImGui::Checkbox("Storm column (cloud base to tropopause)", &s.column);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Each cell is its own cloud from the lowest layer's base to the\n"
+                          "tropopause; the layers step aside inside the cells.\n"
+                          "Off: the cells only raise the cover of the layers.");
+    ImGui::BeginDisabled(!s.column);
+    changed |= ImGui::DragFloat("Tropopause / anvil altitude (m)", &s.column_top_m,
+                                10.0f, 2000.0f, 20000.0f, "%.0f");
+    changed |= ImGui::SliderFloat("Anvil spread", &s.anvil, 0.0f, 1.0f, "%.2f");
+    changed |= ImGui::SliderFloat("Wall cloud", &s.wall_cloud, 0.0f, 1.0f, "%.2f");
+    changed |= ImGui::SliderFloat("Mammatus", &s.mammatus, 0.0f, 1.0f, "%.2f");
+    // Storm cell volumes (docs/dev/ATMOSPHERE_CLOUD_VOLUMES.md).
+    atmosphere::CloudVolumes& v = clouds.volumes;
+    changed |= ImGui::Checkbox("Cell volumes (3D signed distance)", &v.enabled);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Developed cells are drawn from a generated 3D volume\n"
+                          "(%d m wide box, 16 MB per slot). The rest keep the column surface.",
+                          static_cast<int>(v.voxel_m * atmosphere::kCloudVolumeVoxels));
+    ImGui::BeginDisabled(!v.enabled);
+    changed |= ImGui::SliderInt("Volume slots", &v.slots, 1, atmosphere::kMaxCloudVolumeSlots);
+    changed |= ImGui::DragFloat("Voxel size (m)", &v.voxel_m, 1.0f, 20.0f, 400.0f, "%.0f");
+    changed |= ImGui::DragFloat("Surface skin (m)", &v.skin_m, 1.0f, 5.0f, 500.0f, "%.0f");
+    changed |= ImGui::SliderFloat("Min development", &v.min_tower, 0.0f, 1.0f, "%.2f");
+    ImGui::EndDisabled();
+    ImGui::EndDisabled();
+    const atmosphere::ColumnLevels lv = atmosphere::columnLevels(clouds);
+    if (lv.valid) {
+        ImGui::Text("Column: LCL %.0f m, freezing %.0f m, tropopause %.0f m",
+                    lv.lcl_m, lv.freezing_m, lv.tropopause_m);
+    }
+    ImGui::TreePop();
     return changed;
 }
 
@@ -355,6 +373,7 @@ void drawWorldCloudProperties(UIContext& ctx) {
     ImGui::TextDisabled("Material transport: Vulkan RT and RayFusion.");
     atmosphere::CloudState clouds = ctx.renderer.world.getClouds();
     bool changed = drawMaterialControls(clouds);
+    changed |= drawShapeControls(clouds);
     changed |= drawLightningControls(clouds);
     if (ImGui::TreeNodeEx("Layer optics", ImGuiTreeNodeFlags_DefaultOpen)) {
         for (int i = 0; i < atmosphere::kMaxCloudLayers; ++i) {
