@@ -4,6 +4,8 @@
 #include "Api/RtApiRigPoseAuthoring.h"
 #include "Api/RtApiRigIK.h"
 #include "Api/RtApiRig.h"
+#include "Api/RtApiRigSelection.h"
+#include "Animation/RigSelection.h"
 #include "scene_ui.h"
 #include "globals.h"
 #include "imgui.h"
@@ -15,6 +17,7 @@ namespace {
 struct IKDrag {
     bool active = false, changed = false, blocked = false;
     int load = -1, frame = -1;
+    int axisLock = 0; // 0=free, 1=X, 2=Y, 3=Z
     uint64_t revision = 0, serial = 0;
     std::string character, control, handle, error;
     Vec3 target, pole, world;
@@ -84,28 +87,83 @@ float controlVisualScale(const UIContext& ctx, int shadingMode, const nlohmann::
 }
 
 void drawTargetShape(ImDrawList* draw, const ImVec2& point, const std::string& shape,
-                     float scale, ImU32 color, bool selected) {
+                     float scale, ImU32 color, bool selected, bool hovered = false) {
     const float dpiScale = std::max(1.f, ImGui::GetFontSize() / 13.f);
-    const float size = (selected ? 15.f : 13.f) * scale * dpiScale;
-    const float thickness = (selected ? 3.f : 2.f) * dpiScale;
-    if (shape == "hand") {
+    const float size = (selected ? 15.f : (hovered ? 14.f : 13.f)) * scale * dpiScale;
+    const float thickness = (selected ? 3.f : (hovered ? 2.6f : 2.f)) * dpiScale;
+    if (hovered && !selected) {
+        draw->AddCircle(point, size + 4.f * dpiScale, IM_COL32(255, 255, 255, 190), 20,
+                        1.5f * dpiScale);
+    }
+    if (shape == "hand" || shape == "box") {
         draw->AddRect(ImVec2(point.x - size, point.y - size * .72f),
                       ImVec2(point.x + size, point.y + size * .72f), color, 3.f, 0, thickness);
-    } else if (shape == "foot") {
+    } else if (shape == "foot" || shape == "paw") {
         const ImVec2 points[] = {ImVec2(point.x - size, point.y - size * .55f),
                                  ImVec2(point.x + size * 1.25f, point.y - size * .35f),
                                  ImVec2(point.x + size, point.y + size * .55f),
                                  ImVec2(point.x - size, point.y + size * .55f)};
         draw->AddPolyline(points, 4, color, ImDrawFlags_Closed, thickness);
-    } else if (shape == "aim") {
+        if (shape == "paw") {
+            draw->AddCircleFilled(ImVec2(point.x + size * .55f, point.y - size * .85f),
+                                  2.2f * dpiScale, color);
+            draw->AddCircleFilled(ImVec2(point.x + size * .10f, point.y - size * .95f),
+                                  2.2f * dpiScale, color);
+            draw->AddCircleFilled(ImVec2(point.x - size * .35f, point.y - size * .85f),
+                                  2.2f * dpiScale, color);
+        }
+    } else if (shape == "aim" || shape == "aim_target") {
         draw->AddTriangle(ImVec2(point.x, point.y - size),
                           ImVec2(point.x + size, point.y + size),
                           ImVec2(point.x - size, point.y + size), color, thickness);
-    } else if (shape == "root") {
+        if (shape == "aim_target") {
+            draw->AddLine(ImVec2(point.x - size * 1.3f, point.y),
+                          ImVec2(point.x + size * 1.3f, point.y), color, thickness * .7f);
+            draw->AddLine(ImVec2(point.x, point.y - size * 1.3f),
+                          ImVec2(point.x, point.y + size * 1.3f), color, thickness * .7f);
+        }
+    } else if (shape == "root" || shape == "root_arrow") {
         draw->AddCircle(point, size, color, 24, thickness);
         draw->AddCircle(point, size * .62f, color, 24, thickness);
         draw->AddLine(ImVec2(point.x - size, point.y), ImVec2(point.x + size, point.y), color,
                       thickness);
+        if (shape == "root_arrow") {
+            draw->AddLine(ImVec2(point.x, point.y - size * 1.45f),
+                          ImVec2(point.x, point.y + size), color, thickness);
+            draw->AddLine(ImVec2(point.x, point.y - size * 1.45f),
+                          ImVec2(point.x - size * .4f, point.y - size * 1.0f), color, thickness);
+            draw->AddLine(ImVec2(point.x, point.y - size * 1.45f),
+                          ImVec2(point.x + size * .4f, point.y - size * 1.0f), color, thickness);
+        }
+    } else if (shape == "diamond") {
+        const ImVec2 points[] = {ImVec2(point.x, point.y - size),
+                                 ImVec2(point.x + size, point.y),
+                                 ImVec2(point.x, point.y + size),
+                                 ImVec2(point.x - size, point.y)};
+        draw->AddPolyline(points, 4, color, ImDrawFlags_Closed, thickness);
+    } else if (shape == "ellipse") {
+        constexpr int kSegs = 24;
+        ImVec2 pts[kSegs];
+        for (int i = 0; i < kSegs; ++i) {
+            const float a = static_cast<float>(i) * (6.2831853f / static_cast<float>(kSegs));
+            pts[i] = ImVec2(point.x + std::cos(a) * size * 1.25f,
+                            point.y + std::sin(a) * size * .72f);
+        }
+        draw->AddPolyline(pts, kSegs, color, ImDrawFlags_Closed, thickness);
+    } else if (shape == "wheel") {
+        draw->AddCircle(point, size, color, 24, thickness);
+        draw->AddCircle(point, size * .35f, color, 16, thickness);
+        for (int s = 0; s < 4; ++s) {
+            const float a = s * 1.5707963f;
+            draw->AddLine(point,
+                          ImVec2(point.x + std::cos(a) * size, point.y + std::sin(a) * size),
+                          color, thickness * .75f);
+        }
+    } else if (shape == "slider") {
+        draw->AddRect(ImVec2(point.x - size * 1.3f, point.y - size * .35f),
+                      ImVec2(point.x + size * 1.3f, point.y + size * .35f), color, 4.f, 0,
+                      thickness);
+        draw->AddCircleFilled(point, size * .32f, color);
     } else if (shape == "arc") {
         draw->PathArcTo(point, size, 3.65f, 5.78f, 14);
         draw->PathStroke(color, 0, thickness);
@@ -142,6 +200,8 @@ bool drawControlShapes(UIContext& ctx, int shadingMode, bool available, bool& hi
     std::string hoveredHandle;
     std::string hoveredBone;
     std::string hoveredSwitch;
+    std::string hoveredRegion;
+    ImVec2 hoveredPos(0.f, 0.f);
     bool switchToIK = false;
     for (const auto& row : data["controls"]) {
         const auto name = row["name"].get<std::string>();
@@ -157,12 +217,18 @@ bool drawControlShapes(UIContext& ctx, int shadingMode, bool available, bool& hi
         const bool enabled = row["enabled"].get<bool>() && row["blend"].get<float>() > 0.f;
         const bool contact = row["contact"].get<bool>();
         const int alpha = enabled ? 235 : 125;
+        const float hoverDx = io.MousePos.x - target.x;
+        const float hoverDy = io.MousePos.y - target.y;
+        const float hoverDist = std::sqrt(hoverDx * hoverDx + hoverDy * hoverDy);
+        const bool isHovered = hoverDist < 24.f * dpiScale;
         const ImU32 color = selected ? IM_COL32(255, 175, 50, 255)
+                            : isHovered ? IM_COL32(255, 225, 140, 255)
                             : side == "left" ? IM_COL32(90, 175, 255, alpha)
                             : side == "right" ? IM_COL32(255, 105, 105, alpha)
                                                 : IM_COL32(245, 220, 100, alpha);
         drawTargetShape(draw, target, targetDisplay.value("shape", std::string("ring")),
-                        targetDisplay.value("scale", 1.f) * visualScale, color, selected);
+                        targetDisplay.value("scale", 1.f) * visualScale, color, selected,
+                        isHovered);
         if (contact) {
             draw->AddCircleFilled(target,
                                   (selected ? 4.5f : 4.f) * visualScale * dpiScale,
@@ -171,14 +237,14 @@ bool drawControlShapes(UIContext& ctx, int shadingMode, bool available, bool& hi
                             (selected ? 6.5f : 6.f) * visualScale * dpiScale,
                             IM_COL32(225, 255, 238, 230), 16, 1.5f * dpiScale);
         }
-        const float dx = io.MousePos.x - target.x;
-        const float dy = io.MousePos.y - target.y;
-        const float distance = std::sqrt(dx * dx + dy * dy);
+        const float distance = hoverDist;
         if (distance < nearest) {
             nearest = distance;
             hoveredControl = name;
             hoveredHandle = "target";
             hoveredBone.clear();
+            hoveredRegion = display.value("semantic", std::string(enabled ? "IK" : "FK"));
+            hoveredPos = target;
         }
         if (!enabled && row["solver"] == "two_bone") {
             for (const auto& handle : row["fk_handles"]) {
@@ -256,6 +322,22 @@ bool drawControlShapes(UIContext& ctx, int shadingMode, bool available, bool& hi
     const bool uiOwnsMouse = ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow) ||
                              ImGui::IsPopupOpen(
                                  "", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
+    if (!uiOwnsMouse && (!hoveredControl.empty() || !hoveredBone.empty())) {
+        const std::string tipText = !hoveredControl.empty()
+                                        ? (hoveredControl + " [" + hoveredHandle +
+                                           (hoveredRegion.empty() ? "" : ", " + hoveredRegion) + "]")
+                                        : (hoveredBone + " [FK]");
+        const ImVec2 tipPos(hoveredPos.x + 16.f * dpiScale, hoveredPos.y - 24.f * dpiScale);
+        const ImVec2 tipSize = ImGui::CalcTextSize(tipText.c_str());
+        auto* fg = ImGui::GetForegroundDrawList();
+        fg->AddRectFilled(ImVec2(tipPos.x - 5.f, tipPos.y - 3.f),
+                          ImVec2(tipPos.x + tipSize.x + 5.f, tipPos.y + tipSize.y + 3.f),
+                          IM_COL32(20, 22, 28, 220), 4.f);
+        fg->AddRect(ImVec2(tipPos.x - 5.f, tipPos.y - 3.f),
+                    ImVec2(tipPos.x + tipSize.x + 5.f, tipPos.y + tipSize.y + 3.f),
+                    IM_COL32(255, 190, 90, 180), 4.f);
+        fg->AddText(tipPos, IM_COL32(250, 250, 250, 255), tipText.c_str());
+    }
     bool claimedClick = false;
     if (!uiOwnsMouse && !ImGuizmo::IsOver() && !ImGuizmo::IsUsing() &&
         ImGui::IsMouseClicked(0)) {
@@ -277,8 +359,25 @@ bool drawControlShapes(UIContext& ctx, int shadingMode, bool available, bool& hi
                 }
             }
         } else if (!hoveredBone.empty()) {
-            rtapi::selectRigBone(session.character, hoveredBone);
+            if (io.KeyShift) {
+                rtapi::selectRigBones(
+                    session.character, {hoveredBone}, hoveredBone, "toggle", hoveredBone);
+            } else {
+                rtapi::selectRigBone(session.character, hoveredBone);
+            }
         } else {
+            if (io.KeyShift) {
+                for (const auto& row : data["controls"]) {
+                    if (row["name"].get<std::string>() == hoveredControl) {
+                        const std::string tipBone = row.value("tip", std::string());
+                        if (!tipBone.empty()) {
+                            rtapi::selectRigBones(
+                                session.character, {tipBone}, tipBone, "toggle", tipBone);
+                        }
+                        break;
+                    }
+                }
+            }
             rtapi::selectRigControl(session.character, hoveredControl, hoveredHandle);
         }
         claimedClick = true;
@@ -432,12 +531,40 @@ bool drawRigIKGizmo(UIContext& ctx, int shadingMode, bool available, bool& hit) 
             for (int row = 0; row < 3; ++row)
                 matrix[col * 4 + row] = rotation.m[row][col];
     }
+    if (!io.WantCaptureKeyboard && !io.WantTextInput && !io.KeyCtrl && !io.KeyAlt) {
+        if (ImGui::IsKeyPressed(ImGuiKey_X)) {
+            drag.axisLock = (drag.axisLock == 1) ? 0 : 1;
+        } else if (ImGui::IsKeyPressed(ImGuiKey_Y)) {
+            drag.axisLock = (drag.axisLock == 2) ? 0 : 2;
+        } else if (ImGui::IsKeyPressed(ImGuiKey_Z)) {
+            drag.axisLock = (drag.axisLock == 3) ? 0 : 3;
+        }
+    }
+    if (!drag.active && drag.axisLock != 0 && ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+        drag.axisLock = 0;
+        hit = true;
+    }
+    ImGuizmo::OPERATION op = rotating ? ImGuizmo::ROTATE : ImGuizmo::TRANSLATE;
+    if (drag.axisLock == 1) {
+        op = rotating ? ImGuizmo::ROTATE_X : ImGuizmo::TRANSLATE_X;
+    } else if (drag.axisLock == 2) {
+        op = rotating ? ImGuizmo::ROTATE_Y : ImGuizmo::TRANSLATE_Y;
+    } else if (drag.axisLock == 3) {
+        op = rotating ? ImGuizmo::ROTATE_Z : ImGuizmo::TRANSLATE_Z;
+    }
     ImGuizmo::BeginFrame();
     ImGuizmo::SetOrthographic(ortho);
     ImGuizmo::SetRect(0, 0, io.DisplaySize.x, io.DisplaySize.y);
     drawRigSplineGuide(row, view, projection, session.controlHandle);
-    ImGuizmo::Manipulate(view, projection, rotating ? ImGuizmo::ROTATE : ImGuizmo::TRANSLATE,
-                         ImGuizmo::WORLD, matrix);
+    ImGuizmo::Manipulate(view, projection, op, ImGuizmo::WORLD, matrix);
+    if (drag.axisLock != 0) {
+        const char* axisLabel =
+            drag.axisLock == 1 ? "Axis Lock: X" : (drag.axisLock == 2 ? "Axis Lock: Y" : "Axis Lock: Z");
+        const ImU32 axisColor = drag.axisLock == 1   ? IM_COL32(255, 95, 95, 255)
+                                : drag.axisLock == 2 ? IM_COL32(110, 230, 110, 255)
+                                                     : IM_COL32(100, 165, 255, 255);
+        ImGui::GetForegroundDrawList()->AddText(ImVec2(30, 132), axisColor, axisLabel);
+    }
     const bool usingNow = ImGuizmo::IsUsing();
     hit = hit || usingNow || ImGuizmo::IsOver();
     if (!drag.error.empty())

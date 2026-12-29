@@ -42,6 +42,7 @@ bool rasterStageMarkIsOutsideRenderPass(RasterStage stage) {
         // marked by their own recorders right after vkCmdDispatch.
         case RasterStage::RtShadow:
         case RasterStage::ScreenGiTrace:
+        case RasterStage::ScreenGiTemporal:
         case RasterStage::ScreenGiFilter:
         case RasterStage::Reflection:
         case RasterStage::ReflectionFilter:

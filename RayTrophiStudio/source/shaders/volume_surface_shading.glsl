@@ -1083,12 +1083,10 @@
                                     // halve point and sun lighting for no reason.
                                     contrib = brdf * Li * NdotL / max(pdf_select, 1e-6);
                                 } else {
+                                    // Area/spot cannot be hit by a BSDF ray: MIS weight 1.
                                     float pdfL = compute_light_pdf_gl(lights.l[lightIdx], dist, 1.0)
                                                * pdf_select;
-                                    float pdfB = pdf_brdf_gl(N, V, wi, ss.roughness);
-                                    contrib = brdf * Li * NdotL
-                                            * power_heuristic(pdfL, pdfB)
-                                            / max(pdfL, 1e-6);
+                                    contrib = brdf * Li * NdotL / max(pdfL, 1e-6);
                                 }
 
                                 if (neeResinActive) {

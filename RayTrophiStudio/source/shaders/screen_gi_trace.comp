@@ -5,27 +5,17 @@
 layout(local_size_x=8,local_size_y=8) in;
 const float RF_PI=3.14159265358979323846;
 layout(set=0,binding=0) uniform accelerationStructureEXT rfScene;
-// light.w  = gölgelendirilebilen örnek orani (radyans guveni)
-// surface  = xyz geometrik normal, w derinlik
-// aux.x    = OLCULEN gokyuzu gorunurlugu [0,1]
-// aux.y    = gorunurluk verdikti veren ornek orani (0 = OLCUM YOK)
-// ★★★★★ aux, light.w'den AYRI bir guven tasir ve bu ayrim bu gecisin BUTUN
-//   MESELESI. Bir isin duvara carpip malzemesi cozulemediginde radyansi
-//   BILINMEZ ama gorusun KAPALI oldugu OLCULMUSTUR. Ikisini tek sayiya
-//   katlamak, "ne kadar isik geldigini bilmiyorum"u "onumde hicbir sey yok"a
-//   cevirir -- ve tuketici o orani ENGELSIZ gokyuzuyle doldurdugu icin
-//   engellenen her isin pikseli KARARTMAK yerine AYDINLATIR.
-struct GiPixel { vec4 light; vec4 surface; vec4 aux; };
-layout(set=0,binding=1,std430) writeonly buffer RawGi { uvec4 rawMeta; GiPixel raw[]; };
+// GiPixel.light.w  = share of samples that could be shaded (radiance confidence)
+// GiPixel.visibility = local contact openness and the share of samples with a
+// verdict. It carries its own confidence: a ray that hits a wall whose material
+// cannot be resolved has unknown radiance but measured occlusion, and folding the
+// two into one number would turn that wall into open sky in the consumer.
+#include "screen_gi_pixel.glsl"
+layout(set=0,binding=1,std430) writeonly buffer RawGi { uvec4 rawMeta; vec4 rawGate; GiPixel raw[]; };
 layout(set=0,binding=2) uniform sampler2D rfEnvRadiance;
 layout(set=0,binding=3) uniform sampler2D giDepth;
-layout(push_constant) uniform Push {
-    mat4 invViewProj;
-    vec4 params; // bounce helper uses z = maximum trace distance
-    // x = zamansal birikim karesi (TAA ornek indisi; 0 = birikim yok)
-    vec4 params2; // z = scene light count, w = bindless capacity
-    uvec4 shape; // width, height, samples, spatial filter radius
-} pc;
+#include "screen_gi_push.glsl"
+#include "screen_gi_stats.glsl"
 vec2 rfDirectionToUv(vec3 d) {
     d=normalize(d);
     return vec2(fract(atan(d.z,d.x)/(2.0*RF_PI)+0.5),acos(clamp(d.y,-1.0,1.0))/RF_PI);
@@ -33,158 +23,212 @@ vec2 rfDirectionToUv(vec3 d) {
 // No pixel-wide atomic hot spot. Probe dispatches retain their own counters.
 #define RF_BOUNCE_COUNT(counter)
 #define RF_ENV_SCALE pc.params2.y
-// ★★★★★ Emissive UCGEN NEE bu gecise ACIK. Onemli olan yer BURASI, ikinci
-//   sicrama degil: emissive bir lambanin yandaki duvari aydinlatmasi BIRINCI
-//   sicramadir ve bugune kadar o duvarin yarim kure isininin SANSINA
-//   bulunuyordu. Sayi 0 ise hem NEE hem emission bastirmasi kapali kalir --
-//   ikisi ayni kapiya bagli olmak zorunda.
-#define RF_EMISSIVE_COUNT uint(pc.params.x)
+#define RF_HAS_TERRAIN_LAYERS 1
+#define RF_HAS_MULTI_BOUNCE 1
+// A sky-bake field (spacing.y == 0) has no occlusion: it must not light a hit.
+#define RF_PREV_PROBE_SCALE (rfPrevSpacing.y > 0.0 ? RF_ENV_SCALE : 0.0)
+// The layer count does not depend on a live probe field here.
+#define RF_TERRAIN_LAYER_COUNT uint(pc.params.w)
 #include "rayfusion_probe_bounce.glsl"
+#include "probe_field.glsl"
 #include "screen_gi_surface.glsl"
+
+struct GiHit {
+    uint type, instance, primitive;
+    float t;
+    vec2 bary;
+    mat4x3 objectToWorld;
+};
+GiHit giTraceSegment(vec3 origin, vec3 direction, float tmin, float tmax) {
+    GiHit hit;
+    hit.instance = 0u; hit.primitive = 0u; hit.t = 0.0;
+    hit.bary = vec2(0.0); hit.objectToWorld = mat4x3(1.0);
+    rayQueryEXT query;
+    rayQueryInitializeEXT(query,rfScene,gl_RayFlagsNoOpaqueEXT,0xFEu /* camera mask */,origin,tmin,direction,tmax);
+    uint candidates = 0u;
+    while (rayQueryProceedEXT(query)) {
+        // Bounded like rfClear: past the cap a triangle counts as solid.
+        if (++candidates > 32u && rayQueryGetIntersectionTypeEXT(query, false) ==
+                gl_RayQueryCandidateIntersectionTriangleEXT) {
+            rayQueryConfirmIntersectionEXT(query);
+            break;
+        }
+        uint candType = rayQueryGetIntersectionTypeEXT(query, false);
+        if (candType == gl_RayQueryCandidateIntersectionTriangleEXT) {
+            if (rfCandidateOccludes(
+                    uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false)),
+                    uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false)),
+                    rayQueryGetIntersectionBarycentricsEXT(query, false))) {
+                rayQueryConfirmIntersectionEXT(query);
+            }
+        } else if (candType == gl_RayQueryCandidateIntersectionAABBEXT) {
+            if (uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false)) ==
+                RF_SPHERE_CUSTOM_INDEX) {
+                uint primId = uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false));
+                float tHit = 0.0;
+                if (primId < rfSpheres.length() &&
+                    rfIntersectSphereRay(origin, direction, tmin, tmax,
+                                         rfSpheres[primId].centerRadius, tHit)) {
+                    rayQueryGenerateIntersectionEXT(query, tHit);
+                }
+            }
+        }
+    }
+    hit.type = rayQueryGetIntersectionTypeEXT(query, true);
+    if (hit.type != gl_RayQueryCommittedIntersectionNoneEXT) {
+        hit.instance = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, true));
+        hit.primitive = uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, true));
+        hit.t = rayQueryGetIntersectionTEXT(query, true);
+        if (hit.type == gl_RayQueryCommittedIntersectionTriangleEXT) {
+            hit.bary = rayQueryGetIntersectionBarycentricsEXT(query, true);
+            hit.objectToWorld = rayQueryGetIntersectionObjectToWorldEXT(query, true);
+        }
+    }
+    return hit;
+}
+
+// A probe already integrates a cosine hemisphere. Sampling it along
+// another cosine-distributed direction convolves it twice. Use the receiver
+// normal for misses and the secondary surface normal for hits.
+bool giProbeEndpoint(vec3 position, vec3 direction, out vec3 radiance,
+                     out float coverage) {
+    radiance = vec3(0.0); coverage = 0.0;
+    if (rfGridMinimum.w == 0 || rfGridCounts.w <= 0 || !(rfGridSpacing.y > 0.0)) return false;
+    RfProbeCombined probe = rfSampleProbeCombined(position, direction, direction, direction,
+                                                  true, false, false, 1.0);
+    if (!probe.probeLit || !(probe.coverage > 0.0)) return false;
+    vec3 ambient = probe.irradiance;
+    if (rfGridMinimum.w > 1) {
+        vec3 sky = textureLod(rfEnvRadiance, rfDirectionToUv(direction),
+                              rfEnvHemisphereLod(1u)).rgb;
+        ambient = rfApplyShadowFill(ambient, max(sky, vec3(0)));
+    }
+    radiance = ambient * RF_ENV_SCALE;
+    coverage = clamp(probe.coverage, 0.0, 1.0);
+    return !any(isnan(radiance)) && !any(isinf(radiance));
+}
+
+// Resolve the committed material once. The cache supplies incident light,
+// including sky and indirect transport. No secondary visibility query.
+bool giCachedHit(GiHit hit, vec3 position, vec3 direction, uint seed, out vec3 radiance) {
+    RfBounceMaterial m;
+    vec3 n;
+    vec2 uv = vec2(0), rawUv = vec2(0);
+    bool valid = false;
+    if (hit.type == gl_RayQueryCommittedIntersectionGeneratedEXT) {
+        if (hit.instance != RF_SPHERE_CUSTOM_INDEX || hit.primitive >= rfSpheres.length()) return false;
+        RfSphereRecord sphere = rfSpheres[hit.primitive];
+        if (sphere.materialId >= rfMaterials.length()) return false;
+        m = rfMaterials[sphere.materialId];
+        n = position - sphere.centerRadius.xyz;
+    } else {
+        uvec2 addr;
+        uvec3 corner;
+        if (!rfResolveHit(hit.instance, hit.primitive, hit.bary, m, uv, rawUv, valid, addr, corner))
+            return false;
+        RfPositions vertices = RfPositions(addr);
+        vec3 a = hit.objectToWorld * vec4(rfReadPosition(vertices, corner.x), 1);
+        vec3 b = hit.objectToWorld * vec4(rfReadPosition(vertices, corner.y), 1);
+        vec3 c = hit.objectToWorld * vec4(rfReadPosition(vertices, corner.z), 1);
+        n = cross(b - a, c - a);
+    }
+    if (m.diffuse.w < 0.5 || dot(n,n) < 1e-16) return false;
+    n = normalize(n);
+    if (dot(n, direction) > 0.0) n = -n;
+    vec3 base = m.diffuse.rgb, emission = m.emission.rgb;
+    float metal = m.uvTiling.w, spec = m.scalars.x, coat = m.scalars.w;
+    if ((m.textures2.y & RF_MAT_FLAG_TERRAIN) != 0u) {
+        if (!valid || !rfSampleTerrainAlbedo(m.textures2.w, rawUv, base)) return false;
+        emission = vec3(0);
+        metal = coat = 0.0;
+        spec = 0.5;
+    } else {
+        if (valid && rfValidTexture(m.textures.x))
+            base = sampleMaterialTextureLod(uint(m.textures.x), uv, 0.0).rgb;
+        if (valid && rfValidTexture(m.textures.y))
+            emission *= sampleMaterialTextureLod(uint(m.textures.y), uv, 0.0).rgb;
+        if (valid && rfValidTexture(m.textures.w))
+            metal = samplePackedMetallic(sampleMaterialTextureLod(uint(m.textures.w), uv, 0.0), m.textures2.y);
+        if (valid && rfValidTexture(m.textures2.x))
+            spec *= clamp(sampleMaterialTextureLod(uint(m.textures2.x), uv, 0.0).r, 0.0, 1.0);
+        if (m.scalars.z > 0.0 && rfRandom(seed) < m.scalars.z) n = -n;
+    }
+    float f0 = clamp(0.08 * spec, 0.0, 1.0);
+    metal = clamp(metal, 0.0, 1.0);
+    vec3 diffuse = base * (1.0-metal) * (1.0-f0) * (20.0/21.0) * (1.0-0.04*coat);
+    diffuse += 0.45 * mix(vec3(f0), base, metal);
+    vec3 cached;
+    radiance = emission;
+    float coverage;
+    if (RF_PREV_PROBE_SCALE > 0.0 && giProbeEndpoint(position, n, cached, coverage))
+        radiance += diffuse * cached;
+    else if (!any(greaterThan(emission, vec3(0)))) return false;
+    return !any(isnan(radiance)) && !any(isinf(radiance));
+}
+
 void main() {
-    ivec2 pixel=ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(pixel,ivec2(pc.shape.xy)))) return;
-    uint index=uint(pixel.y)*pc.shape.x+uint(pixel.x);
+    ivec2 texel=ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(texel,ivec2(pc.shape.xy)))) return;
+    uint index=uint(texel.y)*pc.shape.x+uint(texel.x);
+    ivec2 pixel=giSourcePixel(texel);
     vec3 p,n; float z,bias;
     raw[index].light=vec4(0);
-    raw[index].surface=vec4(0,0,0,1);
-    raw[index].aux=vec4(0);
-    if (!giSurface(pixel,p,n,z,bias) || bias>=pc.params.z) return;
-    raw[index].surface=vec4(n,z);
+    raw[index].position=vec3(0);
+    raw[index].normal=0u;
+    raw[index].visibility=vec2(0);
+    raw[index].history=0u;
+    raw[index].depth=1.0;
+    if (!giSurface(pixel,p,n,z,bias) || bias+0.001>=giNearDistance()) return;
+    raw[index].position=p;
+    raw[index].normal=giPackNormal(n);
+    raw[index].depth=z;
+    if (!giCheckerActive(texel)) return;
+    bool measure = giStatsPixel(texel);
+    uint probeEnds = 0u;
+    // Include the origin offset in the maximum world-space reach.
+    float nearDistance = giNearDistance()-bias;
     vec3 tangent=normalize(cross(abs(n.y)<0.99?vec3(0,1,0):vec3(1,0,0),n));
-    // ★★★★★ KARE ILE DEGISEN TOHUM. Eskiden `rfHash(index+1u)` idi ve yorumu
-    //   "independent of frame number: no temporal accumulation" diyordu -- o
-    //   zaman DOGRU bir tercihti: ortalamasini alacak bir sey yokken donmus
-    //   gurultu en azindan TITREMEZ.
-    //
-    //   2026-09-14'te raster TAA eklendi ve bu tercihi TERSINE CEVIRDI. Donmus
-    //   gurultu her karede AYNI oldugu icin TAA onu ortalayamaz; 16 kare
-    //   biriktirmek ayni goruntuyu 16 kez toplamak demektir. Yani gurultu,
-    //   yakinsayan bir TAA'nin altinda bile aynen durur -- ve belirtisi
-    //   "TAA calismiyor" gibi okunur, oysa TAA dogru calisir, ortalayacak
-    //   FARK yoktur.
-    //
-    // ★★★ Sayac olarak `m_taaFrameIndex` kullaniliyor, ve bu bilincli:
-    //   TAA kapaliyken 0'da kalir, yani tohum yine sabitlenir ve donmus gurultu
-    //   geri gelir -- ortalama alacak bir sey yokken ZATEN dogru olan davranis.
-    //   Tohum tam olarak biriktiren bir sey varken, o kadar sure cozulur.
-    //   4 ornek x 16 kare = 64 etkin ornek, ISIN SAYISI ARTMADAN.
+    // One R2 step per visit to this checker colour.
     uint seed=rfHash(index+1u+uint(pc.params2.x)*2654435761u);
-    float rotation=rfRandom(seed);
+    // R2 sequence over frames, offset per texel: consecutive frames fill the
+    // hemisphere evenly, which the history turns into far less noise.
+    const uint offsetA=rfHash(index*2u+7u), offsetB=rfHash(index*2u+8u);
     vec3 sum=vec3(0);
-    uint supportedSamples=0u;
-    // ★★★ Gorunurluk muhasebesi radyans muhasebesinden AYRI yurur.
-    //   skySamples   : isin hicbir seye carpmadi -> o yonde gokyuzu GORUNUYOR
-    //   blockedSamples: isin bir seye carpti -> o yonde gokyuzu KAPALI,
-    //                   malzemesini cozebilsek de cozemesek de.
-    // ★★ Yonler KOSINUS agirlikli PDF'ten cekildigi icin duz oran ZATEN
-    //   kosinus agirlikli ortalama gorunurluktur. Buraya ayrica bir cos(theta)
-    //   carpani eklemek tahmini IKI KEZ agirliklandirip yanli hale getirir.
-    uint skySamples=0u;
-    uint blockedSamples=0u;
+    float supported = 0.0;
+    float openContact = 0.0;
     for (uint sampleIndex=0u;sampleIndex<pc.shape.z;++sampleIndex) {
-        float u=(float(sampleIndex)+rfRandom(seed))/float(pc.shape.z);
-        float phi=2.0*RF_PI*fract(rotation+float(sampleIndex)*0.61803398875);
+        uint sequence=(uint(pc.params2.x)>>1u)*pc.shape.z+sampleIndex;
+        float u=float((offsetA+sequence*3242174889u)>>8)/16777216.0;
+        float phi=2.0*RF_PI*float((offsetB+sequence*2447445414u)>>8)/16777216.0;
         vec3 direction=tangent*(sqrt(u)*cos(phi))+cross(n,tangent)*(sqrt(u)*sin(phi))+n*sqrt(1.0-u);
         vec3 origin=p+n*bias;
-        rayQueryEXT query;
         vec3 radiance=vec3(0);
-        rayQueryInitializeEXT(query,rfScene,gl_RayFlagsNoOpaqueEXT,0xFEu /* camera mask */,origin,0.001,direction,pc.params.z);
-        while (rayQueryProceedEXT(query)) {
-            uint candType = rayQueryGetIntersectionTypeEXT(query, false);
-            if (candType == gl_RayQueryCandidateIntersectionTriangleEXT) {
-                if (rfCandidateOccludes(
-                        uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false)),
-                        uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false)),
-                        rayQueryGetIntersectionBarycentricsEXT(query, false))) {
-                    rayQueryConfirmIntersectionEXT(query);
-                }
-            } else if (candType == gl_RayQueryCandidateIntersectionAABBEXT) {
-                if (uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false)) ==
-                    RF_SPHERE_CUSTOM_INDEX) {
-                    uint primId = uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false));
-                    float tHit = 0.0;
-                    if (primId < rfSpheres.length() &&
-                        rfIntersectSphereRay(origin, direction, 0.001, pc.params.z,
-                                             rfSpheres[primId].centerRadius, tHit)) {
-                        rayQueryGenerateIntersectionEXT(query, tHit);
-                    }
-                }
-            }
+        GiHit hit=giTraceSegment(origin,direction,0.001,nearDistance);
+        // Taper the last fifth into the same endpoint estimate as a miss.
+        // Only local occlusion applies to fallback sky. Probe radiance already
+        // contains distant visibility and must never be attenuated again.
+        float contact = hit.type == gl_RayQueryCommittedIntersectionNoneEXT
+            ? 0.0 : 1.0 - smoothstep(0.8*nearDistance, nearDistance, hit.t);
+        openContact += 1.0-contact;
+        if (contact > 0.0 && giCachedHit(hit, origin+direction*hit.t, direction,
+                                        rfHash(seed+sampleIndex), radiance)) {
+            sum += max(radiance, vec3(0))*contact;
+            supported += contact;
         }
-        uint hitType = rayQueryGetIntersectionTypeEXT(query, true);
-        if (hitType == gl_RayQueryCommittedIntersectionNoneEXT) {
-            ++skySamples;
-            // Finite-distance experiment: geometry beyond the radius is approximated by environment.
-            // ★★★★★ MIP 0 DEGIL: bu bir yarim kure integralinin tek ornegi ve mip 0
-            //   ayni maliyete secilebilecek EN YUKSEK VARYANSLI seviyeydi. Gurultunun
-            //   atmosferli sahnelerdeki ana kokuydu -- bkz. rfEnvHemisphereLod.
-            radiance=max(textureLod(rfEnvRadiance,rfDirectionToUv(direction),
-                                    rfEnvHemisphereLod(pc.shape.z)).rgb,vec3(0))*RF_ENV_SCALE;
-        } else {
-            // ★★★★★ ENGEL, asagidaki HICBIR eleme kapisindan ONCE sayilir.
-            //   Buraya girmis olmak "isin bir yuzeye carpti" demektir; altta
-            //   elenen sey o yuzeyin RENGI, VARLIGI degil. Bu satiri elemenin
-            //   altina tasimak, cozulemeyen her duvari "acik gokyuzu" ilan eder
-            //   -- olculmus bir engeli, olcumun YOKLUGUNA cevirir.
-            ++blockedSamples;
-            uint instance = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, true));
-            if (hitType == gl_RayQueryCommittedIntersectionGeneratedEXT) {
-                if (instance != RF_SPHERE_CUSTOM_INDEX) continue;
-                uint primId = uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, true));
-                vec3 hitPos = origin + direction * rayQueryGetIntersectionTEXT(query, true);
-                radiance = rfSphereBounceRadiance(
-                    primId, hitPos, direction, 0.005, pc.params.z,
-                    uint(pc.params2.z), uint(pc.params2.w), rfHash(seed + sampleIndex));
-            } else {
-                uint triangle=uint(rayQueryGetIntersectionPrimitiveIndexEXT(query,true));
-                vec2 bary=rayQueryGetIntersectionBarycentricsEXT(query,true);
-                RfBounceMaterial mat; vec2 uv; bool validUv; uvec2 addr; uvec3 corner;
-                // Reject this SAMPLE, not all work already measured for the pixel.
-                // Whole-pixel rejection made usable coverage decrease as q^samples.
-                if (!rfResolveHit(instance,triangle,bary,mat,uv,validUv,addr,corner) || mat.diffuse.w<0.5) continue;
-                // ★★★★★ Arka yuz REDDEDILMEZ. `rfBounceRadiance` normali gelen isina
-                //   dogru cevirir (satir ~373), tipki referans `closesthit.rchit`
-                //   gibi. Eski `continue`, kapali bir ic mekanda orneklerin buyuk
-                //   cogunlugunu atiyordu -- ve atilan her ornek `supportedSamples`
-                //   disinda kaldigi icin tuketici o orani ENGELSIZ gokyuzuyle
-                //   dolduruyordu: engellenen isin pikseli karartmak yerine
-                //   AYDINLATIYORDU.
-                radiance=rfBounceRadiance(instance,triangle,rayQueryGetIntersectionObjectToWorldEXT(query,true),bary,
-                    origin+direction*rayQueryGetIntersectionTEXT(query,true),direction,rfHash(seed+sampleIndex));
-            }
+        float coverage;
+        if (contact < 1.0 && giProbeEndpoint(p, n,
+                                             radiance, coverage)) {
+            float w = (1.0-contact)*coverage;
+            sum += max(radiance, vec3(0))*w;
+            supported += w;
+            if (contact == 0.0) ++probeEnds;
         }
-        if (any(isnan(radiance)) || any(isinf(radiance))) continue;
-        sum+=max(radiance,vec3(0));
-        ++supportedSamples;
     }
-    // ★★★★★ NEE BIRINCI yuzeyde, ornek dongusunun DISINDA: bu bir yarim kure
-    //   ornegi degil, dogrudan isik ornegi. Icine koymak onu ornek sayisiyla
-    //   carpip sonra bolmek olurdu -- ayni deger, bosa atilmis golge isinlari.
-    // ★ Cift sayim yok: `rfBounceRadiance` bu listede temsil edilen bir
-    //   malzemenin emission'ini artik DONDURMUYOR (tek sayim kapisi).
-    // Gorunurluk, radyanstan BAGIMSIZ yazilir: asagidaki erken donuslerin
-    // hicbiri bu olcumu dusurmemeli.
-    {
-        const uint verdicts=skySamples+blockedSamples;
-        raw[index].aux=verdicts>0u
-            ? vec4(float(skySamples)/float(verdicts),
-                   float(verdicts)/float(pc.shape.z),0.0,0.0)
-            : vec4(0.0);   // OLCUM YOK -- 1.0 degil. Varsayilan bir olcum degildir.
+    if (measure) {
+        atomicAdd(giStats.traceSampled,1u);
+        if (probeEnds>0u) atomicAdd(giStats.probeEnds,probeEnds);
     }
-    vec3 emissive=rfEmissiveNee(p+n*bias,n,seed);
-    if (any(isnan(emissive)) || any(isinf(emissive))) emissive=vec3(0);
-    if (supportedSamples==0u) {
-        // ★★★ Yarim kure orneklerinin hepsi elendiginde bile NEE katkisi
-        //   GECERLIDIR: o golge isini gercekten atildi ve gercekten ulasti.
-        //   Burada donmek, olculmus bir isigi atmak olurdu. `light.w` yine
-        //   0 kalir -- tuketici ambient'i kendi fallback'iyle harmanlar.
-        if (any(greaterThan(emissive,vec3(0.0))))
-            raw[index].light=vec4(max(emissive,vec3(0)),1.0/float(pc.shape.z));
-        return;
-    }
-    vec3 result=emissive+sum/float(supportedSamples); // cosine PDF cancels Lambert's 1/pi
-    if (any(isnan(result)) || any(isinf(result))) return;
-    // Consumer mixes only the unknown fraction with its established ambient.
-    raw[index].light=vec4(max(result,vec3(0)),float(supportedSamples)/float(pc.shape.z));
+    raw[index].visibility = vec2(openContact/float(pc.shape.z), 1.0);
+    if (supported > 0.0)
+        raw[index].light = vec4(sum/supported, min(supported/float(pc.shape.z),1.0));
 }

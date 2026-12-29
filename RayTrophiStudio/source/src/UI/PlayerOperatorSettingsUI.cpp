@@ -393,6 +393,9 @@ static void renderSettings(const json &render) {
             if (rtPath && sceneLighting && render.value("rt_shadow_supported", false)) {
                 toggle("player.render_rt_shadow", "RT hardware shadows", "rt_shadow");
             }
+            if (rtPath && sceneLighting && render.value("screen_gi_supported", false)) {
+                toggle("player.render_screen_gi", "Ray-traced indirect light", "screen_gi");
+            }
             if (toggle("player.render_light_probes", "Light probes (GI)", "probe_enabled")) {
                 ImGui::Indent(S(16));
                 toggle("player.render_probe_follow_camera", "Probes follow active camera",

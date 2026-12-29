@@ -356,6 +356,9 @@ struct CloudState {
     // Scene-local material carrying a baked overhead height field. -1 disables it.
     int shelter_material_id = -1;
 
+    // B1-2 cauliflower puffiness (0..1, default 0 = current look bit-identical).
+    float puffiness = 0.0f;
+
     bool anyEnabled() const;
 };
 

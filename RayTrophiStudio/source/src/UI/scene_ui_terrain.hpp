@@ -20,6 +20,7 @@
 #include "OptixAccelManager.h"
 #include "Backend/VulkanBackend.h"
 #include <TerrainManager.h>
+#include "Terrain/GroundTrackService.h"
 #include "PrincipledBSDF.h" // For layer texture editing
 #include <set>
 #include <random>
@@ -597,6 +598,26 @@ void SceneUI::drawTerrainPanel(UIContext& ctx) {
                             }
                         }
                         ImGui::PopItemWidth();
+                    if (!semanticSlot) {
+                        if (t->layer_soil.size() < TerrainObject::kMaxLayerSlots) {
+                            t->layer_soil.resize(TerrainObject::kMaxLayerSlots, "auto");
+                        }
+                        static const char* kLayerSoilOptions[] = {
+                            "auto", "dry_soil", "damp_soil", "wet_mud", "rock", "snow"
+                        };
+                        int layerSoilIdx = 0;
+                        for (int si = 0; si < IM_ARRAYSIZE(kLayerSoilOptions); ++si) {
+                            if (t->layer_soil[i] == kLayerSoilOptions[si]) {
+                                layerSoilIdx = si;
+                                break;
+                            }
+                        }
+                        ImGui::SetNextItemWidth(160.0f);
+                        if (ImGui::Combo("Soil", &layerSoilIdx, kLayerSoilOptions, IM_ARRAYSIZE(kLayerSoilOptions))) {
+                            t->layer_soil[i] = kLayerSoilOptions[layerSoilIdx];
+                            ProjectManager::getInstance().markModified();
+                        }
+                    }
                     
                     // Overlay strength. Only the semantic slots have one: the
                     // splat slots are normalized against each other, so an
@@ -733,6 +754,54 @@ void SceneUI::drawTerrainPanel(UIContext& ctx) {
             }
             UIWidgets::EndSection();
             } // Materials & Layers section end
+
+            // Ground Tracks (tire sinkage / drag / soil feedback)
+            ImGui::Spacing();
+            if (UIWidgets::BeginSection("Ground Tracks", ImVec4(0.75f, 0.60f, 0.40f, 1.0f), false)) {
+                auto& svc = Terrain::GroundTrackService::instance();
+                auto cfg = svc.config();
+                bool changed = false;
+                if (ImGui::Checkbox("Enable Ground Tracks", &cfg.enabled)) {
+                    changed = true;
+                }
+                static const char* soilModes[] = {
+                    "auto", "dry_soil", "damp_soil", "wet_mud", "rock", "snow"
+                };
+                int soilIdx = 0;
+                for (int si = 0; si < IM_ARRAYSIZE(soilModes); ++si) {
+                    if (cfg.soilMode == soilModes[si]) {
+                        soilIdx = si;
+                        break;
+                    }
+                }
+                ImGui::SetNextItemWidth(160.0f);
+                if (ImGui::Combo("Soil Mode", &soilIdx, soilModes, IM_ARRAYSIZE(soilModes))) {
+                    cfg.soilMode = soilModes[soilIdx];
+                    changed = true;
+                }
+                ImGui::SetNextItemWidth(160.0f);
+                if (ImGui::SliderFloat("Moisture Override", &cfg.moistureOverride, -1.0f, 1.0f,
+                                       cfg.moistureOverride < 0.0f ? "Preset" : "%.2f")) {
+                    changed = true;
+                }
+                if (changed) {
+                    svc.setConfig(cfg);
+                    ProjectManager::getInstance().markModified();
+                }
+                if (ImGui::Button("Clear Tracks", ImVec2(140.0f, 0.0f))) {
+                    svc.clear();
+                }
+                const auto st = svc.stats();
+                ImGui::TextDisabled("Tiles: %zu | Stamps: %llu | Unknown: %llu",
+                                    st.tileCount,
+                                    static_cast<unsigned long long>(st.stampCount),
+                                    static_cast<unsigned long long>(st.unknownCount));
+                ImGui::TextDisabled("Last: %s (%s, %s) | Sink: %.2f cm | Drag: %.1f N",
+                                    st.lastLayer.c_str(), st.lastSoil.c_str(),
+                                    st.lastSource.c_str(),
+                                    st.lastSinkageM * 100.0f, st.lastRollingDragN);
+                UIWidgets::EndSection();
+            }
         } // if (t) - terrain sections 2-3 end
     } // if (active_terrain_id) - terrain sections 2-3 end
     } // terrain sections 2-3 wrapper end
@@ -2082,6 +2151,21 @@ void SceneUI::drawTerrainPanel(UIContext& ctx) {
                                 int sGroups = 0;
                                 const rtapi::Result sr = rtapi::setScatterShadow(std::to_string(group.id), spatch, sGroups);
                                 if (!sr.ok) SCENE_LOG_WARN("[ScatterShadow] panel edit refused: " + sr.error);
+                            }
+
+                            const char* const rfAsModes[] = {"Auto", "Include", "Exclude"};
+                            int rfAsMode = static_cast<int>(group.rayfusion_as_mode <= 2u ? group.rayfusion_as_mode : 0u);
+                            if (ImGui::Combo("RayFusion AS", &rfAsMode, rfAsModes, 3)) {
+                                rtapi::ScatterGroupSettingsPatch rpatch;
+                                rpatch.rayfusion_as_mode = rfAsMode == 1 ? "include"
+                                                         : rfAsMode == 2 ? "exclude"
+                                                         : "auto";
+                                const rtapi::Result rr = rtapi::setScatterGroupSettings(std::to_string(group.id), rpatch);
+                                if (!rr.ok) SCENE_LOG_WARN("[RayFusionAS] panel edit refused: " + rr.error);
+                            }
+                            if (ImGui::IsItemHovered()) {
+                                ImGui::SetTooltip("Auto: shortest groups are dropped whole from RayFusion AS when over 65536.\n"
+                                                  "Rendered RT is never affected.");
                             }
                         }
 

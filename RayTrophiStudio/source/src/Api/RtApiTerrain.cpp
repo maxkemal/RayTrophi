@@ -1,4 +1,5 @@
-﻿#include "Api/RtApiTerrain.h"
+#include "Api/RtApiTerrain.h"
+#include "Terrain/GroundTrackField.h"
 #include "Api/RtApiCore.h"
 #include "Api/RtApiResult.h"
 /*
@@ -365,6 +366,10 @@ Result listTerrainLayers(const std::string& terrain_name,
         info.terrain_blend = terrain->terrain_blend;
         if (index < terrain->layer_overlay_ignore_cover.size())
             info.overlay_ignore_cover = terrain->layer_overlay_ignore_cover[index] != 0;
+        if (index < terrain->layer_soil.size() && !terrain->layer_soil[index].empty())
+            info.soil = terrain->layer_soil[index];
+        else
+            info.soil = "auto";
         out_layers.push_back(std::move(info));
     }
     return Result::success();
@@ -374,9 +379,15 @@ Result setTerrainLayer(const std::string& terrain_name, int slot,
                        const std::string* material,
                        const float* uv_scale,
                        const float* overlay_strength,
-                       const bool* overlay_ignore_cover, const int* terrain_blend) {
+                       const bool* overlay_ignore_cover,
+                       const int* terrain_blend,
+                       const std::string* soil) {
     if (terrain_blend && (*terrain_blend < 0 || *terrain_blend > 7)) {
         return Result::fail("terrain_blend must be a bit mask in [0,7]");
+    }
+    if (soil && !Terrain::isValidSoilName(soil->c_str())) {
+        return Result::fail(std::string("invalid soil '") + *soil +
+                            "'; allowed values: " + Terrain::kAllowedSoilNames);
     }
     if (!g_ctx) return notBound();
     if (renderJobActive()) return Result::fail("scene is locked by the final render job");
@@ -395,6 +406,8 @@ Result setTerrainLayer(const std::string& terrain_name, int slot,
         terrain->layer_overlay_strength.resize(TerrainObject::kMaxLayerSlots, 1.0f);
     if (terrain->layer_overlay_ignore_cover.size() < TerrainObject::kMaxLayerSlots)
         terrain->layer_overlay_ignore_cover.resize(TerrainObject::kMaxLayerSlots, 0);
+    if (terrain->layer_soil.size() < TerrainObject::kMaxLayerSlots)
+        terrain->layer_soil.resize(TerrainObject::kMaxLayerSlots, "auto");
 
     const size_t index = static_cast<size_t>(slot);
     const bool semantic = TerrainObject::isSemanticLayerSlot(slot);
@@ -450,6 +463,9 @@ Result setTerrainLayer(const std::string& terrain_name, int slot,
 
     if (terrain_blend) {
         terrain->terrain_blend = *terrain_blend;
+    }
+    if (soil) {
+        terrain->layer_soil[index] = *soil;
     }
     // Re-upload the terrain layer buffer; a slot binding is invisible until
     // the backends see it, and the panel path does exactly this.

@@ -262,6 +262,7 @@ bool validateClouds(const CloudState& c, std::string* error) {
     if (!inRange(c.precipitation.ground_fraction, 0.0f, 1.0f)) return fail(error, "precipitation.ground_fraction must be within 0..1");
     if (!inRange(c.precipitation.near_range_m, 2.0f, 60.0f)) return fail(error, "precipitation.near_range_m must be within 2..60 m");
     if (!inRange(c.shutter_s, 0.0f, 0.5f)) return fail(error, "shutter_s must be within 0..0.5 s");
+    if (!inRange(c.puffiness, 0.0f, 1.0f)) return fail(error, "puffiness must be within 0..1");
     if (c.precipitation.form < kPrecipAuto || c.precipitation.form > kPrecipIcePellets)
         return fail(error, "precipitation.form must be auto|rain|drizzle|snow|sleet|graupel|hail|freezing_rain|ice_pellets");
     if (!inRange(c.cirrus.altitude_m, 3000.0f, 20000.0f)) return fail(error, "cirrus.altitude_m must be within 3000..20000 m");
@@ -384,6 +385,7 @@ void cloudsToJson(const CloudState& c, nlohmann::json& j) {
                           {"near_enabled", c.precipitation.near_enabled},
                           {"near_range_m", c.precipitation.near_range_m}};
     j["shutter_s"] = c.shutter_s;
+    j["puffiness"] = c.puffiness;
     j["cirrus"] = {{"enabled", c.cirrus.enabled}, {"altitude_m", c.cirrus.altitude_m},
                    {"coverage", c.cirrus.coverage}, {"opacity", c.cirrus.opacity},
                    {"scale_m", c.cirrus.scale_m},
@@ -692,6 +694,10 @@ bool cloudsFromJson(const nlohmann::json& j, CloudState& out, std::string* error
         if (!j["shutter_s"].is_number()) return fail(error, "shutter_s must be a number");
         c.shutter_s = j["shutter_s"].get<float>();
     }
+    if (j.contains("puffiness")) {
+        if (!j["puffiness"].is_number()) return fail(error, "puffiness must be a number");
+        c.puffiness = j["puffiness"].get<float>();
+    }
     if (!validateClouds(c, error)) {
         out = CloudState{};
         return false;
@@ -724,6 +730,7 @@ CloudMaterial lerpCloudMaterial(const CloudMaterial& a, const CloudMaterial& b, 
 CloudState lerpClouds(const CloudState& a, const CloudState& b, float t) {
     CloudState r = a;
     r.shelter_material_id = t < 1.0f ? a.shelter_material_id : b.shelter_material_id;
+    r.puffiness = lerpf(a.puffiness, b.puffiness, t);
     r.material = lerpCloudMaterial(a.material, b.material, t);
     for (int i = 0; i < kMaxCloudLayers; ++i) {
         const CloudLayer& la = a.layers[i];

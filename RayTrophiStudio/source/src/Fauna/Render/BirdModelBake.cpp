@@ -172,10 +172,10 @@ struct PartMaterial {
 PartMaterial resolvePartMaterial(const std::string& partName, const BirdBody::Species& spec,
                                  uint32_t bodyMat, uint32_t featherMat, uint32_t eyeMat) {
     if (partName == "Body") {
-        return {bodyMat, 0.78f, bodyMat != kNone, {0.15, 0.14, 0.13}};
+        return {bodyMat, 0.78f, bodyMat != kNone, spec.colorBack};
     }
     if (partName == "Feathers") {
-        return {featherMat, 0.58f, featherMat != kNone, {0.12, 0.11, 0.10}};
+        return {featherMat, 0.58f, featherMat != kNone, spec.colorFlight};
     }
     if (partName == "Eyes") {
         return {eyeMat, 0.08f, eyeMat != kNone, spec.colorIris};

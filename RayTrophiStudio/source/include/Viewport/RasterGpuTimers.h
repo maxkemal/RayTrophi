@@ -57,6 +57,7 @@ enum class RasterStage : std::uint32_t {
     DepthPrepass,
     RtShadow,          // ray-query screen visibility dispatch
     ScreenGiTrace,
+    ScreenGiTemporal,
     ScreenGiFilter,
     MainPass,
     Sky,               // Early-Z sky pass after opaque main pass (before volumes/post)

@@ -55,9 +55,28 @@ bool canAuthorPose(const SceneData& scene,const std::string& character,std::stri
 }
 bool enterPose(SceneData& scene,const std::string& character,std::string& error) {
  if(!canAuthorPose(scene,character,error))return false;
- auto view=scene.rigView;auto& state=view.pose;state.active=true;state.invalidateEvaluation();++state.serial;state.character=character;state.locals.clear();state.preview.clear();state.limitHits.clear();state.hasPreview=false;state.frame=scene.timeline.current_frame;
- state.ik.clear();state.previewIK.clear();
- state.control.clear();state.controlHandle="target";
+ auto view=scene.rigView;
+ if(!view.pose.character.empty()&&view.pose.character!=character&&view.pose.active){
+  view.character_poses[view.pose.character]=view.pose;
+ }
+ auto& state=view.pose;
+ auto savedIt=view.character_poses.find(character);
+ if(savedIt!=view.character_poses.end()){
+  state=savedIt->second;
+  state.active=true;
+  state.character=character;
+  state.invalidateEvaluation();
+  ++state.serial;
+  state.frame=scene.timeline.current_frame;
+ }else{
+  state=PoseAuthoringState{};
+  state.active=true;
+  state.invalidateEvaluation();
+  ++state.serial;
+  state.character=character;
+  state.frame=scene.timeline.current_frame;
+  state.controlHandle="target";
+ }
  for(const auto& model:scene.importedModelContexts)if(model.importName==character)state.revision=model.rigRevision;
  if(!state.clips.count(character))for(const auto& clip:scene.animationDataList)if(clip&&clip->rigAuthoring&&clip->modelName==character){state.clips[character]=clip->name;break;}
  view.visible=true;
@@ -80,7 +99,14 @@ bool needsIKPlacementEvaluation(const SceneData& scene) {
  return false;
 }
 bool currentPoseHierarchy(const SceneData& scene,const std::string& character,RayTrophi::NodeHierarchy& output,std::string& error,bool preview,std::vector<std::string>* limitHits,bool evaluateIK) {
- const auto& state=scene.rigView.pose;
+ const PoseAuthoringState* statePtr = &scene.rigView.pose;
+ if (statePtr->character != character) {
+  auto savedIt = scene.rigView.character_poses.find(character);
+  if (savedIt != scene.rigView.character_poses.end()) {
+   statePtr = &savedIt->second;
+  }
+ }
+ const auto& state = *statePtr;
  if(!std::isfinite(state.fps)||state.fps<=0||scene.timeline.current_frame<0){error="invalid_preview_time";return false;}
  for(const auto& model:scene.importedModelContexts)if(model.importName==character) {
   const JointGlobals empty;const bool editing=state.active&&state.character==character&&state.frame==scene.timeline.current_frame;
@@ -88,7 +114,12 @@ bool currentPoseHierarchy(const SceneData& scene,const std::string& character,Ra
   RayTrophi::NodeHierarchy sampled;std::vector<std::string> hits;
   if(!poseHierarchy(model.nodeHierarchy,selectedClip(scene,character),double(scene.timeline.current_frame)/state.fps,overrides,sampled,error))return false;
   if(evaluateIK) {
-   IKPoses controls;if(!effectiveIKControls(scene,character,preview,controls,error))return false;
+   IKPoses controls;
+   if (statePtr == &scene.rigView.pose) {
+    if(!effectiveIKControls(scene,character,preview,controls,error))return false;
+   } else if (editing) {
+    controls = (preview && state.hasPreview && !state.previewIK.empty()) ? state.previewIK : state.ik;
+   }
    if(hasEnabledIK(controls)){Matrix4x4 placement;if(!rigScenePlacement(scene,character,placement,error))return false;RayTrophi::NodeHierarchy solved;if(!solveIKPose(sampled,model.rigAnatomy.controls,controls,placement,solved,error))return false;sampled=std::move(solved);}
   }
   if(!constrainJointPose(model.nodeHierarchy,model.rigAnatomy.joints,sampled,output,hits,error))return false;
@@ -96,7 +127,11 @@ bool currentPoseHierarchy(const SceneData& scene,const std::string& character,Ra
  }error="unknown_character";return false;
 }
 bool applyAuthoringPose(SceneData& scene,SceneData::ImportedModelContext& model,std::vector<Matrix4x4>& skin,bool cpu,bool& changed) {
- auto& state=scene.rigView.pose;const bool active=state.active&&state.character==model.importName;
+ auto& state=scene.rigView.pose;
+ const bool activePrimary=state.active&&state.character==model.importName;
+ auto savedIt=scene.rigView.character_poses.find(model.importName);
+ const bool activeSaved=(savedIt!=scene.rigView.character_poses.end()&&savedIt->second.active);
+ const bool active=activePrimary||activeSaved;
  if(!active && (isRestPoseView(scene,model.importName)||!selectedClip(scene,model.importName)))return false;
  changed=false;synchronizePoseFrame(scene);RayTrophi::NodeHierarchy pose;std::string error;
  if(!currentPoseHierarchy(scene,model.importName,pose,error,true))return true;

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <unordered_map>
@@ -22,6 +23,12 @@ namespace {
 constexpr float kPiecePixels = 6.0f;      // screen length of one tested piece
 constexpr int kMaxPieces = 64;            // per segment
 constexpr uint64_t kRayBudget = 6000;     // per frame (~1000 for two boxes + a field); cached pieces are free
+// Wall-time limit for the rays of one frame. A camera move drops the whole cache, and
+// against a large terrain those rays cost 40 ms per frame (RoadValley, 2026-12-29:
+// 14 instead of 31 frames per second). Pieces over the limit are drawn as visible and
+// tested in the next frames, so a still camera fills the cache progressively.
+constexpr double kMovingBudgetMs = 1.0;
+constexpr double kStillBudgetMs = 4.0;
 // A gizmo edge often lies ON a surface (a collider box on its object, a seed
 // box on the floor). The ray stops this far short of the point - relative to
 // the distance, with an absolute floor - so the surface under the line does
@@ -37,6 +44,8 @@ struct FrameState {
     bool enabled = false;
     float hidden_alpha = 0.25f;
     uint64_t rays = 0;
+    double spent_ms = 0.0;
+    double budget_ms = kStillBudgetMs;
 };
 
 FrameState g_frame;
@@ -58,6 +67,20 @@ uint64_t mixFloat(uint64_t h, float f) {
 uint64_t mixVec(uint64_t h, const Vec3& v) {
     return mixFloat(mixFloat(mixFloat(h, v.x), v.y), v.z);
 }
+
+bool withinBudget(uint64_t rays) {
+    return g_frame.rays + rays <= kRayBudget && g_frame.spent_ms < g_frame.budget_ms;
+}
+
+// Adds the lifetime of one ray batch to the frame's spent time.
+struct BudgetTimer {
+    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+    ~BudgetTimer() {
+        g_frame.spent_ms += std::chrono::duration<double, std::milli>(
+                                std::chrono::steady_clock::now() - start)
+                                .count();
+    }
+};
 
 bool pointVisible(const Vec3& p) {
     Vec3 origin = g_frame.eye;
@@ -142,6 +165,7 @@ bool beginFrame(const SceneData& scene, bool enabled, float hidden_alpha, bool o
     if (key != g_cache_key) {
         g_cache.clear();
         g_cache_key = key;
+        g_frame.budget_ms = kMovingBudgetMs;
     }
     return true;
 }
@@ -177,7 +201,8 @@ void drawSegment(ImDrawList* draw_list, const Vec3& a, const Vec3& b, ImU32 colo
     auto found = g_cache.find(key);
     if (found != g_cache.end()) {
         visibility = &found->second;
-    } else if (g_frame.rays + static_cast<uint64_t>(pieces) <= kRayBudget) {
+    } else if (withinBudget(static_cast<uint64_t>(pieces))) {
+        const BudgetTimer timer;
         std::vector<uint8_t> fresh(static_cast<std::size_t>(pieces));
         for (int i = 0; i < pieces; ++i) {
             const float t = (static_cast<float>(i) + 0.5f) / static_cast<float>(pieces);
@@ -227,10 +252,11 @@ float pointAlpha(const Vec3& point) {
     const uint64_t key = mixVec(0x43e71b9920a6d55full, point);
     auto found = g_cache.find(key);
     if (found == g_cache.end()) {
-        if (g_frame.rays >= kRayBudget) {
+        if (!withinBudget(1)) {
             g_building.budget_exhausted = true;
             return 1.0f;
         }
+        const BudgetTimer timer;
         found = g_cache.emplace(key, std::vector<uint8_t>{
             static_cast<uint8_t>(pointVisible(point) ? 1 : 0)}).first;
     }

@@ -98,6 +98,8 @@ const uint MAT_FLAG_MARBLE_VOLUME = (1u << 20); // glass marble full-volume medi
 // Payload — shared ABI, single source of truth
 // ============================================================
 #include "rt_payload.glsl"
+#define GI_HIT
+#include "restir_gi_common.glsl"
 #include "svgf_motion_guide.glsl"
 #include "rt_motion_params.glsl"
 #include "volume_instrumentation.glsl"
@@ -309,6 +311,7 @@ struct VkWorldDataExtended {
 layout(set = 0, binding = 7, scalar) readonly buffer WorldBuffer     { VkWorldDataExtended w; } worldData;
 // Atmosphere LUT samplers: [0]=transmittance, [1]=skyview, [2]=multi_scatter, [3]=aerial_perspective
 layout(set = 0, binding = 8) uniform sampler2D atmosphereLUTs[4];
+layout(set = 0, binding = 47) uniform sampler2D cloudShadowMap;
 
 // ════════════════════════════════════════════════════════════════════════════════
 // Binding 9: Volume Instances SSBO (OptiX-compatible volumetric data)
@@ -949,6 +952,9 @@ void writePrimarySkinnedMotion(uint blas, uvec3 indices, vec3 bary) {
 #define TERRAIN_RAY
 #include "terrain_layer_sampling.glsl"
 
+#ifdef RT_RESTIR_DI
+#include "restir_di.glsl"
+#endif
 void shadeSceneHit() {
     payload.skipGasVolumes = false;
     // ----------------------------------------------------------
@@ -1041,7 +1047,8 @@ void shadeSceneHit() {
             UVBuffer rxz = UVBuffer(geo.uvAddr);
             restXZ = rxz.u[i0] * bary.x + rxz.u[i1] * bary.y + rxz.u[i2] * bary.z;
         }
-        shadeWaterV4Surface(hitPos, rayDir, geomNormalRaw, restXZ, matIndex);
+        shadeWaterV4Surface(hitPos, rayDir, geomNormalRaw, restXZ, matIndex,
+                            geo.waterAddr, uvec3(i0, i1, i2), bary);
         return;
     }
     if (!foamSphereHit && faunaIsRtHit() && geo.waterAddr != 0ul) {
@@ -2066,6 +2073,9 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
     metallic = clamp(metallic, 0.0, 1.0);
 
     const bool primarySurfacePending = (payload.primaryMeta & PL_PRIMARY_DONE) == 0u;
+#ifdef RT_RESTIR_DI
+    uvec3 diPrior = uvec3(payload.primaryARG, payload.primaryABT, payload.primaryNrm);
+#endif
     if (primarySurfacePending) {
         const bool recordMotion = (payload.primaryMeta & PL_CAMERA_SEGMENT) != 0u;
         payload.primaryARG  = packHalf2x16(albedo.rg);
@@ -2516,7 +2526,13 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
         roughness = sqrt(a + (1.0 - a) * 0.42 * grazing * grazing);
     }
     {
-        RtSurfaceLights surfaceLights = beginRtSurfaceLights(hitPos, payload.seed);
+        RtSurfaceLights surfaceLights = primarySurfacePending
+            ? beginRtSurfaceLightsSplit(hitPos, payload.seed)
+            : beginRtSurfaceLights(hitPos, payload.seed);
+#ifdef RT_RESTIR_DI
+        if (primarySurfacePending && transmission < 0.001)
+            diSelect(surfaceLights, diPrior, hitPos, worldNormal, thinShare);
+#endif
         int lightIdx;
         float pdf_select;
         while (nextRtSurfaceLight(surfaceLights, lightIdx, pdf_select)) {
@@ -2568,9 +2584,19 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
                             }
                             shadowVisibility = (shadowPayload.w > 0.5) ? shadowPayload.rgb : vec3(0.0);
                             // Directional light = the sun (sun rule): the clouds shade it.
-                            if (int(lights.l[lightIdx].position.w + 0.5) == 1 &&
+                            if (int(lights.l[lightIdx].position.w + 0.5) == 1 && cloudRtEnabled() &&
                                 any(greaterThan(shadowVisibility, vec3(1e-4)))) {
-                                shadowVisibility *= cloudCallSunTransmittance(shadowOrigin, wi, payload.seed);
+                                float shadowTr = -1.0;
+                                if (primarySurfacePending && cloudParams.layers[4].g.z > 0.5 && wi.y > 0.02) {
+                                    vec2 g = shadowOrigin.xz - wi.xz * (shadowOrigin.y / wi.y);
+                                    vec2 uv = (g - vec2(cloudParams.layers[2].f.w, cloudParams.layers[4].f.w)) / 32000.0 + 0.5;
+                                    if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)))) {
+                                        shadowTr = textureLod(cloudShadowMap, uv, 0.0).r;
+                                    }
+                                }
+                                shadowVisibility *= (shadowTr >= 0.0)
+                                    ? shadowTr
+                                    : cloudCallSunTransmittance(shadowOrigin, wi, payload.seed);
                             }
                         }
                         if (any(greaterThan(shadowVisibility, vec3(1e-4)))) {
@@ -2605,14 +2631,12 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
                                 float invPdf = 1.0 / max(pdf_select, 1e-6);
                                 contrib = brdf * Li * NdotL * invPdf;
                             } else {
-                                // Alan/spot ışıklar için tam MIS
+                                // Area/spot: analytic lights are not in the TLAS, so no BRDF
+                                // ray can hit them. MIS weight is 1; keep the light pdf scale.
                                 float pdf_light_area = compute_light_pdf_gl(lights.l[lightIdx], dist, 1.0);
                                 float pdf_light_total = pdf_light_area * pdf_select;
-                                float pdf_brdf = backLight ? thinShare * NdotL * INV_PI
-                                    : pdf_brdf_gl(worldNormal, V, wi, roughness);
-                                float w = power_heuristic(pdf_light_total, pdf_brdf);
                                 float invPdf = 1.0 / max(pdf_light_total, 1e-6);
-                                contrib = brdf * Li * NdotL * w * invPdf;
+                                contrib = brdf * Li * NdotL * invPdf;
                             }
                             contrib = max(contrib, vec3(0.0));
                             contrib.x = isnan(contrib.x) ? 0.0 : (isinf(contrib.x) ? (contrib.x > 0.0 ? 1e4 : 0.0) : contrib.x);
@@ -2787,9 +2811,11 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
 }
 
 void main() {
+    bool giRequested = payload.primaryARG == GI_REQUEST;
     uint pathFlags = payload.primaryMeta & (PL_CAMERA_SEGMENT | PL_NO_SKY_RADIANCE);
     volumeInstrumentationSetSegment((pathFlags & PL_CAMERA_SEGMENT) != 0u);
     shadeSceneHit();
     payload.primaryMeta |= pathFlags;
     cloudApplyHitSegment(gl_HitTEXT);
+    giReturnEndpoint(payload, giRequested, gl_HitTEXT);
 }

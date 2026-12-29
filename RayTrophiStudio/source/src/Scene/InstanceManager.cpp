@@ -753,6 +753,9 @@ json InstanceManager::serialize(std::ostream* binaryOut) {
         j_group["target_type"] = group.target_type == InstanceGroup::TargetType::MESH
             ? "mesh" : "terrain";
         j_group["target_node_name"] = group.target_node_name;
+        if (group.rayfusion_as_mode != 0u) {
+            j_group["rayfusion_as_mode"] = group.rayfusion_as_mode == 1u ? "include" : "exclude";
+        }
         
         // Group Settings
         // Note: Using correct member names from InstanceGroup.h
@@ -1285,6 +1288,15 @@ void InstanceManager::deserializeFast(simdjson::dom::element el, SceneData& scen
         }
         if (!j_group["target_node_name"].get(target)) {
             group.target_node_name = sj_str(target);
+        }
+        {
+            simdjson::dom::element rfm;
+            group.rayfusion_as_mode = 0u;
+            if (!j_group["rayfusion_as_mode"].get(rfm)) {
+                const std::string mode = sj_str(rfm, "auto");
+                if (mode == "include") group.rayfusion_as_mode = 1u;
+                else if (mode == "exclude") group.rayfusion_as_mode = 2u;
+            }
         }
         if (group.id >= next_group_id) next_group_id = group.id + 1;
 

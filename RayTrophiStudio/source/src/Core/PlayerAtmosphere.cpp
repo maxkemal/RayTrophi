@@ -18,6 +18,7 @@ extern std::atomic<std::uint64_t> g_scene_geometry_generation;
 #include "UIContext.h"
 #include "scene_data.h"
 #include "World.h"
+#include "Atmosphere/AtmosphereClouds.h"
 
 #include <algorithm>
 #include <cmath>

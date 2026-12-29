@@ -42,6 +42,8 @@ bool sameApplied(const RasterAppliedState& a, const RasterAppliedState& b) {
            a.screen_gi.settings.samples == b.screen_gi.settings.samples &&
            a.screen_gi.settings.filterRadius == b.screen_gi.settings.filterRadius &&
            a.screen_gi.settings.maxDistance == b.screen_gi.settings.maxDistance &&
+           a.screen_gi.settings.nearDistance == b.screen_gi.settings.nearDistance &&
+           a.screen_gi.settings.resolutionScale == b.screen_gi.settings.resolutionScale &&
            a.screen_gi.ready == b.screen_gi.ready &&
            // ★ Yansima AYARLARI karsilastirmaya girer, SAYACLARI girmez: sayaclar
            //   kamerayla her karede degisir ve onlari bir ayar degisimi saymak,

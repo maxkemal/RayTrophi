@@ -119,12 +119,116 @@ bool parseBody(const Json &value, Body &body, std::string &error) {
     return vec3(value, "center_of_mass", body.center_of_mass, error);
 }
 
+bool parseDrive(const Json& doc, Definition& rig, const std::set<std::string>& ids,
+                std::string& error) {
+    Drivetrain drive;
+    if (!object(doc, error, "drivetrain") ||
+        !keys(doc, {"front", "rear", "low_ratio", "lock_seconds", "lock_torque", "loads"},
+              error, "drivetrain") ||
+        !number(doc, "low_ratio", drive.low_ratio, error) ||
+        !number(doc, "lock_seconds", drive.lock_seconds, error) ||
+        !number(doc, "lock_torque", drive.lock_torque, error)) {
+        return false;
+    }
+    if (drive.low_ratio <= 1 || drive.low_ratio > 10 || drive.lock_seconds < .05 ||
+        drive.lock_seconds > 5 || drive.lock_torque <= 0 || drive.lock_torque > 1e6) {
+        error = "drivetrain requires 1 < low_ratio <= 10, lock_seconds 0.05..5, "
+                "lock_torque in (0, 1000000]";
+        return false;
+    }
+    std::set<std::string> available;
+    for (const auto& wheel : rig.wheels) {
+        available.insert(wheel.part);
+    }
+    auto axle = [&](const char* name, Axle& out) {
+        if (!doc.contains(name) || !doc[name].is_object()) {
+            error = std::string("missing drivetrain axle: ") + name;
+            return false;
+        }
+        const auto& a = doc[name];
+        if (!keys(a, {"wheels", "rigid", "anti_roll"}, error, name) ||
+            !number(a, "anti_roll", out.anti_roll, error)) {
+            return false;
+        }
+        if (!a.contains("wheels") || !a["wheels"].is_array() || a["wheels"].size() != 2 ||
+            (a.contains("rigid") && !a["rigid"].is_boolean()) || out.anti_roll < 0 ||
+            out.anti_roll > 1e6) {
+            error = std::string(name) + " requires two wheel IDs, rigid boolean and anti_roll 0..1e6";
+            return false;
+        }
+        out.rigid = a.value("rigid", false);
+        float x[2]{};
+        for (size_t i = 0; i < 2; ++i) {
+            const auto& id = a["wheels"][i];
+            if (!id.is_string() || !available.erase(id.get<std::string>())) {
+                error = std::string(name) + " references a missing or duplicate wheel";
+                return false;
+            }
+            out.wheels[i] = id.get<std::string>();
+            const auto part = std::find_if(rig.parts.begin(), rig.parts.end(),
+                [&](const Part& p) { return p.id == out.wheels[i]; });
+            if (part == rig.parts.end()) {
+                error = "missing axle pivot";
+                return false;
+            }
+            x[i] = part->pivot.x;
+        }
+        if (std::abs(x[0] - x[1]) < 1e-5f) {
+            error = std::string(name) + " axle has zero track";
+            return false;
+        }
+        return true;
+    };
+    if (rig.wheels.size() != 4) {
+        error = "drivetrain requires exactly four wheels";
+        return false;
+    }
+    if (!axle("front", drive.front) || !axle("rear", drive.rear)) {
+        return false;
+    }
+    if (doc.contains("loads")) {
+        if (!doc["loads"].is_array()) {
+            error = "drivetrain.loads must be an array";
+            return false;
+        }
+        for (const auto& row : doc["loads"]) {
+            PayloadMass load;
+            if (!object(row, error, "load") ||
+                !keys(row, {"part", "center", "mass"}, error, "load") ||
+                !string(row, "part", load.part, error) ||
+                !partRef(load.part, ids, error, "load.part") ||
+                !vec3(row, "center", load.center, error, true) ||
+                !number(row, "mass", load.mass, error, true)) {
+                return false;
+            }
+            if (load.mass <= 0 || load.mass > 1e6 || !finite(load.center.length_squared())) {
+                error = "load requires a finite center and mass in (0, 1000000] kg";
+                return false;
+            }
+            drive.loads.push_back(load);
+        }
+    }
+    rig.drivetrain = std::move(drive);
+    return true;
+}
+
 } // namespace
+
+bool validDriveChannel(const Definition& rig, const std::string& key, double value) {
+    if (key == "drive.range") {
+        return rig.drivetrain && (value == 0 || value == 1 || value == 2);
+    }
+    if (key == "lock.front" || key == "lock.center" || key == "lock.rear") {
+        return rig.drivetrain && value >= 0 && value <= 1;
+    }
+    return true;
+}
 
 bool parse(const Json &json, Definition &out, std::string &error) {
     error.clear();
     if (!object(json, error, "mechanical rig") ||
-        !keys(json, {"body", "parts", "wheels", "engine", "aero", "thrusters"}, error,
+        !keys(json, {"body", "parts", "wheels", "engine", "aero", "thrusters", "lights",
+                     "drivetrain"}, error,
               "mechanical rig") ||
         !json.contains("body") || !parseBody(json["body"], out.body, error)) {
         if (error.empty()) {
@@ -136,7 +240,9 @@ bool parse(const Json &json, Definition &out, std::string &error) {
     out.wheels.clear();
     out.aero.clear();
     out.thrusters.clear();
+    out.lights.clear();
     out.engine = Engine{};
+    out.drivetrain.reset();
 
     if (json.contains("parts")) {
         if (!json["parts"].is_array()) {
@@ -149,7 +255,7 @@ bool parse(const Json &json, Definition &out, std::string &error) {
             if (!object(value, error, "part") ||
                 !keys(value,
                       {"id", "object", "parent", "joint", "pivot", "axis", "min", "max", "channel",
-                       "scale", "offset", "rate", "blur_part"},
+                       "scale", "offset", "rate", "blur_part", "in_min", "in_max", "smooth"},
                       error, "part") ||
                 !string(value, "id", part.id, error, true) ||
                 !string(value, "object", part.object, error, true) ||
@@ -162,7 +268,10 @@ bool parse(const Json &json, Definition &out, std::string &error) {
                 !number(value, "scale", part.scale, error) ||
                 !number(value, "offset", part.offset, error) ||
                 !number(value, "rate", part.rate, error) ||
-                !string(value, "blur_part", part.blur_part, error)) {
+                !string(value, "blur_part", part.blur_part, error) ||
+                !number(value, "in_min", part.in_min, error) ||
+                !number(value, "in_max", part.in_max, error) ||
+                !number(value, "smooth", part.smooth, error)) {
                 return false;
             }
             if (!ids.insert(part.id).second) {
@@ -247,7 +356,7 @@ bool parse(const Json &json, Definition &out, std::string &error) {
             if (!object(value, error, "wheel") ||
                 !keys(value,
                       {"part", "radius", "width", "travel", "spring_hz", "damping", "steer",
-                       "drive", "brake", "handbrake"},
+                       "drive", "brake", "handbrake", "grip"},
                       error, "wheel") ||
                 !string(value, "part", wheel.part, error, true) ||
                 !number(value, "radius", wheel.radius, error) ||
@@ -259,6 +368,7 @@ bool parse(const Json &json, Definition &out, std::string &error) {
                 !number(value, "drive", wheel.drive, error) ||
                 !number(value, "brake", wheel.brake, error) ||
                 !number(value, "handbrake", wheel.handbrake, error) ||
+                !number(value, "grip", wheel.grip, error) ||
                 !partRef(wheel.part, ids, error, "wheel.part")) {
                 return false;
             }
@@ -269,25 +379,32 @@ bool parse(const Json &json, Definition &out, std::string &error) {
             if (wheel.radius <= 0. || wheel.width <= 0. || wheel.travel < 0. ||
                 wheel.spring_hz < 0. || wheel.damping < 0. || wheel.steer < 0. ||
                 wheel.steer > 1. || wheel.drive < 0. || wheel.drive > 1. || wheel.brake < 0. ||
-                wheel.brake > 1. || wheel.handbrake < 0. || wheel.handbrake > 1.) {
+                wheel.brake > 1. || wheel.handbrake < 0. || wheel.handbrake > 1. ||
+                wheel.grip <= 0. || wheel.grip > 5.) {
                 error = "wheel dimensions and controls are out of range";
                 return false;
             }
             out.wheels.push_back(std::move(wheel));
         }
     }
+    if (json.contains("drivetrain") && !parseDrive(json["drivetrain"], out, ids, error)) {
+        return false;
+    }
     if (json.contains("engine")) {
         const auto &value = json["engine"];
         if (!object(value, error, "engine") ||
-            !keys(value, {"torque_curve", "idle_rpm", "max_rpm", "gears", "differential"}, error,
-                  "engine") ||
+            !keys(value,
+                  {"torque_curve", "idle_rpm", "max_rpm", "gears", "differential", "reverse"},
+                  error, "engine") ||
             !number(value, "idle_rpm", out.engine.idle_rpm, error) ||
             !number(value, "max_rpm", out.engine.max_rpm, error) ||
-            !number(value, "differential", out.engine.differential, error)) {
+            !number(value, "differential", out.engine.differential, error) ||
+            !number(value, "reverse", out.engine.reverse, error)) {
             return false;
         }
         if (out.engine.idle_rpm < 0. || out.engine.max_rpm <= out.engine.idle_rpm ||
-            out.engine.differential <= 0.) {
+            out.engine.differential <= 0. || out.engine.reverse >= 0. ||
+            out.engine.reverse < -20.) {
             error = "engine rpm/differential range invalid";
             return false;
         }
@@ -381,29 +498,99 @@ bool parse(const Json &json, Definition &out, std::string &error) {
             out.thrusters.push_back(std::move(t));
         }
     }
+    if (json.contains("lights")) {
+        if (!json["lights"].is_array()) {
+            error = "lights must be an array";
+            return false;
+        }
+        for (const auto &value : json["lights"]) {
+            Light l;
+            if (!object(value, error, "light") ||
+                !keys(value, {"material", "part", "channel", "color", "intensity", "blink_hz", "threshold", "spot"},
+                      error, "light") ||
+                !string(value, "material", l.material, error) ||
+                !string(value, "part", l.part, error) ||
+                !string(value, "channel", l.channel, error, true) ||
+                !vec3(value, "color", l.color, error) ||
+                !number(value, "intensity", l.intensity, error) ||
+                !number(value, "blink_hz", l.blink_hz, error) ||
+                !number(value, "threshold", l.threshold, error)) {
+                return false;
+            }
+            if (value.contains("spot")) {
+                const Json &sp = value["spot"];
+                if (!object(sp, error, "light.spot") ||
+                    // Accept legacy inner_deg when reading older .mech.json files; ignore and do not serialize.
+                    !keys(sp, {"at", "dir", "inner_deg", "outer_deg", "range", "power"}, error, "light.spot") ||
+                    !vec3(sp, "at", l.spot.at, error) ||
+                    !vec3(sp, "dir", l.spot.dir, error) ||
+                    !number(sp, "outer_deg", l.spot.outer_deg, error) ||
+                    !number(sp, "range", l.spot.range, error) ||
+                    !number(sp, "power", l.spot.power, error)) {
+                    return false;
+                }
+                if (l.spot.dir.length() <= 1e-6f || l.spot.range <= 0. || l.spot.power < 0. ||
+                    l.spot.outer_deg <= 0. || l.spot.outer_deg > 179.) {
+                    error = "light.spot parameters out of range";
+                    return false;
+                }
+                l.spot.enabled = true;
+            }
+            if (l.material.empty() && l.part.empty()) {
+                error = "light requires material or part";
+                return false;
+            }
+            if (l.intensity < 0. || l.blink_hz < 0.) {
+                error = "light intensity and blink_hz must be >= 0";
+                return false;
+            }
+            out.lights.push_back(std::move(l));
+        }
+    }
     return true;
 }
 
 Json serialize(const Definition &rig) {
     Json result;
+    if (rig.drivetrain) {
+        const auto& d = *rig.drivetrain;
+        auto axle = [](const Axle& a) {
+            return Json{{"wheels", a.wheels}, {"rigid", a.rigid}, {"anti_roll", a.anti_roll}};
+        };
+        Json loads = Json::array();
+        for (const auto& load : d.loads) {
+            loads.push_back({{"part", load.part}, {"mass", load.mass}, {"center", vec3(load.center)}});
+        }
+        result["drivetrain"] = {{"front", axle(d.front)}, {"rear", axle(d.rear)},
+                                {"low_ratio", d.low_ratio}, {"lock_seconds", d.lock_seconds},
+                                {"lock_torque", d.lock_torque}, {"loads", loads}};
+    }
     result["body"] = {{"object", rig.body.object},
                       {"mass", rig.body.mass},
                       {"center_of_mass", vec3(rig.body.center_of_mass)}};
     result["parts"] = Json::array();
     for (const auto &p : rig.parts) {
-        result["parts"].push_back({{"id", p.id},
-                                   {"object", p.object},
-                                   {"parent", p.parent},
-                                   {"joint", p.joint},
-                                   {"pivot", vec3(p.pivot)},
-                                   {"axis", vec3(p.axis)},
-                                   {"min", p.min},
-                                   {"max", p.max},
-                                   {"channel", p.channel},
-                                   {"scale", p.scale},
-                                   {"offset", p.offset},
-                                   {"rate", p.rate},
-                                   {"blur_part", p.blur_part}});
+        Json jp = {{"id", p.id},
+                   {"object", p.object},
+                   {"parent", p.parent},
+                   {"joint", p.joint},
+                   {"pivot", vec3(p.pivot)},
+                   {"axis", vec3(p.axis)},
+                   {"min", p.min},
+                   {"max", p.max},
+                   {"channel", p.channel},
+                   {"scale", p.scale},
+                   {"offset", p.offset},
+                   {"rate", p.rate},
+                   {"blur_part", p.blur_part}};
+        if (p.in_max > p.in_min) {
+            jp["in_min"] = p.in_min;
+            jp["in_max"] = p.in_max;
+        }
+        if (p.smooth > 0.) {
+            jp["smooth"] = p.smooth;
+        }
+        result["parts"].push_back(std::move(jp));
     }
     result["wheels"] = Json::array();
     for (const auto &w : rig.wheels) {
@@ -416,12 +603,14 @@ Json serialize(const Definition &rig) {
                                     {"steer", w.steer},
                                     {"drive", w.drive},
                                     {"brake", w.brake},
-                                    {"handbrake", w.handbrake}});
+                                    {"handbrake", w.handbrake},
+                                    {"grip", w.grip}});
     }
     result["engine"] = {{"torque_curve", Json::array()},
                         {"idle_rpm", rig.engine.idle_rpm},
                         {"max_rpm", rig.engine.max_rpm},
                         {"differential", rig.engine.differential},
+                        {"reverse", rig.engine.reverse},
                         {"gears", rig.engine.gears}};
     for (const auto &[rpm, torque] : rig.engine.torque_curve) {
         result["engine"]["torque_curve"].push_back({rpm, torque});
@@ -448,6 +637,26 @@ Json serialize(const Definition &rig) {
                                        {"max_force", t.max_force},
                                        {"kind", t.kind},
                                        {"spool", t.spool}});
+    }
+    if (!rig.lights.empty()) {
+        result["lights"] = Json::array();
+        for (const auto &l : rig.lights) {
+            Json jl = {{"material", l.material},
+                       {"part", l.part},
+                       {"channel", l.channel},
+                       {"color", vec3(l.color)},
+                       {"intensity", l.intensity},
+                       {"blink_hz", l.blink_hz},
+                       {"threshold", l.threshold}};
+            if (l.spot.enabled) {
+                jl["spot"] = {{"at", vec3(l.spot.at)},
+                              {"dir", vec3(l.spot.dir)},
+                              {"outer_deg", l.spot.outer_deg},
+                              {"range", l.spot.range},
+                              {"power", l.spot.power}};
+            }
+            result["lights"].push_back(std::move(jl));
+        }
     }
     return result;
 }

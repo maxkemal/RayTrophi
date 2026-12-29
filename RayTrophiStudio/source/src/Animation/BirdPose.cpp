@@ -319,6 +319,13 @@ bool parseSpecies(const nlohmann::json& doc, Species& out, std::string& error) {
 
         s.eyePos = readV3(b.at("eye").at(0));
         s.eyeRadius = b.at("eye").at(1).get<double>();
+        if (b.contains("eye_aim") && b.at("eye_aim").is_array() && b.at("eye_aim").size() == 3) {
+            s.eyeAim = readV3(b.at("eye_aim"));
+        }
+        s.facialDisc = b.value("facial_disc", 0.0);
+        s.gonysSpot = b.value("gonys_spot", 0.0);
+        s.neckRing = b.value("neck_ring", 0.0);
+        s.wingtipBlack = b.value("wingtip_black", 0);
         s.shoulder = readV3(b.at("shoulder"));
         s.shoulderFolded = readV3(b.at("shoulder_folded"));
         for (size_t i = 0; i < 4; ++i) {
@@ -346,6 +353,7 @@ bool parseSpecies(const nlohmann::json& doc, Species& out, std::string& error) {
         s.leg.sole = lg.at("sole").get<double>();
         s.leg.toe = lg.at("toe").get<double>();
         s.leg.talon = lg.at("talon").get<double>();
+        s.leg.web = lg.value("web", 0.0);
         s.leg.spread = readVec(lg.at("spread"));
 
         s.width = b.at("width").get<double>();
@@ -373,9 +381,15 @@ bool parseSpecies(const nlohmann::json& doc, Species& out, std::string& error) {
 
         const auto& col = b.at("color");
         s.colorLine = col.value("line", 0.0);
+        if (col.contains("back")) s.colorBack = readV3(col.at("back"));
+        if (col.contains("belly")) s.colorBelly = readV3(col.at("belly"));
+        if (col.contains("head")) s.colorHead = readV3(col.at("head"));
+        if (col.contains("covert")) s.colorCovert = readV3(col.at("covert"));
+        if (col.contains("flight")) s.colorFlight = readV3(col.at("flight"));
         if (col.contains("leg")) s.colorLeg = readV3(col.at("leg"));
         if (col.contains("bill")) s.colorBill = readV3(col.at("bill"));
         if (col.contains("iris")) s.colorIris = readV3(col.at("iris"));
+        if (col.contains("mark")) s.colorMark = readV3(col.at("mark"));
 
         if (b.contains("head_rect")) {
             const auto& hr = b.at("head_rect");

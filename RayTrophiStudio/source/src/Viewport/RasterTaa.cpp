@@ -580,7 +580,13 @@ void VulkanViewportBackend::rasterHistoryReprojection(float out[16]) const {
 //   basarisiz / mod raster degil) ve dordu de `enabled = true` ile birlikte
 //   yasar. Tek bir bayrak bunlari ayirt edemezdi; sebep ADIYLA doner.
 bool VulkanBackendAdapter::rasterTaaPending() const {
-    return m_viewportMode == ViewportMode::MaterialPreview && m_taaEnabled &&
+    if (m_viewportMode != ViewportMode::MaterialPreview) {
+        return false;
+    }
+    if (screenGiPending()) {
+        return true;
+    }
+    return m_taaEnabled &&
            m_interactiveViewport.taaPipeline != VK_NULL_HANDLE &&
            m_interactiveViewport.taaHistoryImage[0].image != VK_NULL_HANDLE &&
            m_taaFrameIndex < m_taaTargetSamples;

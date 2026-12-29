@@ -8,11 +8,11 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bird_body import CROW, HAWK, fly, settle, stand  # noqa: E402
+from bird_body import CROW, HAWK, OWL, GULL, DUCK, fly, settle, stand  # noqa: E402
 from bird_rig import BirdRig  # noqa: E402
 
 
-SPECIES = {"crow": CROW, "hawk": HAWK}
+SPECIES = {"crow": CROW, "hawk": HAWK, "owl": OWL, "gull": GULL, "duck": DUCK}
 
 
 def fk_from_clip(names: list[str], parents: list[int], clip_frames: list[dict]) -> list[tuple[np.ndarray, np.ndarray]]:
@@ -43,7 +43,7 @@ def fk_from_clip(names: list[str], parents: list[int], clip_frames: list[dict]) 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("cpp", type=Path, help="JSON dump produced by bird port harness")
-    ap.add_argument("--species", choices=("crow", "hawk"), required=True)
+    ap.add_argument("--species", choices=("crow", "hawk", "owl", "gull", "duck"), required=True)
     args = ap.parse_args()
 
     S = SPECIES[args.species]

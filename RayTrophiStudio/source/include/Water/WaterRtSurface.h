@@ -18,6 +18,7 @@
 #include "Water/WaterCascadeManager.h"
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -25,6 +26,7 @@ namespace Water {
 
 class WaterWorld;
 struct WaterWaveSetTable;
+struct RiverCurve;
 
 // RT grids per scene. Each is a full clipmap + skirt (~10k vertices) and a
 // BLAS refit per changed frame; four seas in one shot is already unusual.
@@ -44,6 +46,7 @@ inline constexpr float kWaterRtSkirtRing = 255.0f;
 inline constexpr float kWaterRtSkirtHalfExtentMeters = 65536.0f;
 
 struct WaterRtSurfaceBody {
+    std::shared_ptr<const RiverCurve> river;
     uint64_t bodyId = 0;
     uint32_t bodySlot = 0;         // index into the RT body SSBO == index in world.bodies()
     uint32_t waveLayerBase = 0;    // wave set index * cascades
@@ -58,15 +61,15 @@ struct WaterRtSurfaceBody {
 
 struct WaterRtSurfacePlan {
     std::vector<WaterRtSurfaceBody> bodies;
-    // Enabled Ocean/Lake bodies beyond kWaterRtMaxBodies or beyond the RT
+    // Enabled Ocean/Lake/River bodies beyond kWaterRtMaxBodies or beyond the RT
     // body SSBO; they are reported, not silently dropped (K12 rule).
     std::vector<uint64_t> skippedBodies;
-    // Changes only when the SET of RT bodies changes (add/remove/enable/kind),
+    // Changes with the RT body set, slots or a river curve edit,
     // i.e. when the TLAS must be rebuilt. Parameter edits only refit.
     uint64_t topologyKey = 0;
 };
 
-// Enabled Ocean and Lake bodies, in world order, at most kWaterRtMaxBodies.
+// Enabled Ocean, Lake and River bodies, in world order, at most kWaterRtMaxBodies.
 WaterRtSurfacePlan planWaterRtSurfaces(const WaterWorld& world, const WaterWaveSetTable& sets);
 
 struct WaterRtSurfaceMesh {
@@ -90,6 +93,8 @@ struct WaterRtSurfaceStats {
     std::vector<uint64_t> skippedBodies;
     uint32_t vertexCountPerBody = 0;
     uint32_t triangleCountPerBody = 0;
+    uint32_t riverCount = 0;
+    uint64_t riverBlasBuilds = 0;
     uint64_t prepassCount = 0;     // trace submissions that re-displaced + refit
     uint64_t tlasRebuilds = 0;     // topology changes that requested a TLAS rebuild
     double lastPrepassWaterTime = 0.0;

@@ -1,5 +1,6 @@
 #include "Backend/VulkanMaterialTextureBinding.h"
 #include "Backend/VulkanRtSampleBatch.h"
+#include "Backend/VulkanRtProbePass.h"
 #if defined(RT_PLAYER) && (defined(_WIN32) || defined(__ANDROID__))
 #include "Viewport/PlayerSwapchainPresenter.h"
 #endif
@@ -21,6 +22,10 @@
  * =========================================================================
  */
 #include "Backend/VulkanBackend.h"
+#include "Backend/VulkanRestirGi.h"
+#include "Api/RtApiIndirectSource.h"
+#include "../Viewport/RayFusionProbeBridge.h"
+#include "Backend/VulkanRTPipelineLibraries.h"
 #include "Backend/VulkanShapePass.h"
 #include "Backend/MeshTopologyEdits.h"
 #include "BlasGeometryUpload.h"
@@ -33,6 +38,9 @@
 #include "Backend/VulkanStartupDiagnostics.h"
 #include "PlayerAtomicFloatDiagnostic.h"
 #include "Viewport/RayFusionViewportPasses.h"
+#include "Viewport/RayFusionScatterCap.h"
+#include "Atmosphere/VolumetricLightSettings.h"
+#include "Viewport/ShadowDirtyReasons.h"
 #include "Viewport/RasterBackground.h"
 #include "Backend/VulkanVolumePipelineProbe.h"
 #include "Backend/VulkanVolumeStageSplit.h"
@@ -1681,6 +1689,10 @@ bool VulkanDevice::createLogicalDevice(bool preferHardwareRT) {
     if (preferHardwareRT && hasAccelStruct && hasRTPipeline && hasBDA && hasDeferredOps) {
         deviceExtensions.push_back(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
         deviceExtensions.push_back(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME);
+        if (hasExtension(VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME)) {
+            deviceExtensions.push_back(VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME);
+            m_rtLibraries = std::make_shared<RTPipelineLibraries>();
+        }
         if (hasRayQuery) deviceExtensions.push_back(VK_KHR_RAY_QUERY_EXTENSION_NAME);
         if (hasSPIRV14) deviceExtensions.push_back(VK_KHR_SPIRV_1_4_EXTENSION_NAME);
         if (hasShaderFloatCtrl) deviceExtensions.push_back(VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME);
@@ -1930,6 +1942,9 @@ bool VulkanDevice::createLogicalDevice(bool preferHardwareRT) {
     if (canUseDeviceFault) {
         *nextLink = &faultFeatures;
         nextLink = &faultFeatures.pNext;
+    }
+    if (m_rtLibraries) {
+        m_rtLibraries->appendCacheControl(m_physicalDevice, nextLink, deviceProperties.apiVersion);
     }
     FsrDeviceFeatures fsrFeatures;
     fsrFeatures.append(m_physicalDevice, nextLink, vulkanLegacyMode());
@@ -4450,6 +4465,8 @@ void VulkanDevice::traceRays(uint32_t w, uint32_t h, uint32_t d) {
 
     // Trace rays!
     const uint32_t timingToken = beginRayGpuTiming(cmd, w, h);
+    recordRtProbePass(cmd, m_rtPipelineLayout, m_pushConstantData, fpCmdTraceRaysKHR,
+                      m_sbtRaygenRegion, m_sbtMissRegion, m_sbtHitRegion, m_sbtCallableRegion);
     fpCmdTraceRaysKHR(cmd,
         &m_sbtRaygenRegion,
         &m_sbtMissRegion,
@@ -5242,6 +5259,94 @@ void VulkanDevice::bindRTDescriptors(const ImageHandle& outputImage,
     w44.pImageInfo = &waterShoreInfo;
     if (waterShoreInfo.imageView && waterShoreInfo.sampler) {
         writes.push_back(w44);
+    }
+
+    // Bindings 45-46: ReSTIR GI reservoirs (45 = A write, 46 = B history read).
+    // When disabled or unavailable, bind m_materialBuffer as safe dummy buffers
+    // (same convention as binding 43).
+    VkBuffer restirA = VK_NULL_HANDLE;
+    VkBuffer restirB = VK_NULL_HANDLE;
+    bool restirActive = false;
+    bool restirHistoryValid = false;
+    VulkanRestirGi::queryActiveBuffers(restirA, restirB, restirActive, restirHistoryValid);
+    VkDescriptorBufferInfo restirAInfo{};
+    restirAInfo.buffer = restirA ? restirA : m_materialBuffer.buffer;
+    restirAInfo.offset = 0;
+    restirAInfo.range = VK_WHOLE_SIZE;
+    VkWriteDescriptorSet w45{};
+    w45.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    w45.dstSet = m_rtDescriptorSet;
+    w45.dstBinding = 45;
+    w45.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    w45.descriptorCount = 1;
+    w45.pBufferInfo = &restirAInfo;
+    if (restirAInfo.buffer) {
+        writes.push_back(w45);
+    }
+    VkDescriptorBufferInfo restirBInfo{};
+    restirBInfo.buffer = restirB ? restirB : m_materialBuffer.buffer;
+    restirBInfo.offset = 0;
+    restirBInfo.range = VK_WHOLE_SIZE;
+    VkWriteDescriptorSet w46{};
+    w46.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    w46.dstSet = m_rtDescriptorSet;
+    w46.dstBinding = 46;
+    w46.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    w46.descriptorCount = 1;
+    w46.pBufferInfo = &restirBInfo;
+    if (restirBInfo.buffer) {
+        writes.push_back(w46);
+    }
+
+    // Binding 47: RayFusion cloud shadow map (C-SH). Falls back to LUT 0 when
+    // unavailable so the descriptor is always valid.
+    VkDescriptorImageInfo cloudShadowInfo{};
+    cloudShadowInfo.sampler = m_cloudShadowMap.sampler ? m_cloudShadowMap.sampler : m_lutImages[0].sampler;
+    cloudShadowInfo.imageView = m_cloudShadowMap.view ? m_cloudShadowMap.view : m_lutImages[0].view;
+    cloudShadowInfo.imageLayout = m_cloudShadowMap.view ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    VkWriteDescriptorSet w47{};
+    w47.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    w47.dstSet = m_rtDescriptorSet;
+    w47.dstBinding = 47;
+    w47.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    w47.descriptorCount = 1;
+    w47.pImageInfo = &cloudShadowInfo;
+    if (cloudShadowInfo.imageView && cloudShadowInfo.sampler) {
+        writes.push_back(w47);
+    }
+
+    // Bindings 48-49: HB-1 RayFusion probe field texels & grid params SSBOs.
+    // Falls back to m_materialBuffer when no live probe field is registered.
+    VkBuffer probeTexels = VK_NULL_HANDLE;
+    VkBuffer probeGrid = VK_NULL_HANDLE;
+    Backend::ProbeTraceBridge::getLiveFieldBuffers(this, probeTexels, probeGrid);
+    VkDescriptorBufferInfo probeTexelsInfo{};
+    probeTexelsInfo.buffer = probeTexels ? probeTexels : m_materialBuffer.buffer;
+    probeTexelsInfo.offset = 0;
+    probeTexelsInfo.range = VK_WHOLE_SIZE;
+    VkWriteDescriptorSet w48{};
+    w48.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    w48.dstSet = m_rtDescriptorSet;
+    w48.dstBinding = 48;
+    w48.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    w48.descriptorCount = 1;
+    w48.pBufferInfo = &probeTexelsInfo;
+    if (probeTexelsInfo.buffer) {
+        writes.push_back(w48);
+    }
+    VkDescriptorBufferInfo probeGridInfo{};
+    probeGridInfo.buffer = probeGrid ? probeGrid : m_materialBuffer.buffer;
+    probeGridInfo.offset = 0;
+    probeGridInfo.range = VK_WHOLE_SIZE;
+    VkWriteDescriptorSet w49{};
+    w49.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    w49.dstSet = m_rtDescriptorSet;
+    w49.dstBinding = 49;
+    w49.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    w49.descriptorCount = 1;
+    w49.pBufferInfo = &probeGridInfo;
+    if (probeGridInfo.buffer) {
+        writes.push_back(w49);
     }
 
     // Update bindings immediately (safe local buffers)
@@ -6635,7 +6740,7 @@ void VulkanDevice::clearImage(const ImageHandle& image, float r, float g, float 
     endSingleTimeCommands(cmd);
 }
 
-void VulkanDevice::clearImages(const std::vector<ImageClearRequest>& requests) {
+void VulkanDevice::clearImages(const std::vector<ImageClearRequest>& requests, bool wait) {
     if (requests.empty()) return;
 
     VkCommandBuffer cmd = beginSingleTimeCommands();
@@ -6673,7 +6778,11 @@ void VulkanDevice::clearImages(const std::vector<ImageClearRequest>& requests) {
             VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
     }
 
-    endSingleTimeCommands(cmd);
+    if (wait) {
+        endSingleTimeCommands(cmd);
+    } else {
+        endSingleTimeCommandsAsync(cmd);
+    }
 }
 
 // ========================================================================
@@ -7186,6 +7295,8 @@ bool VulkanDevice::traceRaysAndReadback(uint32_t w, uint32_t h,
 
     // ── 2. Trace ──────────────────────────────────────────────────────────────
     const uint32_t timingToken = beginRayGpuTiming(cmd, w, h);
+    recordRtProbePass(cmd, m_rtPipelineLayout, m_pushConstantData, fpCmdTraceRaysKHR,
+                      m_sbtRaygenRegion, m_sbtMissRegion, m_sbtHitRegion, m_sbtCallableRegion);
     fpCmdTraceRaysKHR(cmd, &m_sbtRaygenRegion, &m_sbtMissRegion,
                       &m_sbtHitRegion, &m_sbtCallableRegion, w, h, 1);
     endRayGpuTiming(cmd, timingToken);
@@ -7309,6 +7420,8 @@ bool VulkanDevice::traceRaysTonemapAndReadback(uint32_t w, uint32_t h,
             VK_SHADER_STAGE_MISS_BIT_KHR  | VK_SHADER_STAGE_ANY_HIT_BIT_KHR,
             0, (uint32_t)m_pushConstantData.size(), m_pushConstantData.data());
     const uint32_t timingToken = beginRayGpuTiming(cmd, w, h);
+    recordRtProbePass(cmd, m_rtPipelineLayout, m_pushConstantData, fpCmdTraceRaysKHR,
+                      m_sbtRaygenRegion, m_sbtMissRegion, m_sbtHitRegion, m_sbtCallableRegion);
     fpCmdTraceRaysKHR(cmd, &m_sbtRaygenRegion, &m_sbtMissRegion,
                       &m_sbtHitRegion, &m_sbtCallableRegion, w, h, 1);
     endRayGpuTiming(cmd, timingToken);
@@ -7976,6 +8089,8 @@ bool VulkanDevice::submitTraceTonemapAsync(uint32_t slot, uint32_t w, uint32_t h
         const uint32_t traceW = renderWidth ? renderWidth : w;
         const uint32_t traceH = renderHeight ? renderHeight : h;
         const uint32_t timingToken = beginRayGpuTiming(cmd, traceW, traceH);
+        recordRtProbePass(cmd, m_rtPipelineLayout, m_pushConstantData, fpCmdTraceRaysKHR,
+                          m_sbtRaygenRegion, m_sbtMissRegion, m_sbtHitRegion, m_sbtCallableRegion);
         recordRtSampleBatch(cmd, m_rtPipelineLayout, m_pushConstantData, traceSamples, [&] {
             fpCmdTraceRaysKHR(cmd, &m_sbtRaygenRegion, &m_sbtMissRegion,
                               &m_sbtHitRegion, &m_sbtCallableRegion, traceW, traceH, 1);
@@ -8912,6 +9027,12 @@ void VulkanBackendAdapter::shutdown() {
     m_volumeTemporal.destroy(*m_device);
     m_motionHistory.destroy(*m_device);
     m_realtimeDenoiser.destroy(*m_device);
+    if (m_restirGi) {
+        VulkanRT::VulkanRestirGi::setActiveInstance(nullptr, nullptr);
+        m_restirGi->destroy(*m_device);
+        delete m_restirGi;
+        m_restirGi = nullptr;
+    }
     m_rawGuard.destroy(*m_device);
     m_volumeInstrumentation.destroy(*m_device);
     releaseWaterRtResources();
@@ -16503,6 +16624,8 @@ bool VulkanBackendAdapter::refreshRasterScatterInstances() {
         m_rasterInstances.end());
 
     const auto& groups = InstanceManager::getInstance().getGroups();
+    const auto rfCap = Backend::computeRayFusionExcludedScatterGroups(groups, m_rasterInstances.size());
+    Backend::setLastRayFusionScatterCap(rfCap);
     size_t scatterCount = 0;
     for (const auto& group : groups) {
         const size_t visualChildren = group.point_sphere_mode
@@ -16584,7 +16707,8 @@ bool VulkanBackendAdapter::refreshRasterScatterInstances() {
                                 static_cast<uint32_t>(instanceIndex),
                                 child);
                     }
-                    instance.rayFusionExcluded = group.rendered_rt_excluded;
+                    instance.rayFusionExcluded = group.rendered_rt_excluded ||
+                        rfCap.excludedGroupIds.contains(group.id);
                     instance.scatterInstanceIndex =
                         static_cast<uint32_t>(instanceIndex);
                     instance.fluidProxyChildIndex = static_cast<uint8_t>(child);
@@ -17381,6 +17505,11 @@ void VulkanBackendAdapter::setCloudState(const atmosphere::CloudState& clouds, f
     const bool render = Backend::sharedWeatherCloudRendering(m_cachedWorld, m_cachedClouds) &&
                         m_device->m_cloudNoiseReady && m_device->m_cloudWeatherHash != 0;
     p.misc[3] += render ? 1.0f : 0.0f;
+    // C-SH-2: mark cloudShadowMap invalid until the RT prepass dispatches
+    // cloud_shadow for this exact cloud state version (prevents stale shadow reads).
+    p.layers[2].f[3] = 0.0f;
+    p.layers[4].f[3] = 0.0f;
+    p.layers[4].g[2] = 0.0f;
     m_device->updateCloudRtParams(p, Backend::makeCloudCellsGPU(m_cachedClouds, m_cloudTime, m_cloudWind));
     if (render != m_cloudRtRendering) {
         m_cloudRtRendering = render;
@@ -19294,6 +19423,10 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
 
     if (faunaRtMoved()) resetAccumulation();
     if (this->m_currentSamples >= this->m_targetSamples) {
+        if (m_device->m_rtLibraries && m_device->m_rtLibraries->optimizerReady.load() &&
+            m_device->pollRTPipelineBuild(false)) {
+            onRTPipelineInstalled();
+        }
         if (wantsDirectRtPresentation()) {
             if (!m_tonemapRefreshPending) {
                 serviceAcousticGpuIdle();
@@ -19839,7 +19972,8 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
         }
     }
 
-    if (m_rtPipelineInstallPending) {
+    if (m_rtPipelineInstallPending ||
+        (m_device->m_rtLibraries && m_device->m_rtLibraries->optimizerReady.load())) {
         // Direct Player uses a Vulkan swapchain, so it has no SDL texture
         // either. Only offline callers need to join the worker on this frame.
         const bool directPlayer = tex == nullptr && wantsDirectRtPresentation();
@@ -19951,6 +20085,7 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
 
     static_assert(sizeof(CameraPushConstants) == 212, "CameraPC motion AOV ABI");
     static_assert(offsetof(CameraPushConstants, frameCount) == VulkanRT::rtFrameCountOffset);
+    static_assert(offsetof(CameraPushConstants, debugFlags) == VulkanRT::rtProbeFlagsOffset);
     syncUpscaleFrame(width, height, true);
     CameraPushConstants pushConst{};
     
@@ -20029,8 +20164,26 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
     pushConst.debugView = m_debugView == 15 ? 0u : (uint32_t)std::max(0, m_debugView);
     pushConst.debugExposure = std::max(0.0f, m_debugExposure);
     // bits 0-1: volume temporal write slot and valid-history flag.
+    // bit 29: HB-1 indirect_source == probe (1-bounce + RayFusion probe field).
+    // bit 31: ReSTIR GI active, bit 30: ReSTIR GI history valid.
+    VkBuffer restirBufA = VK_NULL_HANDLE;
+    VkBuffer restirBufB = VK_NULL_HANDLE;
+    bool restirActive = false;
+    bool restirHistoryValid = false;
+    VulkanRT::VulkanRestirGi::queryActiveBuffers(
+        restirBufA, restirBufB, restirActive, restirHistoryValid);
+    const bool restirEligible = restirActive &&
+                                m_currentSamples == 0 &&
+                                m_motionHistory.enabled() &&
+                                !::render_settings.is_final_render_mode;
+    const bool probeIndirect = !::render_settings.is_final_render_mode &&
+                               rtapi::indirectSource() == rtapi::IndirectSource::Probe;
     pushConst.debugFlags = m_volumeTemporal.writeIndex()
-                         | (m_volumeTemporal.hasValidHistory() ? 2u : 0u);
+                         | (m_volumeTemporal.hasValidHistory() ? 2u : 0u)
+                         | prepareRtProbeField(this, *m_device, m_materialPreviewProbes,
+                                               probeIndirect && m_device->hasTLAS())
+                         | (restirEligible ? 0x80000000u : 0u)
+                         | ((restirEligible && restirHistoryValid) ? 0x40000000u : 0u);
     pushConst.debugParam = std::clamp(m_debugOverlay, 0.0f, 1.0f);
     pushConst.rrStartBounce = (uint32_t)std::max(1, m_rrStartBounce);
 
@@ -20374,12 +20527,132 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
                 // work) is untouched, and static frames keep full ping-pong.
                 if (m_tonemappedSlotInFlight[consumeSlot]) m_device->waitFrameSlot(consumeSlot);
             }
-            if(needsHairPrepass||needsInstancePrepass||needsWaterPrepass||needsFaunaPrepass){
-                hairPrepass=[this,submitSlot,needsHairPrepass,needsInstancePrepass,recordMovingSurfaces](VkCommandBuffer cmd){
-                    if(needsHairPrepass) recordHairPrepass(cmd);
-                    if(needsInstancePrepass) recordGpuInstancePrepass(cmd,submitSlot);
-                    recordMovingSurfaces(cmd);
+            // C-SH-2: keep cloudShadowMap fresh in Full RT mode (Studio + Player)
+            // whenever cloud state, sun direction, or texel-snapped camera center changes.
+            static VkDevice s_rtCloudShadowDev = VK_NULL_HANDLE;
+            static uint64_t s_rtCloudShadowVer = UINT64_MAX;
+            static float s_rtCloudShadowSun[3] = {0.0f, 0.0f, 0.0f};
+            static float s_rtCloudShadowCenter[2] = {1e30f, 1e30f};
+            bool needsCloudShadowPrepass = false;
+            std::array<float, 3> rtShadowSun = {0.0f, 0.0f, 0.0f};
+            float rtShadowSunI = 0.0f;
+            std::array<float, 2> rtShadowCenter = {0.0f, 0.0f};
+            if (m_cloudRtRendering && m_device && m_device->m_cloudShadowPipeline &&
+                m_device->m_cloudShadowMap.view && m_device->m_cloudShadowMap.sampler &&
+                m_device->m_cloudRasterSets[0] && m_device->m_cloudRasterFrameBuf.buffer &&
+                m_device->m_cloudRtParamsBuffer.buffer) {
+                const Vec3 s = mediaSun(rtShadowSunI);
+                rtShadowSun = {s.x, s.y, s.z};
+                const float texel = Backend::kCloudShadowExtentM /
+                                    static_cast<float>(Backend::kCloudShadowMapSize);
+                rtShadowCenter = {
+                    std::floor(m_camera.origin.x / texel) * texel,
+                    std::floor(m_camera.origin.z / texel) * texel
                 };
+                const bool changed = s_rtCloudShadowDev != m_device->getDevice() ||
+                                     s_rtCloudShadowVer != m_cloudStateUpdates ||
+                                     s_rtCloudShadowCenter[0] != rtShadowCenter[0] ||
+                                     s_rtCloudShadowCenter[1] != rtShadowCenter[1] ||
+                                     std::fabs(s_rtCloudShadowSun[0] - rtShadowSun[0]) > 1e-4f ||
+                                     std::fabs(s_rtCloudShadowSun[1] - rtShadowSun[1]) > 1e-4f ||
+                                     std::fabs(s_rtCloudShadowSun[2] - rtShadowSun[2]) > 1e-4f;
+                if (changed) {
+                    needsCloudShadowPrepass = true;
+                }
+            }
+            if (needsHairPrepass || needsInstancePrepass || needsWaterPrepass ||
+                needsFaunaPrepass || needsCloudShadowPrepass) {
+                hairPrepass = [this, submitSlot, needsHairPrepass, needsInstancePrepass,
+                               needsCloudShadowPrepass, rtShadowSun, rtShadowSunI,
+                               rtShadowCenter, recordMovingSurfaces](VkCommandBuffer cmd) {
+                    if (needsHairPrepass) recordHairPrepass(cmd);
+                    if (needsInstancePrepass) recordGpuInstancePrepass(cmd, submitSlot);
+                    recordMovingSurfaces(cmd);
+                    if (needsCloudShadowPrepass) {
+                        struct CloudWorldLite {
+                            float sunDir[3];
+                            float sunIntensity;
+                            float atmosphereHeight;
+                            int32_t lutReady;
+                            float shadowCenter[2];
+                        } lite{};
+                        lite.sunDir[0] = rtShadowSun[0];
+                        lite.sunDir[1] = rtShadowSun[1];
+                        lite.sunDir[2] = rtShadowSun[2];
+                        lite.sunIntensity = rtShadowSunI;
+                        lite.atmosphereHeight = m_cachedWorld.nishita.atmosphere_height;
+                        lite.lutReady = (m_atmosphereLutReady && m_device->m_lutImages[0].view &&
+                                         m_device->m_lutImages[1].view) ? 1 : 0;
+                        lite.shadowCenter[0] = rtShadowCenter[0];
+                        lite.shadowCenter[1] = rtShadowCenter[1];
+                        // The other slot's trace may still be reading the map and params.
+                        VkMemoryBarrier pre{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+                        pre.srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
+                        pre.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+                        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR |
+                                                      VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
+                                                      VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                                             VK_PIPELINE_STAGE_TRANSFER_BIT |
+                                                 VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                             0, 1, &pre, 0, nullptr, 0, nullptr);
+                        vkCmdUpdateBuffer(cmd, m_device->m_cloudRasterFrameBuf.buffer, 0,
+                                          sizeof(lite), &lite);
+                        // Publish matching center + valid=1 into CloudParamsGPU right
+                        // before cloud_shadow runs so closesthit only reads this version.
+                        const float cx = rtShadowCenter[0];
+                        const float cz = rtShadowCenter[1];
+                        const float valid = 1.0f;
+                        const VkDeviceSize offCX = offsetof(Backend::CloudParamsGPU, layers) +
+                                                   2u * sizeof(Backend::CloudLayerGPU) +
+                                                   offsetof(Backend::CloudLayerGPU, f) +
+                                                   3u * sizeof(float);
+                        const VkDeviceSize offCZ = offsetof(Backend::CloudParamsGPU, layers) +
+                                                   4u * sizeof(Backend::CloudLayerGPU) +
+                                                   offsetof(Backend::CloudLayerGPU, f) +
+                                                   3u * sizeof(float);
+                        const VkDeviceSize offValid = offsetof(Backend::CloudParamsGPU, layers) +
+                                                      4u * sizeof(Backend::CloudLayerGPU) +
+                                                      offsetof(Backend::CloudLayerGPU, g) +
+                                                      2u * sizeof(float);
+                        vkCmdUpdateBuffer(cmd, m_device->m_cloudRtParamsBuffer.buffer,
+                                          offCX, sizeof(float), &cx);
+                        vkCmdUpdateBuffer(cmd, m_device->m_cloudRtParamsBuffer.buffer,
+                                          offCZ, sizeof(float), &cz);
+                        vkCmdUpdateBuffer(cmd, m_device->m_cloudRtParamsBuffer.buffer,
+                                          offValid, sizeof(float), &valid);
+                        VkMemoryBarrier up{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+                        up.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+                        up.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+                        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
+                                                 VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR,
+                                             0, 1, &up, 0, nullptr, 0, nullptr);
+                        const uint32_t parity = m_device->m_cloudRasterParity & 1u;
+                        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
+                                          m_device->m_cloudShadowPipeline);
+                        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
+                                                m_device->m_cloudRasterLayout, 0, 1,
+                                                &m_device->m_cloudRasterSets[parity], 0, nullptr);
+                        vkCmdDispatch(cmd, (Backend::kCloudShadowMapSize + 7u) / 8u,
+                                      (Backend::kCloudShadowMapSize + 7u) / 8u, 1);
+                        VkMemoryBarrier post{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+                        post.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+                        post.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+                        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                             VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR |
+                                                 VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                                             0, 1, &post, 0, nullptr, 0, nullptr);
+                    }
+                };
+                if (needsCloudShadowPrepass) {
+                    s_rtCloudShadowDev = m_device->getDevice();
+                    s_rtCloudShadowVer = m_cloudStateUpdates;
+                    s_rtCloudShadowSun[0] = rtShadowSun[0];
+                    s_rtCloudShadowSun[1] = rtShadowSun[1];
+                    s_rtCloudShadowSun[2] = rtShadowSun[2];
+                    s_rtCloudShadowCenter[0] = rtShadowCenter[0];
+                    s_rtCloudShadowCenter[1] = rtShadowCenter[1];
+                }
             }
 
             // 1. Submit current frame's work asynchronously (no host wait).
@@ -20870,7 +21143,8 @@ bool VulkanBackendAdapter::isAccumulationComplete() const {
     }
     // RT pipeline still compiling: renderProgressive must keep being called so
     // it can poll the build and install it.
-    if (m_rtPipelineInstallPending) {
+    if (m_rtPipelineInstallPending || (m_device && m_device->m_rtLibraries &&
+        m_device->m_rtLibraries->optimizerReady.load())) {
         return false;
     }
     // A pending tonemap-side refresh (sample heatmap toggle) must let one more
@@ -21191,10 +21465,16 @@ void VulkanBackendAdapter::setWorldData(const void* w) {
     // ═════════════════════════════════════════════════════════════════
     // VOLUMETRIC GOD RAYS
     // ═════════════════════════════════════════════════════════════════
-    gw.godRaysEnabled = wd->nishita.godrays_enabled ? 1 : 0;
-    gw.godRaysIntensity = wd->nishita.godrays_intensity;
-    gw.godRaysDensity = wd->nishita.godrays_density;
-    gw.godRaysSamples = wd->nishita.godrays_samples;
+    // P39: single source of truth is atmosphere::volumetricLight(); legacy nishita.godrays_* ignored on Vulkan RT.
+    const auto& vl = atmosphere::volumetricLight();
+    gw.godRaysEnabled = vl.enabled ? 1 : 0;
+    gw.godRaysIntensity = vl.dust_gain;
+    gw.godRaysDensity = vl.dust_density / 0.02f;
+    gw.godRaysSamples = 16;
+    gw.dustHeightM = vl.dust_height_m;
+    gw.dustFalloff = vl.dust_falloff;
+    gw.dustAnisotropy = vl.dust_anisotropy;
+    gw.shadowDistanceM = RayFusion::shadowCascadeTuning().sun_shadow_distance_m;
 
     // ═════════════════════════════════════════════════════════════════
     // AERIAL PERSPECTIVE (matches OptiX world.advanced)
@@ -21322,7 +21602,9 @@ void VulkanBackendAdapter::resetAccumulation() {
         if (m_denoiserNormalImage.image) clears.push_back({&m_denoiserNormalImage, 0.5f,0.5f,0.5f,0});
         if (m_denoiserPositionImage.image) clears.push_back({&m_denoiserPositionImage, 0,0,0,0});
         if (m_pathStatsImage.image)      clears.push_back({&m_pathStatsImage, 0,0,0,0});
-        m_device->clearImages(clears);
+        // In flight on purpose: waiting here also waited for the previous frame's
+        // rays, so every camera move ran the CPU and the GPU one after the other.
+        m_device->clearImages(clears, false);
         m_imagesCleared = true;
     }
     m_forceClearOnNextPresent = true;

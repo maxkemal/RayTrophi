@@ -14,15 +14,53 @@ struct RfProbeTexel {
     vec4 distance;   // x = ortalama mesafe, y = ortalama kare, zw ayrılmış
 };
 
-layout(std430, set = 0, binding = 21) readonly buffer RayFusionProbeField {
+#ifndef RF_PROBE_FIELD_BINDING
+#define RF_PROBE_FIELD_BINDING 21
+#endif
+#ifndef RF_PROBE_GRID_BINDING
+#define RF_PROBE_GRID_BINDING 22
+#endif
+
+#ifdef RF_RT_PRODUCER
+#define RF_FIELD_ACCESS
+// Two exactly representable 24-bit integers reject torus aliases after a scroll.
+vec2 hbCellTag(ivec3 p) {
+    uvec3 v = uvec3(p) & 65535u;
+    return vec2(v.x | ((v.y & 255u) << 16), v.z | ((v.y >> 8u) << 16));
+}
+#else
+#define RF_FIELD_ACCESS readonly
+#endif
+layout(std430, set = 0, binding = RF_PROBE_FIELD_BINDING) RF_FIELD_ACCESS buffer RayFusionProbeField {
     RfProbeTexel rfProbeTexels[];
 };
 
-layout(std430, set = 0, binding = 22) readonly buffer RayFusionProbeGrid {
+// One probe window. Record 0 sits at the start of the buffer in the layout the
+// single-window field always had; records 1 and 2 are the coarser cascades.
+struct RfCascade {
+    ivec4 counts;   // xyz = cells, w = slots of this window
+    ivec4 minimum;  // xyz = lowest cell, w = 0 without data
+    vec4  spacing;  // x = cell size, y = horizon / moment clamp,
+                    // z = edge fade cells, w = slot base
+};
+
+layout(std430, set = 0, binding = RF_PROBE_GRID_BINDING) RF_FIELD_ACCESS buffer RayFusionProbeGrid {
     ivec4 rfGridCounts;   // xyz = hücre sayısı, w = yayınlanmış probe sayısı
     ivec4 rfGridMinimum;  // xyz = pencerenin en küçük hücresi, w: 0 = kapali, 1 + 1000 * golge dolgusu
-    vec4  rfGridSpacing;  // x = spacing, y = traced horizon (0 = sky bake), zw reserved
+    vec4  rfGridSpacing;  // x = spacing, y = traced horizon (0 = sky bake), z = edge fade cells, w = terrain layers
+    ivec4 rfGridCascades; // x = cascade count
+    RfCascade rfGridCoarse[2];
 };
+
+int rfCascadeCount() {
+    return clamp(rfGridCascades.x, 1, 3);
+}
+
+RfCascade rfCascadeAt(int i) {
+    // Record 0 keeps the terrain layer count in spacing.w; its slot base is 0.
+    if (i <= 0) return RfCascade(rfGridCounts, rfGridMinimum, vec4(rfGridSpacing.xyz, 0.0));
+    return rfGridCoarse[i - 1];
+}
 
 // Oktahedral çözme. C++ üreticisindeki rfOctDecode ile AYNI formül olmak
 // zorunda: aynı texel'e yazan yön ile okuyan yön ayrışırsa belirti "ambient
@@ -49,6 +87,12 @@ vec2 rfOctEncode(vec3 n) {
 // Pencere kaydığında (scroll) aynı dünya hücresi aynı slota düşsün diye böyle.
 uint rfSlotFor(ivec3 cell) {
     ivec3 n = rfGridCounts.xyz;
+    ivec3 c = ((cell % n) + n) % n;
+    return uint((c.z * n.y + c.y) * n.x + c.x);
+}
+
+// Slot inside one cascade window, before its base offset.
+uint rfLocalSlot(ivec3 n, ivec3 cell) {
     ivec3 c = ((cell % n) + n) % n;
     return uint((c.z * n.y + c.y) * n.x + c.x);
 }
@@ -271,10 +315,16 @@ float rfMomentVisibilityDdgi(vec2 moments, float distanceToSurface, float bias) 
     return visibility * visibility;
 }
 
-RfProbeCombined rfSampleProbeCombined(vec3 worldPos, vec3 normal, vec3 viewDir,
-                                      vec3 reflection,
-                                      bool needDiffuse, bool needDiffSkyVis,
-                                      bool needSpecSkyVis, float roughness) {
+// One cascade. coverage is its edge weight and validShare the part of the
+// interpolation weight that sits on measured probes; the sky visibilities are
+// NOT yet faded by coverage (the caller blends first).
+RfProbeCombined rfSampleCascade(RfCascade grid, float momentClamp,
+                                vec3 worldPos, vec3 normal, vec3 viewDir,
+                                vec3 reflection,
+                                bool needDiffuse, bool needDiffSkyVis,
+                                bool needSpecSkyVis, float roughness,
+                                out float validShare) {
+    validShare = 0.0;
     RfProbeCombined outVal;
     outVal.irradiance = vec3(0.0);
     outVal.diffuseSkyVis = 1.0;
@@ -282,8 +332,8 @@ RfProbeCombined rfSampleProbeCombined(vec3 worldPos, vec3 normal, vec3 viewDir,
     outVal.coverage = 0.0;
     outVal.probeLit = false;
 
-    if (rfGridMinimum.w == 0 || rfGridCounts.w <= 0) return outVal;
-    const float spacing = rfGridSpacing.x;
+    if (grid.minimum.w == 0 || grid.counts.w <= 0) return outVal;
+    const float spacing = grid.spacing.x;
     const float horizon = rfGridSpacing.y;
     const bool hasTraced = horizon > 0.0;
     const bool wantDiffVis = needDiffSkyVis && hasTraced;
@@ -291,7 +341,7 @@ RfProbeCombined rfSampleProbeCombined(vec3 worldPos, vec3 normal, vec3 viewDir,
     if (!needDiffuse && !wantDiffVis && !wantSpecVis) return outVal;
 
     if (!(spacing > 0.0) || isinf(spacing) ||
-        any(lessThanEqual(rfGridCounts.xyz, ivec3(0))) ||
+        any(lessThanEqual(grid.counts.xyz, ivec3(0))) ||
         any(isnan(worldPos)) || any(isinf(worldPos)) ||
         any(isnan(normal)) || any(isinf(normal)) ||
         dot(normal, normal) < 1e-12) return outVal;
@@ -305,8 +355,9 @@ RfProbeCombined rfSampleProbeCombined(vec3 worldPos, vec3 normal, vec3 viewDir,
         ? (worldPos + (n * 0.14 + v * 0.05) * spacing)
         : worldPos;
 
-    const ivec3 lo = rfGridMinimum.xyz;
-    const ivec3 hi = lo + rfGridCounts.xyz;
+    const ivec3 lo = grid.minimum.xyz;
+    const ivec3 hi = lo + grid.counts.xyz;
+    const uint slotBase = uint(grid.spacing.w);
     const ivec3 cell = ivec3(floor(biasedPos / spacing));
     if (any(lessThan(cell, lo - ivec3(1))) || any(greaterThan(cell, hi))) return outVal;
 
@@ -340,8 +391,8 @@ RfProbeCombined rfSampleProbeCombined(vec3 worldPos, vec3 normal, vec3 viewDir,
     float frontSpecSkySum = 0.0;
     float diffSkySum = 0.0;
     float specSkySum = 0.0;
-    // Matches the 6.0 m local DDGI moment clamp in rayfusion_probe_trace_beta.comp.
-    const float skyHorizonTest = min(horizon, 6.0) * 0.96;
+    // Matches the moment clamp of this cascade in rayfusion_probe_trace_beta.comp.
+    const float skyHorizonTest = min(horizon, momentClamp) * 0.96;
     const float momentBias = 0.05 * spacing;
 
     ivec3 neighbour = base;
@@ -355,9 +406,16 @@ RfProbeCombined rfSampleProbeCombined(vec3 worldPos, vec3 normal, vec3 viewDir,
         else if (k == 3) neighbour += s3;
         if (weight <= 1e-5) continue;
         if (any(lessThan(neighbour, lo)) || any(greaterThanEqual(neighbour, hi))) continue;
-        uint slot = rfSlotFor(neighbour);
-        if (slot >= uint(rfGridCounts.w)) continue;
+        uint localSlot = rfLocalSlot(grid.counts.xyz, neighbour);
+        if (localSlot >= uint(grid.counts.w)) continue;
+        uint slot = slotBase + localSlot;
         if (!rfProbeSlotValid(slot)) continue;
+#ifdef RF_RT_PRODUCER
+        if ((cam.debugFlags & (1u << 28)) != 0u &&
+            any(notEqual(rfProbeTexels[slot * RF_PROBE_TEXELS].distance.zw,
+                         hbCellTag(neighbour)))) continue;
+#endif
+        validShare += weight;
 
         vec3 probePos = (vec3(neighbour) + vec3(0.5)) * spacing;
         vec3 probeToSurface = biasedPos - probePos;
@@ -447,13 +505,16 @@ RfProbeCombined rfSampleProbeCombined(vec3 worldPos, vec3 normal, vec3 viewDir,
 
     if (baseWeightSum > 0.0 && (visWeightSum > 1e-5 || frontFallbackWeight > 1e-5)) {
         float edgeCoverage = 1.0;
-        const float fadeCells = rfGridSpacing.z;
+        const float fadeCells = grid.spacing.z;
         if (fadeCells > 0.0) {
             vec3 gridMinW = (vec3(lo) + vec3(0.5)) * spacing;
             vec3 gridMaxW = (vec3(hi) - vec3(0.5)) * spacing;
             vec3 distFromEdge = min(worldPos - gridMinW, gridMaxW - worldPos);
-            float minDist = min(distFromEdge.x, min(distFromEdge.y, distFromEdge.z));
-            edgeCoverage = smoothstep(0.0, fadeCells * spacing, minDist);
+            // Coarse windows are six cells high: their vertical band is one cell.
+            vec3 band = vec3(fadeCells);
+            if (slotBase > 0u) band.y = min(fadeCells, 1.0);
+            vec3 inside = distFromEdge / (band * spacing);
+            edgeCoverage = smoothstep(0.0, 1.0, min(inside.x, min(inside.y, inside.z)));
         }
         outVal.coverage = edgeCoverage;
         if (visWeightSum > 1e-5) {
@@ -468,10 +529,10 @@ RfProbeCombined rfSampleProbeCombined(vec3 worldPos, vec3 normal, vec3 viewDir,
                 outVal.probeLit = edgeCoverage > 0.0;
             }
             if (wantDiffVis) {
-                outVal.diffuseSkyVis = mix(1.0, clamp(diffSkySum / normDenom, 0.0, 1.0), edgeCoverage);
+                outVal.diffuseSkyVis = clamp(diffSkySum / normDenom, 0.0, 1.0);
             }
             if (specDirOk) {
-                outVal.specularSkyVis = mix(1.0, clamp(specSkySum / normDenom, 0.0, 1.0), edgeCoverage);
+                outVal.specularSkyVis = clamp(specSkySum / normDenom, 0.0, 1.0);
             }
         } else {
             // All simplex Chebyshev tests clipped nearby protruding geometry
@@ -483,10 +544,67 @@ RfProbeCombined rfSampleProbeCombined(vec3 worldPos, vec3 normal, vec3 viewDir,
                 outVal.probeLit = edgeCoverage > 0.0;
             }
             if (specDirOk) {
-                outVal.specularSkyVis = mix(
-                    1.0, clamp(frontSpecSkySum / frontFallbackWeight, 0.0, 1.0), edgeCoverage);
+                outVal.specularSkyVis =
+                    clamp(frontSpecSkySum / frontFallbackWeight, 0.0, 1.0);
             }
         }
     }
     return outVal;
+}
+
+// The finest cascade with data answers; its outer band and its unmeasured
+// points hand over to the next one, and only past the last does the result
+// fade out (coverage < 1: the caller's unoccluded-sky estimate takes over).
+// A pixel inside a measured window stops after that one cascade.
+RfProbeCombined rfSampleProbeCombined(vec3 worldPos, vec3 normal, vec3 viewDir,
+                                      vec3 reflection,
+                                      bool needDiffuse, bool needDiffSkyVis,
+                                      bool needSpecSkyVis, float roughness) {
+    RfProbeCombined result;
+    result.irradiance = vec3(0.0);
+    result.diffuseSkyVis = 1.0;
+    result.specularSkyVis = 1.0;
+    result.coverage = 0.0;
+    result.probeLit = false;
+    if (rfGridMinimum.w == 0 || rfGridCounts.w <= 0) return result;
+
+    const int count = rfCascadeCount();
+    vec3 irradiance = vec3(0.0);
+    float diffuseSky = 0.0;
+    float specularSky = 0.0;
+    float total = 0.0;
+    float litWeight = 0.0;
+    float remaining = 1.0;
+    for (int i = 0; i < count; ++i) {
+        RfCascade grid = rfCascadeAt(i);
+        float momentClamp = i == 0 ? 6.0 : grid.spacing.y;
+        float validShare;
+        RfProbeCombined s = rfSampleCascade(grid, momentClamp, worldPos, normal, viewDir,
+                                            reflection, needDiffuse, needDiffSkyVis,
+                                            needSpecSkyVis, roughness, validShare);
+        // A single window keeps its plain edge fade.
+        float confidence = count == 1
+            ? s.coverage
+            : s.coverage * smoothstep(0.0, 0.25, validShare);
+        float weight = remaining * confidence;
+        if (weight <= 0.0) continue;
+        remaining -= weight;
+        total += weight;
+        diffuseSky += s.diffuseSkyVis * weight;
+        specularSky += s.specularSkyVis * weight;
+        if (s.probeLit) {
+            irradiance += s.irradiance * weight;
+            litWeight += weight;
+        }
+        if (remaining <= 0.001) break;
+    }
+    if (total <= 0.0) return result;
+    result.coverage = total;
+    result.diffuseSkyVis = mix(1.0, diffuseSky / total, total);
+    result.specularSkyVis = mix(1.0, specularSky / total, total);
+    if (litWeight > 0.0) {
+        result.irradiance = irradiance / litWeight;
+        result.probeLit = true;
+    }
+    return result;
 }

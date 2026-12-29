@@ -13,7 +13,6 @@
 #include "Vec3.h"
 #include "RayFusion/ProbeBounce.h"
 #include "RayFusion/ProbeField.h"
-#include "RayFusion/ScreenGi.h"
 #include "RayFusion/Reflection.h"
 #include "Vec2.h"
 #include "Matrix4x4.h"
@@ -26,7 +25,6 @@
 #include "Viewport/MeshletMegaBuffer.h"
 #include "Viewport/FoliageWindStats.h"
 #include "Viewport/RasterFrameTelemetry.h"
-#include "Viewport/RasterStageTimings.h"
 class Camera;  // Forward declaration for syncCamera
 struct GpuVDBVolume;
 struct GpuGasVolume;
@@ -37,7 +35,14 @@ struct GpuGasVolume;
 namespace StylizeGPU { struct KernelParams; }
 namespace StylizeCore { struct StyleProfileCore; }
 
+namespace RayFusion {
+struct ScreenGiStatus;
+struct ScreenGiSettings;
+}
+
 namespace Backend {
+
+struct RasterStageTimings;
 
 // ============================================================================
 // Backend Types
@@ -160,6 +165,8 @@ struct RayFusionSceneASStatus {
     uint32_t blas_count = 0;
     uint32_t instance_count = 0;
     uint32_t instances_skipped = 0;
+    uint32_t instances_dropped_cap = 0;
+    std::vector<std::string> groups_dropped_cap;
     uint32_t meshes_skipped = 0;
     uint64_t as_bytes = 0;
     double last_build_ms = 0.0;
@@ -896,7 +903,7 @@ public:
      */
     virtual void setRayFusionProbeProducer(bool traced) { (void)traced; }
     virtual bool setRayFusionProbeBounce(bool enabled) { (void)enabled; return false; }
-    virtual RayFusion::ScreenGiStatus screenGiStatus() const { return {}; }
+    virtual RayFusion::ScreenGiStatus screenGiStatus() const;
     virtual bool setScreenGi(const RayFusion::ScreenGiSettings&, std::string& error) { error = "no screen GI backend"; return false; }
     // ★★★ Piksel basina spekuler yansima. `metallic` ile SINIRLI DEGIL: kapi
     //   split-sum agirligina (F0*brdf.x + brdf.y) kurulu, o da bir Fresnel

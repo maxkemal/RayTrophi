@@ -7,6 +7,7 @@
 
 #include "Backend/VulkanBackend.h"
 #include "Backend/VulkanMaterialTextureBinding.h"
+#include "RayFusion/ProbeCascade.h"
 #include "RayFusion/ProbeField.h"
 #include "RayFusionProbeBridge.h"
 #include "globals.h"
@@ -111,7 +112,7 @@ namespace ProbeTraceBridge {
 
 void setLiveFieldBuffers(const void* owner, VkBuffer texels, VkBuffer gridParams) {
     std::lock_guard<std::mutex> lock(g_probeBridgeMutex);
-    g_liveFieldByOwner[owner] = {texels, gridParams};
+    if (owner) g_liveFieldByOwner[owner] = {texels, gridParams};
 }
 
 void clearLiveFieldBuffers(const void* owner) {
@@ -141,18 +142,21 @@ void endAsyncSubmit(const void* owner) {
     g_pendingSubmitByOwner.erase(owner);
 }
 
-bool hasAsyncInFlight(const void* owner) {
+bool hasAsyncInFlight(const void* owner) { return asyncInFlightCount(owner) != 0u; }
+
+uint32_t asyncInFlightCount(const void* owner) {
     std::shared_ptr<RayFusionProbeTraceResources> state;
     {
         std::lock_guard<std::mutex> lock(g_probeBridgeMutex);
         auto it = g_traceStateByOwner.find(owner);
         if (it != g_traceStateByOwner.end()) state = it->second.lock();
     }
-    if (!state || !state->ready) return false;
+    if (!state || !state->ready) return 0u;
+    uint32_t count = 0;
     for (const auto& slot : state->ring) {
-        if (slot.pendingSerial != 0u) return true;
+        if (slot.pendingSerial != 0u) ++count;
     }
-    return false;
+    return count;
 }
 
 void discardAsyncInFlight(const void* owner) {
@@ -453,7 +457,9 @@ bool VulkanBackendAdapter::traceRayFusionProbes(const float* origins, uint32_t p
     if (!allowsPresentationRayFusionAS() || !origins || probeCount == 0u) {
         return false;
     }
-    if (!ensureRayFusionProbeTraceResources(probeCount)) return false;
+    // Sized once for the largest catch-up batch: growing later would drain the GPU.
+    if (!ensureRayFusionProbeTraceResources(
+            (std::max)(probeCount, RayFusion::kCatchUpMaxProbes))) return false;
     auto state = m_rayFusionProbeTrace;
     if (!state || !state->ready) return false;
 

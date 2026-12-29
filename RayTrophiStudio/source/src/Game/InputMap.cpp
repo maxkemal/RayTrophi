@@ -337,6 +337,38 @@ void releaseInputMapActions() {
     releaseAll();
 }
 
+bool isInputActionActive(const std::string &action) {
+    const std::lock_guard lock(input_mutex);
+    const auto it = active.find(action);
+    return it != active.end() && it->second > 0;
+}
+
+bool hasInputActionBinding(const std::string &action) {
+    const std::lock_guard lock(input_mutex);
+    for (const auto &binding : bindings) {
+        if (binding.action == action) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool isScancodeDown(const char *sdlKeyName) {
+    if (!sdlKeyName || sdlKeyName[0] == '\0') {
+        return false;
+    }
+    if (SDL_IsTextInputActive()) {
+        return false;
+    }
+    const SDL_Scancode code = SDL_GetScancodeFromName(sdlKeyName);
+    if (code == SDL_SCANCODE_UNKNOWN) {
+        return false;
+    }
+    int count = 0;
+    const Uint8 *state = SDL_GetKeyboardState(&count);
+    return state && static_cast<int>(code) < count && state[code] != 0;
+}
+
 void setInputMapClock(double game_time) {
     const std::lock_guard lock(input_mutex);
     last_game_time = game_time;

@@ -51,6 +51,7 @@ bool issue(const RigAuthoring::ClipBindingReport& r,const std::string& key) {
     const auto has=[&](const std::vector<std::string>& values){return std::find(values.begin(),values.end(),key)!=values.end();};
     return has(r.unmapped)||has(r.ambiguous)||has(r.hierarchy_mismatches);
 }
+} // anonymous helpers
 void drawMapping(UIContext& ctx) {
     static MappingView v;
     static float leftPanelWidth = 310.0f;
@@ -214,12 +215,8 @@ void drawMapping(UIContext& ctx) {
     }
     ImGui::EndChild();
 }
-}
-void drawAnimationWorkspace(UIContext& ctx,const std::function<void()>& drawGraph) {
-    if(ImGui::BeginTabBar("AnimationWorkspace")) {
-        if(ImGui::BeginTabItem("Graph")){drawGraph();ImGui::EndTabItem();}
-        if(ImGui::BeginTabItem("Retarget")){drawMapping(ctx);ImGui::EndTabItem();}
-        ImGui::EndTabBar();
-    }
+void drawAnimationWorkspace(UIContext& /*ctx*/,const std::function<void()>& drawGraph) {
+    // K3a: Rig authoring/retarget sections moved into Character Studio.
+    drawGraph();
 }
 }

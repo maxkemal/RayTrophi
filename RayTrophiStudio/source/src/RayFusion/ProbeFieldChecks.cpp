@@ -1,6 +1,8 @@
 #include "ProbePriority.h"
+#include "RayFusion/ProbeCascade.h"
 #include "RayFusion/ProbeField.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <set>
@@ -223,6 +225,93 @@ std::vector<Check> validateProbeCore() {
     check("planar_blocker_back_occluded", near(momentVisibility(2, 4, 3), 0));
     check("moment_visibility_bounded", near(momentVisibility(2, 5, 3), 0.125f));
     check("invalid_visibility_is_not_unoccluded", near(momentVisibility(2, 1, 1), 0));
+
+    // Cascades: selection, hand-over and the single-window case.
+    Grid fine;
+    fine.counts = {20, 10, 20};
+    fine.minimum = {-10, -5, -10};
+    fine.spacing = 1.9f;
+    Grid windows[kMaxCascades] = {fine, fine, fine};
+    for (uint32_t c = 1; c < kMaxCascades; ++c) {
+        const auto spec = coarseCascadeSpec(c);
+        windows[c].counts = spec.counts;
+        windows[c].spacing = spec.spacing;
+        windows[c].minimum = {-9, -3, -9};
+    }
+    auto blendAt = [&](float x, float validShare) {
+        const float point[3] = {x, -3.0f, 0.0f}; // ground below the camera
+        float confidence[kMaxCascades];
+        for (uint32_t c = 0; c < kMaxCascades; ++c)
+            confidence[c] = cascadeConfidence(
+                cascadeEdgeWeight(windows[c], point,
+                                  c + 1u == kMaxCascades ? kCascadeSkyFadeCells
+                                                         : kCascadeBlendCells,
+                                  c == 0u ? (c + 1u == kMaxCascades ? kCascadeSkyFadeCells
+                                                                    : kCascadeBlendCells)
+                                          : kCoarseVerticalFadeCells),
+                c == 0u ? validShare : 1.0f);
+        return blendCascades(confidence, kMaxCascades);
+    };
+    float largestStep = 0.0f;
+    CascadeBlend before = blendAt(0.0f, 1.0f);
+    for (int i = 1; i <= 200000; ++i) { // 0..200 m in 1 mm steps
+        const CascadeBlend here = blendAt(static_cast<float>(i) * 0.001f, 1.0f);
+        for (uint32_t c = 0; c < kMaxCascades; ++c)
+            largestStep = (std::max)(largestStep, std::abs(here.weight[c] - before.weight[c]));
+        largestStep = (std::max)(largestStep, std::abs(here.sky - before.sky));
+        before = here;
+    }
+    check("cascade_weights_are_continuous_across_borders", largestStep <= 1e-3f);
+    check("cascade_selection_takes_the_finest_covering_window",
+          near(blendAt(0.0f, 1.0f).weight[0], 1.0f) && near(blendAt(30.0f, 1.0f).weight[1], 1.0f) &&
+          near(blendAt(90.0f, 1.0f).weight[2], 1.0f) && near(blendAt(190.0f, 1.0f).sky, 1.0f));
+    check("unfilled_near_points_fall_through_to_the_coarser_window",
+          near(blendAt(0.0f, 0.0f).weight[1], 1.0f) && near(blendAt(0.0f, 0.0f).sky, 0.0f));
+    check("single_cascade_is_the_plain_edge_fade",
+          activeCascadeCount(0, false) == 1u && activeCascadeCount(3, false) == 1u &&
+          activeCascadeCount(0, true) == kMaxCascades && activeCascadeCount(2, true) == 2u &&
+          cascadeMomentClamp(0u, fine.spacing) == kNearMomentClamp &&
+          cascadeSlotBase(0u) == 0u && cascadeSlotBase(1u) == kMaxProbeSlots &&
+          cascadeSlotBase(2u) + kCoarseCascadeSlots == kTotalProbeSlots);
+    bool specsFit = true;
+    for (uint32_t c = 1; c < kMaxCascades; ++c) {
+        const auto spec = coarseCascadeSpec(c);
+        specsFit &= spec.counts[0] * spec.counts[1] * spec.counts[2] <= kCoarseCascadeSlots;
+    }
+    check("coarse_windows_fit_their_slots", specsFit);
+
+    // A scrolled coarse window keeps the cells that stay inside it.
+    ProbeField coarse;
+    Grid cgrid;
+    cgrid.counts = {4, 1, 1};
+    cgrid.spacing = 15.0f;
+    cgrid.targetUpdates = 1;
+    coarse.configure(cgrid, revision, error);
+    for (const auto& t : coarse.schedule({32, 4, 128})) coarse.publish(t, packet(7), 0.0f, error);
+    const float ahead[3] = {100.0f, 0.0f, 0.0f};
+    const Cell moved = followMinimum(coarse.grid(), ahead);
+    const float nudge[3] = {33.0f, 7.0f, 7.0f};
+    const bool holds = followMinimum(coarse.grid(), nudge) == coarse.grid().minimum;
+    coarse.scroll({2, 0, 0}, error);
+    check("cascade_scroll_keeps_overlapping_cells",
+          holds && moved != Cell{0, 0, 0} && coarse.lookup({2, 0, 0}) &&
+          coarse.lookup({3, 0, 0}) && !coarse.lookup({4, 0, 0}) && coarse.stats().valid == 2);
+    const float focus[3] = {82.5f, 0.0f, 0.0f};
+    setProbeFocus(coarse, focus);
+    const auto nearest = coarse.schedule({32, 1, 32});
+    check("never_measured_probes_follow_the_focus", nearest.size() == 1u && nearest[0].cell == Cell{5, 0, 0});
+
+    const CascadeNeed need[3] = {{4096, 4096}, {2000, 2000}, {2000, 2000}};
+    uint32_t share[3]{};
+    splitCascadeBudget(need, 3, 400, true, share);
+    const bool jump = share[2] == 300u && share[0] == 100u && share[1] == 0u;
+    const CascadeNeed steady[3] = {{0, 4096}, {0, 2000}, {0, 0}};
+    splitCascadeBudget(steady, 3, 32, false, share);
+    check("batch_split_fills_coarse_first_and_keeps_the_near_budget",
+          jump && share[0] == 32u && share[1] == 4u && share[2] == 0u);
+    check("catch_up_batch_is_bounded",
+          catchUpBatch(0.0, 32, 0) == 64u && catchUpBatch(1.0, 32, 512) == 32u &&
+          catchUpBatch(1e-6, 32, 512) == kCatchUpMaxProbes && catchUpBatch(1e-6, 32, 64) == 128u);
     return checks;
 }
 } // namespace RayFusion

@@ -22,7 +22,7 @@ namespace RigUI {
 namespace {
 struct Drag {
     bool active=false, blocked=false,editing=false,posing=false;
-    int load=-1;
+    int load=-1, axisLock=0;
     uint64_t revision=0,poseSerial=0;int frame=0;
     TransformMode operation=TransformMode::Translate;
     TransformSpace space=TransformSpace::World;
@@ -87,7 +87,11 @@ void drawRigRestGizmo(UIContext& ctx,int shadingMode,bool enabled,bool& hit) {
         if(ImGui::IsKeyPressed(ImGuiKey_G))ctx.selection.transform_mode=TransformMode::Translate;
         else if(ImGui::IsKeyPressed(ImGuiKey_R))ctx.selection.transform_mode=TransformMode::Rotate;
         else if(!editing && !io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_S))ctx.selection.transform_mode=TransformMode::Scale;
+        else if(ImGui::IsKeyPressed(ImGuiKey_X))drag.axisLock=(drag.axisLock==1)?0:1;
+        else if(ImGui::IsKeyPressed(ImGuiKey_Y))drag.axisLock=(drag.axisLock==2)?0:2;
+        else if(ImGui::IsKeyPressed(ImGuiKey_Z))drag.axisLock=(drag.axisLock==3)?0:3;
     }
+    if(!drag.active && drag.axisLock!=0 && ImGui::IsKeyPressed(ImGuiKey_Escape)){drag.axisLock=0;hit=true;}
     if(editing && ctx.selection.transform_mode==TransformMode::Scale){
         if(drag.active){cancel();return;}
         ctx.selection.transform_mode=TransformMode::Translate;
@@ -123,9 +127,20 @@ void drawRigRestGizmo(UIContext& ctx,int shadingMode,bool enabled,bool& hit) {
     float matrix[16];for(int row=0;row<4;++row)for(int col=0;col<4;++col)matrix[col*4+row]=world.m[row][col];
     ImGuizmo::SetOrthographic(ortho);ImGuizmo::SetRect(0,0,io.DisplaySize.x,io.DisplaySize.y);
     const bool scaling=ctx.selection.transform_mode==TransformMode::Scale;
-    const auto operation=scaling?ImGuizmo::SCALE:(ctx.selection.transform_mode==TransformMode::Rotate?ImGuizmo::ROTATE:ImGuizmo::TRANSLATE);
+    ImGuizmo::OPERATION operation=scaling?ImGuizmo::SCALE:(ctx.selection.transform_mode==TransformMode::Rotate?ImGuizmo::ROTATE:ImGuizmo::TRANSLATE);
+    if(!scaling && drag.axisLock!=0) {
+        const bool rot=ctx.selection.transform_mode==TransformMode::Rotate;
+        if(drag.axisLock==1)operation=rot?ImGuizmo::ROTATE_X:ImGuizmo::TRANSLATE_X;
+        else if(drag.axisLock==2)operation=rot?ImGuizmo::ROTATE_Y:ImGuizmo::TRANSLATE_Y;
+        else if(drag.axisLock==3)operation=rot?ImGuizmo::ROTATE_Z:ImGuizmo::TRANSLATE_Z;
+    }
     ImGuizmo::Manipulate(view,projection,operation,
         (scaling || ctx.selection.transform_space==TransformSpace::Local)?ImGuizmo::LOCAL:ImGuizmo::WORLD,matrix);
+    if(!scaling && drag.axisLock!=0) {
+        const char* axisLabel=drag.axisLock==1?"Axis Lock: X":(drag.axisLock==2?"Axis Lock: Y":"Axis Lock: Z");
+        const ImU32 axisColor=drag.axisLock==1?IM_COL32(255,95,95,255):(drag.axisLock==2?IM_COL32(110,230,110,255):IM_COL32(100,165,255,255));
+        ImGui::GetForegroundDrawList()->AddText(ImVec2(30,132),axisColor,axisLabel);
+    }
     const bool usingNow=ImGuizmo::IsUsing();
     if(uiOwnsMouse) {
         if(usingNow){ImGuizmo::Enable(false);ImGuizmo::Enable(true);drag.blocked=ImGui::IsMouseDown(0);}

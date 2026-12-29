@@ -120,6 +120,8 @@
 #include "Api/RtApiUpscale.h"
 #include "Api/RtApiRig.h"
 #include "Api/RtApiRealtimeDenoiser.h"
+#include "Api/RtApiRestirGi.h"
+#include "Api/RtApiIndirectSource.h"
 #include "Api/RtApiMotion.h"
 #include "MaterialManager.h"  // For material editing
 #include <map>  // For mesh grouping
@@ -1155,8 +1157,8 @@ static void DrawPathCostControls(UIContext& ctx) {
         changed |= ImGui::DragInt("Moving Transmission", &rs.motion_transmission_bounces, 1, 1, 64);
         changed |= ImGui::DragInt("Settle (ms)", &rs.motion_settle_ms, 10, 0, 5000);
         rs.motion_max_bounces = std::clamp(rs.motion_max_bounces, 1, 64);
-        rs.motion_diffuse_bounces = std::clamp(rs.motion_diffuse_bounces, 1, rs.motion_max_bounces);
-        rs.motion_transmission_bounces = std::clamp(rs.motion_transmission_bounces, 1, rs.motion_max_bounces);
+        rs.motion_diffuse_bounces = std::clamp(rs.motion_diffuse_bounces, 1, 64);
+        rs.motion_transmission_bounces = std::clamp(rs.motion_transmission_bounces, 1, 64);
         rs.motion_settle_ms = std::clamp(rs.motion_settle_ms, 0, 5000);
         ImGui::TextDisabled(rs.motion_profile_active ? "Moving budget in use" : "Full budget in use");
         ImGui::Unindent();
@@ -1201,8 +1203,12 @@ static void DrawBounceControls(UIContext& ctx) {
     bouncesChanged |= ImGui::DragInt("Total Bounces", &ctx.render_settings.max_bounces, 1, 1, 64);
     bouncesChanged |= ImGui::DragInt("Diffuse Bounces", &ctx.render_settings.diffuse_bounces, 1, 1, 64);
     bouncesChanged |= ImGui::DragInt("Transmission Bounces", &ctx.render_settings.transmission_bounces, 1, 1, 64);
-    ctx.render_settings.diffuse_bounces = std::clamp(ctx.render_settings.diffuse_bounces, 1, ctx.render_settings.max_bounces);
-    ctx.render_settings.transmission_bounces = std::clamp(ctx.render_settings.transmission_bounces, 1, ctx.render_settings.max_bounces);
+    rtapi::drawIndirectSourceControls();
+    // Keep the authored sub-budgets: the backend limits them to the total, so lowering
+    // the total for a test and raising it again must not lose them.
+    ctx.render_settings.max_bounces = std::clamp(ctx.render_settings.max_bounces, 1, 64);
+    ctx.render_settings.diffuse_bounces = std::clamp(ctx.render_settings.diffuse_bounces, 1, 64);
+    ctx.render_settings.transmission_bounces = std::clamp(ctx.render_settings.transmission_bounces, 1, 64);
     // Wake the render block so a converged viewport picks up the new budget
     // (same rule as rtapi::setRenderBudget).
     if (bouncesChanged) ctx.start_render = true;
@@ -1214,6 +1220,7 @@ static void DrawBounceControls(UIContext& ctx) {
 // OIDN switch, so it is never hidden behind it.
 static void DrawDenoiseControls(UIContext& ctx) {
     rtapi::drawRealtimeDenoiserControls();
+    rtapi::drawRestirGiControls();
     rtapi::drawUpscaleControls();
     UIWidgets::Divider();
     if (ImGui::Checkbox("Enable Denoiser (OIDN)", &ctx.render_settings.use_denoiser)) {
@@ -2686,7 +2693,6 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
         // 2. Geometry Creation & Modeling / Sculpting / Hair
         drawTabButton(7, UIWidgets::IconType::Mesh, "Modeling");
         drawTabButton(CharacterStudio::tab, UIWidgets::IconType::Bone, "Character Studio");
-        drawTabButton(14, UIWidgets::IconType::Bone, "Edit Bone");
         drawTabButton(13, UIWidgets::IconType::Sculpt, "Sculpting");
         if (show_paint_tab)      drawTabButton(10, UIWidgets::IconType::PaintTool,  "Paint Mode");
         drawTabButton(16, UIWidgets::IconType::Play, "Game Design");
@@ -2798,7 +2804,7 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
             // design follows the plain selection. Not poppable (popped array is 16).
             case 16: GameDesignUI::drawSection(gameDesignSelectedObject(ctx)); break;
             case VegetationUI::tab: VegetationUI::drawRail(); break;
-            case CharacterStudio::tab: CharacterStudio::drawRail(); break;
+            case CharacterStudio::tab: CharacterStudio::drawRail(ctx); break;
             case LivingWorldUI::tab:
                 LivingWorldUI::draw(ctx.scene.camera.get(), scatter_brush.active_group_id >= 0
                     ? scatter_brush.active_group_id : foliage_brush.active_group_id);
@@ -3246,7 +3252,6 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
             case 6: if (show_world_tab) drawWorldContent(ctx); break;
             case 12: if (show_stylize_tab) drawStylizePanel(ctx); break;
             case 7: drawModifiersPanel(ctx); break;
-            case 14: RigUI::drawRigEditing(ctx); break;
             case 13: drawSculptPanel(ctx); break;
             case 11: if (show_scatter_tab) drawScatterBrushPanel(ctx); break;
             case 9: drawThemeSelector(); drawResolutionPanel(ctx); break;
@@ -4076,7 +4081,7 @@ void SceneUI::draw(UIContext& ctx)
     UvEditorUI::draw(ctx, [this](const char* window) { dockToBottom(window); });
     CharacterStudio::maintain(showSidePanel && active_properties_tab == CharacterStudio::tab);
     if (showSidePanel && active_properties_tab == CharacterStudio::tab) {
-        CharacterStudio::drawDocks(docking_enabled ? dock_right_id : 0,
+        CharacterStudio::drawDocks(ctx, docking_enabled ? dock_right_id : 0,
                                    docking_enabled ? dock_bottom_id : 0);
     }
     VegetationUI::draw(showSidePanel && active_properties_tab == VegetationUI::tab,

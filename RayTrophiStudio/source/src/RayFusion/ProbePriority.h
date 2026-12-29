@@ -13,4 +13,7 @@ uint32_t prioritizeProbes(const ProbeField& field, const float center[3], float 
 // tickets were dropped (probes switched off mid-batch). A soft refresh used to
 // do this as a side effect; it now keeps work in flight.
 void releaseProbeInFlight(const ProbeField& field);
+// Order the never-measured probes of the following schedule() calls by distance
+// to point (world units) instead of slot order. Cleared by configure/invalidate.
+void setProbeFocus(const ProbeField& field, const float point[3]);
 } // namespace RayFusion

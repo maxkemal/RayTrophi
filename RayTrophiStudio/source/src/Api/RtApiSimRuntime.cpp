@@ -1,5 +1,6 @@
 #include "Api/SimRuntimeApi.h"
 
+#include "Core/RuntimeSimulationClock.h"
 #include "Physics/SimDomainScheduler.h"
 #include "RtApiInternal.h"
 #include "scene_ui.h"
@@ -20,6 +21,13 @@ bool bound(std::string& error) {
 bool simRuntimeStatus(nlohmann::json& out, std::string& error) {
     if (!bound(error)) return false;
     out = Sched::status(g_ctx->scene);
+    const auto& stats = AppRuntime::simulationClock().stats();
+    out["driven_seconds"] = stats.driven_seconds;
+    out["dropped_seconds_total"] = stats.dropped_seconds_total;
+    if (out.contains("global") && out["global"].is_object()) {
+        out["global"]["driven_seconds"] = stats.driven_seconds;
+        out["global"]["dropped_seconds_total"] = stats.dropped_seconds_total;
+    }
     return true;
 }
 

@@ -85,6 +85,38 @@ float worleyFbm(vec3 u01, int freq, uint salt) {
            worley3(u01 * float(freq * 4), freq * 4, salt + 2u) * 0.125;
 }
 
+#ifdef CLOUD_B1_PUFFINESS
+// Tileable smooth-min sphere union for cauliflower cloud lobes.
+// Concept reference: Cookiebubba/Overclock.js (MIT) engine/src/clouds/space-wgsl.js.
+float sminCubic(float a, float b, float k) {
+    float h = max(k - abs(a - b), 0.0) / max(k, 1e-5);
+    return min(a, b) - h * h * h * k * (1.0 / 6.0);
+}
+
+float sphereUnion3(vec3 x, int P, uint salt, float smoothness) {
+    ivec3 i = ivec3(floor(x));
+    vec3 f = fract(x);
+    float d = 1e9;
+    for (int z = -1; z <= 1; ++z)
+    for (int y = -1; y <= 1; ++y)
+    for (int xx = -1; xx <= 1; ++xx) {
+        ivec3 o = ivec3(xx, y, z);
+        vec3 rnd = hash33(wrap3(i + o, P), salt);
+        vec3 center = vec3(o) + 0.15 + 0.7 * rnd;
+        float radius = 0.42 + 0.22 * hash33(wrap3(i + o, P), salt + 19u).x;
+        float sd = length(f - center) - radius;
+        d = (d > 1e8) ? sd : sminCubic(d, sd, smoothness);
+    }
+    return clamp(1.0 - smoothstep(-0.35, 0.35, d), 0.0, 1.0);
+}
+
+float sphereUnionFbm(vec3 u01, int freq, uint salt) {
+    return sphereUnion3(u01 * float(freq), freq, salt, 0.28) * 0.60 +
+           sphereUnion3(u01 * float(freq * 2), freq * 2, salt + 3u, 0.22) * 0.28 +
+           sphereUnion3(u01 * float(freq * 4), freq * 4, salt + 7u, 0.18) * 0.12;
+}
+#endif
+
 float perlinFbm(vec3 u01, int freq, int octaves, uint salt) {
     float s = 0.0, a = 0.5, norm = 0.0;
     int f = freq;
@@ -131,7 +163,11 @@ void main() {
                                                perlinFbm(warped, 4, 4, 11u));
             float w4 = worleyFbm(warped, 4, 21u);
             c.r = clamp(w4 + (pf - 0.0) * (1.0 - w4), 0.0, 1.0);   // Perlin-Worley
+#ifdef CLOUD_B1_PUFFINESS
+            c.g = clamp(mix(w4, sphereUnionFbm(warped, 4, 411u), 0.55), 0.0, 1.0);
+#else
             c.g = w4;
+#endif
             c.b = worleyFbm(warped, 8, 31u);
             // Independent gradient modulation for formation lean/taper,
             // rather than another nested distance-to-cell contour.

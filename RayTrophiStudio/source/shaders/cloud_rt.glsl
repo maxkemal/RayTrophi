@@ -510,9 +510,25 @@ float fogTerrainSun(vec3 p, vec3 sun) {
 // Wrenninge octaves, height-graded sky ambient. Bounded cost; the octave
 // constants are what the reference path tracer calibrates.
 const int   CLOUD_MS_OCTAVES = 3;
+#ifdef CLOUD_B1_CALIBRATED
+// Fitted by scripts/test/calibrate_cloud_lighting.py against MC slab reference
+// (45/10/3 deg sun, fair-weather cumulus + overcast; all 6 cases improved -7.6%..-65.9%).
+const float CLOUD_MS_A = 0.669;    // scattering per octave
+const float CLOUD_MS_B = 0.331;    // extinction per octave (light reaches deeper)
+const float CLOUD_MS_C = 0.331;    // phase anisotropy per octave
+const float CLOUD_DIFF_AMP = 1.028;
+const float CLOUD_DIFF_K = 0.079;
+const float CLOUD_POWDER_AMP = 0.347;
+const float CLOUD_POWDER_K = 118.0;
+#else
 const float CLOUD_MS_A = 0.5;    // scattering per octave
 const float CLOUD_MS_B = 0.5;    // extinction per octave (light reaches deeper)
 const float CLOUD_MS_C = 0.5;    // phase anisotropy per octave
+const float CLOUD_DIFF_AMP = 0.5;
+const float CLOUD_DIFF_K = 0.1;
+const float CLOUD_POWDER_AMP = 0.6;
+const float CLOUD_POWDER_K = 80.0;
+#endif
 
 // Cirrus (ice, 8-12 km): an optically thin sheet on its own shell. Streaks
 // stretched along the wind, single scattering with a forward ice lobe (HG
@@ -619,11 +635,21 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
     // Avoid five sky reads and one ground transmittance lookup. Keep the
     // original single call site for the large precipitation routine.
     bool lightClouds = n > 0 || (cloudParams.cirrus.x >= 0.5 && cloudParams.cirrus.w > 0.0);
-    vec3 ambTop = !lightClouds ? vec3(0.0) : 0.5 * cloudSkyAmbient(vec3(0.0, 1.0, 0.0)) +
-                  0.125 * (cloudSkyAmbient(normalize(vec3(1.0, 0.15, 0.0))) +
-                           cloudSkyAmbient(normalize(vec3(-1.0, 0.15, 0.0))) +
-                           cloudSkyAmbient(normalize(vec3(0.0, 0.15, 1.0))) +
-                           cloudSkyAmbient(normalize(vec3(0.0, 0.15, -1.0))));
+    vec3 ambZenith = !lightClouds ? vec3(0.0) : cloudSkyAmbient(vec3(0.0, 1.0, 0.0));
+    vec3 ambHpx = !lightClouds ? vec3(0.0) : cloudSkyAmbient(normalize(vec3(1.0, 0.15, 0.0)));
+    vec3 ambHnx = !lightClouds ? vec3(0.0) : cloudSkyAmbient(normalize(vec3(-1.0, 0.15, 0.0)));
+    vec3 ambHpz = !lightClouds ? vec3(0.0) : cloudSkyAmbient(normalize(vec3(0.0, 0.15, 1.0)));
+    vec3 ambHnz = !lightClouds ? vec3(0.0) : cloudSkyAmbient(normalize(vec3(0.0, 0.15, -1.0)));
+    vec3 ambTop = 0.5 * ambZenith + 0.125 * (ambHpx + ambHnx + ambHpz + ambHnz);
+#ifdef CLOUD_B1_RIM
+    // Split horizon ambient into sun-side and anti-sun-side using existing reads (zero extra LUT fetches).
+    vec2 sunHz = normalize(sunDir.xz + vec2(1e-5, 0.0));
+    float wpx = max(sunHz.x, 0.0), wnx = max(-sunHz.x, 0.0);
+    float wpz = max(sunHz.y, 0.0), wnz = max(-sunHz.y, 0.0);
+    float wSum = max(wpx + wnx + wpz + wnz, 1e-4);
+    vec3 ambSunSide = 0.4 * ambZenith + 0.6 * (ambHpx * wpx + ambHnx * wnx + ambHpz * wpz + ambHnz * wnz) / wSum;
+    vec3 ambAntiSun = 0.4 * ambZenith + 0.6 * (ambHpx * wnx + ambHnx * wpx + ambHpz * wnz + ambHnz * wpz) / wSum;
+#endif
     // Light from below = the GROUND, not the sky LUT's below-horizon texel
     // (which can be as bright as the sky and whitened cloud bases). Lambert
     // ground, albedo 0.25, lit by sky + sun; the sun part is shadowed per
@@ -645,9 +671,9 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
     vec2 upperDepth = vec2(0.0);
 #endif
     bool secondary = cloudMarchLod != 0;
-    int budget = secondary ? steps * 2 : steps * 4;
+    int budget = secondary ? steps * 2 : max(16, steps * 2);
     // A sample this deep behind the cloud adds < this fraction of the pixel.
-    float cutoff = secondary ? 0.03 : 0.005;
+    float cutoff = secondary ? 0.03 : 0.025;
     // Night (or the sun below the horizon): the light march has nothing to
     // carry; the flash and the ambient light the cloud. Skip it outright.
     bool sunUp = worldData.w.sunIntensity > 1e-5 && sunDir.y > -0.1;
@@ -769,7 +795,7 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
             // erosion. Avoid solving all storm cells twice at the same point.
             // Detail erosion only shapes edges the viewer can still see: once
             // T is small the rest of the pixel cannot show it (Nubis LOD).
-            bool wantDetail = !secondary && T > 0.15;
+            bool wantDetail = !secondary && T > 0.28;
 #ifdef CLOUD_STABLE_SKY
             // Fade erosion as a cloud-target pixel grows past the authored
             // detail scale. Preserve macro density, fog and the SDF shell.
@@ -803,11 +829,11 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
             // Inside cloud: finer steps (vertical structure), >= 25 m.
             // Deep in (low T) the remaining samples matter little: longer
             // steps, the integration below is energy-conserving per step.
-            float deepGrow = 1.0 + 1.5 * (1.0 - smoothstep(0.05, 0.35, T));
+            float deepGrow = 1.0 + 2.5 * (1.0 - smoothstep(0.05, 0.45, T));
             if (secondary) deepGrow *= 2.0;
             // Fog is a smooth medium: no in-cloud refinement.
             float stepLen = fogLayer ? min(max(dt * deepGrow, completionStep), tEnd - t)
-                                     : min(max(max(dt * 0.6 * deepGrow, 25.0), completionStep), tEnd - t);
+                                     : min(max(max(dt * 0.6 * deepGrow, 48.0), completionStep), tEnd - t);
             if (sigma > 0.0) {
                 if (Es.r < 0.0) Es = cloudSunIrradiance(p, sunDir);
                 // Light march: 6 samples doubling from 40 m (2.5 km), detail
@@ -818,12 +844,15 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
                 // falls (secondary: 2). The last tap stretches to the same
                 // 2520 m, so the total path is unchanged -- only resolution.
                 float tau = 0.0;
+#ifdef CLOUD_B1_RIM
+                float rimTauNear = 0.0;
+#endif
                 bool fogReuse = fogLayer && fogLitValid &&
                                 distance(p, fogLitAt) < max(150.0, 0.05 * t);
                 if (fogReuse) {
                     tau = fogLitTau;
                 } else if (sunUp) {
-                    int lightTaps = secondary ? 2 : (T > 0.35 ? 6 : (T > 0.12 ? 4 : 3));
+                    int lightTaps = secondary ? 2 : (T > 0.45 ? 4 : (T > 0.18 ? 2 : 1));
                     // Fog: DETERMINISTIC taps, base shape only. A low sun's
                     // path runs kilometres through the band (tau ~ 7), so
                     // exp(-tau) of a randomly placed tap swung from dark to
@@ -831,7 +860,7 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
                     // RayFusion's opaque-pixel pass, which has no temporal
                     // history (2026-10-15). The fog is smooth: midpoint
                     // quadrature has nothing to alias.
-                    bool lightDetail = !secondary && T > 0.35 && !fogLayer;
+                    bool lightDetail = !secondary && T > 0.55 && !fogLayer;
                     float lt = 0.0;
 #ifdef CLOUD_STABLE_SKY
                     lightDetail = lightDetail && farLod < 1.0;
@@ -858,15 +887,20 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
                         float lj = fogLayer ? 0.5 : mix(0.2, 0.8, cloudRand(rng));
 #endif
                         vec3 q = p + sunDir * (lt + seg * lj);
-                        tau += cloudDensity(q, lightDetail && j < 3 && j < lightTaps - 1) * seg;
+                        float dTap = cloudDensity(q, lightDetail && j < 2 && j < lightTaps - 1) * seg;
+                        tau += dTap;
+#ifdef CLOUD_B1_RIM
+                        if (j < 3) rimTauNear += dTap;
+#endif
                         lt += seg;
+                        if (tau > 4.0) break;
                     }
 #ifdef CLOUD_REUSE_FAR_SUN
                     if (reuseTail) {
                         tau += farSunTau;
                     } else
 #endif
-                    {
+                    if (tau <= 3.0 && T > 0.18) {
                         vec3 q = p + sunDir * (lt + 1500.0);
                         tau += cloudDensity(q, false) * 3000.0;
 #ifdef CLOUD_REUSE_FAR_SUN
@@ -921,6 +955,13 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
                 // sun-side horizon the mean includes (the backlit towers read
                 // as pale as the sky behind them, 2026-10-14).
                 vec3 skyAmb = ambTop;
+#ifdef CLOUD_B1_RIM
+                // Sun-side vs anti-sun-side hemisphere split (zero extra LUT reads).
+                if (!fogLayer) {
+                    float sunSideMix = smoothstep(-0.35, 0.35, mu);
+                    skyAmb = mix(ambAntiSun, ambSunSide, sunSideMix);
+                }
+#endif
                 if (volSdf < 0.0) {
                     // Inside a cell volume the signed distance IS the depth
                     // the sky light diffuses through, from every side. The
@@ -1033,13 +1074,24 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
                 // multiple scattering carries sunlight through it as
                 // ~1/(1 + k tau). Weighted in only where the octaves have
                 // faded, so thin cloud is unchanged.
-                S += Es * pIso * 0.5 * (1.0 - exp(-0.125 * tau)) /
-                     (1.0 + 0.1 * tau) * meanAlbedo * meanAlbedo * meanAlbedo;
+                S += Es * pIso * CLOUD_DIFF_AMP * (1.0 - exp(-0.125 * tau)) /
+                     (1.0 + CLOUD_DIFF_K * tau) * meanAlbedo * meanAlbedo * meanAlbedo;
                 // "Powder" (Schneider 2015): thin sunward edges have little
                 // in-scattered light yet, so crevices and turret rims darken
                 // and towers separate. Faded toward the sun (silver lining).
-                float powder = 1.0 - exp(-sigma * 80.0);
-                S *= mix(1.0, powder, 0.6 * (0.5 - 0.5 * mu));
+                float powder = 1.0 - exp(-sigma * CLOUD_POWDER_K);
+#ifdef CLOUD_B1_RIM
+                // Rim term from near sun optical depth (j < 3). Lifts sunlit
+                // turret edges while relaxing powder on the same band so the
+                // two effects never double-darken.
+                float rimMask = exp(-rimTauNear * 0.65) * (1.0 - exp(-sigma * 60.0)) *
+                                smoothstep(-0.1, 0.75, mu);
+                float powderWeight = CLOUD_POWDER_AMP * (0.5 - 0.5 * mu) * (1.0 - 0.7 * rimMask);
+                S *= mix(1.0, powder, powderWeight);
+                S += Es * pIso * (0.45 * rimMask * meanAlbedo);
+#else
+                S *= mix(1.0, powder, CLOUD_POWDER_AMP * (0.5 - 0.5 * mu));
+#endif
 #ifdef CLOUD_FOG_TERRAIN
                 if (fogLayer) {
                     // Use the same local illumination on both sides of the

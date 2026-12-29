@@ -397,6 +397,7 @@
   "player.render_light_probes": "Light probes (GI)",
   "player.render_probe_follow_camera": "Probes follow active camera",
   "player.render_probe_traced": "Ray-traced probes",
+  "player.render_screen_gi": "Ray-traced indirect light",
   "player.render_probe_bounce": "Probe multi-bounce",
   "player.render_probe_shadow_fill": "Shadow fill light",
   "player.render_reset_defaults": "Reset render defaults",

@@ -20,6 +20,7 @@
 #include "Backend/MeshTopologyEdits.h"
 #include "Backend/TransientVfxRaster.h"
 #include "Input/BodyProxy.h"
+#include "RayFusion/RasterQualityState.h"
 #include "Viewport/BodyCapsuleShadows.h"
 #include "Viewport/RayFusionSphereImpostor.h"
 #include "Viewport/ScatterLod.h"
@@ -30,6 +31,7 @@
 #include "Atmosphere/AtmosphereClimate.h"
 #include "Viewport/LowPowerGpuPolicy.h"
 #include "Viewport/RayFusionViewportPasses.h"
+#include "Viewport/RayFusionScatterCap.h"
 #include "SnowPatch.h"
 #include "ViewportStartupJobs.h"
 #include "CloudSceneBuild.h"
@@ -3897,6 +3899,21 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   }
   if (serviceAcousticGpuRasterIdle())
     return;
+  // Project raster quality (load, project.new, new backend): applied here, on
+  // the render thread, through the same setters the API uses.
+  const uint64_t qualityRevision =
+      RayFusion::rasterQualityStore().revision.load();
+  if (qualityRevision != m_rasterQualityRevision) {
+    m_rasterQualityRevision = qualityRevision;
+    const auto quality = RayFusion::effectiveRasterQuality();
+    std::string error; // unsupported features stay off; the store keeps them
+    setRtShadow(quality.rtShadow);
+    setReflection(quality.reflection, error);
+    setScreenGi(quality.screenGi, error);
+    setRayFusionProbeBounce(quality.probeBounce);
+    // Probe grid / follow-camera are applied by the probe service, which owns
+    // that state (MaterialPreviewProbeField.cpp).
+  }
   const auto frameStart = std::chrono::steady_clock::now();
   m_interactiveViewport.initialized = true;
   const ViewportMode requestedMode = m_viewportMode;
@@ -5223,6 +5240,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     markRasterStage(cmd, RasterStage::DepthPrepass, false);
     markRasterStage(cmd, RasterStage::RtShadow, false);
     markRasterStage(cmd, RasterStage::ScreenGiTrace, false);
+    markRasterStage(cmd, RasterStage::ScreenGiTemporal, false);
     markRasterStage(cmd, RasterStage::ScreenGiFilter, false);
   }
 
@@ -5819,6 +5837,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
           // carried the whole main pass (measured 2026-12-11, Son Sinyal).
           markRasterStage(cmd, RasterStage::RtShadow, false);
           markRasterStage(cmd, RasterStage::ScreenGiTrace, false);
+          markRasterStage(cmd, RasterStage::ScreenGiTemporal, false);
           markRasterStage(cmd, RasterStage::ScreenGiFilter, false);
         }
         if (visibilityActive()) {
@@ -10073,6 +10092,10 @@ void VulkanViewportBackend::buildRasterGeometry(
     return !m_rasterMeshes.count(entry.first);
   });
 
+  const auto rfCap = Backend::computeRayFusionExcludedScatterGroups(
+      instanceGroups, m_rasterInstances.size());
+  Backend::setLastRayFusionScatterCap(rfCap);
+
   m_rasterInstances.reserve(m_rasterInstances.size() +
                             totalValidScatterInstances);
 
@@ -10132,8 +10155,11 @@ void VulkanViewportBackend::buildRasterGeometry(
         sourceMasks[s] = RayVisibility::maskFor(effective);
       }
     }
+    const bool rfGroupExcluded = group.rendered_rt_excluded ||
+        rfCap.excludedGroupIds.contains(group.id);
     auto fillRange = [&group, &entriesBySrc, &offsets, &localInstances,
-                      &sourceMasks, keepAllSlots, visualChildren](size_t start, size_t end) {
+                      &sourceMasks, keepAllSlots, visualChildren,
+                      rfGroupExcluded](size_t start, size_t end) {
       const std::string nodePrefix =
           "_inst_gid" + std::to_string(group.id) + "_";
       for (size_t i = start; i < end; ++i) {
@@ -10177,7 +10203,7 @@ void VulkanViewportBackend::buildRasterGeometry(
                   RayTrophiSim::Fluid::fluidRenderProxyObjectRandom(
                       group, static_cast<uint32_t>(i), child);
             }
-            ri.rayFusionExcluded = group.rendered_rt_excluded;
+            ri.rayFusionExcluded = rfGroupExcluded;
             ri.scatterInstanceIndex = static_cast<uint32_t>(i);
             ri.fluidProxyChildIndex = static_cast<uint8_t>(child);
             ri.scatterSourceTransform = entry.sourceToScatter;

@@ -148,6 +148,7 @@ struct TerrainLayerInfo {
     /// Set this to paint the slot regardless of what covers it.
     int terrain_blend = 0;
     bool overlay_ignore_cover = false;
+    std::string soil = "auto"; ///< "auto", "dry_soil", "damp_soil", "wet_mud", "rock", "snow"
 
     // ---- Measured drive signal (semantic overlay slots only) ----
     // Binding a material to a channel the graph never fills does nothing, and
@@ -192,7 +193,9 @@ Result setTerrainLayer(const std::string& terrain_name, int slot,
                        const std::string* material,
                        const float* uv_scale,
                        const float* overlay_strength,
-                       const bool* overlay_ignore_cover, const int* terrain_blend = nullptr);
+                       const bool* overlay_ignore_cover,
+                       const int* terrain_blend = nullptr,
+                       const std::string* soil = nullptr);
 // `resolution` is the FIELD grid; `mesh_resolution` is the vertex grid (0 =
 // follow the field). Both are creation parameters because decimating after the
 // fact still pays one full-resolution acceleration-structure build.
@@ -729,5 +732,13 @@ struct TerrainRiverInfo {
 Result listTerrainRivers(std::vector<TerrainRiverInfo>& out_rivers);
 Result carveTerrainRiver(const std::string& terrain_name, const std::string& river_name,
                          const TerrainRiverCarveSettings& settings);
+
+// ---------------------------------------------------------------------------
+// Ground Track / Mud Rut Field (D3, implemented in RtApiGroundTracks.cpp).
+// ---------------------------------------------------------------------------
+Result getTerrainTracks(std::string& jsonOut);
+Result setTerrainTracks(const std::string& jsonIn, std::string& jsonOut);
+Result clearTerrainTracks(std::string& jsonOut);
+Result statsTerrainTracks(std::string& jsonOut);
 
 } // namespace rtapi

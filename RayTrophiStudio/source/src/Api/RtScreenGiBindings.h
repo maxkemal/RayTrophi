@@ -6,16 +6,14 @@ template<class Dict> Dict screenGiDictionary(const RayFusion::ScreenGiStatus& s=
     out["samples"]=s.settings.samples;
     out["filter_radius"]=s.settings.filterRadius;
     out["max_distance"]=s.settings.maxDistance;
+    out["near_distance"]=s.settings.nearDistance;
+    out["resolution_scale"]=s.settings.resolutionScale;
     out["supported"]=s.supported;out["ready"]=s.ready;
     out["width"]=s.width;out["height"]=s.height;
+    out["trace_width"]=s.traceWidth;out["trace_height"]=s.traceHeight;
     out["primary_ray_budget"]=s.primaryRayBudget;
-    // ★★ Sabit `false` YANILTICIYDI. GI'nin KENDI gecmis tamponu hala yok, ama
-    //   2026-09-14'ten beri ornek tohumu TAA birikim indisiyle donuyor, yani
-    //   gurultu TAA'nin ortalayabildigi bir sey. Ikisi ayni sey degil ve ayri
-    //   raporlanmalari sart: biri "GI kendi yakinsiyor", digeri "GI baskasinin
-    //   yakinsamasina biniyor".
-    out["temporal_accumulation"]=false;          // GI'ye ait gecmis tamponu
-    out["temporal_seed_rotation"]="taa_frame_index"; // gurultuyu ortalanabilir yapan sey
+    out["temporal_accumulation"]=true; // own reprojected history, up to 32 frames
+    out["temporal_seed_rotation"]="raster_frame_counter";
     out["normal_source"]="depth_geometric";
     out["ready_scope"]="last_recorded_raster_frame";
     out["reason"]=s.reason;
@@ -33,5 +31,9 @@ template<class Dict> Dict screenGiDictionary(const RayFusion::ScreenGiStatus& s=
     out["full_confidence_fraction"]=s.measurement.full_confidence_fraction;
     out["any_confidence_fraction"]=s.measurement.any_confidence_fraction;
     out["mean_gi_luminance"]=s.measurement.mean_gi_luminance;
+    out["mean_history_length"]=s.measurement.mean_history_length;
+    out["rejected_fraction"]=s.measurement.rejected_fraction;
+    out["probe_ray_fraction"]=s.measurement.probe_ray_fraction;
+    out["far_ray_fraction"]=s.measurement.far_ray_fraction;
     return out;
 }

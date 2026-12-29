@@ -235,6 +235,22 @@ Add-Shader (Join-Path $shaderRoot 'volume_closesthit.rchit') 'volume_fog_closest
     ($splitFlags + '-DRT_VOLUME_FOG_STAGE=1')
 Add-Shader (Join-Path $shaderRoot 'volume_closesthit.rchit') 'volume_surface_closesthit' `
     ($splitFlags + '-DRT_VOLUME_SURFACE_STAGE=1')
+foreach ($name in @('raygen.rgen','closesthit.rchit','restir_gi_temporal.comp','restir_gi_spatial.comp')) {
+    $diFlags = @('--target-env=vulkan1.3', '-O', '-DRT_RESTIR_DI=1')
+    if ($name -notlike '*.comp') { $diFlags += '--target-spv=spv1.4' }
+    Add-Shader (Join-Path $shaderRoot $name) ([IO.Path]::GetFileNameWithoutExtension($name) + '_di') $diFlags
+}
+# R5 A/B only. Production names continue to build without trial flags.
+Add-Shader (Join-Path $shaderRoot 'raygen.rgen') 'raygen_r5' @(
+    '--target-env=vulkan1.3', '--target-spv=spv1.4', '-O', '-DRT_R5=1')
+foreach ($format in @('16', '32')) {
+    $r5Name = if ($format -eq '32') { 'realtime_svgf32' } else { 'realtime_svgf' }
+    $r5Flags = @('--target-env=vulkan1.3', '-O', '-DRT_R5=1')
+    if ($format -eq '32') { $r5Flags += '-DRAW32=1' }
+    $r5Flags += '-DRT_R5_EDGES=1'
+    Add-Shader (Join-Path $shaderRoot 'realtime_svgf.comp') ($r5Name + '_r5') $r5Flags
+    Add-Shader (Join-Path $shaderRoot 'realtime_svgf.comp') ($r5Name + '_r5_fast') ($r5Flags + '-DRT_R5_FAST=1')
+}
 Add-Shader (Join-Path $shaderRoot 'realtime_svgf.comp') 'realtime_svgf32' @(
     '-DRAW32=1', '--target-env=vulkan1.3', '-O')
 Add-Shader (Join-Path $shaderRoot 'upscale_inputs.comp') 'upscale_inputs32' @(

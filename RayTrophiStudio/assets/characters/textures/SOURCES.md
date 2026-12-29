@@ -21,6 +21,8 @@ All textures in this directory were generated with Nano Banana (`image-generator
 | `feathers_crow.png` | 2048x2048 | RGB PNG | Generated (`crow_feathers_painted_1798402255162.jpg`) | 4x4 crow feather atlas packed from Nano Banana 4x2 sheet (`CELL` order, dark charcoal with blue-violet sheen, glossy black shafts) |
 | `iris_fox.png` | 512x512 | RGBA PNG | Derived in code from `iris_wolf.png`, NOT a new Nano Banana image | Amber tint, upright slit pupil (.15 x .66 of the iris radius), matched by eye to a red fox photo |
 | `paint_{hawk,crow}_head_color.png`, `paint_{hawk,crow}_head_height.png` | 2048x2048 | PNG | Painted in code, NOT Nano Banana | `python scripts/character/paint_bird_head.py HAWK OUT_DIR` (or CROW); frame of `templates/birds.json`; above and below the outline it continues the crown and throat (`Bird.unroll`), so a replacement picture must extend its edge colours there |
+| `paint_{owl,duck,gull}_head_color.png`, `paint_{owl,duck,gull}_head_height.png` | 2048x2048 | PNG | Painted in code, NOT Nano Banana | `python scripts/character/paint_bird_head.py {owl,duck,gull} OUT_DIR`; square `head_rect` frames match `bodies/{owl,duck,gull}.json` and `templates/birds.json`; full-bleed feather barbs continue past the outline (`Bird.unroll`) |
+| `iris_{owl,duck,gull}.png` | 512x512 | RGB PNG | Generated in code (`paint_bird_iris.py`), NOT Nano Banana | Circular irises (0.96 radius on pure `#000000`): owl warm amber (50% pupil), duck dark chestnut-brown (46% pupil), gull pale lemon-yellow (36% pupil) |
 
 ## Boyama resimleri (yandan izdüşüm, UV gerekmez)
 

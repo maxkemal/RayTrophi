@@ -2,6 +2,9 @@
 #include "Mech/MechVehicleJolt.h"
 #include "Physics/Jolt/JoltWorld.h"
 
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 #include <chrono>
 #include <cmath>
@@ -147,7 +150,7 @@ double runAtHz(const Mech::Definition& rig, int hz, double& outMsPerStep) {
     const int steps = hz * 3;
     const auto t0 = std::chrono::steady_clock::now();
     for (int i = 0; i < steps; ++i) {
-        veh.applyChannels({{"throttle", 0.7}, {"steer", 0.25}});
+        veh.applyChannels({{"throttle", 0.7}, {"steer", 0.25}}, dt);
         world.update(dt);
     }
     const auto t1 = std::chrono::steady_clock::now();
@@ -257,8 +260,262 @@ void testScaledGroundOriginWorldResetAndNonWheel(const Mech::Definition& rig) {
     std::cout << "  scaled_0.01_ground_origin_odd3_door_reset=PASS (scale=" << col0Scale << ")" << std::endl;
 }
 
+namespace {
+Mech::Definition make4x4() {
+    auto doc = Mech::serialize(makeCarRig());
+    doc["drivetrain"] = {
+        {"front", {{"wheels", {"fl", "fr"}}, {"rigid", true}, {"anti_roll", 3200}}},
+        {"rear", {{"wheels", {"rl", "rr"}}, {"rigid", true}, {"anti_roll", 2600}}},
+        {"low_ratio", 2.6}, {"lock_torque", 3500}, {"lock_seconds", .25}
+    };
+    Mech::Definition rig, check;
+    std::string error;
+    assert(Mech::parse(doc, rig, error));
+    assert(Mech::parse(Mech::serialize(rig), check, error));
+    assert(check.drivetrain && check.drivetrain->rear.rigid);
+    assert(check.drivetrain->front.anti_roll == 3200);
+    assert(check.drivetrain->low_ratio == 2.6);
+    assert(!Mech::validDriveChannel(rig, "drive.range", .5));
+    assert(!Mech::validDriveChannel(rig, "lock.front", 1.1));
+    assert(!Mech::validDriveChannel(makeCarRig(), "lock.center", 1));
+    doc["drivetrain"]["rear"]["wheels"][0] = "fl";
+    assert(!Mech::parse(doc, check, error));
+    doc = Mech::serialize(rig);
+    doc["drivetrain"]["low_ratio"] = 1;
+    assert(!Mech::parse(doc, check, error));
+    return rig;
+}
+
+struct Run {
+    JoltWorld world;
+    Mech::Definition rig;
+    Mech::VehicleJolt car;
+    Mech::State state;
+    Mech::Pose pose;
+    Matrix4x4 chassis;
+    float dt;
+
+    explicit Run(const Mech::Definition& definition, int hz = 60)
+        : rig(definition), dt(1.f / static_cast<float>(hz)) {
+        assert(world.init());
+    }
+
+    void box(Vec3 center, Vec3 half) {
+        JoltBodyDesc ground;
+        ground.shape = JoltShapeType::Box;
+        ground.half_extents = half;
+        ground.motion_type = JoltMotionType::Static;
+        ground.dynamic = false;
+        ground.friction = 1.f;
+        ground.transform = Matrix4x4::translation(center);
+        assert(world.createBody(ground) != RayTrophiSim::JoltIntegration::kInvalidBody);
+    }
+
+    void advance(const Mech::Channels& channels, int steps = 1) {
+        for (int i = 0; i < steps; ++i) {
+            car.applyChannels(channels, dt);
+            world.update(dt);
+            car.syncFromPhysics(rig, channels, state, dt, chassis, pose);
+        }
+    }
+
+    void start() {
+        std::string error;
+        assert(car.create(world, rig, Matrix4x4::translation(0, .55f, 0), error));
+        advance({{"brake", 1}}, 120);
+    }
+};
+
+float brake80(const Mech::Definition& rig) {
+    Run r(rig);
+    addFlatGround(r.world);
+    r.start();
+    // Spin the wheels through contact before measuring ABS at road speed.
+    const Vec3 cruise(0, 0, 80.f / 3.6f);
+    for (int i = 0; i < 60; ++i) {
+        r.car.setLinearVelocity(cruise);
+        r.advance({});
+    }
+    r.car.setLinearVelocity(cruise);
+    for (int i = 0; i < 4; ++i) {
+        const auto speed = r.state.derived.at("wheel." + std::to_string(i) + ".speed");
+        assert(std::abs(speed / cruise.z - 1) < .1);
+    }
+    const float start = r.car.position().z;
+    for (int i = 0; i < 420 && r.car.linearVelocity().z > .2f; ++i) {
+        r.advance({{"brake", 1}});
+    }
+    assert(std::abs(r.car.linearVelocity().z) <= .2f);
+    return r.car.position().z - start;
+}
+
+void testRangesAndLoads(Mech::Definition rig) {
+    std::swap(rig.wheels[1], rig.wheels[2]);
+    rig.drivetrain->loads.push_back({"door", Vec3(.9f, .3f, -.7f), 45});
+    rig.drivetrain->loads.push_back({"", Vec3(0, .4f, -.5f), 100});
+    Run r(rig);
+    addFlatGround(r.world);
+    r.start();
+    auto& d = r.state.derived;
+    assert(d.at("vehicle.mass") == 1345);
+    const double x = d.at("vehicle.com_x");
+    double load = 0;
+    for (int i = 0; i < 4; ++i) {
+        load += d.at("wheel." + std::to_string(i) + ".load");
+    }
+    assert(std::abs(load / (1345 * 9.81) - 1) < .05);
+    r.advance({{"drive.range", 0}, {"throttle", .7}, {"door.main", .8}}, 25);
+    assert(std::abs(d.at("vehicle.com_x") - x) > .001);
+    assert(std::abs(d.at("wheel.0.torque")) < .01);
+    assert(std::abs(d.at("wheel.2.torque")) < .01);
+    assert(std::abs(d.at("wheel.1.torque")) > 1);
+    assert(std::abs(d.at("wheel.1.speed") - .35 * d.at("wheel.1.omega")) < 1e-4);
+    const Mech::Channels low{{"drive.range", 2}, {"lock.front", 1}, {"lock.center", 1},
+                             {"lock.rear", 1}, {"throttle", .4}};
+    r.advance(low);
+    assert(d.at("drive.front_lock") > 0 && d.at("drive.front_lock") < .1);
+    assert(d.at("drive.ratio") > 1 && d.at("drive.ratio") < 1.2);
+    r.advance(low, 20);
+    assert(std::abs(d.at("drive.ratio") - 2.6) < 1e-5);
+    assert(d.at("drive.center_lock") == 1);
+    r.car.resetPose(Matrix4x4::translation(0, .55f, 0));
+    r.advance({});
+    assert(d.at("drive.front_lock") == 0 && d.at("drive.ratio") == 1);
+}
+
+float climbWithAirborneWheel(Mech::Definition rig, bool locked) {
+    // Two ledges support both right wheels and the left rear. A rearward
+    // centre keeps the static support triangle stable. Gravity supplies grade.
+    rig.body.center_of_mass.z = -.45f;
+    Run r(rig);
+    r.box(Vec3(1.5f, -.5f, 0), Vec3(1.5f, .5f, 20));
+    r.box(Vec3(-1.5f, -.5f, -10), Vec3(1.5f, .5f, 10));
+    r.start();
+    assert(r.state.derived.at("wheel.0.load") == 0);
+    for (int i = 1; i < 4; ++i) {
+        assert(r.state.derived.at("wheel." + std::to_string(i) + ".load") > 10);
+    }
+    r.world.setGravity(Vec3(0, -9.48f, -2.52f));
+    const float start = r.car.position().z;
+    const double lock = locked ? 1 : 0;
+    r.advance({{"throttle", .65}, {"drive.range", 1}, {"lock.front", lock},
+               {"lock.center", lock}, {"lock.rear", lock}}, 75);
+    return r.car.position().z - start;
+}
+
+void testLowStep(const Mech::Definition& rig) {
+    Run r(rig);
+    addFlatGround(r.world);
+    r.box(Vec3(0, .125f, 12), Vec3(4, .125f, 10));
+    r.start();
+    const float start = r.car.position().y;
+    const Mech::Channels low{{"drive.range", 2}, {"lock.front", 1}, {"lock.center", 1},
+                             {"lock.rear", 1}};
+    r.advance(low, 30);
+    auto throttle = low;
+    throttle["throttle"] = .65;
+    for (int i = 0; i < 360 && r.car.position().z < 5; ++i) {
+        r.advance(throttle);
+    }
+    std::cout << "  step_4L_z=" << r.car.position().z << std::endl;
+    assert(r.car.position().z >= 5 && r.car.position().y - start > .18f);
+}
+
+void testStaticTilt(Mech::Definition rig) {
+    // Quasi-static tilt table in chassis coordinates. Stiff springs isolate
+    // the geometric limit from compliant roll. Use measured settled COM height.
+    for (auto& w : rig.wheels) {
+        w.spring_hz = 8;
+        w.grip = 4;
+    }
+    Run r(rig, 120);
+    addFlatGround(r.world, 2);
+    r.start();
+    const float height = r.car.position().y + rig.body.center_of_mass.y;
+    const float expected = std::atan(.8f / height);
+    float measured = 0;
+    for (int i = 1; i < 130; ++i) {
+        const float angle = static_cast<float>(i) * .00872664626f;
+        r.world.setGravity(Vec3(9.81f * std::sin(angle), -9.81f * std::cos(angle), 0));
+        // The rollover angle is a static limit, so both left wheels must stay unloaded for
+        // the whole step. A single unloaded sample is a tyre stick-slip jolt on stiff springs.
+        int lifted = 0;
+        for (int k = 0; k < 30; ++k) {
+            r.advance({{"brake", 1}});
+            const auto& d = r.state.derived;
+            if (d.at("wheel.0.load") + d.at("wheel.2.load") < 20) {
+                ++lifted;
+            }
+        }
+        if (lifted == 30) {
+            measured = angle;
+            break;
+        }
+    }
+    std::cout << "  tilt_rad=" << measured << " expected=" << expected << std::endl;
+    assert(std::abs(measured / expected - 1) <= .05f);
+}
+
+// Braking distance from 100 km/h. Wheels start at rest unless preSpun.
+float brake100(const Mech::Definition& rig, bool preSpun, float friction) {
+    Run r(rig);
+    addFlatGround(r.world, friction);
+    r.start();
+    const Vec3 cruise(0, 0, 100.f / 3.6f);
+    for (int i = 0; preSpun && i < 60; ++i) {
+        r.car.setLinearVelocity(cruise);
+        r.advance({});
+    }
+    r.car.setLinearVelocity(cruise);
+    const float start = r.car.position().z;
+    for (int i = 0; i < 1800 && r.car.linearVelocity().z > .2f; ++i) {
+        r.advance({{"brake", 1}});
+    }
+    assert(std::abs(r.car.linearVelocity().z) <= .2f);
+    return r.car.position().z - start;
+}
+
+void testLockedWheelRecovery(const Mech::Definition& rig) {
+    for (float friction : {1.f, .3f}) {
+        const float spun = brake100(rig, true, friction);
+        const float unspun = brake100(rig, false, friction);
+        std::cout << "  brake_100_m mu=" << friction << " spun=" << spun << " unspun=" << unspun << std::endl;
+        assert(std::abs(unspun / spun - 1) <= .15f);
+    }
+    // The handbrake stays outside ABS and must hold its wheels locked at speed.
+    Run r(rig);
+    addFlatGround(r.world);
+    r.start();
+    r.car.setLinearVelocity(Vec3(0, 0, 80.f / 3.6f));
+    r.advance({{"handbrake", 1}}, 30);
+    assert(r.car.linearVelocity().z > 5);
+    for (int i = 0; i < 4; ++i) {
+        assert(std::abs(r.state.derived.at("wheel." + std::to_string(i) + ".omega")) < 1e-3);
+    }
+}
+
+void test4x4(const Mech::Definition& legacy) {
+    const auto rig = make4x4();
+    const float oldStop = brake80(legacy);
+    const float stop = brake80(rig);
+    std::cout << "  brake_80_m legacy=" << oldStop << " 4H=" << stop << std::endl;
+    assert(oldStop > 0 && std::abs(stop / oldStop - 1) <= .03f);
+    testLockedWheelRecovery(legacy);
+    testLockedWheelRecovery(rig);
+    testRangesAndLoads(rig);
+    const float open = climbWithAirborneWheel(rig, false);
+    const float locked = climbWithAirborneWheel(rig, true);
+    std::cout << "  airborne_open_m=" << open << " locked_m=" << locked << std::endl;
+    assert(open < .25f && locked > 1.f);
+    testLowStep(rig);
+    testStaticTilt(rig);
+    testRateConsistencyAndPerf(rig);
+}
+}
+
 int main() {
     const auto rig = makeCarRig();
+    test4x4(rig);
     testRestStability(rig);
     testBrakingDistance(rig);
     testAckermannTurnRadius(rig);

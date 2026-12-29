@@ -3,6 +3,7 @@
 #endif
 #include "ProjectManager.h"
 #include "Mech/MechScene.h"
+#include "Terrain/GroundTrackService.h"
 #include "Core/AnimationBinaryCodec.h"
 #include "Core/FastEmbeddedTextureCache.h"
 #if defined(_WIN32) && defined(RT_PLAYER)
@@ -12,6 +13,7 @@
 #include "Viewport/ShadowDirtyReasons.h"
 #include "Prefab/PrefabSource.h"
 #include "Vegetation/PlantSourceIO.h"
+#include "RayFusion/RasterQualityState.h"
 #ifndef RT_PLAYER
 #include "Vegetation/VegetationScene.h"
 #include "ModelGen/ModelScene.h"
@@ -34,6 +36,9 @@
 #include "Backend/IBackend.h"
 #include "Backend/IViewportBackend.h"
 #include "Backend/RealtimeDenoiserSettingsJson.h"
+#include "Backend/RestirGiSettingsJson.h"
+#include "Api/RtApiRestirGi.h"
+#include "Api/RtApiIndirectSource.h"
 #include "Backend/UpscaleSettingsJson.h"
 #include "Backend/VulkanBackend.h"
 #include "DirectionalLight.h"
@@ -1307,6 +1312,122 @@ ProjectManager::generatePackagePath(const std::string &original_path,
 // Serialization / Sync Logic
 // ============================================================================
 
+namespace {
+json rasterQualityToJson(const RayFusion::RasterQuality &q) {
+  const auto &r = q.reflection;
+  const auto &g = q.screenGi;
+  json probe = {{"bounce", q.probeBounce}};
+  if (q.probeFollowCamera) probe["follow_camera"] = *q.probeFollowCamera;
+  if (q.probeGrid) {
+    const auto &p = *q.probeGrid;
+    json grid = json::object();
+    if (p.hasCounts) grid["counts"] = p.counts;
+    if (p.hasSpacing) grid["spacing"] = p.spacing;
+    if (p.hasMinimum) grid["minimum"] = p.minimum;
+    if (p.hasCenter) grid["center"] = p.center;
+    if (p.hasAutoFit) grid["auto_fit"] = p.autoFit;
+    probe["grid"] = std::move(grid);
+  }
+  if (q.probeCascades) probe["cascades"] = *q.probeCascades;
+  return {{"rt_shadow", {{"enabled", q.rtShadow}}},
+          {"probe", std::move(probe)},
+          {"reflections",
+           {{"enabled", r.enabled},
+            {"follow_quality_preset", r.followQualityPreset},
+            {"samples", r.samples},
+            {"roughness_gate", r.roughnessGate},
+            {"weight_gate", r.weightGate},
+            {"max_distance", r.maxDistance}}},
+          {"screen_gi",
+           {{"enabled", g.enabled},
+            {"samples", g.samples},
+            {"filter_radius", g.filterRadius},
+            {"max_distance", g.maxDistance},
+            {"near_distance", g.nearDistance},
+            {"resolution_scale", g.resolutionScale}}}};
+}
+
+// Each section falls back to its defaults on its own. Types are checked before
+// reading: a mistyped value must not abort the process.
+RayFusion::RasterQuality rasterQualityFromJson(const json &j) {
+  RayFusion::RasterQuality out;
+  const auto section = [&j](const char *name) {
+    return j.is_object() && j.contains(name) && j[name].is_object() ? j[name] : json::object();
+  };
+  const auto flag = [](const json &o, const char *key, bool &v) {
+    if (o.contains(key) && o[key].is_boolean()) v = o[key].get<bool>();
+  };
+  const auto count = [](const json &o, const char *key, uint32_t &v) {
+    if (o.contains(key) && o[key].is_number_unsigned()) v = o[key].get<uint32_t>();
+  };
+  const auto real = [](const json &o, const char *key, float &v) {
+    if (o.contains(key) && o[key].is_number()) v = o[key].get<float>();
+  };
+  std::string error;
+  flag(section("rt_shadow"), "enabled", out.rtShadow);
+
+  const json r = section("reflections");
+  RayFusion::ReflectionSettings reflection;
+  flag(r, "enabled", reflection.enabled);
+  flag(r, "follow_quality_preset", reflection.followQualityPreset);
+  count(r, "samples", reflection.samples);
+  real(r, "roughness_gate", reflection.roughnessGate);
+  real(r, "weight_gate", reflection.weightGate);
+  real(r, "max_distance", reflection.maxDistance);
+  if (RayFusion::validateReflection(reflection, error))
+    out.reflection = reflection;
+  else
+    SCENE_LOG_WARN("[ProjectManager] raster_quality.reflections ignored: " + error);
+
+  const json g = section("screen_gi");
+  RayFusion::ScreenGiSettings gi;
+  flag(g, "enabled", gi.enabled);
+  count(g, "samples", gi.samples);
+  count(g, "filter_radius", gi.filterRadius);
+  real(g, "max_distance", gi.maxDistance);
+  real(g, "near_distance", gi.nearDistance);
+  count(g, "resolution_scale", gi.resolutionScale);
+  if (RayFusion::validateScreenGi(gi, error))
+    out.screenGi = gi;
+  else
+    SCENE_LOG_WARN("[ProjectManager] raster_quality.screen_gi ignored: " + error);
+
+  const json probe = section("probe");
+  flag(probe, "bounce", out.probeBounce);
+  if (probe.contains("cascades") && probe["cascades"].is_number_unsigned()) {
+    const uint32_t cascades = probe["cascades"].get<uint32_t>();
+    if (cascades >= 1u && cascades <= 3u) out.probeCascades = cascades;
+  }
+  if (probe.contains("follow_camera") && probe["follow_camera"].is_boolean())
+    out.probeFollowCamera = probe["follow_camera"].get<bool>();
+  if (probe.contains("grid") && probe["grid"].is_object()) {
+    const json &grid = probe["grid"];
+    RayFusion::GridRequest request;
+    const auto triple = [&grid](const char *key, auto &values, auto accepts) {
+      if (!grid.contains(key) || !grid[key].is_array() || grid[key].size() != 3) return false;
+      for (size_t i = 0; i < 3; ++i)
+        if (!accepts(grid[key][i])) return false;
+      for (size_t i = 0; i < 3; ++i) grid[key][i].get_to(values[i]);
+      return true;
+    };
+    request.hasCounts = triple("counts", request.counts,
+                               [](const json &v) { return v.is_number_unsigned(); });
+    request.hasMinimum = triple("minimum", request.minimum,
+                                [](const json &v) { return v.is_number_integer(); });
+    request.hasCenter = triple("center", request.center,
+                               [](const json &v) { return v.is_number(); });
+    if (grid.contains("spacing") && grid["spacing"].is_number()) {
+      request.hasSpacing = true;
+      request.spacing = grid["spacing"].get<float>();
+    }
+    request.hasAutoFit = grid.contains("auto_fit") && grid["auto_fit"].is_boolean();
+    if (request.hasAutoFit) request.autoFit = grid["auto_fit"].get<bool>();
+    out.probeGrid = request; // the backend validates the resolved grid
+  }
+  return out;
+}
+} // namespace
+
 void ProjectManager::syncProjectToScene(SceneData &scene) {
   // 1. Build a Quick Lookup Map for Scene Objects
   std::unordered_map<std::string, std::shared_ptr<Triangle>> scene_obj_map;
@@ -1491,6 +1612,12 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   WaterManager::getInstance().clear();
   Water::WaterWorld::global().clear();
   atmosphere::setVolumetricLight({});
+  RayFusion::replaceProjectRasterQuality({});
+  // The probe producer and shadow fill live outside RasterQuality; a new
+  // project must not inherit them from the previous one.
+  RayFusion::probeProducerTraced().store(RayFusion::kDefaultProbeProducerTraced ? 1 : 0);
+  RayFusion::probeShadowFill().store(RayFusion::rasterQualityOperator()
+      .probeShadowFill.value_or(RayFusion::kDefaultProbeShadowFill));
   TerrainManager::getInstance().removeAllTerrains(scene);
   InstanceManager::getInstance().clearAll(); // Clear foliage/scatter instances
   VDBVolumeManager::getInstance()
@@ -1604,6 +1731,9 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   scene.rigView.edit_character.clear();
   scene.rigView.pose_views.clear();
   scene.rigView.pose_view_dirty.clear();
+  scene.rigView.pose = RigAuthoring::PoseAuthoringState{};
+  scene.rigView.character_poses.clear();
+  Terrain::GroundTrackService::instance().clear();
   scene.importedModelContexts.clear();
   PhysicalAnimation::clear();
 
@@ -1960,8 +2090,15 @@ bool ProjectManager::saveProjectImpl(
     if (progress_callback)
       progress_callback(60, "Saving lights...");
 
-    // Lights
-    root["lights"] = serializeLights(scene.lights);
+    // Lights (exclude runtime vehicle SpotLights prefixed with "__mech_spot__")
+    std::vector<std::shared_ptr<Light>> savedLights;
+    savedLights.reserve(scene.lights.size());
+    for (const auto& l : scene.lights) {
+      if (l && l->nodeName.rfind("__mech_spot__", 0) == 0)
+        continue;
+      savedLights.push_back(l);
+    }
+    root["lights"] = serializeLights(savedLights);
 
     if (progress_callback)
       progress_callback(70, "Saving cameras...");
@@ -2177,6 +2314,7 @@ bool ProjectManager::saveProjectImpl(
     root["water"] = WaterManager::getInstance().serialize();
     root["water_v4"] = Water::WaterWorld::global().serializeJson();
     root["light_volume"] = atmosphere::volumetricLightToJson(atmosphere::volumetricLight());
+    root["raster_quality"] = rasterQualityToJson(RayFusion::projectRasterQuality());
 
     // RayFusion probe producer: without this the Player re-traced the whole
     // probe field on every open even when Studio had it switched off.
@@ -2193,6 +2331,26 @@ bool ProjectManager::saveProjectImpl(
         for (const auto &[name, f] : flags)
           vis[name] = {{"camera", f.camera}, {"shadow", f.shadow}};
         root["object_ray_visibility"] = std::move(vis);
+      }
+    }
+
+    // Per-object outliner visibility (P40): only hidden objects are stored; absent = visible.
+    {
+      nlohmann::json hidden = nlohmann::json::object();
+      for (const auto &obj : scene.world.objects) {
+        if (!obj || obj->visible) continue;
+        std::string name;
+        if (auto tm = std::dynamic_pointer_cast<TriangleMesh>(obj)) {
+          name = tm->nodeName;
+        } else if (auto tri = std::dynamic_pointer_cast<Triangle>(obj)) {
+          name = tri->getNodeName();
+        }
+        if (!name.empty()) {
+          hidden[name] = false;
+        }
+      }
+      if (!hidden.empty()) {
+        root["object_visibility"] = std::move(hidden);
       }
     }
 
@@ -2423,6 +2581,13 @@ bool ProjectManager::saveProjectImpl(
     if (progress_callback)
       progress_callback(84, "Saving rigid bodies...");
     if (!Mech::instances(scene).empty()) root["mech"] = Mech::saveScene(scene);
+    root["mech_chase_camera"] = Mech::chaseCameraSaveJson();
+    {
+      const auto& gtc = Terrain::GroundTrackService::instance().config();
+      root["terrain_tracks"] = nlohmann::json{{
+          "enabled", gtc.enabled}, {"soil_mode", gtc.soilMode},
+          {"moisture_override", gtc.moistureOverride}};
+    }
     root["rigid_bodies"] = serializeRigidBodies(scene);
     if (scene.rigid_body_system)
       root["rigid_constraints"] = RayTrophiSim::saveRigidConstraints(*scene.rigid_body_system);
@@ -3154,6 +3319,15 @@ bool ProjectManager::openProject(
         atmosphere::setVolumetricLight(volume);
       }
 
+      // Raster quality: a project that stores nothing gets the defaults.
+      {
+        RayFusion::RasterQuality quality;
+        simdjson::dom::element quality_el;
+        if (!root["raster_quality"].get(quality_el))
+          quality = rasterQualityFromJson(sjsonToNlohmann(quality_el));
+        RayFusion::replaceProjectRasterQuality(quality);
+      }
+
       // Water V4 (unified runtime state; imports legacy v3 if absent)
       Water::WaterWorld::global().clear();
       simdjson::dom::element water_v4_el;
@@ -3181,7 +3355,8 @@ bool ProjectManager::openProject(
           if (!probe_el["shadow_fill"].get(f) && f >= 0.0 && f <= 1.0)
             fill = f;
         }
-        RayFusion::probeShadowFill().store(static_cast<float>(fill));
+        RayFusion::probeShadowFill().store(RayFusion::rasterQualityOperator()
+            .probeShadowFill.value_or(static_cast<float>(fill)));
         RayFusion::probeProducerTraced().store(traced ? 1 : 0);
       }
 
@@ -3199,6 +3374,35 @@ bool ProjectManager::openProject(
           v = true;
           if (!entry["shadow"].get(v)) f.shadow = v;
           RayVisibility::set(std::string(field.key), f);
+        }
+      }
+
+      // Per-object outliner visibility (P40): absent = visible.
+      {
+        simdjson::dom::object obj_vis;
+        if (!root["object_visibility"].get(obj_vis)) {
+          std::unordered_map<std::string, bool> visMap;
+          for (auto field : obj_vis) {
+            bool isVis = true;
+            if (!field.value.get(isVis)) {
+              visMap.emplace(std::string(field.key), isVis);
+            }
+          }
+          if (!visMap.empty()) {
+            for (const auto &obj : scene.world.objects) {
+              if (!obj) continue;
+              std::string name;
+              if (auto tm = std::dynamic_pointer_cast<TriangleMesh>(obj)) {
+                name = tm->nodeName;
+              } else if (auto tri = std::dynamic_pointer_cast<Triangle>(obj)) {
+                name = tri->getNodeName();
+              }
+              auto it = visMap.find(name);
+              if (it != visMap.end()) {
+                obj->visible = it->second;
+              }
+            }
+          }
         }
       }
 
@@ -3641,6 +3845,21 @@ bool ProjectManager::openProject(
 
       simdjson::dom::element mech_el;
       if (!root["mech"].get(mech_el)) Mech::loadScene(scene, sjsonToNlohmann(mech_el));
+      simdjson::dom::element mech_cam_el;
+      if (!root["mech_chase_camera"].get(mech_cam_el)) {
+        Mech::chaseCameraLoadJson(sjsonToNlohmann(mech_cam_el));
+      }
+      simdjson::dom::element tracks_el;
+      if (!root["terrain_tracks"].get(tracks_el)) {
+        const auto tj = sjsonToNlohmann(tracks_el);
+        if (tj.is_object()) {
+          auto gtc = Terrain::GroundTrackService::instance().config();
+          if (tj.contains("enabled") && tj["enabled"].is_boolean()) gtc.enabled = tj["enabled"].get<bool>();
+          if (tj.contains("soil_mode") && tj["soil_mode"].is_string()) gtc.soilMode = tj["soil_mode"].get<std::string>();
+          if (tj.contains("moisture_override") && tj["moisture_override"].is_number()) gtc.moistureOverride = tj["moisture_override"].get<float>();
+          Terrain::GroundTrackService::instance().setConfig(gtc);
+        }
+      }
 
       SCENE_LOG_INFO("[ProjectManager] load step: hair");
       // Hair System
@@ -3751,6 +3970,9 @@ bool ProjectManager::openProject(
         scene.rigView.edit_character.clear();
         scene.rigView.pose_views.clear();
         scene.rigView.pose_view_dirty.clear();
+        scene.rigView.pose = RigAuthoring::PoseAuthoringState{};
+        scene.rigView.character_poses.clear();
+  Terrain::GroundTrackService::instance().clear();
         scene.importedModelContexts.clear();
         PhysicalAnimation::clear(); // Runtime settings belong to the old scene.
         for (auto j_ctx_el : imc_arr) {
@@ -5598,6 +5820,9 @@ void ProjectManager::deserializeLights(
     if (light) {
       light->nodeName =
           l.value("name", "Light_" + std::to_string(lights.size()));
+      // The constructors split colour and strength out of one product, so a light
+      // that was saved switched off (0) came back white.
+      if (!(intensity > 0.0f)) light->color = color;
       light->cast_shadows = l.value("cast_shadows", true);
       light->distance_falloff = std::clamp(l.value("distance_falloff", 2.0f), 0.0f, 2.0f);
 
@@ -5763,6 +5988,9 @@ json ProjectManager::serializeRenderSettings(const RenderSettings &settings) {
   j["upscale"] = VulkanRT::serializeUpscaleSettings(settings.upscale);
   j["realtime_denoiser"] =
       VulkanRT::serializeRealtimeDenoiserSettings(settings.realtime_denoiser);
+  j["restir_gi"] =
+      VulkanRT::serializeRestirGiSettings(rtapi::restirGiSettings());
+  j["indirect_source"] = rtapi::indirectSourceName();
 
   j["samples_per_pixel"] = settings.samples_per_pixel;
   j["samples_per_pass"] = settings.samples_per_pass;
@@ -5836,6 +6064,8 @@ void ProjectManager::deserializeRenderSettings(const json &j,
                                                RenderSettings &settings) {
   settings.upscale = VulkanRT::deserializeUpscaleSettings(j);
   settings.realtime_denoiser = VulkanRT::deserializeRealtimeDenoiserSettings(j);
+  rtapi::applyRestirGiSettings(VulkanRT::deserializeRestirGiSettings(j));
+  rtapi::applyIndirectSource(j.value("indirect_source", std::string("path")));
   if (settings.realtime_denoiser.enabled) {
     settings.motion_aov_enabled = true;
   }
@@ -5856,18 +6086,18 @@ void ProjectManager::deserializeRenderSettings(const json &j,
   settings.max_bounces = j.value("max_bounces", 10);
   settings.max_bounces = std::max(1, settings.max_bounces);
   settings.diffuse_bounces =
-      std::clamp(j.value("diffuse_bounces", 4), 1, settings.max_bounces);
+      std::clamp(j.value("diffuse_bounces", 4), 1, 64);
   settings.transmission_bounces =
-      std::clamp(j.value("transmission_bounces", 8), 1, settings.max_bounces);
+      std::clamp(j.value("transmission_bounces", 8), 1, 64);
   settings.rr_start_bounce = std::clamp(j.value("rr_start_bounce", 3), 1, 64);
   settings.motion_profile_enabled = j.value("motion_profile_enabled", false);
   settings.motion_max_bounces =
       std::clamp(j.value("motion_max_bounces", 2), 1, 64);
   settings.motion_diffuse_bounces = std::clamp(
-      j.value("motion_diffuse_bounces", 2), 1, settings.motion_max_bounces);
+      j.value("motion_diffuse_bounces", 2), 1, 64);
   settings.motion_transmission_bounces =
       std::clamp(j.value("motion_transmission_bounces", 2), 1,
-                 settings.motion_max_bounces);
+                 64);
   settings.motion_settle_ms =
       std::clamp(j.value("motion_settle_ms", 150), 0, 5000);
   settings.final_render_width = j.value("final_render_width", 1280);

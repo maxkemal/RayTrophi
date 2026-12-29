@@ -44,7 +44,9 @@ void main() {
         vec2 uv = (vec2(px) + 0.5) / vec2(sz);
         vec3 g = vec3(worldData.w.shadowCenterX + (uv.x - 0.5) * CLOUD_SHADOW_EXTENT_M, 0.0,
                       worldData.w.shadowCenterZ + (uv.y - 0.5) * CLOUD_SHADOW_EXTENT_M);
-        T = exp(-cloudOpticalDepth(g, s, CLOUD_RT_MAX_DIST, 32, 0.5, false));
+        float t0 = exp(-cloudOpticalDepth(g, s, CLOUD_RT_MAX_DIST, 24, 0.25, false));
+        float t1 = exp(-cloudOpticalDepth(g, s, CLOUD_RT_MAX_DIST, 24, 0.75, false));
+        T = 0.5 * (t0 + t1);
     }
     imageStore(cloudShadowMap, px, vec4(T, 0.0, 0.0, 1.0));
 }

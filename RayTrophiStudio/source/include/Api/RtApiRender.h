@@ -523,6 +523,8 @@ ViewportStatusInfo viewportStatus();
 // reading samples == 0 in that window cannot tell "compiling" from "broken"
 // without this value -- and a render.start issued then just waits.
 struct RtPipelineStatusInfo {
+    std::string variant;
+    bool optimizing = false;
     bool available = false;        // false = the active backend builds no RT pipeline
     std::string backend;           // "vulkan", "optix", "cpu"
     std::string state;             // "none" | "compiling" | "ready" | "failed"

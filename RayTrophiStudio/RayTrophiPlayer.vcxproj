@@ -1666,6 +1666,51 @@
     
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="source\src\Animation\ControlRig.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\ControlCurves.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Terrain\GroundTrackField.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Terrain\GroundTrackService.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Terrain\GroundTrackTerrainBinding.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiGroundTracks.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcGroundTracks.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiControl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcControl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="source\src\Animation\RigAutoLandmarks.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
@@ -1789,6 +1834,26 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
     
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\PawRoll.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\ControlSpace.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\PoseLibrary.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\ControlConstraints.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigMotionSolver.cpp">
@@ -1981,6 +2046,8 @@
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRealtimeDenoiser.cpp" />
+    <ClCompile Include="source\src\Api\RtApiRestirGi.cpp" />
+    <ClCompile Include="source\src\Api\RtApiIndirectSource.cpp" />
     <ClCompile Include="source\src\Api\RtApiReflection.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -2180,6 +2247,7 @@
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcRayGpuTiming.cpp" />
     <ClCompile Include="source\src\Api\RtIpcRealtimeDenoiser.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcRestirGi.cpp" />
     <ClCompile Include="source\src\Api\RtIpcReflection.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -2193,6 +2261,7 @@
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcMech.cpp" />
     <ClCompile Include="source\src\Mech\MechRig.cpp" />
+    <ClCompile Include="source\src\Mech\MechChaseCamera.cpp" />
     <ClCompile Include="source\src\Mech\MechEvaluate.cpp" />
     <ClCompile Include="source\src\Mech\MechScene.cpp" />
     <ClCompile Include="source\src\Mech\MechVehicleJolt.cpp" />
@@ -2356,7 +2425,9 @@
     <ClCompile Include="source\src\Backend\VulkanRayGpuTiming.cpp" />
     <ClCompile Include="source\src\Backend\VulkanRealtimeDenoiser.cpp" />
     <ClCompile Include="source\src\Backend\VulkanRealtimeDenoiserAdapter.cpp" />
+    <ClCompile Include="source\src\Backend\VulkanRestirGi.cpp" />
     <ClCompile Include="source\src\Backend\VulkanRTPipelineBuild.cpp" />
+    <ClCompile Include="source\src\Backend\VulkanRTPipelineLibraries.cpp" />
     <ClCompile Include="source\src\Backend\VulkanShapePass.cpp" />
     <ClCompile Include="source\src\Backend\VulkanSkinningBatch.cpp" />
     <ClCompile Include="source\src\Backend\VulkanTextureCompaction.cpp" />
@@ -2931,6 +3002,11 @@
     <ClCompile Include="source\src\Prefab\LinkedPrefab.cpp" />
     <ClCompile Include="source\src\Prefab\PrefabLibrary.cpp" />
     <ClCompile Include="source\src\Prefab\PrefabRegistry.cpp" />
+    <ClCompile Include="source\src\RayFusion\ProbeCascade.cpp">
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="source\src\RayFusion\ProbeField.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -3521,6 +3597,7 @@
     <ClCompile Include="source\src\Viewport\ScatterLodBuilder.cpp" />
     <ClCompile Include="source\src\Viewport\ScatterLodCache.cpp" />
     <ClCompile Include="source\src\Viewport\ScatterLodSimplifier.cpp" />
+    <ClCompile Include="source\src\Backend\IBackendScreenGi.cpp" />
     <ClCompile Include="source\src\Viewport\ScreenGi.cpp" />
     <ClCompile Include="source\src\Viewport\SelectionOutlineUpload.cpp" />
     <ClCompile Include="source\src\Viewport\SkinnedMotionHistory.cpp" />

@@ -30,10 +30,14 @@
 #include "RtRasterDiagnosticsBindings.h"
 #include "RtScreenGiBindings.h"
 #include "RtRealtimeDenoiserBindings.h"
+#include "RtRestirGiBindings.h"
+#include "Api/RtApiIndirectSource.h"
 #include "RtUpscaleBindings.h"
 #include "RtReflectionBindings.h"
 #include "RtRigBindings.h"
 #include "RtPythonMech.h"
+void registerGroundTracksPython(pybind11::module_& module);
+void registerControlPython(pybind11::module_& module);
 #include "RtClipBindingBindings.h"
 /*
 * =========================================================================
@@ -1217,6 +1221,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
             d["target_node_name"] = g.target_node_name;
             d["instance_count"] = g.instance_count;
             d["triangle_count"] = g.triangle_count;
+            d["rayfusion_as_mode"] = g.rayfusion_as_mode;
 
             py::list sources;
             for (const auto& s : g.sources) {
@@ -1312,6 +1317,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         readFloat("scale_mask_influence", patch.scale_mask_influence);
         readInt("splat_include_channel", patch.splat_include_channel);
         readInt("splat_exclude_channel", patch.splat_exclude_channel);
+        readString("rayfusion_as_mode", patch.rayfusion_as_mode);
         requireResult(rtapi::setScatterGroupSettings(group, patch));
     }, py::arg("group"),
        "Keywords: target_count, seed, min_distance, slope_max, height_min, height_max, "
@@ -1580,6 +1586,37 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         addColliderFit(d, info);
         return d;
     }, py::arg("object_name"));
+
+    physics.def("set_body_material", [](const std::string& object_name,
+                                        const py::object& friction,
+                                        const py::object& restitution) -> py::dict {
+        float f_val = 0.5f; const float* p_f = nullptr;
+        if (!friction.is_none()) {
+            f_val = py::cast<float>(friction);
+            if (!std::isfinite(f_val) || f_val < 0.0f || f_val > 5.0f)
+                throw std::runtime_error("set_body_material: friction must be in [0, 5]");
+            p_f = &f_val;
+        }
+        float r_val = 0.2f; const float* p_r = nullptr;
+        if (!restitution.is_none()) {
+            r_val = py::cast<float>(restitution);
+            if (!std::isfinite(r_val) || r_val < 0.0f || r_val > 1.0f)
+                throw std::runtime_error("set_body_material: restitution must be in [0, 1]");
+            p_r = &r_val;
+        }
+        if (!p_f && !p_r)
+            throw std::runtime_error("set_body_material needs friction and/or restitution");
+        requireResult(rtapi::updatePhysicsBody(object_name, nullptr, nullptr, nullptr, nullptr,
+                                               nullptr, p_f, p_r));
+        rtapi::PhysicsBodyInfo info;
+        requireResult(rtapi::getPhysicsBody(object_name, info));
+        py::dict d;
+        d["object_name"] = info.object_name;
+        d["friction"] = info.friction;
+        d["restitution"] = info.restitution;
+        return d;
+    }, py::arg("object_name"), py::arg("friction") = py::none(),
+       py::arg("restitution") = py::none());
 
     physics.def("set_collider_fit", [addColliderFit](const std::string& object_name, const py::object& collider_fit,
                                                      const py::object& collider_center,
@@ -4963,6 +5000,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
             // Overlays render UNDER the snow the splat map placed; this
             // exempts a slot from that burial.
             d["terrain_blend"] = l.terrain_blend;
+            d["soil"] = l.soil;
             d["overlay_ignore_cover"] = l.overlay_ignore_cover;
             // channel_coverage 0 on a bound overlay = the graph never fills
             // that channel; the material cannot appear at any strength.
@@ -4984,13 +5022,17 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     terrain.def("set_layer", [](const std::string& name, int slot,
                                 py::object material, py::object uv_scale,
                                 py::object overlay_strength,
-                                py::object overlay_ignore_cover, py::object terrain_blend) {
+                                py::object overlay_ignore_cover, py::object terrain_blend,
+                                py::object soil) {
         const bool setBlend = !terrain_blend.is_none();
         if (setBlend && (!py::isinstance<py::int_>(terrain_blend) ||
                          py::isinstance<py::bool_>(terrain_blend))) {
             throw py::value_error("terrain_blend requires an integer from 0 to 7");
         }
         int blend = setBlend ? terrain_blend.cast<int>() : 0;
+        std::string soilName;
+        const bool hasSoil = !soil.is_none();
+        if (hasSoil) soilName = soil.cast<std::string>();
         // None means "leave alone"; an empty string clears the slot. Merging
         // the two would leave no way to unbind a material.
         std::string materialName;
@@ -5010,10 +5052,12 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
                                              hasUvScale ? &uvScale : nullptr,
                                              hasStrength ? &strength : nullptr,
                                              hasIgnoreCover ? &ignoreCover : nullptr,
-                                             setBlend ? &blend : nullptr));
+                                             setBlend ? &blend : nullptr,
+                                             hasSoil ? &soilName : nullptr));
     }, py::arg("name"), py::arg("slot"), py::arg("material") = py::none(),
        py::arg("uv_scale") = py::none(), py::arg("overlay_strength") = py::none(),
        py::arg("overlay_ignore_cover") = py::none(), py::arg("terrain_blend") = py::none(),
+       py::arg("soil") = py::none(),
        "Terrain-wide terrain_blend bits: 1 height, 2 distant macro, 4 triplanar. "
        "Bind or edit one terrain layer slot. material=\"\" clears the slot; "
        "clearing a semantic overlay restores the built-in shading for that "
@@ -6458,6 +6502,8 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
 
     registerUvPython(module);
     registerRigPython(module);
+    registerGroundTracksPython(module);
+    registerControlPython(module);
     registerMechPython(module);
     py::module_ project = module.def_submodule("project", "Project file operations");
     project.def("path", &rtapi::currentProjectPath);
@@ -6512,6 +6558,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     py::module_ render = module.def_submodule("render", "Asynchronous final-render jobs");
     bindRayGpuTimingPython(render);
     bindRealtimeDenoiser(render);
+    bindRestirGi(render);
     bindUpscale(render);
     render.def("optix_accum_status", []() -> py::dict {
         rtapi::OptixAccumStatus st;
@@ -6666,6 +6713,8 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["available"] = s.available;
         d["backend"] = s.backend;
         d["rt_pipeline_state"] = s.state;
+        d["variant"] = s.variant;
+        d["optimizing"] = s.optimizing;
         d["awaiting_install"] = s.awaiting_install;
         d["compile_seconds"] = s.compile_seconds;
         d["cache_hit"] = s.cache_hit_known ? py::object(py::bool_(s.cache_hit)) : py::object(py::none());
@@ -6691,17 +6740,20 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
        "cache_hit is None when the driver gave no creation feedback.");
     render.def("set_settings", [](const py::object& max_bounces, const py::object& diffuse_bounces,
                                   const py::object& transmission_bounces, const py::object& debug_view,
-                                  const py::object& rr_start_bounce) {
+                                  const py::object& rr_start_bounce, const py::object& indirect_source) {
         auto opt = [](const py::object& o) -> std::optional<int> {
             if (o.is_none()) return std::nullopt;
             return py::cast<int>(o);
         };
+        if (!indirect_source.is_none()) {
+            requireResult(rtapi::setIndirectSource(py::cast<std::string>(indirect_source)));
+        }
         requireResult(rtapi::setRenderBudget(opt(max_bounces), opt(diffuse_bounces),
                                              opt(transmission_bounces), opt(debug_view),
                                              opt(rr_start_bounce)));
     }, py::arg("max_bounces") = py::none(), py::arg("diffuse_bounces") = py::none(),
        py::arg("transmission_bounces") = py::none(), py::arg("debug_view") = py::none(),
-       py::arg("rr_start_bounce") = py::none(),
+       py::arg("rr_start_bounce") = py::none(), py::arg("indirect_source") = py::none(),
        "Set the bounce budget (1..64) and/or the Debug Visualizer view (0..17, "
        "6 = Bounce Count, 15 = Acoustic Surface). Omitted arguments are unchanged; sub-budgets are "
        "clamped to max_bounces like the panel does. rr_start_bounce (1..64, Vulkan RT) is "

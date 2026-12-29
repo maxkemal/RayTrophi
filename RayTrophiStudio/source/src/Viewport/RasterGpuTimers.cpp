@@ -19,6 +19,7 @@ const char* rasterStageName(RasterStage stage) {
         case RasterStage::DepthPrepass: return "depth_prepass";
         case RasterStage::RtShadow:     return "rt_shadow";
         case RasterStage::ScreenGiTrace: return "screen_gi_trace";
+        case RasterStage::ScreenGiTemporal: return "screen_gi_temporal";
         case RasterStage::ScreenGiFilter: return "screen_gi_filter";
         case RasterStage::Reflection: return "reflection";
         case RasterStage::ReflectionFilter: return "reflection_filter";

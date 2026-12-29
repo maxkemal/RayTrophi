@@ -83,6 +83,8 @@ struct FieldExtras {
     // away 28% of the traced probes in a scene where something always moves.
     uint64_t oldestGeneration = 0;
     bool releaseInFlight = false;
+    bool hasFocus = false;
+    float focus[3]{};
 };
 std::mutex extrasMutex;
 std::unordered_map<const ProbeField*, std::shared_ptr<FieldExtras>> extrasByField;
@@ -138,6 +140,12 @@ uint32_t prioritizeProbes(const ProbeField& field, const float center[3], float 
 }
 
 void releaseProbeInFlight(const ProbeField& field) { extrasOf(&field)->releaseInFlight = true; }
+
+void setProbeFocus(const ProbeField& field, const float point[3]) {
+    const auto extras = extrasOf(&field);
+    for (int axis = 0; axis < 3; ++axis) extras->focus[axis] = point[axis];
+    extras->hasFocus = true;
+}
 
 Budget budgetForQuality(const std::string& quality) {
     // Async ring-buffered GPU trace costs ~0.09-0.32 ms for 16-64 probes/frame.
@@ -270,13 +278,36 @@ std::vector<Ticket> ProbeField::schedule(const Budget& budget) {
     // Pass 1: prioritize newly exposed / never-traced (!valid) cells so camera
     // scrolling fills the leading edge immediately instead of waiting behind
     // soft refreshes of already-valid probes.
-    for (uint32_t scanned = 0; scanned < count && batch.size() < limit; ++scanned) {
-        const uint32_t index = (m_cursor + scanned) % count;
+    const auto take = [&](uint32_t index) {
         auto& slot = m_slots[index];
-        if (slot.valid || slot.inFlight || slot.updates >= m_grid.targetUpdates) continue;
         slot.serial = ++m_serial;
         slot.inFlight = true;
         batch.push_back({m_fieldId, m_generation, slot.serial, index, slot.cell, m_revision});
+    };
+    const auto due = [&](uint32_t index) {
+        const auto& slot = m_slots[index];
+        return !slot.valid && !slot.inFlight && slot.updates < m_grid.targetUpdates;
+    };
+    if (extras->hasFocus && batch.size() < limit) {
+        std::vector<std::pair<float, uint32_t>> holes;
+        for (uint32_t index = 0; index < count; ++index) {
+            if (!due(index)) continue;
+            float d2 = 0.0f;
+            for (int axis = 0; axis < 3; ++axis) {
+                const float d = (static_cast<float>(m_slots[index].cell[axis]) + 0.5f) *
+                                    m_grid.spacing - extras->focus[axis];
+                d2 += d * d;
+            }
+            holes.push_back({d2, index});
+        }
+        const size_t n = (std::min)(holes.size(), static_cast<size_t>(limit - batch.size()));
+        std::partial_sort(holes.begin(), holes.begin() + n, holes.end());
+        for (size_t i = 0; i < n; ++i) take(holes[i].second);
+    } else {
+        for (uint32_t scanned = 0; scanned < count && batch.size() < limit; ++scanned) {
+            const uint32_t index = (m_cursor + scanned) % count;
+            if (due(index)) take(index);
+        }
     }
 
     // Pass 2: sweep remaining budget across already-valid slots due for refresh,

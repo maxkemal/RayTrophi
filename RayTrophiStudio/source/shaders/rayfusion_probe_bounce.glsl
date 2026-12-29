@@ -86,6 +86,20 @@ layout(set=0, binding=8, std430) buffer RfBounceCounters {
 #ifndef RF_BOUNCE_COUNT
 #define RF_BOUNCE_COUNT(counter) atomicAdd(counter, 1u)
 #endif
+// Probes store environment radiance at intensity 1.
+#ifndef RF_PREV_PROBE_SCALE
+#define RF_PREV_PROBE_SCALE 1.0
+#endif
+#ifndef RF_TERRAIN_LAYER_COUNT
+#define RF_TERRAIN_LAYER_COUNT uint(max(rfPrevSpacing.w, 0.0))
+#endif
+// Optional per-includer limits; the defaults leave the probe producer unchanged.
+#ifndef RF_SKY_RAY_DISTANCE
+#define RF_SKY_RAY_DISTANCE pc.params.z
+#endif
+#ifndef RF_DIRECT_SCALE
+#define RF_DIRECT_SCALE 1.0
+#endif
 #ifndef RF_ENV_SCALE
 #define RF_ENV_SCALE 1.0
 #endif
@@ -128,6 +142,15 @@ layout(set = 0, binding = 11, std430) readonly buffer RfPrevProbeGrid {
     ivec4 rfPrevCounts;  // xyz counts, w total slots
     ivec4 rfPrevMinimum; // xyz min cell, w active
     vec4  rfPrevSpacing; // x spacing, y horizon, z edgeFadeCells, w terrainLayerCount
+    ivec4 rfPrevCascades; // x cascade count
+    // Coarser windows (probe_field.glsl): counts, minimum, then spacing.x with
+    // the slot base in spacing.w.
+    ivec4 rfPrevCoarseCounts0;
+    ivec4 rfPrevCoarseMinimum0;
+    vec4  rfPrevCoarseSpacing0;
+    ivec4 rfPrevCoarseCounts1;
+    ivec4 rfPrevCoarseMinimum1;
+    vec4  rfPrevCoarseSpacing1;
 };
 
 vec2 rfBounceOctEncode(vec3 n) {
@@ -139,8 +162,7 @@ vec2 rfBounceOctEncode(vec3 n) {
     return clamp(v.xy, vec2(-1.0), vec2(1.0));
 }
 
-uint rfBounceSlotFor(ivec3 cell) {
-    ivec3 n = rfPrevCounts.xyz;
+uint rfBounceSlotFor(ivec3 n, ivec3 cell) {
     ivec3 c = ((cell % n) + n) % n;
     return uint((c.z * n.y + c.y) * n.x + c.x);
 }
@@ -172,14 +194,14 @@ vec4 rfBounceProbeRead(uint slot, vec3 dir, out vec2 moments) {
     return irr;
 }
 
-bool rfSamplePrevProbeBounce(vec3 worldPos, vec3 normal, out vec3 outIrr) {
+bool rfSamplePrevCascade(ivec4 counts, ivec4 minimum, float spacing, uint slotBase,
+                         vec3 worldPos, vec3 normal, out vec3 outIrr) {
     outIrr = vec3(0.0);
-    if (rfPrevMinimum.w == 0 || rfPrevCounts.w <= 0) return false;
-    const float spacing = rfPrevSpacing.x;
-    if (!(spacing > 0.0) || any(lessThanEqual(rfPrevCounts.xyz, ivec3(0)))) return false;
+    if (minimum.w == 0 || counts.w <= 0) return false;
+    if (!(spacing > 0.0) || any(lessThanEqual(counts.xyz, ivec3(0)))) return false;
     const vec3 biasedPos = worldPos + normal * (0.14 * spacing);
-    const ivec3 lo = rfPrevMinimum.xyz;
-    const ivec3 hi = lo + rfPrevCounts.xyz;
+    const ivec3 lo = minimum.xyz;
+    const ivec3 hi = lo + counts.xyz;
     const ivec3 cell = ivec3(floor(biasedPos / spacing));
     if (any(lessThan(cell, lo)) || any(greaterThanEqual(cell, hi))) return false;
 
@@ -211,8 +233,9 @@ bool rfSamplePrevProbeBounce(vec3 worldPos, vec3 normal, out vec3 outIrr) {
         else if (k == 3) neighbour += s3;
         if (w <= 1e-5) continue;
         if (any(lessThan(neighbour, lo)) || any(greaterThanEqual(neighbour, hi))) continue;
-        uint slot = rfBounceSlotFor(neighbour);
-        if (slot >= min(uint(rfPrevCounts.w), 4096u)) continue;
+        uint localSlot = rfBounceSlotFor(counts.xyz, neighbour);
+        if (localSlot >= min(uint(counts.w), 4096u)) continue;
+        uint slot = slotBase + localSlot;
         if (rfPrevTexels[slot * 64u].irradiance.a < 0.5) continue;
 
         vec3 probePos = (vec3(neighbour) + vec3(0.5)) * spacing;
@@ -269,6 +292,22 @@ bool rfSamplePrevProbeBounce(vec3 worldPos, vec3 normal, out vec3 outIrr) {
         return true;
     }
     return false;
+}
+
+// The finest window that has a measurement at the hit answers.
+bool rfSamplePrevProbeBounce(vec3 worldPos, vec3 normal, out vec3 outIrr) {
+    outIrr = vec3(0.0);
+    // Also the guard for the placeholder buffer: nothing past record 0 is read.
+    if (rfPrevMinimum.w == 0) return false;
+    if (rfSamplePrevCascade(rfPrevCounts, rfPrevMinimum, rfPrevSpacing.x, 0u,
+                            worldPos, normal, outIrr)) return true;
+    int count = clamp(rfPrevCascades.x, 1, 3);
+    if (count > 1 &&
+        rfSamplePrevCascade(rfPrevCoarseCounts0, rfPrevCoarseMinimum0, rfPrevCoarseSpacing0.x,
+                            uint(rfPrevCoarseSpacing0.w), worldPos, normal, outIrr)) return true;
+    return count > 2 &&
+        rfSamplePrevCascade(rfPrevCoarseCounts1, rfPrevCoarseMinimum1, rfPrevCoarseSpacing1.x,
+                            uint(rfPrevCoarseSpacing1.w), worldPos, normal, outIrr);
 }
 #endif
 
@@ -640,7 +679,7 @@ vec3 rfSampleDirectLights(vec3 p, vec3 n, float maxDist, float selfBias,
 #ifdef RF_HAS_TERRAIN_LAYERS
 bool rfSampleTerrainAlbedo(uint layerIdx, vec2 terrainUv, out vec3 outAlbedo) {
     outAlbedo = vec3(0.0);
-    uint layerCountBuf = uint(max(rfPrevSpacing.w, 0.0));
+    uint layerCountBuf = RF_TERRAIN_LAYER_COUNT;
     if (layerIdx >= layerCountBuf || layerIdx >= uint(rfTerrainLayers.length())) return false;
     RfTerrainLayerData tl = rfTerrainLayers[layerIdx];
     if (!rfValidTexture(tl.splat_map_tex) || tl.layer_count == 0u) return false;
@@ -770,20 +809,27 @@ vec3 rfBounceRadiance(uint instance, uint triangle, mat4x3 objectToWorld, vec2 b
     vec3 d = normalize(tangent * (rDisk * cos(phi)) +
                        bitangent * (rDisk * sin(phi)) +
                        n * sqrt(max(1.0 - u, 0.0)));
-    if (rfClear(p, d, pc.params.z)) {
+#ifdef RF_SKY_FROM_PROBE
+    // The cached field answers sky and further bounces at the hit without a ray.
+    vec3 cachedIrr = vec3(0.0);
+    if (RF_PREV_PROBE_SCALE > 0.0 && rfSamplePrevProbeBounce(p + n * 0.05, n, cachedIrr)) {
+        incoming = cachedIrr * RF_PREV_PROBE_SCALE;
+    } else
+#endif
+    if (rfClear(p, d, RF_SKY_RAY_DISTANCE)) {
         incoming = max(textureLod(rfEnvRadiance, rfDirectionToUv(d), 3.5).rgb,
                        vec3(0.0)) * RF_ENV_SCALE;
     } else {
 #ifdef RF_HAS_MULTI_BOUNCE
         vec3 prevIrr = vec3(0.0);
         if (rfSamplePrevProbeBounce(p + n * 0.05, n, prevIrr)) {
-            incoming = prevIrr * 0.92;
+            incoming = prevIrr * (0.92 * RF_PREV_PROBE_SCALE);
         }
 #endif
     }
     incoming += rfEmissiveNee(p, n, seed);
     uint lightCount = rfDecodeLightCount(pc.params2.z);
-    incoming += rfSampleDirectLights(p, n, pc.params.z, 0.005, lightCount, seed);
+    incoming += rfSampleDirectLights(p, n, pc.params.z, 0.005, lightCount, seed) * RF_DIRECT_SCALE;
     bool representedInNee = RF_EMISSIVE_COUNT > 0u && m.emissive.x >= 0.5;
     return (representedInNee ? vec3(0.0) : emission) + diffuse * incoming;
 }

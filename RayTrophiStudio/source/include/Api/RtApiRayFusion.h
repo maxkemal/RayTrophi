@@ -67,6 +67,22 @@ struct RayFusionProbeFieldInfo {
     double minimum_world[3]{};
     float spacing = 0.0f;
     uint32_t max_slots = 0;
+    // Cascades (0 = probe field not serviced yet). The fields above describe
+    // cascade 0, the near window.
+    int cascade_request = 0;          // 0 = auto, 1..3
+    uint32_t cascade_count = 0;       // what runs
+    std::string cascade_reason;
+    uint32_t batch_probes = 0;        // probes of the last cascaded trace batch
+    struct Cascade {
+        uint32_t index = 0;
+        float spacing = 0.0f;
+        uint32_t counts[3]{};
+        float extent_m[3]{};
+        uint32_t valid = 0, total = 0, pending = 0;
+        float fill_seconds = 0.0f;    // last completed refill
+        bool filling = false;
+    };
+    std::vector<Cascade> cascades;
 };
 
 // Acceleration structure residency in the raster viewport. This is the bill
@@ -78,6 +94,8 @@ struct RayFusionSceneASInfo {
     uint32_t blas_count = 0;
     uint32_t instance_count = 0;
     uint32_t instances_skipped = 0;
+    uint32_t instances_dropped_cap = 0;
+    std::vector<std::string> groups_dropped_cap;
     uint32_t meshes_skipped = 0;
     uint64_t as_bytes = 0;
     double last_build_ms = 0.0;
@@ -177,6 +195,9 @@ bool setRayFusionProbeShadowFill(float fill);
 float rayFusionProbeShadowFill();
 bool setRayFusionProbeOverlay(bool enabled);
 bool setRayFusionProbeFollowCamera(bool enabled);
+// 0 = auto, 1..3; saved with the project. Only the camera-local auto-fit window
+// is ever extended. False when the value is out of range.
+bool setRayFusionProbeCascades(int count);
 // Move or reshape the probe window at runtime. Partial: unsent fields keep what
 // the field has. Fail-closed -- false leaves the window untouched and fills
 // @p error. Read the APPLIED window back from rayFusionProbeFieldStatus().

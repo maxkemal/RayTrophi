@@ -1,64 +1,31 @@
 #version 460
 layout(local_size_x=8,local_size_y=8) in;
-struct GiPixel { vec4 light; vec4 surface; vec4 aux; };
-layout(set=0,binding=1,std430) readonly buffer RawGi { uvec4 rawMeta; GiPixel raw[]; };
-layout(set=0,binding=9,std430) writeonly buffer FilteredGi { uvec4 meta; GiPixel filtered[]; };
-// ★★★★★ OLCUM TAMPONU. Bu geciste binding 10 daha once BOS BIR YER TUTUCUYDU
-//   (layout'ta beyan edilmis, gecerli bir tamponla doldurulmus, hic okunmamis).
-//   Simdi ambient'in neden fazla parlak oldugunu SORULABILIR yapan sayaclari
-//   tasiyor.
-// ★★★ PIKSELLERIN 1/64'U ornege girer. Her piksel icin atomicAdd yapmak bu
-//   gecisi bir atomik sicak noktaya cevirirdi -- ve olctugu seyi degistiren bir
-//   enstruman olcum degildir. 1680x945'te ~25 bin ornek, ortalamanin hatasi
-//   binde birin altinda.
-layout(set=0,binding=10,std430) buffer GiStats {
-    uint visSumQ;      // sum(gorunurluk * 4096)
-    uint visCount;     // gorunurluk verdikti olan piksel
-    uint fullConf;     // light.w >= 1 olan piksel  <-- 1. hipotez
-    uint anyConf;      // light.w > 0 olan piksel
-    uint sampled;      // ornege giren toplam piksel (payda)
-    uint lumSumQ;      // sum(suzulmus GI luminansi * 1024)
-    // Kendi olcumu OLMAYAN ama komsudan DOLDURULAN piksel. Ayri sayilir ve
-    // `visCount`a KARISTIRILMAZ: kapsama orani "kendi olcumu olan" demeye
-    // devam etmeli, yoksa doldurmanin ne kadar is yaptigi gorunmez olur --
-    // yani duzeltme kendi olcu aletini bozardi.
-    uint visFilled;
-    uint reserved1;
-} giStats;
-layout(push_constant) uniform Push { mat4 invViewProj; vec4 params; vec4 params2; uvec4 shape; } pc;
-vec3 worldAt(ivec2 p,float z) {
-    vec4 h=pc.invViewProj*vec4((vec2(p)+0.5)/vec2(pc.shape.xy)*2.0-1.0,z,1);
-    return h.xyz/h.w;
-}
-float giLuminance(vec3 c) { return dot(c,vec3(0.2126,0.7152,0.0722)); }
+#include "screen_gi_pixel.glsl"
+// Input is the temporally accumulated history of this frame.
+layout(set=0,binding=16,std430) readonly buffer HistoryGi { uvec4 rawMeta; vec4 rawGate; GiPixel raw[]; };
+layout(set=0,binding=18,std430) writeonly buffer FilteredGi { uvec4 meta; vec4 gate; GiPixel filtered[]; };
+layout(set=0,binding=20,std430) readonly buffer GiFrame {
+    mat4 prevViewProj;
+    vec4 eye;
+    vec4 footprintScale;
+} frame;
+#include "screen_gi_push.glsl"
+#include "screen_gi_stats.glsl"
 
-// ★★★★★ FIREFLY REDDI, ve bu filtrenin neden gurultuyu BUYUTTUGU.
-//
-//   Bu bir blur: tek parlak bir ornegi reddetmek yerine 25 piksele YAYAR. Yani
-//   luminance kesmesi olmayan bir kenar duyarli blur, bir gurultulu ornegi
-//   gorunur bir LEKEYE cevirir. Belirtisi "gurultu" degil "lekeli aydinlatma"
-//   olur ve blur'un kendisi suclu gibi gorunmez.
-//
-// ★★★ Iki gecis kullaniliyor, ve tek gecisli hicbir varyant bunu dogru yapmaz:
-//   esigi merkezin luminansina kurmak, merkez firefly oldugunda ise yaramaz;
-//   yuruyen ortalamaya kurmak ise SIRAYA BAGLI olur (ayni komsu kumesi,
-//   tarama yonune gore farkli sonuc verir). Ilk gecis komsulugun agirlikli
-//   ortalama luminansini olcer, ikincisi her ornegi onun katina kirpar.
-// ★★ Bedeli OLCULUYOR, tahmin edilmiyor: tap sayisi iki katina cikti ve bu
-//   gecis kendi RasterStage'inde (screen_gi_filter) zaten ayri raporlaniyor.
+// Retain the strongest weighted tap. After the final mean is known, trim
+// that outlier without a second neighbourhood walk or a running threshold.
 const float kGiFireflyFactor = 4.0;
 
 // Ornekleyici + sayaclar. `light.w<=0` ile erken donen piksellerin de sayilmasi
 // SART: "hicbir ornegi golgelendirilemedi" tam olarak olcmek istedigimiz durum.
-void giAccumulateStats(ivec2 p,GiPixel center,vec3 filteredLight) {
-    if ((p.x & 7) != 0 || (p.y & 7) != 0) return;
+void giAccumulateStats(ivec2 p,GiPixel center,vec3 filteredLight,bool filled) {
+    if (!giStatsPixel(p)) return;
     atomicAdd(giStats.sampled,1u);
-    if (center.surface.w>=1.0) return;   // bu pikselde yuzey yok: olcum de yok
-    if (center.aux.y>0.0) {
-        atomicAdd(giStats.visSumQ,uint(clamp(center.aux.x,0.0,1.0)*4096.0));
+    if (center.depth>=1.0) return;   // bu pikselde yuzey yok: olcum de yok
+    if (center.visibility.y>0.0) {
+        atomicAdd(giStats.visSumQ,uint(clamp(center.visibility.x,0.0,1.0)*4096.0));
         atomicAdd(giStats.visCount,1u);
-    } else if (center.surface.w<1.0) {
-        // Yuzey VAR ama verdikt YOK: doldurmanin aday havuzu tam olarak bu.
+    } else if (filled) {
         atomicAdd(giStats.visFilled,1u);
     }
     if (center.light.w>0.0) atomicAdd(giStats.anyConf,1u);
@@ -66,138 +33,87 @@ void giAccumulateStats(ivec2 p,GiPixel center,vec3 filteredLight) {
     atomicAdd(giStats.lumSumQ,uint(clamp(giLuminance(filteredLight),0.0,64.0)*1024.0));
 }
 
+// One cooperative load for the 8x8 workgroup plus its two-texel halo.
+// No lane may return before the barrier, including the last partial group.
+shared GiPixel tile[144];
+
+float giTapWeight(GiPixel s, vec3 world, vec3 n, float invWidth, int x, int y) {
+    vec3 delta = s.position-world;
+    vec3 sn = giUnpackNormal(s.normal);
+    float plane = max(abs(dot(n,delta)),abs(dot(sn,delta)));
+    float d = max(dot(n,sn),0.0);
+    d *= d;
+    d *= d;
+    d *= d;
+    d *= d;
+    return d*d*exp(-plane*invWidth-float(x*x+y*y)*0.25);
+}
+
 void main() {
-    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(p,ivec2(pc.shape.xy)))) return;
-    uint i=uint(p.y)*pc.shape.x+uint(p.x);
-    GiPixel center=raw[i];
-    filtered[i]=center; // center depth is NEVER filtered
-    // ★★★★★ Gorunurluk, ISIK GUVENINDEN ONCE ve ONDAN BAGIMSIZ suzulur.
-    //   Eski sira burada `light.w<=0` ile donuyordu -- yani hicbir ornegi
-    //   golgelendirilemeyen piksel filtreyi hic gormuyordu. Oysa gokyuzu
-    //   gorunurlugune EN COK ihtiyaci olan piksel tam olarak odur: radyansi
-    //   bilinmiyor ama onunu bir duvarin kestigi OLCULMUS durumda.
-    vec3 world=worldAt(p,center.surface.w);
-    vec3 n=center.surface.xyz;
-    ivec2 next=min(p+ivec2(1,0),ivec2(pc.shape.xy)-1);
-    float footprint=max(length(worldAt(next,center.surface.w)-world),0.001);
-    int radius=int(pc.shape.w);
-
-    // ── GORUNURLUK FILTRESI ─────────────────────────────────────────────────
-    // Firefly kirpmasi YOK ve gerekmiyor: gorunurluk [0,1] araliginda sinirli
-    // bir skalerdir, bir ornek ortalamayi ele geciremez. Ayni kenar duyarli
-    // agirliklar, ama agirlik ISIK guveni degil GORUNURLUK guvenidir.
-    if (center.aux.y>0.0) {
-        float visSum=center.aux.x*center.aux.y;
-        float visWeights=center.aux.y;
-        for (int y=-radius;y<=radius;++y) for (int x=-radius;x<=radius;++x) {
-            if (x==0 && y==0) continue;
-            ivec2 q=p+ivec2(x,y);
-            if (any(lessThan(q,ivec2(0))) || any(greaterThanEqual(q,ivec2(pc.shape.xy)))) continue;
-            GiPixel sv=raw[uint(q.y)*pc.shape.x+uint(q.x)];
-            if (sv.aux.y<=0.0) continue;
-            vec3 delta=worldAt(q,sv.surface.w)-world;
-            float normalWeight=pow(max(dot(n,sv.surface.xyz),0.0),32.0);
-            float plane=max(abs(dot(n,delta)),abs(dot(sv.surface.xyz,delta)));
-            float w=normalWeight*exp(-plane/(footprint*0.5))*exp(-float(x*x+y*y)*0.25)*sv.aux.y;
-            visSum+=sv.aux.x*w; visWeights+=w;
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = ivec2(pc.shape.xy);
+    ivec2 origin = ivec2(gl_WorkGroupID.xy)*8-2;
+    for (int k=int(gl_LocalInvocationIndex); k<144; k+=64) {
+        ivec2 q = origin+ivec2(k%12,k/12);
+        if (any(lessThan(q,ivec2(0))) || any(greaterThanEqual(q,size)))
+            tile[k].depth = 1.0;
+        else
+            tile[k] = raw[uint(q.y)*pc.shape.x+uint(q.x)];
+    }
+    barrier();
+    if (any(greaterThanEqual(p,size))) return;
+    uint i = uint(p.y)*pc.shape.x+uint(p.x);
+    int mid = int(gl_LocalInvocationID.y)*12+int(gl_LocalInvocationID.x)+26;
+    GiPixel center = tile[mid];
+    GiPixel result = center;
+    if (center.depth>=1.0 || pc.shape.w==0u) {
+        filtered[i] = result;
+        giAccumulateStats(p,center,result.light.rgb,false);
+        return;
+    }
+    vec3 n = giUnpackNormal(center.normal);
+    float invWidth = 2.0/max((frame.footprintScale.x*length(frame.eye.xyz-center.position)
+                           +frame.footprintScale.y)*float(pc.full.z),0.001);
+    // Stable pixels use the centre and four axial taps. During warm-up,
+    // add diagonals for radius 1 or an outer diamond for radius 2.
+    bool warm = unpackHalf2x16(center.history).x > 12.0;
+    vec2 vis = vec2(center.visibility.x, 1.0) * center.visibility.y;
+    vec3 sum = center.light.rgb * center.light.w;
+    float weights = center.light.w;
+    float peak = giLuminance(sum);
+    vec3 brightest = sum;
+    float peakWeight = weights;
+    for (int k=0; k<8; ++k) {
+        if (k == 4 && warm) break;
+        int a = (k & 1) == 0 ? -1 : 1;
+        int b = (k & 2) == 0 ? -1 : 1;
+        ivec2 offset = (k & 2) == 0 ? ivec2(a,0) : ivec2(0,a);
+        if (k >= 4) offset = pc.shape.w == 1u ? ivec2(a,b) : 2*offset;
+        int slot = mid + 12*offset.y + offset.x;
+        if (tile[slot].depth >= 1.0) continue;
+        GiPixel tap = tile[slot];
+        float w = giTapWeight(tap,center.position,n,invWidth,offset.x,offset.y);
+        vis += vec2(tap.visibility.x,1.0)*(w*tap.visibility.y);
+        float lw = w*tap.light.w;
+        vec3 contribution = tap.light.rgb*lw;
+        sum += contribution;
+        weights += lw;
+        float lum = giLuminance(contribution);
+        if (lum > peak) {
+            peak = lum;
+            brightest = contribution;
+            peakWeight = lw;
         }
-        filtered[i].aux=vec4(visWeights>0.0?visSum/visWeights:center.aux.x,
-                             center.aux.y,0.0,0.0);
-    } else if (center.surface.w<1.0) {
-        // ★★★★★ KENDI OLCUMU OLMAYAN PIKSEL. Eski hali burada hicbir sey
-        //   yapmiyordu, ve bu bir eksiklik degil bir ARIZAYDI: tuketici
-        //   `aux.y<=0` gorunce reddediyor, probe tahminine dusuyor, problar
-        //   kapaliysa o da 1.0 donuyordu. Yani "olcemedim" sessizce
-        //   "gokyuzune tamamen acik"a donusuyordu -- mumkun olan EN PARLAK
-        //   cevap, ve tam olarak bildirilen belirti: "gokyuzu rengi dogrudan
-        //   aydinlatilmayan yuzeyleri boyuyor".
-        //
-        // ★★★★ Gorunurluk YUMUSAK ve yavas degisen bir alandir; komsudan
-        //   tasimak radyans tasimaktan cok daha dusuk riskli (radyans
-        //   tasimak gorunur bir isik sizintisi olurdu, ve asagidaki isik
-        //   filtresi bu yuzden komsudan DOLDURMUYOR).
-        //
-        // ★★★ Sonuc bir OLCUM DEGIL, o yuzden oyle isaretleniyor: aux.z=1
-        //   "bu deger komsudan dolduruldu" der ve aux.y dusuk bir guvenle
-        //   yazilir. Doldurulmus bir degeri olculmus gibi yayinlamak, bu
-        //   deponun en pahali hata sinifini (panelin yalan soylemesi) shader
-        //   tarafinda tekrarlamak olurdu.
-        float visSum=0.0, visWeights=0.0;
-        for (int y=-radius;y<=radius;++y) for (int x=-radius;x<=radius;++x) {
-            if (x==0 && y==0) continue;
-            ivec2 q=p+ivec2(x,y);
-            if (any(lessThan(q,ivec2(0))) || any(greaterThanEqual(q,ivec2(pc.shape.xy)))) continue;
-            GiPixel sv=raw[uint(q.y)*pc.shape.x+uint(q.x)];
-            if (sv.aux.y<=0.0 || sv.surface.w>=1.0) continue;
-            vec3 delta=worldAt(q,sv.surface.w)-world;
-            float normalWeight=pow(max(dot(n,sv.surface.xyz),0.0),32.0);
-            float plane=max(abs(dot(n,delta)),abs(dot(sv.surface.xyz,delta)));
-            float w=normalWeight*exp(-plane/(footprint*0.5))*exp(-float(x*x+y*y)*0.25)*sv.aux.y;
-            visSum+=sv.aux.x*w; visWeights+=w;
-        }
-        // Hicbir komsu konusamadiysa HICBIR SEY yazilmaz: aux.y 0 kalir ve
-        // tuketici reddeder. Uydurmak, duzeltmenin kendisini yalanci yapardi.
-        if (visWeights>0.0)
-            filtered[i].aux=vec4(visSum/visWeights,
-                                 min(visWeights,1.0),   // dusuk guven, dogru sekilde
-                                 1.0,                   // DOLDURULDU isareti
-                                 0.0);
     }
-    if (center.light.w<=0.0) { giAccumulateStats(p,center,vec3(0)); return; } // never fill from neighbors
-
-    // ── 1. GECIS: komsulugun agirlikli ortalama luminansi ────────────────────
-    // Merkez DAHIL: merkezin kendisi firefly ise onu da kirpmak istiyoruz, ve
-    // tek bir ornek 25'lik bir kumenin ortalamasini esigin ustune cikaramaz.
-    float meanWeight=center.light.w;
-    float meanSum=giLuminance(center.light.rgb)*center.light.w;
-    for (int y=-radius;y<=radius;++y) for (int x=-radius;x<=radius;++x) {
-        if (x==0 && y==0) continue;
-        ivec2 q=p+ivec2(x,y);
-        if (any(lessThan(q,ivec2(0))) || any(greaterThanEqual(q,ivec2(pc.shape.xy)))) continue;
-        GiPixel sampleValue=raw[uint(q.y)*pc.shape.x+uint(q.x)];
-        if (sampleValue.light.w<=0.0) continue;
-        vec3 delta=worldAt(q,sampleValue.surface.w)-world;
-        float normalWeight=pow(max(dot(n,sampleValue.surface.xyz),0.0),32.0);
-        float plane=max(abs(dot(n,delta)),abs(dot(sampleValue.surface.xyz,delta)));
-        float weight=normalWeight*exp(-plane/(footprint*0.5))*exp(-float(x*x+y*y)*0.25)*sampleValue.light.w;
-        meanSum+=giLuminance(sampleValue.light.rgb)*weight;
-        meanWeight+=weight;
+    bool filled = center.visibility.y<=0.0 && vis.y>0.0;
+    if (vis.y>0.0)
+        result.visibility = vec2(vis.x/vis.y,filled ? min(vis.y,1.0) : center.visibility.y);
+    if (center.light.w>0.0 && weights>0.0) {
+        float ceiling = kGiFireflyFactor*giLuminance(sum)/weights;
+        if (peak > ceiling*peakWeight && peak > 0.0)
+            sum -= brightest * (1.0 - ceiling*peakWeight/peak);
+        result.light.rgb = sum/weights;
     }
-    // ★ Esik YOK ise kirpma da yok: butun komsuluk sifirsa (tamamen golgede bir
-    //   yuzey) bir esik UYDURMAK, gercek bir sifiri kirpilmis bir deger gibi
-    //   gostermek olurdu.
-    float meanLuminance=meanWeight>0.0?meanSum/meanWeight:0.0;
-    float ceiling=meanLuminance*kGiFireflyFactor;
-    bool clampActive=ceiling>0.0;
-
-    // ── 2. GECIS: kirparak topla ────────────────────────────────────────────
-    // Kirpma RENGI korur, yalnizca siddeti iner: kanallari ayri ayri kirpmak
-    // parlak bir kirmizi firefly'i SARIYA cevirirdi.
-    vec3 centerLight=center.light.rgb;
-    if (clampActive) {
-        float lum=giLuminance(centerLight);
-        if (lum>ceiling) centerLight*=ceiling/lum;
-    }
-    vec3 sum=centerLight*center.light.w; float weights=center.light.w;
-    for (int y=-radius;y<=radius;++y) for (int x=-radius;x<=radius;++x) {
-        if (x==0 && y==0) continue;
-        ivec2 q=p+ivec2(x,y);
-        if (any(lessThan(q,ivec2(0))) || any(greaterThanEqual(q,ivec2(pc.shape.xy)))) continue;
-        GiPixel sampleValue=raw[uint(q.y)*pc.shape.x+uint(q.x)];
-        if (sampleValue.light.w<=0.0) continue;
-        vec3 delta=worldAt(q,sampleValue.surface.w)-world;
-        float normalWeight=pow(max(dot(n,sampleValue.surface.xyz),0.0),32.0);
-        float plane=max(abs(dot(n,delta)),abs(dot(sampleValue.surface.xyz,delta)));
-        float weight=normalWeight*exp(-plane/(footprint*0.5))*exp(-float(x*x+y*y)*0.25)*sampleValue.light.w;
-        vec3 light=sampleValue.light.rgb;
-        if (clampActive) {
-            float lum=giLuminance(light);
-            if (lum>ceiling) light*=ceiling/lum;
-        }
-        sum+=light*weight; weights+=weight;
-    }
-    filtered[i].light=vec4(sum/weights,center.light.w); // preserve this pixel's fallback fraction
-
-    giAccumulateStats(p,center,sum/weights);
+    filtered[i] = result;
+    giAccumulateStats(p,center,result.light.rgb,filled);
 }

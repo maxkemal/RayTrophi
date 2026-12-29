@@ -1,4 +1,5 @@
 #include "Mech/MechVehicleJolt.h"
+#include "Terrain/GroundTrackService.h"
 #include "Physics/Jolt/JoltWorld.h"
 
 #pragma warning(push)
@@ -17,6 +18,7 @@
 #pragma warning(pop)
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <unordered_set>
 #include <vector>
@@ -81,6 +83,185 @@ double readChannel(const Channels& ch, const std::string& name, double fallback 
     return (it != ch.end() && std::isfinite(it->second)) ? it->second : fallback;
 }
 
+// A flat cylinder resting on flat ground touches it along a line across the tyre,
+// so the cast reports a point anywhere within half the width of the wheel plane,
+// differing per wheel and per step. That shifts the effective track by up to one
+// tyre width. Move the point onto the wheel mid-plane; hit, normal and length stay.
+class MidPlaneCylinderTester final : public JPH::VehicleCollisionTesterCastCylinder {
+public:
+    using JPH::VehicleCollisionTesterCastCylinder::VehicleCollisionTesterCastCylinder;
+
+    bool Collide(JPH::PhysicsSystem& system, const JPH::VehicleConstraint& vehicle, JPH::uint wheel,
+                 JPH::RVec3Arg origin, JPH::Vec3Arg direction, const JPH::BodyID& chassis,
+                 JPH::Body*& body, JPH::SubShapeID& subShape, JPH::RVec3& point,
+                 JPH::Vec3& normal, float& length) const override {
+        if (!JPH::VehicleCollisionTesterCastCylinder::Collide(system, vehicle, wheel, origin,
+                direction, chassis, body, subShape, point, normal, length)) {
+            return false;
+        }
+        const JPH::Vec3 axle = vehicle.GetWheelWorldTransform(
+            wheel, JPH::Vec3::sAxisX(), JPH::Vec3::sAxisY()).GetAxisX().Normalized();
+        point -= axle * JPH::Vec3(point - origin).Dot(axle);
+        return true;
+    }
+};
+
+struct Beam {
+    int a = 0, b = 0;
+    float xA = 0, xB = 0;
+    float roll = 0, inset = 0;
+    float hzA = 0, hzB = 0;
+    bool rigid = false;
+};
+
+struct TransferCase {
+    Beam front, rear;
+    float finalDrive = 1, low = 1, shift = 1;
+    float seconds = .25f, capacity = 0;
+    int range = 1;
+    std::array<float, 3> target{}, engagement{};
+
+    void configure(JPH::WheeledVehicleController::Differentials& diffs) const {
+        diffs.clear();
+        auto add = [&](const Beam& beam) {
+            JPH::VehicleDifferentialSettings diff;
+            diff.mLeftWheel = beam.a;
+            diff.mRightWheel = beam.b;
+            diff.mDifferentialRatio = finalDrive * shift;
+            diff.mEngineTorqueRatio = range == 0 ? 1.f : .5f;
+            diff.mLimitedSlipRatio = FLT_MAX;
+            diffs.push_back(diff);
+        };
+        // A zero torque fraction still contributes to Jolt's clutch speed.
+        // Remove the disconnected front shaft entirely in 2H.
+        if (range != 0) {
+            add(front);
+        }
+        add(rear);
+    }
+
+    void inputs(const Channels& channels, JPH::WheeledVehicleController& ctrl) {
+        const double requested = readChannel(channels, "drive.range", 1);
+        const int next = requested == 0 ? 0 : requested == 2 ? 2 : 1;
+        if (next != range) {
+            range = next;
+            configure(ctrl.GetDifferentials());
+        }
+        const char* names[] = {"lock.front", "lock.center", "lock.rear"};
+        for (size_t i = 0; i < target.size(); ++i) {
+            target[i] = static_cast<float>(std::clamp(readChannel(channels, names[i]), 0., 1.));
+        }
+        if (range == 0) {
+            target[1] = engagement[1] = 0;
+        }
+    }
+
+    void step(JPH::WheeledVehicleController& ctrl, float dt) {
+        const float delta = dt / seconds;
+        for (size_t i = 0; i < target.size(); ++i) {
+            engagement[i] += std::clamp(target[i] - engagement[i], -delta, delta);
+        }
+        const float rate = (low - 1) * delta;
+        shift += std::clamp((range == 2 ? low : 1.f) - shift, -rate, rate);
+        for (auto& diff : ctrl.GetDifferentials()) {
+            diff.mDifferentialRatio = finalDrive * shift;
+        }
+    }
+
+    // Signed, equal-and-opposite clutch impulses. The effective inverse inertia
+    // includes the half-speed Jacobians of both open axle carriers. Limiting
+    // the impulse to the synchronization point prevents reversal of slip.
+    void couple(JPH::VehicleConstraint& vehicle, float dt) const {
+        auto& wheels = vehicle.GetWheels();
+        const int ids[] = {front.a, front.b, rear.a, rear.b};
+        const float rows[3][4] = {{1, -1, 0, 0}, {.5f, .5f, -.5f, -.5f}, {0, 0, 1, -1}};
+        for (size_t row = 0; row < engagement.size(); ++row) {
+            if (engagement[row] <= 0) {
+                continue;
+            }
+            float slip = 0, inverse = 0;
+            float jacobian[4]{};
+            bool braked = false;
+            for (size_t k = 0; k < 4; ++k) {
+                auto* wheel = static_cast<JPH::WheelWV*>(wheels[ids[k]]);
+                const float j = rows[row][k];
+                braked |= j != 0 && wheel->mBrakeImpulse > 0;
+                jacobian[k] = j / wheel->GetSettings()->mInertia;
+                inverse += j * jacobian[k];
+                slip += j * wheel->GetAngularVelocity();
+            }
+            if (braked) {
+                continue;
+            }
+            const float limit = capacity * dt * engagement[row];
+            const float blend = -std::expm1(-120.f * dt * engagement[row]);
+            const float impulse = std::clamp(-blend * slip / inverse, -limit, limit);
+            for (size_t k = 0; k < 4; ++k) {
+                auto* wheel = wheels[ids[k]];
+                wheel->SetAngularVelocity(wheel->GetAngularVelocity() + jacobian[k] * impulse);
+            }
+        }
+    }
+};
+
+// Beam endpoints keep a constant separation as the axle articulates. The
+// inboard spring seats see 80% of the end-to-end stroke difference. The
+// resulting spring forces are mapped back to the two wheel contacts.
+void articulate(Beam& beam, JPH::VehicleConstraint& vehicle, bool reset = false) {
+    if (!beam.rigid) {
+        return;
+    }
+    auto* a = vehicle.GetWheel(beam.a);
+    auto* b = vehicle.GetWheel(beam.b);
+    auto* sa = const_cast<JPH::WheelSettings*>(a->GetSettings());
+    auto* sb = const_cast<JPH::WheelSettings*>(b->GetSettings());
+    const float span = beam.xB - beam.xA;
+    const float dy = reset ? 0.f : a->GetSuspensionLength() - b->GetSuspensionLength();
+    beam.roll = std::asin(std::clamp(dy / span, -.95f, .95f));
+    beam.inset = .5f * span * (1.f - std::cos(beam.roll));
+    sa->mPosition.SetX(beam.xA + beam.inset);
+    sb->mPosition.SetX(beam.xB - beam.inset);
+    const JPH::Vec3 up(-std::sin(beam.roll), std::cos(beam.roll), 0.f);
+    sa->mWheelUp = sb->mWheelUp = up;
+    sa->mSteeringAxis = sb->mSteeringAxis = up;
+    // The less compressed spring receives load from the opposite end.
+    // A non-negative preload preserves Jolt's droop and hard-stop semantics.
+    const float transfer = .5f * (1.f - .8f * .8f) * dy;
+    auto spring = [](JPH::WheelSettings& settings, float hz, float length, float change) {
+        const float compression = (std::max)(1e-5f, settings.mSuspensionMaxLength - length);
+        settings.mSuspensionPreloadLength = (std::max)(0.f, change);
+        const float ratio = std::clamp(1.f + change / compression, .5f, 1.f);
+        settings.mSuspensionSpring.mFrequency = hz * std::sqrt(ratio);
+    };
+    spring(*sa, beam.hzA, a->GetSuspensionLength(), transfer);
+    spring(*sb, beam.hzB, b->GetSuspensionLength(), -transfer);
+}
+
+Vec3 loadedCenter(const Definition& rig, const Pose* pose, double& mass) {
+    mass = rig.body.mass;
+    if (!rig.drivetrain || rig.drivetrain->loads.empty()) {
+        return rig.body.center_of_mass;
+    }
+    Vec3 moment = rig.body.center_of_mass * static_cast<float>(mass);
+    for (const auto& load : rig.drivetrain->loads) {
+        Vec3 p = load.center;
+        if (pose) {
+            for (auto id = load.part; !id.empty();) {
+                const auto it = std::find_if(rig.parts.begin(), rig.parts.end(),
+                    [&](const Part& part) { return part.id == id; });
+                if (it == rig.parts.end()) {
+                    break;
+                }
+                p = pose->local.at(id).transform_point(p);
+                id = it->parent;
+            }
+        }
+        mass += load.mass;
+        moment = moment + p * static_cast<float>(load.mass);
+    }
+    return moment / static_cast<float>(mass);
+}
+
 } // namespace
 
 struct VehicleJolt::Impl {
@@ -91,6 +272,22 @@ struct VehicleJolt::Impl {
     JPH::Ref<JPH::VehicleCollisionTester> tester;
     Vec3 bodyScale{1.0f, 1.0f, 1.0f};
     std::vector<std::string> wheelPartIds;
+    std::vector<float> baseMaxBrakeTorque;
+    std::vector<float> wheelAbsFactor;
+    std::vector<float> wheelGripPeak;
+    std::vector<float> wheelBaseGrip;
+    std::vector<float> wheelLastGripScale;
+    std::vector<float> baseWheelRadius;
+    std::vector<float> wheelLastSlip;
+    std::vector<float> wheelLastBrakeTorque;
+    std::vector<float> wheelLastSink;
+    std::vector<float> wheelLastDrag;
+    std::vector<float> wheelLastTraction;
+    std::vector<float> beforeDrive, netTorque;
+    std::optional<TransferCase> transfer;
+    JPH::RefConst<JPH::Shape> placedBox;
+    Vec3 center, boxCenter;
+    float physicsDt = 0;
 };
 
 VehicleJolt::VehicleJolt() = default;
@@ -147,7 +344,8 @@ bool VehicleJolt::create(RayTrophiSim::JoltIntegration::JoltWorld& world,
     const Vec3 boxCenter((bMin.x + bMax.x) * 0.5f,
                          (bMin.y + bMax.y) * 0.5f,
                          (bMin.z + bMax.z) * 0.5f);
-    const Vec3 comScaled = mulVec3(rig.body.center_of_mass, bodyScale);
+    double totalMass = 0;
+    const Vec3 comScaled = mulVec3(loadedCenter(rig, nullptr, totalMass), bodyScale);
 
     JPH::RefConst<JPH::Shape> box = new JPH::BoxShape(toJph(halfExt));
     JPH::RefConst<JPH::Shape> placed = new JPH::RotatedTranslatedShape(
@@ -158,7 +356,7 @@ bool VehicleJolt::create(RayTrophiSim::JoltIntegration::JoltWorld& world,
     JPH::BodyCreationSettings bcs(shape, pos, rot, JPH::EMotionType::Dynamic,
                                   static_cast<JPH::ObjectLayer>(access.movingLayer));
     bcs.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
-    bcs.mMassPropertiesOverride.mMass = static_cast<float>((std::max)(100.0, rig.body.mass));
+    bcs.mMassPropertiesOverride.mMass = static_cast<float>((std::max)(100.0, totalMass));
     bcs.mAllowSleeping = false;
 
     JPH::BodyInterface& bi = sys->GetBodyInterface();
@@ -179,6 +377,11 @@ bool VehicleJolt::create(RayTrophiSim::JoltIntegration::JoltWorld& world,
     impl_->physics = sys;
     impl_->chassisId = body->GetID();
     impl_->bodyScale = bodyScale;
+    impl_->placedBox = placed;
+    impl_->center = comScaled;
+    impl_->boxCenter = boxCenter;
+    impl_->beforeDrive.resize(rig.wheels.size());
+    impl_->netTorque.resize(rig.wheels.size());
 
     std::vector<std::pair<size_t, double>> drivenWheels;
     double totalDrive = 0.0;
@@ -211,18 +414,38 @@ bool VehicleJolt::create(RayTrophiSim::JoltIntegration::JoltWorld& world,
         ws->mSuspensionSpring.mFrequency = static_cast<float>((std::max)(0.5, w.spring_hz));
         ws->mSuspensionSpring.mDamping = static_cast<float>((std::max)(0.1, w.damping));
         ws->mMaxSteerAngle = JPH::DegreesToRadians(36.0f) * static_cast<float>(std::clamp(w.steer, 0.0, 1.0));
-        const float massPerWheel = static_cast<float>(rig.body.mass / static_cast<double>(rig.wheels.size()));
-        ws->mMaxBrakeTorque = static_cast<float>(std::clamp(w.brake, 0.0, 2.0)) * massPerWheel * 5.0f;
+        const float massPerWheel = static_cast<float>(totalMass / static_cast<double>(rig.wheels.size()));
+        const float brakeTorque = static_cast<float>(std::clamp(w.brake, 0.0, 2.0)) * massPerWheel * 7.5f;
+        ws->mMaxBrakeTorque = brakeTorque;
+        // Jolt defaults to 0.9 kg m^2 (small car wheel). Such a light wheel is stopped by the
+        // brakes within a single step below ~70 km/h, which reads as slip 1 and starves ABS.
+        // An off-road tyre plus rim weighs ~35 kg at 0.40 m x 0.24 m, mostly near the tread.
+        const float wheelR = static_cast<float>(w.radius);
+        const float wheelMass = 35.0f * (wheelR / 0.40f) * (wheelR / 0.40f) *
+                                (static_cast<float>(w.width) / 0.24f);
+        ws->mInertia = (std::max)(0.3f, 0.75f * wheelMass * wheelR * wheelR);
         ws->mMaxHandBrakeTorque = static_cast<float>(std::clamp(w.handbrake, 0.0, 2.0)) * massPerWheel * 12.0f;
+        impl_->baseMaxBrakeTorque.push_back(brakeTorque);
+        impl_->wheelAbsFactor.push_back(1.0f);
+        const float grip = static_cast<float>(std::clamp(w.grip, 0.1, 5.0));
+        impl_->wheelGripPeak.push_back(1.15f * grip);
+        impl_->wheelBaseGrip.push_back(grip);
+        impl_->wheelLastGripScale.push_back(1.0f);
+        impl_->baseWheelRadius.push_back(ws->mRadius);
+        impl_->wheelLastSlip.push_back(0.0f);
+        impl_->wheelLastBrakeTorque.push_back(0.0f);
+        impl_->wheelLastSink.push_back(0.0f);
+        impl_->wheelLastDrag.push_back(0.0f);
+        impl_->wheelLastTraction.push_back(0.0f);
         ws->mLongitudinalFriction.Clear();
-        ws->mLongitudinalFriction.AddPoint(0.0f, 2.0f);
-        ws->mLongitudinalFriction.AddPoint(0.06f, 1.2f);
-        ws->mLongitudinalFriction.AddPoint(0.2f, 1.0f);
-        ws->mLongitudinalFriction.AddPoint(1.0f, 0.9f);
+        ws->mLongitudinalFriction.AddPoint(0.0f, 1.0f * grip);
+        ws->mLongitudinalFriction.AddPoint(0.06f, 1.15f * grip);
+        ws->mLongitudinalFriction.AddPoint(0.2f, 0.98f * grip);
+        ws->mLongitudinalFriction.AddPoint(1.0f, 0.78f * grip);
         ws->mLateralFriction.Clear();
         ws->mLateralFriction.AddPoint(0.0f, 0.0f);
-        ws->mLateralFriction.AddPoint(3.0f, 1.2f);
-        ws->mLateralFriction.AddPoint(20.0f, 1.0f);
+        ws->mLateralFriction.AddPoint(3.0f, 1.15f * grip);
+        ws->mLateralFriction.AddPoint(20.0f, 0.95f * grip);
 
         vcs.mWheels.push_back(ws);
         impl_->wheelPartIds.push_back(w.part);
@@ -233,14 +456,29 @@ bool VehicleJolt::create(RayTrophiSim::JoltIntegration::JoltWorld& world,
     }
 
     auto* ctrl = new JPH::WheeledVehicleControllerSettings();
-    double peakTorque = 420.0;
-    for (const auto& pt : rig.engine.torque_curve) {
-        peakTorque = (std::max)(peakTorque, pt.second);
-    }
-    ctrl->mEngine.mMaxTorque = static_cast<float>(peakTorque);
     ctrl->mEngine.mMinRPM = static_cast<float>((std::max)(400.0, rig.engine.idle_rpm));
     ctrl->mEngine.mMaxRPM = (std::max)(ctrl->mEngine.mMinRPM + 1000.0f,
                                        static_cast<float>(rig.engine.max_rpm));
+
+    double peakTorque = 0.0;
+    for (const auto& pt : rig.engine.torque_curve) {
+        if (pt.second > peakTorque) {
+            peakTorque = pt.second;
+        }
+    }
+    if (peakTorque > 0.0) {
+        ctrl->mEngine.mMaxTorque = static_cast<float>(peakTorque);
+        ctrl->mEngine.mNormalizedTorque.Clear();
+        const double maxRpm = static_cast<double>(ctrl->mEngine.mMaxRPM);
+        for (const auto& pt : rig.engine.torque_curve) {
+            const float normRpm = static_cast<float>(std::clamp(pt.first / maxRpm, 0.0, 1.0));
+            const float normTq = static_cast<float>(std::clamp(pt.second / peakTorque, 0.0, 1.0));
+            ctrl->mEngine.mNormalizedTorque.AddPoint(normRpm, normTq);
+        }
+        ctrl->mEngine.mNormalizedTorque.Sort();
+    } else {
+        ctrl->mEngine.mMaxTorque = 300.0f;
+    }
 
     if (!rig.engine.gears.empty()) {
         ctrl->mTransmission.mGearRatios.clear();
@@ -250,11 +488,53 @@ bool VehicleJolt::create(RayTrophiSim::JoltIntegration::JoltWorld& world,
             }
         }
     }
-    ctrl->mTransmission.mReverseGearRatios = {-3.0f};
+    ctrl->mTransmission.mReverseGearRatios = {
+        static_cast<float>(rig.engine.reverse < 0.0 ? rig.engine.reverse : -3.0)};
     ctrl->mTransmission.mSwitchTime = 0.2f;
 
     const float diffRatio = static_cast<float>((std::max)(1.0, rig.engine.differential));
-    if (!drivenWheels.empty() && totalDrive > 0.0) {
+    if (rig.drivetrain) {
+        const auto& config = *rig.drivetrain;
+        auto& drive = impl_->transfer.emplace();
+        auto axle = [&](const Axle& source, Beam& beam) {
+            auto index = [&](const std::string& name) {
+                const auto& ids = impl_->wheelPartIds;
+                return static_cast<int>(std::find(ids.begin(), ids.end(), name) - ids.begin());
+            };
+            beam.a = index(source.wheels[0]);
+            beam.b = index(source.wheels[1]);
+            if (beam.a >= 4 || beam.b >= 4 || beam.a == beam.b || vcs.mWheels.size() != 4) {
+                return false;
+            }
+            beam.rigid = source.rigid;
+            beam.xA = vcs.mWheels[beam.a]->mPosition.GetX();
+            beam.xB = vcs.mWheels[beam.b]->mPosition.GetX();
+            beam.hzA = vcs.mWheels[beam.a]->mSuspensionSpring.mFrequency;
+            beam.hzB = vcs.mWheels[beam.b]->mSuspensionSpring.mFrequency;
+            if (source.anti_roll > 0) {
+                JPH::VehicleAntiRollBar bar;
+                bar.mLeftWheel = beam.a;
+                bar.mRightWheel = beam.b;
+                bar.mStiffness = static_cast<float>(source.anti_roll);
+                vcs.mAntiRollBars.push_back(bar);
+            }
+            return std::abs(beam.xA - beam.xB) > 1e-6f;
+        };
+        if (!axle(config.front, drive.front) || !axle(config.rear, drive.rear) ||
+            drive.front.a == drive.rear.a || drive.front.a == drive.rear.b ||
+            drive.front.b == drive.rear.a || drive.front.b == drive.rear.b) {
+            delete ctrl;
+            destroy();
+            error = "invalid four-wheel axle layout";
+            return false;
+        }
+        drive.finalDrive = diffRatio;
+        drive.low = static_cast<float>(config.low_ratio);
+        drive.seconds = static_cast<float>(config.lock_seconds);
+        drive.capacity = static_cast<float>(config.lock_torque);
+        ctrl->mDifferentialLimitedSlipRatio = FLT_MAX;
+        drive.configure(ctrl->mDifferentials);
+    } else if (!drivenWheels.empty() && totalDrive > 0.0) {
         for (size_t k = 0; k < drivenWheels.size(); k += 2) {
             JPH::VehicleDifferentialSettings diff;
             diff.mLeftWheel = static_cast<int>(drivenWheels[k].first);
@@ -287,9 +567,45 @@ bool VehicleJolt::create(RayTrophiSim::JoltIntegration::JoltWorld& world,
 
     vcs.mController = ctrl;
     impl_->constraint = new JPH::VehicleConstraint(*body, vcs);
-    impl_->tester = new JPH::VehicleCollisionTesterCastCylinder(
-        static_cast<JPH::ObjectLayer>(access.movingLayer), 0.1f);
+    // Vehicles without a drivetrain keep the stock cast and their previous handling.
+    const auto moving = static_cast<JPH::ObjectLayer>(access.movingLayer);
+    impl_->tester = rig.drivetrain
+        ? static_cast<JPH::VehicleCollisionTester*>(new MidPlaneCylinderTester(moving, 0.1f))
+        : new JPH::VehicleCollisionTesterCastCylinder(moving, 0.1f);
     impl_->constraint->SetVehicleCollisionTester(impl_->tester);
+
+    // Sample on the physics substep, not the presentation clock. Jolt applies
+    // engine and brakes between these callbacks, and tire contact impulses after.
+    auto* runtime = impl_.get();
+    impl_->constraint->SetPostCollideCallback(
+        [runtime](JPH::VehicleConstraint& vehicle, const JPH::PhysicsStepListenerContext& ctx) {
+            runtime->physicsDt = ctx.mDeltaTime;
+            if (auto& drive = runtime->transfer) {
+                auto* controller = static_cast<JPH::WheeledVehicleController*>(vehicle.GetController());
+                drive->step(*controller, ctx.mDeltaTime);
+                articulate(drive->front, vehicle);
+                articulate(drive->rear, vehicle);
+            }
+            const auto& wheels = vehicle.GetWheels();
+            for (size_t i = 0; i < wheels.size(); ++i) {
+                const auto* wheel = static_cast<const JPH::WheelWV*>(wheels[i]);
+                const float damping = wheel->GetSettings()->mAngularDamping;
+                runtime->beforeDrive[i] = wheel->GetAngularVelocity() *
+                    (std::max)(0.f, 1.f - damping * ctx.mDeltaTime);
+            }
+        });
+    impl_->constraint->SetPostStepCallback(
+        [runtime](JPH::VehicleConstraint& vehicle, const JPH::PhysicsStepListenerContext& ctx) {
+            if (runtime->transfer) {
+                runtime->transfer->couple(vehicle, ctx.mDeltaTime);
+            }
+            const auto& wheels = vehicle.GetWheels();
+            for (size_t i = 0; i < wheels.size(); ++i) {
+                const auto* wheel = static_cast<const JPH::WheelWV*>(wheels[i]);
+                const float delta = wheel->GetAngularVelocity() - runtime->beforeDrive[i];
+                runtime->netTorque[i] = wheel->GetSettings()->mInertia * delta / ctx.mDeltaTime;
+            }
+        });
 
     sys->AddConstraint(impl_->constraint);
     sys->AddStepListener(impl_->constraint);
@@ -324,7 +640,7 @@ RayTrophiSim::JoltIntegration::JoltWorld* VehicleJolt::world() const {
     return impl_ ? impl_->world : nullptr;
 }
 
-void VehicleJolt::applyChannels(const Channels& channels) {
+void VehicleJolt::applyChannels(const Channels& channels, double dt) {
     if (!valid()) {
         return;
     }
@@ -332,21 +648,217 @@ void VehicleJolt::applyChannels(const Channels& channels) {
     if (!ctrl) {
         return;
     }
+    const float stepDt = static_cast<float>(std::clamp(dt, 1.0 / 240.0, 0.1));
     const double throttle = std::clamp(readChannel(channels, "throttle"), -1.0, 1.0);
     const double brake = std::clamp(readChannel(channels, "brake"), 0.0, 1.0);
     const double handbrake = std::clamp(readChannel(channels, "handbrake"), 0.0, 1.0);
     const double steer = std::clamp(readChannel(channels, "steer"), -1.0, 1.0);
+    if (impl_->transfer) {
+        impl_->transfer->inputs(channels, *ctrl);
+    }
+
+    // ABS2: per-wheel feed-forward torque ceiling (mu * live_load * radius) combined
+    // with a smooth inter-step slip controller (target slip 0.06..0.12, fast drop,
+    // ~0.1 s recovery). Handbraked wheels stay outside ABS so they can lock.
+    JPH::BodyInterface& bi = impl_->physics->GetBodyInterface();
+    const JPH::BodyLockInterfaceNoLock& lockIface = impl_->physics->GetBodyLockInterfaceNoLock();
+    const JPH::RMat44 mat = bi.GetWorldTransform(impl_->chassisId);
+    const JPH::Vec3 fwd = mat.GetAxisZ();
+    const float fwdSpeed = std::abs(bi.GetLinearVelocity(impl_->chassisId).Dot(fwd));
+    auto& wheels = impl_->constraint->GetWheels();
+    for (size_t i = 0; i < wheels.size() && i < impl_->baseMaxBrakeTorque.size(); ++i) {
+        JPH::Wheel* wheel = wheels[i];
+        if (!wheel || !wheel->GetSettings()) continue;
+        const auto* ws = static_cast<const JPH::WheelSettingsWV*>(wheel->GetSettings());
+        const float baseTorque = impl_->baseMaxBrakeTorque[i];
+        const bool isHandbraked = (handbrake > 0.5 && ws->mMaxHandBrakeTorque > 0.0f);
+        const bool grounded = wheel->HasContact();
+        float loadN = 0.0f;
+        float surfaceMu = 1.0f;
+        if (grounded) {
+            const float previousDt = impl_->physicsDt > 0 ? impl_->physicsDt : stepDt;
+            loadN = (std::max)(0.0f, wheel->GetSuspensionLambda() / previousDt);
+            const JPH::BodyID cId = wheel->GetContactBodyID();
+            if (!cId.IsInvalid()) {
+                JPH::BodyLockRead lock(lockIface, cId);
+                if (lock.Succeeded()) {
+                    surfaceMu = std::clamp(lock.GetBody().GetFriction(), 0.05f, 3.0f);
+                }
+            }
+        }
+        const float wheelSpeed = std::abs(wheel->GetAngularVelocity()) * ws->mRadius;
+        const float slip = (grounded && fwdSpeed > 0.5f)
+            ? std::clamp((fwdSpeed - wheelSpeed) / (std::max)(fwdSpeed, 1.0f), 0.0f, 1.0f)
+            : 0.0f;
+        const float driveSpeedRef = (std::max)(
+            (std::max)(std::fabs(fwdSpeed), std::fabs(wheelSpeed)), 1.0f);
+        const float driveSlip = grounded
+            ? std::clamp(std::fabs(wheelSpeed - fwdSpeed) / driveSpeedRef, 0.0f, 1.0f)
+            : 0.0f;
+        const float gripPeak = (i < impl_->wheelGripPeak.size()) ? impl_->wheelGripPeak[i] : 1.15f;
+        float effectiveGripScale = 1.0f;
+        // D3-B/D3-E: Per-wheel soil stamping, physical sinkage, traction cap, and contact-point rolling drag.
+        if (Terrain::GroundTrackService::instance().isEnabled() && grounded && loadN > 10.0f &&
+            i < impl_->baseWheelRadius.size()) {
+            const JPH::RVec3 cpJ = wheel->GetContactPosition();
+            Terrain::WheelContact wc;
+            wc.worldX = static_cast<float>(cpJ.GetX());
+            wc.worldZ = static_cast<float>(cpJ.GetZ());
+            wc.forwardX = fwd.GetX();
+            wc.forwardZ = fwd.GetZ();
+            wc.loadN = loadN;
+            wc.widthM = static_cast<float>((std::max)(0.05f, ws->mWidth));
+            wc.radiusM = (std::max)(0.05f, impl_->baseWheelRadius[i]);
+            wc.slipRatio = driveSlip;
+            wc.dt = stepDt;
+            const auto fb = Terrain::GroundTrackService::instance().stampWheel(
+                wc, nullptr, false, static_cast<int>(i));
+            impl_->wheelLastSink[i] = fb.sinkageM;
+            impl_->wheelLastDrag[i] = fb.rollingDragN;
+            impl_->wheelLastTraction[i] = fb.tractionN;
+            // Physical sinkage lowers effective contact radius (not double-subtracted visually).
+            const_cast<JPH::WheelSettingsWV*>(ws)->mRadius =
+                (std::max)(0.05f, impl_->baseWheelRadius[i] - fb.sinkageM);
+            // Cap wheel peak friction via min(tireMu*N, peakTractionN) so Jolt's own slip curve
+            // supplies the slip mobilization without double-damping launches at slip = 0.
+            const float tireMu = std::sqrt((std::max)(0.01f, surfaceMu * gripPeak));
+            const float capTractionN = (fb.peakTractionN > 0.0f) ? fb.peakTractionN : fb.tractionN;
+            const float soilMu = capTractionN / loadN;
+            const float effMu = (std::min)(tireMu, soilMu);
+            effectiveGripScale = std::clamp(effMu / (std::max)(0.01f, tireMu), 0.10f, 1.0f);
+            // Apply rolling resistance at the contact point (pulls sideways on asymmetric mud).
+            const JPH::Vec3 v = bi.GetLinearVelocity(impl_->chassisId);
+            const float hSpd = std::hypot(v.GetX(), v.GetZ());
+            if (hSpd > 0.02f && fb.rollingDragN > 0.0f) {
+                float invMass = 0.0f;
+                {
+                    JPH::BodyLockRead cLock(lockIface, impl_->chassisId);
+                    if (cLock.Succeeded() && cLock.GetBody().GetMotionProperties()) {
+                        invMass = cLock.GetBody().GetMotionProperties()->GetInverseMass();
+                    }
+                }
+                const float maxDrag = (invMass > 1e-6f) ? (0.5f * hSpd / (invMass * stepDt)) : 0.0f;
+                const float drag = (std::min)(fb.rollingDragN, maxDrag);
+                const float inv = -drag / hSpd;
+                bi.AddForce(impl_->chassisId,
+                            JPH::Vec3(v.GetX() * inv, 0.0f, v.GetZ() * inv),
+                            cpJ);
+            }
+        } else if (i < impl_->baseWheelRadius.size()) {
+            const_cast<JPH::WheelSettingsWV*>(ws)->mRadius = impl_->baseWheelRadius[i];
+            impl_->wheelLastSink[i] = 0.0f;
+            impl_->wheelLastDrag[i] = 0.0f;
+            impl_->wheelLastTraction[i] = 0.0f;
+        }
+        // Actually enforce soil traction cap inside Jolt's tire friction curves (not just ABS brake).
+        // Because Jolt combines friction via sqrt(surfaceMu * tireMu), scale tire curves by s^2.
+        if (i < impl_->wheelBaseGrip.size() && i < impl_->wheelLastGripScale.size() &&
+            std::fabs(effectiveGripScale - impl_->wheelLastGripScale[i]) > 0.005f) {
+            impl_->wheelLastGripScale[i] = effectiveGripScale;
+            const float scaledGrip = impl_->wheelBaseGrip[i] *
+                                     effectiveGripScale * effectiveGripScale;
+            auto* mutableWs = const_cast<JPH::WheelSettingsWV*>(ws);
+            mutableWs->mLongitudinalFriction.Clear();
+            mutableWs->mLongitudinalFriction.AddPoint(0.0f, 1.0f * scaledGrip);
+            mutableWs->mLongitudinalFriction.AddPoint(0.06f, 1.15f * scaledGrip);
+            mutableWs->mLongitudinalFriction.AddPoint(0.2f, 0.98f * scaledGrip);
+            mutableWs->mLongitudinalFriction.AddPoint(1.0f, 0.78f * scaledGrip);
+            mutableWs->mLateralFriction.Clear();
+            mutableWs->mLateralFriction.AddPoint(0.0f, 0.0f);
+            mutableWs->mLateralFriction.AddPoint(3.0f, 1.15f * scaledGrip);
+            mutableWs->mLateralFriction.AddPoint(20.0f, 0.95f * scaledGrip);
+        }
+        const float ffCeiling = (grounded && loadN > 10.0f)
+            ? (std::sqrt(surfaceMu * gripPeak) * effectiveGripScale * loadN * ws->mRadius * 1.12f) // same combine as Jolt
+            : baseTorque;
+        float factor = impl_->wheelAbsFactor[i];
+        const float capTorque = grounded ? (std::min)(baseTorque, ffCeiling) : baseTorque;
+        // Jolt zeroes the wheel speed whenever one step of brake torque can stop it. Near that
+        // speed the slip reading says nothing about grip; the torque ceiling alone is the limit.
+        const float oneStepStopSpeed = static_cast<float>(brake) * capTorque * stepDt /
+                                       (std::max)(ws->mInertia, 0.01f) * ws->mRadius;
+        if (isHandbraked || brake <= 0.05 || fwdSpeed <= (std::max)(1.5f, 1.3f * oneStepStopSpeed) ||
+            !grounded) {
+            factor = 1.0f;
+        } else {
+            if (slip > 0.12f) {
+                const float over = std::clamp((slip - 0.12f) / 0.35f, 0.0f, 1.0f);
+                factor -= (8.0f + 16.0f * over) * stepDt;
+            } else if (slip < 0.08f) {
+                factor += 10.0f * stepDt; // ~0.1 s full recovery
+            }
+            factor = std::clamp(factor, 0.15f, 1.0f);
+        }
+        // Jolt keeps a stopped wheel stopped for as long as any brake torque acts on it, so
+        // lowering the torque cannot recover a locked wheel (or one that landed at rest).
+        // Release it for this step and let the tyre spin it up. Below the ABS cutoff speed
+        // wheels are allowed to lock.
+        const bool locked = brake > 0.0 && !isHandbraked && grounded &&
+                            fwdSpeed > (std::max)(1.5f, 1.3f * oneStepStopSpeed) &&
+                            wheelSpeed < 0.1f * fwdSpeed;
+        const float appliedMax = locked ? 0.0f : capTorque * factor;
+        impl_->wheelAbsFactor[i] = factor;
+        impl_->wheelLastSlip[i] = slip;
+        impl_->wheelLastBrakeTorque[i] = isHandbraked
+            ? ws->mMaxHandBrakeTorque
+            : static_cast<float>(brake) * appliedMax;
+        const_cast<JPH::WheelSettingsWV*>(ws)->mMaxBrakeTorque = appliedMax;
+    }
+
     ctrl->SetDriverInput(static_cast<float>(throttle),
                          static_cast<float>(steer),
                          static_cast<float>(brake),
                          static_cast<float>(handbrake));
     if (handbrake > 0.5 && std::abs(throttle) < 0.05 && linearVelocity().length() < 0.15f) {
-        JPH::BodyInterface& bi = impl_->physics->GetBodyInterface();
         bi.SetLinearVelocity(impl_->chassisId, JPH::Vec3::sZero());
         bi.SetAngularVelocity(impl_->chassisId, JPH::Vec3::sZero());
     } else if (std::abs(throttle) > 1e-3 || brake > 1e-3 || handbrake > 1e-3 || std::abs(steer) > 1e-3) {
-        impl_->physics->GetBodyInterface().ActivateBody(impl_->chassisId);
+        bi.ActivateBody(impl_->chassisId);
     }
+}
+
+void VehicleJolt::resetPose(const Matrix4x4& world) {
+    if (!valid()) {
+        return;
+    }
+    JPH::RVec3 pos;
+    JPH::Quat rot;
+    Vec3 scale(1.0f, 1.0f, 1.0f);
+    extractRotationScalePosition(world, pos, rot, scale);
+    impl_->bodyScale = scale;
+    JPH::BodyInterface& bi = impl_->physics->GetBodyInterface();
+    bi.SetPositionAndRotation(impl_->chassisId, pos, rot, JPH::EActivation::Activate);
+    bi.SetLinearVelocity(impl_->chassisId, JPH::Vec3::sZero());
+    bi.SetAngularVelocity(impl_->chassisId, JPH::Vec3::sZero());
+    for (size_t i = 0; i < impl_->constraint->GetWheels().size(); ++i) {
+        if (JPH::Wheel* w = impl_->constraint->GetWheels()[i]) {
+            w->SetAngularVelocity(0.0f);
+            w->SetRotationAngle(0.0f);
+        }
+        if (i < impl_->baseMaxBrakeTorque.size()) {
+            const_cast<JPH::WheelSettingsWV*>(
+                static_cast<const JPH::WheelSettingsWV*>(
+                    impl_->constraint->GetWheels()[i]->GetSettings()))->mMaxBrakeTorque =
+                impl_->baseMaxBrakeTorque[i];
+            impl_->wheelAbsFactor[i] = 1.0f;
+            impl_->wheelLastSlip[i] = 0.0f;
+            impl_->wheelLastBrakeTorque[i] = 0.0f;
+        }
+    }
+    if (auto* ctrl = static_cast<JPH::WheeledVehicleController*>(impl_->constraint->GetController())) {
+        ctrl->SetDriverInput(0.0f, 0.0f, 0.0f, 0.0f);
+        if (auto& drive = impl_->transfer) {
+            drive->range = 1;
+            drive->shift = 1;
+            drive->target = {};
+            drive->engagement = {};
+            drive->configure(ctrl->GetDifferentials());
+            articulate(drive->front, *impl_->constraint, true);
+            articulate(drive->rear, *impl_->constraint, true);
+        }
+    }
+    impl_->physicsDt = 0;
+    std::fill(impl_->netTorque.begin(), impl_->netTorque.end(), 0.f);
 }
 
 void VehicleJolt::setLinearVelocity(const Vec3& velocityMps) {
@@ -398,14 +910,41 @@ void VehicleJolt::syncFromPhysics(const Definition& rig, const Channels& channel
         state.derived[prefix + ".spin"] = spin;
         state.derived[prefix + ".steer"] = steer;
         state.derived[prefix + ".travel"] = susp;
+        state.derived[prefix + ".slip"] = (i < impl_->wheelLastSlip.size())
+            ? static_cast<double>(impl_->wheelLastSlip[i]) : 0.0;
+        state.derived[prefix + ".brake_torque"] = (i < impl_->wheelLastBrakeTorque.size())
+            ? static_cast<double>(impl_->wheelLastBrakeTorque[i]) : 0.0;
+        state.derived[prefix + ".load"] = wheel->HasContact() && impl_->physicsDt > 0
+            ? (std::max)(0.f, wheel->GetSuspensionLambda() / impl_->physicsDt) : 0.f;
+        state.derived[prefix + ".torque"] = impl_->netTorque[i];
+        state.derived[prefix + ".omega"] = wheel->GetAngularVelocity();
+        state.derived[prefix + ".speed"] = wheel->GetAngularVelocity() * wheel->GetSettings()->mRadius;
         state.values[partId] = spin;
 
         const auto pit = std::find_if(rig.parts.begin(), rig.parts.end(),
                                       [&](const Part& p) { return p.id == partId; });
+        const float sinkM = (i < impl_->wheelLastSink.size()) ? impl_->wheelLastSink[i] : 0.0f;
+        state.derived[prefix + ".sinkage_m"] = sinkM;
+        state.derived[prefix + ".rolling_drag_n"] =
+            (i < impl_->wheelLastDrag.size()) ? impl_->wheelLastDrag[i] : 0.0f;
+        state.derived[prefix + ".traction_n"] =
+            (i < impl_->wheelLastTraction.size()) ? impl_->wheelLastTraction[i] : 0.0f;
         if (pit != rig.parts.end()) {
             const float restLen = static_cast<float>(rig.wheels[i].travel * 0.5);
+            // Physical sinkage already dropped the wheel/chassis via mRadius; do not double-subtract.
             const float dy = restLen - static_cast<float>(susp / (std::max)(1e-4f, impl_->bodyScale.y));
-            Matrix4x4 tPivot = Matrix4x4::translation(pit->pivot + Vec3(0.0f, dy, 0.0f));
+            float dx = 0, roll = 0;
+            if (const auto& drive = impl_->transfer) {
+                const int id = static_cast<int>(i);
+                const auto& front = drive->front;
+                const auto& axle = id == front.a || id == front.b ? front : drive->rear;
+                dx = (id == axle.a ? axle.inset : -axle.inset) / impl_->bodyScale.x;
+                roll = axle.roll;
+            }
+            Matrix4x4 tPivot = Matrix4x4::translation(pit->pivot + Vec3(dx, dy, 0.0f));
+            if (roll != 0) {
+                tPivot = tPivot * Matrix4x4::rotationZ(roll);
+            }
             Matrix4x4 rSteer = Matrix4x4::identity();
             {
                 const float c = static_cast<float>(std::cos(steer));
@@ -425,9 +964,40 @@ void VehicleJolt::syncFromPhysics(const Definition& rig, const Channels& channel
         }
     }
 
+    if (const auto& drive = impl_->transfer) {
+        state.derived["drive.ratio"] = drive->shift;
+        state.derived["drive.front_lock"] = drive->engagement[0];
+        state.derived["drive.center_lock"] = drive->engagement[1];
+        state.derived["drive.rear_lock"] = drive->engagement[2];
+        double mass = 0;
+        const Vec3 center = mulVec3(loadedCenter(rig, &outPose, mass), impl_->bodyScale);
+        if ((center - impl_->center).length_squared() > 1e-10f) {
+            // Keep the body-space origin and the authored mass override. Only
+            // move the centre after physics has finished using the old shape.
+            JPH::RefConst<JPH::Shape> shape = new JPH::OffsetCenterOfMassShape(
+                impl_->placedBox, toJph(center - impl_->boxCenter));
+            impl_->physics->GetBodyInterface().SetShape(
+                impl_->chassisId, shape, false, JPH::EActivation::Activate);
+            impl_->center = center;
+        }
+        state.derived["vehicle.mass"] = mass;
+        state.derived["vehicle.com_x"] = center.x;
+        state.derived["vehicle.com_y"] = center.y;
+        state.derived["vehicle.com_z"] = center.z;
+    }
+
     if (const auto* ctrl = static_cast<const JPH::WheeledVehicleController*>(
             impl_->constraint->GetController())) {
-        state.derived["engine.rpm"] = static_cast<double>(ctrl->GetEngine().GetCurrentRPM());
+        const double rpm = static_cast<double>(ctrl->GetEngine().GetCurrentRPM());
+        const int gear = ctrl->GetTransmission().GetCurrentGear();
+        const JPH::Vec3 fwd = chassisMat.GetAxisZ();
+        const float vFwd = impl_->physics->GetBodyInterface().GetLinearVelocity(impl_->chassisId).Dot(fwd);
+        state.derived["engine.rpm"] = rpm;
+        state.derived["vehicle.speed_kmh"] = static_cast<double>(std::abs(vFwd)) * 3.6;
+        state.derived["vehicle.gear"] = static_cast<double>(gear);
+        state.derived["reverse"] = (gear < 0) ? 1.0 : 0.0;
+        state.derived["engine.temp"] = std::clamp(88.0 + (rpm / 5600.0) * 14.0, 20.0, 120.0);
+        // Inputs (brake, fuel) must never appear here: a derived name can no longer be set as a channel.
     }
 }
 

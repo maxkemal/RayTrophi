@@ -23,6 +23,7 @@
 #include "Backend/ObjectRayVisibility.h"
 #include "Water/WaterInteractionQueue.h"
 #include "Water/WaterRtSurface.h"
+#include "Water/WaterRiverMesh.h"
 #include "Water/WaterVulkanRenderer.h"
 #include "Water/WaterWaveSet.h"
 #include "Water/WaterWorld.h"
@@ -39,9 +40,19 @@ struct VulkanBackendAdapter::WaterRtState {
     struct Grid {
         VulkanRT::BufferHandle positions; // vec3 per vertex (scalar): BLAS vertex buffer
         VulkanRT::BufferHandle restXZ;    // vec2 per vertex: geometry UV stream
+        VulkanRT::BufferHandle riverIndices;
+        VulkanRT::BufferHandle riverVertices; // WaterRiverVertex stream for closest-hit
         uint32_t blasIndex = UINT32_MAX;  // m_device->m_blasList
         uint32_t tlasIndex = UINT32_MAX;  // m_vkInstances
         Water::WaterRtSurfaceBody body;
+
+        void release(VulkanRT::VulkanDevice& dev) {
+            for (auto* buffer : {&positions, &restXZ, &riverIndices, &riverVertices}) {
+                if (buffer->buffer) {
+                    dev.destroyBuffer(*buffer);
+                }
+            }
+        }
     };
 
     VkDevice device = VK_NULL_HANDLE;
@@ -69,6 +80,7 @@ struct VulkanBackendAdapter::WaterRtState {
     bool forceDisplace = true;
     bool displaceReady = false;
 
+    uint64_t riverBlasBuilds = 0;
     uint64_t prepassCount = 0;
     uint64_t tlasRebuilds = 0;
     double lastPrepassTime = 0.0;
@@ -152,12 +164,62 @@ bool VulkanBackendAdapter::WaterRtState::buildGrid(
     if (st.grids.size() <= i) {
         st.grids.resize(i + 1u);
     }
-    Grid& g = st.grids[i];
-    g.body = st.plan.bodies[i];
-    g.blasIndex = UINT32_MAX;
-    g.tlasIndex = UINT32_MAX;
+    Grid& slot = st.grids[i];
+    const auto& body = st.plan.bodies[i];
+    const bool reuseSlot = gridBlasValid(dev, slot) && slot.tlasIndex < instances.size() &&
+                           instances[slot.tlasIndex].blasIndex == slot.blasIndex;
+    if (reuseSlot && ((!body.river && !slot.body.river) ||
+        (body.river && slot.body.river && body.bodyId == slot.body.bodyId &&
+         body.river->hash == slot.body.river->hash))) {
+        slot.body = body;
+        auto& instance = instances[slot.tlasIndex];
+        instance.customIndex = Water::kWaterRtInstanceFlag | body.bodySlot;
+        instance.mask = RayVisibility::kMaskCameraOnly;
+        return true;
+    }
 
-    if (!g.positions.buffer || !g.restXZ.buffer) {
+    // Build off to the side. A failed edit leaves the previous (masked) BLAS
+    // and its borrowed streams intact until the next successful replacement.
+    Grid g;
+    g.body = body;
+    uint32_t vertices = st.vertexCount;
+    uint32_t indices = st.indexCount;
+    if (body.river) {
+        const auto mesh = Water::buildRiverRibbonMesh(*body.river);
+        if (!mesh.valid()) {
+            st.issue = "river ribbon has no triangles";
+            return false;
+        }
+        vertices = static_cast<uint32_t>(mesh.vertices.size());
+        indices = static_cast<uint32_t>(mesh.indices.size());
+        std::vector<float> xyz;
+        xyz.reserve(mesh.vertices.size() * 3u);
+        for (const auto& v : mesh.vertices) {
+            xyz.insert(xyz.end(), {v.posX, v.posY, v.posZ});
+        }
+        auto upload = [&](VulkanRT::BufferHandle& dst, const void* data, size_t bytes) {
+            VulkanRT::BufferCreateInfo ci;
+            ci.location = VulkanRT::MemoryLocation::GPU_ONLY;
+            ci.category = VulkanRT::VramCategory::Geometry;
+            ci.size = bytes;
+            ci.usage = VulkanRT::BufferUsage::STORAGE | VulkanRT::BufferUsage::TRANSFER_DST |
+                       VulkanRT::BufferUsage::ACCELERATION;
+            dst = dev.createBuffer(ci);
+            if (!dst.buffer || !dst.deviceAddress) {
+                return false;
+            }
+            dev.uploadBuffer(dst, data, bytes);
+            return true;
+        };
+        if (!upload(g.positions, xyz.data(), xyz.size() * sizeof(float)) ||
+            !upload(g.riverIndices, mesh.indices.data(), mesh.indices.size() * sizeof(uint32_t)) ||
+            !upload(g.riverVertices, mesh.vertices.data(),
+                    mesh.vertices.size() * sizeof(Water::WaterRiverVertex))) {
+            g.release(dev);
+            st.issue = "river RT stream allocation failed";
+            return false;
+        }
+    } else {
         // Flat rest positions at the body elevation: a valid first BLAS;
         // the first prepass displaces and rebuilds it.
         const Water::WaterRtSurfaceMesh& mesh = Water::waterRtSurfaceMesh();
@@ -187,15 +249,17 @@ bool VulkanBackendAdapter::WaterRtState::buildGrid(
             if (g.restXZ.buffer) dev.uploadBuffer(g.restXZ, rest.data(), ci.size);
         }
     }
-    if (!g.positions.buffer || !g.restXZ.buffer) {
+    if (!g.positions.buffer || (!body.river && !g.restXZ.buffer)) {
+        g.release(dev);
         st.issue = "water grid buffers could not be allocated";
         return false;
     }
 
     uint32_t blas = dev.createTriangleBLAS_Device(
-        g.positions, st.vertexCount, sizeof(float) * 3u, st.indices, st.indexCount,
-        nullptr, /*allowUpdate*/ true);
+        g.positions, vertices, sizeof(float) * 3u, body.river ? g.riverIndices : st.indices,
+        indices, nullptr, /*allowUpdate*/ !body.river);
     if (blas == UINT32_MAX) {
+        g.release(dev);
         st.issue = "water grid BLAS build failed";
         return false;
     }
@@ -203,7 +267,20 @@ bool VulkanBackendAdapter::WaterRtState::buildGrid(
     // it for the FFT normal/foam lookups). Borrowed, like the positions.
     dev.m_blasList[blas].uvBuffer = g.restXZ;
 
-    blas = a.placeBlasBeforeHair(blas);
+    if (body.river) {
+        dev.m_blasList[blas].waterBuffer = g.riverVertices;
+        dev.finishPendingBlasCompactions();
+        ++st.riverBlasBuilds;
+    }
+    if (reuseSlot) {
+        // device idle here. Retire only the replaced AS at the just-appended
+        // tail, preserving every other index, including the hair range.
+        std::swap(dev.m_blasList[blas], dev.m_blasList[slot.blasIndex]);
+        dev.destroyOwnedBLASRange(blas, 1u);
+        blas = slot.blasIndex;
+    } else {
+        blas = a.placeBlasBeforeHair(blas);
+    }
     g.blasIndex = blas;
 
     VulkanRT::TLASInstance instance;
@@ -217,9 +294,16 @@ bool VulkanBackendAdapter::WaterRtState::buildGrid(
     instance.mask = RayVisibility::kMaskCameraOnly;
     instance.frontFaceCCW = true;
     instance.sbtRecordOffset = 0;
-    g.tlasIndex = static_cast<uint32_t>(instances.size());
-    instances.push_back(instance);
-    instanceSources.push_back(nullptr);
+    if (reuseSlot) {
+        g.tlasIndex = slot.tlasIndex;
+        instances[g.tlasIndex] = instance;
+    } else {
+        g.tlasIndex = static_cast<uint32_t>(instances.size());
+        instances.push_back(instance);
+        instanceSources.push_back(nullptr);
+    }
+    slot.release(dev);
+    slot = std::move(g);
     return true;
 }
 
@@ -230,10 +314,14 @@ void VulkanBackendAdapter::WaterRtState::publish(const VulkanRT::VulkanDevice& d
     stats.displaceReady = displaceReady;
     for (uint32_t i = 0; i < activeGrids && i < grids.size(); ++i) {
         stats.bodies.push_back(grids[i].body.bodyId);
+        if (grids[i].body.river) {
+            ++stats.riverCount;
+        }
     }
     stats.skippedBodies = plan.skippedBodies;
     stats.vertexCountPerBody = vertexCount;
     stats.triangleCountPerBody = indexCount / 3u;
+    stats.riverBlasBuilds = riverBlasBuilds;
     stats.prepassCount = prepassCount;
     stats.tlasRebuilds = tlasRebuilds;
     stats.lastPrepassWaterTime = lastPrepassTime;
@@ -248,8 +336,7 @@ void VulkanBackendAdapter::releaseWaterRtResources() {
             // The BLASes borrow these buffers (externalGeometry) and die with
             // the BLAS list; only the buffers are ours.
             for (auto& g : st.grids) {
-                if (g.positions.buffer) m_device->destroyBuffer(g.positions);
-                if (g.restXZ.buffer) m_device->destroyBuffer(g.restXZ);
+                g.release(*m_device);
             }
             if (st.restVertices.buffer) m_device->destroyBuffer(st.restVertices);
             if (st.indices.buffer) m_device->destroyBuffer(st.indices);
@@ -346,17 +433,19 @@ void VulkanBackendAdapter::syncWaterRtFrame(const std::string& shaderDir) {
         for (uint32_t i = 0; i < st.activeGrids; ++i) {
             m_vkInstances[st.grids[i].tlasIndex].mask = 0u;
         }
-        const uint32_t reusable = st.activeGrids;
         uint32_t live = 0;
         bool ok = !wantsWater || WaterRtState::ensureStaticMesh(*this);
         for (uint32_t i = 0; ok && wantsWater && i < st.plan.bodies.size(); ++i) {
-            if (i < reusable) {
-                WaterRtState::Grid& g = st.grids[i];
-                g.body = st.plan.bodies[i];
-                VulkanRT::TLASInstance& inst = m_vkInstances[g.tlasIndex];
-                inst.customIndex = Water::kWaterRtInstanceFlag | g.body.bodySlot;
-                inst.mask = RayVisibility::kMaskCameraOnly;
-            } else if (!WaterRtState::buildGrid(*this, i, m_vkInstances, m_instanceSources)) {
+            const auto id = st.plan.bodies[i].bodyId;
+            for (size_t j = i; j < st.grids.size(); ++j) {
+                if (st.grids[j].body.bodyId == id) {
+                    if (j != i) {
+                        std::swap(st.grids[i], st.grids[j]);
+                    }
+                    break;
+                }
+            }
+            if (!WaterRtState::buildGrid(*this, i, m_vkInstances, m_instanceSources)) {
                 break;
             }
             live = i + 1u;
@@ -385,7 +474,9 @@ void VulkanBackendAdapter::syncWaterRtFrame(const std::string& shaderDir) {
     const bool waveStale = !(world.timeSeconds() == st.builtTime) ||
                            world.layoutVersion() != st.builtLayout ||
                            shoreVersion != st.builtShoreVersion;
-    const bool gridStale = st.activeGrids > 0 &&
+    const bool movingGrid = std::any_of(st.plan.bodies.begin(), st.plan.bodies.end(),
+        [](const auto& body) { return !body.river; });
+    const bool gridStale = movingGrid && st.activeGrids > 0 &&
                            (st.forceDisplace || waveStale ||
                             !(st.origin[0] == st.builtOrigin[0]) ||
                             !(st.origin[1] == st.builtOrigin[1]));
@@ -414,12 +505,15 @@ bool VulkanBackendAdapter::recordWaterRtPrepass(VkCommandBuffer cmd) {
     st.builtShoreVersion = Water::WaterInteractionQueue::global().shoreFieldVersion();
 
     // 2. Grid displacement + BLAS builds + TLAS rebuild.
-    if (st.activeGrids > 0) {
+    if (st.activeGrids > 0 && std::any_of(st.plan.bodies.begin(), st.plan.bodies.end(),
+            [](const auto& body) { return !body.river; })) {
         std::vector<Water::WaterRtSurfaceTarget> targets;
         targets.reserve(st.activeGrids);
         for (uint32_t i = 0; i < st.activeGrids && i < st.grids.size(); ++i) {
             const WaterRtState::Grid& g = st.grids[i];
-            if (!WaterRtState::gridBlasValid(*m_device, g)) continue;
+            if (g.body.river || !WaterRtState::gridBlasValid(*m_device, g)) {
+                continue;
+            }
             Water::WaterRtSurfaceTarget t;
             t.restVertices = st.restVertices.deviceAddress;
             t.positions = g.positions.deviceAddress;
@@ -451,7 +545,9 @@ bool VulkanBackendAdapter::recordWaterRtPrepass(VkCommandBuffer cmd) {
             bool built = true;
             for (uint32_t i = 0; i < st.activeGrids && i < st.grids.size(); ++i) {
                 const WaterRtState::Grid& g = st.grids[i];
-                if (!WaterRtState::gridBlasValid(*m_device, g)) continue;
+                if (g.body.river || !WaterRtState::gridBlasValid(*m_device, g)) {
+                    continue;
+                }
                 // The grid follows the camera (hundreds of metres per
                 // second when flying): a refit of a tree built elsewhere
                 // degrades fast, and a full build of ~14k triangles is

@@ -33,13 +33,7 @@ layout(set = 0, binding = 5) uniform sampler2D uDynamicWaves;
 layout(location = 0) out vec4 outColor;
 #include "water_temporal.glsl"
 
-// Ripples and foam carried by the flow, in river space (m downstream, m across).
-// Dual phase (Vlachos 2010): each phase drifts with the local velocity for
-// one cycle and restarts while the other carries the picture, so a velocity
-// that varies across the river never stretches the pattern.
-// Short: beside a rock the speed changes within a metre, and a long cycle drew
-// the foam out into feathers there.
-const float RIVER_FLOW_CYCLE = 1.2;
+#include "water_river_flow.glsl"
 
 // Slope (rms 1) of the ripples riding on the water.
 vec2 riverRippleSlope(vec2 p, vec2 gx, vec2 gy) {
@@ -49,23 +43,6 @@ vec2 riverRippleSlope(vec2 p, vec2 gx, vec2 gy) {
     s = s * 0.8 + (f * WATER_DETAIL_TURN) * 0.6; // turned back into river space
 #endif
     return s * 2.0 * WATER_DETAIL_SLOPE;
-}
-
-struct RiverPhases {
-    vec2 offset0;  // m
-    vec2 offset1;
-    float blend;   // weight of phase 1
-};
-
-RiverPhases riverPhases(vec2 velocity, float timeSec) {
-    RiverPhases o;
-    float p0 = fract(timeSec / RIVER_FLOW_CYCLE);
-    float p1 = fract(timeSec / RIVER_FLOW_CYCLE + 0.5);
-    o.blend = abs(0.5 - p0) * 2.0;
-    // Centred on half a cycle: the pattern is undistorted at full weight.
-    o.offset0 = velocity * (p0 - 0.5) * RIVER_FLOW_CYCLE;
-    o.offset1 = velocity * (p1 - 0.5) * RIVER_FLOW_CYCLE + vec2(-3.7, 1.9);
-    return o;
 }
 
 void main() {
@@ -145,47 +122,16 @@ void main() {
     float viewDist = length(toCam);
     vec2 slope = mix(riverRippleSlope(uv0, dx0, dy0),
                      riverRippleSlope(uv1, dx1, dy1), ph.blend);
-    // Two uncorrelated phases average flat half-way: keep the ripples as tall.
-    slope *= inversesqrt(max(1.0 - 2.0 * ph.blend * (1.0 - ph.blend), 0.25));
-    // Still pools are nearly glass, fast and broken water stands up.
-    float agitation = clamp((hasFlow ? turbulence : 0.35) * 0.8 + smoothstep(0.4, 3.0, speed) * 0.35, 0.0, 1.0);
-    // Froude number separates broken shallows from quiet, deep reaches.
+    vec2 T;
+    float agitation, shoal, riffle, line;
+    vec2 worldSlope = riverFlowSlope(ph, slope, uv0, uv1, dx0, dy0, dx1, dy1,
+        inFlowDir, speed, depth, waterfall, turbulence, pileSlope,
+        T, agitation, shoal, riffle, line);
     float bedDepth = max(depth, 0.0);
-    float froude = speed * inversesqrt(9.81 * max(bedDepth, 0.025));
-    float moving = smoothstep(0.12, 0.70, speed);
-    float shoal = moving * smoothstep(0.28, 1.05, froude) *
-                  (1.0 - smoothstep(0.20, 1.10, bedDepth)) * (1.0 - waterfall);
-    // Filter the two advected phases independently before the phase wrap.
-    vec2 k = vec2(19.0, 4.5);
-    vec2 span = vec2(abs(dot(dx0,k)) + abs(dot(dy0,k)),
-                     abs(dot(dx1,k)) + abs(dot(dy1,k)));
-    vec2 resolved = 1.0 - smoothstep(vec2(1.2), vec2(3.14), span);
-    // Bent by the ripple texture: a bare sine draws straight rungs across the bed.
-    vec2 rippleDir = slope / max(length(slope), 1e-4);
-    float bent = 9.0 * dot(slope, vec2(1.0, 0.7));
-    vec2 crest = sin(vec2(dot(uv0,k), dot(uv1,k)) + bent);
-    float riffle = mix(crest.x * resolved.x, crest.y * resolved.y, ph.blend);
-    float line = mix(smoothstep(0.78, 0.99, crest.x) * resolved.x,
-                     smoothstep(0.78, 0.99, crest.y) * resolved.y, ph.blend);
-    line *= smoothstep(0.15, 0.75, rippleDir.y); // short broken crests, not full-width lines
     float bank = min(inCrossUV, 1.0 - inCrossUV) * width;
     float wetEdge = (1.0 - smoothstep(0.0, max(pc.foamShoreParams.y, 0.001), bank)) *
                     (1.0 - smoothstep(0.04, 0.34, bedDepth)) * (1.0 - waterfall) *
                     clamp(pc.foamShoreParams.z, 0.0, 1.0) * step(0.001, pc.foamShoreParams.y);
-    slope *= mix(0.025, 0.17, agitation) * mix(0.22, 1.0, moving);
-    slope += vec2(0.065, 0.016) * (riffle * shoal);
-    slope += pileSlope;
-
-    // River space -> world XZ. These slopes used to be read as world X and Z,
-    // so the ripples of a river flowing along Z ran across it.
-    vec2 T = inFlowDir.xz;
-    float tLen = length(T);
-    T = tLen > 1e-3 ? T / tLen : vec2(1.0, 0.0);
-    vec2 worldSlope = T * slope.x + vec2(-T.y, T.x) * slope.y;
-
-    // Where the river runs downhill its surface is tilted: a rapid mirrored the
-    // sky as if it were level.
-    worldSlope += T * (clamp(inFlowDir.y / max(tLen, 0.1), -2.0, 2.0) * (1.0 - waterfall));
 
     float dynFoam = 0.0;
     if (pc.dynMeta.x > 0.5) {
@@ -260,7 +206,7 @@ void main() {
     // Fresnel + sky gradient + crisp sun highlight.
     float fresnel = waterFresnelDielectric(dot(normal, viewDir), 1.333);
     vec3 reflDir = reflect(-viewDir, normal);
-    float riverRough = mix(mix(0.03, 0.09, agitation), 0.20, waterfall);
+    float riverRough = riverSurfaceRoughness(agitation, waterfall);
     // A reflection that points down meets the next ripple and leaves upwards
     // from there. Mixed to the water colour it drew dark islands with a pale rim.
     vec3 skyDir = normalize(vec3(reflDir.x, max(abs(reflDir.y), 0.05), reflDir.z));
@@ -272,12 +218,7 @@ void main() {
     // Foam. With a baked field it says where: rims of rocks and banks, wakes,
     // rapids. Without one: the ribbon's edges and the authored rapids.
     float bankDist = min(inCrossUV, 1.0 - inCrossUV) * 2.0; // 0 = bank, 1 = center
-    float energy = foamPotential;
-    if (!hasFlow) {
-        float bankFoam = (1.0 - smoothstep(0.0, 0.22, bankDist)) * 0.65;
-        energy = max(max(energy, smoothstep(1.8, 4.5, speed) * 0.75), bankFoam);
-    }
-    energy = clamp(energy * clamp(0.5 + pc.foamShoreParams.x * 2.0, 0.0, 1.5), 0.0, 1.0);
+    float energy = riverFoamEnergy(foamPotential, bankDist, speed, pc.foamShoreParams.x, hasFlow);
 
     // Drawn out along the flow, more the faster it runs.
     vec2 foamScale = vec2(mix(0.95, 0.55, smoothstep(0.3, 3.0, speed)), 1.15);

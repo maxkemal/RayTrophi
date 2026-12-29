@@ -151,15 +151,51 @@
     "summary": "Sample a world-space guide into an editable ivy or hedge path.",
     "notes": "Use either points or spline. Pass path as parameters.path and position to scene_apply. Projection requires a real hit at every sample.",
     "params": {
-      "species": {"type": "string", "required": true, "description": "A species in the landscape category"},
-      "points": {"type": "array", "required": false, "description": "2 to 256 world XYZ triples"},
-      "spline": {"type": "string", "required": false, "description": "Unique scene spline name"},
-      "projection": {"type": "string", "required": false, "description": "none, mesh, terrain or follow (ivy on one named mesh)"},
-      "target": {"type": "string", "required": false, "description": "Required nearest mesh name when supplied"},
-      "normal": {"type": "array", "required": false, "description": "Outward direction XYZ"},
-      "distance": {"type": "number", "required": false, "description": "Projection half range in metres"},
-      "step": {"type": "number", "required": false, "description": "Maximum guide interval in metres"},
-      "origin": {"type": "array", "required": false, "description": "World anchor XYZ, defaults to first sample"}
+      "species": {
+        "type": "string",
+        "required": true,
+        "description": "A species in the landscape category"
+      },
+      "points": {
+        "type": "array",
+        "required": false,
+        "description": "2 to 256 world XYZ triples"
+      },
+      "spline": {
+        "type": "string",
+        "required": false,
+        "description": "Unique scene spline name"
+      },
+      "projection": {
+        "type": "string",
+        "required": false,
+        "description": "none, mesh, terrain or follow (ivy on one named mesh)"
+      },
+      "target": {
+        "type": "string",
+        "required": false,
+        "description": "Required nearest mesh name when supplied"
+      },
+      "normal": {
+        "type": "array",
+        "required": false,
+        "description": "Outward direction XYZ"
+      },
+      "distance": {
+        "type": "number",
+        "required": false,
+        "description": "Projection half range in metres"
+      },
+      "step": {
+        "type": "number",
+        "required": false,
+        "description": "Maximum guide interval in metres"
+      },
+      "origin": {
+        "type": "array",
+        "required": false,
+        "description": "World anchor XYZ, defaults to first sample"
+      }
     },
     "tags": "vegetation|scene"
   },
@@ -1251,12 +1287,36 @@
         "default": 1,
         "description": "Gaits only, 1..64"
       },
-      "slope_degrees": {"type": "float", "default": 0, "description": "Ground pitch -30..30 degrees"},
-      "turn_radius": {"type": "float", "default": 0, "description": "Signed radius in scene units, 0 straight"},
-      "transition": {"type": "string", "default": "", "description": "Next gait or action. Routes move the root."},
-      "variation": {"type": "float", "default": 0.0, "description": "Gait variation, 0..1"},
-      "seed": {"type": "integer", "default": 0, "description": "0..2147483647"},
-      "mirror": {"type": "bool", "default": false, "description": "Reflect all joints and swap sides"},
+      "slope_degrees": {
+        "type": "float",
+        "default": 0,
+        "description": "Ground pitch -30..30 degrees"
+      },
+      "turn_radius": {
+        "type": "float",
+        "default": 0,
+        "description": "Signed radius in scene units, 0 straight"
+      },
+      "transition": {
+        "type": "string",
+        "default": "",
+        "description": "Next gait or action. Routes move the root."
+      },
+      "variation": {
+        "type": "float",
+        "default": 0.0,
+        "description": "Gait variation, 0..1"
+      },
+      "seed": {
+        "type": "integer",
+        "default": 0,
+        "description": "0..2147483647"
+      },
+      "mirror": {
+        "type": "bool",
+        "default": false,
+        "description": "Reflect all joints and swap sides"
+      },
       "travel": {
         "type": "bool",
         "required": false,
@@ -1302,12 +1362,36 @@
         "default": 1,
         "description": "Gaits only, 1..64"
       },
-      "slope_degrees": {"type": "float", "default": 0, "description": "Ground pitch -30..30 degrees"},
-      "turn_radius": {"type": "float", "default": 0, "description": "Signed radius in scene units, 0 straight"},
-      "transition": {"type": "string", "default": "", "description": "Next gait or action. Routes move the root."},
-      "variation": {"type": "float", "default": 0.0, "description": "Gait variation, 0..1"},
-      "seed": {"type": "integer", "default": 0, "description": "0..2147483647"},
-      "mirror": {"type": "bool", "default": false, "description": "Reflect all joints and swap sides"},
+      "slope_degrees": {
+        "type": "float",
+        "default": 0,
+        "description": "Ground pitch -30..30 degrees"
+      },
+      "turn_radius": {
+        "type": "float",
+        "default": 0,
+        "description": "Signed radius in scene units, 0 straight"
+      },
+      "transition": {
+        "type": "string",
+        "default": "",
+        "description": "Next gait or action. Routes move the root."
+      },
+      "variation": {
+        "type": "float",
+        "default": 0.0,
+        "description": "Gait variation, 0..1"
+      },
+      "seed": {
+        "type": "integer",
+        "default": 0,
+        "description": "0..2147483647"
+      },
+      "mirror": {
+        "type": "bool",
+        "default": false,
+        "description": "Reflect all joints and swap sides"
+      },
       "travel": {
         "type": "bool",
         "required": false,
@@ -3643,6 +3727,25 @@
     "notes": "collider_fit/collider_center/collider_half_extents are the authored values (object space). resolved_center, resolved_half_extents and resolved_aabb_min/max are what the engine builds right now in world space (oriented box, plus its world AABB), whichever fit mode is active: compare resolved_aabb against the mesh bounds to verify a fit.",
     "tags": "simulation|rigid|collider|bounds"
   },
+  "physics.set_body_material": {
+    "summary": "Set friction [0..5] and restitution [0..1] on an existing physics body.",
+    "access": "write",
+    "params": {
+      "object": {
+        "type": "string",
+        "required": true
+      },
+      "friction": {
+        "type": "number",
+        "required": false
+      },
+      "restitution": {
+        "type": "number",
+        "required": false
+      }
+    },
+    "tags": "physics|material|friction|restitution"
+  },
   "physics.set_collider_fit": {
     "summary": "Switch a rigid body's collider between the automatic rest-pose fit and a manual box/sphere/capsule",
     "notes": "auto fits the mesh rest pose (P_orig, never the skinned pose) in the object's own axes with the box on the bounds centre. manual uses collider_center / collider_half_extents in object space, scaled by the object's transform. Rebuilds the body, so a one-shot runtime state is reset. Returns the same collider block as physics.get_body.",
@@ -4635,8 +4738,14 @@
     "summary": "Inspect or enable the rig definition's secondary joint springs",
     "returns": "{enabled, links}",
     "params": {
-      "character": {"type": "string", "required": true},
-      "enabled": {"type": "bool", "required": false}
+      "character": {
+        "type": "string",
+        "required": true
+      },
+      "enabled": {
+        "type": "bool",
+        "required": false
+      }
     }
   },
   "anim.physical.configure": {
@@ -5871,9 +5980,21 @@
     "related": "scatter.list_assets|scatter.fill",
     "verify_with": "scatter.list_groups",
     "params": {
-      "height_m": {"type": "float", "required": false, "description": "Mean height in metres; 0 = authored size; omit to guess from the group name"},
-      "height_variation": {"type": "float", "required": false, "description": "Random size spread, 0..0.95 (default 0.15)"},
-      "ground_tilt": {"type": "float", "required": false, "description": "0 = stands upright (trees, default), 1 = lies on the slope (logs, rocks)"}
+      "height_m": {
+        "type": "float",
+        "required": false,
+        "description": "Mean height in metres; 0 = authored size; omit to guess from the group name"
+      },
+      "height_variation": {
+        "type": "float",
+        "required": false,
+        "description": "Random size spread, 0..0.95 (default 0.15)"
+      },
+      "ground_tilt": {
+        "type": "float",
+        "required": false,
+        "description": "0 = stands upright (trees, default), 1 = lies on the slope (logs, rocks)"
+      }
     }
   },
   "scatter.set_lod": {
@@ -6539,7 +6660,7 @@
   },
   "rayfusion.probe_field": {
     "summary": "RayFusion probe field as it actually reaches the GPU: grid, fill progress and which producer filled it.",
-    "notes": "Step 1a. 'producer' is 'sky_bake' while the field is filled from the baked sky irradiance, which means the rendered image is meant to look IDENTICAL to the direct sky read - the counters, not the picture, are what show the pipe is live. 'uploaded' false with 'configured' true means the CPU field exists but no slot has reached the GPU, so shading still falls back to the global sky texture. 'valid' climbs toward 'total' over several frames because scheduling is budget-limited by 'budget_preset'. 'rejected' counts stale or duplicate tickets and should stay flat once the field is full; a climbing 'rejected' means results are arriving against a revision that has already been invalidated. Real indirect light needs probe rays, which need an acceleration structure in the raster viewport - until then this reports a working pipe, not GI. STEP 1b: 'producer' reports what actually ran - 'traced' (rays), 'sky_bake' (the step-1a bake), or 'none' - never the request; 'producer_traced_requested' is the request and 'producer_reason' explains any refusal. 'hit_fraction' is the share of probe rays that hit anything: if it stays 0.0 while geometry is clearly within range, the rays are not seeing the scene at all, and the result then looks EXACTLY like the sky-only producer - a correct-looking image that measures nothing. 'rejected_inside' counts probes born inside geometry; those publish with alpha 0 so the slot stops being re-traced while the shader falls back to the global read instead of going black. 'trace_ms' is the GPU dispatch plus readback for the last batch. Switch producers with rayfusion.set_probe_producer. STEP 1b-beta bounce keys: 'bounce_supported_materials' is the number of materials actually inside the single-diffuse-bounce subset, and it is the one to read first - 'bounce_unsupported_materials' alone cannot be checked against the scene, because a fully textured scene and a gate that rejects everything print the same number. When supported is 0 the bounce cannot change a single pixel and the image is identical to 1b-alpha, which is why 'bounce_reason' says so in words. 'bounce_rejected_textured', 'bounce_rejected_transparent', 'bounce_rejected_layered' and 'bounce_rejected_flagged' name the clause that rejected each material and overlap (a material can trip several), so they do not sum to the unsupported count. 'bounce_rejected_flag_bits' is the OR of the material flags that tripped the flag clause: its low bits are packed texture-channel selectors rather than material features, so a material that looks plain in the material panel can still be rejected here, and this field is what names the bit. STEP 1b-beta TEXTURE slice: 'bounce_shaded_hits' is the acceptance number and the only one measured on the GPU rather than counted off the CPU table -- how many probe rays actually landed on a material this slice could shade, during the last dispatch. 'bounce_hits' greater than zero with 'bounce_shaded_hits' at zero means every ray met an occluder and the published field is byte-identical to the bounce being off; the material counts cannot report that, because they describe what the slice COULD shade, not what it DID. 'bounce_alpha_tested' and 'bounce_alpha_occluded' measure the alpha cutout: shadow and primary rays no longer carry the opaque flag, so a masked leaf or curtain lets light through instead of shadowing like a solid sheet, and the candidate loop that costs is reported rather than assumed. Albedo, emission, opacity, metallic and specular textures are read at the bounce hit through the SAME bindless array and the same packed-channel policy the RT closest-hit uses, with the same UV transform; roughness, normal and height maps are deliberately not read (a diffuse lobe never reads roughness, and a probe texel is a hemisphere average, below the frequency of a normal map). transmission_tex, scalar opacity below 1 and transmission above 0 still fall outside the slice. PER-FRAME CPU COST: 'bounce_prepare_ms' is how long the hit/material/light tables took to rebuild on the CPU. The emissive triangle scan behind it is now gated on an INPUT signature (geometry + instances + materials): measured 2026-09-15 it was 8.89 ms of a 9.21 ms total, every frame, in a scene with zero emissive triangles. 'bounce_emissive_cached' distinguishes 'the cache hit' from 'the scan never ran', which a bare 0.00 ms cannot. Read it beside rayfusion.scene_as 'signature_ms' (the AS change gate, also per frame): together they are what RayFusion spends before a single ray is cast. Measured 2026-09-08 in a foliage scene, the table build re-hashed each mesh's whole material-ID stream once per PLACEMENT, so the cost was multiplied by the instance count and one core sat at 100% while the GPU idled -- on a 16-thread machine that reads as '6% CPU', which is why the number has to be here rather than inferred from task-manager totals. WHY A HIT WAS NOT SHADED: 'bounce_shaded_hits' at zero is true but useless on its own, because five different exits produce the same zero. The named counters split it, and bounce_skipped_disabled + bounce_rejected_unresolved + bounce_rejected_unsupported_hit + bounce_rejected_degenerate + bounce_shaded_hits must equal bounce_hits -- if they do not, there is an unnamed exit left. 'bounce_backface_shaded' is NOT part of that sum: it is a SUBSET of the shaded hits, not an exit. RENAMED 2026-09-15 from 'bounce_skipped_backface' because the behaviour changed, not just the label: the front-face gate was REMOVED. Measured in a closed interior, 681 of 806 hits (84.5%) were back faces and every one of them returned black, so enabling the bounce cost CPU and changed almost nothing. The RT reference never rejected them (closesthit.rchit flips the normal on a back face) and rfBounceRadiance already flipped the normal toward the incoming ray, so the gate was discarding hits the shading function could handle correctly. A high value here now just means the scene is an interior, not that anything is wrong. 'bounce_rejected_unresolved' means the hit instance/index/material address could not be resolved at all -- a table problem, not a material one, and the CPU material counts cannot see it. 'bounce_rejected_unsupported_hit' is the per-RAY twin of the CPU-side material counts: it says the material the ray actually landed on is outside the slice, which is a different question from how many materials in the scene are.",
+    "notes": "'cascades' lists each running window (index, spacing, counts, extent_m, valid, total, pending, fill_seconds of its last refill); cascade_count/cascade_request/cascade_reason say how many run and why, and the flat total/valid/counts fields describe cascade 0 only. Step 1a. 'producer' is 'sky_bake' while the field is filled from the baked sky irradiance, which means the rendered image is meant to look IDENTICAL to the direct sky read - the counters, not the picture, are what show the pipe is live. 'uploaded' false with 'configured' true means the CPU field exists but no slot has reached the GPU, so shading still falls back to the global sky texture. 'valid' climbs toward 'total' over several frames because scheduling is budget-limited by 'budget_preset'. 'rejected' counts stale or duplicate tickets and should stay flat once the field is full; a climbing 'rejected' means results are arriving against a revision that has already been invalidated. Real indirect light needs probe rays, which need an acceleration structure in the raster viewport - until then this reports a working pipe, not GI. STEP 1b: 'producer' reports what actually ran - 'traced' (rays), 'sky_bake' (the step-1a bake), or 'none' - never the request; 'producer_traced_requested' is the request and 'producer_reason' explains any refusal. 'hit_fraction' is the share of probe rays that hit anything: if it stays 0.0 while geometry is clearly within range, the rays are not seeing the scene at all, and the result then looks EXACTLY like the sky-only producer - a correct-looking image that measures nothing. 'rejected_inside' counts probes born inside geometry; those publish with alpha 0 so the slot stops being re-traced while the shader falls back to the global read instead of going black. 'trace_ms' is the GPU dispatch plus readback for the last batch. Switch producers with rayfusion.set_probe_producer. STEP 1b-beta bounce keys: 'bounce_supported_materials' is the number of materials actually inside the single-diffuse-bounce subset, and it is the one to read first - 'bounce_unsupported_materials' alone cannot be checked against the scene, because a fully textured scene and a gate that rejects everything print the same number. When supported is 0 the bounce cannot change a single pixel and the image is identical to 1b-alpha, which is why 'bounce_reason' says so in words. 'bounce_rejected_textured', 'bounce_rejected_transparent', 'bounce_rejected_layered' and 'bounce_rejected_flagged' name the clause that rejected each material and overlap (a material can trip several), so they do not sum to the unsupported count. 'bounce_rejected_flag_bits' is the OR of the material flags that tripped the flag clause: its low bits are packed texture-channel selectors rather than material features, so a material that looks plain in the material panel can still be rejected here, and this field is what names the bit. STEP 1b-beta TEXTURE slice: 'bounce_shaded_hits' is the acceptance number and the only one measured on the GPU rather than counted off the CPU table -- how many probe rays actually landed on a material this slice could shade, during the last dispatch. 'bounce_hits' greater than zero with 'bounce_shaded_hits' at zero means every ray met an occluder and the published field is byte-identical to the bounce being off; the material counts cannot report that, because they describe what the slice COULD shade, not what it DID. 'bounce_alpha_tested' and 'bounce_alpha_occluded' measure the alpha cutout: shadow and primary rays no longer carry the opaque flag, so a masked leaf or curtain lets light through instead of shadowing like a solid sheet, and the candidate loop that costs is reported rather than assumed. Albedo, emission, opacity, metallic and specular textures are read at the bounce hit through the SAME bindless array and the same packed-channel policy the RT closest-hit uses, with the same UV transform; roughness, normal and height maps are deliberately not read (a diffuse lobe never reads roughness, and a probe texel is a hemisphere average, below the frequency of a normal map). transmission_tex, scalar opacity below 1 and transmission above 0 still fall outside the slice. PER-FRAME CPU COST: 'bounce_prepare_ms' is how long the hit/material/light tables took to rebuild on the CPU. The emissive triangle scan behind it is now gated on an INPUT signature (geometry + instances + materials): measured 2026-09-15 it was 8.89 ms of a 9.21 ms total, every frame, in a scene with zero emissive triangles. 'bounce_emissive_cached' distinguishes 'the cache hit' from 'the scan never ran', which a bare 0.00 ms cannot. Read it beside rayfusion.scene_as 'signature_ms' (the AS change gate, also per frame): together they are what RayFusion spends before a single ray is cast. Measured 2026-09-08 in a foliage scene, the table build re-hashed each mesh's whole material-ID stream once per PLACEMENT, so the cost was multiplied by the instance count and one core sat at 100% while the GPU idled -- on a 16-thread machine that reads as '6% CPU', which is why the number has to be here rather than inferred from task-manager totals. WHY A HIT WAS NOT SHADED: 'bounce_shaded_hits' at zero is true but useless on its own, because five different exits produce the same zero. The named counters split it, and bounce_skipped_disabled + bounce_rejected_unresolved + bounce_rejected_unsupported_hit + bounce_rejected_degenerate + bounce_shaded_hits must equal bounce_hits -- if they do not, there is an unnamed exit left. 'bounce_backface_shaded' is NOT part of that sum: it is a SUBSET of the shaded hits, not an exit. RENAMED 2026-09-15 from 'bounce_skipped_backface' because the behaviour changed, not just the label: the front-face gate was REMOVED. Measured in a closed interior, 681 of 806 hits (84.5%) were back faces and every one of them returned black, so enabling the bounce cost CPU and changed almost nothing. The RT reference never rejected them (closesthit.rchit flips the normal on a back face) and rfBounceRadiance already flipped the normal toward the incoming ray, so the gate was discarding hits the shading function could handle correctly. A high value here now just means the scene is an interior, not that anything is wrong. 'bounce_rejected_unresolved' means the hit instance/index/material address could not be resolved at all -- a table problem, not a material one, and the CPU material counts cannot see it. 'bounce_rejected_unsupported_hit' is the per-RAY twin of the CPU-side material counts: it says the material the ray actually landed on is outside the slice, which is a different question from how many materials in the scene are.",
     "tags": "rayfusion|gi|probe|grid|status|development",
     "related": "rayfusion.core_status|rayfusion.validate_core|viewport.preview_lighting"
   },
@@ -6574,6 +6695,18 @@
     "summary": "Set how much open-sky light dark traced probes get back (0..1, default 0.7).",
     "notes": "An art control saved with the project. 0 is the pure traced field, which is darker in shadows than probes off, because without probes every surface receives the unoccluded sky. Fades out as a probe reaches the sky level, so lit areas do not change. No effect on the sky-bake producer. Player: player.operator render.configure probe_shadow_fill.",
     "related": "rayfusion.probe_field|rayfusion.set_probe_bounce"
+  },
+  "rayfusion.set_probe_cascades": {
+    "summary": "Set how many RayFusion probe cascades run: 0 = auto, 1..3 (saved with the project).",
+    "notes": "Coarser, wider probe windows follow the camera behind the near window so distant surfaces stop reading the unoccluded sky. Only the camera-local auto-fit window is extended: a scene that fits one window, an explicit grid, follow-camera set by hand or the sky-bake producer always run one. Read cascade_count, cascade_reason and the per-cascade valid/pending/fill_seconds back from rayfusion.probe_field after the viewport has drawn a frame.",
+    "related": "rayfusion.probe_field|rayfusion.set_probe_grid",
+    "params": {
+      "count": {
+        "type": "integer",
+        "required": true,
+        "description": "0 = auto (up to 3), or 1..3"
+      }
+    }
   },
   "rayfusion.set_probe_producer": {
     "summary": "Choose which producer fills the RayFusion probe field: traced rays (step 1b) or the sky bake (step 1a).",
@@ -6770,11 +6903,11 @@
     "notes": "This pass REPLACES the environment radiance lookup rather than adding a metal-only term: the fragment shader writes the split-sum weight (F0*brdf.x + brdf.y) into a G-buffer and the compute pass adds weight * (traced - env(R)). Two consequences that decide how to read these numbers. A ray that MISSES changes nothing at all -- the subtracted term is the same lookup, so the difference is exactly zero and there is no seam between traced and untraced regions by construction. And if the pass never runs, the image is identical to reflections being off, so 'ready' false is never a dark image. Because the weight is a Fresnel term, this is NOT metal-only: varnished wood, painted floor, ceramic and plastic inherit it through the same multiplier, and the gate is on the LOBE (roughness_gate plus weight_gate) -- a metallic>x gate would have excluded exactly those surfaces. 'shaded_hits' is the acceptance number and the only one measured on the GPU: 'rays' above zero with 'shaded_hits' at zero means every ray was rejected and the image is byte-identical to the pass being off, which 'gated_pixels' can never report because it only counts how many pixels WANTED a reflection. 'sky_misses' equal to 'rays' also means the image did not change, but for the opposite reason: there is nothing in the scene to reflect. Counters lag ONE FRAME -- they are zeroed in the frame command buffer, filled by the GPU and read by the CPU next frame, so a test that writes a setting and measures immediately sees the PREVIOUS batch. One bounce only: no mirror inside a mirror, and the hit surface contributes diffuse, emission and one direct light, not its own specular. Clearcoat is a second lobe and stays on the environment lookup."
   },
   "rayfusion.screen_gi": {
-    "summary": "Read same-frame diffuse RTGI settings and last recorded dispatch",
-    "returns": "object",
-    "tags": "raster|lighting|diffuse|same-frame",
-    "related": "rayfusion.set_screen_gi|viewport.frame_timings",
-    "notes": "Reports MEASUREMENT as well as settings: mean_sky_visibility, mean_gi_luminance and full_confidence_fraction, sampled from 1/64 of pixels and ONE FRAME BEHIND (read without stalling the GPU); measured=false means no measurement yet, never 'zero'. full_confidence_fraction is the discriminator: when it is high the consumer skips the ambient fallback entirely, so the sky-visibility term does NOT apply to those pixels and excess brightness lies in the GI radiance instead. GI owns no history buffer, but sample directions rotate with the TAA accumulation index (temporal_seed_rotation), so noise resolves while TAA converges and is frozen when TAA is off. ready means recorded, not GPU-completed. primary_ray_budget excludes secondary visibility rays. Experimental depth-derived geometric normals; requires RT shadows."
+   "summary": "Read ray traced diffuse GI settings and the last recorded dispatch",
+   "returns": "object",
+   "tags": "raster|lighting|diffuse|temporal",
+   "related": "rayfusion.set_screen_gi|viewport.frame_timings",
+   "notes": "Settings plus MEASUREMENT (1/64 of traced pixels, one frame behind; measured=false means no measurement, never zero). trace_width/height and primary_ray_budget describe the traced grid. mean_history_length is frames accumulated per surface pixel (max 32), rejected_fraction the share that restarted this frame. probe_ray_fraction rays ended on the traced probe field at near_distance, far_ray_fraction continued to max_distance. full_confidence_fraction high means the ambient fallback is skipped there. ready means recorded, not GPU-completed. Requires RT shadows."
   },
   "rayfusion.set_reflections": {
     "summary": "Replace per-pixel specular reflection settings",
@@ -6785,34 +6918,43 @@
     "verify_with": "rayfusion.reflections"
   },
   "rayfusion.set_screen_gi": {
-    "summary": "Replace same-frame diffuse RTGI settings",
-    "returns": "object",
-    "related": "rayfusion.screen_gi|viewport.frame_timings",
-    "notes": "Runtime experiment. Requires material viewport, scene lighting and RT shadows. No GI-owned history buffer, but sample seeds rotate with the TAA accumulation index. Invalid settings reject atomically; unknown keys reject. Unsupported hit BSDFs use the established ambient fallback.",
-    "verify_with": "rayfusion.screen_gi",
-    "invalidates": "raster_frame",
-    "params": {
-      "enabled": {
-        "description": "Enable same-frame diffuse RTGI"
-      },
-      "samples": {
-        "enum": [
-          "1",
-          "2",
-          "4"
-        ]
-      },
-      "filter_radius": {
-        "enum": [
-          "0",
-          "1",
-          "2"
-        ]
-      },
-      "max_distance": {
-        "description": "Finite ray range in world units [0.1,10000]"
-      }
+   "summary": "Replace ray traced diffuse GI settings",
+   "returns": "object",
+   "related": "rayfusion.screen_gi|viewport.frame_timings",
+   "notes": "Omitted parameters take their defaults (replace semantics). Disabled by default. Requires material viewport, scene lighting and RT shadows. Rays end on the traced probe field at near_distance; outside probe coverage or without a traced field they continue to max_distance. Own temporal history, reset on size, settings, project load and camera cut. Invalid settings and unknown keys reject.",
+   "verify_with": "rayfusion.screen_gi",
+   "invalidates": "raster_frame",
+   "params": {
+    "enabled": {
+     "description": "Enable ray traced diffuse GI"
+    },
+    "samples": {
+     "enum": [
+      "1",
+      "2",
+      "4"
+     ]
+    },
+    "filter_radius": {
+     "enum": [
+      "0",
+      "1",
+      "2"
+     ]
+    },
+    "max_distance": {
+     "description": "Finite ray range in world units [0.1,10000]"
+    },
+    "near_distance": {
+     "description": "Rays read the probe field beyond this distance [0.1,10000], default 8"
+    },
+    "resolution_scale": {
+     "enum": [
+      "1",
+      "2"
+     ]
     }
+   }
   },
   "rig.add_bone": {
     "summary": "Append a child joint to an owned unskinned rig without bound clips",
@@ -6954,7 +7096,11 @@
     "access": "SceneWrite",
     "related": "rig.list_characters|rig.list_bones",
     "params": {
-      "character": {"type": "string", "required": true, "description": "Rig name or empty to restore the scene"}
+      "character": {
+        "type": "string",
+        "required": true,
+        "description": "Rig name or empty to restore the scene"
+      }
     },
     "notes": "Studio only. Pass an empty character to restore the scene view."
   },
@@ -6966,9 +7112,22 @@
     "notes": "One undo step. The character name must be new. Meshes are named character_ plus Body, Mouth, Nose, Eyes, Pupils, Claws, Teeth and Tongue and carry their own weights. Body also carries the fur map as vertex attributes: fur_length (metres), fur_dir, coat_color. Weights read back as rig.get_binding algorithm authored. Materials stay after undo. UVs are zero for now. Errors: unknown_body, body_rig_not_found, mesh_name_conflict, invalid_body_definition: field, plus the rig.create errors.",
     "undoable": true,
     "params": {
-      "character": {"type": "string", "required": true, "description": "New character identity"},
-      "body": {"type": "string", "required": true, "description": "From rig.list_bodies"},
-      "height": {"type": "float", "required": false, "default": 0.0, "description": "Height of the highest joint in scene units; 0 keeps the data file's size"}
+      "character": {
+        "type": "string",
+        "required": true,
+        "description": "New character identity"
+      },
+      "body": {
+        "type": "string",
+        "required": true,
+        "description": "From rig.list_bodies"
+      },
+      "height": {
+        "type": "float",
+        "required": false,
+        "default": 0.0,
+        "description": "Height of the highest joint in scene units; 0 keeps the data file's size"
+      }
     }
   },
   "rig.create_mirrored_bone": {
@@ -9280,6 +9439,12 @@
     },
     "notes": "Requires motion AOV enabled. Disabling SVGF while FSR is on is allowed: FSR then upscales the raw accumulation (upscale_stats input_provider \"none\"). Defaults: svgf (on since B3b), 4 iterations, 24 history, firefly clip 3, still_noise 0.02. Reprojected history is never clamped (B3 measured the old variance_clip darkening moving frames by 11%). Runs while the camera moves, or while scene animation restarts accumulation every frame (scene_motion, default on). Final renders bypass SVGF. Stable accumulation and scheduled OIDN remain unchanged."
   },
+  "render.set_restir_gi": {
+    "summary": "ReSTIR GI for realtime full RT: reuses diffuse second-bounce samples in time and space before SVGF. Off by default; never used by final renders."
+  },
+  "render.restir_gi_stats": {
+    "summary": "ReSTIR GI state: active, reason, pass times, accept rate, rejected samples and VRAM."
+  },
   "render.realtime_denoiser_stats": {
     "summary": "Read SVGF settings, last completed GPU costs and measured history length",
     "params": {
@@ -10287,10 +10452,26 @@
     "summary": "The scattered plants around a place, nearest first, with the key world.record_change takes.",
     "notes": "Distance is measured on the ground. shown is false for a plant the ledger removed. total counts every match, items at most limit.",
     "params": {
-      "at": {"type": "array", "required": true, "description": "[x, y, z]"},
-      "radius": {"type": "number", "required": true, "description": "Meters, up to 1000"},
-      "limit": {"type": "integer", "required": false, "description": "1 to 1000, default 32"},
-      "group": {"type": "string", "required": false, "description": "Only this scatter group"}
+      "at": {
+        "type": "array",
+        "required": true,
+        "description": "[x, y, z]"
+      },
+      "radius": {
+        "type": "number",
+        "required": true,
+        "description": "Meters, up to 1000"
+      },
+      "limit": {
+        "type": "integer",
+        "required": false,
+        "description": "1 to 1000, default 32"
+      },
+      "group": {
+        "type": "string",
+        "required": false,
+        "description": "Only this scatter group"
+      }
     },
     "tags": "plant|tree|scatter|key|find|living world",
     "related": "world.record_change|world.changes|scatter.list_groups"
@@ -10951,12 +11132,36 @@
     "summary": "Change the world calendar; all fields are accepted or none.",
     "notes": "Fields: hour [0,24) (needs drive_sun), day_of_year 1..365, latitude -90..90, rate >=0, drive_sun bool. Local mean solar time, no time zone.",
     "params": {
-      "regrowth": {"type": "bool", "required": false, "description": "Seasonal grass regrowth after cutting or grazing"},
-      "hour": {"type": "float", "required": false, "description": "[0,24); needs drive_sun"},
-      "day_of_year": {"type": "int", "required": false, "description": "1..365"},
-      "latitude": {"type": "float", "required": false, "description": "Degrees, -90..90"},
-      "rate": {"type": "float", "required": false, "description": "World seconds per real second, >= 0"},
-      "drive_sun": {"type": "bool", "required": false, "description": "The calendar moves the sky sun"}
+      "regrowth": {
+        "type": "bool",
+        "required": false,
+        "description": "Seasonal grass regrowth after cutting or grazing"
+      },
+      "hour": {
+        "type": "float",
+        "required": false,
+        "description": "[0,24); needs drive_sun"
+      },
+      "day_of_year": {
+        "type": "int",
+        "required": false,
+        "description": "1..365"
+      },
+      "latitude": {
+        "type": "float",
+        "required": false,
+        "description": "Degrees, -90..90"
+      },
+      "rate": {
+        "type": "float",
+        "required": false,
+        "description": "World seconds per real second, >= 0"
+      },
+      "drive_sun": {
+        "type": "bool",
+        "required": false,
+        "description": "The calendar moves the sky sun"
+      }
     }
   },
   "world.night.get": {
@@ -10967,13 +11172,41 @@
     "summary": "Change the moon and stars of the physical sky; all fields are accepted or none. Saved in the project.",
     "notes": "Works in the Nishita sky mode only. The moon follows the actual sun: opposite when full, beside it when new.",
     "params": {
-      "enabled": {"type": "bool", "required": false, "description": "Moon, stars and airglow"},
-      "moon_age_days": {"type": "float", "required": false, "description": "Age now, 0 new, 14.77 full, 0..30; then runs with the world clock"},
-      "moon_intensity": {"type": "float", "required": false, "description": "Moonlight, 1 = 1/50 of the sun at full moon, 0..100"},
-      "moon_size": {"type": "float", "required": false, "description": "Times the real 0.52 degrees, 0.1..20"},
-      "star_intensity": {"type": "float", "required": false, "description": "0..100"},
-      "night_brightness": {"type": "float", "required": false, "description": "Scales moon, stars and airglow together, 0..100"},
-      "milky_way": {"type": "float", "required": false, "description": "0..100"}
+      "enabled": {
+        "type": "bool",
+        "required": false,
+        "description": "Moon, stars and airglow"
+      },
+      "moon_age_days": {
+        "type": "float",
+        "required": false,
+        "description": "Age now, 0 new, 14.77 full, 0..30; then runs with the world clock"
+      },
+      "moon_intensity": {
+        "type": "float",
+        "required": false,
+        "description": "Moonlight, 1 = 1/50 of the sun at full moon, 0..100"
+      },
+      "moon_size": {
+        "type": "float",
+        "required": false,
+        "description": "Times the real 0.52 degrees, 0.1..20"
+      },
+      "star_intensity": {
+        "type": "float",
+        "required": false,
+        "description": "0..100"
+      },
+      "night_brightness": {
+        "type": "float",
+        "required": false,
+        "description": "Scales moon, stars and airglow together, 0..100"
+      },
+      "milky_way": {
+        "type": "float",
+        "required": false,
+        "description": "0..100"
+      }
     }
   },
   "world.light_volume.get": {
@@ -11068,42 +11301,282 @@
     "tags": "asset|library|read"
   },
   "mesh.shapes.list": {
-    "params": {"object": {"type": "string", "required": true}},
+    "params": {
+      "object": {
+        "type": "string",
+        "required": true
+      }
+    },
     "summary": "List morph and corrective shape channels on a flat mesh",
     "notes": "Returns channel name, kind, weight, sparse delta count and corrective driver metadata from canonical flat SoA geometry.",
     "access": "read",
     "tags": "mesh|shapes|morph|expression|corrective"
   },
   "mesh.shapes.add": {
-    "params": {"object": {"type": "string", "required": true}, "shape": {"type": "object", "required": true}},
+    "params": {
+      "object": {
+        "type": "string",
+        "required": true
+      },
+      "shape": {
+        "type": "object",
+        "required": true
+      }
+    },
     "summary": "Add a sparse mesh shape channel",
     "notes": "Shape deltas use local bind-space metre offsets. Supported kinds are expression, corrective and body; corrective shapes require joint, non-zero axis and increasing angle range.",
     "access": "write",
     "tags": "mesh|shapes|morph|expression|corrective"
   },
   "mesh.shapes.set_weight": {
-    "params": {"object": {"type": "string", "required": true}, "shape": {"type": "string", "required": true}, "weight": {"type": "float", "required": true}},
+    "params": {
+      "object": {
+        "type": "string",
+        "required": true
+      },
+      "shape": {
+        "type": "string",
+        "required": true
+      },
+      "weight": {
+        "type": "float",
+        "required": true
+      }
+    },
     "summary": "Set a mesh shape channel weight",
     "notes": "Weight must be finite and in [0,1]. The standard scene geometry invalidation path refreshes CPU, raster and ray-tracing consumers.",
     "access": "write",
     "tags": "mesh|shapes|morph|weight"
   },
-  "mech.create": {"summary": "Create a mechanical rig", "access": "write", "params": {"name": {"type": "string", "required": true}, "definition": {"type": "object", "required": true}}, "tags": "mech|create|vehicle"},
-  "mech.get": {"summary": "Read a mechanical rig definition", "access": "read", "params": {"name": {"type": "string", "required": true}}, "tags": "mech|get|vehicle"},
-  "mech.set_part": {"summary": "Patch one mechanical rig part", "access": "write", "params": {"name": {"type": "string", "required": true}, "part": {"type": "object", "required": true}}, "tags": "mech|part|vehicle"},
-  "mech.set_channel": {"summary": "Set a mechanical rig channel", "access": "write", "params": {"name": {"type": "string", "required": true}, "channel": {"type": "string", "required": true}, "value": {"type": "float", "required": true}}, "tags": "mech|channel|vehicle"},
-  "mech.get_channels": {"summary": "Read mechanical rig channels", "access": "read", "params": {"name": {"type": "string", "required": true}}, "tags": "mech|channels|vehicle"},
-  "mech.state": {"summary": "Read mechanical rig state", "access": "read", "params": {"name": {"type": "string", "required": true}}, "tags": "mech|state|vehicle"},
-  "mech.remove": {"summary": "Remove a mechanical rig", "access": "write", "params": {"name": {"type": "string", "required": true}}, "tags": "mech|remove|vehicle"},
-  "mech.load": {"summary": "Load a mechanical rig definition", "access": "write", "notes": "Requires FilesRead and SceneWrite.", "params": {"name": {"type": "string", "required": true}, "path": {"type": "string", "required": true}}, "tags": "mech|load|vehicle"},
-  "mech.save": {"summary": "Save a mechanical rig definition", "access": "write", "notes": "Requires FilesWrite and SceneWrite.", "params": {"name": {"type": "string", "required": true}, "path": {"type": "string", "required": true}}, "tags": "mech|save|vehicle"},
-  "mech.set_mode": {"summary": "Set the mechanical rig mode", "access": "write", "params": {"name": {"type": "string", "required": true}, "mode": {"type": "string", "required": true}}, "tags": "mech|mode|vehicle"},
+  "mech.create": {
+    "summary": "Create a mechanical rig",
+    "access": "write",
+    "params": {
+      "name": {
+        "type": "string",
+        "required": true
+      },
+      "definition": {
+        "type": "object",
+        "required": true
+      }
+    },
+    "tags": "mech|create|vehicle"
+  },
+  "mech.get": {
+    "summary": "Read a mechanical rig definition",
+    "access": "read",
+    "params": {
+      "name": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "tags": "mech|get|vehicle"
+  },
+  "mech.set_part": {
+    "summary": "Patch one mechanical rig part",
+    "access": "write",
+    "params": {
+      "name": {
+        "type": "string",
+        "required": true
+      },
+      "part": {
+        "type": "object",
+        "required": true
+      }
+    },
+    "tags": "mech|part|vehicle"
+  },
+  "mech.set_channel": {
+    "summary": "Set a mechanical rig channel",
+    "access": "write",
+    "params": {
+      "name": {
+        "type": "string",
+        "required": true
+      },
+      "channel": {
+        "type": "string",
+        "required": true
+      },
+      "value": {
+        "type": "float",
+        "required": true
+      }
+    },
+    "tags": "mech|channel|vehicle"
+  },
+  "mech.get_channels": {
+    "summary": "Read mechanical rig channels",
+    "access": "read",
+    "params": {
+      "name": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "tags": "mech|channels|vehicle"
+  },
+  "mech.state": {
+    "summary": "Read mechanical rig state",
+    "access": "read",
+    "params": {
+      "name": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "tags": "mech|state|vehicle"
+  },
+  "mech.remove": {
+    "summary": "Remove a mechanical rig",
+    "access": "write",
+    "params": {
+      "name": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "tags": "mech|remove|vehicle"
+  },
+  "mech.load": {
+    "summary": "Load a mechanical rig definition",
+    "access": "write",
+    "notes": "Requires FilesRead and SceneWrite.",
+    "params": {
+      "name": {
+        "type": "string",
+        "required": true
+      },
+      "path": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "tags": "mech|load|vehicle"
+  },
+  "mech.save": {
+    "summary": "Save a mechanical rig definition",
+    "access": "write",
+    "notes": "Requires FilesWrite and SceneWrite.",
+    "params": {
+      "name": {
+        "type": "string",
+        "required": true
+      },
+      "path": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "tags": "mech|save|vehicle"
+  },
+  "mech.set_mode": {
+    "summary": "Set the mechanical rig mode",
+    "access": "write",
+    "params": {
+      "name": {
+        "type": "string",
+        "required": true
+      },
+      "mode": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "tags": "mech|mode|vehicle"
+  },
+  "mech.set_driver": {
+    "summary": "Select or release the vehicle driven by Input Map and gamepad controls",
+    "access": "write",
+    "params": {
+      "name": {
+        "type": "string",
+        "required": true
+      },
+      "enabled": {
+        "type": "bool",
+        "required": false
+      },
+      "active": {
+        "type": "bool",
+        "required": false
+      }
+    },
+    "tags": "mech|driver|vehicle|input"
+  },
+  "mech.reset": {
+    "summary": "Reset a mechanical rig or vehicle pose, velocity, and driver channels",
+    "access": "write",
+    "params": {
+      "name": {
+        "type": "string",
+        "required": true
+      },
+      "position": {
+        "type": "array",
+        "required": false
+      },
+      "yaw": {
+        "type": "number",
+        "required": false
+      }
+    },
+    "tags": "mech|reset|vehicle|pose"
+  },
+  "mech.get_chase_camera": {
+    "summary": "Read the active vehicle chase camera configuration",
+    "access": "read",
+    "params": {},
+    "tags": "mech|camera|vehicle"
+  },
+  "mech.set_chase_camera": {
+    "summary": "Update vehicle chase camera mode and follow parameters",
+    "access": "write",
+    "params": {
+      "mode": {
+        "type": "string",
+        "required": false
+      },
+      "distance": {
+        "type": "number",
+        "required": false
+      },
+      "height": {
+        "type": "number",
+        "required": false
+      },
+      "stiffness": {
+        "type": "number",
+        "required": false
+      },
+      "look_ahead": {
+        "type": "number",
+        "required": false
+      },
+      "speed_pullback": {
+        "type": "number",
+        "required": false
+      },
+      "min_ground_clearance": {
+        "type": "number",
+        "required": false
+      }
+    },
+    "tags": "mech|camera|vehicle"
+  },
   "rig.face.get": {
     "summary": "Read the current character face controls",
     "notes": "Returns target, expression, strength, jaw, tongue and enabled state for the named character.",
     "access": "read",
     "params": {
-      "character": {"description": "Character import name", "type": "string", "required": true}
+      "character": {
+        "description": "Character import name",
+        "type": "string",
+        "required": true
+      }
     },
     "tags": "rig|face|expression|jaw|tongue"
   },
@@ -11112,14 +11585,185 @@
     "notes": "Target is [x,y,z] or null; strength is 0..1, jaw is 0..35 degrees, and tongue is rest, pant or lick.",
     "access": "write",
     "params": {
-      "character": {"description": "Character import name", "type": "string", "required": true},
-      "target": {"description": "Look target [x,y,z] or null", "type": "object"},
-      "expression": {"description": "Data-defined expression name", "type": "string"},
-      "strength": {"description": "Expression strength in [0,1]", "type": "float"},
-      "jaw": {"description": "Jaw opening in degrees [0,35]", "type": "float"},
-      "tongue": {"description": "Tongue mode: rest, pant or lick", "type": "string"},
-      "enabled": {"description": "Enable face layer", "type": "bool"}
+      "character": {
+        "description": "Character import name",
+        "type": "string",
+        "required": true
+      },
+      "target": {
+        "description": "Look target [x,y,z] or null",
+        "type": "object"
+      },
+      "expression": {
+        "description": "Data-defined expression name",
+        "type": "string"
+      },
+      "strength": {
+        "description": "Expression strength in [0,1]",
+        "type": "float"
+      },
+      "jaw": {
+        "description": "Jaw opening in degrees [0,35]",
+        "type": "float"
+      },
+      "tongue": {
+        "description": "Tongue mode: rest, pant or lick",
+        "type": "string"
+      },
+      "enabled": {
+        "description": "Enable face layer",
+        "type": "bool"
+      }
     },
     "tags": "rig|face|expression|jaw|tongue"
+  },
+  "control.list": {
+    "summary": "List unified control rig controls and current values for a character",
+    "access": "read",
+    "params": {
+      "character": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "tags": "control|rig|list|animation"
+  },
+  "control.get": {
+    "summary": "Get one control definition and current state",
+    "access": "read",
+    "params": {
+      "character": {
+        "type": "string",
+        "required": true
+      },
+      "control": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "tags": "control|rig|get"
+  },
+  "control.set": {
+    "summary": "Set values on a control (IK target, FK delta, or driven control)",
+    "access": "write",
+    "params": {
+      "character": {
+        "type": "string",
+        "required": true
+      },
+      "control": {
+        "type": "string",
+        "required": true
+      },
+      "value": {
+        "type": "object",
+        "required": true
+      }
+    },
+    "tags": "control|rig|set|pose"
+  },
+  "control.select": {
+    "summary": "Select a control (syncs selection with its anchor bone)",
+    "access": "write",
+    "params": {
+      "character": {
+        "type": "string",
+        "required": true
+      },
+      "control": {
+        "type": "string",
+        "required": true
+      },
+      "add": {
+        "type": "boolean",
+        "required": false
+      }
+    },
+    "tags": "control|rig|select"
+  },
+  "control.reset": {
+    "summary": "Reset a control to its matched rest pose or default value",
+    "access": "write",
+    "params": {
+      "character": {
+        "type": "string",
+        "required": true
+      },
+      "control": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "tags": "control|rig|reset"
+  },
+  "control.mirror": {
+    "summary": "Mirror a control pose to its opposite side pair",
+    "access": "write",
+    "params": {
+      "character": {
+        "type": "string",
+        "required": true
+      },
+      "control": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "tags": "control|rig|mirror"
+  },
+  "rig.set_studio_stage": {
+    "summary": "Switch Character Studio mode/stage and optional Build step",
+    "access": "SceneWrite",
+    "params": {
+      "stage": {
+        "type": "string",
+        "required": true,
+        "description": "build|control|animate|test"
+      },
+      "step": {
+        "type": "string",
+        "required": false,
+        "description": "proportions|skeleton|skinning|surface|face"
+      }
+    },
+    "notes": "Studio only. Updates the authoritative stage/step in CharacterStudio.",
+    "tags": "rig|studio|stage|ui"
+  },
+  "terrain.tracks.get": {
+    "summary": "Get terrain ground track/mud field settings",
+    "access": "read",
+    "params": {},
+    "tags": "terrain|tracks|mud|vehicle"
+  },
+  "terrain.tracks.set": {
+    "summary": "Configure terrain ground track/mud field",
+    "access": "write",
+    "params": {
+      "enabled": {
+        "type": "boolean",
+        "required": false
+      },
+      "soil_mode": {
+        "type": "string",
+        "required": false
+      },
+      "moisture_override": {
+        "type": "number",
+        "required": false
+      }
+    },
+    "tags": "terrain|tracks|mud|vehicle"
+  },
+  "terrain.tracks.clear": {
+    "summary": "Clear all stamped terrain track tiles and stats",
+    "access": "write",
+    "params": {},
+    "tags": "terrain|tracks|mud|clear"
+  },
+  "terrain.tracks.stats": {
+    "summary": "Read terrain track tile count, memory, sinkage, drag and step time",
+    "access": "read",
+    "params": {},
+    "tags": "terrain|tracks|stats"
   }
 }

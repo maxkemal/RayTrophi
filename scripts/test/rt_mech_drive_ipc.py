@@ -5,19 +5,23 @@ solver, so a vehicle that is simulated but never drawn fails here.
 """
 from __future__ import annotations
 
+import argparse
 import math
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rt_ipc import RtIpc  # noqa: E402
+from rt_ipc import RtIpc, RtIpcError  # noqa: E402
 
 RADIUS = 0.35
 WHEELS = {"fl": (0.85, 1.3), "fr": (-0.85, 1.3), "rl": (0.85, -1.3), "rr": (-0.85, -1.3)}
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--four-wheel", action="store_true", help="Exercise the optional transfer case")
+    args = parser.parse_args()
     call = RtIpc().call
     failures = []
 
@@ -49,9 +53,15 @@ def main() -> int:
         wheels.append({"part": key, "radius": RADIUS, "width": 0.22, "travel": 0.2, "spring_hz": 1.6,
                        "damping": 0.6, "steer": 1.0 if z > 0 else 0.0, "drive": 0.0 if z > 0 else 1.0,
                        "brake": 1.0, "handbrake": 0.0 if z > 0 else 1.0})
-    call("mech.create", name="car", definition={
+    definition = {
         "body": {"object": "Body", "mass": 1200.0, "center_of_mass": [0, 0.1, 0]},
-        "parts": parts, "wheels": wheels})
+        "parts": parts, "wheels": wheels}
+    if args.four_wheel:
+        definition["drivetrain"] = {
+            "front": {"wheels": ["fl", "fr"], "rigid": True, "anti_roll": 3200},
+            "rear": {"wheels": ["rl", "rr"], "rigid": True, "anti_roll": 2400},
+            "low_ratio": 2.6, "lock_seconds": 0.25, "lock_torque": 3500}
+    call("mech.create", name="car", definition=definition)
     try:
         call("scene.set_transform", name="Body", translation=[0, 1.0, 0])
         time.sleep(0.2)
@@ -66,11 +76,35 @@ def main() -> int:
         check("wheel_on_ground", abs(wheel[1] - RADIUS) < 0.05, f"y={wheel[1]:.3f} expected={RADIUS}")
 
         spin0 = call("mech.state", name="car")["derived"].get("wheel.2.spin", 0.0)
+        if args.four_wheel:
+            inputs = call("mech.get_channels", name="car")
+            check("default_4H", inputs["drive.range"] == 1, str(inputs["drive.range"]))
+            for key, bad in (("drive.range", 1.5), ("lock.front", -1), ("lock.rear", 2)):
+                try:
+                    channels(**{key: bad})
+                except RtIpcError as exc:
+                    check("reject_" + key, "requires drivetrain" in str(exc), str(exc))
+                else:
+                    check("reject_" + key, False, str(bad))
+            channels(**{"drive.range": 2, "lock.center": 1, "lock.front": 1, "lock.rear": 1})
+            time.sleep(0.6)
+            data = call("mech.state", name="car")["derived"]
+            check("low_range", abs(data["drive.ratio"] - 2.6) < 1e-4, str(data["drive.ratio"]))
+            for axle in ("front", "center", "rear"):
+                value = data[f"drive.{axle}_lock"]
+                check(axle + "_lock", value == 1, str(value))
+            channels(**{"drive.range": 1, "lock.center": 0, "lock.front": 0, "lock.rear": 0})
+            time.sleep(0.6)
         channels(throttle=1.0)
         time.sleep(3)
         c = place("Body")
         check("drives_forward", c[2] - b[2] > 3 and abs(c[0] - b[0]) < 0.5, f"dz={c[2] - b[2]:.2f} dx={c[0] - b[0]:.2f}")
         state = call("mech.state", name="car")
+        if args.four_wheel:
+            for i in range(4):
+                values = [state["derived"][f"wheel.{i}.{key}"] for key in ("speed", "torque", "load")]
+                check(f"wheel_{i}", all(map(math.isfinite, values)) and values[0] > 0 and values[2] > 0,
+                      str(values))
         check("wheels_turn", state["derived"].get("wheel.2.spin", 0.0) != spin0, f"rpm={state['derived'].get('engine.rpm', 0):.0f}")
 
         channels(throttle=0.4, steer=0.5)

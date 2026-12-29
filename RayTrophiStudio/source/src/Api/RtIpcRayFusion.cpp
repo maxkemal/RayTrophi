@@ -242,6 +242,8 @@ bool dispatchRayFusionIpc(const std::string& method, const nlohmann::json& param
             return json{{"hardware_rt", a.hardware_rt}, {"ready", a.ready},
                 {"blas_count", a.blas_count}, {"instance_count", a.instance_count},
                 {"instances_skipped", a.instances_skipped},
+                {"instances_dropped_cap", a.instances_dropped_cap},
+                {"groups_dropped_cap", a.groups_dropped_cap},
                 {"meshes_skipped", a.meshes_skipped},
                 {"as_bytes", a.as_bytes}, {"last_build_ms", a.last_build_ms},
                 {"builds", a.builds},
@@ -387,7 +389,21 @@ bool dispatchRayFusionIpc(const std::string& method, const nlohmann::json& param
                 {"minimum", {p.minimum[0], p.minimum[1], p.minimum[2]}},
                 {"minimum_cell", {p.minimum[0], p.minimum[1], p.minimum[2]}},
                 {"minimum_world", {p.minimum_world[0], p.minimum_world[1], p.minimum_world[2]}},
-                {"spacing", p.spacing}, {"max_slots", p.max_slots}};
+                {"spacing", p.spacing}, {"max_slots", p.max_slots},
+                {"cascade_request", p.cascade_request},
+                {"cascade_count", p.cascade_count},
+                {"cascade_reason", p.cascade_reason},
+                {"batch_probes", p.batch_probes},
+                {"cascades", [&p] {
+                    json rows = json::array();
+                    for (const auto& c : p.cascades)
+                        rows.push_back({{"index", c.index}, {"spacing", c.spacing},
+                            {"counts", {c.counts[0], c.counts[1], c.counts[2]}},
+                            {"extent_m", {c.extent_m[0], c.extent_m[1], c.extent_m[2]}},
+                            {"valid", c.valid}, {"total", c.total}, {"pending", c.pending},
+                            {"fill_seconds", c.fill_seconds}, {"filling", c.filling}});
+                    return rows;
+                }()}};
         });
         return true;
     }
@@ -412,6 +428,22 @@ bool dispatchRayFusionIpc(const std::string& method, const nlohmann::json& param
         result = enqueue([fill](UIContext&) {
             const bool applied = rtapi::setRayFusionProbeShadowFill(fill);
             return json{{"applied", applied}, {"shadow_fill", rtapi::rayFusionProbeShadowFill()}};
+        });
+        return true;
+    }
+    if (method == "rayfusion.set_probe_cascades") {
+        if (params.size() != 1 || !params.contains("count") || !params["count"].is_number_integer())
+            throw std::invalid_argument(
+                "rayfusion.set_probe_cascades requires only integer 'count' (0 = auto, 1..3)");
+        const int64_t count = params["count"].get<int64_t>();
+        if (count < 0 || count > 3)
+            throw std::invalid_argument("'count' must be 0 (auto) or 1..3");
+        result = enqueue([count](UIContext&) {
+            const bool applied = rtapi::setRayFusionProbeCascades(static_cast<int>(count));
+            const auto p = rtapi::rayFusionProbeFieldStatus();
+            // cascade_count is what ran in the last frame, not the new request.
+            return json{{"applied", applied}, {"cascade_request", p.cascade_request},
+                {"cascade_count", p.cascade_count}, {"cascade_reason", p.cascade_reason}};
         });
         return true;
     }

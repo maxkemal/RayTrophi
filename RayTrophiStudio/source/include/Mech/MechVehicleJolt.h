@@ -30,7 +30,8 @@ public:
     bool valid() const;
     RayTrophiSim::JoltIntegration::JoltWorld* world() const;
 
-    void applyChannels(const Channels& channels);
+    void applyChannels(const Channels& channels, double dt = 1.0 / 60.0);
+    void resetPose(const Matrix4x4& world);
     void setLinearVelocity(const Vec3& velocityMps);
     Vec3 linearVelocity() const;
     Vec3 position() const;

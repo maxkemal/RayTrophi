@@ -582,6 +582,20 @@ float cloudLayerOwnDensity(int li, vec3 p, float alt, bool detail,
     if (flow.z > 0.0) topFrac = mix(topFrac, max(flow.z, 0.25), cellW);
     topFrac = mix(topFrac, 1.0, skirt * skirt);   // full depth only at the wall
     if (stormRegion) topFrac = 1.0;
+    // B1-4 normal cumulus cauliflower puffiness (default 0.0 = off / bit-identical).
+    // Packed into layers[1].f.w (layers[0].f.w is shelter_material_id + 1).
+    // Weighted by `convective` so stratus/cirrus stay unaffected (~0).
+    // Reuses existing nL.g/nL.b (zero extra texture fetches) with high-contrast
+    // smoothstep domes and valleys so puffiness=0.8-1.0 reads as distinct
+    // cauliflower lobes instead of a subtle ceiling shift.
+    float kLayerPuffiness = clamp(cloudParams.layers[1].f.w, 0.0, 1.0);
+    if (kLayerPuffiness > 0.0 && !stormRegion) {
+        float puffW = kLayerPuffiness * convective;
+        float lobeShape = smoothstep(0.22, 0.72, nL.g * 0.65 + nL.b * 0.35);
+        float baseCeil = topFrac - (0.22 * puffW) * smoothstep(0.55, 0.98, topFrac);
+        float lobePush = (lobeShape - 0.38) * 2.0 * (0.48 * puffW);
+        topFrac = clamp(baseCeil + lobePush, 0.16, 0.985);
+    }
     float hh = h / topFrac;
     if (stormRegion) hh = (alt - L.g.x) / max(L.g.y, 1.0);
     if (hh >= 1.0) return 0.0;
@@ -711,6 +725,12 @@ float cloudLayerOwnDensity(int li, vec3 p, float alt, bool detail,
         // detail octaves (independent of the lobe field, so they float free).
         float pieces = smoothstep(0.6, 0.82, d.g * 0.6 + d.b * 0.4) * (1.0 - body) * rag;
         dens *= max(body, pieces * 0.85);
+    }
+    if (kLayerPuffiness > 0.0 && !stormRegion) {
+        float edgeW = kLayerPuffiness * convective;
+        float rim = clamp((dens - mix(0.0, 0.16, edgeW)) /
+                          max(1.0 - mix(0.0, 0.38, edgeW), 0.1), 0.0, 1.0);
+        dens = mix(dens, rim * rim * (3.0 - 2.0 * rim), edgeW);
     }
     return dens * covScale * L.b.x;
 }
@@ -955,6 +975,19 @@ float cloudShellDensity(vec3 p, float alt, bool detail, out float baseDensity) {
     }
 
     // ── Anvil: a WEDGE under the tropopause ──
+    // B1-4 cauliflower puffiness read from layers[1].f.w (default 0.0 = off / bit-identical).
+    // Signed displacement carves valleys AND pushes crowns (previous max() only added puffs),
+    // while tightening the edge ramp from 70 m to 22 m for crisp lobe boundaries.
+    float kTowerPuffiness = clamp(cloudParams.layers[1].f.w, 0.0, 1.0);
+    if (kTowerPuffiness > 0.0 && inside > -520.0 * kTowerPuffiness) {
+        float rawLobe = textureLod(cloudBaseNoise, relW / (kTowerBillowScaleM * 0.65) + phase, 1.0).g;
+        float lobe = smoothstep(0.18, 0.78, rawLobe);
+        float ceilFade = 1.0 - smoothstep(0.82, 0.98, h / max(anvilH, 0.2));
+        float pushM = (lobe - 0.42) * 2.0 * 620.0 * kTowerPuffiness * ceilFade;
+        float edgeM = mix(70.0, 22.0, kTowerPuffiness);
+        float pushedTower = smoothstep(0.0, edgeM, inside + pushM) * smoothstep(0.0, 120.0, aboveBase) * cell.r;
+        towerD = clamp(pushedTower, 0.0, cell.r);
+    }
     // Thick (~1.5 km) over the tower it grows out of, thinning toward its
     // downwind edge -- the underside rises with the distance, the top stays
     // flat (domed a little over the core). A constant-thickness band drew a

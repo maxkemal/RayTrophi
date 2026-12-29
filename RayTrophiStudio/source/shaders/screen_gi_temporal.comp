@@ -1,0 +1,166 @@
+#version 460
+// Screen GI temporal accumulation: raw trace + last frame's history -> history.
+// The raster motion vectors of this frame are written by the main pass, which
+// runs AFTER screen GI, so reprojection uses the previous GI frame's matrix and
+// accepts a history texel only where it lies on this pixel's surface. Anything
+// that moved (objects, skinned characters, wind) therefore loses or shortens its
+// history instead of dragging it along.
+layout(local_size_x=8,local_size_y=8) in;
+#include "screen_gi_pixel.glsl"
+layout(set=0,binding=1,std430) readonly buffer RawGi { uvec4 rawMeta; vec4 rawGate; GiPixel raw[]; };
+layout(set=0,binding=16,std430) writeonly buffer HistoryOut { uvec4 outMeta; vec4 outGate; GiPixel accumulated[]; };
+layout(set=0,binding=17,std430) readonly buffer HistoryIn { uvec4 inMeta; vec4 inGate; GiPixel history[]; };
+layout(set=0,binding=20,std430) readonly buffer GiFrame {
+    mat4 prevViewProj; // matrix that rasterized the history
+    vec4 eye;          // xyz camera position, w = 1 when history is usable
+    vec4 footprint;    // x per unit distance, y orthographic, z max frames, w cap after a lighting change (0 = none)
+} frame;
+#include "screen_gi_push.glsl"
+#include "screen_gi_stats.glsl"
+
+void main() {
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size=ivec2(pc.shape.xy);
+    if (any(greaterThanEqual(p,size))) return;
+    uint i=uint(p.y)*pc.shape.x+uint(p.x);
+    GiPixel current=raw[i];
+    if (current.depth>=1.0) { current.history=0u; accumulated[i]=current; return; }
+
+    vec3 world=current.position;
+    vec3 n=giUnpackNormal(current.normal);
+    vec3 toEye=frame.eye.xyz-world;
+    float dist=length(toEye);
+    float scale=float(pc.full.z);
+    float footprint=frame.footprint.x*dist+frame.footprint.y;
+    // D32 perspective depth with a 1 cm near plane resolves about dist^2 * 6e-6.
+    float tolerance=footprint*scale*1.5+dist*dist*1.5e-5+0.002;
+    float facing=max(abs(dot(n,toEye))/max(dist,1e-5),0.2);
+    float reach=footprint*scale*3.0/facing+tolerance;
+
+    // Neighbourhood of the current frame on the same surface.
+    // 3x3: the reads of a wider window cost more than they steady the clamp.
+    vec3 mean=vec3(0), square=vec3(0);
+    bool missing = !giCheckerActive(p);
+    float count = 0.0, surfaceCount = 0.0;
+    vec2 localVis = vec2(0);
+    // Four axial neighbours for holes, centre and diagonals for fresh samples.
+    for (int y=-1;y<=1;++y) for (int x=-1;x<=1;++x) {
+        ivec2 q=p+ivec2(x,y);
+        if (!giCheckerActive(q) || any(lessThan(q,ivec2(0))) || any(greaterThanEqual(q,size))) continue;
+        GiPixel s=raw[uint(q.y)*pc.shape.x+uint(q.x)];
+        vec3 delta=s.position-world;
+        if (s.depth>=1.0 || abs(dot(n,delta))>tolerance || dot(delta,delta)>reach*reach ||
+            dot(n,giUnpackNormal(s.normal))<0.7) continue;
+        surfaceCount += 1.0;
+        localVis += vec2(s.visibility.x,1.0)*s.visibility.y;
+        mean += s.light.rgb*s.light.w;
+        square += s.light.rgb*s.light.rgb*s.light.w;
+        count += s.light.w;
+    }
+    if (count>0.0) { mean/=count; square/=count; }
+    if (missing && surfaceCount>0.0) {
+        current.light = vec4(mean,count/surfaceCount);
+        if (localVis.y>0.0)
+            current.visibility = vec2(localVis.x/localVis.y,localVis.y/surfaceCount);
+    }
+
+    vec3 histColor=vec3(0);
+    float histConf=0.0, histLen=0.0, histFast=0.0, weights=0.0, colorWeights=0.0;
+    float planeError=0.0, visSum=0.0, visShare=0.0, visWeights=0.0;
+    vec4 clip=frame.prevViewProj*vec4(world,1.0);
+    if (frame.eye.w>0.5 && clip.w>1e-6) {
+        vec2 uv=clip.xy/clip.w*0.5+0.5;
+        vec2 g=uv*vec2(pc.full.xy)/scale-0.5;
+        ivec2 base=ivec2(floor(g));
+        vec2 f=g-vec2(base);
+        for (int y=0;y<2;++y) for (int x=0;x<2;++x) {
+            ivec2 q=base+ivec2(x,y);
+            if (any(lessThan(q,ivec2(0))) || any(greaterThanEqual(q,size))) continue;
+            GiPixel h=history[uint(q.y)*pc.shape.x+uint(q.x)];
+            if (h.depth>=1.0) continue;
+            vec2 packed=unpackHalf2x16(h.history);
+            if (!(packed.x>0.0)) continue;
+            vec3 delta=h.position-world;
+            float plane=abs(dot(n,delta));
+            // Same surface, or simply the same spot: depth normals of foliage
+            // change with every jittered frame and must not restart it.
+            float agreement = dot(n,giUnpackNormal(h.normal));
+            float displacement = length(delta);
+            bool sameSurface = plane<=tolerance && displacement<=reach && agreement>=0.7;
+            // Without a wind tag, allow jittering leaf normals only very near
+            // the reprojected point. Keep silhouette/disocclusion rejection.
+            bool sameSpot = displacement < footprint*scale*2.0+tolerance;
+            if (!sameSurface && !sameSpot) continue;
+            float w=(x==0?1.0-f.x:f.x)*(y==0?1.0-f.y:f.y)+1e-3;
+            weights+=w;
+            histLen+=packed.x*w;
+            histFast+=packed.y*w;
+            histConf+=h.light.w*w;
+            histColor+=h.light.rgb*h.light.w*w;
+            colorWeights+=h.light.w*w;
+            planeError += max(min(plane/tolerance,1.0), 1.0-smoothstep(0.4,0.8,agreement))*w;
+            if (h.visibility.y>0.0) {
+                visSum+=h.visibility.x*h.visibility.y*w; visShare+=h.visibility.y*w; visWeights+=w;
+            }
+        }
+    }
+
+    // A reconstructed checker hole shares samples with the preceding frame.
+    // Count it less once reliable history exists to avoid alternating flicker.
+    float stepWeight = missing ? (surfaceCount>0.0 ? 0.35 : 0.0) : 1.0;
+    if (missing && weights > 0.0 && histLen > 4.0 * weights)
+        stepWeight *= 0.5;
+    float maxFrames=max(frame.footprint.z,1.0);
+    float len=0.0;
+    float fast=giLuminance(mean);
+    if (weights>0.0) {
+        float cap=maxFrames;
+        if (frame.footprint.w>0.0) cap=min(cap,frame.footprint.w);
+        // Accepted but off the plane: the surface is animating (wind, skin).
+        cap=min(cap,mix(maxFrames,min(maxFrames,10.0),smoothstep(0.6,1.0,planeError/weights)));
+        histLen/=weights; histFast/=weights; histConf/=weights;
+        histColor=colorWeights>0.0?histColor/colorWeights:vec3(0);
+        // A changed sun or lamp shows in this frame: history may not leave the
+        // neighbourhood of the current samples. Wide in steady state, because
+        // 1 spp lighting is heavy tailed and a tight box would darken it.
+        // A lighting change tightens it.
+        if (count>=3.0 && histConf>0.0) {
+            vec3 sigma=sqrt(max(square-mean*mean,vec3(0)));
+            vec3 extent=frame.footprint.w>0.0 ? sigma+mean*0.05+1e-4
+                                               : sigma*4.0+mean*0.5+0.01;
+            histColor=clamp(histColor,max(mean-extent,vec3(0)),mean+extent);
+        }
+        // Short against long luminance catches changes the CPU cannot see.
+        fast=count>0.0?mix(histFast,giLuminance(mean),0.25):histFast;
+        float longTerm=giLuminance(histColor);
+        float change=abs(fast-longTerm)/(max(fast,longTerm)+0.02);
+        // Checkerboard 1 spp samples are noisy: only a large, sustained step counts.
+        cap=min(cap,mix(maxFrames,min(maxFrames,6.0),smoothstep(0.65,0.95,change)));
+        len=max(min(histLen,cap-stepWeight),0.0);
+    }
+
+    GiPixel result=current;
+    // Don't age a carried sample. Neighbour estimates have less influence
+    // than a real ray, especially on single-pixel blades with no valid taps.
+    float age = len+stepWeight;
+    float a = age>0.0 ? stepWeight/age : 0.0;
+    if (len>0.0) {
+        float oldWeight=histConf*(1.0-a), newWeight=current.light.w*a;
+        float total=oldWeight+newWeight;
+        result.light=vec4(total>0.0?(histColor*oldWeight+current.light.rgb*newWeight)/total:vec3(0),total);
+        if (visWeights>0.0) {
+            vec2 old=vec2(visSum/visShare,visShare/visWeights);
+            result.visibility=current.visibility.y>0.0
+                ? vec2(mix(old.x,current.visibility.x,a),mix(old.y,current.visibility.y,a))
+                : old;
+        }
+    }
+    result.history=packHalf2x16(vec2(age,clamp(fast,0.0,60000.0)));
+    accumulated[i]=result;
+
+    if (giStatsPixel(p)) {
+        atomicAdd(giStats.temporalSampled,1u);
+        atomicAdd(giStats.historyLenQ,uint(age*16.0));
+        if (len<=0.0) atomicAdd(giStats.rejected,1u);
+    }
+}

@@ -1,4 +1,5 @@
 #include "Mech/MechScene.h"
+#include "Terrain/GroundTrackService.h"
 #include "Core/RuntimeSimulationClock.h"
 #include "NightSkySync.h"
 #include <sstream>
@@ -192,6 +193,11 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
     tickLivingWorld(scene, input.world, world_dt);
     if (scene.rigid_body_system) {
         if (Mech::hasActiveVehicles(scene)) {
+            static bool s_trackSamplerInstalled = false;
+            if (!s_trackSamplerInstalled) {
+                Terrain::installTerrainTrackLayerSampler();
+                s_trackSamplerInstalled = true;
+            }
             scene.rigid_body_system->ensureSharedWorld();
         }
         Mech::setPhysicsWorld(scene, scene.rigid_body_system->joltWorld());
@@ -279,6 +285,16 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
             // need no solver fence (the no-runtime path above runs them without
             // one as well).
             tickSurfaces(scene, std::clamp(input.dt_seconds, 0.0f, 1.0f / 30.0f));
+            const bool pt_active = Game::playtestActive();
+            const float mech_alpha = (fixed_rate_live && pt_active)
+                                         ? std::clamp(accumulator_ / step_dt, 0.0f, 1.0f)
+                                         : interp_.alpha;
+            if (Mech::applyInterpolatedVisuals(scene, mech_alpha)) {
+                result.render_updated = true;
+            }
+            if (Mech::updateChaseCamera(scene, input.dt_seconds, mech_alpha, pt_active)) {
+                result.render_updated = true;
+            }
             const double idle_ms = std::chrono::duration<double, std::milli>(
                 std::chrono::steady_clock::now() - demo_frame_start).count();
             for (const auto& hooks : Game::registry().hooks()) {
@@ -337,7 +353,18 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
         RTPERF_FRAME_SCOPE("simulation.timeline");
         scene.updateSimulationTimeline(input.timeline_frame, input.playing, dt, 24.0f,
                                        input.live_mode, input.ui_editing, live_steps);
+        Mech::setLastPhysicsStepCount(fixed_rate_live ? live_steps : 1);
         if (Mech::tickAfterPhysics(scene, fixed_rate_live ? dt * static_cast<float>(live_steps) : dt)) {
+            result.render_updated = true;
+        }
+        const bool pt_active = Game::playtestActive();
+        const float mech_alpha = (fixed_rate_live && pt_active)
+                                     ? std::clamp(accumulator_ / liveStepSeconds(), 0.0f, 1.0f)
+                                     : interp_.alpha;
+        if (Mech::applyInterpolatedVisuals(scene, mech_alpha)) {
+            result.render_updated = true;
+        }
+        if (Mech::updateChaseCamera(scene, input.dt_seconds, mech_alpha, pt_active)) {
             result.render_updated = true;
         }
     }

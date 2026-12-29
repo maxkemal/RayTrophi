@@ -25,7 +25,7 @@ inline void DrawScreenGiGroup() {
     if (settings.enabled) {
         int samples = settings.samples == 4 ? 2 : (settings.samples == 2 ? 1 : 0);
         ImGui::SetNextItemWidth(RtDiag::labelWidth());
-        if (ImGui::Combo("Rays / pixel##ScreenGi", &samples, "1\0" "2\0" "4\0")) {
+        if (ImGui::Combo("Rays / active pixel##ScreenGi", &samples, "1\0" "2\0" "4\0")) {
             settings.samples = 1u << samples; changed = true;
         }
         int radius = int(settings.filterRadius);
@@ -36,8 +36,16 @@ inline void DrawScreenGiGroup() {
         ImGui::SetNextItemWidth(RtDiag::labelWidth());
         changed = ImGui::DragFloat("Ray distance##ScreenGi", &settings.maxDistance,
                                    0.5f, 0.1f, 10000.0f, "%.1f") || changed;
-        RtDiag::Help("Geometry beyond this distance is approximated by the environment, "
-                     "so a short distance reads open sky where a wall actually stands.");
+        RtDiag::Help("Legacy upper limit. Contact rays never travel beyond 3 m.");
+        ImGui::SetNextItemWidth(RtDiag::labelWidth());
+        changed = ImGui::DragFloat("Near distance##ScreenGi", &settings.nearDistance,
+                                   0.1f, 0.1f, 3.0f, "%.1f") || changed;
+        RtDiag::Help("Alternate pixels each frame. Misses use probes or ambient light.");
+        int resolution = settings.resolutionScale == 1 ? 1 : 0;
+        ImGui::SetNextItemWidth(RtDiag::labelWidth());
+        if (ImGui::Combo("Resolution##ScreenGi", &resolution, "Half\0Full\0")) {
+            settings.resolutionScale = resolution == 1 ? 1u : 2u; changed = true;
+        }
     }
     if (changed) rtapi::setScreenGi(settings, error);
 
@@ -46,12 +54,10 @@ inline void DrawScreenGiGroup() {
         if (!m.measured) {
             RtDiag::Row("measurement", "none yet");
         } else {
-            RtDiag::Row("sky visibility", "%.3f  (%.0f%% of px)",
+            RtDiag::Row("contact openness", "%.3f  (%.0f%% of px)",
                         m.mean_sky_visibility, m.visibility_coverage * 100.0f);
-            RtDiag::Help("Cosine-weighted fraction of the hemisphere that reached sky, measured "
-                         "from rays already traced this frame. In a closed room this must be far "
-                         "below 1; near 1 means the occlusion measurement is not reaching the "
-                         "shader. One frame behind, sampled from 1/64 of pixels.");
+            RtDiag::Help("Local openness within the contact radius, including reconstructed pixels. "
+                         "Distant visibility comes from probes. Sampled at 1/64 density.");
             RtDiag::Row("GI luminance", "%.3f", m.mean_gi_luminance);
             RtDiag::Row("coverage", "%.0f%% any / %.0f%% full",
                         m.any_confidence_fraction * 100.0f,
@@ -64,6 +70,12 @@ inline void DrawScreenGiGroup() {
                          "fallback, so the sky-visibility term does not apply to them. If ambient "
                          "looks too bright while this is high, the excess is in the GI radiance.");
             RtDiag::Note("%u px sampled, 1 frame behind", m.stats_pixels);
+            RtDiag::Row("trace size", "%u x %u  (%.2f M rays)", status.traceWidth,
+                        status.traceHeight, double(status.primaryRayBudget) * 1e-6);
+            RtDiag::Row("history", "%.1f frames, %.1f%% restarted",
+                        m.mean_history_length, m.rejected_fraction * 100.0f);
+            RtDiag::Row("far field", "%.0f%% probe / %.0f%% traced on",
+                        m.probe_ray_fraction * 100.0f, m.far_ray_fraction * 100.0f);
             if (m.full_confidence_fraction > 0.9f)
                 RtDiag::Warn("visibility term is bypassed on most pixels");
             // ★ Kapsama dusukse ortalama dogru ama TUKETICIYE ULASMIYOR:

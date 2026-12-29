@@ -1,4 +1,4 @@
-﻿/*
+/*
 * =========================================================================
 * Project:       RayTrophi Studio
 * Repository:    https://github.com/maxkemal/RayTrophi
@@ -194,6 +194,11 @@ struct InstanceGroup {
     // full Rendered backend must omit the pool from their acceleration
     // structures and use the SurfaceSDF volume instead.
     bool rendered_rt_excluded = false;
+    // RayFusion-only AS inclusion override (never affects Rendered RT!):
+    // 0 = auto (shortest groups excluded whole when over 65536 TLAS cap),
+    // 1 = force include in RayFusion AS,
+    // 2 = force exclude from RayFusion AS.
+    uint8_t rayfusion_as_mode = 0;
     bool raster_sphere_candidate = false; // Runtime-only built-in domain spheres.
     bool raster_sphere_active = false;    // Geometry replacement, never RT exclusion.
     

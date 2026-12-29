@@ -1569,6 +1569,7 @@ void TerrainManager::initLayers(TerrainObject* terrain) {
         terrain->layer_uv_scales.resize(TerrainObject::kMaxLayerSlots, 50.0f); // Default tiling
         terrain->layer_overlay_strength.resize(TerrainObject::kMaxLayerSlots, 1.0f);
         terrain->layer_overlay_ignore_cover.resize(TerrainObject::kMaxLayerSlots, 0);
+        terrain->layer_soil.resize(TerrainObject::kMaxLayerSlots, "auto");
 
         // Only the four splat slots get default materials. The semantic
         // overlay slots (4-7) stay empty on purpose: an empty overlay keeps
@@ -1612,6 +1613,8 @@ void TerrainManager::initLayers(TerrainObject* terrain) {
         terrain->layer_overlay_strength.resize(TerrainObject::kMaxLayerSlots, 1.0f);
     if (terrain->layer_overlay_ignore_cover.size() < TerrainObject::kMaxLayerSlots)
         terrain->layer_overlay_ignore_cover.resize(TerrainObject::kMaxLayerSlots, 0);
+    if (terrain->layer_soil.size() < TerrainObject::kMaxLayerSlots)
+        terrain->layer_soil.resize(TerrainObject::kMaxLayerSlots, "auto");
 }
 
 // Resize splatMap (and macroColorMap if present) to match paint_resolution.
@@ -3836,6 +3839,9 @@ json TerrainManager::serialize(const std::string& terrainDir) const {
                 layerJson["overlay_ignore_cover"] =
                     t.layer_overlay_ignore_cover[li] != 0;
             }
+            if (li < t.layer_soil.size() && !t.layer_soil[li].empty()) {
+                layerJson["soil"] = t.layer_soil[li];
+            }
 
             layersJson.push_back(layerJson);
         }
@@ -4159,6 +4165,13 @@ void TerrainManager::deserialize(const json& data, const std::string& terrainDir
                     li < ptr->layer_overlay_ignore_cover.size()) {
                     ptr->layer_overlay_ignore_cover[li] =
                         layerJson["overlay_ignore_cover"].get<bool>() ? 1 : 0;
+                }
+                if (ptr->layer_soil.size() < TerrainObject::kMaxLayerSlots) {
+                    ptr->layer_soil.resize(TerrainObject::kMaxLayerSlots, "auto");
+                }
+                if (layerJson.contains("soil") && layerJson["soil"].is_string() &&
+                    li < ptr->layer_soil.size()) {
+                    ptr->layer_soil[li] = layerJson["soil"].get<std::string>();
                 }
             }
         }

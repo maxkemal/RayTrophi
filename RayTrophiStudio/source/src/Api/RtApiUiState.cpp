@@ -19,6 +19,8 @@
 
 #include "Api/RtApiEditor.h"
 #include "CharacterStudioPanel.h"
+#include "LivingWorldPanel.h"
+#include "UI/VegetationUI.h"
 #include "RtApiInternal.h"
 #include "scene_ui.h"
 
@@ -94,17 +96,65 @@ EditorState editorState() {
     // Nodes window is closed: it is the selection, not a property of the window.
     out.sim_graph_scope = ui.sim_graph_scope;
     out.sim_graph_owner = ui.sim_graph_owner;
-    out.properties_tab = (ui.active_properties_tab == CharacterStudio::tab)
-        ? "character_studio"
-        : std::to_string(ui.active_properties_tab);
+    static constexpr struct { int id; const char* name; const char* title; } kPropTabs[] = {
+        {0, "scene", "Scene"},
+        {1, "render", "Render Settings"},
+        {2, "terrain", "Terrain"},
+        {3, "water", "Water"},
+        {4, "volumetric", "Volumetric"},
+        {5, "simulation", "Simulation"},
+        {6, "world", "World"},
+        {7, "modeling", "Modeling"},
+        {8, "hair", "Hair & Fur"},
+        {9, "system", "System"},
+        {10, "paint", "Paint"},
+        {11, "scatter", "Scatter"},
+        {12, "stylize", "Stylize"},
+        {13, "sculpt", "Sculpting"},
+        {15, "audio", "Audio"},
+        {16, "game_design", "Game Design"},
+        {VegetationUI::tab, "vegetation", "Vegetation Studio"},
+        {LivingWorldUI::tab, "living_world", "Living World"},
+        {CharacterStudio::tab, "character_studio", "Character Studio"},
+    };
+    out.properties_tab = std::to_string(ui.active_properties_tab);
+    for (const auto& t : kPropTabs) {
+        if (ui.active_properties_tab == t.id) {
+            out.properties_tab = t.name;
+            break;
+        }
+    }
     return out;
 }
 
 Result setPropertiesTab(const std::string& name) {
-    if (name == "character_studio" || name == "Character Studio") {
-        ui.active_properties_tab = CharacterStudio::tab;
-        ui.tab_to_focus = "Character Studio";
-        return Result::success();
+    static constexpr struct { int id; const char* name; const char* title; } kPropTabs[] = {
+        {0, "scene", "Scene"},
+        {1, "render", "Render Settings"},
+        {2, "terrain", "Terrain"},
+        {3, "water", "Water"},
+        {4, "volumetric", "Volumetric"},
+        {5, "simulation", "Simulation"},
+        {6, "world", "World"},
+        {7, "modeling", "Modeling"},
+        {8, "hair", "Hair & Fur"},
+        {9, "system", "System"},
+        {10, "paint", "Paint"},
+        {11, "scatter", "Scatter"},
+        {12, "stylize", "Stylize"},
+        {13, "sculpt", "Sculpting"},
+        {15, "audio", "Audio"},
+        {16, "game_design", "Game Design"},
+        {VegetationUI::tab, "vegetation", "Vegetation Studio"},
+        {LivingWorldUI::tab, "living_world", "Living World"},
+        {CharacterStudio::tab, "character_studio", "Character Studio"},
+    };
+    for (const auto& t : kPropTabs) {
+        if (name == t.name || name == t.title) {
+            ui.active_properties_tab = t.id;
+            ui.tab_to_focus = t.title;
+            return Result::success();
+        }
     }
     return Result::fail("unknown properties tab: " + name);
 }

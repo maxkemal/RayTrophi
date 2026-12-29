@@ -165,7 +165,9 @@ inline bool supportsMethod(const std::string &method) {
          // (RuntimeSceneViewer); without these SVGF there was reachable only
          // through the project file and direct_rt_svgf was untestable.
          method == "render.realtime_denoiser_stats" ||
-         method == "render.set_realtime_denoiser" || method == "lights.list" ||
+         method == "render.set_realtime_denoiser" ||
+         method == "render.restir_gi_stats" ||
+         method == "render.set_restir_gi" || method == "lights.list" ||
          method == "lights.get" || method == "lights.set_intensity" ||
          method == "lights.set_cast_shadows" ||
          method == "lights.set_distance_falloff" ||

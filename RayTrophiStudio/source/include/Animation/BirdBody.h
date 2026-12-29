@@ -67,7 +67,7 @@ struct LegSpec {
     double femur = 0.0, tibia = 0.0, tarsus = 0.0;
     std::vector<double> toes;
     double thick = 1.0, claw = 1.0, thigh = 1.0, splay = 0.0, boot = 0.0;
-    double sole = 0.0, toe = 0.0, talon = 0.0;
+    double sole = 0.0, toe = 0.0, talon = 0.0, web = 0.0;
     std::vector<double> spread;
 };
 
@@ -77,7 +77,12 @@ struct Species {
     double headY = 0.0;
     BillSpec bill;
     V3 eyePos;
+    V3 eyeAim{0.93, 0.02, 0.36};
     double eyeRadius = 0.005;
+    double facialDisc = 0.0;
+    double gonysSpot = 0.0;
+    double neckRing = 0.0;
+    int wingtipBlack = 0;
     V3 shoulder, shoulderFolded;
     std::array<double, 4> arm{0.0, 0.0, 0.0, 0.0};
     std::array<double, 4> spread{0.0, 0.0, 0.0, 0.0};
@@ -95,9 +100,15 @@ struct Species {
     double flyDihedral = 7.0, flyTips = 2.0;
     double colorLine = 0.0;
     double z0 = 0.11, z1 = 0.235, y0 = -0.0525, y1 = 0.0725;
+    V3 colorBack{0.022, 0.024, 0.031};
+    V3 colorBelly{0.020, 0.021, 0.026};
+    V3 colorHead{0.022, 0.024, 0.030};
+    V3 colorCovert{0.022, 0.024, 0.034};
+    V3 colorFlight{0.018, 0.020, 0.030};
     V3 colorLeg{0.022, 0.022, 0.023};
     V3 colorBill{0.020, 0.020, 0.021};
     V3 colorIris{0.030, 0.016, 0.008};
+    V3 colorMark{0.012, 0.012, 0.016};
 };
 
 bool parseSpecies(const nlohmann::json& doc, Species& out, std::string& error);

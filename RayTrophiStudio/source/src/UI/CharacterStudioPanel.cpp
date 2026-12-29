@@ -20,6 +20,16 @@
 #include <map>
 #include "Api/RtApiViewport.h"
 #include "UI/AuthoringKit.h"
+#include "UI/RigAnatomyUI.h"
+#include "UI/RigBindingUI.h"
+#include "UI/RigEditingUI.h"
+#include "UI/RigFittingUI.h"
+#include "UI/RigJointProfileUI.h"
+#include "UI/RigMappingUI.h"
+#include "UI/RigMirrorUI.h"
+#include "UI/RigPoseAuthoringUI.h"
+#include "UI/RigPoseViewUI.h"
+#include "UI/RigWeightMapUI.h"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include <algorithm>
@@ -30,14 +40,17 @@ namespace CharacterStudio {
 std::string currentShadingMode();
 namespace {
 using Json = nlohmann::json;
-enum Stage { Skeleton, Surface, Face, Motion };
+enum Stage { Build, Control, Animate, Test };
+enum BuildStep { Proportions, Skeleton, Skinning, Surface, Face };
 // Widget inputs and last operation feedback only. Selection and authored values belong to rtapi.
 struct Controls {
-    Stage stage = Skeleton;
+    Stage stage = Control;
+    BuildStep buildStep = Skeleton;
+    bool showNewCatalog = false;
     ImGuiTextFilter search;
     char name[96]{};
     float height = 0;
-    std::string body, message, motion, reportFor;
+    std::string body, message, motion, reportFor, selectedControl;
     Json report, choices;
     std::string library;
     uint64_t revision = 0;
@@ -150,8 +163,10 @@ Card makeCard(const std::string& id, const std::string& rigId) {
         }
     }
     if (rig.isBird) card.family = "Birds";
+    else if (id == "bear") card.family = "Bears";
     else if (id == "cat" || id == "lynx" || id == "puma") card.family = "Cats";
-    else if (id == "horse" || id == "red_deer") card.family = "Hoofed animals";
+    else if (id == "horse" || id == "red_deer" || id == "mountain_goat" || id == "boar") card.family = "Hoofed animals";
+    else if (id == "hare" || id == "squirrel") card.family = "Small mammals";
     else card.family = "Canines";
     return card;
 }
@@ -202,7 +217,7 @@ void catalog() {
     const float reserveFooter = ui.body.empty() ? line * 11.f : line * 16.f;
     const float listHeight = (std::max)(line * 14.f, availY - reserveFooter);
     ImGui::BeginChild("Species", ImVec2(0, listHeight), true);
-    for (const char* group : {"Canines", "Cats", "Hoofed animals", "Birds"}) {
+    for (const char* group : {"Canines", "Bears", "Cats", "Hoofed animals", "Small mammals", "Birds"}) {
         bool header = false;
         for (const auto& row : bodies) {
             const auto id = row.at("body").get<std::string>();
@@ -285,11 +300,14 @@ void drawBoneSubtree(const std::string& character,
                      const std::string& boneName,
                      const std::unordered_map<std::string, std::vector<std::string>>& children,
                      const std::string& selectedBone,
-                     bool allowFeathers) {
+                     bool allowFeathers,
+                     const ImGuiTextFilter& filter,
+                     int depth = 0) {
     const std::string label = stripBonePrefix(boneName, character);
     if (!allowFeathers && isFeatherBone(label)) {
         return;
     }
+    const bool matchesSelf = filter.PassFilter(label.c_str());
     std::vector<std::string> visibleChildren;
     const auto it = children.find(boneName);
     if (it != children.end()) {
@@ -300,31 +318,215 @@ void drawBoneSubtree(const std::string& character,
         }
     }
     const bool isSelected = (!selectedBone.empty() && selectedBone == boneName);
+    const bool indentChildren = (depth < 2);
     ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow |
                                ImGuiTreeNodeFlags_OpenOnDoubleClick |
                                ImGuiTreeNodeFlags_SpanAvailWidth;
     if (isSelected) {
         flags |= ImGuiTreeNodeFlags_Selected;
     }
-    if (visibleChildren.empty()) {
-        flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
-        ImGui::TreeNodeEx(boneName.c_str(), flags, "%s", label.c_str());
+    if (!filter.IsActive() || matchesSelf) {
+        if (visibleChildren.empty()) {
+            flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+            ImGui::TreeNodeEx(boneName.c_str(), flags, "%s", label.c_str());
+            if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
+                accept(rtapi::selectRigBone(character, boneName));
+            }
+            return;
+        }
+        if (depth < 2) {
+            flags |= ImGuiTreeNodeFlags_DefaultOpen;
+        }
+        const bool open = ImGui::TreeNodeEx(boneName.c_str(), flags, "%s", label.c_str());
         if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
             accept(rtapi::selectRigBone(character, boneName));
         }
+        if (open) {
+            if (!indentChildren) {
+                ImGui::Unindent(ImGui::GetTreeNodeToLabelSpacing());
+            }
+            for (const auto& child : visibleChildren) {
+                drawBoneSubtree(character, child, children, selectedBone, allowFeathers,
+                                filter, depth + 1);
+            }
+            if (!indentChildren) {
+                ImGui::Indent(ImGui::GetTreeNodeToLabelSpacing());
+            }
+            ImGui::TreePop();
+        }
+    } else {
+        for (const auto& child : visibleChildren) {
+            drawBoneSubtree(character, child, children, selectedBone, allowFeathers,
+                            filter, depth);
+        }
+    }
+}
+
+void drawControlPicker(const std::string& character) {
+    std::string jsonOut;
+    if (!rtapi::listRigControlRig(character, jsonOut)) {
         return;
     }
-    flags |= ImGuiTreeNodeFlags_DefaultOpen;
-    const bool open = ImGui::TreeNodeEx(boneName.c_str(), flags, "%s", label.c_str());
-    if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
-        accept(rtapi::selectRigBone(character, boneName));
+    Json doc;
+    try {
+        doc = Json::parse(jsonOut);
+    } catch (const std::exception&) {
+        return;
     }
-    if (open) {
-        for (const auto& child : visibleChildren) {
-            drawBoneSubtree(character, child, children, selectedBone, allowFeathers);
+    if (!doc.contains("controls") || doc["controls"].empty()) {
+        return;
+    }
+    const auto& controls = doc["controls"];
+    ImGui::SeparatorText("Control picker");
+    const ImVec2 avail = ImGui::GetContentRegionAvail();
+    const float w = (std::max)(140.f, avail.x);
+    const float h = 110.f;
+    const ImVec2 p0 = ImGui::GetCursorScreenPos();
+    const ImVec2 p1(p0.x + w, p0.y + h);
+    auto* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(p0, p1, ImGui::GetColorU32(ImGuiCol_FrameBg), 4.f);
+    dl->AddRect(p0, p1, ImGui::GetColorU32(ImGuiCol_Border), 4.f);
+
+    // Normalized side-view silhouette picker coordinates for common controls.
+    struct DotPos { const char* id; float u; float v; };
+    static constexpr DotPos kDots[] = {
+        {"root",       0.48f, 0.92f},
+        {"body",       0.48f, 0.44f},
+        {"hips",       0.28f, 0.42f},
+        {"chest",      0.62f, 0.42f},
+        {"spine",      0.45f, 0.36f},
+        {"neck",       0.72f, 0.30f},
+        {"head",       0.80f, 0.22f},
+        {"jaw",        0.84f, 0.30f},
+        {"ear_L",      0.78f, 0.12f},
+        {"ear_R",      0.74f, 0.14f},
+        {"look_at",    0.93f, 0.22f},
+        {"tail",       0.12f, 0.48f},
+        {"tail_tip",   0.06f, 0.56f},
+        {"scapula_L",  0.65f, 0.36f},
+        {"scapula_R",  0.59f, 0.36f},
+        {"paw_FL",     0.66f, 0.82f},
+        {"paw_FR",     0.60f, 0.82f},
+        {"paw_HL",     0.30f, 0.82f},
+        {"paw_HR",     0.24f, 0.82f},
+        {"pole_FL",    0.72f, 0.62f},
+        {"pole_FR",    0.55f, 0.62f},
+        {"pole_HL",    0.34f, 0.62f},
+        {"pole_HR",    0.19f, 0.62f},
+        {"hand_L",     0.62f, 0.54f},
+        {"hand_R",     0.36f, 0.54f},
+        {"wing_L",     0.52f, 0.32f},
+        {"wing_R",     0.44f, 0.32f},
+        {"foot_L",     0.50f, 0.84f},
+        {"foot_R",     0.42f, 0.84f},
+    };
+    const auto textCol = ImGui::GetColorU32(ImGuiCol_Text);
+    const auto selCol = IM_COL32(255, 175, 50, 255);
+    const auto leftCol = IM_COL32(90, 175, 255, 235);
+    const auto rightCol = IM_COL32(255, 105, 105, 235);
+    const auto centerCol = IM_COL32(245, 220, 100, 235);
+
+    // Draw actual side-view body silhouette derived from the rig's body mesh behind the dots.
+    std::vector<RigAuthoring::BoneView> bones;
+    if (rtapi::listRigBones(character, bones) && !bones.empty() && !bones.front().template_id.empty()) {
+        static std::map<std::string, Card> s_pickerCards;
+        const std::string& tpl = bones.front().template_id;
+        if (!s_pickerCards.count(tpl)) {
+            s_pickerCards.emplace(tpl, makeCard(tpl, tpl));
         }
-        ImGui::TreePop();
+        const Card& sil = s_pickerCards.at(tpl);
+        const float sw = w * 0.90f;
+        const float sh = h * 0.86f;
+        const float ox = p0.x + (w - sw) * 0.5f;
+        const float oy = p0.y + (h - sh) * 0.5f;
+        const float cx = sw / static_cast<float>(Card::width);
+        const float cy = sh / static_cast<float>(Card::height);
+        ImVec4 sc = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+        sc.w *= 0.45f;
+        const ImU32 silCol = ImGui::GetColorU32(sc);
+        for (int y = 0; y < Card::height; ++y) {
+            for (int x = 0; x < Card::width;) {
+                if (!sil.mask[y][x]) {
+                    ++x;
+                    continue;
+                }
+                const int start = x;
+                while (x < Card::width && sil.mask[y][x]) ++x;
+                dl->AddRectFilled(
+                    ImVec2(ox + start * cx, oy + y * cy),
+                    ImVec2(ox + x * cx, oy + (y + 1) * cy),
+                    silCol);
+            }
+        }
     }
+
+    const bool shiftHeld = ImGui::GetIO().KeyShift;
+    for (const auto& d : kDots) {
+        const Json* match = nullptr;
+        for (const auto& c : controls) {
+            if (c.value("id", "") == d.id) {
+                match = &c;
+                break;
+            }
+        }
+        if (!match) continue;
+        const ImVec2 center(p0.x + d.u * w, p0.y + d.v * h);
+        const bool isSel = (ui.selectedControl == d.id || match->value("selected", false));
+        const std::string side = match->value("side", std::string("center"));
+        const std::string mirrorId = match->value("mirror_id", std::string());
+        const ImU32 sideColor = side == "left" ? leftCol : (side == "right" ? rightCol : centerCol);
+        const float r = isSel ? 6.5f : 4.5f;
+        ImGui::SetCursorScreenPos(ImVec2(center.x - 8.f, center.y - 8.f));
+        ImGui::PushID(d.id);
+        if (ImGui::InvisibleButton("##dot", ImVec2(16.f, 16.f))) {
+            ui.selectedControl = d.id;
+            std::string rOut;
+            accept(rtapi::selectRigControl(character, d.id, shiftHeld, rOut));
+        }
+        if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(0) && !mirrorId.empty()) {
+            ui.selectedControl = mirrorId;
+            std::string rOut;
+            accept(rtapi::selectRigControl(character, mirrorId, false, rOut));
+        }
+        const bool hovered = ImGui::IsItemHovered();
+        if (hovered) {
+            const std::string grp = match->value("group", std::string());
+            if (!grp.empty()) {
+                ImGui::SetTooltip("%s (%s)", match->value("label", std::string(d.id)).c_str(), grp.c_str());
+            } else {
+                ImGui::SetTooltip("%s", match->value("label", std::string(d.id)).c_str());
+            }
+        }
+        dl->AddCircleFilled(center, hovered && !isSel ? r + 1.5f : r, isSel ? selCol : sideColor);
+        dl->AddCircle(center, hovered && !isSel ? r + 1.5f : r, textCol, 0, isSel ? 2.f : 1.f);
+        ImGui::PopID();
+    }
+    ImGui::SetCursorScreenPos(ImVec2(p0.x, p1.y + 4.f));
+    ImGui::Dummy(ImVec2(w, 2.f));
+
+    // Single searchable control list filling remaining rail height.
+    static ImGuiTextFilter ctrlFilter;
+    ctrlFilter.Draw("Search controls##CtrlSearch", -1);
+    const float listH = (std::max)(180.f, ImGui::GetContentRegionAvail().y - 96.f);
+    ImGui::BeginChild("RailControls", ImVec2(0, listH), true);
+    for (const auto& c : controls) {
+        const std::string id = c.value("id", "");
+        const std::string label = c.value("label", id);
+        const std::string mirrorId = c.value("mirror_id", std::string());
+        if (!ctrlFilter.PassFilter(label.c_str()) && !ctrlFilter.PassFilter(id.c_str())) continue;
+        const bool sel = (ui.selectedControl == id || c.value("selected", false));
+        if (ImGui::Selectable(label.c_str(), sel)) {
+            ui.selectedControl = id;
+            std::string rOut;
+            accept(rtapi::selectRigControl(character, id, shiftHeld, rOut));
+        }
+        if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(0) && !mirrorId.empty()) {
+            ui.selectedControl = mirrorId;
+            std::string rOut;
+            accept(rtapi::selectRigControl(character, mirrorId, false, rOut));
+        }
+    }
+    ImGui::EndChild();
 }
 
 void skeleton(const std::string& character) {
@@ -378,9 +580,11 @@ void skeleton(const std::string& character) {
             children[bone.parent].push_back(bone.name);
         }
     }
-    ImGui::BeginChild("BoneTree", ImVec2(0, 0), true);
+    static ImGuiTextFilter boneFilter;
+    boneFilter.Draw("Search bones##BoneSearch", -1);
+    ImGui::BeginChild("BoneTree", ImVec2(0, 260.f), true);
     for (const auto& root : roots) {
-        drawBoneSubtree(character, root, children, selectedBone, false);
+        drawBoneSubtree(character, root, children, selectedBone, false, boneFilter, 0);
     }
     if (!featherBones.empty()) {
         char groupLabel[64];
@@ -728,21 +932,181 @@ void motion(const std::string& character) {
     }
 }
 
-void inspector(const std::string& character) {
+void inspectorControl(const std::string& character) {
+    std::string jsonOut;
+    if (!rtapi::listRigControlRig(character, jsonOut)) {
+        ImGui::TextDisabled("No control rig available.");
+        return;
+    }
+    Json doc;
+    try {
+        doc = Json::parse(jsonOut);
+    } catch (const std::exception&) {
+        return;
+    }
+    const auto& controls = doc["controls"];
+    if (controls.empty()) {
+        ImGui::TextDisabled("No controls derived.");
+        return;
+    }
+    const Json* active = nullptr;
+    for (const auto& c : controls) {
+        if (!ui.selectedControl.empty() && c.value("id", "") == ui.selectedControl) {
+            active = &c;
+            break;
+        }
+        if (!active && c.value("selected", false)) {
+            active = &c;
+        }
+    }
+    if (!active) {
+        active = &controls[0];
+    }
+    const std::string cid = active->value("id", "");
+    const std::string label = active->value("label", cid);
+    const std::string binding = active->value("binding", "fk");
+    ImGui::SeparatorText(label.c_str());
+    ImGui::TextDisabled("ID: %s   Binding: %s   Side: %s",
+                        cid.c_str(), binding.c_str(), active->value("side", "center").c_str());
+    if (ImGui::Button("Reset")) {
+        std::string rOut;
+        accept(rtapi::resetRigControl(character, cid, rOut), "Control reset");
+    }
+    const std::string mirrorId = active->value("mirror_id", "");
+    if (!mirrorId.empty()) {
+        ImGui::SameLine();
+        if (ImGui::Button("Mirror")) {
+            std::string rOut;
+            accept(rtapi::mirrorRigControl(character, cid, rOut), "Mirrored");
+        }
+    }
+    const auto& values = (*active)["values"];
+    if (binding == "ik" || binding == "aim" || binding == "pole") {
+        if (binding != "pole") {
+            bool en = values.value("enabled", true);
+            if (ImGui::Checkbox("IK Enabled", &en)) {
+                Json payload = {{"enabled", en}};
+                std::string rOut;
+                accept(rtapi::setRigControl(character, cid, payload.dump(), rOut));
+            }
+        }
+        float pos[3] = {
+            values.value("tx", 0.0f),
+            values.value("ty", 0.0f),
+            values.value("tz", 0.0f),
+        };
+        if (ImGui::DragFloat3(binding == "pole" ? "Pole" : "Position", pos, 0.005f, -10.f, 10.f, "%.3f")) {
+            Json payload = {{"tx", pos[0]}, {"ty", pos[1]}, {"tz", pos[2]}};
+            if (binding != "pole") {
+                payload["enabled"] = true;
+            }
+            std::string rOut;
+            accept(rtapi::setRigControl(character, cid, payload.dump(), rOut));
+        }
+        if (binding != "pole") {
+            float rot[3] = {
+                values.value("rx", 0.0f),
+                values.value("ry", 0.0f),
+                values.value("rz", 0.0f),
+            };
+            if (ImGui::DragFloat3("Rotation (deg)", rot, 0.5f, -180.f, 180.f, "%.1f")) {
+                Json payload = {{"rx", rot[0]}, {"ry", rot[1]}, {"rz", rot[2]}, {"enabled", true}};
+                std::string rOut;
+                accept(rtapi::setRigControl(character, cid, payload.dump(), rOut));
+            }
+            if (values.value("limited", false)) {
+                ImGui::SameLine();
+                ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.25f, 1.0f), "(limited)");
+            }
+            float w = values.value("ik_weight", 1.0f);
+            if (ImGui::SliderFloat("IK weight", &w, 0.0f, 1.0f, "%.2f")) {
+                Json payload = {{"ik_weight", w}, {"enabled", true}};
+                std::string rOut;
+                accept(rtapi::setRigControl(character, cid, payload.dump(), rOut));
+            }
+        }
+    } else if (binding == "driven") {
+        ImGui::TextDisabled("Driven control binding pending.");
+    } else {
+        bool hasTrans = false;
+        if (active->contains("channels")) {
+            for (const auto& ch : (*active)["channels"]) {
+                if (ch.value("id", "") == "tx") {
+                    hasTrans = true;
+                    break;
+                }
+            }
+        }
+        if (hasTrans) {
+            float pos[3] = {
+                values.value("tx", 0.0f),
+                values.value("ty", 0.0f),
+                values.value("tz", 0.0f),
+            };
+            if (ImGui::DragFloat3("Offset (m)", pos, 0.005f, -10.f, 10.f, "%.3f")) {
+                Json payload = {{"tx", pos[0]}, {"ty", pos[1]}, {"tz", pos[2]}};
+                std::string rOut;
+                accept(rtapi::setRigControl(character, cid, payload.dump(), rOut));
+            }
+        }
+        float rot[3] = {
+            values.value("rx", 0.0f),
+            values.value("ry", 0.0f),
+            values.value("rz", 0.0f),
+        };
+        if (ImGui::DragFloat3("Rotation (deg)", rot, 0.5f, -180.f, 180.f, "%.1f")) {
+            Json payload = {{"rx", rot[0]}, {"ry", rot[1]}, {"rz", rot[2]}};
+            std::string rOut;
+            accept(rtapi::setRigControl(character, cid, payload.dump(), rOut));
+        }
+    }
+}
+
+void inspector(UIContext& ctx, const std::string& character) {
     if (character.empty()) {
         ImGui::TextWrapped("Create or select a character first.");
         return;
     }
     ImGui::TextUnformatted(character.c_str());
     ImGui::PushID(character.c_str());
-    if (ui.stage == Skeleton) {
-        skeleton(character);
-    } else if (ui.stage == Surface) {
-        surface(character);
-    } else if (ui.stage == Face) {
-        face(character);
-    } else {
+    if (ui.stage == Build) {
+        if (ui.buildStep == Surface) {
+            surface(character);
+        } else if (ui.buildStep == Face) {
+            face(character);
+        } else if (ui.buildStep == Skinning) {
+            RigUI::drawRigWeightMapControls(ctx);
+            static std::string skinTargetMesh;
+            ImGui::SeparatorText("Fitting & Binding");
+            RigUI::drawRigFitting(ctx, character, skinTargetMesh);
+            RigUI::drawRigBinding(ctx, character, skinTargetMesh);
+        } else {
+            skeleton(character);
+            ImGui::Separator();
+            if (UIWidgets::CollapsingHeader("Skeleton Tools (Joint, Mirror, Anatomy)", ImGuiTreeNodeFlags_DefaultOpen)) {
+                RigUI::drawRigPoseViewControls(ctx, character);
+                RigUI::drawRigJointProfile(ctx, character);
+                RigUI::drawRigAnatomy(ctx, character);
+                RigUI::drawRigMirror(ctx, character);
+            }
+            if (UIWidgets::CollapsingHeader("Full Rig Authoring")) {
+                RigUI::drawRigEditing(ctx);
+            }
+        }
+    } else if (ui.stage == Control) {
+        inspectorControl(character);
+        ImGui::Separator();
+        if (UIWidgets::CollapsingHeader("Pose, IK & Finger Controls", ImGuiTreeNodeFlags_DefaultOpen)) {
+            RigUI::drawRigPoseAuthoring(ctx);
+        }
+    } else if (ui.stage == Animate) {
         motion(character);
+        ImGui::Separator();
+        if (UIWidgets::CollapsingHeader("Retarget / Mapping")) {
+            RigUI::drawMapping(ctx);
+        }
+    } else {
+        ImGui::TextWrapped("Test mode: run physics and playback checks in the viewport.");
     }
     ImGui::PopID();
 }
@@ -756,7 +1120,9 @@ void request(const std::string& species) {
     ui.requested = species.substr(species.find_last_of('.') + 1);
     ui.search.Clear();
     ui.body.clear();
-    ui.stage = Skeleton;
+    ui.stage = Build;
+    ui.buildStep = Skeleton;
+    ui.showNewCatalog = true;
     ui.playing = false;
     requestOpen();
 }
@@ -771,11 +1137,20 @@ bool takeRequest() {
     return requested;
 }
 
-void drawRail() {
+void drawRail(UIContext& ctx) {
     ImGui::TextUnformatted("Character Studio");
-    if (UI::Authoring::beginCard("body", "Species")) {
-        catalog();
-        UI::Authoring::endCard();
+    ImGui::SameLine();
+    if (ImGui::SmallButton("+##NewCharacter")) {
+        ui.showNewCatalog = !ui.showNewCatalog;
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("New character from species catalog");
+    }
+    if (ui.showNewCatalog) {
+        if (UI::Authoring::beginCard("body", "Species")) {
+            catalog();
+            UI::Authoring::endCard();
+        }
     }
     const auto current = selected();
     const bool studio = isolated();
@@ -796,31 +1171,47 @@ void drawRail() {
         ImGui::EndCombo();
     }
     std::vector<RigAuthoring::BoneView> bones;
-    const bool bird = !current.empty() && rtapi::listRigBones(current, bones) &&
-                      !bones.empty() && birdRig(bones.front().template_id);
-    if (bird && (ui.stage == Surface || ui.stage == Face)) ui.stage = Skeleton;
-    const char* labels[] = {"Skeleton", "Surface", "Face", "Motion"};
-    ImGui::SeparatorText("Stage");
-    for (int i = 0; i < 4; ++i) {
-        if (bird && (i == Surface || i == Face)) continue;
-        const bool active = (ui.stage == i);
+    const bool hasBones = !current.empty() && rtapi::listRigBones(current, bones) && !bones.empty();
+    const bool bird = hasBones && birdRig(bones.front().template_id);
+    const bool hasTemplate = hasBones && !bones.front().template_id.empty();
+    if (bird && (ui.buildStep == Surface || ui.buildStep == Face)) ui.buildStep = Skeleton;
+    if (!hasTemplate && ui.buildStep == Proportions) ui.buildStep = Skeleton;
+
+    static constexpr const char* modeLabels[] = {"Build", "Control", "Animate"};
+    ImGui::SeparatorText("Mode");
+    const float modeBtnW = (std::max)(
+        40.f, (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2.f) / 3.f);
+    for (int i = 0; i < 3; ++i) {
+        if (i > 0) ImGui::SameLine();
+        const bool active = (static_cast<int>(ui.stage) == i);
         if (active) {
-            ImGui::PushStyleColor(ImGuiCol_Header, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
+            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
         }
-        const auto pos = ImGui::GetCursorScreenPos();
-        if (ImGui::Selectable(labels[i], active, ImGuiSelectableFlags_SpanAllColumns)) {
+        if (ImGui::Button(modeLabels[i], ImVec2(modeBtnW, 0))) {
             ui.stage = static_cast<Stage>(i);
             ui.playing = false;
             ui.message.clear();
         }
         if (active) {
-            const auto rectMax = ImGui::GetItemRectMax();
-            ImGui::GetWindowDrawList()->AddRectFilled(
-                {pos.x, pos.y + 2.f}, {pos.x + 3.f, rectMax.y - 2.f},
-                ImGui::GetColorU32(ImGuiCol_Text));
             ImGui::PopStyleColor();
         }
     }
+
+    if (ui.stage == Build) {
+        static constexpr const char* stepLabels[] = {"Proportions", "Skeleton", "Skinning", "Surface", "Face"};
+        ImGui::SeparatorText("Build Step");
+        for (int s = 1; s < 5; ++s) { // Proportions hidden until implemented
+            if (bird && (s == Surface || s == Face)) continue;
+            const bool active = (static_cast<int>(ui.buildStep) == s);
+            if (ImGui::Selectable(stepLabels[s], active, ImGuiSelectableFlags_SpanAllColumns)) {
+                ui.buildStep = static_cast<BuildStep>(s);
+                ui.message.clear();
+            }
+        }
+    } else if (ui.stage == Control && !current.empty()) {
+        drawControlPicker(current);
+    }
+
     std::string mode, active;
     if (rtapi::getRigMode(mode, active) && mode == "pose" &&
         ImGui::Button("Exit pose mode", ImVec2(-1, 0))) {
@@ -837,14 +1228,14 @@ void drawRail() {
     if (!ui.message.empty()) {
         ImGui::TextWrapped("%s", ui.message.c_str());
     }
-    if (narrow() && ui.stage != Motion) {
+    if (narrow() && ui.stage != Animate) {
         ImGui::Separator();
-        inspector(selected());
+        inspector(ctx, selected());
     }
 }
 
-void drawDocks(unsigned right, unsigned bottom) {
-    const bool timeline = ui.stage == Motion;
+void drawDocks(UIContext& ctx, unsigned right, unsigned bottom) {
+    const bool timeline = ui.stage == Animate;
     if (narrow() && !timeline) {
         return;
     }
@@ -878,13 +1269,33 @@ void drawDocks(unsigned right, unsigned bottom) {
         ImGui::SetNextWindowPos(pos, ImGuiCond_Appearing);
     }
     if (ImGui::Begin(timeline ? "Character Motion" : "Character Inspector")) {
-        inspector(selected());
+        inspector(ctx, selected());
     }
     ImGui::End();
 }
 
+bool setStage(const std::string& stage, const std::string& step) {
+    if (stage == "build") ui.stage = Build;
+    else if (stage == "control") ui.stage = Control;
+    else if (stage == "animate" || stage == "motion") ui.stage = Animate;
+    else if (stage == "test") ui.stage = Test;
+    else return false;
+
+    if (!step.empty()) {
+        if (step == "proportions") ui.buildStep = Proportions;
+        else if (step == "skeleton") ui.buildStep = Skeleton;
+        else if (step == "skinning") ui.buildStep = Skinning;
+        else if (step == "surface") ui.buildStep = Surface;
+        else if (step == "face") ui.buildStep = Face;
+        else return false;
+    }
+    ui.playing = false;
+    return true;
+}
+
 nlohmann::json panelStateJson() {
-    static constexpr const char* stageNames[] = {"skeleton", "surface", "face", "motion"};
+    static constexpr const char* stageNames[] = {"build", "control", "animate", "test"};
+    static constexpr const char* stepNames[] = {"proportions", "skeleton", "skinning", "surface", "face"};
     bool bonesVisible = false;
     bool weightsVisible = false;
     rtapi::getRigOverlayVisible(bonesVisible);
@@ -894,6 +1305,7 @@ nlohmann::json panelStateJson() {
     rtapi::getSelectedRigBone(bone, hasBone);
     return {
         {"stage", stageNames[static_cast<int>(ui.stage)]},
+        {"step", stepNames[static_cast<int>(ui.buildStep)]},
         {"selected_species", ui.body},
         {"character", selected()},
         {"isolated", isolated()},
@@ -901,6 +1313,7 @@ nlohmann::json panelStateJson() {
         {"bones_visible", bonesVisible},
         {"weights_visible", weightsVisible},
         {"selected_bone", hasBone ? bone.name : std::string{}},
+        {"selected_control", ui.selectedControl},
         {"motion", ui.motion},
         {"playing", ui.playing},
         {"speed", ui.speed},

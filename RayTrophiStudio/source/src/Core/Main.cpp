@@ -10,9 +10,11 @@
 #include "PostProcess/PostSurface.h"
 #include "Core/FatalSignalTrace.h"
 #include "Backend/VulkanRecoveryPolicy.h"
+#include "Backend/VulkanRTOptimizer.h"
 #include "Viewport/ViewportGpuWorkPolicy.h"
 #include "Game/GameRuntime.h"
 #include "Mech/MechScene.h"
+#include "Mech/MechChaseCamera.h"
 #include "Game/DynamicTextures.h"
 #include "Viewport/ViewportPresentationStats.h"
 #include "PostProcess/PostService.h"
@@ -1831,6 +1833,8 @@ void init_RayTrophi_Pro_Dark_Thema()
 
 int main(int argc, char* argv[]) try {
     g_main_thread_id = std::this_thread::get_id();
+    const int optimizer = VulkanRT::runRTOptimizerIfRequested(argc, argv);
+    if (optimizer >= 0) return optimizer;
     installEarlyCrashHandlers();
 
     // Optional diagnostics:
@@ -4440,7 +4444,9 @@ int main(int argc, char* argv[]) try {
                     ray_renderer.updateBackendMaterial(scene, material_id);
                 }
             }
-            if (Game::publishStudioDynamicTextures(scene, ray_renderer) || wetPublished) {
+            const auto litMaterials = Mech::takeChangedMaterials();
+            for (const uint16_t material_id : litMaterials) ray_renderer.updateBackendMaterial(scene, material_id);
+            if (Game::publishStudioDynamicTextures(scene, ray_renderer) || wetPublished || !litMaterials.empty()) {
                 start_render = true;
                 auto* resetBackend = AppRuntime::studioPlayPaintActive() ? wetViewport : g_backend.get();
                 if (resetBackend) resetBackend->resetAccumulation();
@@ -4669,12 +4675,34 @@ int main(int argc, char* argv[]) try {
         }
         const Uint8* key_state = SDL_GetKeyboardState(NULL);
         
+        // W A S D drive a possessed vehicle in Playtest. Without this the same keys
+        // also fly the viewport camera, so braking pushed the view backwards.
+        const auto drivingVehicle = [] {
+            if (!Game::playtestActive() || Game::playtest().paused || Game::playtest().ejected)
+                return false;
+            for (const auto& [name, item] : Mech::instances(scene))
+                if (item.driver) return true;
+            return false;
+        };
+
+        // Cycle vehicle chase camera mode (Chase -> Hood -> Free) with C while driving.
+        {
+            static bool s_prev_cam_cycle_key = false;
+            const bool key_c_down = key_state[SDL_SCANCODE_C] != 0;
+            if (key_c_down && !s_prev_cam_cycle_key && drivingVehicle() &&
+                !ImGui::GetIO().WantTextInput && !rtpython::wantsInputCapture()) {
+                Mech::chaseCamera().cycleMode();
+            }
+            s_prev_cam_cycle_key = key_c_down;
+        }
+
         // Re-check input lock for keyboard controls (input_locked was inside event loop scope)
         bool keyboard_locked = ui_ctx.render_settings.animation_render_locked || 
                               (rendering_in_progress && ui_ctx.is_animation_mode);
 
         if (mouse_control_enabled && scene.camera && !keyboard_locked &&
             !Game::studioPlayerOwnsCamera() &&
+            !drivingVehicle() &&
             !rtpython::wantsInputCapture() && !rtapi::renderOutputPending() &&
             !UvEditorUI::capturesShortcuts() &&
             !ImGui::GetIO().WantTextInput) {

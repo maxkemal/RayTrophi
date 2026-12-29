@@ -1,5 +1,7 @@
 #include "Api/RtApiRigBody.h"
 #include "Animation/BodyCage.h"
+#include "Animation/ControlRig.h"
+#include "Animation/RigPoseAuthoring.h"
 #include "Animation/RigBinding.h"
 #include "Animation/RigBodyMotion.h"
 #include "Animation/RigTemplates.h"
@@ -487,11 +489,30 @@ Result createRigBody(const std::string& character, const std::string& id, float 
                     }
                 } else if (isBird && (part.name == "Body" || part.name == "Bill")) {
                     if (auto* pbr = dynamic_cast<PrincipledBSDF*>(MaterialManager::getInstance().getMaterial(matId))) {
-                        if (auto headCol = loadCharTexFile("paint_" + id + "_head_color.png", TextureType::Albedo,
+                        const std::string headTexName = "paint_" + id + "_head_color.png";
+                        if (auto headCol = loadCharTexFile(headTexName, TextureType::Albedo,
                                                            "generated_tex_" + character + "_HeadColor.png")) {
                             pbr->albedoProperty.color = Vec3(1.0f, 1.0f, 1.0f);
                             pbr->albedoProperty.texture = std::move(headCol);
                             g_materials_dirty = true;
+                        } else {
+                            // Fall back to bird.color.head / bird.color.bill instead of default grey.
+                            const char* colorKey = (part.name == "Bill") ? "bill" : "head";
+                            Vec3 fallbackColor = (part.name == "Bill")
+                                ? Vec3(0.45f, 0.40f, 0.25f)
+                                : Vec3(0.22f, 0.18f, 0.14f);
+                            if (body->contains("bird") && (*body)["bird"].contains("color") &&
+                                (*body)["bird"]["color"].contains(colorKey)) {
+                                const auto& c = (*body)["bird"]["color"][colorKey];
+                                if (c.is_array() && c.size() >= 3) {
+                                    fallbackColor = Vec3(c[0].get<float>(), c[1].get<float>(), c[2].get<float>());
+                                }
+                            }
+                            pbr->albedoProperty.color = fallbackColor;
+                            g_materials_dirty = true;
+                            SCENE_LOG_WARN("[RigBody] Missing bird head texture '" + headTexName +
+                                           "' for species '" + id + "' part '" + part.name +
+                                           "'; falling back to bird.color." + colorKey);
                         }
                         if (auto headH = loadCharTexFile("paint_" + id + "_head_height.png", TextureType::Unknown,
                                                          "generated_tex_" + character + "_HeadHeight.png")) {
@@ -516,8 +537,50 @@ Result createRigBody(const std::string& character, const std::string& id, float 
                 created.push_back({{"mesh", mesh->nodeName}, {"vertices", mesh->num_vertices()}, {"triangles", mesh->num_triangles()}});
             g_history->executeAndRecord(*g_ctx, std::make_unique<AddBodyMeshes>(std::move(meshes)));
             status = bindAuthoredSkin(character, skin);
-            if (status.ok)
-                report = {{"character", character}, {"body", id}, {"template_id", templateId}, {"height", size}, {"meshes", created}};
+            if (status.ok) {
+                for (auto& model : g_ctx->scene.importedModelContexts) {
+                    if (model.importName != character) {
+                        continue;
+                    }
+                    Matrix4x4 placement;
+                    std::string rigErr;
+                    if (!RigAuthoring::rigScenePlacement(g_ctx->scene, character, placement, rigErr)) {
+                        placement = Matrix4x4::identity();
+                    }
+                    RayTrophi::NodeHierarchy pose;
+                    size_t controlCount = 0;
+                    if (RigAuthoring::currentPoseHierarchy(g_ctx->scene, character, pose, rigErr, true)) {
+                        RigAuthoring::IKPoses matched;
+                        if (RigAuthoring::ensureAutoLimbIKControls(
+                                model.rigAnatomy, pose, placement, matched, rigErr) &&
+                            !matched.empty()) {
+                            auto& poseState = g_ctx->scene.rigView.pose;
+                            if (poseState.character.empty() || poseState.character == character) {
+                                poseState.active = true;
+                                poseState.character = character;
+                                poseState.ik = matched;
+                                poseState.invalidateEvaluation();
+                            } else {
+                                auto& savedPose = g_ctx->scene.rigView.character_poses[character];
+                                savedPose.active = true;
+                                savedPose.character = character;
+                                savedPose.ik = matched;
+                                savedPose.frame = g_ctx->scene.timeline.current_frame;
+                                savedPose.invalidateEvaluation();
+                            }
+                            ++model.rigRevision;
+                        }
+                        controlCount = RigAuthoring::deriveControlRig(model.rigAnatomy, pose).controls.size();
+                    }
+                    report = {{"character", character},
+                              {"body", id},
+                              {"template_id", templateId},
+                              {"height", size},
+                              {"meshes", created},
+                              {"control_count", controlCount}};
+                    break;
+                }
+            }
             return status.ok;
         });
         if (!ok && status.ok) status = Result::fail("rig_body_failed");

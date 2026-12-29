@@ -87,6 +87,11 @@ void createMainWindow(const WindowConfig& config) {
     SDL_StopTextInput();
 #endif
 #if !defined(RT_PLAYER) || !(defined(_WIN32) || defined(__ANDROID__))
+#if defined(_WIN32)
+    // Direct3D 9 (SDL default) can present a blank white window while frames keep running.
+    // The SDL_RENDER_DRIVER environment variable still overrides this default.
+    SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER, "direct3d11", SDL_HINT_DEFAULT);
+#endif
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
     startupLog(config.startup_log,
                std::string("[Startup] SDL_CreateRenderer done, ptr=") + (renderer ? "valid" : "null"));

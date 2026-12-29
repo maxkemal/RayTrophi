@@ -1,5 +1,7 @@
 #include "Api/RtApiReflection.h"
 #include "Backend/IBackend.h"
+#include "ProjectManager.h"
+#include "RayFusion/RasterQualityState.h"
 #include <functional>
 namespace rtapi {
 void forEachViewportBackend(const std::function<void(Backend::IBackend&)>& fn);
@@ -19,6 +21,10 @@ bool setReflection(const RayFusion::ReflectionSettings& settings, std::string& e
         if (applied || !b.reflectionStatus().supported) return;
         applied = b.setReflection(settings, error);
     });
+    if (applied) {
+        RayFusion::recordRasterQuality([&](RayFusion::RasterQuality& q) { q.reflection = settings; });
+        ProjectManager::getInstance().markModified();
+    }
     if (!applied && error.empty()) error = "no hardware ray-query reflection backend";
     return applied;
 }

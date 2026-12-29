@@ -19,7 +19,7 @@
 #include "Animation/AnimationData.h"
 #include "AnimationController.h"
 #include "Animation/GeometryCache.h"
-#include "Animation/RigView.h"
+#include "Animation/RigViewState.h"
 #include "Animation/RigAnatomy.h"
 #include "Animation/RigEnvelopeWeights.h"
 #include "Animation/NodeHierarchy.h"   // ImportedModelContext::nodeHierarchy

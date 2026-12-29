@@ -3,7 +3,7 @@
 import os,sys
 import numpy as np
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from bird_body import Bird,CROW,HAWK,rx,axis,lerp,spline,feather
+from bird_body import Bird,CROW,HAWK,OWL,GULL,DUCK,rx,axis,lerp,spline,feather
 VN=(0.,.26,.61,.80,1.); RN=(0.,3.5,7.)                                 # covert nodes along the arm, and by row
 CUM=(0,.0045,.0100,.0165,.0240,.0325,.0415,.0505); LEN=(.0125,.0150,.0180,.0212,.0245,.0280,.0315,.0350)
 CELL=dict(flight=0,flight_under=1,tail=2,tail_under=3,greater=4,covert=5,margin=6,wing_under=7,back=8,nape=9,flank=10,breast=11,thigh=12,scapular=13,belly=14,boot=15)
@@ -110,7 +110,8 @@ class BirdRig(Bird):
                 x=np.cross(y,z); z=axis(y,e[0]*4)@axis(x,-lift+e[1]*1.6)@z; x=unit(np.cross(y,z)); y=np.cross(z,x); s.blade('Feathers',cell(i,u/k),p-y*L*.012,np.c_[x,y,z],L*(1+e[2]*.06),L*wide,W[i][a if isinstance(W[i][0],list) else slice(None)],tip=1.2,bend=.10,cup=.14)
     def build(s):
         S=s.S; G=S['leg']; s.parts={}; nm,_=s.names(); I={x:i for i,x in enumerate(nm)}; q=s.stand(); s.rest=q; F=s.bodyframes(q); fr=s.chain(neck=q['neck'],head=q['head'],pull=q['pull']); rg=Rand(7); wk=S['width']**.5
-        name=[k for k,v in (('hawk',HAWK),('crow',CROW)) if v is S][0]; z0,z1,y0,y1={'hawk':(.098,.208,-.045,.065),'crow':(.110,.235,-.0525,.0725)}[name]
+        name=[k for k,v in (('hawk',HAWK),('crow',CROW),('owl',OWL),('gull',GULL),('duck',DUCK)) if v is S][0]
+        z0,z1,y0,y1={'hawk':(.098,.208,-.045,.065),'crow':(.110,.235,-.0525,.0725),'owl':(.110,.235,-.0525,.0725),'gull':(.110,.235,-.0525,.0725),'duck':(.110,.235,-.0525,.0725)}[name]
         view=lambda P:np.stack([np.clip((z1-P[...,2])/(z1-z0),.002,.998),np.clip((P[...,1]-y0)/(y1-y0),.002,.998)],-1)
         # trunk, neck and head
         NA=96; r=spline(S['trunk'],6); a=np.linspace(0,2*np.pi,NA,endpoint=False); c,sn=np.cos(a),np.sin(a); e=.92
@@ -135,9 +136,15 @@ class BirdRig(Bird):
         P=np.stack([np.stack([wi[0]*pw(co,.8),c0+(uo[1]-c0)*si**.85,np.full(17,uo[0])],1) for uo,wi,c0 in zip(V,vw,cy)])+org; s.put('Bill',hd(P),view(P),[(I['jaw'],1.)],wrap=True,cap=True,flip=True)
         # eyes and lids
         yel=view(np.array(s.gape(.12))); dark=view(eye)
+        aim=S.get('eye_aim',(.93,.02,.36))
         for sd,d in ((1,'left_'),(-1,'right_')):
-            o=eye*[sd,1,1]; ax=unit(np.array([.93*sd,.02,.36])); e1=unit(np.cross([0,1,0],ax)); e2=np.cross(ax,e1); t=np.linspace(0,np.pi,17); ph=np.linspace(0,2*np.pi,20,endpoint=False)
+            o=eye*[sd,1,1]; ax=unit(np.array([aim[0]*sd,aim[1],aim[2]])); e1=unit(np.cross([0,1,0],ax)); e2=np.cross(ax,e1); t=np.linspace(0,np.pi,17); ph=np.linspace(0,2*np.pi,20,endpoint=False)
             P=np.array([[o+er*(np.cos(x)*ax+np.sin(x)*(np.cos(y)*e1+np.sin(y)*e2)) for y in ph] for x in t]); k_=np.where(t<np.pi/2,np.minimum(np.sin(np.minimum(t,np.pi/2))/np.sin(np.radians(74)),1.035),1.035); uv=np.array([[(.5+.48*kk*np.cos(y),.5+.48*kk*np.sin(y)) for y in ph] for kk in k_]); s.put('Eyes',hd(P),uv,HE,wrap=True)
+            if S.get('facial_disc',0):
+                nr_d=10; n_a=28; dc=o+ax*(er*.58); u_d=np.linspace(0.,1.,nr_d)[:,None]; rd=er*(1.08+1.52*u_d); ad=np.linspace(0,2*np.pi,n_a,endpoint=False)[None]
+                dish=-.0030*np.sin(np.pi*u_d)-.0062*(u_d**2.0)-.0032*np.maximum(0.,np.cos(ad)*sd)*(u_d**1.4)
+                D=dc+rd[...,None]*(np.cos(ad)[...,None]*e1+np.sin(ad)[...,None]*e2)+ax*dish[...,None]
+                s.put('Body',hd(D),view(D),HE,wrap=True); continue
             for av,am,bn in (((-.33*sd,.93,.10),76 if S['brow'] else 72,'lid.upper'),((-.33*sd,-.93,-.08),73,'lid.lower')):
                 av=unit(np.array(av)); u1=unit(np.cross(av,[0,0,1])); u2=np.cross(av,u1); tl=np.radians(np.r_[np.linspace(0,am*.93,8),am*.955,am*.97,am]); rad=er*np.interp(tl/tl[-1],[0,.96,1],[1.05,1.045,1.01])
                 P=np.array([[o+R_*(np.cos(x)*av+np.sin(x)*(np.cos(y)*u1+np.sin(y)*u2)) for y in ph] for x,R_ in zip(tl,rad)]); uv=np.array([[yel if i>=9 and S['cere'] else dark]*20 for i in range(len(tl))]); s.put('Body',hd(P),uv,[(I[d+bn],1.)],wrap=True)
@@ -180,15 +187,23 @@ class BirdRig(Bird):
             wl=lambda u:two(th_,sh,float(sm((u*5-.6)/.8))); leg=np.array([lerp(h,kn,.5),kn,lerp(kn,an,.3),lerp(kn,an,.6),lerp(kn,an,.86),an]); rad=np.array([.020*G['thigh'],.0225*G['thigh'],.0190*G['thigh'],.0128*G['thigh'],.0072*1.05*G['thick']**.5,.0045*1.05*G['thick']**.5])
             tuv=lambda x:[(CELL[x]%4+.3)/4,1-(CELL[x]//4+.3)/4]; Q_,w_=s.tubes('Feathers',leg*mir,rad,wl,14,tuv('thigh'),4); N=len(Q_); s.shingle(Q_,w_,lambda i:float(np.interp(i,[0,N*.4,N-1],[.019,.026,.011])),1,lambda i,u:'thigh',max(2,int(N*(.06 if G['boot'] else .24))))
             wa=lambda u:two(sh,ta,float(sm((u*5-.6)/.8))); s.tubes('Legs',np.array([lerp(kn,an,.90),an,lerp(an,ft,.15),lerp(an,ft,.5),lerp(an,ft,.88),ft])*mir,np.array([.0034,.0042,.0031,.0027,.0030,.0036])*G['thick'],wa,10)
-            if G['boot']: Q_,w_=s.tubes('Feathers',np.array([lerp(kn,an,.86),an,lerp(an,ft,.35),lerp(an,ft,.72),lerp(an,ft,.95)])*mir,np.array([.0100,.0088,.0074,.0070,.0052]),lambda u:two(sh,ta,float(sm((u*4-.6)/.8))),12,tuv('boot'),4); N=len(Q_); s.shingle(Q_,w_,lambda i:float(np.interp(i,[0,N-1],[.017,.009])),1,lambda i,u:'boot',1)
-            so,tr=G['sole'],G['toe']
+            if G['boot']:
+                hb=G['boot']>1.5; br=[.022,.020,.016,.013,.0095] if hb else [.0100,.0088,.0074,.0070,.0052]
+                Q_,w_=s.tubes('Feathers',np.array([lerp(kn,an,.86),an,lerp(an,ft,.35),lerp(an,ft,.72),lerp(an,ft,.98 if hb else .95)])*mir,br,lambda u:two(sh,ta,float(sm((u*4-.6)/.8))),12,tuv('boot'),4); N=len(Q_); s.shingle(Q_,w_,lambda i:float(np.interp(i,[0,N-1],[.022 if hb else .017,.011 if hb else .009])),1,lambda i,u:'boot',1)
+            so,tr=G['sole'],G['toe']; toe_lines=[]
             for ti,L in enumerate(G['toes']):
                 R1,o1=F[I['left_toe.%d.1'%ti]]; h_=np.array([[0,so],[.16,so*1.02],[.40,tr*1.18],[.62,tr*1.02],[.84,tr*.90],[1.,tr*.92]])*[L,1]-[0,so]; fine=spline(np.array([o1+R1@np.array([0,y,z]) for z,y in h_]),7); u=np.linspace(0,1,len(fine)); rd=tr*np.interp(u,[0,.2,.5,1],[1.25,1.10,.98,.80])
                 for kn_ in (.30,.58,.84): rd=rd*(1+.13*np.exp(-((u-kn_)/.055)**2))
                 rd=rd*(1+.014*np.sign(np.sin(u*np.pi*22+1e-9))); rd[-1]*=.80; t1,t2=(B0('toe.%d.1'%ti),1.),(B0('toe.%d.2'%ti),1.); s.tubes('Legs',fine*mir,rd,lambda x:two(t1,t2,float(sm((x-.33)/.14))),12)
                 nl=8; tl=G['talon']*(1.12 if ti<2 else .92); a0=np.arctan2(h_[5,1]-h_[4,1],h_[5,0]-h_[4,0])+np.radians(16); c_=[fine[-1]+R1@np.array([0,tr*.22,-tr*.35])]
                 for x in a0-np.radians(np.linspace(0,86,nl)): c_.append(c_[-1]+R1@np.array([0,np.sin(x),np.cos(x)])*tl/nl)
-                s.tubes('Claws',np.array(c_)*mir,tr*.74*(1-np.linspace(0,1,nl+1)**1.25)+.00012,lambda x:[t2],8)
+                s.tubes('Claws',np.array(c_)*mir,tr*.74*(1-np.linspace(0,1,nl+1)**1.25)+.00012,lambda x:[t2],8); toe_lines.append(fine*mir)
+            if G.get('web',0)>0 and len(toe_lines)>=4:
+                bup=q['R'].T[:,1]*mir*(tr*.35)
+                for a_i,b_i in ((1,2),(2,3)):
+                    la,lb=toe_lines[a_i],toe_lines[b_i]; nw=10; idx=np.round(np.linspace(0,len(la)-1,nw)).astype(int)
+                    pa,pb=la[idx],lb[idx]; mid=.5*(pa+pb)-bup
+                    s.put('Legs',np.stack([pa,mid,pb],axis=1),np.broadcast_to((.5,.5),(nw*3,2)),[ta],flip=(sd<0))
         # to metres in the world, with normals
         R=q['R']; at=np.array(q['at']); out={}
         for k,x in s.parts.items():

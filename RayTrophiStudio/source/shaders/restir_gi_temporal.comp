@@ -1,0 +1,67 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#define GI_COMPUTE
+#include "restir_gi_common.glsl"
+#ifdef RT_RESTIR_DI
+#define DI_TEMPORAL
+#include "restir_di_resolve.glsl"
+#else
+
+// Coalesce the counters within the 8x8 group, including partial edge tiles.
+shared uint candidates;
+shared uint accepted;
+shared uint discarded;
+void processPixel() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (!giInside(p)) return;
+    uint i = giIndex(p);
+    GiSample s = giRead(currentGi[i]);
+    if (giCount(s) == 0u) return;
+    atomicAdd(candidates, 1u);
+    GiSurface a = giSurface(p);
+    // Preserve the unresampled part, including camera-segment effects and alpha.
+    vec4 c = imageLoad(giColor, p);
+    imageStore(giColor, p, vec4(c.rgb - giFactor(a, s) * s.weight, c.a));
+    if (gi.historyValid == 0u) return;
+
+    // Motion.w already includes the RT history normal, position, material
+    // and disocclusion tests. For a matched world point the mapping is identity.
+    vec4 mv = imageLoad(giMotion, p);
+    ivec2 prev = ivec2(floor(vec2(p) + mv.xy + 0.5));
+    if (!giInside(prev) || mv.z > 0.0 || mv.w > 0.25) {
+        atomicAdd(discarded, 1u);
+        return;
+    }
+    GiSample old = giRead(historyGi[giIndex(prev)]);
+    if (giAge(old) >= 7u || giCount(old) == 0u || old.material != s.material) {
+        atomicAdd(discarded, 1u);
+        return;
+    }
+    old.meta += 1u << 16;
+    giCap(old);
+    uint seed = i ^ (gi.frame * 0x9e3779b9u);
+    if (giMerge(s, old, a, 1.0, seed)) {
+        giCap(s);
+        currentGi[i] = giPack(s);
+        atomicAdd(accepted, 1u);
+    } else {
+        atomicAdd(discarded, 1u);
+    }
+}
+
+void main() {
+    if (gl_LocalInvocationIndex == 0u) {
+        accepted = 0u;
+        discarded = 0u;
+        candidates = 0u;
+    }
+    barrier();
+    processPixel();
+    barrier();
+    if (gl_LocalInvocationIndex == 0u) {
+        if (accepted > 0u) atomicAdd(giStats.temporalAccepted, accepted);
+        if (discarded > 0u) atomicAdd(giStats.discarded, discarded);
+        if (candidates > 0u) atomicAdd(giStats.candidates, candidates);
+    }
+}
+#endif

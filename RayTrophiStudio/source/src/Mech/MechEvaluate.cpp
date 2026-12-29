@@ -135,7 +135,11 @@ Pose evaluate(const Definition &rig, const Channels &channels, State &state, dou
         const auto wheel = std::find_if(rig.wheels.begin(), rig.wheels.end(),
                                         [&](const Wheel &w) { return w.part == part.id; });
         const double input = read(state.derived, part.channel, read(channels, part.channel));
-        const double target = input * part.scale + part.offset;
+        double target = input * part.scale + part.offset;
+        if (part.in_max > part.in_min) {
+            const double t = std::clamp((input - part.in_min) / (part.in_max - part.in_min), 0., 1.);
+            target = part.min + t * (part.max - part.min);
+        }
         auto rotation = Matrix4x4::identity();
         Vec3 translation(0.f);
         double increment = 0.;
@@ -153,8 +157,13 @@ Pose evaluate(const Definition &rig, const Channels &channels, State &state, dou
             value = wrap(value + increment);
         } else if (part.joint != "fixed") {
             const double goal = std::clamp(target, part.min, part.max);
-            const double limit = part.rate * dt;
-            value += part.rate > 0. ? std::clamp(goal - value, -limit, limit) : goal - value;
+            if (part.smooth > 0. && dt > 0.) {
+                const double alpha = 1. - std::exp(-dt / part.smooth);
+                value += (goal - value) * alpha;
+            } else {
+                const double limit = part.rate * dt;
+                value += part.rate > 0. ? std::clamp(goal - value, -limit, limit) : goal - value;
+            }
         }
         if (part.joint == "slider") {
             translation = part.axis * (static_cast<float>(value) / part.axis.length());

@@ -92,23 +92,57 @@ struct Surface {
 Surface surfaceAt(ivec2 p) {
     return Surface(p, imageLoad(positionImage, p), normal(p), albedo(p));
 }
-float edgeWeight(Surface a, ivec2 q, int stride) {
-    if (a.p == q) {
+// Pack the four pixel parities into contiguous regions of each temporary
+// work image. All later strides are even. History and guides stay in screen order.
+ivec2 workAddress(ivec2 p) {
+    ivec2 halfExtent = ivec2((uvec2(pc.width, pc.height) + 1u) >> 1u);
+    return (p >> 1) + (p & 1) * halfExtent;
+}
+
+vec4 readAtrous(ivec2 p) {
+    return imageLoad(inputWork, pc.stepWidth == 1u ? p : workAddress(p));
+}
+
+// An 8x8 group and a two-tap halo. Keep the full precision of the work
+// image and all three guides, including the material ID in position.w.
+shared vec4 tileWork[144];
+shared vec4 tilePosition[144];
+shared vec3 tileNormal[144];
+shared vec3 tileAlbedo[144];
+
+// Process the same remainder class together in each complete 8*step block.
+// A partial block keeps screen order so even odd FSR extents need no padding.
+void loadTile(ivec2 origin, int stride) {
+    for (uint i = gl_LocalInvocationIndex; i < 144u; i += 64u) {
+        ivec2 q = bounded(origin + (ivec2(i % 12u, i / 12u) - 2) * stride);
+        tileWork[i] = readAtrous(q);
+        tilePosition[i] = imageLoad(positionImage, q);
+        tileNormal[i] = normal(q);
+        tileAlbedo[i] = albedo(q);
+    }
+    barrier();
+}
+
+float edgeWeight(Surface a, ivec2 q, int stride, int tileIndex, bool cached) {
+    if (!cached && a.p == q) {
         return 1.0;
     }
-    vec4 b = imageLoad(positionImage, q);
+    vec4 b = cached ? tilePosition[tileIndex] : imageLoad(positionImage, q);
     // Material identity is carried in position.w; never blend across it.
-    if (a.position.w != b.w) {
+    if (!cached && a.position.w != b.w) {
         return 0.0;
     }
     vec3 delta = b.xyz - a.position.xyz;
     float plane = abs(dot(delta, a.normal));
     float scale = max(length(delta) * 0.05, 0.002 * float(stride));
-    vec3 nq = normal(q);
+    vec3 nq = cached ? tileNormal[tileIndex] : normal(q);
     float nw = (dot(a.normal, a.normal) < 0.5 && dot(nq, nq) < 0.5) ? 1.0 :
         pow(max(dot(a.normal, nq), 0.0), 128.0);
-    float aw = exp(-length(a.albedo - albedo(q)) * 8.0);
-    return nw * aw * exp(-plane / scale);
+    vec3 aq = cached ? tileAlbedo[tileIndex] : albedo(q);
+    float aw = exp(-length(a.albedo - aq) * 8.0);
+    // Cached taps can select the result without divergent guide fetches.
+    float weight = nw * aw * exp(-plane / scale);
+    return a.p == q ? 1.0 : (a.position.w != b.w ? 0.0 : weight);
 }
 
 shared uint historyCounts[64];
@@ -234,6 +268,9 @@ float shadingChange(ivec2 p, uvec4 surface, vec4 motion, float current,
         return 0.0;
     }
     float sigma = sqrt(max(oldMoments.y - oldMoments.x * oldMoments.x, 0.0));
+    // With rare bright paths most neighbours agree on a darker 1-spp draw.
+    // Do not shorten history for fluctuations inside the measured noise.
+    if (abs(current - history) <= 1.5 * sigma) return 0.0;
     threshold += min(0.16, 0.2 * sigma / max(max(current, history), 0.05));
     if (abs(delta) <= threshold) {
         return 0.0;
@@ -371,8 +408,14 @@ void temporal(ivec2 p) {
             // borrow their colour just because the packed material IDs match.
             vec4 tapMoments = imageLoad(previousMoments, q);
             if (tapMoments.z < 1.0) continue;
+#ifdef RT_R5_EDGES
+            uvec4 prior = previousRecord(q);
+            bool ok = (raygenAccepted && q == raygenTap && (prior.w & 0xFFFFu) == material) ||
+                      consistentTap(cur, curN, footprint, prior);
+#else
             bool ok = (raygenAccepted && q == raygenTap) ||
                       consistentTap(cur, curN, footprint, previousRecord(q));
+#endif
             if (!ok) continue;
             float w = (corner[i].x == 1 ? f.x : 1.0 - f.x) * (corner[i].y == 1 ? f.y : 1.0 - f.y);
             history += imageLoad(previousColor, q).rgb * w;
@@ -394,8 +437,15 @@ void temporal(ivec2 p) {
                     if (!onScreen(q)) continue;
                     vec4 tapMoments = imageLoad(previousMoments, q);
                     if (tapMoments.z < 1.0) continue;
+#ifdef RT_R5_EDGES
+                    uvec4 prior = previousRecord(q);
+                    if ((prior.w & 0xFFFFu) != material) continue;
+                    if (!(raygenAccepted && q == raygenTap) &&
+                        !consistentTap(cur, curN, footprint, prior)) continue;
+#else
                     if (!(raygenAccepted && q == raygenTap) &&
                         !consistentTap(cur, curN, footprint, previousRecord(q))) continue;
+#endif
                     history += imageLoad(previousColor, q).rgb;
                     old += tapMoments;
                     hits += 1.0;
@@ -450,7 +500,7 @@ void temporal(ivec2 p) {
 void compose(ivec2 p);
 
 void storeAtrous(ivec2 p, vec4 filtered) {
-    imageStore(outputWork, p, filtered);
+    imageStore(outputWork, workAddress(p), filtered);
     if ((pc.historyFlags & SVGF_FILTERED_HISTORY) != 0u &&
         (pc.historyFlags & SVGF_STATIC) == 0u && pc.stepWidth == 1u) {
         // Bootstrap newly disoccluded / short-history pixels with the narrow
@@ -467,6 +517,72 @@ void storeAtrous(ivec2 p, vec4 filtered) {
             imageStore(nextColor, p, vec4(mix(prevHist.rgb, filtered.rgb, fb), historyLength));
         }
     }
+}
+
+void filterAtrous(ivec2 p, int tileCenter, bool tiled) {
+    vec4 center = tiled ? tileWork[tileCenter] : readAtrous(p);
+    if (imageLoad(motionImage, p).z > 0.5) {
+        storeAtrous(p, center);
+        return;
+    }
+    float lc = dot(center.rgb, LUMA);
+    // Variance prefiltered with a 3x3 Gaussian before it sets the luminance
+    // edge stop (Schied 2017 does this). The per-pixel estimate is noisy at
+    // short history, so neighbours on a 1 px line got very different
+    // thresholds - some blended into the wall, some stayed apart - and thin
+    // lines broke into dark dots (B3d live test).
+    float varSum = 0.0, varWeight = 0.0;
+    for (int vy = -1; vy <= 1; ++vy) {
+        for (int vx = -1; vx <= 1; ++vx) {
+            float k = (vx == 0 ? 0.5 : 0.25) * (vy == 0 ? 0.5 : 0.25);
+            // Gaussian taps are always adjacent in screen space.
+            float v = pc.stepWidth == 1u
+                ? tileWork[tileCenter + vy * 12 + vx].a
+                : readAtrous(bounded(p + ivec2(vx, vy))).a;
+            varSum += max(v, 0.0) * k;
+            varWeight += k;
+        }
+    }
+    float phi = max(2.2 * sqrt(varSum / varWeight), 0.01);
+    const float kernel[5] = float[5](1.0, 4.0, 6.0, 4.0, 1.0);
+    Surface surface = tiled ? Surface(p, tilePosition[tileCenter],
+        tileNormal[tileCenter], tileAlbedo[tileCenter]) : surfaceAt(p);
+    vec3 sum = vec3(0.0);
+    float weights = 0.0, variance = 0.0;
+#ifdef RT_R5_FAST
+    // Broad moving passes omit the low-weight corners (13 of 25 taps,
+    // 220 of 256 kernel mass). Keep the full near-field and still kernels.
+    bool broad = pc.stepWidth >= 4u && (pc.historyFlags & SVGF_STATIC) == 0u;
+#else
+    const bool broad = false;
+#endif
+    for (int y = -2; y <= 2; ++y) {
+        int radius = broad ? 2 - abs(y) : 2;
+        for (int x = -radius; x <= radius; ++x) {
+            ivec2 q = bounded(p + ivec2(x, y) * int(pc.stepWidth));
+            int index = tileCenter + y * 12 + x;
+            vec4 c = tiled ? tileWork[index] : readAtrous(q);
+            float w = kernel[x + 2] * kernel[y + 2] *
+                edgeWeight(surface, q, int(pc.stepWidth), index, tiled) *
+                exp(-abs(dot(c.rgb, LUMA) - lc) / phi);
+            sum += c.rgb * w;
+            variance += c.a * w * w;
+            weights += w;
+        }
+    }
+    storeAtrous(p, vec4(sum / max(weights, 1e-6),
+        variance / max(weights * weights, 1e-6)));
+}
+
+// Keep neighbouring residue classes close in the dispatch order. The last
+// vertical strip may be narrower than 16 groups (e.g. at FSR render sizes).
+uvec2 spatialGroup() {
+    const uint span = 16u;
+    uint linear = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
+    uint stripX = (linear / (gl_NumWorkGroups.y * span)) * span;
+    uint stripWidth = min(span, gl_NumWorkGroups.x - stripX);
+    uint offset = linear - stripX * gl_NumWorkGroups.y;
+    return uvec2(stripX + offset % stripWidth, offset / stripWidth);
 }
 
 void main() {
@@ -505,20 +621,44 @@ void main() {
         }
         return;
     }
-    if (!inside) {
+    // Tile selection is uniform within each workgroup. Even padding and reactive lanes must help
+    // populate the halo before they may exit.
+    uint stepSize = pc.stepWidth;
+    uvec2 group = spatialGroup();
+    uvec2 residue = group & (stepSize - 1u);
+    uvec2 block = group - residue;
+    bool tiled = stepSize == 1u || all(lessThanEqual(block + stepSize, gl_NumWorkGroups.xy));
+    ivec2 local = ivec2(gl_LocalInvocationID.xy);
+    int tileCenter = (local.y + 2) * 12 + local.x + 2;
+    if (tiled) {
+        ivec2 origin = ivec2(block * 8u + residue);
+        p = origin + local * int(stepSize);
+        loadTile(origin, int(stepSize));
+    } else {
+        p = ivec2(group * 8u) + local;
+    }
+    if (p.x >= int(pc.width) || p.y >= int(pc.height)) {
         return;
     }
     if (pc.stage == 1u) {
         // Spatial variance bootstraps newly uncovered pixels. Reprojection's
         // rejected pixels start with zero temporal variance otherwise.
-        vec4 center = imageLoad(inputWork, p);
-        Surface surface = surfaceAt(p);
+        vec4 center = tileWork[tileCenter];
+        float historyLength = imageLoad(nextColor, p).a;
+        // Mature moving pixels already use the temporal variance unchanged.
+        if ((pc.historyFlags & SVGF_STATIC) == 0u && historyLength >= 4.0) {
+            imageStore(outputWork, p, center);
+            return;
+        }
+        Surface surface = Surface(p, tilePosition[tileCenter], tileNormal[tileCenter],
+            tileAlbedo[tileCenter]);
         float m1 = 0.0, m2 = 0.0, weights = 0.0;
         for (int y = -1; y <= 1; ++y) {
             for (int x = -1; x <= 1; ++x) {
                 ivec2 q = bounded(p + ivec2(x, y));
-                float w = edgeWeight(surface, q, 1);
-                float l = dot(imageLoad(inputWork, q).rgb, LUMA);
+                int index = tileCenter + y * 12 + x;
+                float w = edgeWeight(surface, q, 1, index, true);
+                float l = dot(tileWork[index].rgb, LUMA);
                 m1 += l * w;
                 m2 += l * l * w;
                 weights += w;
@@ -526,7 +666,6 @@ void main() {
         }
         float spatial = max(m2 / max(weights, 1e-6) -
             pow(m1 / max(weights, 1e-6), 2.0), 0.0);
-        float historyLength = imageLoad(nextColor, p).a;
         // Still frame: the spatial spread of the accumulated mean is its noise
         // (plus real lighting detail, which the edge stops keep).
         float variance = center.a;
@@ -540,51 +679,47 @@ void main() {
         return;
     }
     if (pc.stage == 2u) {
-        vec4 center = imageLoad(inputWork, p);
-        if (imageLoad(motionImage, p).z > 0.5) {
-            storeAtrous(p, center);
-            return;
+        if (tiled) {
+            filterAtrous(p, tileCenter, true);
+        } else {
+            filterAtrous(p, tileCenter, false);
         }
-        float lc = dot(center.rgb, LUMA);
-        // Variance prefiltered with a 3x3 Gaussian before it sets the luminance
-        // edge stop (Schied 2017 does this). The per-pixel estimate is noisy at
-        // short history, so neighbours on a 1 px line got very different
-        // thresholds - some blended into the wall, some stayed apart - and thin
-        // lines broke into dark dots (B3d live test).
-        float varSum = 0.0, varWeight = 0.0;
-        for (int vy = -1; vy <= 1; ++vy) {
-            for (int vx = -1; vx <= 1; ++vx) {
-                float k = (vx == 0 ? 0.5 : 0.25) * (vy == 0 ? 0.5 : 0.25);
-                varSum += max(imageLoad(inputWork, bounded(p + ivec2(vx, vy))).a, 0.0) * k;
-                varWeight += k;
-            }
-        }
-        float phi = max(2.2 * sqrt(varSum / varWeight), 0.01);
-        const float kernel[5] = float[5](1.0, 4.0, 6.0, 4.0, 1.0);
-        Surface surface = surfaceAt(p);
-        vec3 sum = vec3(0.0);
-        float weights = 0.0, variance = 0.0;
-        for (int y = -2; y <= 2; ++y) {
-            for (int x = -2; x <= 2; ++x) {
-                ivec2 q = bounded(p + ivec2(x, y) * int(pc.stepWidth));
-                vec4 c = imageLoad(inputWork, q);
-                float w = kernel[x + 2] * kernel[y + 2] *
-                    edgeWeight(surface, q, int(pc.stepWidth)) *
-                    exp(-abs(dot(c.rgb, LUMA) - lc) / phi);
-                sum += c.rgb * w;
-                variance += c.a * w * w;
-                weights += w;
-            }
-        }
-        storeAtrous(p, vec4(sum / max(weights, 1e-6),
-            variance / max(weights * weights, 1e-6)));
         return;
     }
 }
 
+#ifdef RT_R5_EDGES
+// Estimate subpixel coverage only where the centre interrupts a matching
+// pair. Mix reconstructed radiance (each tap with its own albedo), never
+// feed the mixed result into the history or change the geometric guides.
+vec3 thinCoverage(ivec2 p, vec3 center) {
+    vec4 mv = imageLoad(motionImage, p);
+    if (mv.z >= 0.5 || dot(mv.xy, mv.xy) < 0.0025) return center;
+    uint mat = currentRecord(p).w & 0xFFFFu;
+    if (mat == MISS_MATERIAL) return center;
+    vec3 sum = vec3(0.0);
+    float pairs = 0.0;
+    for (int axis = 0; axis < 2; ++axis) {
+        ivec2 d = axis == 0 ? ivec2(1, 0) : ivec2(0, 1);
+        ivec2 a = p - d, b = p + d;
+        if (!onScreen(a) || !onScreen(b)) continue;
+        uint left = currentRecord(a).w & 0xFFFFu;
+        if (left == mat || left == MISS_MATERIAL ||
+            (currentRecord(b).w & 0xFFFFu) != left) continue;
+        if (imageLoad(motionImage, a).z >= 0.5 || imageLoad(motionImage, b).z >= 0.5)
+            continue;
+        sum += imageLoad(inputWork, workAddress(a)).rgb * albedo(a);
+        sum += imageLoad(inputWork, workAddress(b)).rgb * albedo(b);
+        pairs += 1.0;
+    }
+    if (pairs == 0.0) return center;
+    return mix(center, sum / (2.0 * pairs), 0.35);
+}
+
+#endif
 void compose(ivec2 p) {
     vec4 raw = imageLoad(backupImage, p);
-    vec3 filtered = imageLoad(inputWork, p).rgb * albedo(p);
+    vec3 filtered = imageLoad(inputWork, workAddress(p)).rgb * albedo(p);
     if ((pc.historyFlags & SVGF_DEBUG_HISTORY) != 0u) {
         // red: no history (n = 1), yellow: short (n < 4), green ramp: n / historyMax.
         float n = imageLoad(nextColor, p).a;
@@ -597,6 +732,10 @@ void compose(ivec2 p) {
     // Blend out on the display only; the accumulator itself is never modified.
     // Still frame: per-pixel measured-noise weight, floored by the host's
     // warm-bridge ramp (0 on still frames). Warm bridge: host ramp alone.
+#ifdef RT_R5_EDGES
+    if ((pc.historyFlags & SVGF_STATIC) == 0u)
+        filtered = thinCoverage(p, filtered);
+#endif
     float rawWeight = pc.rawBlend;
     if ((pc.historyFlags & SVGF_STATIC) != 0u) {
         rawWeight = max(rawWeight, stillRawWeight(p));

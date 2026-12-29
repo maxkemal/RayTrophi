@@ -83,6 +83,8 @@ checkpoints, not proof that a later build/listening/physics gate passed.
 | [HANDOFF_HYBRID_ANTIGRAVITY.md](HANDOFF_HYBRID_ANTIGRAVITY.md) | **AKTİF 2026-12-25:** hibrit raster işlerinin Antigravity'ye devri |
 | [HANDOFF_REALTIME_RT_RESEARCH.md](HANDOFF_REALTIME_RT_RESEARCH.md) | **AKTİF 2026-12-25:** hibrit + tam RT'yi oyuna taşıma araştırması, OIDN kararı ve yol haritası görevi (Antigravity) |
 | [MECHANICAL_RIG_SYSTEM.md](MECHANICAL_RIG_SYSTEM.md) | **AKTİF 2026-12-27:** Araba, uçak ve diğer mekanik yapılar için parça tanımı, tek hesaplayıcı, fizik kipleri, iş paketleri M1–M4 |
+| [CONTROL_RIG_STUDIO.md](CONTROL_RIG_STUDIO.md) | **AKTİF 2026-12-28:** Canlı ve araç için tek kol sistemi (Maya/Blender düzeyi): mevcut panel incelemesi, sözleşme, ekran, paketler K1–K8 |
+| [VEHICLE_STUDIO.md](VEHICLE_STUDIO.md) | Araç üretimi: kaporta işlemleri, montaj, tam fizik, panel; paketler V1–V5 |
 | [CHARACTER_SYSTEM.md](CHARACTER_SYSTEM.md) | **AKTİF 2026-12-27:** Hayvan ve insan için tek karakter sistemi: iskelet ve şekil sözleşmesi, panel düzeni, iş paketleri P1–P9; iskelet ve sekiz hareket motorda, derleme bekliyor |
 | [FAUNA_CREATOR_STUDIO_MASTER_PLAN.md](FAUNA_CREATOR_STUDIO_MASTER_PLAN.md) | **AKTİF 2026-12-26:** Gerçekçi canlı üretimi ana planı ve iş sırası F1–F8; ilk hedef tek inandırıcı kurt |
 | [CREATURE_STUDIO_PLAN.md](CREATURE_STUDIO_PLAN.md) | **AKTİF 2026-12-26:** Creature Studio: tarifle hayvan, kuş, balık ve böcek üretimi; Living World inceleme bulguları; Codex X1–X8, Antigravity A1–A8, kapılar |
@@ -278,6 +280,7 @@ Volume shadow implementation: [REALTIME_VOLUME_SHADOWS.md](REALTIME_VOLUME_SHADO
 | [VOLUME_RAYMARCH_FOUNDATION_AUDIT.md](VOLUME_RAYMARCH_FOUNDATION_AUDIT.md) | Three-backend volume parity audit, 2026-07-23 |
 | [fluid_material_coordinate_quality_notes.md](fluid_material_coordinate_quality_notes.md) | Fluid UVW quality — why the remaining difference is the method, not a bug |
 | [oidn_optimization_report.md](oidn_optimization_report.md) | OIDN denoiser CPU fallback and CUDA path |
+| [AJAN_KOORDINASYON_ARSIV_2026_12.md](AJAN_KOORDINASYON_ARSIV_2026_12.md) | ARŞİV 2026-12-29 — full agent board up to 29 December plus closed packages. Do not read whole; `python scripts/pano.py ara <package>`. |
 | [AJAN_KOORDINASYON_ARSIV.md](AJAN_KOORDINASYON_ARSIV.md) | ARŞİV 2026-11-29 — finished lines moved out of the shared agent board (§2/§3/§4, verbatim). |
 | [NEXT_BUILD_CHECKS_2026_11_29_GAME_V2.md](NEXT_BUILD_CHECKS_2026_11_29_GAME_V2.md) | ARŞİV 2026-11-29 — previous NEXT_BUILD_CHECKS (Game Engine v2 batch), preserved before the Phase 3 acceptance rewrite. |
 | [NEXT_BUILD_CHECKS_2026_11_25_ANDROID.md](NEXT_BUILD_CHECKS_2026_11_25_ANDROID.md) | ARŞİV 2026-11-25 — previous NEXT_BUILD_CHECKS (Player Android A1 batch), preserved before the 2026-11-29 rewrite. |
@@ -287,6 +290,12 @@ Volume shadow implementation: [REALTIME_VOLUME_SHADOWS.md](REALTIME_VOLUME_SHADO
 
 | Document | Area |
 |---|---|
+| [CLOUD_SHAPE_LIGHTING_PLAN.md](CLOUD_SHAPE_LIGHTING_PLAN.md) | **AKTİF 2026-12-29:** Bulut biçimi ve ışığı; TEMEL HEDEF örslü fırtına bulutu (son bölüm: biçim, ışık, kabul ölçüleri) |
+| [HB_1C.md](HB_1C.md) | **AKTİF 2026-12-29:** Tam RT'de tek sekme + ışık probu (oyun kipi); canlı kabul bekliyor |
+| [VOL_1.md](VOL_1.md) | **AKTİF 2026-12-29:** Hacim shader derleme süresi; suçlu sis yolu |
+| [VOL_2.md](VOL_2.md) | Hacim sis shader derlemesi: 428 sn'nin 329'u `shadeFogMixture()` |
+| [RT_PIPELINE_LIBRARIES.md](RT_PIPELINE_LIBRARIES.md) | **AKTİF 2026-12-29:** Parçalı RT hattı, 4,9 sn raygen derlemesi |
+| [RESTIR_GI_PLAN.md](RESTIR_GI_PLAN.md) | **REFERANS 2026-12-29 (ölçüldü, KALDI, kapalı):** Canlı tam RT'de hareket gürültüsü için ReSTIR GI: R0 kapı ölçümü, yöntem, kabul sayıları, iş bölümü |
 | [ONLINE_ASSET_LIBRARY_PLAN.md](ONLINE_ASSET_LIBRARY_PLAN.md) | **TASLAK 2026-12-26:** SimReady ve yerel Megascans için ön izlemeli varlık kütüphanesi, `asset.*` IPC, P0–P6; uygulama Antigravity |
 | [SEMANTIC_GEOMETRY_COMPILER.md](SEMANTIC_GEOMETRY_COMPILER.md) | **AKTİF 2026-12-22:** ajanın kısa metinle model tarif ettiği, motorun mesh ürettiği derleyici. Kaynak envanteri, dil, IPC yüzeyi, F0–F4 fazları. F0 geçti, F1 (`model.*`) canlı. İki token ölçümü: motorda %17 ucuz, sandalyede kazanç yok (§17). Konik boru ve yay (§18) ile sahne nesneleri için Mesh Boolean aracı (§19) derleme bekliyor. |
 | [VISIBILITY_RENDER_PLAN.md](VISIBILITY_RENDER_PLAN.md) | **AKTİF 2026-12-25:** Tek geçişli raster yazıldı ve varsayılan; Vadi 48,6 → 33,2 ms, kod haritası ve sıradakiler |

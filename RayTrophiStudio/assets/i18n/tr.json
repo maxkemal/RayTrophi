@@ -397,6 +397,7 @@
   "player.render_light_probes": "Işık probları (GI)",
   "player.render_probe_follow_camera": "Problar etkin kamerayı izler",
   "player.render_probe_traced": "Işın izlemeli problar",
+  "player.render_screen_gi": "Işın izlemeli dolaylı ışık",
   "player.render_probe_bounce": "Çoklu sekme probları",
   "player.render_probe_shadow_fill": "Gölge dolgu ışığı",
   "player.render_reset_defaults": "Görüntüleme varsayılanlarını sıfırla",

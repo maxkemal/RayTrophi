@@ -357,6 +357,7 @@ uint32_t requiredCapabilities(const std::string& method) {
     // render.set_motion stays Render.
     if (method == "render.motion_stats") return Read;
     if (method == "render.realtime_denoiser_stats") return Read;
+    if (method == "render.restir_gi_stats") return Read;
     if (method == "render.upscale_stats") return Read;
     if (method.rfind("render.", 0) == 0) {
         if (method == "render.start" || method == "render.start_sequence")
@@ -427,6 +428,7 @@ uint32_t requiredCapabilities(const std::string& method) {
     if (method == "rayfusion.set_raster_controls") return Render;
     if (method == "rayfusion.set_probe_bounce") return Render;
     if (method == "rayfusion.set_probe_shadow_fill") return Render;
+    if (method == "rayfusion.set_probe_cascades") return Render;
     if (method == "rayfusion.set_probe_overlay" || method == "rayfusion.set_probe_follow_camera") return Render;
     // The probe window decides WHERE indirect light is measured, so moving it
     // changes the image. Render, not Read: this is a measurement lever, but the
@@ -550,15 +552,23 @@ uint32_t requiredCapabilities(const std::string& method) {
         method == "rig.auto_landmarks" || method == "rig.preview_geodesic_weights")
         return Read;
 #ifndef RT_PLAYER
-    if (method == "rig.studio") return SceneWrite;
+    if (method == "rig.studio" || method == "rig.set_studio_stage") return SceneWrite;
 #endif
-    if (method == "mech.get" || method == "mech.get_channels" || method == "mech.state")
+    if (method == "control.list" || method == "control.get") return Read;
+    if (method == "control.set" || method == "control.select" ||
+        method == "control.reset" || method == "control.mirror")
+        return SceneWrite;
+    if (method == "terrain.tracks.get" || method == "terrain.tracks.stats") return Read;
+    if (method == "terrain.tracks.set" || method == "terrain.tracks.clear") return SceneWrite;
+    if (method == "mech.get" || method == "mech.get_channels" || method == "mech.state" ||
+        method == "mech.get_chase_camera")
         return Read;
     if (method == "mech.load") return SceneWrite | FilesRead;
     if (method == "mech.save") return SceneWrite | FilesWrite;
     if (method == "mech.create" || method == "mech.set_part" ||
         method == "mech.set_channel" || method == "mech.remove" ||
-        method == "mech.set_mode")
+        method == "mech.set_mode" || method == "mech.set_driver" || method == "mech.reset" ||
+        method == "mech.set_chase_camera")
         return SceneWrite;
     // Read-only methods whose names miss the substring heuristics below.
     if (method == "material.info" || method == "material.of_object" ||

@@ -140,5 +140,218 @@
    "v": "root at 5 %, tip at 95 % of the cell height",
    "u": "x / feather width, 0 = shaft, linear between u_left (7 %) and u_right (93 %)"
   }
+ },
+ "owl": {
+  "head_side": {
+   "z": [
+    0.068,
+    0.218
+   ],
+   "y": [
+    -0.055,
+    0.095
+   ]
+  },
+  "note": "body frame of bird_body.py, before scale; image left = front",
+  "feathers": {
+   "grid": [
+    4,
+    2
+   ],
+   "cells": [
+    {
+     "cell": 0,
+     "name": "primary, upper side",
+     "u_left": -0.72,
+     "u_right": 0.28
+    },
+    {
+     "cell": 1,
+     "name": "primary, under side",
+     "u_left": -0.72,
+     "u_right": 0.28
+    },
+    {
+     "cell": 2,
+     "name": "secondary",
+     "u_left": -0.5800000000000001,
+     "u_right": 0.42
+    },
+    {
+     "cell": 3,
+     "name": "tail",
+     "u_left": -0.55,
+     "u_right": 0.45
+    },
+    {
+     "cell": 4,
+     "name": "greater covert",
+     "u_left": -0.55,
+     "u_right": 0.45
+    },
+    {
+     "cell": 5,
+     "name": "small covert",
+     "u_left": -0.5,
+     "u_right": 0.5
+    },
+    {
+     "cell": 6,
+     "name": "breast",
+     "u_left": -0.5,
+     "u_right": 0.5
+    },
+    {
+     "cell": 7,
+     "name": "leg",
+     "u_left": -0.5,
+     "u_right": 0.5
+    }
+   ],
+   "v": "root at 5 %, tip at 95 % of the cell height",
+   "u": "x / feather width, 0 = shaft, linear between u_left (7 %) and u_right (93 %)"
+  }
+ },
+ "duck": {
+  "head_side": {
+   "z": [
+    0.096,
+    0.286
+   ],
+   "y": [
+    -0.053,
+    0.137
+   ]
+  },
+  "note": "body frame of bird_body.py, before scale; image left = front",
+  "feathers": {
+   "grid": [
+    4,
+    2
+   ],
+   "cells": [
+    {
+     "cell": 0,
+     "name": "primary, upper side",
+     "u_left": -0.72,
+     "u_right": 0.28
+    },
+    {
+     "cell": 1,
+     "name": "primary, under side",
+     "u_left": -0.72,
+     "u_right": 0.28
+    },
+    {
+     "cell": 2,
+     "name": "secondary",
+     "u_left": -0.5800000000000001,
+     "u_right": 0.42
+    },
+    {
+     "cell": 3,
+     "name": "tail",
+     "u_left": -0.55,
+     "u_right": 0.45
+    },
+    {
+     "cell": 4,
+     "name": "greater covert",
+     "u_left": -0.55,
+     "u_right": 0.45
+    },
+    {
+     "cell": 5,
+     "name": "small covert",
+     "u_left": -0.5,
+     "u_right": 0.5
+    },
+    {
+     "cell": 6,
+     "name": "breast",
+     "u_left": -0.5,
+     "u_right": 0.5
+    },
+    {
+     "cell": 7,
+     "name": "leg",
+     "u_left": -0.5,
+     "u_right": 0.5
+    }
+   ],
+   "v": "root at 5 %, tip at 95 % of the cell height",
+   "u": "x / feather width, 0 = shaft, linear between u_left (7 %) and u_right (93 %)"
+  }
+ },
+ "gull": {
+  "head_side": {
+   "z": [
+    0.096,
+    0.256
+   ],
+   "y": [
+    -0.067,
+    0.093
+   ]
+  },
+  "note": "body frame of bird_body.py, before scale; image left = front",
+  "feathers": {
+   "grid": [
+    4,
+    2
+   ],
+   "cells": [
+    {
+     "cell": 0,
+     "name": "primary, upper side",
+     "u_left": -0.72,
+     "u_right": 0.28
+    },
+    {
+     "cell": 1,
+     "name": "primary, under side",
+     "u_left": -0.72,
+     "u_right": 0.28
+    },
+    {
+     "cell": 2,
+     "name": "secondary",
+     "u_left": -0.5800000000000001,
+     "u_right": 0.42
+    },
+    {
+     "cell": 3,
+     "name": "tail",
+     "u_left": -0.55,
+     "u_right": 0.45
+    },
+    {
+     "cell": 4,
+     "name": "greater covert",
+     "u_left": -0.55,
+     "u_right": 0.45
+    },
+    {
+     "cell": 5,
+     "name": "small covert",
+     "u_left": -0.5,
+     "u_right": 0.5
+    },
+    {
+     "cell": 6,
+     "name": "breast",
+     "u_left": -0.5,
+     "u_right": 0.5
+    },
+    {
+     "cell": 7,
+     "name": "leg",
+     "u_left": -0.5,
+     "u_right": 0.5
+    }
+   ],
+   "v": "root at 5 %, tip at 95 % of the cell height",
+   "u": "x / feather width, 0 = shaft, linear between u_left (7 %) and u_right (93 %)"
+  }
  }
 }

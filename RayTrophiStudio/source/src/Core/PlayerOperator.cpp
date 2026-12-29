@@ -8,6 +8,7 @@
 #include "Core/PlayerGameSettings.h"
 #include "Game/GameModule.h"
 #include "Core/RuntimeProjectHost.h"
+#include "RayFusion/RasterQualityState.h"
 #include "Game/GameFlow.h"
 #include "Game/GameStateMachine.h"
 #include "Game/HudCanvas.h"
@@ -20,6 +21,7 @@
 #include "Api/RtApiScene.h"
 #include "Api/RtApiDenoiser.h"
 #include "Api/RtApiRayFusion.h"
+#include "Api/RtApiScreenGi.h"
 #include "Api/RtApiBodyPose.h"
 #include "Api/RtApiExternalBody.h"
 #include "Api/RtApiGame.h"
@@ -678,6 +680,7 @@ json renderStatusSnapshot(const State &s) {
     const auto lighting = rtapi::viewportPreviewLighting();
     const auto taa = rtapi::viewportTaa();
     const auto rtShadow = rtapi::rtShadow();
+    const auto screenGi = rtapi::screenGiStatus();
     const auto probe = rtapi::rayFusionProbeFieldStatus();
     rtapi::PostState post;
     rtapi::getPost(post);
@@ -700,6 +703,9 @@ json renderStatusSnapshot(const State &s) {
         {"rt_shadow", rtShadow.enabled},
         {"rt_shadow_supported", rtShadow.supported},
         {"rt_shadow_ready", rtShadow.ready},
+        {"screen_gi", screenGi.settings.enabled},
+        {"screen_gi_supported", screenGi.supported},
+        {"screen_gi_ready", screenGi.ready},
         {"depth_prepass", rtapi::rasterDepthPrepass()},
         {"surface_normal_maps", AppRuntime::PerfToggles::surfacePaintPbrChannels()},
         {"probe_enabled", RayFusion::playerProbeFieldEnabled()},
@@ -733,7 +739,7 @@ bool oneOf(const std::string &value, std::initializer_list<const char *> options
 
 void validateRenderConfig(const json &config) {
     keys(config, {"quality", "preview_lighting", "taa", "taa_samples", "dof",
-                  "rt_shadow", "depth_prepass", "surface_normal_maps", "probe_enabled",
+                  "rt_shadow", "screen_gi", "depth_prepass", "surface_normal_maps", "probe_enabled",
                   "probe_producer", "probe_follow_camera", "probe_bounce", "probe_shadow_fill",
                   "presentation_tier", "upscale", "upscale_quality", "denoiser"});
     if (config.contains("presentation_tier")) {
@@ -787,6 +793,9 @@ void validateRenderConfig(const json &config) {
     }
     if (config.contains("rt_shadow")) {
         require(config["rt_shadow"].is_boolean(), "rt_shadow must be a boolean");
+    }
+    if (config.contains("screen_gi")) {
+        require(config["screen_gi"].is_boolean(), "screen_gi must be a boolean");
     }
     if (config.contains("depth_prepass")) {
         require(config["depth_prepass"].is_boolean(), "depth_prepass must be a boolean");
@@ -848,8 +857,28 @@ void applyRenderSettings(State &s, const json &patch) {
         require(res.ok, res.error);
     }
     if (patch.contains("rt_shadow")) {
-        const auto res = rtapi::setRtShadow(patch["rt_shadow"].get<bool>());
+        // The operator's choice wins over the project's and is never saved into it.
+        const bool value = patch["rt_shadow"].get<bool>();
+        const bool projectValue = RayFusion::projectRasterQuality().rtShadow;
+        const auto res = rtapi::setRtShadow(value);
         require(res.ok, res.error);
+        RayFusion::recordRasterQuality(
+            [projectValue](RayFusion::RasterQuality &q) { q.rtShadow = projectValue; });
+        RayFusion::changeRasterQualityOperator(
+            [value](RayFusion::RasterQualityOperator &o) { o.rtShadow = value; });
+    }
+    if (patch.contains("screen_gi")) {
+        const bool value = patch["screen_gi"].get<bool>();
+        const auto projectValue = RayFusion::projectRasterQuality().screenGi;
+        auto settings = projectValue;
+        settings.enabled = value;
+        std::string giError;
+        const bool applied = rtapi::setScreenGi(settings, giError);
+        require(applied || !value, giError);
+        RayFusion::recordRasterQuality(
+            [projectValue](RayFusion::RasterQuality &q) { q.screenGi = projectValue; });
+        RayFusion::changeRasterQualityOperator(
+            [value](RayFusion::RasterQualityOperator &o) { o.screenGi = value; });
     }
     if (patch.contains("depth_prepass")) {
 #ifdef __ANDROID__
@@ -873,13 +902,28 @@ void applyRenderSettings(State &s, const json &patch) {
         rtapi::setRayFusionProbeProducer(patch["probe_producer"].get<std::string>() == "traced");
     }
     if (patch.contains("probe_follow_camera")) {
-        rtapi::setRayFusionProbeFollowCamera(patch["probe_follow_camera"].get<bool>());
+        const bool value = patch["probe_follow_camera"].get<bool>();
+        const auto projectValue = RayFusion::projectRasterQuality().probeFollowCamera;
+        rtapi::setRayFusionProbeFollowCamera(value);
+        RayFusion::recordRasterQuality(
+            [projectValue](RayFusion::RasterQuality &q) { q.probeFollowCamera = projectValue; });
+        RayFusion::changeRasterQualityOperator(
+            [value](RayFusion::RasterQualityOperator &o) { o.probeFollowCamera = value; });
     }
     if (patch.contains("probe_bounce")) {
-        rtapi::setRayFusionProbeBounce(patch["probe_bounce"].get<bool>());
+        const bool value = patch["probe_bounce"].get<bool>();
+        const bool projectValue = RayFusion::projectRasterQuality().probeBounce;
+        rtapi::setRayFusionProbeBounce(value);
+        RayFusion::recordRasterQuality(
+            [projectValue](RayFusion::RasterQuality &q) { q.probeBounce = projectValue; });
+        RayFusion::changeRasterQualityOperator(
+            [value](RayFusion::RasterQualityOperator &o) { o.probeBounce = value; });
     }
     if (patch.contains("probe_shadow_fill")) {
-        rtapi::setRayFusionProbeShadowFill(patch["probe_shadow_fill"].get<float>());
+        const float value = patch["probe_shadow_fill"].get<float>();
+        rtapi::setRayFusionProbeShadowFill(value);
+        RayFusion::changeRasterQualityOperator(
+            [value](RayFusion::RasterQualityOperator &o) { o.probeShadowFill = value; });
     }
     // upscale / upscale_quality / denoiser are applied by applySmartRender,
     // which needs the whole saved preference plus the live device state.
@@ -1741,6 +1785,7 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
                 {"surface_normal_maps", true},
 #endif
                 {"rt_shadow", false},
+                {"screen_gi", false},
                 {"probe_enabled", false},
                 {"probe_follow_camera", false},
                 {"probe_bounce", false},
@@ -1748,6 +1793,9 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
                 {"presentation_tier", "fast_raster"},
             };
             applyRenderSettings(s, resetDefaults);
+            // No operator choice left: the project's value is the default again.
+            RayFusion::changeRasterQualityOperator(
+                [](RayFusion::RasterQualityOperator &o) { o = {}; });
             applySmartRender(s, true);
             output = renderStatusSnapshot(s);
         } else if (operation == "display.monitor") {

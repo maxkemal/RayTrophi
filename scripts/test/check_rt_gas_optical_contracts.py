@@ -368,8 +368,14 @@ class NanoOpticalContracts(unittest.TestCase):
     def test_surface_shadow_membership_matches_fog_not_sdf(self):
         shader = (SHADERS / "volume_surface_shadow.glsl").read_text(encoding="utf-8")
         first_lookup = shader.index("pnanovdb_grid_get_tree")
-        for reject in ["if (vol.source_type == 4) continue",
-                       "vol.shadow_steps <= 0 || vol.shadow_strength <= 0.0",
+        # A solid can occlude the light but must never enter fog integration.
+        solid = shader.index("if (vol.source_type == 4)")
+        fog = shader.index("if (vol.shadow_steps <= 0")
+        self.assertRegex(shader[solid:fog], (
+            r"if \(vol\.source_type == 4\)\s*\{\s*"
+            r"if \(rtSurfaceSdfOccludes\([^;]+?\)\)\s*\{\s*return 0\.0;\s*\}"
+            r"\s*continue;\s*\}\s*$"))
+        for reject in ["vol.shadow_steps <= 0 || vol.shadow_strength <= 0.0",
                        "if (tFW <= tNW) continue"]:
             self.assertLess(shader.index(reject), first_lookup)
         # RayFusion excludes source_type 4 from participating-medium shadows.

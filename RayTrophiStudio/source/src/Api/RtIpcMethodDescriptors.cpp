@@ -1777,6 +1777,109 @@ static const MethodDescriptor desc_collider_update = {
 };
 static const MethodRegistration reg_collider_update(desc_collider_update);
 
+static const MethodParam params_control_get[] = {
+    {"character", "string", true, "", nullptr, nullptr, "string", false},
+    {"control", "string", true, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_control_get = {
+    "control.get", "control",
+    "Get one control definition and current state",
+    nullptr,
+    "read", "Read", false, "any",
+    "control|get|rig",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_control_get, 2,
+    true
+};
+static const MethodRegistration reg_control_get(desc_control_get);
+
+static const MethodParam params_control_list[] = {
+    {"character", "string", true, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_control_list = {
+    "control.list", "control",
+    "List unified control rig controls and current values for a character",
+    nullptr,
+    "read", "Read", false, "any",
+    "control|list|rig|animation",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_control_list, 1,
+    true
+};
+static const MethodRegistration reg_control_list(desc_control_list);
+
+static const MethodParam params_control_mirror[] = {
+    {"character", "string", true, "", nullptr, nullptr, "string", false},
+    {"control", "string", true, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_control_mirror = {
+    "control.mirror", "control",
+    "Mirror a control pose to its opposite side pair",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "control|mirror|rig",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_control_mirror, 2,
+    true
+};
+static const MethodRegistration reg_control_mirror(desc_control_mirror);
+
+static const MethodParam params_control_reset[] = {
+    {"character", "string", true, "", nullptr, nullptr, "string", false},
+    {"control", "string", true, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_control_reset = {
+    "control.reset", "control",
+    "Reset a control to its matched rest pose or default value",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "control|reset|rig",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_control_reset, 2,
+    true
+};
+static const MethodRegistration reg_control_reset(desc_control_reset);
+
+static const MethodParam params_control_select[] = {
+    {"character", "string", true, "", nullptr, nullptr, "string", false},
+    {"control", "string", true, "", nullptr, nullptr, "string", false},
+    {"add", "boolean", false, "", "false", nullptr, "bool", false},
+};
+static const MethodDescriptor desc_control_select = {
+    "control.select", "control",
+    "Select a control (syncs selection with its anchor bone)",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "control|select|rig",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_control_select, 3,
+    true
+};
+static const MethodRegistration reg_control_select(desc_control_select);
+
+static const MethodParam params_control_set[] = {
+    {"character", "string", true, "", nullptr, nullptr, "string", false},
+    {"control", "string", true, "", nullptr, nullptr, "string", false},
+    {"value", "object", true, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_control_set = {
+    "control.set", "control",
+    "Set values on a control (IK target, FK delta, or driven control)",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "control|set|rig|pose",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_control_set, 3,
+    true
+};
+static const MethodRegistration reg_control_set(desc_control_set);
+
 static const MethodParam params_debris_configure[] = {
     {"enabled", "bool", false, "", "true", nullptr, "bool", false},
 };
@@ -6334,6 +6437,24 @@ static const MethodDescriptor desc_mech_get_channels = {
 };
 static const MethodRegistration reg_mech_get_channels(desc_mech_get_channels);
 
+static const MethodParam params_mech_get_chase_camera[] = {
+    {"mode", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"node_map", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"translation_scale", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_mech_get_chase_camera = {
+    "mech.get_chase_camera", "mech",
+    "Read the active vehicle chase camera configuration",
+    nullptr,
+    "read", "Read", false, "any",
+    "mech|get|chase|camera|vehicle",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mech_get_chase_camera, 3,
+    true
+};
+static const MethodRegistration reg_mech_get_chase_camera(desc_mech_get_chase_camera);
+
 static const MethodParam params_mech_load[] = {
     {"mode", "any", false, "", nullptr, nullptr, nullptr, false},
     {"node_map", "any", false, "", nullptr, nullptr, nullptr, false},
@@ -6370,6 +6491,24 @@ static const MethodDescriptor desc_mech_remove = {
 };
 static const MethodRegistration reg_mech_remove(desc_mech_remove);
 
+static const MethodParam params_mech_reset[] = {
+    {"mode", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"node_map", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"translation_scale", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_mech_reset = {
+    "mech.reset", "mech",
+    "Reset a mechanical rig or vehicle pose, velocity, and driver channels",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "mech|reset|vehicle|pose",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mech_reset, 3,
+    true
+};
+static const MethodRegistration reg_mech_reset(desc_mech_reset);
+
 static const MethodParam params_mech_save[] = {
     {"mode", "any", false, "", nullptr, nullptr, nullptr, false},
     {"node_map", "any", false, "", nullptr, nullptr, nullptr, false},
@@ -6405,6 +6544,42 @@ static const MethodDescriptor desc_mech_set_channel = {
     true
 };
 static const MethodRegistration reg_mech_set_channel(desc_mech_set_channel);
+
+static const MethodParam params_mech_set_chase_camera[] = {
+    {"mode", "string", false, "", nullptr, nullptr, nullptr, false},
+    {"node_map", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"translation_scale", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_mech_set_chase_camera = {
+    "mech.set_chase_camera", "mech",
+    "Update vehicle chase camera mode and follow parameters",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "mech|set|chase|camera|vehicle",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mech_set_chase_camera, 3,
+    true
+};
+static const MethodRegistration reg_mech_set_chase_camera(desc_mech_set_chase_camera);
+
+static const MethodParam params_mech_set_driver[] = {
+    {"mode", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"node_map", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"translation_scale", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_mech_set_driver = {
+    "mech.set_driver", "mech",
+    "Select or release the vehicle driven by Input Map and gamepad controls",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "mech|set|driver|vehicle|input",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_mech_set_driver, 3,
+    true
+};
+static const MethodRegistration reg_mech_set_driver(desc_mech_set_driver);
 
 static const MethodParam params_mech_set_mode[] = {
     {"mode", "string", true, "", nullptr, nullptr, nullptr, false},
@@ -9633,6 +9808,24 @@ static const MethodDescriptor desc_physics_reset = {
 };
 static const MethodRegistration reg_physics_reset(desc_physics_reset);
 
+static const MethodParam params_physics_set_body_material[] = {
+    {"object", "string", true, "", nullptr, nullptr, "string", false},
+    {"friction", "number", false, "", "0.5", nullptr, "number", false},
+    {"restitution", "number", false, "", "0.2", nullptr, "number", false},
+};
+static const MethodDescriptor desc_physics_set_body_material = {
+    "physics.set_body_material", "physics",
+    "Set friction [0..5] and restitution [0..1] on an existing physics body.",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "physics|set|body|material|friction|restitution",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_physics_set_body_material, 3,
+    true
+};
+static const MethodRegistration reg_physics_set_body_material(desc_physics_set_body_material);
+
 static const MethodParam params_physics_set_collider_fit[] = {
     {"object", "string", true, "", nullptr, nullptr, "string", false},
     {"collider_center", "vec3", false, "", nullptr, nullptr, "vec3", false},
@@ -10239,7 +10432,7 @@ static const MethodRegistration reg_rayfusion_core_status(desc_rayfusion_core_st
 static const MethodDescriptor desc_rayfusion_probe_field = {
     "rayfusion.probe_field", "rayfusion",
     "RayFusion probe field as it actually reaches the GPU: grid, fill progress and which producer filled it.",
-    "Step 1a. 'producer' is 'sky_bake' while the field is filled from the baked sky irradiance, which means the rendered image is meant to look IDENTICAL to the direct sky read - the counters, not the picture, are what show the pipe is live. 'uploaded' false with 'configured' true means the CPU field exists but no slot has reached the GPU, so shading still falls back to the global sky texture. 'valid' climbs toward 'total' over several frames because scheduling is budget-limited by 'budget_preset'. 'rejected' counts stale or duplicate tickets and should stay flat once the field is full; a climbing 'rejected' means results are arriving against a revision that has already been invalidated. Real indirect light needs probe rays, which need an acceleration structure in the raster viewport - until then this reports a working pipe, not GI. STEP 1b: 'producer' reports what actually ran - 'traced' (rays), 'sky_bake' (the step-1a bake), or 'none' - never the request; 'producer_traced_requested' is the request and 'producer_reason' explains any refusal. 'hit_fraction' is the share of probe rays that hit anything: if it stays 0.0 while geometry is clearly within range, the rays are not seeing the scene at all, and the result then looks EXACTLY like the sky-only producer - a correct-looking image that measures nothing. 'rejected_inside' counts probes born inside geometry; those publish with alpha 0 so the slot stops being re-traced while the shader falls back to the global read instead of going black. 'trace_ms' is the GPU dispatch plus readback for the last batch. Switch producers with rayfusion.set_probe_producer. STEP 1b-beta bounce keys: 'bounce_supported_materials' is the number of materials actually inside the single-diffuse-bounce subset, and it is the one to read first - 'bounce_unsupported_materials' alone cannot be checked against the scene, because a fully textured scene and a gate that rejects everything print the same number. When supported is 0 the bounce cannot change a single pixel and the image is identical to 1b-alpha, which is why 'bounce_reason' says so in words. 'bounce_rejected_textured', 'bounce_rejected_transparent', 'bounce_rejected_layered' and 'bounce_rejected_flagged' name the clause that rejected each material and overlap (a material can trip several), so they do not sum to the unsupported count. 'bounce_rejected_flag_bits' is the OR of the material flags that tripped the flag clause: its low bits are packed texture-channel selectors rather than material features, so a material that looks plain in the material panel can still be rejected here, and this field is what names the bit. STEP 1b-beta TEXTURE slice: 'bounce_shaded_hits' is the acceptance number and the only one measured on the GPU rather than counted off the CPU table -- how many probe rays actually landed on a material this slice could shade, during the last dispatch. 'bounce_hits' greater than zero with 'bounce_shaded_hits' at zero means every ray met an occluder and the published field is byte-identical to the bounce being off; the material counts cannot report that, because they describe what the slice COULD shade, not what it DID. 'bounce_alpha_tested' and 'bounce_alpha_occluded' measure the alpha cutout: shadow and primary rays no longer carry the opaque flag, so a masked leaf or curtain lets light through instead of shadowing like a solid sheet, and the candidate loop that costs is reported rather than assumed. Albedo, emission, opacity, metallic and specular textures are read at the bounce hit through the SAME bindless array and the same packed-channel policy the RT closest-hit uses, with the same UV transform; roughness, normal and height maps are deliberately not read (a diffuse lobe never reads roughness, and a probe texel is a hemisphere average, below the frequency of a normal map). transmission_tex, scalar opacity below 1 and transmission above 0 still fall outside the slice. PER-FRAME CPU COST: 'bounce_prepare_ms' is how long the hit/material/light tables took to rebuild on the CPU. The emissive triangle scan behind it is now gated on an INPUT signature (geometry + instances + materials): measured 2026-09-15 it was 8.89 ms of a 9.21 ms total, every frame, in a scene with zero emissive triangles. 'bounce_emissive_cached' distinguishes 'the cache hit' from 'the scan never ran', which a bare 0.00 ms cannot. Read it beside rayfusion.scene_as 'signature_ms' (the AS change gate, also per frame): together they are what RayFusion spends before a single ray is cast. Measured 2026-09-08 in a foliage scene, the table build re-hashed each mesh's whole material-ID stream once per PLACEMENT, so the cost was multiplied by the instance count and one core sat at 100% while the GPU idled -- on a 16-thread machine that reads as '6% CPU', which is why the number has to be here rather than inferred from task-manager totals. WHY A HIT WAS NOT SHADED: 'bounce_shaded_hits' at zero is true but useless on its own, because five different exits produce the same zero. The named counters split it, and bounce_skipped_disabled + bounce_rejected_unresolved + bounce_rejected_unsupported_hit + bounce_rejected_degenerate + bounce_shaded_hits must equal bounce_hits -- if they do not, there is an unnamed exit left. 'bounce_backface_shaded' is NOT part of that sum: it is a SUBSET of the shaded hits, not an exit. RENAMED 2026-09-15 from 'bounce_skipped_backface' because the behaviour changed, not just the label: the front-face gate was REMOVED. Measured in a closed interior, 681 of 806 hits (84.5%) were back faces and every one of them returned black, so enabling the bounce cost CPU and changed almost nothing. The RT reference never rejected them (closesthit.rchit flips the normal on a back face) and rfBounceRadiance already flipped the normal toward the incoming ray, so the gate was discarding hits the shading function could handle correctly. A high value here now just means the scene is an interior, not that anything is wrong. 'bounce_rejected_unresolved' means the hit instance/index/material address could not be resolved at all -- a table problem, not a material one, and the CPU material counts cannot see it. 'bounce_rejected_unsupported_hit' is the per-RAY twin of the CPU-side material counts: it says the material the ray actually landed on is outside the slice, which is a different question from how many materials in the scene are.",
+    "'cascades' lists each running window (index, spacing, counts, extent_m, valid, total, pending, fill_seconds of its last refill); cascade_count/cascade_request/cascade_reason say how many run and why, and the flat total/valid/counts fields describe cascade 0 only. Step 1a. 'producer' is 'sky_bake' while the field is filled from the baked sky irradiance, which means the rendered image is meant to look IDENTICAL to the direct sky read - the counters, not the picture, are what show the pipe is live. 'uploaded' false with 'configured' true means the CPU field exists but no slot has reached the GPU, so shading still falls back to the global sky texture. 'valid' climbs toward 'total' over several frames because scheduling is budget-limited by 'budget_preset'. 'rejected' counts stale or duplicate tickets and should stay flat once the field is full; a climbing 'rejected' means results are arriving against a revision that has already been invalidated. Real indirect light needs probe rays, which need an acceleration structure in the raster viewport - until then this reports a working pipe, not GI. STEP 1b: 'producer' reports what actually ran - 'traced' (rays), 'sky_bake' (the step-1a bake), or 'none' - never the request; 'producer_traced_requested' is the request and 'producer_reason' explains any refusal. 'hit_fraction' is the share of probe rays that hit anything: if it stays 0.0 while geometry is clearly within range, the rays are not seeing the scene at all, and the result then looks EXACTLY like the sky-only producer - a correct-looking image that measures nothing. 'rejected_inside' counts probes born inside geometry; those publish with alpha 0 so the slot stops being re-traced while the shader falls back to the global read instead of going black. 'trace_ms' is the GPU dispatch plus readback for the last batch. Switch producers with rayfusion.set_probe_producer. STEP 1b-beta bounce keys: 'bounce_supported_materials' is the number of materials actually inside the single-diffuse-bounce subset, and it is the one to read first - 'bounce_unsupported_materials' alone cannot be checked against the scene, because a fully textured scene and a gate that rejects everything print the same number. When supported is 0 the bounce cannot change a single pixel and the image is identical to 1b-alpha, which is why 'bounce_reason' says so in words. 'bounce_rejected_textured', 'bounce_rejected_transparent', 'bounce_rejected_layered' and 'bounce_rejected_flagged' name the clause that rejected each material and overlap (a material can trip several), so they do not sum to the unsupported count. 'bounce_rejected_flag_bits' is the OR of the material flags that tripped the flag clause: its low bits are packed texture-channel selectors rather than material features, so a material that looks plain in the material panel can still be rejected here, and this field is what names the bit. STEP 1b-beta TEXTURE slice: 'bounce_shaded_hits' is the acceptance number and the only one measured on the GPU rather than counted off the CPU table -- how many probe rays actually landed on a material this slice could shade, during the last dispatch. 'bounce_hits' greater than zero with 'bounce_shaded_hits' at zero means every ray met an occluder and the published field is byte-identical to the bounce being off; the material counts cannot report that, because they describe what the slice COULD shade, not what it DID. 'bounce_alpha_tested' and 'bounce_alpha_occluded' measure the alpha cutout: shadow and primary rays no longer carry the opaque flag, so a masked leaf or curtain lets light through instead of shadowing like a solid sheet, and the candidate loop that costs is reported rather than assumed. Albedo, emission, opacity, metallic and specular textures are read at the bounce hit through the SAME bindless array and the same packed-channel policy the RT closest-hit uses, with the same UV transform; roughness, normal and height maps are deliberately not read (a diffuse lobe never reads roughness, and a probe texel is a hemisphere average, below the frequency of a normal map). transmission_tex, scalar opacity below 1 and transmission above 0 still fall outside the slice. PER-FRAME CPU COST: 'bounce_prepare_ms' is how long the hit/material/light tables took to rebuild on the CPU. The emissive triangle scan behind it is now gated on an INPUT signature (geometry + instances + materials): measured 2026-09-15 it was 8.89 ms of a 9.21 ms total, every frame, in a scene with zero emissive triangles. 'bounce_emissive_cached' distinguishes 'the cache hit' from 'the scan never ran', which a bare 0.00 ms cannot. Read it beside rayfusion.scene_as 'signature_ms' (the AS change gate, also per frame): together they are what RayFusion spends before a single ray is cast. Measured 2026-09-08 in a foliage scene, the table build re-hashed each mesh's whole material-ID stream once per PLACEMENT, so the cost was multiplied by the instance count and one core sat at 100% while the GPU idled -- on a 16-thread machine that reads as '6% CPU', which is why the number has to be here rather than inferred from task-manager totals. WHY A HIT WAS NOT SHADED: 'bounce_shaded_hits' at zero is true but useless on its own, because five different exits produce the same zero. The named counters split it, and bounce_skipped_disabled + bounce_rejected_unresolved + bounce_rejected_unsupported_hit + bounce_rejected_degenerate + bounce_shaded_hits must equal bounce_hits -- if they do not, there is an unnamed exit left. 'bounce_backface_shaded' is NOT part of that sum: it is a SUBSET of the shaded hits, not an exit. RENAMED 2026-09-15 from 'bounce_skipped_backface' because the behaviour changed, not just the label: the front-face gate was REMOVED. Measured in a closed interior, 681 of 806 hits (84.5%) were back faces and every one of them returned black, so enabling the bounce cost CPU and changed almost nothing. The RT reference never rejected them (closesthit.rchit flips the normal on a back face) and rfBounceRadiance already flipped the normal toward the incoming ray, so the gate was discarding hits the shading function could handle correctly. A high value here now just means the scene is an interior, not that anything is wrong. 'bounce_rejected_unresolved' means the hit instance/index/material address could not be resolved at all -- a table problem, not a material one, and the CPU material counts cannot see it. 'bounce_rejected_unsupported_hit' is the per-RAY twin of the CPU-side material counts: it says the material the ray actually landed on is outside the slice, which is a different question from how many materials in the scene are.",
     "read", "Read", false, "any",
     "rayfusion|probe|field|gi|grid|status|development",
     "rayfusion.core_status|rayfusion.validate_core|viewport.preview_lighting",
@@ -10290,10 +10483,10 @@ static const MethodRegistration reg_rayfusion_scene_as(desc_rayfusion_scene_as);
 
 static const MethodDescriptor desc_rayfusion_screen_gi = {
     "rayfusion.screen_gi", "rayfusion",
-    "Read same-frame diffuse RTGI settings and last recorded dispatch",
-    "Reports MEASUREMENT as well as settings: mean_sky_visibility, mean_gi_luminance and full_confidence_fraction, sampled from 1/64 of pixels and ONE FRAME BEHIND (read without stalling the GPU); measured=false means no measurement yet, never 'zero'. full_confidence_fraction is the discriminator: when it is high the consumer skips the ambient fallback entirely, so the sky-visibility term does NOT apply to those pixels and excess brightness lies in the GI radiance instead. GI owns no history buffer, but sample directions rotate with the TAA accumulation index (temporal_seed_rotation), so noise resolves while TAA converges and is frozen when TAA is off. ready means recorded, not GPU-completed. primary_ray_budget excludes secondary visibility rays. Experimental depth-derived geometric normals; requires RT shadows.",
+    "Read ray traced diffuse GI settings and the last recorded dispatch",
+    "Settings plus MEASUREMENT (1/64 of traced pixels, one frame behind; measured=false means no measurement, never zero). trace_width/height and primary_ray_budget describe the traced grid. mean_history_length is frames accumulated per surface pixel (max 32), rejected_fraction the share that restarted this frame. probe_ray_fraction rays ended on the traced probe field at near_distance, far_ray_fraction continued to max_distance. full_confidence_fraction high means the ambient fallback is skipped there. ready means recorded, not GPU-completed. Requires RT shadows.",
     "read", "Read", false, "object",
-    "rayfusion|screen|gi|raster|lighting|diffuse|same-frame",
+    "rayfusion|screen|gi|raster|lighting|diffuse|temporal",
     "rayfusion.set_screen_gi|viewport.frame_timings",
     nullptr, nullptr, nullptr, nullptr,
     nullptr, 0,
@@ -10316,6 +10509,22 @@ static const MethodDescriptor desc_rayfusion_set_probe_bounce = {
     true
 };
 static const MethodRegistration reg_rayfusion_set_probe_bounce(desc_rayfusion_set_probe_bounce);
+
+static const MethodParam params_rayfusion_set_probe_cascades[] = {
+    {"count", "integer", true, "0 = auto (up to 3), or 1..3", nullptr, nullptr, "number", false},
+};
+static const MethodDescriptor desc_rayfusion_set_probe_cascades = {
+    "rayfusion.set_probe_cascades", "rayfusion",
+    "Set how many RayFusion probe cascades run: 0 = auto, 1..3 (saved with the project).",
+    "Coarser, wider probe windows follow the camera behind the near window so distant surfaces stop reading the unoccluded sky. Only the camera-local auto-fit window is extended: a scene that fits one window, an explicit grid, follow-camera set by hand or the sky-bake producer always run one. Read cascade_count, cascade_reason and the per-cascade valid/pending/fill_seconds back from rayfusion.probe_field after the viewport has drawn a frame.",
+    "render", "Render", false, "any",
+    "rayfusion|set|probe|cascades",
+    "rayfusion.probe_field|rayfusion.set_probe_grid",
+    nullptr, nullptr, nullptr, nullptr,
+    params_rayfusion_set_probe_cascades, 1,
+    true
+};
+static const MethodRegistration reg_rayfusion_set_probe_cascades(desc_rayfusion_set_probe_cascades);
 
 static const MethodParam params_rayfusion_set_probe_follow_camera[] = {
     {"enabled", "boolean", true, "Follow camera position with a cell dead band", nullptr, nullptr, "bool", false},
@@ -10440,20 +10649,22 @@ static const MethodDescriptor desc_rayfusion_set_reflections = {
 static const MethodRegistration reg_rayfusion_set_reflections(desc_rayfusion_set_reflections);
 
 static const MethodParam params_rayfusion_set_screen_gi[] = {
-    {"enabled", "bool", false, "Enable same-frame diffuse RTGI", nullptr, nullptr, "bool", false},
+    {"enabled", "bool", false, "Enable ray traced diffuse GI", nullptr, nullptr, "bool", false},
     {"samples", "any", false, "", nullptr, "['1', '2', '4']", nullptr, false},
     {"filter_radius", "any", false, "", nullptr, "['0', '1', '2']", nullptr, false},
     {"max_distance", "float", false, "Finite ray range in world units [0.1,10000]", nullptr, nullptr, "number", false},
+    {"near_distance", "float", false, "Rays read the probe field beyond this distance [0.1,10000], default 8", nullptr, nullptr, "number", false},
+    {"resolution_scale", "any", false, "", nullptr, "['1', '2']", nullptr, false},
 };
 static const MethodDescriptor desc_rayfusion_set_screen_gi = {
     "rayfusion.set_screen_gi", "rayfusion",
-    "Replace same-frame diffuse RTGI settings",
-    "Runtime experiment. Requires material viewport, scene lighting and RT shadows. No GI-owned history buffer, but sample seeds rotate with the TAA accumulation index. Invalid settings reject atomically; unknown keys reject. Unsupported hit BSDFs use the established ambient fallback.",
+    "Replace ray traced diffuse GI settings",
+    "Omitted parameters take their defaults (replace semantics). Disabled by default. Requires material viewport, scene lighting and RT shadows. Rays end on the traced probe field at near_distance; outside probe coverage or without a traced field they continue to max_distance. Own temporal history, reset on size, settings, project load and camera cut. Invalid settings and unknown keys reject.",
     "render", "Render", false, "object",
     "rayfusion|set|screen|gi",
     "rayfusion.screen_gi|viewport.frame_timings",
     nullptr, nullptr, "rayfusion.screen_gi", "raster_frame",
-    params_rayfusion_set_screen_gi, 4,
+    params_rayfusion_set_screen_gi, 6,
     true
 };
 static const MethodRegistration reg_rayfusion_set_screen_gi(desc_rayfusion_set_screen_gi);
@@ -10695,6 +10906,22 @@ static const MethodDescriptor desc_render_reset_denoiser_stats = {
 };
 static const MethodRegistration reg_render_reset_denoiser_stats(desc_render_reset_denoiser_stats);
 
+static const MethodParam params_render_restir_gi_stats[] = {
+    {"synchronize", "bool", false, "", nullptr, nullptr, "bool", false},
+};
+static const MethodDescriptor desc_render_restir_gi_stats = {
+    "render.restir_gi_stats", "render",
+    "ReSTIR GI state: active, reason, pass times, accept rate, rejected samples and VRAM.",
+    nullptr,
+    "read", "Read", false, "any",
+    "render|restir|gi|stats",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_render_restir_gi_stats, 1,
+    true
+};
+static const MethodRegistration reg_render_restir_gi_stats(desc_render_restir_gi_stats);
+
 static const MethodDescriptor desc_render_rt_pipeline_status = {
     "render.rt_pipeline_status", "render",
     "Report whether the ray tracing pipeline is compiling, ready or failed, with compile time and pipeline-cache use",
@@ -10831,6 +11058,25 @@ static const MethodDescriptor desc_render_set_realtime_denoiser = {
 };
 static const MethodRegistration reg_render_set_realtime_denoiser(desc_render_set_realtime_denoiser);
 
+static const MethodParam params_render_set_restir_gi[] = {
+    {"enabled", "bool", false, "", nullptr, nullptr, "bool", false},
+    {"spatial_samples", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"temporal_m_max", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"visibility_ray", "bool", false, "", nullptr, nullptr, "bool", false},
+};
+static const MethodDescriptor desc_render_set_restir_gi = {
+    "render.set_restir_gi", "render",
+    "ReSTIR GI for realtime full RT: reuses diffuse second-bounce samples in time and space before SVGF. Off by default; never used by final renders.",
+    nullptr,
+    "render", "Render", false, "any",
+    "render|set|restir|gi",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_render_set_restir_gi, 4,
+    true
+};
+static const MethodRegistration reg_render_set_restir_gi(desc_render_set_restir_gi);
+
 static const MethodParam params_render_set_rt_sampling[] = {
     {"samples_per_frame", "integer", true, "1 or 2, or null to restore the default policy.", nullptr, nullptr, nullptr, false},
 };
@@ -10850,6 +11096,7 @@ static const MethodRegistration reg_render_set_rt_sampling(desc_render_set_rt_sa
 static const MethodParam params_render_set_settings[] = {
     {"debug_view", "int", false, "", nullptr, nullptr, "number", false},
     {"diffuse_bounces", "int", false, "", nullptr, nullptr, "number", false},
+    {"indirect_source", "string", false, "", nullptr, nullptr, "string", false},
     {"max_bounces", "int", false, "", nullptr, nullptr, "number", false},
     {"rr_start_bounce", "int", false, "", nullptr, nullptr, "number", false},
     {"transmission_bounces", "int", false, "", nullptr, nullptr, "number", false},
@@ -10862,7 +11109,7 @@ static const MethodDescriptor desc_render_set_settings = {
     "render|set|settings|bounces|budget|debug|visualizer|quality",
     "render.get_settings|render.volume_counters",
     nullptr, nullptr, nullptr, nullptr,
-    params_render_set_settings, 5,
+    params_render_set_settings, 6,
     true
 };
 static const MethodRegistration reg_render_set_settings(desc_render_set_settings);
@@ -12936,6 +13183,23 @@ static const MethodDescriptor desc_rig_set_selection_pivot = {
 };
 static const MethodRegistration reg_rig_set_selection_pivot(desc_rig_set_selection_pivot);
 
+static const MethodParam params_rig_set_studio_stage[] = {
+    {"stage", "string", true, "build|control|animate|test", nullptr, nullptr, "string", false},
+    {"step", "string", false, "proportions|skeleton|skinning|surface|face", "", nullptr, "string", false},
+};
+static const MethodDescriptor desc_rig_set_studio_stage = {
+    "rig.set_studio_stage", "rig",
+    "Switch Character Studio mode/stage and optional Build step",
+    "Studio only. Updates the authoritative stage/step in CharacterStudio.",
+    "SceneWrite", "SceneWrite", false, "any",
+    "rig|set|studio|stage|ui",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_rig_set_studio_stage, 2,
+    true
+};
+static const MethodRegistration reg_rig_set_studio_stage(desc_rig_set_studio_stage);
+
 static const MethodParam params_rig_set_weight_map_visible[] = {
     {"visible", "bool", false, "", nullptr, nullptr, "bool", false},
 };
@@ -13255,6 +13519,7 @@ static const MethodParam params_scatter_set_settings[] = {
     {"scale_mask_influence", "float", false, "0 ignores scale_mask, 1 lets it drive scale fully", nullptr, nullptr, "number", false},
     {"splat_include_channel", "int", false, "Splat map channel used as an include weight: -1 off, 0..3 = RGBA", nullptr, nullptr, "number", false},
     {"splat_exclude_channel", "int", false, "Splat map channel used as an exclusion: -1 off, 0..3 = RGBA", nullptr, nullptr, "number", false},
+    {"rayfusion_as_mode", "string", false, "", nullptr, nullptr, "string", false},
 };
 static const MethodDescriptor desc_scatter_set_settings = {
     "scatter.set_settings", "scatter",
@@ -13264,7 +13529,7 @@ static const MethodDescriptor desc_scatter_set_settings = {
     "scatter|set|settings|foliage|mask|density|exclusion|placement",
     "scatter.list_groups|terrain.list_fields|scatter.fill",
     nullptr, nullptr, nullptr, nullptr,
-    params_scatter_set_settings, 14,
+    params_scatter_set_settings, 15,
     true
 };
 static const MethodRegistration reg_scatter_set_settings(desc_scatter_set_settings);
@@ -15975,6 +16240,7 @@ static const MethodParam params_terrain_set_layer[] = {
     {"uv_scale", "float", false, "Tiling scale; omit to leave unchanged", nullptr, nullptr, nullptr, false},
     {"overlay_strength", "float", false, "Overlay dial [0,1] for slots 4-7; omit to leave unchanged", nullptr, nullptr, nullptr, false},
     {"overlay_ignore_cover", "bool", false, "", nullptr, nullptr, nullptr, false},
+    {"soil", "string", false, "", nullptr, nullptr, nullptr, false},
 };
 static const MethodDescriptor desc_terrain_set_layer = {
     "terrain.set_layer", "terrain",
@@ -15984,7 +16250,7 @@ static const MethodDescriptor desc_terrain_set_layer = {
     "terrain|set|layer|landscape|material|splat|semantic|river",
     "terrain.list_layers",
     nullptr, nullptr, "terrain.list_layers", nullptr,
-    params_terrain_set_layer, 7,
+    params_terrain_set_layer, 8,
     true
 };
 static const MethodRegistration reg_terrain_set_layer(desc_terrain_set_layer);
@@ -16072,6 +16338,58 @@ static const MethodDescriptor desc_terrain_slope_area_fit = {
     true
 };
 static const MethodRegistration reg_terrain_slope_area_fit(desc_terrain_slope_area_fit);
+
+static const MethodDescriptor desc_terrain_tracks_clear = {
+    "terrain.tracks.clear", "terrain",
+    "Clear all stamped terrain track tiles and stats",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "terrain|tracks|clear|mud",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_terrain_tracks_clear(desc_terrain_tracks_clear);
+
+static const MethodDescriptor desc_terrain_tracks_get = {
+    "terrain.tracks.get", "terrain",
+    "Get terrain ground track/mud field settings",
+    nullptr,
+    "read", "Read", false, "any",
+    "terrain|tracks|get|mud|vehicle",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_terrain_tracks_get(desc_terrain_tracks_get);
+
+static const MethodDescriptor desc_terrain_tracks_set = {
+    "terrain.tracks.set", "terrain",
+    "Configure terrain ground track/mud field",
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "terrain|tracks|set|mud|vehicle",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_terrain_tracks_set(desc_terrain_tracks_set);
+
+static const MethodDescriptor desc_terrain_tracks_stats = {
+    "terrain.tracks.stats", "terrain",
+    "Read terrain track tile count, memory, sinkage, drag and step time",
+    nullptr,
+    "read", "Read", false, "any",
+    "terrain|tracks|stats",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_terrain_tracks_stats(desc_terrain_tracks_stats);
 
 static const MethodDescriptor desc_timeline_get_frame = {
     "timeline.get_frame", "timeline",

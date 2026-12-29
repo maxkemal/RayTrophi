@@ -146,7 +146,27 @@ Result setAnimLoop(const std::string& character, bool loop, int layer = 0);
 // cycle_travel, derived from the clip time (deterministic on the timeline);
 // the object's transform is never moved. bone empty = auto detect.
 Result setAnimRootMotion(const std::string& character, bool enabled, const std::string& bone);
+// `layer` indexes the controller's animation layers (0..3); layer 0 is the base layer.
 Result getAnimPlayback(const std::string& character, int layer, AnimPlaybackInfo& out);
+
+// ---------------------------------------------------------------------------
+// Unified Control Rig API (K1, implemented in RtApiControl.cpp).
+// Drives the existing IKControl / NodeHierarchy / RigDrivenControl solvers.
+// ---------------------------------------------------------------------------
+Result listRigControlRig(const std::string& character, std::string& jsonOut);
+Result getRigControl(const std::string& character, const std::string& controlId,
+                     std::string& jsonOut);
+Result setRigControl(const std::string& character, const std::string& controlId,
+                     const std::string& valueJson, std::string& jsonOut);
+Result selectRigControl(const std::string& character, const std::string& controlId,
+                        bool addToSelection, std::string& jsonOut);
+Result resetRigControl(const std::string& character, const std::string& controlId,
+                       std::string& jsonOut);
+Result mirrorRigControl(const std::string& character, const std::string& controlId,
+                        std::string& jsonOut);
+// K3a: authoritative Character Studio stage/step switcher in core.
+Result setRigStudioStage(const std::string& stage, const std::string& step,
+                         std::string& jsonOut);
 
 // Graph parameters drive the character's animation node graph (its Parameter
 // nodes and state-machine transition conditions). They are only meaningful for

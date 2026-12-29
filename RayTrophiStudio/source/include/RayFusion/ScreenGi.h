@@ -9,6 +9,10 @@ struct ScreenGiSettings {
     uint32_t samples = 1;
     uint32_t filterRadius = 2;
     float maxDistance = 100.0f;
+    // Legacy distances remain readable. Contact rays stop at min(near, max, 3 m).
+    float nearDistance = 2.5f;
+    // Trace and filter resolution divisor per axis (1 = full, 2 = half).
+    uint32_t resolutionScale = 2;
 };
 inline bool validateScreenGi(const ScreenGiSettings& s, std::string& error) {
     error.clear();
@@ -17,6 +21,10 @@ inline bool validateScreenGi(const ScreenGiSettings& s, std::string& error) {
     else if (s.filterRadius > 2) error = "filter_radius must be 0, 1 or 2";
     else if (!std::isfinite(s.maxDistance) || s.maxDistance < 0.1f || s.maxDistance > 10000.0f)
         error = "max_distance must be finite and in [0.1, 10000] world units";
+    else if (!std::isfinite(s.nearDistance) || s.nearDistance < 0.1f || s.nearDistance > 10000.0f)
+        error = "near_distance must be finite and in [0.1, 10000] world units";
+    else if (s.resolutionScale != 1 && s.resolutionScale != 2)
+        error = "resolution_scale must be 1 or 2";
     return error.empty();
 }
 // ★★★★★ OLCUM, ayar degil. Bu alanlar olmadan ambient'in neden fazla parlak
@@ -52,11 +60,17 @@ struct ScreenGiMeasurement {
     // is yaptigini ve nerede yetmedigini birden gorunmez yapardi.
     float visibility_filled_fraction = 0.0f;
     uint32_t stats_pixels = 0;          // ornege giren piksel sayisi
+    // Temporal and probe-cache measurements, sampled like the ones above.
+    float mean_history_length = 0.0f;   // accumulated frames per surface pixel
+    float rejected_fraction = 0.0f;     // pixels that restarted from one frame
+    float probe_ray_fraction = 0.0f;    // rays answered by the probe field
+    float far_ray_fraction = 0.0f;      // rays continued past near_distance
 };
 struct ScreenGiStatus {
     ScreenGiSettings settings;
     bool supported = false, ready = false;
-    uint32_t width = 0, height = 0;
+    uint32_t width = 0, height = 0;           // viewport
+    uint32_t traceWidth = 0, traceHeight = 0; // traced and filtered
     uint64_t primaryRayBudget = 0;
     std::string reason = "not prepared";
     ScreenGiMeasurement measurement;

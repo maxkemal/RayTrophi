@@ -1,6 +1,8 @@
 #include "Backend/VulkanBackend.h"
+#include "Backend/VulkanRestirGi.h"
 #include "Api/RtApiViewport.h"
 #include "Api/RtApiRealtimeDenoiser.h"
+#include "Api/RtApiRestirGi.h"
 #if defined(RT_PLAYER) && defined(_WIN32)
 #include "Viewport/PlayerSwapchainPresenter.h"
 #include "FullRtGeometryRelease.h"
@@ -247,7 +249,72 @@ bool VulkanBackendAdapter::submitRealtimeTrace(uint32_t slot, uint32_t width, ui
         std::min(m_sceneResetStreak + 1, 1 << 20) : 0;
     m_upscale.setSlotValid(slot, true);
     if (prepareRealtimeDenoiser(sample)) {
-        before = [this, slot, sample](VkCommandBuffer cmd) {
+        const auto restirSettings = rtapi::restirGiSettings();
+        bool restirActive = false;
+        if (restirSettings.enabled) {
+            if (!m_restirGi) {
+                m_restirGi = new VulkanRT::VulkanRestirGi();
+                VulkanRT::VulkanRestirGi::setActiveInstance(m_restirGi, m_device.get());
+            }
+            m_restirGi->configure(restirSettings);
+            const auto* motion = m_motionHistory.motionImage();
+            const auto* record0 = m_motionHistory.historySlot(0);
+            const auto* record1 = m_motionHistory.historySlot(1);
+            const bool moving = m_realtimeDenoiser.ownsViewport() || m_policyCameraMoving;
+            const uint32_t activeW = m_upscale.renderWidth(width);
+            const uint32_t activeH = m_upscale.renderHeight(height);
+            m_restirGi->setActiveExtent(activeW, activeH);
+            const auto* prevA = m_restirGi->reservoirBuffer(0);
+            const VkBuffer prevBuf = prevA ? prevA->buffer : VK_NULL_HANDLE;
+            const bool ensured = m_svgfThisFrame && motion && record0 && record1 &&
+                                 m_restirGi->wantsFrame(moving,
+                                                        m_svgfThisFrame,
+                                                        ::render_settings.is_final_render_mode,
+                                                        m_debugView != 0) &&
+                                 m_restirGi->ensure(*m_device,
+                                                    m_outputImage,
+                                                    m_denoiserAlbedoImage,
+                                                    m_denoiserNormalImage,
+                                                    m_denoiserPositionImage,
+                                                    *motion,
+                                                    *record0,
+                                                    *record1);
+            const auto* curA = m_restirGi->reservoirBuffer(0);
+            const VkBuffer curBuf = curA ? curA->buffer : VK_NULL_HANDLE;
+            // Skip dispatch on the exact frame buffers are newly created/resized,
+            // or when accumulating (m_currentSamples != 0): RT bit31 and compute
+            // must share the single-sample predicate so stale candidates are never used.
+            restirActive = ensured &&
+                           m_currentSamples == 0 &&
+                           m_motionHistory.enabled() &&
+                           !::render_settings.is_final_render_mode &&
+                           prevBuf != VK_NULL_HANDLE &&
+                           curBuf == prevBuf;
+            if (!restirActive && m_currentSamples != 0 && prevBuf != VK_NULL_HANDLE &&
+                curBuf == prevBuf) {
+                m_restirGi->hold(m_motionHistory.counters().dispatches + 1);
+            } else if (!restirActive) {
+                m_restirGi->invalidate();
+            }
+        } else if (m_restirGi) {
+            m_restirGi->configure(restirSettings);
+        }
+        before = [this, slot, sample, restirActive](VkCommandBuffer cmd) {
+            // Run ReSTIR GI BEFORE VulkanRawGuard::save so SVGF reads the
+            // GI-resolved image from backup instead of the pre-GI copy.
+            if (restirActive && m_restirGi) {
+                float camera[4];
+                m_motionHistory.cameraFootprint(camera);
+                m_restirGi->dispatch(*m_device,
+                                     cmd,
+                                     slot,
+                                     m_accumulationEpoch,
+                                     sample,
+                                     m_motionHistory.counters().dispatches + 1,
+                                     m_motionHistory.hasHistory(),
+                                     m_motionHistory.writeIndex(),
+                                     camera);
+            }
             m_rawGuard.save(cmd);
             if (m_svgfThisFrame) {
                 // Recorded before m_motionHistory.advance(): writeIndex() is the slot

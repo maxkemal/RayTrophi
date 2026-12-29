@@ -65,9 +65,9 @@ void addDielectricLightSample(int lightIndex, float pdfSelect, vec3 hitPos,
     if (deltaLight) {
         estimatorWeight = 1.0 / max(pdfSelect, 1e-6);
     } else {
+        // Area/spot cannot be hit by a BSDF ray: MIS weight 1.
         float lightPdf = compute_light_pdf_gl(lights.l[lightIndex], distanceToLight, 1.0) * pdfSelect;
-        float bsdfPdf = pdf_brdf_gl(N, V, L, safeRoughness);
-        estimatorWeight = power_heuristic(lightPdf, bsdfPdf) / max(lightPdf, 1e-6);
+        estimatorWeight = 1.0 / max(lightPdf, 1e-6);
     }
 
     float volumeTransmittance = castShadow

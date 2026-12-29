@@ -7,6 +7,7 @@
 #include "NpcSnowContact.h"
 #include "ObjectSnowGrid.h"
 #include "World.h"
+#include "Atmosphere/AtmosphereClouds.h"
 #include "PerfProfile.h"
 
 #include <algorithm>

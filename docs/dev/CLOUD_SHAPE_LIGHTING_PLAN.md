@@ -1,5 +1,7 @@
 # Katmanlı ve fırtınalı gökyüzü için uygulama planı
 
+> **Durum:** AKTİF — temel hedef örslü fırtına bulutu (belgenin sonundaki bölüm)
+
 ## 1. Ortak yoğunluk ve görünüm
 
 24 Aralık 2026 — İlk shader değişiklikleri uygulandı. 19 çevrimdışı kontrol
@@ -185,3 +187,48 @@ Test: `scripts/test/rt_test_cumulus_sdf_ipc.py`; Studio ve Player PASS. Çevrimd
 ### 25 Aralık · B4, 3B ışık önbelleğinin kaldırılması
 - [Yama](REMOVE_CLOUD_LIGHT_GRID.patch) masaüstünde cihaz başına 108 KiB alanı, dolum geçişini ve ızgara okumalarını kaldırır. Güneşin uzak örnekleri doğrudan hesaplanır. SDF, uzak LOD ve kar lambaları korunur. Net hız farkı ölçülmedi.
 - Tek başına ve B1–B3 ile uygulanabilirlik ve çevrimdışı kontroller geçti. Etkin kaynak değişmedi. Uygulamadan sonra toplu x64 Release ile eşleşen shader setini doğrula ve RoadValley'de fırtına, kar lambaları ve uzak silueti karşılaştır.
+
+## ★ TEMEL HEDEF: örslü fırtına bulutu (kullanıcı, 29 Aralık 2026)
+
+Kullanıcı bu görüntüyü bulut sisteminin referans fırtına bulutu ve ana hedefi seçti.
+Görüntü yerel: `local_assets/references/storm_anvil_target.webp` (repoya girmez).
+Kaynak ve lisansı bilinmiyor: yalnız bakılır, dokuya ya da pakete konmaz.
+Bakış uçak irtifasından. Güneş yüksekte, ön plandaki kuleler üstten ve soldan aydınlık.
+
+**Biçim** (oranlar görüntüden okundu, ± %10)
+
+1. Örs: çok geniş, ince kenarlı mercek. Genişliği sütunun dar yerinin ~2,5 katı.
+   Üstü karnabahar gibi ince lobludur, kenara doğru düzleşip bıçak gibi incelir.
+   Altı düzdür ve sütuna huni gibi geniş bir eğriyle bağlanır.
+2. Sütun: kenarı lobludur ama düşük kontrastlı, tek büyük kütle gibi okunur.
+   Aşağı doğru genişler ve çevredeki kümülüs tabanına karışır, kesik bitmez.
+3. Ön plan: ayrı, sıkı, parlak kümülüs kuleleri. Lobların içinde daha küçük loblar
+   görünür (en az üç ölçek), kenar serttir.
+4. Uzak plan: aynı fırtınadan küçük bir ikincisi ve alçak bulut örtüsü, pusta erir.
+
+**Işık**
+
+1. Örsün üstü ve ön plandaki kuleler neredeyse beyazdır, ama lob ayrıntısı yanmaz.
+2. Örs sütunu kendi gölgesinde bırakır. Gölge siyah değildir: gök ışığıyla mavi-gri
+   dolar, içinde yumuşak ayrıntı kalır. Bu geniş ölçekli öz gölge en önemli ipucudur.
+3. Mesafeyle gölge açılır ve maviye kayar (hava perspektifi); ufuk pusu bulutu yutar.
+
+Okunan sRGB: örs üstü 224/224/226, örs altı 111/130/164, sütun 95/122/163, ön kule aydınlık
+245/241/234, ön kule gölge 153/159/173, ufuk pusu 203/204/213, üst gök 69/116/173.
+
+**Kabul** (aynı bakışla, tek kare): örs/sütun genişlik oranı 2,2–2,8; örs kenarı incelir;
+örs altı ve sütun gölgede ama siyah değil (ekran parlaklığı aydınlık tepenin %45–65'i, mavi
+kanal kırmızıdan yüksek); ön planda üç lob ölçeği seçilir; hiçbir geniş alan 255'e yapışmaz.
+Süre: `cloud_raster` ≤ 12 ms (bkz. B1 ölçümleri), RT görünümü aynı biçimi verir.
+
+**Bugünkü durum:** fırtına hücresi, kule ve örs rolleri (`formation_role`, `CloudStorms`,
+ATMOSPHERE_CELL_CLOUDS.md) var. Loblar puffiness 0,8'de görünüyor; bu hedefe karşı canlı kıyas
+yapılmadı. B1-6 (kesmeler + 24 adımlı gölge) iki klasörde, süresi ölçülmedi: B1-5 0,8'de 18,1 ms.
+
+**Önerilen sıra:** (1) aynı kamerayla bugünkü fırtınayı çek, yukarıdaki maddelere göre
+eksikleri yaz; (2) biçim: örs merceği ve huni bağlantısı; (3) örsün sütuna düşen geniş gölgesi
+ve gök dolgusu; (4) lob ölçekleri; (5) süre. Her adım tek görüntü, tek ölçüm.
+
+**Ders (12–14 Ekim):** kabuğa küçük şekil yamaları (kubbe, disk, kaide, dağ) dört kez denendi, üçü
+geri alındı. Bu hedefe bulut HACİMLERİ üzerinden gidilir (ATMOSPHERE_CLOUD_VOLUMES.md); örs, sütun
+ve ön plan tek üretimde birlikte ele alınır.

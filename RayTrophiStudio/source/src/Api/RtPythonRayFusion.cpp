@@ -92,6 +92,8 @@ void registerRayFusionBindings(pybind11::module_& root) {
         out["blas_count"] = a.blas_count;
         out["instance_count"] = a.instance_count;
         out["instances_skipped"] = a.instances_skipped;
+        out["instances_dropped_cap"] = a.instances_dropped_cap;
+        out["groups_dropped_cap"] = a.groups_dropped_cap;
         out["meshes_skipped"] = a.meshes_skipped;
         out["as_bytes"] = a.as_bytes;
         out["last_build_ms"] = a.last_build_ms;
@@ -227,8 +229,37 @@ void registerRayFusionBindings(pybind11::module_& root) {
         out["minimum_world"] = py::make_tuple(p.minimum_world[0], p.minimum_world[1], p.minimum_world[2]);
         out["spacing"] = p.spacing;
         out["max_slots"] = p.max_slots;
+        out["cascade_request"] = p.cascade_request;
+        out["cascade_count"] = p.cascade_count;
+        out["cascade_reason"] = p.cascade_reason;
+        out["batch_probes"] = p.batch_probes;
+        py::list cascades;
+        for (const auto& c : p.cascades) {
+            py::dict row;
+            row["index"] = c.index;
+            row["spacing"] = c.spacing;
+            row["counts"] = py::make_tuple(c.counts[0], c.counts[1], c.counts[2]);
+            row["extent_m"] = py::make_tuple(c.extent_m[0], c.extent_m[1], c.extent_m[2]);
+            row["valid"] = c.valid;
+            row["total"] = c.total;
+            row["pending"] = c.pending;
+            row["fill_seconds"] = c.fill_seconds;
+            row["filling"] = c.filling;
+            cascades.append(row);
+        }
+        out["cascades"] = cascades;
         return out;
     });
+    module.def("set_probe_cascades", [](int count) {
+        if (!rtapi::setRayFusionProbeCascades(count))
+            throw py::value_error("count must be 0 (auto) or 1..3");
+        const auto p = rtapi::rayFusionProbeFieldStatus();
+        py::dict out;
+        out["cascade_request"] = p.cascade_request;
+        out["cascade_count"] = p.cascade_count;
+        out["cascade_reason"] = p.cascade_reason;
+        return out;
+    }, py::arg("count"));
     // Partial grid edit. Every argument is optional and None means "keep what
     // the field has" -- restating a shape you did not mean to change is how a
     // caller silently resets a count. 'minimum' is cells, 'center' is world

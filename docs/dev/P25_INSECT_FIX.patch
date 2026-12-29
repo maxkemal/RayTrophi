@@ -1,0 +1,404 @@
+--- a/RayTrophiStudio/source/src/Fauna/Authoring/ArthropodFamily.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Authoring/ArthropodFamily.cpp
+@@ -138,6 +138,8 @@
+     float wingChord = 0.36f;
+     bool wingClear = true;
+     float wingFoldDeg = 65.0f;
++    float wingRoostDeg = 2.0f;
++    std::array<float, 3> lantern{};
+ 
+     std::string pattern = "bands";
+     std::array<float, 3> primaryColor{0.85f, 0.62f, 0.12f};
+@@ -186,6 +188,11 @@
+         {"wing_chord", "Wing Chord", "Wings", "", T::Number, 0.36, 0.12, 0.95, {}},
+         {"wing_clear", "Clear Membrane", "Wings", "", T::Toggle, true, 0.0, 1.0, {}},
+         {"wing_fold_deg", "Wing Fold Angle", "Wings", "deg", T::Number, 65.0, 0.0, 85.0, {}},
++
++        {"wing_roost_deg", "Perched Wing Elevation", "Wings", "deg",
++         T::Number, 2.0, 0.0, 85.0, {}},
++        {"lantern_color", "Abdominal Lantern", "Coat", "", T::Colour,
++         Json::array({0.0, 0.0, 0.0}), 0.0, 1.0, {}},
+ 
+         {"pattern", "Pattern", "Coat", "", T::Choice, "bands", 0.0, 1.0,
+          {"solid", "bands", "spots", "wings_eyed", "metallic"}},
+@@ -226,7 +233,8 @@
+             {"eye_scale", 0.62}, {"antenna_length", 0.52}, {"mandible_length", 0.02},
+             {"leg_pairs", 3}, {"leg_span", 0.72}, {"leg_thickness", 0.020},
+             {"wing_pairs", 2}, {"wing_span", 2.85}, {"wing_chord", 0.72},
+-            {"wing_clear", false}, {"wing_fold_deg", 12.0}, {"pattern", "wings_eyed"},
++            {"wing_clear", false}, {"wing_fold_deg", 12.0}, {"wing_roost_deg", 79.0},
++            {"pattern", "wings_eyed"},
+             {"primary_color", {0.88, 0.38, 0.09}}, {"secondary_color", {0.12, 0.09, 0.08}},
+             {"wing_color", {0.92, 0.44, 0.11}}, {"roughness", 0.58}, {"fur_length", 0.0004},
+             {"stride_ratio", 0.26}, {"wingbeat_hz", 10.0}
+@@ -284,6 +292,7 @@
+             {"leg_pairs", 3}, {"leg_span", 0.67}, {"leg_thickness", 0.019},
+             {"wing_pairs", 1}, {"wing_span", 2.24}, {"wing_chord", 0.42},
+             {"wing_clear", true}, {"wing_fold_deg", 79.0}, {"pattern", "solid"},
++            {"lantern_color", {0.57, 1.0, 0.12}},
+             {"primary_color", {0.084, 0.060, 0.044}}, {"secondary_color", {0.15, 0.10, 0.06}},
+             {"wing_color", {0.30, 0.26, 0.20}}, {"roughness", 0.42}, {"fur_length", 0.0},
+             {"stride_ratio", 0.23}, {"wingbeat_hz", 23.0}
+@@ -329,12 +338,12 @@
+     }
+     if (preset == "stag_beetle") {
+         return {
+-            {"body_length", 0.048}, {"clearance", 0.18}, {"thorax_ratio", 0.28},
+-            {"thorax_width", 0.88}, {"abdomen_ratio", 0.52}, {"abdomen_width", 0.76},
+-            {"abdomen_taper", 0.32}, {"waist_pinch", 0.18}, {"shell_dome", true},
+-            {"head_ratio", 0.20}, {"eye_scale", 0.30}, {"antenna_length", 0.25},
+-            {"mandible_length", 0.52}, {"leg_pairs", 3}, {"leg_span", 0.92},
+-            {"leg_thickness", 0.040}, {"wing_pairs", 0}, {"pattern", "solid"},
++            {"body_length", 0.048}, {"clearance", 0.18}, {"thorax_ratio", 0.34},
++            {"thorax_width", 1.24}, {"abdomen_ratio", 0.52}, {"abdomen_width", 0.98},
++            {"abdomen_taper", 0.32}, {"waist_pinch", 0.08}, {"shell_dome", true},
++            {"head_ratio", 0.24}, {"eye_scale", 0.30}, {"antenna_length", 0.25},
++            {"mandible_length", 0.34}, {"leg_pairs", 3}, {"leg_span", 1.02},
++            {"leg_thickness", 0.052}, {"wing_pairs", 0}, {"pattern", "solid"},
+             {"primary_color", {0.20, 0.08, 0.05}}, {"secondary_color", {0.09, 0.04, 0.03}},
+             {"roughness", 0.24}, {"fur_length", 0.0}, {"stride_ratio", 0.28},
+             {"wingbeat_hz", 20.0}
+@@ -348,7 +357,7 @@
+             {"eye_scale", 0.55}, {"antenna_length", 0.44}, {"mandible_length", 0.02},
+             {"leg_pairs", 3}, {"leg_span", 0.68}, {"leg_thickness", 0.026},
+             {"wing_pairs", 2}, {"wing_span", 2.40}, {"wing_chord", 0.62},
+-            {"wing_clear", false}, {"wing_fold_deg", 24.0}, {"pattern", "wings_eyed"},
++            {"wing_clear", false}, {"wing_fold_deg", 70.0}, {"pattern", "wings_eyed"},
+             {"primary_color", {0.58, 0.49, 0.37}}, {"secondary_color", {0.28, 0.22, 0.16}},
+             {"wing_color", {0.66, 0.56, 0.42}}, {"roughness", 0.78}, {"fur_length", 0.0012},
+             {"stride_ratio", 0.24}, {"wingbeat_hz", 16.0}
+@@ -528,9 +537,11 @@
+     p.wingChord = resolved["wing_chord"].get<float>();
+     p.wingClear = resolved["wing_clear"].get<bool>();
+     p.wingFoldDeg = resolved["wing_fold_deg"].get<float>();
++    p.wingRoostDeg = resolved["wing_roost_deg"].get<float>();
+ 
+     p.pattern = resolved["pattern"].get<std::string>();
+     for (size_t c = 0; c < 3; ++c) {
++        p.lantern[c] = resolved["lantern_color"][c].get<float>();
+         p.primaryColor[c] = resolved["primary_color"][c].get<float>();
+         p.secondaryColor[c] = resolved["secondary_color"][c].get<float>();
+         p.wingColor[c] = resolved["wing_color"][c].get<float>();
+@@ -616,7 +627,8 @@
+ };
+ 
+ void addTube(Level& level, uint32_t mat, const std::vector<TubeRing>& rings, unsigned sides,
+-             float u0, float u1, float v0, float v1, bool capEnds) {
++             float u0, float u1, float v0, float v1, bool capEnds,
++             uint32_t tipMaterial = 0, size_t tipRing = size_t(-1)) {
+     if (rings.size() < 2 || sides < 3) {
+         return;
+     }
+@@ -654,8 +666,9 @@
+             const uint32_t a1 = a0 + 1;
+             const uint32_t b0 = ringStart[k + 1] + s;
+             const uint32_t b1 = b0 + 1;
+-            Kit::triangle(level, mat, a0, a1, b1);
+-            Kit::triangle(level, mat, a0, b1, b0);
++            const auto material = k >= tipRing ? tipMaterial : mat;
++            Kit::triangle(level, material, a0, a1, b1);
++            Kit::triangle(level, material, a0, b1, b0);
+         }
+     }
+     if (capEnds) {
+@@ -674,14 +687,15 @@
+                                           rings[last].bone0, 1.0f - rings[last].w1,
+                                           rings[last].bone1, rings[last].w1, rings[last].fur, 0.0f);
+         for (unsigned s = 0; s < sides; ++s) {
+-            Kit::triangle(level, mat, c1, ringStart[last] + s, ringStart[last] + s + 1);
++            Kit::triangle(level, last > tipRing ? tipMaterial : mat, c1,
++                          ringStart[last] + s, ringStart[last] + s + 1);
+         }
+     }
+ }
+ 
+ void addWingBlade(Level& level, uint32_t mat, uint16_t bone, float side, Point jointPos,
+                   float length, float chord, float camber, unsigned spanSegs, unsigned chordSegs,
+-                  float lightThrough) {
++                  float lightThrough, Quat bindRotation) {
+     if (spanSegs < 1 || chordSegs < 1 || !(length > 0 && chord > 0)) {
+         return;
+     }
+@@ -693,13 +707,13 @@
+         const float x = side * (u * length);
+         const float z = lerpF(leadZ, trailZ, v);
+         const float arch = camber * length * std::sin(u * kPi) * (1.0f - 0.5f * v);
+-        return jointPos + Point{x, arch + yBias, z};
++        return jointPos + rotateVec(bindRotation, {x, arch + yBias, z});
+     };
+ 
+     const float gap = length * 0.0025f;
+     for (int under = 0; under < 2; ++under) {
+         const float yBias = under ? -gap : gap;
+-        const Point norm{0.0f, under ? -1.0f : 1.0f, 0.0f};
++        const Point norm = rotateVec(bindRotation, {0.0f, under ? -1.0f : 1.0f, 0.0f});
+         const auto base = static_cast<uint32_t>(level.vertices.size());
+         for (unsigned j = 0; j <= chordSegs; ++j) {
+             const float vt = float(j) / float(chordSegs);
+@@ -926,6 +940,22 @@
+     Point antennaPivot[2]{};
+ };
+ 
++Quat wingHinge(const ArthropodParams& p, const RigLayout& r, float side,
++                float twist, float back, float up) {
++    if (back < 20.f || p.shellDome) {
++        return eulerXYZ(twist, side * back, side * up);
++    }
++    const float rise = (std::max)(0.f, r.abdR - 0.88f * r.thoraxR);
++    const float run = 0.30f * (r.abdLen + r.thoraxLen);
++    const float clearance = std::atan2(rise, run) / kDegToRad + 5.f;
++    const auto sweep = axisAngle({0.f, 1.f, 0.f}, side * back * kDegToRad);
++    return mulQuat(sweep, eulerXYZ(twist, 0.f, side * (std::max)(up, clearance)));
++}
++
++Quat restingWing(const ArthropodParams& p, const RigLayout& r, float side) {
++    return wingHinge(p, r, side, 0.f, p.wingFoldDeg, p.wingRoostDeg);
++}
++
+ uint16_t addJointWithRole(CreatureSource& dst, std::string name, int parent, Point local,
+                           std::string role) {
+     const uint16_t idx = Kit::joint(dst, std::move(name), parent, local);
+@@ -968,7 +998,8 @@
+                 std::string(sideRole[s]) + "_antenna.base");
+         }
+         if (p.shellDome) {
+-            r.elytronPivot[s] = {sideSign[s] * r.thoraxR * 0.25f, r.thoraxH + r.thoraxR * 0.65f,
++            r.elytronPivot[s] = {sideSign[s] * r.thoraxR * 0.025f,
++                                 r.thoraxH + r.thoraxR * 0.62f,
+                                  r.thoraxLen * 0.10f};
+             r.elytron[s] = addJointWithRole(
+                 src, std::string("elytron.") + sideTag[s], r.thorax,
+@@ -982,6 +1013,7 @@
+                 src, std::string("wing_fore.") + sideTag[s], r.thorax,
+                 r.forePivot[s] - Point{0.0f, r.thoraxH, 0.0f},
+                 std::string(sideRole[s]) + "_wing_fore");
++            restingWing(p, r, sideSign[s]).store(src.joints[r.wingFore[s]].rotation);
+         }
+         if (p.wingPairs >= 2) {
+             r.hindPivot[s] = {sideSign[s] * r.thoraxR * 0.65f, r.thoraxH + r.thoraxR * 0.92f,
+@@ -990,6 +1022,7 @@
+                 src, std::string("wing_hind.") + sideTag[s], r.thorax,
+                 r.hindPivot[s] - Point{0.0f, r.thoraxH, 0.0f},
+                 std::string(sideRole[s]) + "_wing_hind");
++            restingWing(p, r, sideSign[s]).store(src.joints[r.wingHind[s]].rotation);
+         }
+     }
+ 
+@@ -1037,7 +1070,8 @@
+     return r;
+ }
+ 
+-void buildLevelMesh(const ArthropodParams& p, const RigLayout& r, int lod, Level& level) {
++void buildLevelMesh(const ArthropodParams& p, const RigLayout& r, int lod, Level& level,
++                    uint32_t lanternMaterial) {
+     const float L = p.bodyLength;
+     const uint32_t bodyMat = 0;
+     const uint32_t eyeMat = 1;
+@@ -1068,12 +1102,17 @@
+             const float collar = std::clamp(pinch * L / waist, 0.f, 1.f);
+             const float taper = rear ? 1.f - p.abdomenTaper * t * t * 0.65f : 1.f;
+             const float ripple = rear && lod == 0 ? 1.f - 0.045f * std::cos(12.f * kPi * t) : 1.f;
+-            const float rx = base * taper * ripple * (1.f - p.waistPinch * (1.f - collar));
++            const float shield = p.shellDome && !rear ? 1.f + 0.12f * swell : 1.f;
++            const float rx = base * taper * ripple * shield *
++                             (1.f - p.waistPinch * (1.f - collar));
+             const float y = r.thoraxH - (rear ? r.abdR * 0.14f * t * t : 0.f);
+             shell.push_back({{0.f, y, z}, rx, rx * 0.92f, joint, joint, 0.f, fur});
+         }
++        const size_t startLantern = rear && lanternMaterial != bodyMat
++            ? (rings - 1) * 3 / 4 : size_t(-1);
+         addTube(level, bodyMat, shell, bodySides, 0.02f, 0.48f,
+-                rear ? 0.39f : 0.02f, rear ? 0.98f : 0.39f, true);
++                rear ? 0.39f : 0.02f, rear ? 0.98f : 0.39f, true,
++                lanternMaterial, startLantern);
+     }
+ 
+     // 2. Head capsule + compound eyes.
+@@ -1147,8 +1186,8 @@
+         const unsigned nu = (lod == 0) ? 8u : ((lod == 1) ? 4u : 2u);
+         const unsigned nv = (lod == 0) ? 10u : ((lod == 1) ? 4u : 2u);
+         const float halfW = (std::max)(r.thoraxR, r.abdR) * 1.04f;
+-        const float domeLen = r.abdLen * 1.12f;
+-        const float domeH = halfW * 0.85f;
++        const float domeLen = r.abdLen + r.thoraxLen * 0.48f;
++        const float domeH = halfW * 0.70f;
+         for (int s = 0; s < 2; ++s) {
+             const float sg = (s == 0) ? 1.0f : -1.0f;
+             addElytronDome(level, bodyMat, static_cast<uint16_t>(r.elytron[s]), sg,
+@@ -1166,11 +1205,12 @@
+         for (int s = 0; s < 2; ++s) {
+             const float sg = (s == 0) ? 1.0f : -1.0f;
+             addWingBlade(level, wingMat, static_cast<uint16_t>(r.wingFore[s]), sg,
+-                         r.forePivot[s], wingLen, chord, 0.04f, wSpan, wChord, lightThru);
++                         r.forePivot[s], wingLen, chord, 0.04f, wSpan, wChord, lightThru,
++                         restingWing(p, r, sg));
+             if (p.wingPairs >= 2 && lod < 2) {
+                 addWingBlade(level, wingMat, static_cast<uint16_t>(r.wingHind[s]), sg,
+                              r.hindPivot[s], wingLen * 0.80f, chord * 0.84f, 0.03f,
+-                             wSpan, wChord, lightThru);
++                             wSpan, wChord, lightThru, restingWing(p, r, sg));
+             }
+         }
+     }
+@@ -1321,8 +1361,8 @@
+             headYaw = 7.0f * wave(1.0f, t, 0.25f);
+             abdPitch = 2.5f * wave(2.0f, t, 0.1f);
+             antWave = wave(3.0f, t);
+-            wingUp = 4.0f + 2.0f * wave(2.0f, t);
+-            hindUp = 3.0f + 2.0f * wave(2.0f, t, 0.1f);
++            wingUp = p.wingRoostDeg + 2.0f * wave(2.0f, t);
++            hindUp = p.wingRoostDeg + 2.0f * wave(2.0f, t, 0.1f);
+             break;
+         case Clip::Rest:
+             thoraxOffset.y = -r.thoraxH * 0.10f + r.thoraxH * 0.012f * wave(1.0f, t);
+@@ -1404,21 +1444,10 @@
+                 eulerXYZ(-24.0f * elytronOpen, sg * 48.0f * elytronOpen, -sg * 38.0f * elytronOpen)
+                     .store(frame[r.elytron[s]].rotation);
+             }
+-            // Elevate in the hinge frame before sweeping back. In the reverse order the
+-            // trailing edge dips into the abdomen as the wing folds across the midline.
+-            auto wingRotation = [&](float twist, float back, float up) {
+-                if (back < 20.f || p.shellDome) {
+-                    return eulerXYZ(twist, sg * back, sg * up);
+-                }
+-                const float rise = (std::max)(0.f, r.abdR - 0.88f * r.thoraxR);
+-                const float run = 0.30f * r.abdLen + 0.30f * r.thoraxLen;
+-                const float clearance = std::atan2(rise, run) / kDegToRad + 5.f;
+-                const auto sweep = axisAngle({0.f, 1.f, 0.f}, sg * back * kDegToRad);
+-                const auto lift = eulerXYZ(twist, 0.f, sg * (std::max)(up, clearance));
+-                return mulQuat(sweep, lift);
+-            };
+             if (r.wingFore[s] >= 0) {
+-                wingRotation(wingTwist, wingBack, wingUp).store(frame[r.wingFore[s]].rotation);
++                const auto q = clip == Clip::Rest ? restingWing(p, r, sg) :
++                    wingHinge(p, r, sg, wingTwist, wingBack, wingUp);
++                q.store(frame[r.wingFore[s]].rotation);
+                 if (p.shellDome && elytronOpen < 0.4f) {
+                     frame[r.wingFore[s]].scale[0] = 0.40f;
+                     frame[r.wingFore[s]].scale[1] = 0.15f;
+@@ -1426,8 +1455,9 @@
+                 }
+             }
+             if (r.wingHind[s] >= 0) {
+-                wingRotation(wingTwist * 0.85f, hindBack, hindUp)
+-                    .store(frame[r.wingHind[s]].rotation);
++                const auto q = clip == Clip::Rest ? restingWing(p, r, sg) :
++                    wingHinge(p, r, sg, wingTwist * 0.85f, hindBack, hindUp);
++                q.store(frame[r.wingHind[s]].rotation);
+             }
+         }
+ 
+@@ -1441,7 +1471,7 @@
+ class ArthropodFamilyImpl final : public Family {
+   public:
+     BodyPlan plan() const override { return BodyPlan::Arthropod; }
+-    uint32_t version() const override { return 3; }
++    uint32_t version() const override { return 4; }
+     std::vector<std::string> presets() const override { return arthropodPresets(); }
+     std::vector<Parameter> parameters() const override { return arthropodParameters(); }
+     Json presetParams(const std::string& preset) const override {
+@@ -1505,9 +1535,23 @@
+             built.materials.push_back(wingMat);
+         }
+ 
++        uint32_t lanternMaterial = 0;
++        if (std::any_of(p.lantern.begin(), p.lantern.end(), [](float value) { return value > 0; })) {
++            lanternMaterial = static_cast<uint32_t>(built.materials.size());
++            SkinMaterial lantern;
++            lantern.name = "abdominal_lantern";
++            lantern.roughness = 0.55f;
++            lantern.emissionStrength = 8.f;
++            std::copy(p.lantern.begin(), p.lantern.end(), lantern.emission);
++            for (size_t i = 0; i < p.lantern.size(); ++i) {
++                lantern.colour[i] = 0.10f + 0.4f * p.lantern[i];
++            }
++            built.materials.push_back(lantern);
++        }
++
+         const RigLayout rig = buildRig(p, built);
+         for (int lod = 0; lod < 3; ++lod) {
+-            buildLevelMesh(p, rig, lod, built.levels[lod]);
++            buildLevelMesh(p, rig, lod, built.levels[lod], lanternMaterial);
+         }
+ 
+         const float strideM = (std::max)(0.001f, p.bodyLength * p.strideRatio);
+--- a/RayTrophiStudio/source/include/Fauna/CreatureRecipe.h
++++ b/RayTrophiStudio/source/include/Fauna/CreatureRecipe.h
+@@ -99,6 +99,8 @@
+     float colour[4]{1, 1, 1, 1};
+     float roughness = 0.6f;
+     bool clear = false; // see-through wing membrane, alpha is coverage
++    float emission[3]{}; // linear RGB; zero for non-emissive materials
++    float emissionStrength = 1.f;
+ };
+ 
+ struct Level {
+--- a/RayTrophiStudio/source/src/Fauna/Authoring/CreatureGlb.cpp
++++ b/RayTrophiStudio/source/src/Fauna/Authoring/CreatureGlb.cpp
+@@ -270,6 +270,22 @@
+                     {"index", static_cast<int>(root["textures"].size() - 1)}};
+             }
+             nlohmann::json mat{{"name", material.name}, {"pbrMetallicRoughness", pbr}};
++            if (material.emission[0] > 0.f || material.emission[1] > 0.f ||
++                material.emission[2] > 0.f) {
++                mat["emissiveFactor"] = material.emission;
++                if (material.emissionStrength > 1.f) {
++                    constexpr auto extension = "KHR_materials_emissive_strength";
++                    if (!root.contains("extensionsUsed")) {
++                        root["extensionsUsed"] = nlohmann::json::array();
++                    }
++                    auto& used = root["extensionsUsed"];
++                    if (std::find(used.begin(), used.end(), extension) == used.end()) {
++                        used.push_back(extension);
++                    }
++                    mat["extensions"][extension] = {
++                        {"emissiveStrength", material.emissionStrength}};
++                }
++            }
+             if (material.clear) {
+                 const bool cards = material.name == "mane_cards" || material.name == "EditableCards";
+                 mat["alphaMode"] = cards ? "MASK" : "BLEND";
+--- a/RayTrophiStudio/assets/fauna/insects/moth.json
++++ b/RayTrophiStudio/assets/fauna/insects/moth.json
+@@ -12,7 +12,7 @@
+       "params": {
+         "wing_chord": 0.73,
+         "wing_span": 2.55,
+-        "wing_fold_deg": 52.0,
++        "wing_fold_deg": 70.0,
+         "fur_length": 0.0014
+       }
+     },
+--- a/tests/fauna_arthropod_test.cpp
++++ b/tests/fauna_arthropod_test.cpp
+@@ -112,6 +112,30 @@
+                 require(tris > 0 && tris <= kBudgets[l],
+                         preset + " LOD" + std::to_string(l) + " tris=" + std::to_string(tris));
+             }
++            const auto rest = std::find_if(src.clips.begin(), src.clips.end(),
++                [](const auto& clip) { return clip.clip == decltype(clip.clip)::Rest; });
++            require(rest != src.clips.end(), "missing rest clip");
++            for (size_t i = 0; i < src.joints.size(); ++i) {
++                const auto& joint = src.joints[i];
++                if (!joint.name.starts_with("wing_")) {
++                    continue;
++                }
++                require(std::abs(joint.rotation[3]) < 0.9999f, "open wing bind pose");
++                require(std::equal(joint.rotation, joint.rotation + 4, rest->poses[i].rotation),
++                        "wing bind and rest pose differ");
++            }
++            if (preset == "firefly") {
++                const auto lamp = std::find_if(src.materials.begin(), src.materials.end(),
++                    [](const auto& material) { return material.emission[1] > 0.f; });
++                require(lamp != src.materials.end(), "firefly lantern has no emission");
++                const auto materialId = static_cast<uint32_t>(lamp - src.materials.begin());
++                for (const auto& level : src.levels) {
++                    require(std::any_of(level.slices.begin(), level.slices.end(),
++                        [=](const auto& slice) { return slice.material == materialId; }),
++                        "firefly lantern is missing from a LOD");
++                }
++            }
++
+             // Verify rest pose ground contact (feet touch y = 0 within 1.5 mm).
+             float minY = src.levels[0].vertices[0].position[1];
+             for (const auto& v : src.levels[0].vertices) {

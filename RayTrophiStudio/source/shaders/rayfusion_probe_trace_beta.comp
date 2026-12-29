@@ -256,15 +256,13 @@ void main() {
             atomicAdd(rfHitCount, 1u);
             // The back of a leaf card is not evidence that a probe is inside
             // a closed solid. Keep the rejection test for actual solid backs.
-            // Porous thin cutout foliage (grass blades, pine needles) is not a
-            // solid wall: let ~28% filtered skylight pass through tiny canopy
-            // gaps (solid walls/terrain/rocks/trunks keep 0% pass-through) and
-            // clamp its distance moment so close blades never create black pockets.
+            // No sky is added behind a leaf: cutout holes and the gaps between cards
+            // are already traced by the alpha test above, and the thin lobe of
+            // rfBounceRadiance carries the light through the blade. A flat 38% share
+            // lit the shade under a closed canopy like a third of the open sky.
+            // Only the distance moment is clamped, so close blades never create
+            // black pockets.
             if (isThinFoliage) {
-                vec3 skyThru = max(textureLod(rfEnvRadiance,
-                                              rfDirectionToUv(direction), 2.0).rgb,
-                                   vec3(0.0));
-                radiance += skyThru * 0.38;
                 hitDistance = max(hitDistance, 1.5);
             }
             if (isTerrainAbove) {
@@ -305,8 +303,10 @@ void main() {
     const float distancePower = max(pc.params2.x, 1.0);
     // Clamp distance moments to local DDGI scale (6 m) so a single 200 m sky
     // ray escaping a doorway or window cannot blow up variance and allow dark
-    // indoor probes to pass Chebyshev through solid exterior walls.
-    const float maxMomentDist = min(tmax, 6.0);
+    // indoor probes to pass Chebyshev through solid exterior walls. A coarse
+    // cascade probe carries a longer clamp, matched to its spacing, in origin.w.
+    const float maxMomentDist = min(tmax, rfOrigins[probeIndex].w > 0.0
+        ? rfOrigins[probeIndex].w : 6.0);
 
     for (uint i = 0u; i < rayCount; ++i) {
         const float cosine = dot(normal, sDirection[i]);

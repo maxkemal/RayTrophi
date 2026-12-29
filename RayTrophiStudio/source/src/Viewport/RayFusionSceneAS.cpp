@@ -8,6 +8,7 @@
 #include "RayFusionPlacementRoster.h"
 #include "RayFusionShadowGeometry.h"
 #include "globals.h"
+#include "Viewport/RayFusionScatterCap.h"
 #include "Viewport/RayFusionSphereAS.h"
 #include "Viewport/RayFusionSphereImpostor.h"
 #include "Viewport/SkinnedAsScheduler.h"
@@ -1974,6 +1975,11 @@ bool VulkanBackendAdapter::getRayFusionSceneASStatus(RayFusionSceneASStatus& out
     out.blas_count = state->blasCount;
     out.instance_count = state->instanceCount;
     out.instances_skipped = state->instancesSkipped;
+    {
+        const auto rfCap = getLastRayFusionScatterCap();
+        out.instances_dropped_cap = rfCap.droppedInstances;
+        out.groups_dropped_cap = rfCap.droppedGroupNames;
+    }
     out.instances_hidden = state->instancesHidden;
     out.blas_indexed = state->blasIndexed;
     for (const auto& pair : state->shadow.groups) {

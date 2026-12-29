@@ -23,6 +23,7 @@
 #include "LiveWorld/SceneSpawns.h"
 #include "LiveWorld/WorldState.h"
 #include "Core/RuntimeSimulationClock.h"
+#include "Mech/MechScene.h"
 #include "PostProcess/PostService.h"
 #include "Game/GameModule.h"
 #include "Game/GameIdentity.h"
@@ -1223,6 +1224,10 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         context_.renderer.updateBackendMaterials(scene, backend_);
         g_materials_dirty = false;
         g_texture_pool_dirty = false;
+        changed = true;
+    }
+    for (const std::uint16_t material_id : Mech::takeChangedMaterials()) {
+        context_.renderer.updateBackendMaterial(scene, material_id, backend_);
         changed = true;
     }
     // Module-owned GPU results (ModuleHooks::publish, e.g. wet paint): the clock

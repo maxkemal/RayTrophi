@@ -90,5 +90,46 @@ void registerMechPython(py::module_ &module) {
             return call("set_mode", name, fields);
         },
         py::arg("name"), py::arg("mode"));
+    mech.def(
+        "set_driver",
+        [call](const std::string &name, bool enabled) {
+            py::dict fields;
+            fields[py::str("enabled")] = enabled;
+            return call("set_driver", name, fields);
+        },
+        py::arg("name"), py::arg("enabled") = true);
+    mech.def(
+        "reset",
+        [call](const std::string &name, const py::object &position, const py::object &yaw) {
+            py::dict fields;
+            if (!position.is_none()) {
+                fields[py::str("position")] = position;
+            }
+            if (!yaw.is_none()) {
+                fields[py::str("yaw")] = yaw;
+            }
+            return call("reset", name, fields);
+        },
+        py::arg("name"), py::arg("position") = py::none(), py::arg("yaw") = py::none());
+    mech.def("get_chase_camera", []() {
+        nlohmann::json output;
+        const auto result = rtapi::mechCommand("get_chase_camera", nlohmann::json::object(), output);
+        if (!result.ok) {
+            throw std::runtime_error(result.error);
+        }
+        return py::module_::import("json").attr("loads")(output.dump());
+    });
+    mech.def(
+        "set_chase_camera",
+        [](const py::kwargs &kwargs) {
+            const auto text = py::module_::import("json").attr("dumps")(kwargs).cast<std::string>();
+            const auto params = nlohmann::json::parse(text);
+            nlohmann::json output;
+            const auto result = rtapi::mechCommand("set_chase_camera", params, output);
+            if (!result.ok) {
+                throw std::runtime_error(result.error);
+            }
+            return py::module_::import("json").attr("loads")(output.dump());
+        });
 }
 #endif

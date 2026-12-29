@@ -137,10 +137,22 @@ struct VkWorldDataExtended {
     // NIGHT (80 bytes). Read by rt_sky.glsl only; the shorter shader copies of
     // this block end above.
     Backend::NightSkyGPU night;
+
+    // DUST / GOD RAYS EXTRA (16 bytes). Read by raygen.rgen only.
+    float dustHeightM;      // scene y: uniform below, exponential falloff above
+    float dustFalloff;      // 1/m above dustHeightM
+    float dustAnisotropy;   // Henyey-Greenstein g (-0.95..0.95)
+    float shadowDistanceM;  // sun shadow cascade range (m), caps RT god ray march
 };
 
 // Compile-time validation
 // static_assert(sizeof(VkWorldDataExtended) >= 256, "VkWorldDataExtended must be at least 256 bytes");
 // Note: SSBO alignment is handled by Vulkan driver; size will be padded automatically if needed
+static_assert(offsetof(VkWorldDataExtended, dustHeightM) ==
+                  offsetof(VkWorldDataExtended, night) + sizeof(Backend::NightSkyGPU),
+              "dustHeightM must immediately follow night");
+static_assert(sizeof(VkWorldDataExtended) ==
+                  offsetof(VkWorldDataExtended, dustHeightM) + 16,
+              "dust/god-rays tail block must be exactly 16 bytes");
 
 } // namespace VulkanRT

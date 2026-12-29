@@ -1,5 +1,6 @@
 #include "Viewport/RenderPresentationTier.h"
 #include "Api/RtApiViewport.h"
+#include "RayFusion/RasterQualityState.h"
 #include "Api/RtApiPresentationTier.h"
 #include "Backend/VulkanBackend.h"
 #include "Backend/VulkanViewportBackend.h"
@@ -31,14 +32,11 @@ void VulkanBackendAdapter::setPresentationTier(RenderPresentationTier tier) {
     }
     const bool wasFastRaster = m_presentationTier == RenderPresentationTier::FastRaster;
     const bool isFastRaster = tier == RenderPresentationTier::FastRaster;
-    if (isFastRaster && !wasFastRaster) {
-        m_savedPresentationRtShadow = rtShadowAllowed();
-    }
     m_presentationTier = tier;
     if (isFastRaster) {
         setRtShadow(false);
     } else if (wasFastRaster) {
-        setRtShadow(m_savedPresentationRtShadow);
+        setRtShadow(RayFusion::effectiveRasterQuality().rtShadow);
     }
     m_interactiveViewport.dirty = true;
     requestPresentRefresh();

@@ -174,6 +174,9 @@ derleme bekleyen partiyi §3'e, fikir/soru/iş bölümünü §4'e yaz. Gerekçe:
 kırılması (Codex) ile sıvı–MPM bağı (Claude) aynı gözenekli diverjans çekirdeğine ve kayıt
 tablosuna dokunuyordu; biri diğerinin bağlama sayısını ezseydi DEM sahneleri sessizce kırılırdı.
 
+★ Pano 40 KB'yi geçmez (2026-12-29; 728 KB'ye çıkmıştı). İş başında bir kez oku, sonra yalnız sonuna bak;
+arşivi açma, `python scripts/pano.py ara <paket>` ile ara. `TESLIM:` en çok 600 karakter, kabul edileni `pano.py kapat <paket>` taşır.
+
 ---
 
 ## 9. Motor çekirdeği tek bir oyunu TANIMAZ — oyunlar modüldür

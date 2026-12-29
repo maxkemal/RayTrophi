@@ -552,6 +552,9 @@ inline CloudParamsGPU makeCloudParamsGPU(const atmosphere::CloudState& c, float 
     packCumulusVolume(p);
 #endif
     packLocalFog(p, altitude_offset_m);
+    // B1-2 cauliflower puffiness packed into unused layers[1].f.w (0 bytes ABI change;
+    // layers[0].f.w carries shelter_material_id + 1, layers[3].f.w is the storm shell flag).
+    p.layers[1].f[3] = std::clamp(c.puffiness, 0.0f, 1.0f);
     return p;
 }
 

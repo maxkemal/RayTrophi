@@ -62,7 +62,15 @@ def namespace_table(source):
 
 def required(method, namespaces):
     """Mirror of RtIpcSecurity.cpp::requiredCapabilities (name-level only)."""
-    if method in ("mech.get", "mech.get_channels", "mech.state"):
+    if method in ("terrain.tracks.get", "terrain.tracks.stats"):
+        return "Read"
+    if method in ("terrain.tracks.set", "terrain.tracks.clear"):
+        return "SceneWrite"
+    if method in ("control.list", "control.get"):
+        return "Read"
+    if method.startswith("control."):
+        return "SceneWrite"
+    if method in ("mech.get", "mech.get_channels", "mech.state", "mech.get_chase_camera"):
         return "Read"
     if method == "mech.load":
         return "SceneWrite|FilesRead"
@@ -194,7 +202,7 @@ def required(method, namespaces):
     if method == "render.volume_march_lod":
         return "Read"
     if method in ("render.get_denoiser", "render.denoiser_stats", "render.get_motion_profile",
-                  "render.motion_stats", "render.realtime_denoiser_stats", "render.upscale_stats"):
+                  "render.motion_stats", "render.realtime_denoiser_stats", "render.upscale_stats", "render.restir_gi_stats"):
         return "Read"
     if method.startswith("render."):
         # These two write an image file; the C++ says Render|FilesWrite and a
@@ -245,7 +253,7 @@ def required(method, namespaces):
         return "Read"
     # Selecting the probe producer changes what the viewport renders.
     # ... and so does moving the window that decides WHERE it is measured.
-    if method in ("rayfusion.set_probe_producer", "rayfusion.set_probe_bounce", "rayfusion.set_probe_shadow_fill",
+    if method in ("rayfusion.set_probe_producer", "rayfusion.set_probe_bounce", "rayfusion.set_probe_shadow_fill", "rayfusion.set_probe_cascades",
                   "rayfusion.set_probe_overlay", "rayfusion.set_probe_follow_camera",
                   "rayfusion.set_probe_grid", "rayfusion.set_screen_gi",
                   "rayfusion.set_reflections", "rayfusion.set_raster_controls"):

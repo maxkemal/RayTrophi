@@ -172,6 +172,9 @@ struct TerrainObject {
     /// open water cutting a snowfield, say. Ice (slot 6) is a cover in its
     /// own right and is never buried.
     std::vector<uint8_t> layer_overlay_ignore_cover;
+    /// Explicit soil preset per slot ("auto", "dry_soil", "damp_soil",
+    /// "wet_mud", "rock", "snow"). Empty or "auto" uses material name heuristic.
+    std::vector<std::string> layer_soil;
 
     /// Human-readable name of a slot, for panels, logs and the script API.
     /// Hardness is the odd channel and the name says so.

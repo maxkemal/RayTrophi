@@ -1995,6 +1995,8 @@ RenderBudgetInfo renderBudget() {
     out.effective_diffuse_bounces = rs.motion_profile_active ? rs.motion_diffuse_bounces : rs.diffuse_bounces;
     out.effective_transmission_bounces =
         rs.motion_profile_active ? rs.motion_transmission_bounces : rs.transmission_bounces;
+    out.effective_diffuse_bounces = std::min(out.effective_diffuse_bounces, out.effective_max_bounces);
+    out.effective_transmission_bounces = std::min(out.effective_transmission_bounces, out.effective_max_bounces);
     return out;
 }
 
@@ -2018,9 +2020,9 @@ Result setRenderBudget(std::optional<int> max_bounces,
     if (transmission_bounces) rs.transmission_bounces = *transmission_bounces;
     if (debug_view) rs.debug_view = *debug_view;
     if (rr_start_bounce) rs.rr_start_bounce = *rr_start_bounce;
-    // The panel clamps the sub-budgets to the total after every edit.
-    rs.diffuse_bounces = std::clamp(rs.diffuse_bounces, 1, rs.max_bounces);
-    rs.transmission_bounces = std::clamp(rs.transmission_bounces, 1, rs.max_bounces);
+    // Sub-budgets stay as authored; the backend limits them to the total.
+    rs.diffuse_bounces = std::clamp(rs.diffuse_bounces, 1, 64);
+    rs.transmission_bounces = std::clamp(rs.transmission_bounces, 1, 64);
     // ★ The main loop's render-param change detection (which resets
     // accumulation) only runs inside the start_render block. Raising it only
     // for debug_view left a CONVERGED viewport showing the old bounce budget
@@ -2061,8 +2063,8 @@ Result setMotionProfile(std::optional<bool> enabled,
     if (diffuse_bounces) rs.motion_diffuse_bounces = *diffuse_bounces;
     if (transmission_bounces) rs.motion_transmission_bounces = *transmission_bounces;
     if (settle_ms) rs.motion_settle_ms = *settle_ms;
-    rs.motion_diffuse_bounces = std::clamp(rs.motion_diffuse_bounces, 1, rs.motion_max_bounces);
-    rs.motion_transmission_bounces = std::clamp(rs.motion_transmission_bounces, 1, rs.motion_max_bounces);
+    rs.motion_diffuse_bounces = std::clamp(rs.motion_diffuse_bounces, 1, 64);
+    rs.motion_transmission_bounces = std::clamp(rs.motion_transmission_bounces, 1, 64);
     // The main loop flips motion_profile_active on the next frame (disabling
     // drops it at once) and applies the effective budget from there.
     g_ctx->start_render = true;
@@ -3423,6 +3425,9 @@ Result listScatterGroups(std::vector<rtapi::ScatterGroupInfo>& out_groups) {
         info.scale_mask_influence = g.brush_settings.scale_mask_influence;
         info.splat_include_channel = g.brush_settings.splat_map_channel;
         info.splat_exclude_channel = g.brush_settings.exclusion_channel;
+        info.rayfusion_as_mode = g.rayfusion_as_mode == 1u ? "include"
+                               : g.rayfusion_as_mode == 2u ? "exclude"
+                               : "auto";
 
         for (const auto& src : g.sources) {
             rtapi::ScatterSourceInfo sinfo;
@@ -3650,6 +3655,19 @@ Result setScatterGroupSettings(const std::string& group_id_or_name,
     if (patch.scale_mask_influence) bs.scale_mask_influence = std::clamp(*patch.scale_mask_influence, 0.0f, 1.0f);
     if (patch.splat_include_channel) bs.splat_map_channel = *patch.splat_include_channel;
     if (patch.splat_exclude_channel) bs.exclusion_channel = *patch.splat_exclude_channel;
+    if (patch.rayfusion_as_mode) {
+        const std::string& mode = *patch.rayfusion_as_mode;
+        if (mode == "auto") {
+            group->rayfusion_as_mode = 0u;
+        } else if (mode == "include") {
+            group->rayfusion_as_mode = 1u;
+        } else if (mode == "exclude") {
+            group->rayfusion_as_mode = 2u;
+        } else {
+            return Result::fail("rayfusion_as_mode must be 'auto', 'include', or 'exclude', got: " + mode);
+        }
+        g_viewport_raster_rebuild_pending = true;
+    }
 
     // The panel drives placement off these too; without this the node UI keeps
     // showing the previous values until something else marks the group dirty.

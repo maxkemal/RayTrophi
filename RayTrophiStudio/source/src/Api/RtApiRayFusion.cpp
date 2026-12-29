@@ -1,4 +1,7 @@
+#include "RayFusion/ProbeCascade.h"
 #include "RayFusion/ProbeSettings.h"
+#include "RayFusion/RasterQualityState.h"
+#include "ProjectManager.h"
 #include "Api/RtApiViewport.h"
 #include "Api/RtApiRender.h"
 #include "Api/RtApiScreenGi.h"
@@ -96,6 +99,28 @@ RayFusionProbeFieldInfo rayFusionProbeFieldStatus() {
         out.spacing = probe.spacing;
         out.max_slots = probe.max_slots;
     });
+    out.cascade_request = RayFusion::probeCascadeRequest().load();
+    if (out.configured) {
+        const auto status = RayFusion::probeCascadeStatus();
+        out.cascade_count = status.active;
+        out.cascade_reason = status.reason;
+        out.batch_probes = status.batchProbes;
+        for (const auto& c : status.cascades) {
+            RayFusionProbeFieldInfo::Cascade row;
+            row.index = c.index;
+            row.spacing = c.spacing;
+            for (int i = 0; i < 3; ++i) {
+                row.counts[i] = c.counts[i];
+                row.extent_m[i] = c.extentM[i];
+            }
+            row.valid = c.valid;
+            row.total = c.total;
+            row.pending = c.pending;
+            row.fill_seconds = c.fillSeconds;
+            row.filling = c.filling;
+            out.cascades.push_back(row);
+        }
+    }
     return out;
 }
 
@@ -134,6 +159,8 @@ RayFusionSceneASInfo rayFusionSceneASStatus() {
         out.blas_count = as.blas_count;
         out.instance_count = as.instance_count;
         out.instances_skipped = as.instances_skipped;
+        out.instances_dropped_cap = as.instances_dropped_cap;
+        out.groups_dropped_cap = as.groups_dropped_cap;
         out.meshes_skipped = as.meshes_skipped;
         out.as_bytes = as.as_bytes;
         out.last_build_ms = as.last_build_ms;
@@ -202,6 +229,7 @@ bool setRayFusionProbeProducer(bool traced) {
         backend.setRayFusionProbeProducer(traced);
         applied = true;
     });
+    if (applied) ProjectManager::getInstance().markModified();
     return applied;
 }
 
@@ -212,12 +240,17 @@ bool setRayFusionProbeBounce(bool enabled) {
         if (backend.getRayFusionProbeStatus(probe) && probe.supported)
             applied = backend.setRayFusionProbeBounce(enabled) || applied;
     });
+    if (applied) {
+        RayFusion::recordRasterQuality([enabled](RayFusion::RasterQuality& q) { q.probeBounce = enabled; });
+        ProjectManager::getInstance().markModified();
+    }
     return applied;
 }
 
 bool setRayFusionProbeShadowFill(float fill) {
     if (!(fill >= 0.0f && fill <= 1.0f)) return false;
     RayFusion::probeShadowFill().store(fill);
+    ProjectManager::getInstance().markModified();
     // Re-sending the current bounce request changes nothing but marks the raster
     // viewport dirty, which is what makes an idle Studio pick the value up.
     forEachViewportBackend([&](Backend::IBackend& backend) {
@@ -229,6 +262,23 @@ bool setRayFusionProbeShadowFill(float fill) {
 }
 
 float rayFusionProbeShadowFill() { return RayFusion::probeShadowFill().load(); }
+
+bool setRayFusionProbeCascades(int count) {
+    if (count < 0 || count > static_cast<int>(RayFusion::kMaxCascades)) return false;
+    RayFusion::probeCascadeRequest().store(count);
+    RayFusion::recordRasterQuality([count](RayFusion::RasterQuality& q) {
+        if (count > 0) q.probeCascades = static_cast<uint32_t>(count);
+        else q.probeCascades.reset();
+    });
+    ProjectManager::getInstance().markModified();
+    // Marks the raster viewport dirty so an idle Studio applies it (see above).
+    forEachViewportBackend([&](Backend::IBackend& backend) {
+        Backend::RayFusionProbeStatus probe{};
+        if (backend.getRayFusionProbeStatus(probe) && probe.supported)
+            backend.setRayFusionProbeBounce(probe.bounce.requested);
+    });
+    return true;
+}
 
 bool setRayFusionProbeOverlay(bool enabled) {
     bool applied = false;
@@ -247,6 +297,10 @@ bool setRayFusionProbeFollowCamera(bool enabled) {
         if (!backend.getRayFusionProbeStatus(probe) || !probe.supported) return;
         applied = backend.setRayFusionProbeFollowCamera(enabled) || applied;
     });
+    if (applied) {
+        RayFusion::recordRasterQuality([enabled](RayFusion::RasterQuality& q) { q.probeFollowCamera = enabled; });
+        ProjectManager::getInstance().markModified();
+    }
     return applied;
 }
 
@@ -263,6 +317,10 @@ bool setRayFusionProbeGrid(const RayFusion::GridRequest& request, std::string& e
         if (backend.setRayFusionProbeGrid(request, backendError)) applied = true;
         else if (error.empty()) error = backendError;
     });
+    if (applied) {
+        RayFusion::recordRasterQuality([&](RayFusion::RasterQuality& q) { RayFusion::mergeProbeGrid(q, request); });
+        ProjectManager::getInstance().markModified();
+    }
     if (!applied && error.empty()) error = "no viewport backend owns a probe field";
     return applied;
 }

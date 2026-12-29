@@ -1,6 +1,7 @@
 #include "Water/WaterRtSurface.h"
 
 #include "Water/WaterShoreBake.h"
+#include "Water/WaterRiverCurve.h"
 #include "Water/WaterSpectrum.h"
 #include "Water/WaterWaveSet.h"
 #include "Water/WaterWorld.h"
@@ -77,11 +78,13 @@ WaterRtSurfaceStats g_stats;
 WaterRtSurfacePlan planWaterRtSurfaces(const WaterWorld& world, const WaterWaveSetTable& sets) {
     WaterRtSurfacePlan plan;
     uint64_t key = 0x5157a7e3ull;
+    std::shared_ptr<const RiverCurveTable> curves;
     const std::vector<WaterBody>& bodies = world.bodies();
     for (size_t i = 0; i < bodies.size(); ++i) {
         const WaterBody& b = bodies[i];
         if (!b.enabled ||
-            (b.kind != WaterBodyKind::Ocean && b.kind != WaterBodyKind::Lake)) {
+            (b.kind != WaterBodyKind::Ocean && b.kind != WaterBodyKind::Lake &&
+             b.kind != WaterBodyKind::River)) {
             continue;
         }
         // The RT body SSBO holds kWaterMaxDrawnBodies records in world order;
@@ -93,6 +96,17 @@ WaterRtSurfacePlan planWaterRtSurfaces(const WaterWorld& world, const WaterWaveS
         WaterRtSurfaceBody rb;
         rb.bodyId = b.id;
         rb.bodySlot = static_cast<uint32_t>(i);
+        if (b.kind == WaterBodyKind::River) {
+            if (!curves) {
+                curves = acquireRiverCurves(world);
+            }
+            rb.river = curves->find(b.id);
+            if (!rb.river || rb.river->rings.size() < 2) {
+                plan.skippedBodies.push_back(b.id);
+                continue;
+            }
+            key = mixKey(key, rb.river->hash);
+        }
         rb.elevation = b.elevation;
         rb.infinite = b.isInfinite || b.kind == WaterBodyKind::Ocean;
         rb.boundsMinXZ[0] = b.boundsMin.x;

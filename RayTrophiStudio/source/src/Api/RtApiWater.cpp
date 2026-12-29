@@ -710,6 +710,8 @@ Result waterRtStatus(json& out) {
         {"displace_ready", st.displaceReady},
         {"bodies", st.bodies},
         {"body_count", st.bodies.size()},
+        {"river_count", st.riverCount},
+        {"river_blas_builds", st.riverBlasBuilds},
         {"skipped_bodies", st.skippedBodies},
         {"vertex_count_per_body", st.vertexCountPerBody},
         {"triangle_count_per_body", st.triangleCountPerBody},

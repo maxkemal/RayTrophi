@@ -776,6 +776,7 @@ void VulkanBackendAdapter::recordRtShadowPass(VkCommandBuffer cmd,const Matrix4x
         // credited to rt_shadow / screen_gi_trace by the MainPass mark.
         markRasterStage(cmd,RasterStage::RtShadow,false);
         markRasterStage(cmd,RasterStage::ScreenGiTrace,false);
+        markRasterStage(cmd, RasterStage::ScreenGiTemporal, false);
         markRasterStage(cmd,RasterStage::ScreenGiFilter,false);
         return;
     }

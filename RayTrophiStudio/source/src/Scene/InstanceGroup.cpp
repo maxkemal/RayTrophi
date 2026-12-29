@@ -863,11 +863,12 @@ InstanceTransform InstanceGroup::candidateTransform(const Vec3& position, const 
             t.rotation.x += atan2f(uz, up.y) * 180.0f / 3.14159265f;
             t.rotation.z += asinf(std::clamp(-ux, -1.0f, 1.0f)) * 180.0f / 3.14159265f;
         }
-        // The slope left under the base lifts its downhill edge off the ground: sink it by that much.
+        // The slope left under the base lifts its downhill edge off the ground: sink it by that much,
+        // plus a share of the base radius. A plant grows out of the soil, it does not rest on it.
         if (t.source_index >= 0 && t.source_index < static_cast<int>(sources.size())) {
             const auto& src = sources[t.source_index];
             const float c = std::clamp(up.x * n.x + up.y * n.y + up.z * n.z, 0.2f, 1.0f);
-            const float gap = src.base_radius * sqrtf(1.0f - c * c) / c;
+            const float gap = src.base_radius * (sqrtf(1.0f - c * c) / c + 0.3f);
             const float height = src.has_local_bbox ? src.local_bbox.max.y - src.mesh_center.y : 0.0f;
             t.position.y -= (std::min)(gap, 0.25f * (std::max)(0.0f, height)) * scale;
         }

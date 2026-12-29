@@ -151,6 +151,19 @@ struct VkWorldDataExtended {
     uvec2 skyviewLUT;            // 64-bit handle as uvec2
     uvec2 multiScatterLUT;       // 64-bit handle as uvec2
     uvec2 aerialPerspectiveLUT;  // 64-bit handle as uvec2
+
+    // NIGHT (80 bytes; matches Backend::NightSkyGPU, read by rt_sky.glsl)
+    vec4 nightMoon;
+    vec4 nightDisc;
+    vec4 nightSun;
+    vec4 nightStars;
+    vec4 nightPole;
+
+    // DUST / GOD RAYS EXTRA (16 bytes; read by applyPrimaryGodRays)
+    float dustHeightM;
+    float dustFalloff;
+    float dustAnisotropy;
+    float shadowDistanceM;
 };
 
 layout(set = 0, binding = 2, scalar) readonly buffer MaterialBuffer  { Material     m[]; } materials;
@@ -352,11 +365,17 @@ layout(set = 0, binding = 40, rgba32ui) uniform uimage2D motionHistory1;
 const uint MAT_FLAG_MARBLE_VOLUME = (1u << 20);
 
 #include "rt_payload.glsl"
+#include "restir_gi_common.glsl"
+layout(set=0, binding=45, std430) writeonly buffer GiCandidates { GiPacked giOutput[]; };
 #include "svgf_motion_guide.glsl"
 #include "volume_temporal.glsl"
 #include "volume_instrumentation.glsl"
 
 layout(location = 0) rayPayloadEXT RayPayload payload;
+#ifdef RT_RESTIR_DI
+#define DI_RAYGEN
+#include "restir_di.glsl"
+#endif
 #define VOLUME_FOREGROUND_DISPATCH_RAYGEN
 #include "volume_foreground_dispatch.glsl"
 
@@ -415,6 +434,11 @@ vec3 sanitizeRadiance(vec3 c) {
 // Near-camera drops run in the cloud callable (cloud_call_types.glsl: the
 // heavy cloud code is compiled in that one stage only).
 #include "cloud_call.glsl"
+// HB-1: reuse RayFusion probe field sampling directly (no duplication).
+#define RF_RT_PRODUCER
+#define RF_PROBE_FIELD_BINDING 48
+#define RF_PROBE_GRID_BINDING 49
+#include "probe_field.glsl"
 
 vec3 softClipFireflies(vec3 c, float maxLuma) {
     float l = luminance(c);
@@ -480,25 +504,12 @@ float rh_worley(vec3 p) {
     return d;
 }
 
-float godRaysAnisotropyFade(float sunDot, float g) {
-    float base = max(0.0, sunDot);
-    return pow(base, 1.0 + (1.0 - g) * 10.0);
-}
-
 float godRaysMiePhase(float sunDot, float g) {
-    float clampedG = clamp(g, 0.0, 0.999);
+    float clampedG = clamp(g, -0.95, 0.95);
     float g2 = clampedG * clampedG;
     float denom = max(1.0 + g2 - 2.0 * clampedG * sunDot, 0.0001);
     float phase = (1.0 - g2) / (4.0 * PI * pow(denom, 1.5));
     return min(phase, 6.0);
-}
-
-float godRaysSolarCoreFade(float sunDot, float sunSizeDeg) {
-    float radius = max(radians(sunSizeDeg * 0.5), 1e-4);
-    float angle = acos(clamp(sunDot, -1.0, 1.0));
-    float inner = radius * 0.75;
-    float outer = radius * 2.5;
-    return mix(0.6, 1.0, smoothstep(inner, outer, angle));
 }
 
 float traceGodRaysSunOcclusion(vec3 origin, vec3 sunDir, float maxDist) {
@@ -520,66 +531,101 @@ vec3 sampleGodRaysSunTransmittance(vec3 sunDir) {
     return texture(atmosphereLUTs[0], vec2(u, v)).rgb;
 }
 
-vec3 computePrimaryGodRays(vec3 rayOrigin, vec3 rayDir, float maxDistance, inout uint seed) {
+// Shadowed single scatter of a thin dust layer on the primary segment: the RT
+// twin of the RayFusion light volume (volumetric_light_scatter.comp). Same units
+// (atmosphere intensity x transmittance LUT), same Henyey-Greenstein lobe, same
+// range and far fade, so one set of values gives the same shafts in both.
+//   godrays_density * 0.02 = extinction per metre   (= dust_density)
+//   godrays_intensity      = gain on the direct sun  (= dust_gain)
+//   godrays_samples / 8    = shadow rays per pixel and pass, 1..6
+// Not here yet: the dust height profile and the authored lobe, which the world
+// buffer does not carry. The height fog stays unshadowed (aerial froxel).
+// The raster dust ends with its sun shadow cascades (80 m by default). A longer
+// range here lights three times the air and veils the scene instead of showing shafts.
+const float GOD_RAY_RANGE = 80.0;
+const float GOD_RAY_LOBE  = 0.7;
+
+// Closed-form optical depth of the height-dependent dust layer along [0, L]:
+// density = sigma below y = H, sigma * exp(-k * (y - H)) above y = H.
+float godRaysHeightOpticalDepth(float y0, float dy, float L, float sigma, float H, float k) {
+    if (L <= 0.0 || sigma <= 0.0) return 0.0;
+    if (k <= 1e-6) return sigma * L;
+    float y1 = y0 + dy * L;
+    if (abs(dy) < 1e-5) {
+        float h = (y0 <= H) ? 1.0 : exp(-k * (y0 - H));
+        return sigma * h * L;
+    }
+    float tA = clamp((H - y0) / dy, 0.0, L);
+    float uniLen = 0.0;
+    float exp0 = 0.0;
+    float exp1 = 0.0;
+    if (y0 <= H && y1 <= H) {
+        uniLen = L;
+    } else if (y0 > H && y1 > H) {
+        exp0 = y0 - H;
+        exp1 = y1 - H;
+    } else if (y0 <= H) {
+        uniLen = tA;
+        exp0 = 0.0;
+        exp1 = y1 - H;
+    } else {
+        uniLen = L - tA;
+        exp0 = y0 - H;
+        exp1 = 0.0;
+    }
+    float tau = uniLen;
+    float expLen = L - uniLen;
+    if (expLen > 1e-6 && (exp0 > 0.0 || exp1 > 0.0)) {
+        float dH = exp1 - exp0;
+        if (abs(k * dH) < 1e-4) {
+            tau += expLen * exp(-0.5 * k * (exp0 + exp1));
+        } else {
+            tau += expLen * (exp(-k * exp0) - exp(-k * exp1)) / (k * dH);
+        }
+    }
+    return sigma * max(tau, 0.0);
+}
+
+void applyPrimaryGodRays(inout vec3 radiance, vec3 rayOrigin, vec3 rayDir, float maxDistance, inout uint seed) {
+    float sigma = worldData.w.godRaysDensity * 0.02;
     if (worldData.w.mode != 2 || worldData.w.godRaysEnabled == 0 ||
-        worldData.w.godRaysIntensity <= 0.001 || worldData.w.godRaysDensity <= 0.0) {
-        return vec3(0.0);
-    }
-
+        worldData.w.godRaysIntensity <= 0.001 || sigma <= 1e-7) return;
     vec3 sunDir = normalize(worldData.w.sunDir);
-    float sunDot = dot(rayDir, sunDir);
-    if (godRaysAnisotropyFade(sunDot, worldData.w.mieAnisotropy) < 1e-6) return vec3(0.0);
-    if (sunDir.y < -0.05) return vec3(0.0);
+    if (sunDir.y < -0.05) return;
+    float godRayRange = (worldData.w.shadowDistanceM > 1.0) ? worldData.w.shadowDistanceM : GOD_RAY_RANGE;
+    float dustH = worldData.w.dustHeightM;
+    float dustK = max(worldData.w.dustFalloff, 0.0);
+    float dustG = (worldData.w.shadowDistanceM > 1.0)
+                ? clamp(worldData.w.dustAnisotropy, -0.95, 0.95)
+                : GOD_RAY_LOBE;
+    float len = min(maxDistance, godRayRange);
+    if (len <= 1e-3) return;
 
-    float marchDistance = min(min(maxDistance, worldData.w.fogDistance), 5000.0);
-    if (marchDistance <= 1e-4) return vec3(0.0);
-
-    // ── Monte-Carlo single-scatter estimator ────────────────────────────────
-    // Replaces the old 8-48 step march that fired one occlusion TRACE PER STEP
-    // per pixel per sample. The medium is fully analytic (exponential height
-    // profile), so the camera-side transmittance T(t) has a closed form —
-    // only the sun occlusion needs rays. K stratified samples, one shadow ray
-    // each; the progressive accumulation averages passes, so the converged
-    // shafts match the full march at a fraction of the per-frame trace count.
-    // (The closed-form optical depth drops the old max(0, h) clamp — below
-    // the altitude-0 plane the density keeps growing instead of saturating;
-    // irrelevant for above-ground cameras.)
-    int K = clamp(worldData.w.godRaysSamples / 8, 2, 6);
-    if (sunDot <= 0.98) K = max(K / 2, 1);   // keep the old halved-effort-off-axis behavior
-
-    float phase = godRaysMiePhase(sunDot, worldData.w.mieAnisotropy);
-    float solarCoreFade = godRaysSolarCoreFade(sunDot, worldData.w.sunSize);
-    float mediaDensity = worldData.w.godRaysDensity * 0.02;
-    vec3 sunRadianceBase = vec3(1.0, 0.98, 0.95) * worldData.w.sunIntensity * 0.15;
-    sunRadianceBase *= sampleGodRaysSunTransmittance(sunDir);
-
-    const float kH = 0.0002;   // medium height falloff (matches the old per-step exp)
-    float hf0 = exp(-kH * max(0.0, rayOrigin.y + worldData.w.altitude));
-    float b   = kH * rayDir.y;
-
-    vec3 godRayColor = vec3(0.0);
-    for (int i = 0; i < K; ++i) {
-        float t = (float(i) + rnd(seed)) / float(K) * marchDistance;
-        float nearFade = clamp((t - 0.05) * 8.0, 0.0, 1.0);
-        if (nearFade <= 0.001) continue;
-        float h = max(0.0, rayOrigin.y + rayDir.y * t + worldData.w.altitude);
-        float sigmaS = mediaDensity * exp(-kH * h);
-        if (sigmaS <= 1e-7) continue;
-        // Closed-form optical depth of the camera segment [0, t]
-        float tau = (abs(b) < 1e-7)
-            ? mediaDensity * hf0 * t
-            : mediaDensity * hf0 * (1.0 - exp(-b * t)) / b;
-        float trans = exp(-tau);
-        if (trans < 0.005) continue;
-        vec3 samplePos = rayOrigin + rayDir * t;
-        float occlusion = traceGodRaysSunOcclusion(samplePos + sunDir * 0.001, sunDir, 100000.0);
-        if (occlusion <= 0.001) continue;
-        godRayColor += (trans * sigmaS * phase * occlusion * nearFade * solarCoreFade) * sunRadianceBase;
+    // Skylight on the dust: one direction of the upper hemisphere per pass.
+    vec3 ambient = vec3(0.0);
+    if (worldData.w._pad5 != 0) {
+        float y = rnd(seed);
+        ambient = 0.5 * textureLod(atmosphereLUTs[1], vec2(rnd(seed), (1.0 - y) * 0.5), 0.0).rgb;
     }
-    // Estimator: (marchDistance / K) * Σ f(t_i)  — uniform pdf over the segment
-    godRayColor *= marchDistance / float(K);
+    vec3 sunE = worldData.w.atmosphereIntensity * sampleGodRaysSunTransmittance(sunDir);
+    float lobe = worldData.w.godRaysIntensity * godRaysMiePhase(dot(rayDir, sunDir), dustG);
 
-    return godRayColor * worldData.w.godRaysIntensity;
+    int K = clamp(worldData.w.godRaysSamples / 8, 1, 6);
+    vec3 scatter = vec3(0.0);
+    for (int i = 0; i < K; ++i) {
+        float t = (float(i) + rnd(seed)) / float(K) * len;
+        float py = rayOrigin.y + rayDir.y * t;
+        float hFactor = (dustK <= 1e-6 || py <= dustH) ? 1.0 : exp(-dustK * (py - dustH));
+        float tauT = godRaysHeightOpticalDepth(rayOrigin.y, rayDir.y, t, sigma, dustH, dustK);
+        float weight = sigma * hFactor * exp(-tauT) * (1.0 - smoothstep(0.55 * godRayRange, godRayRange, t));
+        if (weight <= 1e-8) continue;
+        float visible = traceGodRaysSunOcclusion(rayOrigin + rayDir * t, sunDir, 100000.0);
+        scatter += weight * (lobe * visible * sunE + ambient);
+    }
+    // Closed-form optical depth of the faded height-dependent layer; fade integrates to 0.775 of range.
+    float tauEnd = godRaysHeightOpticalDepth(rayOrigin.y, rayDir.y, min(len, 0.775 * godRayRange), sigma, dustH, dustK);
+    float through = exp(-tauEnd);
+    radiance = radiance * through + scatter * (len / float(K)) * vec3(0.96, 0.93, 0.88);
 }
 
 // Light 3-octave turbulence for the shaft-noise modulation: rh_fbm's 5 octaves
@@ -762,7 +808,12 @@ vec3 motionUnpackNormal(uint meta) {
 // ============================================================
 // Main
 // ============================================================
+#include "rt_probe_pass.glsl"
 void main() {
+    if ((cam.debugFlags & (3u << 26)) != 0u) {
+        hbProduce();
+        return;
+    }
     uvec2 pixel      = gl_LaunchIDEXT.xy;
     uvec2 screenSize = gl_LaunchSizeEXT.xy;
     // The second dispatch in a raw sample batch uses a disjoint RNG stream.
@@ -773,15 +824,17 @@ void main() {
 
     // Adaptive Sampling Check
     // variance buffer stores Welford M2; convergence uses relative standard error.
-    // Warmup of 4 samples avoids false convergence from correlated early samples
-    // (notably the single-light NEE case where 2 samples can falsely match).
     if (cam.frameCount > 0u && cam.varianceThreshold > 0.0) {
         vec4 acc = imageLoad(accumImage, ivec2(pixel));
         float prevSamples = acc.a;
         float M2 = imageLoad(varianceImage, ivec2(pixel)).r;
         float mean = dot(acc.rgb, vec3(0.2126, 0.7152, 0.0722));
 
-        uint effectiveMin = max(cam.minSamples, 4u);
+        // Nearly identical misses can look converged before the first key-light hit.
+        // Weighted light selection and occlusion can hide rare bright paths.
+        // Revisit converged tiles even after warmup. Keep adjacent lanes coherent.
+        uint warmup = cam.lightCount <= 1u ? 4u : min(10u * cam.lightCount, 64u);
+        uint effectiveMin = max(cam.minSamples, warmup);
         float relStderr = 1.0;
         if (prevSamples >= 2.0 && M2 > 0.0 && mean > 1e-5) {
             float variance = M2 / (prevSamples - 1.0);
@@ -791,7 +844,11 @@ void main() {
         if (prevSamples >= float(effectiveMin) &&
             M2 > 0.0 &&
             relStderr < cam.varianceThreshold) {
-            return;
+            uint mask = cam.lightCount > 1u ? 7u : 63u;
+            uint phase = (pixel.x >> 3u) + 13u * (pixel.y >> 3u);
+            if (secondSample || ((frameCount + phase) & mask) != 0u) {
+                return;
+            }
         }
     }
 
@@ -810,6 +867,17 @@ void main() {
     // Motion params of this dispatch (0 address = motion AOV off).
     const uint64_t motionAddr = uint64_t(cam.motionParamsLo) | (uint64_t(cam.motionParamsHi) << 32);
     const bool motionOn = motionAddr != 0ul;
+    bool giEnabled = (cam.debugFlags & 0x80000000u) != 0u && !hasAccumulation;
+    bool giEligible = giEnabled && motionOn && cam.debugView == 0u && cam.caEnabled == 0u;
+    GiSample giCandidate = giEmpty();
+#ifdef RT_RESTIR_DI
+    GiSample diCandidate = giEmpty();
+    bool diEnabled = giEligible;
+    giEligible = false;
+#endif
+    vec3 giDirect = vec3(0);
+    vec3 giThrough = vec3(0);
+    bool giTraceNext = false;
     uint motionFlags = 0u;
     if (motionOn) motionFlags = MotionParamsRef(motionAddr).info.y;
 
@@ -966,6 +1034,13 @@ void main() {
     // Starts from the camera, toggles where the ray refracts through an RT
     // water surface (PL_WATER_V4_CROSSED).
     int waterV4MediumSlot = waterV4CameraMediumSlot(rayOrigin);
+    // HB-1: 1-bounce + RayFusion probe field (active only when debugFlags bit 29 is set).
+    const bool indirectSourceProbe = (cam.debugFlags & 0x20000000u) != 0u;
+    bool extraSpecularGranted = false;
+    bool hasProbeAnchor = false;
+    vec3 lastProbePos = vec3(0.0);
+    vec3 lastProbeNormal = vec3(0.0, 1.0, 0.0);
+    uint lastBounceType = 0u;
     for (int totalPasses = 0; bounce < effectiveBounces && totalPasses < maxTotalPasses; totalPasses++) {
         continuing = false;
 
@@ -985,12 +1060,16 @@ void main() {
         payload.scattered     = false;
         payload.skipVolumeAABBs     = false;
         payload.skipGasVolumes = false;
-        payload.primaryARG    = 0u;
+        payload.primaryARG    = giTraceNext ? GI_REQUEST : 0u;
         payload.primaryABT    = 0u;
         payload.primaryNrm    = 0u;
         payload.primaryInst   = 0xFFFFFFFFu;
         payload.primaryMeta   = plMetaReset(payload.primaryMeta); // keeps dispersion bits
         if (bounce == 0) payload.primaryMeta |= PL_CAMERA_SEGMENT;
+#ifdef RT_RESTIR_DI
+        if (bounce == 0 && diEnabled)
+            diRequest(pixel.y * screenSize.x + pixel.x, primaryRayOrigin);
+#endif
         if (bounce > 0) {
             sharpPath = sharpPath && (payload.bounceType == BOUNCE_TRANSMISSION ||
                 payload.bounceType == BOUNCE_GLASS_REFLECT || payload.bounceType == BOUNCE_TRANSPARENT ||
@@ -1083,7 +1162,7 @@ void main() {
         if ((payload.primaryMeta & PL_WATER_V4_CROSSED) != 0u) {
             waterV4MediumSlot = waterV4MediumSlot >= 0
                 ? -1
-                : waterV4FindSurfaceBodySlot(payload.scatterOrigin);
+                : int(payload.primaryPreviousSkinPosition.x);
         }
 
         vec3 bounceRadiance = sanitizeRadiance(throughput * payload.radiance);
@@ -1096,12 +1175,34 @@ void main() {
         float hitPosLen2 = dot(payload.scatterOrigin, payload.scatterOrigin);
         bool hasHitPoint = hitPosLen2 > 1e-12;
         bool terminalHit = (!payload.scattered) && hasHitPoint;
+        if (giTraceNext) {
+            giTraceNext = false;
+            bool sky = !hasHitPoint && !payload.scattered &&
+                       (payload.primaryMeta & PL_PRIMARY_DONE) == 0u;
+            bool surface = payload.primaryInst == 0xfffffffeu && !isTransparentPass;
+            if ((surface || sky) && !currentBounceIsVolume) {
+                vec3 endpoint = sky ? normalize(rayDir)
+                    : rayOrigin + rayDir * uintBitsToFloat(payload.primaryABT);
+                vec3 incoming = sky ? endpoint : normalize(endpoint - firstHitPos);
+                float cosine = dot(primaryNormal, incoming);
+                if (cosine > 0.001) {
+                    giCandidate = GiSample(endpoint, sky ? 0u : payload.primaryARG,
+                        0u, GI_PI / cosine, 1u | GI_FRESH | (sky ? GI_SKY : 0u), primaryMaterialId);
+                }
+            }
+        }
         if (!firstHitValid && !isTransparentPass && !currentBounceIsVolume &&
             (payload.scattered || terminalHit)) {
             firstHitPos   = payload.scatterOrigin;
             firstHitValid = true;
         }
 
+#ifdef RT_RESTIR_DI
+        if (diEnabled && bounce == 0 && primaryHitValid && firstHitValid &&
+            !primaryVolumeHit && !primarySkinned && !primaryPreviousSkinValid &&
+            (payload.primaryMeta & PL_WATER_V4_CROSSED) == 0u)
+            diCandidate = diResult(firstHitPos);
+#endif
         if (!payload.scattered) break;
 
         // ── PHOTON CAUSTIC GATHER (Faz 2 / Dilim 2) ─────────────────────────
@@ -1134,6 +1235,16 @@ void main() {
             throughput /= surviveProb;
         }
 
+        if (giEligible && bounce == 0 && primaryHitValid && firstHitValid &&
+            payload.bounceType == BOUNCE_DIFFUSE && !primaryVolumeHit &&
+            primaryInst != 0xffffffffu && waterV4MediumSlot < 0 &&
+            firstHitTransmission < 0.001 && primaryMaterialId != PL_MATID_MASK &&
+            all(greaterThan(primaryAlbedo, vec3(0.0001)))) {
+            giDirect = radiance;
+            giThrough = throughput;
+            giTraceNext = true;
+        }
+
         // --- STOCHASTIC TRANSPARENCY BOUNCE PRESERVATION ---
         // If the ray passed straight through without altering radiance or attenuation (opacity cutout),
         // do NOT count it as a GI bounce. Keep bounce limit available for actual lighting.
@@ -1145,6 +1256,22 @@ void main() {
                           dot(payload.scatterDir, rayDir) > 0.9999;
         if (!isTransparentPass && !mediumPass && !payload.skipVolumeAABBs &&
             !payload.skipGasVolumes) {
+            lastBounceType = payload.bounceType;
+            if (indirectSourceProbe && payload.bounceType == BOUNCE_DIFFUSE) {
+                lastProbePos = payload.scatterOrigin;
+                lastProbeNormal = plUnpackNormal(payload.primaryNrm);
+                hasProbeAnchor = true;
+            }
+            if (indirectSourceProbe && !extraSpecularGranted && bounce + 1 >= effectiveBounces &&
+                (payload.bounceType == BOUNCE_GLASS_REFLECT ||
+                 payload.bounceType == BOUNCE_TRANSMISSION ||
+                 (payload.bounceType == BOUNCE_SPECULAR &&
+                  (payload.primaryMeta & PL_PRIMARY_DONE) != 0u))) {
+                // Smooth mirror/glass gets one extra ray past the bounce cap.
+                extraSpecularGranted = true;
+                effectiveBounces++;
+                maxTotalPasses++;
+            }
             if (payload.bounceType == BOUNCE_DIFFUSE) {
                 volumeRecordPass(1u);
                 diffuseBounceCount++;
@@ -1176,6 +1303,16 @@ void main() {
         }
         continuing = true;
     }
+    if (giCount(giCandidate) != 0u) {
+        vec3 lo = max(radiance - giDirect, vec3(0)) / max(giThrough, vec3(1e-8));
+        // The live SVGF input is the exposed raw buffer, not the offline color AOV.
+        giCandidate.light = giPackLight(sanitizeRadiance(lo * cam.exposure_factor));
+    }
+    if (indirectSourceProbe && hasProbeAnchor && payload.scattered &&
+        lastBounceType == BOUNCE_DIFFUSE &&
+        (subBudgetCapped || (continuing && bounce >= effectiveBounces))) {
+        radiance += hbIndirect(lastProbePos, lastProbeNormal, throughput);
+    }
     volumeRecordPathEnd(subBudgetCapped || (continuing && bounce >= effectiveBounces),
                         continuing && bounce < effectiveBounces);
 
@@ -1184,7 +1321,7 @@ void main() {
     // ══════════════════════════════════════════════════════════════════════════
     if (worldData.w.godRaysEnabled != 0 && !cloudHasLiquidLayers()) {
         float godRayMaxDist = firstHitValid ? length(firstHitPos - primaryRayOrigin) : 200000.0;
-        radiance += computePrimaryGodRays(primaryRayOrigin, normalize(primaryRayDir), godRayMaxDist, seed);
+        applyPrimaryGodRays(radiance, primaryRayOrigin, normalize(primaryRayDir), godRayMaxDist, seed);
     }
 
     // ── VOLUMETRIC CAUSTIC SHAFTS (Faz 2V / Dilim V2) ───────────────────────
@@ -1389,12 +1526,19 @@ void main() {
             curPx = motionLensPx(curPx, size, curInFront);
             inFront = inFront && curInFront;
             motion = inFront ? prevPx - curPx : vec2(0.0);
-            bool onScreen = inFront && all(greaterThanEqual(prevPx, vec2(0.0))) &&
-                            all(lessThan(prevPx, size));
+#ifdef RT_R5
+            // SVGF trusts floor(pixel centre + stored RG16F velocity). Jitter
+            // shifts prevPx by up to half a pixel per axis relative to that tap.
+            vec2 historyPx = vec2(pixel) + 0.5 + unpackHalf2x16(packHalf2x16(motion));
+#else
+            vec2 historyPx = prevPx;
+#endif
+            bool onScreen = inFront && all(greaterThanEqual(historyPx, vec2(0.0))) &&
+                            all(lessThan(historyPx, size));
             if (onScreen && !missingSkinMotion && (motionFlags & MOTION_FLAG_HISTORY) != 0u) {
                 uint readSlot = (cam.motionInfo & 1u) ^ 1u;
-                uvec4 h = readSlot == 0u ? imageLoad(motionHistory0, ivec2(prevPx))
-                                         : imageLoad(motionHistory1, ivec2(prevPx));
+                uvec4 h = readSlot == 0u ? imageLoad(motionHistory0, ivec2(historyPx))
+                                         : imageLoad(motionHistory1, ivec2(historyPx));
                 uint histMat = h.w & 0xFFFFu;
                 uint curMat = hit ? (primaryMaterialId & 0xFFFFu) : 0xFFFFu;
                 if (histMat == curMat) {
@@ -1450,6 +1594,7 @@ void main() {
     vec3 exposedRadiance = sanitizeRadiance(radiance * cam.exposure_factor);
     // Firefly clamp (luminance-preserving): stabilizes extreme bright outliers
     // that otherwise appear as burned white/black pixels during accumulation.
+    if (giEnabled && luminance(exposedRadiance) > 32.0) giCandidate = giEmpty();
     exposedRadiance = softClipFireflies(exposedRadiance, 32.0);
     
     // Vignetting
@@ -1459,6 +1604,9 @@ void main() {
         float dist = sqrt(vx*vx + vy*vy) / 1.414;
         float vignette = 1.0 - cam.vignetteAmount * pow(dist, cam.vignetteFalloff);
         exposedRadiance *= max(0.0, vignette);
+        if (giCount(giCandidate) != 0u) {
+            giCandidate.light = giPackLight(giUnpackLight(giCandidate.light) * max(0.0, vignette));
+        }
     }
 
     // Volume-only temporal stabilization. A small world-space neighborhood
@@ -1557,6 +1705,12 @@ void main() {
         imageStore(pathStatsImage, ivec2(pixel), newStats);
     }
 
+    if (giEnabled) {
+#ifdef RT_RESTIR_DI
+        giCandidate = diCandidate;
+#endif
+        giOutput[pixel.y * screenSize.x + pixel.x] = giPack(giCandidate);
+    }
     vec4 oldDenoiserColor = hasAccumulation ? imageLoad(denoiserColorImage, ivec2(pixel)) : vec4(0.0);
     vec3 newDenoiserColor = (oldDenoiserColor.a > 0.0)
         ? ((oldDenoiserColor.rgb * oldDenoiserColor.a) + radiance) / newTotalSamples

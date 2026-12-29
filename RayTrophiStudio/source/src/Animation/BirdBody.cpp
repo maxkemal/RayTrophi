@@ -557,7 +557,7 @@ bool buildLod(const nlohmann::json& bodyDoc, int lod,
             const double sd = (sideIdx == 0) ? 1.0 : -1.0;
             const char* d = (sideIdx == 0) ? "left_" : "right_";
             const V3 o{S.eyePos.x * sd, S.eyePos.y, S.eyePos.z};
-            const V3 ax = unitV({0.93 * sd, 0.02, 0.36});
+            const V3 ax = unitV({S.eyeAim.x * sd, S.eyeAim.y, S.eyeAim.z});
             const V3 e1 = unitV(crossV({0.0, 1.0, 0.0}, ax));
             const V3 e2 = crossV(ax, e1);
 
@@ -578,6 +578,33 @@ bool buildLod(const nlohmann::json& bodyDoc, int lod,
                 }
             }
             mb.putConstWt("Eyes", nT, nPh, eyeP, eyeUV, HE, true, false, false);
+
+            if (S.facialDisc > 0.0) {
+                constexpr int kDiscR = 10;
+                constexpr int kDiscA = 28;
+                const V3 dc = o + ax * (S.eyeRadius * 0.58);
+                std::vector<V3> discP(kDiscR * kDiscA);
+                std::vector<std::pair<double, double>> discUV(kDiscR * kDiscA);
+                for (int ri = 0; ri < kDiscR; ++ri) {
+                    const double ud = static_cast<double>(ri) / static_cast<double>(kDiscR - 1);
+                    const double rd = S.eyeRadius * (1.08 + 1.52 * ud);
+                    for (int ai = 0; ai < kDiscA; ++ai) {
+                        const double ad = (2.0 * kPi * static_cast<double>(ai)) /
+                                          static_cast<double>(kDiscA);
+                        const double dish =
+                            -0.0030 * std::sin(kPi * ud) -
+                            0.0062 * (ud * ud) -
+                            0.0032 * (std::max)(0.0, std::cos(ad) * sd) * std::pow(ud, 1.4);
+                        const V3 pt = dc +
+                                      (e1 * std::cos(ad) + e2 * std::sin(ad)) * rd +
+                                      ax * dish;
+                        discP[static_cast<size_t>(ri * kDiscA + ai)] = hd(pt);
+                        discUV[static_cast<size_t>(ri * kDiscA + ai)] = mb.viewUV(pt);
+                    }
+                }
+                mb.putConstWt("Body", kDiscR, kDiscA, discP, discUV, HE, true, false, false);
+                continue;
+            }
 
             for (int lidIdx = 0; lidIdx < 2; ++lidIdx) {
                 const V3 avRaw = (lidIdx == 0)
@@ -890,10 +917,13 @@ bool buildLod(const nlohmann::json& bodyDoc, int lod,
                      10, {0.5, 0.5}, 1);
 
             if (lod == 0 && G.boot != 0.0) {
+                const bool heavyBoot = (G.boot > 1.5);
                 std::vector<V3> bPts = {lerpV(kn, an, 0.86), an, lerpV(an, ft, 0.35),
-                                        lerpV(an, ft, 0.72), lerpV(an, ft, 0.95)};
+                                        lerpV(an, ft, 0.72), lerpV(an, ft, heavyBoot ? 0.98 : 0.95)};
                 for (auto& pt : bPts) pt = {pt.x * mir.x, pt.y * mir.y, pt.z * mir.z};
-                const std::vector<double> bRad = {0.0100, 0.0088, 0.0074, 0.0070, 0.0052};
+                const std::vector<double> bRad = heavyBoot
+                    ? std::vector<double>{0.022, 0.020, 0.016, 0.013, 0.0095}
+                    : std::vector<double>{0.0100, 0.0088, 0.0074, 0.0070, 0.0052};
                 std::vector<std::vector<V3>> Qb;
                 std::vector<Wt> Wb;
                 mb.tubes("Feathers", bPts, bRad,
@@ -901,7 +931,7 @@ bool buildLod(const nlohmann::json& bodyDoc, int lod,
                          12, tuv(CELL_BOOT), 4, &Qb, &Wb);
                 const int Nb = static_cast<int>(Qb.size());
                 const double bSzX[2] = {0.0, static_cast<double>(Nb - 1)};
-                static constexpr double bSzY[2] = {0.017, 0.009};
+                const double bSzY[2] = {heavyBoot ? 0.022 : 0.017, heavyBoot ? 0.011 : 0.009};
                 mb.shingle(
                     Qb, Wb,
                     [&](int i) { return interp1D(static_cast<double>(i), bSzX, bSzY, 2); },
@@ -910,6 +940,8 @@ bool buildLod(const nlohmann::json& bodyDoc, int lod,
 
             const double so = G.sole;
             const double tr = G.toe;
+            std::vector<std::vector<V3>> toeLines;
+            toeLines.reserve(G.toes.size());
             for (size_t ti = 0; ti < G.toes.size(); ++ti) {
                 const double L = G.toes[ti];
                 std::snprintf(buf, sizeof(buf), "left_toe.%d.1", static_cast<int>(ti));
@@ -974,6 +1006,40 @@ bool buildLod(const nlohmann::json& bodyDoc, int lod,
                 }
                 for (auto& pt : clawPts) pt = {pt.x * mir.x, pt.y * mir.y, pt.z * mir.z};
                 mb.tubes("Claws", clawPts, clawRad, [&](double) { return t2W; }, 8, {0.5, 0.5}, 1);
+                toeLines.push_back(std::move(finePts));
+            }
+            if (G.web > 0.0 && toeLines.size() >= 4) {
+                constexpr int kWebPairs[2][2] = {{1, 2}, {2, 3}};
+                constexpr int kWebRows = 10;
+                const V3 bUp = colM(B, 1);
+                const V3 webDip{bUp.x * mir.x * (tr * 0.35),
+                                bUp.y * (tr * 0.35),
+                                bUp.z * (tr * 0.35)};
+                for (const auto& pr : kWebPairs) {
+                    const auto& la = toeLines[static_cast<size_t>(pr[0])];
+                    const auto& lb = toeLines[static_cast<size_t>(pr[1])];
+                    if (la.empty() || lb.empty()) continue;
+                    std::vector<V3> webP;
+                    webP.reserve(kWebRows * 3);
+                    for (int ri = 0; ri < kWebRows; ++ri) {
+                        const size_t ia = static_cast<size_t>(
+                            std::lround(static_cast<double>(ri) *
+                                        static_cast<double>(la.size() - 1) /
+                                        static_cast<double>(kWebRows - 1)));
+                        const size_t ib = static_cast<size_t>(
+                            std::lround(static_cast<double>(ri) *
+                                        static_cast<double>(lb.size() - 1) /
+                                        static_cast<double>(kWebRows - 1)));
+                        const V3& pa = la[ia];
+                        const V3& pb = lb[ib];
+                        const V3 mid = (pa + pb) * 0.5 - webDip;
+                        webP.push_back(pa);
+                        webP.push_back(mid);
+                        webP.push_back(pb);
+                    }
+                    std::vector<std::pair<double, double>> webUV(kWebRows * 3, {0.5, 0.5});
+                    mb.putConstWt("Legs", kWebRows, 3, webP, webUV, taW, false, sd < 0.0, false);
+                }
             }
         }
     }

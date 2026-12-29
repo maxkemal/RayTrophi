@@ -1,4 +1,6 @@
 ﻿#include "globals.h"
+#include "Atmosphere/AtmosphereClouds.h"
+#include <new>
 #include "AtmosphereLUT.h"
 #include <cmath>
 #include <algorithm>
@@ -41,6 +43,37 @@ static Vec3 blendEnvironmentOverlayCPU(const Vec3& base, const Vec3& sampled, fl
         default:
             return base * (1.0f - amount) + overlay * amount;
     }
+}
+
+World::CloudStorage::CloudStorage() {
+    static_assert(sizeof(CloudStorage) >= sizeof(atmosphere::CloudState));
+    static_assert(alignof(CloudStorage) >= alignof(atmosphere::CloudState));
+    ::new (bytes) atmosphere::CloudState;
+}
+
+World::CloudStorage::CloudStorage(const CloudStorage& other) {
+    ::new (bytes) atmosphere::CloudState(other.value());
+}
+
+World::CloudStorage& World::CloudStorage::operator=(const CloudStorage& other) {
+    value() = other.value();
+    return *this;
+}
+
+World::CloudStorage::~CloudStorage() {
+    value().~CloudState();
+}
+
+atmosphere::CloudState& World::CloudStorage::value() {
+    return *std::launder(reinterpret_cast<atmosphere::CloudState*>(bytes));
+}
+
+const atmosphere::CloudState& World::CloudStorage::value() const {
+    return *std::launder(reinterpret_cast<const atmosphere::CloudState*>(bytes));
+}
+
+const atmosphere::CloudState& World::getClouds() const {
+    return cloudStorage.value();
 }
 
 World::World() {
@@ -699,6 +732,7 @@ Vec3 World::calculateNishitaSky(const Vec3& ray_dir, const Vec3& origin) {
 
 // Reset to defaults
 void World::reset() {
+    auto& clouds = cloudStorage.value();
     solid_color = Vec3(0.13f, 0.14f, 0.16f);
     sky_tint = Vec3(1.0f, 1.0f, 1.0f);
     // Selective reset - preserve LUT object but reset data
@@ -821,6 +855,7 @@ void World::syncClimatePacket() {
 // that would overlap it are switched off (validateClouds forbids overlap).
 // Returns true when anything changed.
 bool World::rederiveClouds() {
+    auto& clouds = cloudStorage.value();
     const atmosphere::DerivedWeather w = atmosphere::deriveWeather(climate, data.nishita.altitude);
     bool lightningChanged = false;
     if (clouds.lightning.derive_rate_from_climate &&
@@ -904,7 +939,7 @@ bool World::rederiveClouds() {
 
 void World::syncCloudPacket() {
     const Vec3 drift = cloudWindOffset();
-    atmosphere::cloudsToLegacyPacket(clouds, drift.x, drift.z, data.nishita);
+    atmosphere::cloudsToLegacyPacket(getClouds(), drift.x, drift.z, data.nishita);
 }
 
 Vec3 World::cloudWindOffset() const {
@@ -913,6 +948,7 @@ Vec3 World::cloudWindOffset() const {
 }
 
 bool World::setClouds(const atmosphere::CloudState& c, std::string* error) {
+    auto& clouds = cloudStorage.value();
     if (!atmosphere::validateClouds(c, error)) return false;
     // Unchanged -> no revision bump: a held cloud key re-applied every frame
     // must not reset accumulation every frame. Compared through the JSON
@@ -1050,7 +1086,7 @@ void World::serialize(nlohmann::json& j) const {
     // weather.wind_*; those old keys are NOT read (units changed: C -> K).
     nlohmann::json atmo;
     atmosphere::climateToJson(climate, atmo["climate"]);
-    atmosphere::cloudsToJson(clouds, atmo["clouds"]);
+    atmosphere::cloudsToJson(getClouds(), atmo["clouds"]);
     atmosphere::nightToJson(night, atmo["night"]);
     if (!atmosphere_playback.is_null()) {
         atmo["playback"] = atmosphere_playback;
@@ -1242,6 +1278,7 @@ void World::deserialize(const nlohmann::json& j) {
     }
     // Clouds: the authority if saved, else defaults (layer 0 derived from the
     // climate; the old flat nishita.cloud_* keys are not read).
+    auto& clouds = cloudStorage.value();
     clouds = atmosphere::CloudState{};
     if (j.contains("atmosphere") && j["atmosphere"].contains("clouds")) {
         std::string error;

@@ -25,7 +25,8 @@ bool dispatchScreenGiIpc(const std::string& method,const nlohmann::json& params,
     if (!params.is_object() || !params.contains("enabled") || !params["enabled"].is_boolean())
         throw std::invalid_argument("required boolean parameter: enabled");
     for (auto i=params.begin();i!=params.end();++i)
-        if (i.key()!="enabled" && i.key()!="samples" && i.key()!="filter_radius" && i.key()!="max_distance")
+        if (i.key()!="enabled" && i.key()!="samples" && i.key()!="filter_radius" && i.key()!="max_distance" &&
+            i.key()!="near_distance" && i.key()!="resolution_scale")
             throw std::invalid_argument("unknown screen GI parameter: "+i.key());
     RayFusion::ScreenGiSettings s;
     s.enabled=params["enabled"].get<bool>();
@@ -35,6 +36,11 @@ bool dispatchScreenGiIpc(const std::string& method,const nlohmann::json& params,
         if (!params["max_distance"].is_number()) throw std::invalid_argument("max_distance must be numeric");
         s.maxDistance=params["max_distance"].get<float>();
     }
+    if (params.contains("near_distance")) {
+        if (!params["near_distance"].is_number()) throw std::invalid_argument("near_distance must be numeric");
+        s.nearDistance=params["near_distance"].get<float>();
+    }
+    if (params.contains("resolution_scale")) s.resolutionScale=integer(params,"resolution_scale",2);
     std::string error;
     if (!RayFusion::validateScreenGi(s,error)) throw std::invalid_argument(error);
     result=enqueue([s](UIContext&) {

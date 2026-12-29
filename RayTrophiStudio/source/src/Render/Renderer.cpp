@@ -1,4 +1,6 @@
 #include <sstream>
+#include "Animation/RigView.h"
+#include "Atmosphere/AtmosphereClouds.h"
 #include "Viewport/TreeCardBake.h"
 #include "Backend/LensWeatherGpu.h"
 #include "Game/DynamicTextures.h"

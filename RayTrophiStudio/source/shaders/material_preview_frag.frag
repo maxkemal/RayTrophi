@@ -182,7 +182,6 @@ layout(set = 0, binding = 4, std430) readonly buffer MaterialExtBuffer {
 #define MATERIAL_PROGRAM_BINDING 16
 #include "material_program.glsl"
 #include "material_preview_transmission.glsl"
-#include "material_preview_screen_gi.glsl"
 
 // Baked equirectangular environment maps for specular reflection lookup.
 // [0] = studio  [1] = outdoor  (128×64 RGBA32F, uploaded at pipeline init)
@@ -344,6 +343,9 @@ layout(push_constant) uniform MaterialPreviewPushConstants {
     // (0 combined/backward-compatible, 1 opaque, 2 transmission).
     uvec4 materialMeta; // x = material count, z = lighting preset
 } pc;
+
+// Needs pc.cameraPos.
+#include "material_preview_screen_gi.glsl"
 
 const uint PREVIEW_PHASE_COMBINED     = 0u;
 const uint PREVIEW_PHASE_OPAQUE       = 1u;
@@ -607,6 +609,38 @@ mediump float evaluatePreviewShadow(uint lightIndex, vec3 P, mediump vec3 N, med
 #include "probe_field.glsl"
 #include "rayfusion_specular_visibility.glsl"
 #include "rayfusion_reflection_gbuffer.glsl"
+
+// Irradiance at a point inside the probe box for the sky-visibility estimate of
+// surfaces outside it: plain trilinear over the valid probes, no visibility test.
+// Continuity is all it needs (inside the fade band it blends into the full
+// lookup), and it runs for most of the pixels of a wide view.
+bool rfBorderIrradiance(RfCascade grid, vec3 p, vec3 dir, out vec3 irradiance) {
+    irradiance = vec3(0.0);
+    vec3 g = p / grid.spacing.x - vec3(0.5);
+    ivec3 base = ivec3(floor(g));
+    vec3 f = g - vec3(base);
+    float total = 0.0;
+    for (int k = 0; k < 8; ++k) {
+        ivec3 o = ivec3(k & 1, (k >> 1) & 1, k >> 2);
+        vec3 w3 = mix(vec3(1.0) - f, f, vec3(o));
+        float w = w3.x * w3.y * w3.z;
+        ivec3 cell = base + o;
+        // On a face half of the corners weigh nothing: skip their reads.
+        if (w <= 0.01 || any(lessThan(cell, grid.minimum.xyz)) ||
+            any(greaterThanEqual(cell, grid.minimum.xyz + grid.counts.xyz))) continue;
+        uint localSlot = rfLocalSlot(grid.counts.xyz, cell);
+        if (localSlot >= uint(grid.counts.w)) continue;
+        uint slot = uint(grid.spacing.w) + localSlot;
+        if (!rfProbeSlotValid(slot)) continue;
+        RfProbeSample s = rfProbeDirectional(slot, dir);
+        if (s.valid < 0.5) continue;
+        irradiance += s.irradiance * w;
+        total += w;
+    }
+    if (total <= 1e-4) return false;
+    irradiance /= total;
+    return true;
+}
 
 // RT integrates the environment over the GGX/cosine lobe. A single bent
 // lookup (mix(R,N,roughness^2)) over-selects the blue zenith of Physical Sky,
@@ -1685,9 +1719,34 @@ void main() {
         // every crest seen at a grazing angle), so bend it back instead.
         float facing = dot(N, V);
         if (facing < 0.02) {
+            bool leaned = false;
             if (RT_SPEC_TERRAIN && terrainOverridden) {
                 N = normalize(N + V * (0.02 - facing));
-            } else if (facing < 0.0) {
+                leaned = true;
+            }
+#ifndef RT_SPHERE_IMPOSTOR
+            // A closed opaque body has the same thin rim along its silhouette: the
+            // mirrored normal points into the trunk and reads the probes behind it.
+            // As in closesthit.rchit, lean it toward the face normal until it faces
+            // the viewer. A normal on the far side of its own face (reversed winding
+            // or authored normals) cannot be leaned and is mirrored below; deciding
+            // that by the angle to V instead left a hard ring around a sphere.
+            else if ((matFlags & MATERIAL_FLAGS_PREVIEW_CUTOUT) == 0u) {
+                vec3 faceN = cross(MP_WORLD_DX, MP_WORLD_DY);
+                float faceLen = length(faceN);
+                if (faceLen > 1e-20) {
+                    faceN /= faceLen;
+                    if (dot(faceN, V) < 0.0) faceN = -faceN;
+                    float faceFacing = dot(faceN, V);
+                    if (dot(N, faceN) > 0.0 && faceFacing > 0.02) {
+                        float lean = (0.02 - facing) / (faceFacing - facing);
+                        N = normalize(mix(N, faceN, clamp(lean, 0.0, 1.0)));
+                        leaned = true;
+                    }
+                }
+            }
+#endif
+            if (!leaned && facing < 0.0) {
                 N = -N;
             }
         }
@@ -2066,32 +2125,47 @@ void main() {
     mediump vec3 rfProbeBounceSpec = vec3(0.0);
     mediump float rfSpecSkyVis = 1.0;
     float rfTracedProbeCoverage = 0.0;
+    // Share of the diffuse hemisphere already measured by screen GI rays.
+    float screenGiTaken = 0.0;
+    // Share of the unoccluded sky that reaches this surface, from the traced
+    // probe field; 1 without one. rfSkyOccCode travels to the reflection pass.
+    float rfSkyOpen = 1.0;
+    float rfSkyOccCode = 0.0;
     if (lightingPreset == 3u && !mpProfileOff(MP_PROF_AMBIENT)) {
         mediump vec3 R = reflect(-V, N);
         if (!RT_SPEC_FALLBACK_SKY || (sceneFlags & 32u) != 0u) {
             mediump float intensity = worldMode == 1u ? max(worldParams.y, 0.0) : 1.0;
             mediump vec3 irradiance = vec3(0.0);
             float screenGiConfidence = 0.0;
+            ScreenGiSample screenGi = ScreenGiSample(vec3(0.0), 0.0, 1.0, 0.0);
             bool screenGiValid = RT_SPEC_RAYFUSION_GI
-                ? sampleScreenGi(N, irradiance, screenGiConfidence)
-                : false;
+                && sampleScreenGiSurface(N, screenGi) && screenGi.confidence > 0.0;
+            if (screenGiValid) {
+                irradiance = screenGi.irradiance;
+                screenGiConfidence = screenGi.confidence;
+                screenGiTaken = screenGiConfidence;
+            }
             bool needFallbackDiffuse = !screenGiValid || screenGiConfidence < 1.0;
             mediump float skyVisibility = 1.0;
-            if (needFallbackDiffuse && RT_SPEC_RAYFUSION_GI) {
-                sampleScreenGiSkyVisibility(N, skyVisibility);
+            // "No verdict" is not "open": the value stays 1 only then.
+            if (needFallbackDiffuse && screenGi.visibilityShare > 0.0) {
+                skyVisibility = screenGi.skyVisibility;
             }
             bool needSpecSkyVis = RT_SPEC_RAYFUSION_GI && !plantCard;
             vec3 probeIrradiance = vec3(0.0);
             float probeCoverage = 0.0;
             bool probeLit = false;
+            bool tracedField = RT_SPEC_RAYFUSION_GI && rfGridMinimum.w != 0 &&
+                               rfGridCounts.w > 0 && rfGridSpacing.y > 0.0;
+            float borderOpen = 1.0;
             if (RT_SPEC_RAYFUSION_GI && rfGridMinimum.w != 0 && rfGridCounts.w > 0 &&
-                (needFallbackDiffuse || needSpecSkyVis)) {
+                (needFallbackDiffuse || needSpecSkyVis || tracedField)) {
                 // Traced probe irradiance already integrates ray-traced sky
                 // visibility and bounced radiance; do not request diffuseSkyVis
                 // from probes or multiply probeLit by skyVisibility a second time.
                 RfProbeCombined probeSample = rfSampleProbeCombined(
                     vWorldPos, N, V, R,
-                    needFallbackDiffuse, false, needSpecSkyVis,
+                    needFallbackDiffuse || tracedField, false, needSpecSkyVis,
                     reflectionRoughness);
                 probeIrradiance = probeSample.irradiance;
                 probeCoverage = probeSample.coverage;
@@ -2099,11 +2173,50 @@ void main() {
                 if (probeLit && rfGridSpacing.y > 0.0)
                     probeIrradiance = rfApplyShadowFill(
                         probeIrradiance, textureLod(worldIrradiance, worldDirToUV(N), 0.0).rgb);
-                if (probeLit && rfGridSpacing.y > 0.0) {
+                if (probeLit && needFallbackDiffuse && rfGridSpacing.y > 0.0) {
                     rfTracedProbeCoverage = probeCoverage;
                     rfProbeBounceSpec = probeIrradiance * intensity * probeCoverage;
                 }
                 if (needSpecSkyVis) rfSpecSkyVis = probeSample.specularSkyVis;
+            }
+            if (tracedField) {
+                const vec3 lum = vec3(0.2126, 0.7152, 0.0722);
+                float insideWeight = probeLit ? probeCoverage : 0.0;
+                float insideOpen = 1.0;
+                if (probeLit) {
+                    float sky = dot(textureLod(worldIrradiance, worldDirToUV(N), 0.0).rgb, lum);
+                    insideOpen = clamp(dot(probeIrradiance, lum) / max(sky, 1e-6), 0.0, 1.0);
+                }
+                if (insideWeight < 1.0) {
+                    // Outside the grid (and in its fade band) the sky is not open
+                    // by default: reuse the visibility measured at the nearest
+                    // point of the widest probe box. Equal to the local value on the
+                    // border itself, so there is no seam, and 1 where the border
+                    // is open. The normal leans up: a downward face has no
+                    // meaningful sky ratio.
+                    RfCascade outer = rfCascadeAt(rfCascadeCount() - 1);
+                    float spacing = outer.spacing.x;
+                    vec3 boxLo = (vec3(outer.minimum.xyz) + vec3(0.501)) * spacing;
+                    vec3 boxHi = (vec3(outer.minimum.xyz + outer.counts.xyz) - vec3(0.501)) * spacing;
+                    vec3 borderN = normalize(N + vec3(0.0, 1.001, 0.0));
+                    vec3 borderIrr;
+                    bool measured = rfBorderIrradiance(
+                        outer, clamp(vWorldPos, boxLo, boxHi), borderN, borderIrr);
+                    if (!measured) {
+                        // Face probes not traced yet (the window just scrolled)
+                        // or buried: ask again a quarter of the box further in.
+                        vec3 inset = 0.25 * (boxHi - boxLo);
+                        measured = rfBorderIrradiance(
+                            outer, clamp(vWorldPos, boxLo + inset, boxHi - inset),
+                            borderN, borderIrr);
+                    }
+                    if (measured) {
+                        vec3 sky = textureLod(worldIrradiance, worldDirToUV(borderN), 0.0).rgb;
+                        borderOpen = clamp(dot(rfApplyShadowFill(borderIrr, sky), lum) /
+                                           max(dot(sky, lum), 1e-6), 0.0, 1.0);
+                    }
+                }
+                rfSkyOpen = mix(borderOpen, insideOpen, insideWeight);
             }
             if (needFallbackDiffuse) {
                 mediump vec3 skyIrradiance = texture(worldIrradiance, worldDirToUV(N)).rgb * intensity;
@@ -2125,7 +2238,7 @@ void main() {
                     float shade = env / max(env + direct, 1e-5);
                     skyIrradiance += shade * min(fill, mix(0.16, 1.1, lift) * skyIrradiance);
                 }
-                skyIrradiance *= skyVisibility;
+                skyIrradiance *= skyVisibility * borderOpen;
                 mediump vec3 fallbackIrradiance = probeLit
                     ? mix(skyIrradiance, probeIrradiance * intensity, probeCoverage)
                     : skyIrradiance;
@@ -2255,6 +2368,7 @@ void main() {
     // lights too. Environment back-lighting is deliberately a bounded lookup,
     // not screen refraction or a claim of thick-transmission parity.
     float ambientOpen = 1.0;
+    float gtaoOpen = 1.0;
     bool leaf = (matFlags & MATERIAL_FLAGS_PREVIEW_CUTOUT) != 0u;
 #if !defined(RT_SPHERE_IMPOSTOR) && !defined(RT_DISABLE_PREVIEW_GTAO)
     if (lightingPreset == 3u && opacity >= 0.999 && transmission < 0.001 && !mpProfileOff(MP_PROF_AMBIENT)) {
@@ -2265,9 +2379,25 @@ void main() {
         float gtaoRadius = mix(baseGtaoRadius, 0.35, rfTracedProbeCoverage);
         float rawAo = previewGtao(N, V, gtaoRadius);
         ambientOpen = mix(rawAo, mix(1.0, rawAo, 0.35), rfTracedProbeCoverage);
+        gtaoOpen = ambientOpen;
     }
 #endif
-    ambient *= ambientOpen;
+#ifndef RT_SPHERE_IMPOSTOR
+    // Grass stands in its own sward: a blade sees little sky at the root and about
+    // half of it at the tip. Probes metres apart cannot resolve that and the screen
+    // search loses it with distance, so take it from the height above the plant base.
+    // Tree leaves are far above their origin and stay untouched.
+    if (leaf && translucency > 0.0 && !plantCard) {
+        float swardHeight = max(vWorldPos.y - vObjectOrigin.y, 0.0);
+        ambientOpen *= mix(mix(0.12, 0.6, smoothstep(0.0, 0.45, swardHeight)), 1.0,
+                           smoothstep(0.7, 1.6, swardHeight));
+    }
+#endif
+    // Screen GI rays already measured this hemisphere's occlusion: do not apply
+    // the screen-space AO a second time to the diffuse term. The sward term stays,
+    // most grass instances are not in the ray scene. Specular keeps both.
+    float swardOpen = ambientOpen / max(gtaoOpen, 1e-4);
+    ambient *= screenGiTaken > 0.0 ? swardOpen * mix(gtaoOpen, 1.0, screenGiTaken) : ambientOpen;
     // The sky's glint is hidden with the sky. Elsewhere a rough lobe loses nearly as
     // much as the diffuse term and a mirror almost nothing (Lagarde, de Rousiers 2014).
     float glintOpen = leaf ? ambientOpen
@@ -2287,7 +2417,7 @@ void main() {
                                                 : samplePreviewEnvironment(-N, lightingPreset)) / PI;
         }
         ambient = mix(ambient, backDiffuse * diffuseColor * (vec3(1.0) - averageFresnel) *
-                      ambientBaseWeight * ambientOpen, translucency);
+                      ambientBaseWeight * ambientOpen * rfSkyOpen, translucency);
     }
 
     // ── Glass / resin / thin-film surface ────────────────────────────────
@@ -2505,7 +2635,18 @@ void main() {
         // dark unlit rooms stay naturally dark.
         vec3 localSpecFallback = rfProbeBounceSpec * rfEnvSpecularWeight *
                                  mix(0.60, 1.0, reflectionRoughness);
-        envSpecular = envSpecular * rfSpecSkyVis +
+        // Reflection normalisation by the probe / sky ratio. Dithered to the
+        // steps the G-buffer can carry, so the added term and the one the trace
+        // pass subtracts are identical.
+        float specOpen = rfSpecSkyVis;
+        if (rfGridMinimum.w != 0 && rfGridCounts.w > 0 && rfGridSpacing.y > 0.0) {
+            float dither = fract(52.9829189 * fract(dot(MP_FRAG_COORD.xy,
+                                                        vec2(0.06711056, 0.00583715))));
+            rfSkyOccCode = clamp(floor((1.0 - min(rfSpecSkyVis, rfSkyOpen)) * RF_SKY_OCC_STEPS +
+                                       dither), 0.0, RF_SKY_OCC_STEPS);
+            specOpen = 1.0 - rfSkyOccCode / RF_SKY_OCC_STEPS;
+        }
+        envSpecular = envSpecular * specOpen +
                       localSpecFallback * (1.0 - rfSpecSkyVis);
     }
 
@@ -2605,7 +2746,8 @@ void main() {
         //   diye raporlamaz. Bu yuzden tam opak olmayan fragment env yolunda kalir.
         if (outputOpacity < 0.999) rfWeight = vec3(0.0);
         outRfNormal = rfOctEncodeNormal(N);
-        outRfSpecular = vec4(max(rfWeight, vec3(0.0)), reflectionRoughness);
+        outRfSpecular = vec4(max(rfWeight, vec3(0.0)),
+                             rfPackRoughness(reflectionRoughness, rfSkyOccCode));
     } else {
         outRfNormal = vec2(0.0);
         outRfSpecular = vec4(0.0);

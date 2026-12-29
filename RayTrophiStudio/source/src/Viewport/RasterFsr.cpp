@@ -603,7 +603,7 @@ bool VulkanViewportBackend::rasterTaaPending() const {
         return true;
     }
     if (m_viewportMode == ViewportMode::MaterialPreview && m_rasterFsr.active()) {
-        return m_rasterFsrSamples < m_taaTargetSamples;
+        return screenGiPending() || m_rasterFsrSamples < m_taaTargetSamples;
     }
     return VulkanBackendAdapter::rasterTaaPending();
 }

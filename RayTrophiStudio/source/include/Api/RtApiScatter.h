@@ -56,6 +56,7 @@ struct ScatterGroupInfo {
     float scale_mask_influence = 1.0f;  // 0 = scale mask ignored, 1 = scale follows it fully
     int splat_include_channel = -1;     // -1 = off, 0..3 = splat map RGBA
     int splat_exclude_channel = -1;
+    std::string rayfusion_as_mode = "auto"; // "auto" | "include" | "exclude"
 };
 
 // Every field optional: absent leaves the authored value alone. Replaces a
@@ -75,6 +76,7 @@ struct ScatterGroupSettingsPatch {
     std::optional<float> scale_mask_influence;
     std::optional<int> splat_include_channel;
     std::optional<int> splat_exclude_channel;
+    std::optional<std::string> rayfusion_as_mode; // "auto" | "include" | "exclude"
 };
 
 struct FoliageAssetInfo {

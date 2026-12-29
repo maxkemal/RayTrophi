@@ -935,6 +935,10 @@
     <ClInclude Include="source\include\UI\RigAnatomyUI.h" />
     <ClInclude Include="source\include\Api\RtApiRigAnatomy.h" />
     <ClInclude Include="source\include\Animation\RigAnatomy.h" />
+    <ClInclude Include="source\include\Animation\ControlRig.h" />
+    <ClInclude Include="source\include\Animation\ControlCurves.h" />
+    <ClInclude Include="source\include\Terrain\GroundTrackField.h" />
+    <ClInclude Include="source\include\Terrain\GroundTrackService.h" />
     <ClInclude Include="source\include\Api\RtApiRigTemplates.h" />
     <ClInclude Include="source\include\Animation\RigTemplates.h" />
     <ClInclude Include="source\include\Animation\SkinWeightContract.h" />
@@ -2424,6 +2428,7 @@
     <ClCompile Include="source\src\Backend\SceneTextureManager.cpp" />
     <ClCompile Include="source\src\Backend\VulkanDevicePipelines.cpp" />
     <ClCompile Include="source\src\Backend\VulkanRTPipelineBuild.cpp" />
+    <ClCompile Include="source\src\Backend\VulkanRTPipelineLibraries.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend_Raster.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend_ScatterLod.cpp" />
@@ -2834,6 +2839,7 @@
     <ClCompile Include="source\src\Viewport\SkinnedMotionHistory.cpp" />
     <ClCompile Include="source\src\Viewport\MaterialPreviewRtShadow.cpp" />
     <ClCompile Include="source\src\Viewport\RayFusionProbeTrace.cpp" />
+    <ClCompile Include="source\src\Backend\IBackendScreenGi.cpp" />
     <ClCompile Include="source\src\Viewport\ScreenGi.cpp" />
     <ClCompile Include="source\src\Viewport\ObjectPick.cpp" />
     <ClCompile Include="source\src\Core\Autosave.cpp" />
@@ -2885,11 +2891,17 @@
     <None Include="source\shaders\material_preview_screen_gi.glsl" />
     <ClCompile Include="source\src\Viewport\RayFusionBounce.cpp" />
     <ClInclude Include="source\include\RayFusion\ProbeBounce.h" />
+    <ClInclude Include="source\include\RayFusion\ProbeCascade.h" />
     <None Include="source\shaders\rayfusion_probe_bounce.glsl" />
     <None Include="source\shaders\surface_sdf_shadow_query.glsl" />
     <None Include="source\shaders\surface_sdf_rt_shadow.glsl" />
     <None Include="source\shaders\rayfusion_probe_trace_beta.comp" />
     <ClCompile Include="source\src\Viewport\SelectionOutlineUpload.cpp" />
+    <ClCompile Include="source\src\RayFusion\ProbeCascade.cpp">
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="source\src\RayFusion\ProbeField.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -3758,6 +3770,61 @@
     
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="source\src\Animation\ControlRig.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\ControlCurves.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Terrain\GroundTrackField.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Terrain\GroundTrackService.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Terrain\GroundTrackTerrainBinding.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiGroundTracks.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcGroundTracks.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtPythonGroundTracks.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiControl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcControl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtPythonControl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigTemplates.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
@@ -3966,6 +4033,7 @@
     <ClCompile Include="source\src\Api\RtApiMech.cpp" />
     <ClCompile Include="source\src\Api\RtPythonMech.cpp" />
     <ClCompile Include="source\src\Mech\MechRig.cpp" />
+    <ClCompile Include="source\src\Mech\MechChaseCamera.cpp" />
     <ClCompile Include="source\src\Mech\MechEvaluate.cpp" />
     <ClCompile Include="source\src\Mech\MechScene.cpp" />
     <ClCompile Include="source\src\Mech\MechVehicleJolt.cpp" />
@@ -4567,6 +4635,26 @@
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigBody.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\PawRoll.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\ControlSpace.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\PoseLibrary.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\ControlConstraints.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -5508,18 +5596,31 @@
   <ItemGroup>
     <ClCompile Include="source\src\Backend\VulkanRealtimeDenoiser.cpp" />
     <ClCompile Include="source\src\Backend\VulkanRealtimeDenoiserAdapter.cpp" />
+    <ClCompile Include="source\src\Backend\VulkanRestirGi.cpp" />
     <ClCompile Include="source\src\Backend\VulkanRawGuard.cpp" />
     <ClInclude Include="source\include\Backend\VulkanRawGuard.h" />
     <ClCompile Include="source\src\Api\RtApiRealtimeDenoiser.cpp" />
+    <ClCompile Include="source\src\Api\RtApiRestirGi.cpp" />
+    <ClCompile Include="source\src\Api\RtApiIndirectSource.cpp" />
     <ClCompile Include="source\src\Api\RtIpcRealtimeDenoiser.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcRestirGi.cpp" />
     <ClCompile Include="source\src\Api\RtRealtimeDenoiserBindings.cpp" />
+    <ClCompile Include="source\src\Api\RtRestirGiBindings.cpp" />
     <ClCompile Include="source\src\UI\RealtimeDenoiserControls.cpp" />
+    <ClCompile Include="source\src\UI\RestirGiControls.cpp" />
     <ClInclude Include="source\include\Backend\VulkanRealtimeDenoiser.h" />
+    <ClInclude Include="source\include\Backend\VulkanRestirGi.h" />
     <ClInclude Include="source\include\Backend\RealtimeDenoiserTypes.h" />
+    <ClInclude Include="source\include\Backend\RestirGiTypes.h" />
     <ClInclude Include="source\include\Backend\RealtimeDenoiserSettingsJson.h" />
+    <ClInclude Include="source\include\Backend\RestirGiSettingsJson.h" />
     <ClInclude Include="source\include\Api\RtApiRealtimeDenoiser.h" />
+    <ClInclude Include="source\include\Api\RtApiRestirGi.h" />
+    <ClInclude Include="source\include\Api\RtApiIndirectSource.h" />
     <ClInclude Include="source\src\Api\RtIpcRealtimeDenoiser.h" />
+    <ClInclude Include="source\src\Api\RtIpcRestirGi.h" />
     <ClInclude Include="source\src\Api\RtRealtimeDenoiserBindings.h" />
+    <ClInclude Include="source\src\Api\RtRestirGiBindings.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="source\src\Viewport\RasterObjectMotion.cpp" />

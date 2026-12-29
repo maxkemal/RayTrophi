@@ -32,6 +32,8 @@
 #include "RtRasterDiagnosticsBindings.h"
 #include "RtScreenGiBindings.h"
 #include "RtIpcRealtimeDenoiser.h"
+#include "RtIpcRestirGi.h"
+#include "Api/RtApiIndirectSource.h"
 #include "RtIpcUpscale.h"
 #include "RtReflectionBindings.h"
 #include "RtRigBindings.h"
@@ -128,6 +130,8 @@
 #include "RtIpcMeshShapes.h"
 #include "RtIpcMeshEdit.h"
 #include "RtIpcMech.h"
+bool dispatchGroundTracksIpc(const std::string& method, const nlohmann::json& params, const std::function<nlohmann::json(std::function<nlohmann::json(UIContext&)>)>& enqueue, nlohmann::json& out);
+bool dispatchControlIpc(const std::string& method, const nlohmann::json& params, const std::function<nlohmann::json(std::function<nlohmann::json(UIContext&)>)>& enqueue, nlohmann::json& out);
 #include "RtIpcParamValidation.h"
 #include "scene_ui.h"
 
@@ -1267,6 +1271,10 @@ json dispatchMethod(const std::string& method, const json& params) {
     if (dispatchRealtimeDenoiserIpc(method, params,
             [](RtIpcTemplateQuery query) { return enqueueQuery(std::move(query)); },
             realtime_denoiser_result)) return realtime_denoiser_result;
+    json restir_gi_result;
+    if (dispatchRestirGiIpc(method, params,
+            [](RtIpcTemplateQuery query) { return enqueueQuery(std::move(query)); },
+            restir_gi_result)) return restir_gi_result;
     json volume_material_result;
     if (dispatchVolumeMaterialIpc(method, params,
             [](RtIpcTemplateQuery query) { return enqueueQuery(std::move(query)); },
@@ -1292,6 +1300,10 @@ json dispatchMethod(const std::string& method, const json& params) {
     if (dispatchClipBindingIpc(method, params, [](RtIpcTemplateQuery q) { return enqueueQuery(std::move(q)); }, clip_binding_result)) return clip_binding_result;
     json rig_result;
     if (dispatchRigIpc(method, params, [](RtIpcTemplateQuery q) { return enqueueQuery(std::move(q)); }, rig_result)) return rig_result;
+    nlohmann::json track_result;
+    if (dispatchGroundTracksIpc(method, params, [](RtIpcTemplateQuery q) { return enqueueQuery(std::move(q)); }, track_result)) return track_result;
+    nlohmann::json control_result;
+    if (dispatchControlIpc(method, params, [](RtIpcTemplateQuery q) { return enqueueQuery(std::move(q)); }, control_result)) return control_result;
     nlohmann::json mech_result;
     if (dispatchMechIpc(method, params, [](RtIpcTemplateQuery q) { return enqueueQuery(std::move(q)); }, mech_result)) return mech_result;
     json rayfusion_result;
@@ -3471,7 +3483,8 @@ json dispatchMethod(const std::string& method, const json& params) {
                                {"scale_mask", g.scale_mask},
                                {"scale_mask_influence", g.scale_mask_influence},
                                {"splat_include_channel", g.splat_include_channel},
-                               {"splat_exclude_channel", g.splat_exclude_channel}});
+                               {"splat_exclude_channel", g.splat_exclude_channel},
+                               {"rayfusion_as_mode", g.rayfusion_as_mode}});
             }
             return arr;
         });
@@ -3549,6 +3562,7 @@ json dispatchMethod(const std::string& method, const json& params) {
         if (params.contains("scale_mask_influence")) patch.scale_mask_influence = params["scale_mask_influence"].get<float>();
         if (params.contains("splat_include_channel")) patch.splat_include_channel = params["splat_include_channel"].get<int>();
         if (params.contains("splat_exclude_channel")) patch.splat_exclude_channel = params["splat_exclude_channel"].get<int>();
+        if (params.contains("rayfusion_as_mode"))     patch.rayfusion_as_mode = params["rayfusion_as_mode"].get<std::string>();
         return enqueueResult([group, patch](UIContext&) {
             return rtapi::setScatterGroupSettings(group, patch);
         });
@@ -3770,6 +3784,16 @@ json dispatchMethod(const std::string& method, const json& params) {
         });
     }
     if (method == "physics.add_body") {
+        static const std::unordered_set<std::string> kAllowedAddBodyKeys = {
+            "object", "kind", "motion_type", "shape", "mass", "render_writeback",
+            "collider_fit", "collider_center", "collider_half_extents"
+        };
+        for (auto it = params.begin(); it != params.end(); ++it) {
+            if (!kAllowedAddBodyKeys.count(it.key())) {
+                throw std::runtime_error("physics.add_body: unknown parameter '" + it.key() +
+                                         "' (use physics.set_body_material for friction/restitution)");
+            }
+        }
         std::string obj = requireString(params, "object");
         std::string kind = optionalString(params, "kind", "rigid");
         std::string motion_type = optionalString(params, "motion_type", "dynamic");
@@ -3802,6 +3826,43 @@ json dispatchMethod(const std::string& method, const json& params) {
                      {"enabled", info.enabled}, {"mass", info.mass}};
             appendColliderFitJson(out, info);
             return out;
+        });
+    }
+    if (method == "physics.set_body_material") {
+        static const std::unordered_set<std::string> kAllowedMatKeys = {
+            "object", "friction", "restitution"
+        };
+        for (auto it = params.begin(); it != params.end(); ++it) {
+            if (!kAllowedMatKeys.count(it.key())) {
+                throw std::runtime_error("physics.set_body_material: unknown parameter '" + it.key() + "'");
+            }
+        }
+        std::string obj = requireString(params, "object");
+        const bool has_friction = params.contains("friction");
+        const bool has_restitution = params.contains("restitution");
+        if (!has_friction && !has_restitution) {
+            throw std::runtime_error("physics.set_body_material needs friction and/or restitution");
+        }
+        float friction = has_friction ? optionalFloat(params, "friction", 0.5f) : 0.5f;
+        float restitution = has_restitution ? optionalFloat(params, "restitution", 0.2f) : 0.2f;
+        if (has_friction && (!std::isfinite(friction) || friction < 0.0f || friction > 5.0f)) {
+            throw std::runtime_error("physics.set_body_material: friction must be in [0, 5]");
+        }
+        if (has_restitution && (!std::isfinite(restitution) || restitution < 0.0f || restitution > 1.0f)) {
+            throw std::runtime_error("physics.set_body_material: restitution must be in [0, 1]");
+        }
+        return enqueueQuery([obj, has_friction, has_restitution, friction, restitution](UIContext&) {
+            rtapi::Result r = rtapi::updatePhysicsBody(
+                obj, nullptr, nullptr, nullptr, nullptr, nullptr,
+                has_friction ? &friction : nullptr,
+                has_restitution ? &restitution : nullptr);
+            if (!r.ok) return json{{"__error", r.error}};
+            rtapi::PhysicsBodyInfo info;
+            r = rtapi::getPhysicsBody(obj, info);
+            if (!r.ok) return json{{"__error", r.error}};
+            return json{{"object_name", info.object_name},
+                        {"friction", info.friction},
+                        {"restitution", info.restitution}};
         });
     }
     if (method == "physics.set_collider_fit") {
@@ -5832,6 +5893,7 @@ json dispatchMethod(const std::string& method, const json& params) {
                                // placed; this exempts a slot from that burial.
                                {"overlay_ignore_cover", l.overlay_ignore_cover},
                                {"terrain_blend", l.terrain_blend},
+                               {"soil", l.soil},
                                // channel_coverage 0 on a bound overlay means
                                // the graph never fills that channel, so the
                                // material cannot appear no matter the dials.
@@ -5864,24 +5926,29 @@ json dispatchMethod(const std::string& method, const json& params) {
         int blend = setBlend ? params.at("terrain_blend").get<int>() : 0;
         const bool hasIgnoreCover = params.contains("overlay_ignore_cover") &&
             !params["overlay_ignore_cover"].is_null();
+        const bool hasSoil = params.contains("soil") && !params["soil"].is_null();
         if ((hasMaterial && !params["material"].is_string()) ||
             (hasUvScale && !params["uv_scale"].is_number()) ||
             (hasStrength && !params["overlay_strength"].is_number()) ||
-            (hasIgnoreCover && !params["overlay_ignore_cover"].is_boolean()))
-            throw std::runtime_error("terrain.set_layer: material must be a string, uv_scale and "
-                                     "overlay_strength numbers, overlay_ignore_cover a boolean (or null)");
+            (hasIgnoreCover && !params["overlay_ignore_cover"].is_boolean()) ||
+            (hasSoil && !params["soil"].is_string()))
+            throw std::runtime_error("terrain.set_layer: material and soil must be strings, "
+                                     "uv_scale and overlay_strength numbers, overlay_ignore_cover a boolean (or null)");
         std::string material = hasMaterial ? params["material"].get<std::string>() : std::string();
+        std::string soil = hasSoil ? params["soil"].get<std::string>() : std::string();
         float uvScale = hasUvScale ? params["uv_scale"].get<float>() : 1.0f;
         float strength = hasStrength ? params["overlay_strength"].get<float>() : 1.0f;
         bool ignoreCover = hasIgnoreCover ? params["overlay_ignore_cover"].get<bool>() : false;
         return enqueueResult([name, slot, hasMaterial, material, hasUvScale, uvScale,
-                              hasStrength, strength, hasIgnoreCover, ignoreCover, setBlend, blend](UIContext&) {
+                              hasStrength, strength, hasIgnoreCover, ignoreCover, setBlend, blend,
+                              hasSoil, soil](UIContext&) {
             return rtapi::setTerrainLayer(name, slot,
                                           hasMaterial ? &material : nullptr,
                                           hasUvScale ? &uvScale : nullptr,
                                           hasStrength ? &strength : nullptr,
                                           hasIgnoreCover ? &ignoreCover : nullptr,
-                                          setBlend ? &blend : nullptr);
+                                          setBlend ? &blend : nullptr,
+                                          hasSoil ? &soil : nullptr);
         });
     }
     if (method == "terrain.list_satmap_presets") {
@@ -6379,6 +6446,8 @@ json dispatchMethod(const std::string& method, const json& params) {
             return json{{"available", s.available},
                         {"backend", s.backend},
                         {"rt_pipeline_state", s.state},
+                        {"variant", s.variant},
+                        {"optimizing", s.optimizing},
                         {"awaiting_install", s.awaiting_install},
                         {"compile_seconds", s.compile_seconds},
                         // null = the driver gave no creation feedback, NOT a miss.
@@ -6396,12 +6465,23 @@ json dispatchMethod(const std::string& method, const json& params) {
     if (method == "render.set_settings") {
         // Keys written inline so the descriptor generator can read them.
         std::optional<int> maxB, diffB, transB, dv, rr;
+        std::optional<std::string> indirectSource;
         if (params.contains("max_bounces")) maxB = requireInt(params, "max_bounces");
         if (params.contains("diffuse_bounces")) diffB = requireInt(params, "diffuse_bounces");
         if (params.contains("transmission_bounces")) transB = requireInt(params, "transmission_bounces");
         if (params.contains("debug_view")) dv = requireInt(params, "debug_view");
         if (params.contains("rr_start_bounce")) rr = requireInt(params, "rr_start_bounce");
-        return enqueueResult([maxB, diffB, transB, dv, rr](UIContext&) {
+        if (params.contains("indirect_source")) {
+            if (!params["indirect_source"].is_string()) {
+                throw std::invalid_argument("indirect_source must be 'path' or 'probe'");
+            }
+            indirectSource = params["indirect_source"].get<std::string>();
+        }
+        return enqueueResult([maxB, diffB, transB, dv, rr, indirectSource](UIContext&) {
+            if (indirectSource) {
+                const auto src = rtapi::setIndirectSource(*indirectSource);
+                if (!src.ok) return src;
+            }
             return rtapi::setRenderBudget(maxB, diffB, transB, dv, rr);
         });
     }

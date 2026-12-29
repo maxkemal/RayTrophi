@@ -17,6 +17,8 @@ def _measure_mane_tail(ipc: RtIpc, groom_name: str, tail_length_expected: float)
     mane_draped = 0
     mane_total = 0
     forelock_ok = 0
+    inside_points = 0
+    total_mane_points = 0
     tail_drops = []
     for s in strands:
         pts = s.get("points", [])
@@ -28,11 +30,19 @@ def _measure_mane_tail(ipc: RtIpc, groom_name: str, tail_length_expected: float)
             tail_drops.append(root[1] - tip[1])
         else:
             mane_total += 1
+            for pt in pts:
+                total_mane_points += 1
+                # A mane strand that collapses into the inner midline near the neck without dropping outside is flagged.
+                if root[2] < 0.40 and abs(pt[0]) < 0.003 and pt[1] < root[1] - 0.02:
+                    inside_points += 1
             if tip[1] < root[1] and (abs(tip[0]) > abs(root[0]) or root[2] >= 0.40):
                 mane_draped += 1
             if root[2] >= 0.40 and tip[2] >= root[2] * 0.85:
                 forelock_ok += 1
     assert mane_total > 0, f"no mane strands in {groom_name}"
+    assert inside_points == 0, (
+        f"mane points inside neck midline: {inside_points}/{total_mane_points} in {groom_name}"
+    )
     drape_ratio = mane_draped / mane_total
     assert drape_ratio >= 0.90, f"mane not draped ({drape_ratio:.2f} < 0.90) in {groom_name}"
     assert forelock_ok > 0, f"missing forelock on forehead in {groom_name}"
@@ -41,7 +51,12 @@ def _measure_mane_tail(ipc: RtIpc, groom_name: str, tail_length_expected: float)
         assert max_drop >= 0.80 * tail_length_expected, (
             f"tail drop {max_drop:.3f} < 0.80 * {tail_length_expected:.3f}"
         )
-    return {"mane_draped_ratio": round(drape_ratio, 3), "forelock": forelock_ok}
+    return {
+        "mane_draped_ratio": round(drape_ratio, 3),
+        "forelock": forelock_ok,
+        "inside_points": inside_points,
+        "total_mane_points": total_mane_points,
+    }
 
 
 def main() -> int:

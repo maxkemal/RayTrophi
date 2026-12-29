@@ -1,0 +1,17 @@
+#version 460
+#extension GL_EXT_shader_image_load_formatted : require
+// Diagnostic replacement for tonemap.spv. Disable SVGF and upscaling to
+// measure the raw linear accumulator. All three channels are UNORM, no OETF.
+// Y = dot(rgb8, vec3(0.125, 1.875, 30)) / 255. Use a lossless 1:1 capture.
+layout(local_size_x=8, local_size_y=8) in;
+layout(set=0, binding=0) uniform readonly image2D inHDR;
+layout(set=0, binding=1, rgba8) uniform writeonly image2D outLDR;
+layout(push_constant) uniform Push { uint width, height; } pc;
+
+void main() {
+    uvec2 p = gl_GlobalInvocationID.xy;
+    if (p.x >= pc.width || p.y >= pc.height) return;
+    float y = dot(imageLoad(inHDR, ivec2(p)).rgb, vec3(0.2126, 0.7152, 0.0722));
+    vec3 bands = (y - vec3(0, 0.125, 2)) / vec3(0.125, 1.875, 30);
+    imageStore(outLDR, ivec2(p), vec4(clamp(bands, 0.0, 1.0), 1.0));
+}

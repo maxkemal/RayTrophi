@@ -176,6 +176,9 @@ docs/dev/grain_suite/
 /docs/dev/fixtures/balloon-paint-room/
 /scripts/scenes/
 /scripts/island/
+# Off-road showcase (2026-12-29): the demo car, its textures and the trail builder.
+/scripts/vehicle/
+/RayTrophiStudio/assets/vehicles/
 /scripts/player_package/SonSinyal_*
 /scripts/player_package/roadvalley_readme.txt
 # Measurement captures of the demo rooms (notes .md next to them are published).

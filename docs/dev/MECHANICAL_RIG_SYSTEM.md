@@ -1,6 +1,8 @@
 # Mekanik rig ve hareket sistemi (araba, uçak, vinç, kapı)
 
-> **Durum:** AKTİF 2026-12-27 — plan ve sözleşme yazıldı, kod yok. Koordinasyon ve kabul Claude'da.
+> **Durum:** AKTİF 2026-12-28 — M1 ve M2 (kara aracı) canlı; M2c girdi sürüyor; M4 panel araç stüdyosu tasarımını bekliyor.
+
+Araç üretimi, tam fizik paketleri ve panel: `VEHICLE_STUDIO.md` (M4'ün yerine geçer).
 
 Amaç: parçalı bir modeli (tekerlek, kapı, kanatçık, pervane, iniş takımı) tek bir tanımla hareketli hâle
 getirmek. Aynı tanım üç yerde kullanılır: Studio'da elle ya da klip olarak, oyunda sürülürken, uzakta ucuz trafik

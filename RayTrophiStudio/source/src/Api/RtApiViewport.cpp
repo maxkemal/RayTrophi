@@ -58,6 +58,7 @@
 #include <vector>
 #include "stb_image_write.h"
 #include "Api/RtApiViewport.h"
+#include "RayFusion/RasterQualityState.h"
 #include "Viewport/ShadowDirtyReasons.h"
 #include "ProjectManager.h"
 #include "Api/RtApiRender.h"
@@ -393,7 +394,15 @@ RtPipelineStatusInfo rtPipelineStatus() {
     out.deferred_threads = s.deferredThreads;
     out.build_count = s.buildCount;
     out.error = s.error;
-    for (const auto& st : s.stageSeconds) out.stage_seconds.push_back({st.name, st.seconds});
+    for (const auto& st : s.stageSeconds) {
+        if (st.name == "optimizing") {
+            out.optimizing = true;
+            continue;
+        }
+        if (st.name == "link") out.variant = "linked";
+        if (st.name == "monolithic") out.variant = "monolithic";
+        out.stage_seconds.push_back({st.name, st.seconds});
+    }
     return out;
 }
 
@@ -570,6 +579,8 @@ Result setRtShadow(bool enabled) {
     });
     if (!applied)
         return Result::fail("no viewport backend owns an RT shadow pass");
+    RayFusion::recordRasterQuality([enabled](RayFusion::RasterQuality& q) { q.rtShadow = enabled; });
+    ProjectManager::getInstance().markModified();
     SCENE_LOG_INFO(enabled
         ? "[Viewport] Same-frame RT directional shadows requested; viewport.rt_shadow reports readiness."
         : "[Viewport] RT shadows disabled; cascade shadows active.");

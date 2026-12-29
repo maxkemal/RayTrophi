@@ -270,7 +270,10 @@ static bool drawLightningControls(atmosphere::CloudState& clouds) {
 }
 
 bool drawMaterialControls(atmosphere::CloudState& clouds) {
-    return drawOpticalControls(clouds.material);
+    bool changed = drawOpticalControls(clouds.material);
+    changed |= ImGui::SliderFloat("Puffiness (cumulus lobes)", &clouds.puffiness,
+                                  0.0f, 1.0f, "%.2f");
+    return changed;
 }
 
 bool drawWeatherLightningControls(UIContext& ctx) {

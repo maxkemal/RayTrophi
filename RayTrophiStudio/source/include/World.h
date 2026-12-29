@@ -236,7 +236,7 @@ struct WorldData {
 #include <vector>
 #include <Texture.h>
 #include "Atmosphere/AtmosphereClimate.h"
-#include "Atmosphere/AtmosphereClouds.h"
+namespace atmosphere { struct CloudState; }
 #include "Atmosphere/NightSky.h"
 class AtmosphereLUT;
 class World {
@@ -305,7 +305,7 @@ public:
 
     // Cloud authority (docs/dev/ATMOSPHERE_CLOUDS.md). Rejects invalid input.
     // The legacy nishita.cloud_* fields are a packet written from this.
-    const atmosphere::CloudState& getClouds() const { return clouds; }
+    const atmosphere::CloudState& getClouds() const;
     bool setClouds(const atmosphere::CloudState& c, std::string* error = nullptr);
     // Timeline time the clouds are evaluated at (weather drift + evolution).
     // Set by the timeline applier; a function of the frame, so a replayed
@@ -358,7 +358,22 @@ private:
    AtmosphereLUT* atmosphere_lut = nullptr;
    bool lut_dirty = false;  // Deferred LUT recomputation flag
    atmosphere::ClimateState climate;
-   atmosphere::CloudState clouds;
+    // Inline storage with value semantics. It is larger than CloudState on purpose:
+    // new cloud fields must not touch this header. World.cpp checks that it fits.
+    struct CloudStorage {
+        CloudStorage();
+        CloudStorage(const CloudStorage& other);
+        CloudStorage& operator=(const CloudStorage& other);
+        ~CloudStorage();
+
+        atmosphere::CloudState& value();
+        const atmosphere::CloudState& value() const;
+
+    private:
+        using CellVector = std::vector<unsigned char>;
+        alignas(CellVector) unsigned char bytes[1536];
+    };
+    CloudStorage cloudStorage;
    atmosphere::NightSettings night;
    float cloud_time_seconds = 0.0f;
    uint64_t cloud_revision = 1;

@@ -17,7 +17,7 @@
 
 Son durum: `Valley.rtp` 24 Aralık 23:57 kaydı. Görev testi (`play_valley.py`) baştan sona PASS. Aşağıdakiler sırayla.
 
-1. **Derleme ve bitkileri oturtma.** DERLENDİ (25 Aralık, Player 00:56, Studio 00:59, nesne denetimi temiz), bitkiler henüz yeniden dikilmedi. Sıradaki: `valley_plants.py <klasör> plant` bütün bitkileri yeniden diker, sonra `matte`, sonra kayıt.
+1. **Bitkileri oturtma YAPILDI (28 Aralık, derleme 32):** 16 grup yeniden dikildi, sahne kaydedildi. Motor artık eğim payına taban yarıçapının %30'unu ekliyor (`InstanceGroup.cpp`); ortanca gömülme palmiye 63, ladin 72, çam 46, geniş yapraklı 33 cm. Yedek: `E:/RayTrophi_yedek/Valley_1228_dikim_oncesi`. Arazi değişirse `valley_plants.py <plan> plant` yeniden çalıştırılır. **Dikkat:** derleme 33'e kadar ada sahnesini açıp KAYDETME; sönük kaydedilen lambaların rengi açılışta beyaza dönüyor (kaynakta düzeltildi).
    - Neden: kayıtlı bitki yüksekliği zeminle 3 cm içinde aynı (16 grup, 120'şer örnek), ama bitki dik duruyor ve tabanının yamaç aşağı kenarı havada kalıyordu. Kütük ve taşlar da yamaca hiç yatmıyordu.
    - Bazılarının aşağıda kalması: neden BULUNMADI, dikimden sonra yeniden bak.
 2. **Patika (kullanıcı: "patikayı yapmadık sanırım, su üstü geçişleri göremedim").** Önce oyunda patikanın ve geçişlerin gerçekten görünüp görünmediğine bak.

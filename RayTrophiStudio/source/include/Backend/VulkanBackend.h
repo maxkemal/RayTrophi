@@ -67,12 +67,14 @@
 // Facade-mesh SoA database (DNA::GeometryDetail) — used by the indexed-BLAS upload path.
 class TriangleMesh;
 class Texture;
+namespace VulkanRT { class VulkanRestirGi; }
 
 #include "Viewport/RasterInstanceUpload.h"
 #include "Viewport/RasterGpuCull.h"
 #include "Viewport/RasterHiZPyramid.h"
 #include "Viewport/MeshletMegaBuffer.h"
 #include "Viewport/RasterGpuTimers.h"
+#include "RayFusion/ScreenGi.h"
 #include "Viewport/RasterStageTimings.h"
 #include "Viewport/RasterMaterialVisibility.h"
 #include "Viewport/ParticleBillboardData.h"
@@ -83,6 +85,7 @@ namespace TerrainRaster { struct Grid; }
 namespace Backend::MaterialTextureStorage { class Storage; }
 
 namespace VulkanRT {
+class RTPipelineLibraries;
 struct ShapeBinding;
 
 // ============================================================================
@@ -1067,7 +1070,8 @@ public:
 
     /** @brief Clear multiple images in a single command buffer submission (batched). */
     struct ImageClearRequest { const ImageHandle* image; float r, g, b, a; };
-    void clearImages(const std::vector<ImageClearRequest>& requests);
+    // wait = false leaves the clear in flight; later work on the same queue still sees it.
+    void clearImages(const std::vector<ImageClearRequest>& requests, bool wait = true);
     
     /**
      * @brief Bind pipeline for execution
@@ -1380,6 +1384,7 @@ public:
     uint64_t m_rtPipelineCacheShaderHash = 0;               // shaders m_rtPipelineCache was prepared for (0 = none)
     bool m_deferredHostOpsEnabled = false;                  // latched in createLogicalDevice
     bool m_rtCreationFeedbackSupported = false;             // Vulkan 1.3 pipeline creation feedback
+    std::shared_ptr<RTPipelineLibraries> m_rtLibraries;
     bool startRTPipelineBuild(RTPipelineShaderSet shaders, uint64_t hash);
     void runRTPipelineBuildJob(RTPipelineBuildJob& job);   // worker thread
     bool installRTPipelineBuild(RTPipelineBuildJob& job);  // render thread
@@ -3540,6 +3545,7 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
     VulkanRT::VulkanVolumeTemporal m_volumeTemporal;
     VulkanRT::VulkanMotionHistory m_motionHistory;   // B2 motion AOV
     VulkanRT::VulkanRealtimeDenoiser m_realtimeDenoiser;
+    VulkanRT::VulkanRestirGi* m_restirGi = nullptr;
     VulkanRT::VulkanFsrUpscaler m_upscale;
     // Backs raw up for whichever display-only stage composes into it (SVGF,
     // the upscaler or its bridge); owned by neither.
@@ -3932,6 +3938,8 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
     std::shared_ptr<MaterialPreviewRtShadowResources> m_rtShadow;
     std::shared_ptr<ScreenGiResources> m_screenGi;
     RayFusion::ScreenGiSettings m_screenGiSettings;
+    // True while the screen GI history is still filling after a change.
+    bool screenGiPending() const;
     RayFusion::ScreenGiStatus screenGiStatus() const override;
     bool setScreenGi(const RayFusion::ScreenGiSettings&, std::string& error) override;
     void resetScreenGiFrame(VkCommandBuffer cmd, uint32_t width, uint32_t height);
@@ -4083,7 +4091,8 @@ public:
     //   happened" is therefore not evidence that anything MOVED. Only
     //   noteSkinnedPose() may touch this.
     RenderPresentationTier m_presentationTier = RenderPresentationTier::Automatic;
-    bool m_savedPresentationRtShadow = false;
+    // Last RayFusion::rasterQualityStore() revision this backend applied.
+    uint64_t m_rasterQualityRevision = 0;
     uint64_t m_rasterSkinGeneration = 0;
     bool m_rasterSkinnedMotionVariant = false;
     uint64_t m_rasterSkinPoseHash = 0;

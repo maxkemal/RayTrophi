@@ -54,7 +54,7 @@ set(RT_DEP_LIST RT_SDL2_DIR RT_SDL2_IMAGE_DIR)
 set(RT_DEP_RT_SDL2_DIR_TARGET SDL2)
 set(RT_DEP_RT_SDL2_IMAGE_DIR_TARGET SDL2_image)
 
-# Player sources (1120, of which 5 are Android stubs).
+# Player sources (1121, of which 5 are Android stubs).
 set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/external/imgui-knobs/imgui-knobs.cpp"
     "${RT_PROJECT_DIR}/external/imgui/imgui.cpp"
@@ -498,6 +498,7 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Backend/AcousticGpuRasterIdle.cpp"
     "${RT_PROJECT_DIR}/source/src/Backend/AcousticRenderDebugBackend.cpp"
     "${RT_PROJECT_DIR}/source/src/Backend/AcousticSurfacePass.cpp"
+    "${RT_PROJECT_DIR}/source/src/Backend/IBackendScreenGi.cpp"
     "${RT_PROJECT_DIR}/source/src/Backend/LensWeatherCamera.cpp"
     "${RT_PROJECT_DIR}/source/src/Backend/SceneTextureManager.cpp"
     "${RT_PROJECT_DIR}/source/src/Backend/TransientVfxRaster.cpp"
@@ -532,6 +533,7 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Backend/VulkanRealtimeDenoiser.cpp"
     "${RT_PROJECT_DIR}/source/src/Backend/VulkanRealtimeDenoiserAdapter.cpp"
     "${RT_PROJECT_DIR}/source/src/Backend/VulkanRTPipelineBuild.cpp"
+    "${RT_PROJECT_DIR}/source/src/Backend/VulkanRTPipelineLibraries.cpp"
     "${RT_PROJECT_DIR}/source/src/Backend/VulkanSkinningBatch.cpp"
     "${RT_PROJECT_DIR}/source/src/Backend/VulkanShapePass.cpp"
     "${RT_PROJECT_DIR}/source/src/Backend/VulkanTextureCompaction.cpp"

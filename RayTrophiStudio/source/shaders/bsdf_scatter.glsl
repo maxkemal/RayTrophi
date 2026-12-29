@@ -255,85 +255,53 @@ float pdf_brdf_gl(vec3 N, vec3 V, vec3 L, float roughness) {
 }
 
 // Pick smart light (importance-based) - simplified GPU-parity using rnd
-// Selection weight of one light — kept in a helper so the two-pass walk below
-// (sum, then CDF re-walk) computes identical values WITHOUT materializing a
-// per-light array. The old float weights[128] was a dynamically indexed local
-// array: 512 bytes of scratch memory per invocation on every closesthit,
-// a pure occupancy tax. Recomputing the weight is a handful of ALU ops against
-// an SSBO read that is warm in cache on the second pass.
+float smart_light_radiance_gl(int i) {
+    float intensity = gc_luminance(lights.l[i].color.rgb) * lights.l[i].color.a;
+    return (intensity > 0.0) ? intensity : 0.0;
+}
+
+// Selection weight of one light — kept in a helper so the single-pass
+// weighted reservoir selector in rt_surface_lights.glsl evaluates each
+// eligible light at most once WITHOUT materializing a per-light array.
 float smart_light_weight_gl(int i, vec3 hit_pos) {
     int t = int(lights.l[i].position.w + 0.5);
-    if (t == 1) return 0.0; // directional — handled by the uniform branch above
+    if (t == 1) return 0.0; // directional — handled by its own reservoir
+    float intensity = smart_light_radiance_gl(i);
+    if (intensity <= 0.0) return 0.0;
     vec3 delta = lights.l[i].position.xyz - hit_pos;
     float dist = max(length(delta), 1.0);
-    float intensity = gc_luminance(lights.l[i].color.rgb) * lights.l[i].color.a;
     if (t == 0) {
-        // Point light: account for spherical sampling area (4*pi*r^2) so selection pdf
-        // and per-light sampling pdf are consistent (avoids intensity scaling with radius).
-        float area = 4.0 * PI * lights.l[i].params.x * lights.l[i].params.x;
-        return light_distance_atten_gl(lights.l[i], dist * dist) * intensity * area;
+        // No area factor: the point light contribution does not scale with its radius.
+        return light_distance_atten_gl(lights.l[i], dist * dist) * intensity;
     } else if (t == 2) {
         return (1.0 / (dist * dist)) * intensity * min(lights.l[i].params.y * lights.l[i].params.z, 10.0);
     } else if (t == 3) {
-        return light_distance_atten_gl(lights.l[i], dist * dist) * intensity * 0.8;
+        // Zero outside the cone (same cutoff as sample_light_direction_gl); solid
+        // angle matches the spot's estimator scale.
+        float falloff = spot_light_falloff_gl(lights.l[i], delta / max(length(delta), 1e-6));
+        if (falloff < 1e-4) return 0.0;
+        float solid = 2.0 * 3.14159265 * (1.0 - lights.l[i].direction.w);
+        return light_distance_atten_gl(lights.l[i], dist * dist) * intensity * falloff * solid;
     }
     return 0.0;
 }
 
-int pick_smart_light_gl(uvec2 dummySize, vec3 hit_pos, out float pdf_out) {
-    int light_count = int(cam.lightCount);
-    if (light_count == 0) { pdf_out = 0.0; return -1; }
-    float rng = rnd(payload.seed);
-
-    // Directional/güneş ışıklarını önce say — sabit 0.33 yerine uniform prob ver
-    // böylece PDF değeri her zaman gerçek seçim olasılığıyla eşleşir
-    int dir_count = 0;
-    for (int i = 0; i < light_count; ++i) {
-        if (int(lights.l[i].position.w + 0.5) == 1) dir_count++;
-    }
-    float prob_to_reach = 1.0;
-    if (dir_count > 0) {
-        float dir_prob = float(dir_count) / float(light_count);
-        if (rng < dir_prob) {
-            // Seçilen directional ışığa ulaş
-            float step = dir_prob / float(dir_count);
-            int sel = int(rng / step);
-            int found = 0;
-            for (int i = 0; i < light_count; ++i) {
-                if (int(lights.l[i].position.w + 0.5) == 1) {
-                    if (found == sel) { pdf_out = dir_prob / float(dir_count); return i; }
-                    found++;
-                }
-            }
-        }
-        rng = (rng - dir_prob) / max(1.0 - dir_prob, 1e-6);
-        prob_to_reach = 1.0 - dir_prob;
-    }
-    // Weighted selection — two passes over the light list (sum, then CDF walk),
-    // no per-light array. Also lifts the old 128-light cap: every light gets a
-    // selection weight now, not just the first 128.
-    float total = 0.0;
-    for (int i = 0; i < light_count; ++i) total += smart_light_weight_gl(i, hit_pos);
-    if (total < 1e-6) {
-        int sel = int(rng * float(light_count)) % light_count;
-        pdf_out = prob_to_reach * (1.0 / float(light_count));
-        return sel;
-    }
-    float r = rng * total;
-    float acc = 0.0;
-    int sel = light_count - 1;
-    float selW = 0.0;
-    for (int i = 0; i < light_count; ++i) {
-        float w = smart_light_weight_gl(i, hit_pos);
-        acc += w;
-        selW = w; // if the walk never breaks (numeric edge), fall back to the last light
-        if (r <= acc) { sel = i; break; }
-    }
-    pdf_out = prob_to_reach * (selW / total);
-    return sel;
-}
-
 #include "rt_surface_lights.glsl"
+
+int pick_smart_light_gl(uvec2 dummySize, vec3 hit_pos, out float pdf_out) {
+    uint fillMask;
+    int nextTailFill;
+    int lastTailFill;
+    return rtSelectWeightedLight(
+        hit_pos,
+        false,
+        payload.seed,
+        pdf_out,
+        fillMask,
+        nextTailFill,
+        lastTailFill
+    );
+}
 
 // ============================================================
 // Hemisphere Sampling

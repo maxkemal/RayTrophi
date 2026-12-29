@@ -124,7 +124,9 @@ void PrincipledBSDF::setSpecularTexture(const std::shared_ptr<Texture>& tex, flo
 }
 
 void PrincipledBSDF::setEmission(const Vec3& emission, float intensity) {
-    emissionProperty = MaterialProperty(emission, intensity);
+    // Keep the texture: a lamp that switches on must not lose its emission map.
+    emissionProperty.color = emission;
+    emissionProperty.intensity = intensity;
 }
 
 void PrincipledBSDF::setEmissionTexture(const std::shared_ptr<Texture>& tex, float intensity = 0.0f) {

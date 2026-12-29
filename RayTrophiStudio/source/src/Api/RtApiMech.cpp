@@ -1,5 +1,6 @@
 #include "Api/RtApiMech.h"
 #include "Api/RtApiInternal.h"
+#include "Mech/MechChaseCamera.h"
 #include "Mech/MechScene.h"
 #include "RigidBodySystem.h"
 #include "ProjectManager.h"
@@ -13,6 +14,62 @@ Result mechCommand(const std::string &op, const nlohmann::json &params, nlohmann
     }
     using namespace Mech;
     try {
+        if (op == "get_chase_camera") {
+            const auto& cfg = chaseCamera().config();
+            output = {
+                {"mode", MechChaseCamera::modeName(cfg.mode)},
+                {"distance", cfg.distance},
+                {"height", cfg.height},
+                {"stiffness", cfg.stiffness},
+                {"look_ahead", cfg.lookAhead},
+                {"speed_pullback", cfg.speedPullback},
+                {"min_ground_clearance", cfg.minGroundClearance}
+            };
+            return Result::success();
+        }
+        if (op == "set_chase_camera") {
+            auto cfg = chaseCamera().config();
+            if (params.contains("mode")) {
+                if (!params["mode"].is_string()) {
+                    return Result::fail("mode must be a string (chase, hood, free)");
+                }
+                ChaseCameraMode parsed = cfg.mode;
+                if (!MechChaseCamera::parseMode(params["mode"].get<std::string>(), parsed)) {
+                    return Result::fail("invalid mode (expected chase, hood, or free)");
+                }
+                cfg.mode = parsed;
+            }
+            auto readFinite = [&](const char* key, float& dst) -> bool {
+                if (!params.contains(key)) return true;
+                if (!params[key].is_number()) return false;
+                const double v = params[key].get<double>();
+                if (!std::isfinite(v)) return false;
+                dst = static_cast<float>(v);
+                return true;
+            };
+            if (!readFinite("distance", cfg.distance) ||
+                !readFinite("height", cfg.height) ||
+                !readFinite("stiffness", cfg.stiffness) ||
+                !readFinite("look_ahead", cfg.lookAhead) ||
+                !readFinite("speed_pullback", cfg.speedPullback) ||
+                !readFinite("min_ground_clearance", cfg.minGroundClearance)) {
+                return Result::fail("chase camera numeric parameters must be finite numbers");
+            }
+            chaseCamera().setConfig(cfg);
+            const auto& applied = chaseCamera().config();
+            output = {
+                {"ok", true},
+                {"mode", MechChaseCamera::modeName(applied.mode)},
+                {"distance", applied.distance},
+                {"height", applied.height},
+                {"stiffness", applied.stiffness},
+                {"look_ahead", applied.lookAhead},
+                {"speed_pullback", applied.speedPullback},
+                {"min_ground_clearance", applied.minGroundClearance}
+            };
+            ProjectManager::getInstance().markModified();
+            return Result::success();
+        }
         const auto name = params.at("name").get<std::string>();
         if (name.empty()) {
             return Result::fail("missing rig name");
@@ -36,6 +93,7 @@ Result mechCommand(const std::string &op, const nlohmann::json &params, nlohmann
             output = op == "state" ? saveState(item.state) : Json(item.channels);
             if (op == "state") {
                 output["mode"] = item.mode;
+                output["driver"] = item.driver;
                 output["channels"] = item.channels;
                 output["physics"] = item.mode == "vehicle"
                     ? (item.vehicle && item.vehicle->valid() ? "active" : "waiting")
@@ -94,6 +152,9 @@ Result mechCommand(const std::string &op, const nlohmann::json &params, nlohmann
             if (key.empty() || !std::isfinite(value) || it->second.state.derived.count(key)) {
                 return Result::fail("invalid or derived channel");
             }
+            if (!validDriveChannel(it->second.rig, key, value)) {
+                return Result::fail("requires drivetrain, drive.range 0/1/2 or lock value 0..1");
+            }
             it->second.channels[key] = value;
         } else if (op == "set_part") {
             auto &item = it->second;
@@ -131,6 +192,36 @@ Result mechCommand(const std::string &op, const nlohmann::json &params, nlohmann
                 it->second.vehicle.reset();
             }
             it->second.mode = mode;
+        } else if (op == "set_driver") {
+            const bool enabled = params.contains("enabled") ? params.at("enabled").get<bool>()
+                               : params.value("active", true);
+            setDriverVehicle(scene, name, enabled);
+        } else if (op == "reset") {
+            Vec3 pos;
+            const Vec3* pPos = nullptr;
+            if (params.contains("position")) {
+                const auto& a = params.at("position");
+                if (!a.is_array() || a.size() != 3) {
+                    return Result::fail("position must be [x, y, z]");
+                }
+                pos = Vec3(a[0].get<float>(), a[1].get<float>(), a[2].get<float>());
+                if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z)) {
+                    return Result::fail("position values must be finite");
+                }
+                pPos = &pos;
+            }
+            double yaw = 0.0;
+            const double* pYaw = nullptr;
+            if (params.contains("yaw")) {
+                yaw = params.at("yaw").get<double>();
+                if (!std::isfinite(yaw)) {
+                    return Result::fail("yaw must be finite");
+                }
+                pYaw = &yaw;
+            }
+            if (!resetVehicle(scene, name, pPos, pYaw)) {
+                return Result::fail("unknown rig: " + name);
+            }
         } else {
             return Result::fail("unknown mechanical operation");
         }

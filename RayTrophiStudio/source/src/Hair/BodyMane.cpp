@@ -24,6 +24,91 @@ std::string uniqueManeName(const HairSystem& system, const std::string& requeste
     return candidate;
 }
 
+struct TriCache {
+    Vec3 a, b, c;
+    Vec3 n;
+    Vec3 bmin, bmax;
+};
+
+Vec3 closestPointOnTri(const Vec3& p, const Vec3& a, const Vec3& b, const Vec3& c) {
+    const Vec3 ab = b - a;
+    const Vec3 ac = c - a;
+    const Vec3 ap = p - a;
+    const float d1 = Vec3::dot(ab, ap);
+    const float d2 = Vec3::dot(ac, ap);
+    if (d1 <= 0.0f && d2 <= 0.0f) return a;
+
+    const Vec3 bp = p - b;
+    const float d3 = Vec3::dot(ab, bp);
+    const float d4 = Vec3::dot(ac, bp);
+    if (d3 >= 0.0f && d4 <= d3) return b;
+
+    const float vc = d1 * d4 - d3 * d2;
+    if (vc <= 0.0f && d1 >= 0.0f && d3 <= 0.0f) {
+        const float v = d1 / (d1 - d3);
+        return a + ab * v;
+    }
+
+    const Vec3 cp = p - c;
+    const float d5 = Vec3::dot(ab, cp);
+    const float d6 = Vec3::dot(ac, cp);
+    if (d6 >= 0.0f && d5 <= d6) return c;
+
+    const float vb = d5 * d2 - d1 * d6;
+    if (vb <= 0.0f && d2 >= 0.0f && d6 <= 0.0f) {
+        const float w = d2 / (d2 - d6);
+        return a + ac * w;
+    }
+
+    const float va = d3 * d6 - d5 * d4;
+    if (va <= 0.0f && (d4 - d3) >= 0.0f && (d5 - d6) >= 0.0f) {
+        const float w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+        return b + (c - b) * w;
+    }
+
+    const float denom = 1.0f / (va + vb + vc);
+    const float v = vb * denom;
+    const float w = vc * denom;
+    return a + ab * v + ac * w;
+}
+
+bool projectOutsideSurface(Vec3& p,
+                           const std::vector<TriCache>& tris,
+                           float minClear,
+                           bool snapAlways,
+                           Vec3* outNormal = nullptr) {
+    float bestD2 = 1e20f;
+    Vec3 bestCp = p;
+    Vec3 bestN(0.0f, 1.0f, 0.0f);
+    for (const auto& t : tris) {
+        if (p.x < t.bmin.x - 0.12f || p.x > t.bmax.x + 0.12f ||
+            p.y < t.bmin.y - 0.12f || p.y > t.bmax.y + 0.12f ||
+            p.z < t.bmin.z - 0.12f || p.z > t.bmax.z + 0.12f) {
+            continue;
+        }
+        const Vec3 cp = closestPointOnTri(p, t.a, t.b, t.c);
+        const Vec3 diff = p - cp;
+        const float d2 = Vec3::dot(diff, diff);
+        if (d2 < bestD2) {
+            bestD2 = d2;
+            bestCp = cp;
+            bestN = t.n;
+        }
+    }
+    if (bestD2 >= 1e19f) {
+        return false;
+    }
+    if (outNormal) {
+        *outNormal = bestN;
+    }
+    const float signedDist = Vec3::dot(p - bestCp, bestN);
+    if (snapAlways || signedDist < minClear) {
+        p = bestCp + bestN * minClear;
+        return true;
+    }
+    return false;
+}
+
 } // namespace
 
 void maybeCreateBodyManeGroom(UIContext& ctx,
@@ -90,14 +175,60 @@ void maybeCreateBodyManeGroom(UIContext& ctx,
     const Vec3 sideDir = readV3(maneDoc, "side", Vec3(0.85f, -0.52f, 0.0f)).normalize();
     const Vec3 foreDir = readV3(maneDoc, "forelock_dir", Vec3(0.0f, -0.75f, 0.66f)).normalize();
     const Vec3 tailDir = readV3(maneDoc, "tail_dir", Vec3(0.0f, -0.96f, -0.28f)).normalize();
-    const Vec3 maneColor = readV3(maneDoc, "color", Vec3(0.04f, 0.03f, 0.025f));
+    const Vec3 maneColor = readV3(maneDoc, "color", Vec3(0.008f, 0.006f, 0.005f));
     const float forelockZ = crest.size() >= 2 ? crest[crest.size() - 2][0].get<float>() * scale : 999.0f;
 
+    // Precompute cumulative arc-length along crest polyline for a continuous gap-free root row.
+    std::vector<float> crestArc(crest.size(), 0.0f);
+    for (size_t i = 1; i < crest.size(); ++i) {
+        const float dz = (crest[i][0].get<float>() - crest[i - 1][0].get<float>()) * scale;
+        const float dy = (crest[i][1].get<float>() - crest[i - 1][1].get<float>()) * scale;
+        crestArc[i] = crestArc[i - 1] + std::sqrt(dz * dz + dy * dy);
+    }
+    const float totalCrestLen = crestArc.back();
+    const float sideSign = (sideDir.x >= 0.0f) ? 1.0f : -1.0f;
+    const Vec3 oneSideN(sideSign, 0.0f, 0.0f);
+
     std::vector<std::shared_ptr<Triangle>> maneTris;
+    std::vector<TriCache> bodyNearTris;
+    float cMinZ = 1e9f, cMaxZ = -1e9f, cMinY = 1e9f, cMaxY = -1e9f;
+    for (size_t i = 0; i < crest.size(); ++i) {
+        const float cz = crest[i][0].get<float>() * scale;
+        const float cy = crest[i][1].get<float>() * scale;
+        cMinZ = (std::min)(cMinZ, cz);
+        cMaxZ = (std::max)(cMaxZ, cz);
+        cMinY = (std::min)(cMinY, cy);
+        cMaxY = (std::max)(cMaxY, cy);
+    }
+    const float padNear = 0.45f * scale;
     for (const auto& tri : triangles) {
-        const Vec3 c = (tri->getOriginalVertexPosition(0) +
-                        tri->getOriginalVertexPosition(1) +
-                        tri->getOriginalVertexPosition(2)) * (1.0f / 3.0f);
+        const Vec3 a = tri->getOriginalVertexPosition(0);
+        const Vec3 b = tri->getOriginalVertexPosition(1);
+        const Vec3 cPos = tri->getOriginalVertexPosition(2);
+        const Vec3 c = (a + b + cPos) * (1.0f / 3.0f);
+        if (c.z >= cMinZ - padNear && c.z <= cMaxZ + padNear &&
+            c.y >= cMinY - padNear && c.y <= cMaxY + padNear) {
+            Vec3 n = tri->getOriginalVertexNormal(0) +
+                     tri->getOriginalVertexNormal(1) +
+                     tri->getOriginalVertexNormal(2);
+            if (n.length() < 1e-5f) {
+                n = Vec3::cross(b - a, cPos - a);
+            }
+            if (n.length() > 1e-6f) {
+                TriCache tc;
+                tc.a = a;
+                tc.b = b;
+                tc.c = cPos;
+                tc.n = n.normalize();
+                tc.bmin = Vec3((std::min)({a.x, b.x, cPos.x}),
+                               (std::min)({a.y, b.y, cPos.y}),
+                               (std::min)({a.z, b.z, cPos.z}));
+                tc.bmax = Vec3((std::max)({a.x, b.x, cPos.x}),
+                               (std::max)({a.y, b.y, cPos.y}),
+                               (std::max)({a.z, b.z, cPos.z}));
+                bodyNearTris.push_back(tc);
+            }
+        }
         float bestD2 = 1e9f;
         for (size_t i = 0; i + 1 < crest.size(); ++i) {
             const float z0 = crest[i][0].get<float>() * scale, y0 = crest[i][1].get<float>() * scale;
@@ -123,14 +254,25 @@ void maybeCreateBodyManeGroom(UIContext& ctx,
     const std::string maneName = uniqueManeName(system, base_groom_name + "_mane");
     HairGenerationParams mp = base_params;
     mp.useMeshMap = false;
-    mp.guideCount = std::clamp<uint32_t>(static_cast<uint32_t>(maneTris.size() * 2u), 120u, 800u);
-    mp.interpolatedPerGuide = (std::max)(base_params.interpolatedPerGuide, 2u);
-    mp.length = 0.25f * scale;
-    mp.clumpiness = 0.55f;
+    mp.guideCount = std::clamp<uint32_t>(static_cast<uint32_t>((std::max)(maneTris.size() * 3u, size_t(420))), 420u, 1000u);
+    mp.interpolatedPerGuide = (std::max)(base_params.interpolatedPerGuide, 3u);
+    mp.length = 0.28f * scale;
+    mp.clumpiness = 0.60f;
     mp.gravity = 0.35f;
     system.generateOnMesh(maneTris, mp, maneName);
 
     if (auto* mg = system.getGroom(maneName)) {
+        // Count crest (non-tail) guides so we can distribute their roots continuously from withers to poll.
+        size_t crestGuideCount = 0;
+        for (const auto& strand : mg->guides) {
+            if (strand.points.size() < 2) continue;
+            const Vec3 r0 = strand.points.front().position;
+            if (!(tailLen > 0.01f * scale && r0.z <= tailZ + tailRadius)) {
+                ++crestGuideCount;
+            }
+        }
+        size_t crestSlot = 0;
+
         for (size_t sIdx = 0; sIdx < mg->guides.size(); ++sIdx) {
             auto& strand = mg->guides[sIdx];
             strand.hasCoatColor = true;
@@ -142,43 +284,46 @@ void maybeCreateBodyManeGroom(UIContext& ctx,
                 : Vec3(0.0f, 1.0f, 0.0f);
 
             bool isTail = false;
-            float targetLen = 0.25f * scale;
+            float targetLen = 0.28f * scale;
             Vec3 targetDir = sideDir;
             if (tailLen > 0.01f * scale && root.z <= tailZ + tailRadius) {
                 isTail = true;
                 targetLen = tailLen;
                 targetDir = tailDir;
             } else {
-                float bestD2 = 1e9f;
-                for (size_t i = 0; i + 1 < crest.size(); ++i) {
-                    const float z0 = crest[i][0].get<float>() * scale;
-                    const float y0 = crest[i][1].get<float>() * scale;
-                    const float l0 = crest[i][2].get<float>() * scale;
-                    const float z1 = crest[i + 1][0].get<float>() * scale;
-                    const float y1 = crest[i + 1][1].get<float>() * scale;
-                    const float l1 = crest[i + 1][2].get<float>() * scale;
-                    const float dz = z1 - z0, dy = y1 - y0;
-                    const float seg2 = dz * dz + dy * dy;
-                    const float t = seg2 > 1e-8f ? std::clamp(((root.z - z0) * dz + (root.y - y0) * dy) / seg2, 0.0f, 1.0f) : 0.0f;
-                    const float pz = z0 + dz * t, py = y0 + dy * t;
-                    const float d2 = (root.z - pz) * (root.z - pz) + (root.y - py) * (root.y - py);
-                    if (d2 < bestD2) {
-                        bestD2 = d2;
-                        targetLen = l0 + (l1 - l0) * t;
-                    }
+                const float u = (crestGuideCount > 1)
+                    ? static_cast<float>(crestSlot) / static_cast<float>(crestGuideCount - 1)
+                    : 0.5f;
+                const uint32_t rowIdx = static_cast<uint32_t>(crestSlot & 1u);
+                ++crestSlot;
+                const float targetArc = u * totalCrestLen;
+                size_t seg = 0;
+                while (seg + 2 < crest.size() && crestArc[seg + 1] < targetArc) {
+                    ++seg;
                 }
+                const float segLenArc = (std::max)(1e-5f, crestArc[seg + 1] - crestArc[seg]);
+                const float t = std::clamp((targetArc - crestArc[seg]) / segLenArc, 0.0f, 1.0f);
+                const float pz = (crest[seg][0].get<float>() + (crest[seg + 1][0].get<float>() - crest[seg][0].get<float>()) * t) * scale;
+                const float py = (crest[seg][1].get<float>() + (crest[seg + 1][1].get<float>() - crest[seg][1].get<float>()) * t) * scale;
+                targetLen = (crest[seg][2].get<float>() + (crest[seg + 1][2].get<float>() - crest[seg][2].get<float>()) * t) * scale;
+
                 const uint32_t h = static_cast<uint32_t>(sIdx) * 2654435761u + 97u;
-                const float lenVar = 0.875f + 0.25f * (static_cast<float>(h & 0xFFFFu) / 65535.0f);
-                targetLen = std::clamp(targetLen * lenVar, 0.25f * scale, 0.32f * scale);
+                const float lenVar = 0.90f + 0.20f * (static_cast<float>(h & 0xFFFFu) / 65535.0f);
+                targetLen = std::clamp(targetLen * lenVar, 0.16f * scale, 0.34f * scale);
+                root.z = pz;
+                root.y = py - (0.008f + 0.006f * static_cast<float>(rowIdx)) * scale;
                 if (root.z >= forelockZ) {
-                    // Forelock starts between ears and falls onto forehead.
-                    targetDir = Vec3(0.0f, -0.75f, 0.65f).normalize();
-                    root.x *= 0.5f;
+                    // Forelock starts tightly between ears and falls onto forehead.
+                    targetDir = foreDir;
+                    root.x = sideSign * (rowIdx == 0 ? 0.004f : -0.004f) * scale;
                 } else {
-                    // Shift mane root 1.5 cm laterally inward/downward from crest so cards don't form a blunt ridge.
-                    const float sideSign = (sideDir.x >= 0.0f) ? 1.0f : -1.0f;
-                    root.x += sideSign * (0.015f * scale);
-                    root.y -= 0.010f * scale;
+                    // Continuous 2-row mane root shifted strictly to one side of the crest.
+                    root.x = sideSign * (0.010f + 0.008f * static_cast<float>(rowIdx)) * scale;
+                }
+                // Project root directly onto the nearest body triangle and push 8 mm outward along normal.
+                Vec3 surfN = oneSideN;
+                if (projectOutsideSurface(root, bodyNearTris, 0.008f * scale, true, &surfN)) {
+                    strand.rootNormal = surfN;
                 }
                 strand.points[0].position = root;
                 if (!strand.groomedPositions.empty()) strand.groomedPositions[0] = root;
@@ -188,24 +333,24 @@ void maybeCreateBodyManeGroom(UIContext& ctx,
             strand.baseLength = targetLen;
             const size_t n = strand.points.size();
             const float segLen = targetLen / static_cast<float>(n - 1);
-            // Lift up/outward for at most the first 20%, then lie cleanly along the neck (1-2 cm off skin).
-            const Vec3 liftVec = (Vec3(0.0f, 0.55f, 0.0f) + rootN * 0.80f).normalize();
+            // Lift cleanly off the crest for the first 15%, then drape strictly to ONE side along the neck.
+            const Vec3 liftVec = (Vec3(0.0f, 0.65f, 0.0f) + oneSideN * 0.76f).normalize();
             const Vec3 drapeVec = isTail
                 ? (targetDir + Vec3(0.0f, -0.65f, 0.0f) + rootN * 0.15f).normalize()
-                : (targetDir * 0.45f + Vec3(0.0f, -0.88f, 0.0f)).normalize();
+                : (root.z >= forelockZ
+                    ? (targetDir * 0.65f + Vec3(0.0f, -0.76f, 0.0f)).normalize()
+                    : (targetDir * 0.48f + Vec3(0.0f, -0.88f, 0.0f)).normalize());
             for (size_t i = 1; i < n; ++i) {
                 const float f = static_cast<float>(i) / static_cast<float>(n - 1);
                 const float archW = isTail
                     ? (1.0f - f) * 0.20f
-                    : (f <= 0.20f ? (1.0f - f / 0.20f) : 0.0f);
+                    : (f <= 0.15f ? (1.0f - f / 0.15f) : 0.0f);
                 const Vec3 stepDir = (liftVec * archW + drapeVec * (1.0f - archW)).normalize();
                 Vec3 nextPos = strand.points[i - 1].position + stepDir * segLen;
                 if (!isTail) {
-                    const float neckClear = 0.014f * scale;
-                    const float intoSkin = Vec3::dot(nextPos - root, rootN);
-                    if (intoSkin < neckClear) {
-                        nextPos = nextPos + rootN * (neckClear - intoSkin);
-                    }
+                    // Project every strand point outside the nearest body surface (12 mm clearance).
+                    const float minClear = (0.010f + 0.005f * f) * scale;
+                    projectOutsideSurface(nextPos, bodyNearTris, minClear, false, nullptr);
                 }
                 strand.points[i].position = nextPos;
                 strand.groomedPositions[i] = nextPos;

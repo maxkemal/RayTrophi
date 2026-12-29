@@ -69,7 +69,8 @@ void main() {
     vec3 delta;
     if (!rfLoadDelta(pixel, delta)) return;
 
-    float roughness = clamp(texelFetch(rfGbufferSpecular, pixel, 0).a, 0.0, 1.0);
+    float skyOpen;
+    float roughness = rfUnpackRoughness(texelFetch(rfGbufferSpecular, pixel, 0).a, skyOpen);
     float gate = max(pc.params.w, 1e-4);
     int radius = int(floor(float(kMaxRadius) * clamp(roughness / gate, 0.0, 1.0) + 0.5));
 
@@ -96,7 +97,8 @@ void main() {
             // ★ Komsunun roughness'i COK farkliysa lobu da farklidir: keskin bir
             //   aynanin yanindaki kaba yuzeyden deger cekmek, aynayi
             //   bulanistirmanin dolayli yoludur.
-            float neighbourRoughness = clamp(texelFetch(rfGbufferSpecular, q, 0).a, 0.0, 1.0);
+            float neighbourOpen;
+            float neighbourRoughness = rfUnpackRoughness(texelFetch(rfGbufferSpecular, q, 0).a, neighbourOpen);
             if (abs(neighbourRoughness - roughness) > 0.5 * gate) continue;
             float weight = exp(-float(x * x + y * y) * 0.35) * facing;
             sum += neighbour * weight;

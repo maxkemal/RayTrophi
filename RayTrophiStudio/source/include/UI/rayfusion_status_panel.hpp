@@ -164,6 +164,23 @@ inline void DrawRayFusionDevelopmentStatus() {
             }
             RtDiag::Row("planned", "%u rays, %u probes / update",
                         status.planned_rays_per_update, status.planned_probes_per_update);
+    if (probes.configured && ImGui::TreeNode("Probe cascades##RayFusionCascades")) {
+        const char* const choices[] = {"auto", "1", "2", "3"};
+        int choice = probes.cascade_request;
+        ImGui::SetNextItemWidth(RtDiag::labelWidth());
+        if (ImGui::Combo("Count##RayFusionCascades", &choice, choices, 4))
+            rtapi::setRayFusionProbeCascades(choice);
+        RtDiag::Help("Coarser, wider probe windows around the camera for scenes too large "
+                     "for one window. A scene that fits one window, or an explicitly placed "
+                     "window, always uses one.");
+        RtDiag::Row("running", "%u (%s)", probes.cascade_count, probes.cascade_reason.c_str());
+        for (const auto& c : probes.cascades)
+            RtDiag::Row(c.index == 0u ? "near" : (c.index == 1u ? "middle" : "far"),
+                        "%.0f x %.0f x %.0f m, cell %.1f m, %u/%u valid, %u due, refill %.1f s%s",
+                        c.extent_m[0], c.extent_m[1], c.extent_m[2], c.spacing, c.valid,
+                        c.total, c.pending, c.fill_seconds, c.filling ? " (filling)" : "");
+        ImGui::TreePop();
+    }
     if (probes.configured && ImGui::TreeNode("Probe window##RayFusionGrid")) {
         // Duzenleme tamponu UYGULANMIS pencereden tohumlanir. Kendi basina
         // yasayan bir tampon, kamera takibi pencereyi kaydirdiktan sonra

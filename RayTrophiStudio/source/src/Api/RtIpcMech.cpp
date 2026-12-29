@@ -19,6 +19,28 @@ bool requiresName(const Json &params, Json &output) {
 }
 
 bool valid(const std::string &method, const Json &params, Json &output) {
+    if (method == "mech.get_chase_camera") {
+        return true;
+    }
+    if (method == "mech.set_chase_camera") {
+        if (!params.is_object()) {
+            output = {{"__error", "params must be an object"}, {"code", "invalid_parameter"}};
+            return false;
+        }
+        if (params.contains("mode") && !params["mode"].is_string()) {
+            output = {{"__error", "mode must be a string"}, {"code", "invalid_parameter"}};
+            return false;
+        }
+        for (const char *k : {"distance", "height", "stiffness", "look_ahead",
+                              "speed_pullback", "min_ground_clearance"}) {
+            if (params.contains(k) && !params[k].is_number()) {
+                output = {{"__error", std::string(k) + " must be a number"},
+                          {"code", "invalid_parameter"}};
+                return false;
+            }
+        }
+        return true;
+    }
     if (!requiresName(params, output)) {
         return false;
     }
@@ -42,6 +64,18 @@ bool valid(const std::string &method, const Json &params, Json &output) {
         output = {{"__error", "invalid mechanical rig parameter"}, {"code", "invalid_parameter"}};
         return false;
     }
+    if (method == "mech.set_driver" &&
+        ((params.contains("enabled") && !params["enabled"].is_boolean()) ||
+         (params.contains("active") && !params["active"].is_boolean()))) {
+        output = {{"__error", "enabled must be a boolean"}, {"code", "invalid_parameter"}};
+        return false;
+    }
+    if (method == "mech.reset" &&
+        ((params.contains("position") && (!params["position"].is_array() || params["position"].size() != 3)) ||
+         (params.contains("yaw") && !params["yaw"].is_number()))) {
+        output = {{"__error", "invalid reset parameter"}, {"code", "invalid_parameter"}};
+        return false;
+    }
     if (method == "mech.create" &&
         (!params.contains("definition") || !params["definition"].is_object())) {
         output = {{"__error", "definition must be an object"}, {"code", "invalid_parameter"}};
@@ -57,7 +91,9 @@ bool dispatchMechIpc(const std::string &method, const nlohmann::json &params,
     if (method == "mech.create" || method == "mech.get" || method == "mech.set_part" ||
         method == "mech.set_channel" || method == "mech.get_channels" ||
         method == "mech.state" || method == "mech.remove" || method == "mech.load" ||
-        method == "mech.save" || method == "mech.set_mode") {
+        method == "mech.save" || method == "mech.set_mode" || method == "mech.set_driver" ||
+        method == "mech.reset" || method == "mech.get_chase_camera" ||
+        method == "mech.set_chase_camera") {
         if (!valid(method, params, output)) {
             return true;
         }

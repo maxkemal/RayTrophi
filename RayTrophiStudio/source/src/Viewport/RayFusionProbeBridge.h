@@ -42,6 +42,7 @@ void endAsyncSubmit(const void* owner);
 // Non-blocking completion check, in-flight query, and stale-batch discard.
 bool pollAsyncResult(const void* owner, AsyncBatchResult& out);
 bool hasAsyncInFlight(const void* owner);
+uint32_t asyncInFlightCount(const void* owner);
 void discardAsyncInFlight(const void* owner);
 
 } // namespace ProbeTraceBridge

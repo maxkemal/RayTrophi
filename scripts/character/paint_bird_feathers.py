@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bird_body import CROW, HAWK  # noqa: E402
+from bird_body import CROW, HAWK, OWL, GULL, DUCK  # noqa: E402
 from bird_rig import CELL  # noqa: E402
 
 
@@ -22,7 +22,9 @@ def paint_atlas(species_name: str, spec: dict) -> Image.Image:
     cell = size // 4  # 512
     C = spec["color"]
     is_hawk = species_name == "hawk"
-    rng = np.random.default_rng(101 if is_hawk else 202)
+    is_barred = species_name in ("hawk", "owl")
+    seed_map = {"hawk": 101, "crow": 202, "owl": 303, "gull": 404, "duck": 505}
+    rng = np.random.default_rng(seed_map.get(species_name, 101))
 
     cell_colors = {
         "flight": C["flight"],
@@ -68,8 +70,8 @@ def paint_atlas(species_name: str, spec: dict) -> Image.Image:
         barb = 0.5 + 0.5 * np.sin(barb_phase + rng.normal(0.0, 0.25, (cell, cell)))
         patch *= (0.93 + 0.12 * barb[..., None])
 
-        # Faint transverse bars on hawk flight / tail / thigh / covert cells
-        if is_hawk:
+        # Faint transverse bars on barred species (hawk, owl) flight / tail / thigh / covert cells
+        if is_barred:
             if cname in ("flight", "flight_under"):
                 bar_str = float(C["bar"]) * 0.45
                 bars = np.clip(np.sin(v * math.pi * 11.0), 0.0, 1.0) ** 2.0
@@ -112,14 +114,13 @@ def main() -> None:
     out_dirs = [
         Path("RayTrophiStudio/assets/characters/textures"),
         Path("RayTrophiStudio/x64/Release/assets/characters/textures"),
-        Path("x64/Release/assets/characters/textures"),
     ]
-    for name, spec in (("hawk", HAWK), ("crow", CROW)):
+    for name, spec in (("owl", OWL), ("gull", GULL), ("duck", DUCK)):
         img = paint_atlas(name, spec)
         for d in out_dirs:
             d.mkdir(parents=True, exist_ok=True)
-            img.save(d / f"feathers_{name}.png")
-        print(f"Generated feathers_{name}.png (2048x2048)")
+            img.save(d / f"feathers_{name}_painted.png")
+        print(f"Generated feathers_{name}_painted.png (2048x2048)")
 
 
 if __name__ == "__main__":

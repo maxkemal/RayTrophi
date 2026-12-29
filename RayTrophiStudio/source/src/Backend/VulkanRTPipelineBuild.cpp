@@ -18,10 +18,21 @@
  *
  * Environment switches (for A/B timing, not for normal use):
  *   RT_VK_PIPELINE_CACHE=0      no disk cache (neither loaded nor saved)
+ *   RT_VK_PIPELINE_LIBRARIES=0  monolithic only (also the Player policy)
+ *   RT_VK_PIPELINE_LIBRARIES=1  linked only for Studio shader iteration
+ *   unset on Windows Studio: exact cache, else linked then isolated optimization
  *   RT_VK_RT_COMPILE_THREADS=0  synchronous create, no deferred operation
  *   RT_VK_RT_COMPILE_THREADS=N  at most N threads join the deferred operation
  */
 #include "Backend/VulkanBackend.h"
+#include "Backend/VulkanRTPipelineLibraries.h"
+#include "Backend/VulkanRTOptimizer.h"
+#if defined(_WIN32) && !defined(RT_PLAYER)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 #include "Backend/VulkanVolumePipelineProbe.h"
 #include "globals.h"
 
@@ -33,6 +44,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -41,7 +53,11 @@
 
 namespace VulkanRT {
 
+namespace { struct OptimizerOutput; }
+
 struct VulkanDevice::RTPipelineBuildJob {
+    std::shared_ptr<OptimizerOutput> optimization;
+    VkPipelineCache importedCache = VK_NULL_HANDLE;
     RTPipelineShaderSet shaders;
     uint64_t shaderHash = 0;
     std::thread thread;
@@ -68,6 +84,7 @@ struct VulkanDevice::RTPipelineBuildJob {
     bool cacheHit = false;
     uint32_t deferredThreads = 0;
     std::vector<Backend::RTPipelineStatus::StageTime> stageSeconds;
+    RTPipelineLibraries::Indices linkedIndex;
     std::string error;
 };
 
@@ -217,6 +234,8 @@ std::filesystem::path cacheShaderStamp(const std::filesystem::path& file) {
 }
 } // namespace
 
+#include "VulkanRTOptimizer.inl"
+
 // Worker thread, before vkCreateRayTracingPipelinesKHR. The cache in use
 // holds exactly the pipeline of `shaderHash` or nothing: a blob saved for
 // other shaders is never loaded (it could only miss) and is deleted.
@@ -340,9 +359,13 @@ void VulkanDevice::saveRTPipelineCache(uint64_t shaderHash) {
 
 void VulkanDevice::shutdownRTPipelineBuild() {
     if (m_rtBuildJob) {
-        // A compile cannot be cancelled; shutdown waits for it. Logged so a slow
+        if (m_rtBuildJob->optimization) {
+            m_rtBuildJob->optimization->cancel.store(true);
+        }
+        // Only foreground compiles can hold a non-cancellable driver call. A slow
         // exit right after a shader change is not mistaken for a hang.
-        if (!m_rtBuildJob->finished.load(std::memory_order_acquire)) {
+        if (!m_rtBuildJob->optimization &&
+            !m_rtBuildJob->finished.load(std::memory_order_acquire)) {
             SCENE_LOG_WARN("[VulkanDevice] Shutdown is waiting for the RT pipeline compile to finish.");
         }
         if (m_rtBuildJob->thread.joinable()) m_rtBuildJob->thread.join();
@@ -352,6 +375,7 @@ void VulkanDevice::shutdownRTPipelineBuild() {
         m_rtBuildJob.reset();
     }
     m_rtQueuedShaders.reset();
+    m_rtLibraries.reset();
     if (m_rtPipelineCache != VK_NULL_HANDLE && m_device) {
         vkDestroyPipelineCache(m_device, m_rtPipelineCache, nullptr);
     }
@@ -394,7 +418,7 @@ bool VulkanDevice::ensureRTPipelineLayouts() {
     // Binding 18: Foam sphere SSBO (intersection + closest-hit)
     // Binding 19: Photon caustic hash grid SSBO (photon raygen writes, camera
     //             raygen debug-reads, closesthit gathers in Dilim 2)
-    VkDescriptorSetLayoutBinding bindings[45] = {};
+    VkDescriptorSetLayoutBinding bindings[50] = {};
     bindings[0].binding = 0;
     bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
     bindings[0].descriptorCount = 1;
@@ -627,10 +651,35 @@ bool VulkanDevice::ensureRTPipelineLayouts() {
     bindings[44].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     bindings[44].descriptorCount = 1;
     bindings[44].stageFlags = VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
+    // 45: ReSTIR GI Reservoir A (raygen candidate write).
+    bindings[45].binding = 45;
+    bindings[45].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    bindings[45].descriptorCount = 1;
+    bindings[45].stageFlags = VK_SHADER_STAGE_RAYGEN_BIT_KHR;
+    // 46: ReSTIR GI Reservoir B (raygen history read for 1/8 re-trace).
+    bindings[46].binding = 46;
+    bindings[46].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    bindings[46].descriptorCount = 1;
+    bindings[46].stageFlags = VK_SHADER_STAGE_RAYGEN_BIT_KHR;
+    // 47: RayFusion cloud shadow map (C-SH, primary-hit sun transmittance).
+    bindings[47].binding = 47;
+    bindings[47].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    bindings[47].descriptorCount = 1;
+    bindings[47].stageFlags = VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
+    // 48: HB-1 RayFusion probe field texels SSBO (raygen read when indirect_source=probe).
+    bindings[48].binding = 48;
+    bindings[48].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    bindings[48].descriptorCount = 1;
+    bindings[48].stageFlags = VK_SHADER_STAGE_RAYGEN_BIT_KHR;
+    // 49: HB-1 RayFusion probe grid params SSBO (raygen read when indirect_source=probe).
+    bindings[49].binding = 49;
+    bindings[49].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    bindings[49].descriptorCount = 1;
+    bindings[49].stageFlags = VK_SHADER_STAGE_RAYGEN_BIT_KHR;
 
     VkDescriptorSetLayoutCreateInfo dslCI{};
     dslCI.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    dslCI.bindingCount = 45;
+    dslCI.bindingCount = 50;
     dslCI.pBindings = bindings;
     // A layout left from an attempt whose pipeline-layout step failed is kept:
     // bindRTDescriptors may already have allocated m_rtDescriptorSet from it.
@@ -685,6 +734,12 @@ Backend::RTPipelineStatus::State VulkanDevice::requestRTPipelineBuild(RTPipeline
         m_rtBuildStatus.error = "hardware ray tracing is not available on this device";
         return State::Failed;
     }
+    if (useLinkedPipeline() && !automaticPipeline() && !m_rtLibraries) {
+        std::lock_guard<std::mutex> lock(m_rtBuildStatusMutex);
+        m_rtBuildStatus.state = State::Failed;
+        m_rtBuildStatus.error = "forced pipeline libraries unavailable on this device";
+        return State::Failed;
+    }
     if (omitVolumePipelineForProbe()) {
         shaders.volumeClosestHit.clear();
         shaders.volumeIntersection.clear();
@@ -692,6 +747,11 @@ Backend::RTPipelineStatus::State VulkanDevice::requestRTPipelineBuild(RTPipeline
         SCENE_LOG_INFO("[RT Pipeline A/B] Volume hit group omitted; volume-free scenes only.");
     }
     const uint64_t hash = hashShaderSet(shaders);
+    if (m_rtBuildJob && m_rtBuildJob->optimization) {
+        if (m_rtInstalledShaderHash == hash) return State::Ready;
+        m_rtBuildJob->optimization->cancel.store(true);
+        pollRTPipelineBuild(true);
+    }
     if (m_rtBuildJob) {
         // One compile at a time. A different set (shaders rebuilt mid-compile)
         // is queued and starts when the running one has been polled.
@@ -733,6 +793,7 @@ bool VulkanDevice::startRTPipelineBuild(RTPipelineShaderSet shaders, uint64_t ha
         m_rtBuildStatus.awaitingInstall = false;
         m_rtBuildStatus.error.clear();
         m_rtBuildStatus.compileSeconds = 0.0;
+        m_rtBuildStatus.stageSeconds.clear();
         m_rtBuildStartTicks = job->startTime.time_since_epoch().count();
     }
     SCENE_LOG_INFO("[VulkanDevice] Compiling the ray tracing pipeline on a worker thread "
@@ -766,9 +827,12 @@ Backend::RTPipelineStatus VulkanDevice::getRTPipelineStatus() const {
 
 void VulkanDevice::runRTPipelineBuildJob(RTPipelineBuildJob& job) {
     const auto t0 = std::chrono::steady_clock::now();
-    prepareRTPipelineCache(job.shaderHash);
+    // Linked libraries recompile only the stages whose shader changed.
+    const bool split = !job.optimization && m_rtLibraries && useLinkedPipeline();
     const RTPipelineShaderSet& s = job.shaders;
 
+    std::map<VkShaderModule, uint64_t> moduleHashes;
+    std::vector<Backend::RTPipelineStatus::StageTime> moduleTimes;
     std::vector<VkShaderModule> modules;
     auto createModule = [&](const std::vector<std::uint32_t>& code, const char* name) -> VkShaderModule {
         if (code.empty()) return VK_NULL_HANDLE;
@@ -784,13 +848,20 @@ void VulkanDevice::runRTPipelineBuildJob(RTPipelineBuildJob& job) {
         ci.codeSize = code.size() * sizeof(uint32_t);
         ci.pCode = code.data();
         VkShaderModule mod = VK_NULL_HANDLE;
+        const auto start = std::chrono::steady_clock::now();
         const VkResult r = vkCreateShaderModule(m_device, &ci, nullptr, &mod);
+        const auto elapsed = std::chrono::steady_clock::now() - start;
+        moduleTimes.push_back({std::string("module.") + name,
+                               std::chrono::duration<double>(elapsed).count()});
         if (r != VK_SUCCESS) {
             VK_ERROR() << "[VulkanDevice] vkCreateShaderModule failed for " << name << ": "
                        << r << " (words=" << code.size() << ")" << std::endl;
             return VK_NULL_HANDLE;
         }
         modules.push_back(mod);
+        if (split) {
+            moduleHashes.emplace(mod, RTPipelineLibraries::digest(code));
+        }
         return mod;
     };
 
@@ -819,7 +890,9 @@ void VulkanDevice::runRTPipelineBuildJob(RTPipelineBuildJob& job) {
     // One create call through a deferred operation joined by several threads.
     // `ci` and everything it points to must stay alive until the operation
     // completes, which this function guarantees by joining before it returns.
-    auto createPipeline = [&](VkRayTracingPipelineCreateInfoKHR& ci) -> VkResult {
+    std::mutex feedbackMutex;
+    auto createPipeline = [&](VkRayTracingPipelineCreateInfoKHR& ci, VkPipelineCache cache,
+                              VkPipeline& output, const RTPipelineLibraries::Indices& ids) {
         VkPipelineCreationFeedback pipelineFeedback{};
         std::vector<VkPipelineCreationFeedback> stageFeedback(ci.stageCount);
         VkPipelineCreationFeedbackCreateInfo feedbackCI{};
@@ -838,20 +911,30 @@ void VulkanDevice::runRTPipelineBuildJob(RTPipelineBuildJob& job) {
             fpDestroyDeferredOperationKHR && fpGetDeferredOperationMaxConcurrencyKHR &&
             fpGetDeferredOperationResultKHR && fpDeferredOperationJoinKHR;
         VkDeferredOperationKHR op = VK_NULL_HANDLE;
-        if (deferredAvailable && threadCap != 0 &&
+        // Never defer the final link of pipeline libraries: NVIDIA (621.24) then
+        // reports success in microseconds and returns a pipeline that crashes in
+        // vkCmdTraceRaysKHR. The link itself takes milliseconds. Reproduced by
+        // tests/rt_pipeline_libraries_test.cpp --deferred --deferred-link.
+        const bool cacheOnly = (ci.flags & VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT) != 0;
+        if (!cacheOnly && deferredAvailable && threadCap != 0 && !ci.pLibraryInfo &&
             fpCreateDeferredOperationKHR(m_device, nullptr, &op) != VK_SUCCESS) {
             op = VK_NULL_HANDLE;
         }
 
-        job.pipeline = VK_NULL_HANDLE;
+        output = VK_NULL_HANDLE;
         uint32_t joiners = 0;
-        VkResult r = fpCreateRayTracingPipelinesKHR(m_device, op, m_rtPipelineCache, 1, &ci, nullptr, &job.pipeline);
+        VkResult r = fpCreateRayTracingPipelinesKHR(m_device, op, cache, 1, &ci, nullptr, &output);
         if (op != VK_NULL_HANDLE && r == VK_OPERATION_DEFERRED_KHR) {
             // UINT32_MAX = "any number". Leave one core to the UI/render thread.
             const uint32_t maxConcurrency = std::max(1u, fpGetDeferredOperationMaxConcurrencyKHR(m_device, op));
             const uint32_t hw = std::max(1u, std::thread::hardware_concurrency());
             uint32_t n = std::min(maxConcurrency, hw > 1 ? hw - 1 : 1u);
             if (threadCap > 0) n = std::min<uint32_t>(n, static_cast<uint32_t>(threadCap));
+            // Two independent library builds can be active. Share the helper
+            // budget across them. Final link and monolithic builds keep it all.
+            if ((ci.flags & VK_PIPELINE_CREATE_LIBRARY_BIT_KHR) != 0) {
+                n = std::min(n, (threadCap > 0 ? static_cast<uint32_t>(threadCap) : hw - 1u) / 2u);
+            }
             n = std::max(1u, n);
             joiners = n;
 
@@ -887,18 +970,21 @@ void VulkanDevice::runRTPipelineBuildJob(RTPipelineBuildJob& job) {
         } else if (r == VK_OPERATION_NOT_DEFERRED_KHR) {
             // The driver completed the work inside the call (allowed by the spec).
             joiners = 1;
-            r = (job.pipeline != VK_NULL_HANDLE) ? VK_SUCCESS : VK_ERROR_INITIALIZATION_FAILED;
+            r = output ? VK_SUCCESS : VK_ERROR_INITIALIZATION_FAILED;
         }
         if (op != VK_NULL_HANDLE) fpDestroyDeferredOperationKHR(m_device, op, nullptr);
         ci.pNext = originalNext;
 
-        job.deferredThreads = joiners;
+        std::lock_guard<std::mutex> feedbackLock(feedbackMutex);
+        job.deferredThreads = std::max(job.deferredThreads, joiners);
         job.cacheHitKnown = false;
         job.cacheHit = false;
         for (uint32_t i = 0; i < ci.stageCount && i < job.stageSeconds.size(); ++i) {
             const bool valid = r == VK_SUCCESS && m_rtCreationFeedbackSupported &&
                                (stageFeedback[i].flags & VK_PIPELINE_CREATION_FEEDBACK_VALID_BIT);
-            job.stageSeconds[i].seconds = valid ? static_cast<double>(stageFeedback[i].duration) * 1e-9 : -1.0;
+            const auto index = ids.empty() ? i : ids[i];
+            job.stageSeconds[index].seconds = valid
+                ? static_cast<double>(stageFeedback[i].duration) * 1e-9 : -1.0;
         }
         if (r == VK_SUCCESS && m_rtCreationFeedbackSupported &&
             (pipelineFeedback.flags & VK_PIPELINE_CREATION_FEEDBACK_VALID_BIT)) {
@@ -906,9 +992,9 @@ void VulkanDevice::runRTPipelineBuildJob(RTPipelineBuildJob& job) {
             job.cacheHit = (pipelineFeedback.flags &
                             VK_PIPELINE_CREATION_FEEDBACK_APPLICATION_PIPELINE_CACHE_HIT_BIT) != 0;
         }
-        if (r != VK_SUCCESS && job.pipeline != VK_NULL_HANDLE) {
-            vkDestroyPipeline(m_device, job.pipeline, nullptr);
-            job.pipeline = VK_NULL_HANDLE;
+        if (r != VK_SUCCESS && output) {
+            vkDestroyPipeline(m_device, output, nullptr);
+            output = VK_NULL_HANDLE;
         }
         return r;
     };
@@ -1036,7 +1122,79 @@ void VulkanDevice::runRTPipelineBuildJob(RTPipelineBuildJob& job) {
         rtCI.pGroups = groups.data();
         rtCI.maxPipelineRayRecursionDepth = 2; // Required for shadow rays from closesthit
         rtCI.layout = m_rtPipelineLayout;
-        return createPipeline(rtCI);
+        job.stageSeconds.insert(job.stageSeconds.end(), moduleTimes.begin(), moduleTimes.end());
+        auto record = [&](const std::string& name, double seconds) {
+            job.stageSeconds.push_back({name, seconds});
+            std::lock_guard<std::mutex> lock(m_rtBuildStatusMutex);
+            if (!job.optimization) m_rtBuildStatus.stageSeconds = job.stageSeconds;
+        };
+        std::string cachePath;
+        {
+            std::lock_guard<std::mutex> lock(m_rtBuildStatusMutex);
+            cachePath = m_rtBuildStatus.cachePath;
+            if (!job.optimization) m_rtBuildStatus.stageSeconds = job.stageSeconds;
+        }
+        if (job.optimization) {
+            if (job.optimization->cancel.load()) return VK_NOT_READY;
+            rtCI.flags |= VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT;
+            const auto status = createPipeline(rtCI, job.importedCache, job.pipeline, {});
+            record("monolithic", std::chrono::duration<double>(
+                std::chrono::steady_clock::now() - job.startTime).count());
+            return status;
+        }
+        if (split && automaticPipeline() && !cachePath.empty()) {
+            uint64_t saved = 0;
+            std::ifstream(cacheShaderStamp(utf8ToPath(cachePath))) >> std::hex >> saved;
+            if (saved == job.shaderHash) {
+                prepareRTPipelineCache(job.shaderHash);
+                if (getRTPipelineStatus().cacheLoaded) {
+                    const auto start = std::chrono::steady_clock::now();
+                    auto probe = rtCI;
+                    if (m_rtLibraries->cacheControl) {
+                        probe.flags |= VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT;
+                    }
+                    const auto status = createPipeline(probe, m_rtPipelineCache, job.pipeline, {});
+                    if (status == VK_SUCCESS || status == VK_ERROR_DEVICE_LOST) {
+                        record("monolithic", std::chrono::duration<double>(
+                            std::chrono::steady_clock::now() - start).count());
+                        return status;
+                    }
+                    if (job.pipeline) vkDestroyPipeline(m_device, job.pipeline, nullptr);
+                    job.pipeline = VK_NULL_HANDLE;
+                }
+            }
+        }
+        if (split) {
+            VkPhysicalDeviceProperties properties{};
+            vkGetPhysicalDeviceProperties(m_physicalDevice, &properties);
+            std::vector<uint64_t> hashes;
+            for (const auto& stage : stages) {
+                hashes.push_back(moduleHashes.at(stage.module));
+            }
+            RTPipelineLibraries::Result linked;
+            const auto status = m_rtLibraries->build(m_device, properties, utf8ToPath(cachePath),
+                                                      rtCI, hashes, createPipeline, record, linked);
+            if (status == VK_SUCCESS) {
+                job.pipeline = linked.pipeline;
+                job.linkedIndex = std::move(linked.linkedIndex);
+                std::lock_guard<std::mutex> lock(m_rtBuildStatusMutex);
+                m_rtBuildStatus.cacheLoadedBytes = linked.loadedBytes;
+                m_rtBuildStatus.cacheLoaded = linked.loadedBytes != 0;
+                m_rtBuildStatus.cacheRejectReason.clear();
+                return status;
+            }
+            if (status == VK_ERROR_DEVICE_LOST || !automaticPipeline()) {
+                return status;
+            }
+            VK_WARN() << "[VulkanDevice] RT library build failed: " << status
+                      << ", trying monolithic pipeline." << std::endl;
+        }
+        prepareRTPipelineCache(job.shaderHash);
+        const auto start = std::chrono::steady_clock::now();
+        const auto status = createPipeline(rtCI, m_rtPipelineCache, job.pipeline, {});
+        record("monolithic", std::chrono::duration<double>(
+            std::chrono::steady_clock::now() - start).count());
+        return status;
     };
 
     VkResult result = VK_ERROR_INITIALIZATION_FAILED;
@@ -1071,15 +1229,19 @@ void VulkanDevice::runRTPipelineBuildJob(RTPipelineBuildJob& job) {
     job.result = result;
     job.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     // Nothing new to persist after a cache hit.
-    if (result == VK_SUCCESS && !(job.cacheHitKnown && job.cacheHit)) saveRTPipelineCache(job.shaderHash);
-    {
+    if (!job.optimization && result == VK_SUCCESS && job.linkedIndex.empty() &&
+        (!(job.cacheHitKnown && job.cacheHit) || !getRTPipelineStatus().cacheLoaded)) {
+        saveRTPipelineCache(job.shaderHash);
+    }
+    if (!job.optimization) {
         // The install waits for the next Rendered frame; until then the status
         // must not keep counting (the user may be sitting in Solid).
         std::lock_guard<std::mutex> lock(m_rtBuildStatusMutex);
         m_rtBuildStatus.awaitingInstall = true;
         m_rtBuildStatus.compileSeconds = job.seconds;
+        m_rtBuildStatus.stageSeconds = job.stageSeconds;
     }
-    job.finished.store(true, std::memory_order_release);
+    if (!job.optimization) job.finished.store(true, std::memory_order_release);
 }
 
 // ============================================================================
@@ -1088,11 +1250,81 @@ void VulkanDevice::runRTPipelineBuildJob(RTPipelineBuildJob& job) {
 
 bool VulkanDevice::pollRTPipelineBuild(bool block) {
     if (!m_rtBuildJob) return false;
-    if (!block && !m_rtBuildJob->finished.load(std::memory_order_acquire)) return false;
+    const auto& opt = m_rtBuildJob->optimization;
+    if ((!block || (opt && !opt->cancel.load())) &&
+        !m_rtBuildJob->finished.load(std::memory_order_acquire)) return false;
     if (m_rtBuildJob->thread.joinable()) m_rtBuildJob->thread.join();
 
     std::shared_ptr<RTPipelineBuildJob> done = std::move(m_rtBuildJob);
+    if (done->optimization) {
+        m_rtLibraries->optimizerReady.store(false);
+        const auto& output = *done->optimization;
+        {
+            std::lock_guard<std::mutex> lock(m_rtBuildStatusMutex);
+            auto& times = m_rtBuildStatus.stageSeconds;
+            if (!times.empty() && times.back().name == "optimizing") times.pop_back();
+        }
+        if (output.cancel.load() || done->shaderHash != m_rtInstalledShaderHash ||
+            m_rtQueuedShaders) {
+            if (done->pipeline) vkDestroyPipeline(m_device, done->pipeline, nullptr);
+            return false;
+        }
+        if (done->result == VK_SUCCESS || done->result == VK_PIPELINE_COMPILE_REQUIRED) {
+            const auto path = utf8ToPath(getRTPipelineStatus().cachePath);
+            if (!done->optimization->publish(path, done->shaderHash)) {
+                SCENE_LOG_WARN("[RT] Could not publish the optimized pipeline cache.");
+            } else {
+                m_rtPipelineCacheShaderHash = 0;
+            }
+        }
+        return installRTPipelineBuild(*done);
+    }
     const bool installed = installRTPipelineBuild(*done);
+#if defined(_WIN32) && !defined(RT_PLAYER)
+    if (installed && !done->linkedIndex.empty() && automaticPipeline() && !m_rtQueuedShaders &&
+        !getRTPipelineStatus().cachePath.empty()) {
+        auto next = std::make_shared<RTPipelineBuildJob>();
+        next->optimization = std::make_shared<OptimizerOutput>();
+        next->shaders = std::move(done->shaders);
+        next->shaderHash = done->shaderHash;
+        next->startTime = std::chrono::steady_clock::now();
+        auto* raw = next.get();
+        const auto target = utf8ToPath(getRTPipelineStatus().cachePath);
+        try {
+            next->thread = std::thread([this, raw, target]() {
+                SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+                auto& output = *raw->optimization;
+                try {
+                    if (compileIsolated(raw->shaders, target, output) && !output.cancel.load()) {
+                        raw->result = VK_PIPELINE_COMPILE_REQUIRED;
+                        if (m_rtLibraries->cacheControl &&
+                            importOptimizerCache(m_physicalDevice, m_device, output,
+                                                 raw->shaderHash, raw->importedCache)) {
+                            runRTPipelineBuildJob(*raw);
+                        }
+                    }
+                } catch (const std::exception& e) {
+                    raw->result = VK_ERROR_UNKNOWN;
+                    raw->error = e.what();
+                }
+                if (raw->importedCache) {
+                    vkDestroyPipelineCache(m_device, raw->importedCache, nullptr);
+                    raw->importedCache = VK_NULL_HANDLE;
+                }
+                if (raw->result != VK_SUCCESS && raw->error.empty()) {
+                    raw->error = "optimizer unavailable or driver needs a fresh compile";
+                }
+                raw->finished.store(true, std::memory_order_release);
+                m_rtLibraries->optimizerReady.store(true);
+            });
+            m_rtBuildJob = std::move(next);
+            std::lock_guard<std::mutex> lock(m_rtBuildStatusMutex);
+            m_rtBuildStatus.stageSeconds.push_back({"optimizing", -1.0});
+        } catch (const std::system_error& e) {
+            SCENE_LOG_WARN(std::string("[RT] Optimizer thread unavailable: ") + e.what());
+        }
+    }
+#endif
 
     if (m_rtQueuedShaders) {
         RTPipelineShaderSet next = std::move(*m_rtQueuedShaders);
@@ -1125,6 +1357,10 @@ bool VulkanDevice::installRTPipelineBuild(RTPipelineBuildJob& job) {
             vkDestroyPipeline(m_device, job.pipeline, nullptr);
             job.pipeline = VK_NULL_HANDLE;
         }
+        if (job.optimization) {
+            SCENE_LOG_WARN("[VulkanDevice] Keeping linked pipeline: " + error);
+            return false;
+        }
         m_rtFailedShaderHash = job.shaderHash;
         VK_ERROR() << "[VulkanDevice] RT pipeline build failed after " << job.seconds << " s: "
                    << error << std::endl;
@@ -1155,32 +1391,32 @@ bool VulkanDevice::installRTPipelineBuild(RTPipelineBuildJob& job) {
                     ", groups=" + std::to_string(groupCount) + ")");
     }
 
-    // Replacing a live pipeline (shaders changed): traces in flight still use
-    // the old pipeline and its SBT.
-    if (m_rtPipeline != VK_NULL_HANDLE) {
-        waitIdle();
-        vkDestroyPipeline(m_device, m_rtPipeline, nullptr);
-        m_rtPipeline = VK_NULL_HANDLE;
-        m_rtPipelineReady = false;
-    }
-    if (m_sbtBuffer.buffer) destroyBuffer(m_sbtBuffer);
+    // Build the replacement SBT before releasing any live pipeline resources.
 
     // SBT layout: [raygen | miss(s) | hit(s) | photon raygen | callable] each entry aligned
     BufferCreateInfo sbtBufInfo;
     sbtBufInfo.size = static_cast<uint64_t>(alignedHandleSize) * groupCount;
     sbtBufInfo.usage = BufferUsage::SHADER_BINDING | BufferUsage::TRANSFER_DST;
     sbtBufInfo.location = MemoryLocation::CPU_TO_GPU;
-    m_sbtBuffer = createBuffer(sbtBufInfo);
-    auto* mapped = m_sbtBuffer.buffer ? static_cast<uint8_t*>(mapBuffer(m_sbtBuffer)) : nullptr;
+    auto nextSbt = createBuffer(sbtBufInfo);
+    auto* mapped = nextSbt.buffer ? static_cast<uint8_t*>(mapBuffer(nextSbt)) : nullptr;
     if (!mapped) {
-        if (m_sbtBuffer.buffer) destroyBuffer(m_sbtBuffer);
+        if (nextSbt.buffer) destroyBuffer(nextSbt);
         return fail("shader binding table allocation failed");
     }
     for (uint32_t i = 0; i < groupCount; i++) {
+        // Linked group order follows the libraries. Keep the original SBT ABI.
+        const auto source = job.linkedIndex.empty() ? i : job.linkedIndex[i];
         std::memcpy(mapped + static_cast<size_t>(i) * alignedHandleSize,
-                    handleData.data() + static_cast<size_t>(i) * handleSize, handleSize);
+                    handleData.data() + static_cast<size_t>(source) * handleSize, handleSize);
     }
-    unmapBuffer(m_sbtBuffer);
+    unmapBuffer(nextSbt);
+    if (m_rtPipeline != VK_NULL_HANDLE) {
+        waitIdle();
+        vkDestroyPipeline(m_device, m_rtPipeline, nullptr);
+    }
+    if (m_sbtBuffer.buffer) destroyBuffer(m_sbtBuffer);
+    m_sbtBuffer = std::move(nextSbt);
 
     const VkDeviceAddress sbtAddr = m_sbtBuffer.deviceAddress;
 
