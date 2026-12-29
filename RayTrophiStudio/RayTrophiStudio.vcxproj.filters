@@ -1808,6 +1808,9 @@
     <ClInclude Include="source\include\Animation\RigWalkRecipe.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
+    <ClInclude Include="source\include\Animation\MusclePose.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
     <ClInclude Include="source\include\Animation\BodyCage.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
@@ -4638,6 +4641,9 @@
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigWalkRecipe.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\MusclePose.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Animation\BodyCage.cpp">

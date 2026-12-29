@@ -344,6 +344,7 @@ double solveLeg(const Rig &rig, const Joints &j, int leg, Frame &f, const V3 &ta
 // ---- gaits --------------------------------------------------------------------------------
 struct Gait {
     double seconds, stride, duty, lift, drop, bob, yaw, roll, flex, tail, neck, nose, ears, fold;
+    double hindSwingLean = 22, hindReachLean = -24;
     double touchdown[4], tailPose[4] = {};
     double variation = 0;
     int seed = 0;
@@ -373,6 +374,18 @@ bool readGait(const json &g, Gait &out) {
         if (!g["fold"].is_number())
             return false;
         out.fold = g["fold"].get<double>();
+    }
+    out.hindSwingLean = 22;
+    if (g.contains("hind_swing_lean")) {
+        if (!g["hind_swing_lean"].is_number())
+            return false;
+        out.hindSwingLean = g["hind_swing_lean"].get<double>();
+    }
+    out.hindReachLean = -24;
+    if (g.contains("hind_reach_lean")) {
+        if (!g["hind_reach_lean"].is_number())
+            return false;
+        out.hindReachLean = g["hind_reach_lean"].get<double>();
     }
     if (g.contains("tail_pose")) { // How the species carries its tail.
         const auto &row = g["tail_pose"];
@@ -412,7 +425,8 @@ Paw pawAt(const Gait &g, bool front, double t) {
     Paw paw;
     paw.offset = {0, y, z};
     paw.lean = front ? periodic({{0, -20}, {d * .5, -9}, {d, 30}, {d + w * .38, g.fold}, {d + w * .78, 5}}, t)
-                     : periodic({{0, -24}, {d * .5, -6}, {d, 30}, {d + w * .35, 22}, {d + w * .80, -24}}, t);
+                     : periodic({{0, -24}, {d * .5, -6}, {d, 30}, {d + w * .35, g.hindSwingLean},
+                                 {d + w * .80, g.hindReachLean}}, t);
     paw.heel = periodic({{0, 0}, {d * .68, 0}, {d, 34}, {d + w * .35, 48}, {d + w * .85, -4}}, t);
     return paw;
 }

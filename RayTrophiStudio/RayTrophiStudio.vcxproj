@@ -4598,6 +4598,7 @@
     <ClInclude Include="source\include\Animation\RigChainIK.h" />
     <ClInclude Include="source\include\Animation\RigAimIK.h" />
     <ClInclude Include="source\include\Animation\RigWalkRecipe.h" />
+    <ClInclude Include="source\include\Animation\MusclePose.h" />
     <ClInclude Include="source\include\Animation\BodyCage.h" />
     <ClInclude Include="source\include\Animation\BirdBody.h" />
     <ClInclude Include="source\include\Api\RtApiRigBody.h" />
@@ -4617,6 +4618,11 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
     
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\MusclePose.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\BodyCage.cpp">

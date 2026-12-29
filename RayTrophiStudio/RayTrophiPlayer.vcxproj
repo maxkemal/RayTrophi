@@ -1612,6 +1612,11 @@
     </ClCompile>
     <ClCompile Include="source\src\Animation\AnimationController.cpp" />
     <ClCompile Include="source\src\Animation\AnimationNodes.cpp" />
+    <ClCompile Include="source\src\Animation\MusclePose.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="source\src\Animation\BodyCage.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>

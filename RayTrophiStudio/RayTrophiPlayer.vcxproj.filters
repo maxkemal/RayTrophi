@@ -624,6 +624,9 @@
     <ClCompile Include="source\src\Animation\AnimationNodes.cpp">
       <Filter>source\src\Animation</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Animation\MusclePose.cpp">
+      <Filter>source\src\Animation</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Animation\BodyCage.cpp">
       <Filter>source\src\Animation</Filter>
     </ClCompile>
