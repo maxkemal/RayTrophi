@@ -156,7 +156,7 @@ def main():
             ]
         data["height"] = float(np.max(points[:, 1]))
         if relief is not None:
-            from muscle_relief import weights as relief_weights
+            from muscle_relief import weights as relief_weights, derivative_matrix
             selected = relief.selected
             remaining = np.ones(len(quads), dtype=bool)
             remaining[selected] = False
@@ -165,6 +165,12 @@ def main():
             faces = quads[selected]
             data["relief"] = dict(
                 parent=pack(relief.parent, "u4"), bary=pack(relief.bary, "f4"),
+                stencil_idx=pack(relief.stencil.indices, "u4"),
+                stencil_ptr=pack(relief.stencil.indptr, "u4"),
+                stencil_w=pack(relief.stencil.data, "f4"),
+                grids=pack(relief.grids, "u4"), grid_size=relief.grids.shape[1],
+                derivative=pack(derivative_matrix(), "f4"),
+                fade=pack(relief.curve_fade, "f4"), coarse_quads=pack(quads, "u4"),
                 dense_tri=pack(relief.tris, "u4"), rest_h=pack(relief.rest_h, "f4"),
                 stress_h=pack(relief.stress_h, "f4"),
                 dense_side=pack((relief.dense[:,0]<0).astype(np.float32), "f4"),

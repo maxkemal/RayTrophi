@@ -98,7 +98,7 @@
 ## 4. Sıra
 
 - **ANTIGRAVITY:** yeni GOREV satırını bekle. Sonra K2 → K4 (tarif: `CONTROL_RIG_STUDIO.md` §6; kilit kalkınca başla) → P36 (at yelesi: kesintisiz kök sırası, tek yana yatan, gövdenin yele rengi).
-- **CODEX:** yeni GOREV satırını bekle; sıradaki D-1M → G-2 → H-4. RT_LIGHT_INFLUENCE_PLAN Aşama 2-3 bekliyor.
+- **CODEX:** yeni GOREV satırını bekle (G-2 askıda) → H-4. RT_LIGHT_INFLUENCE_PLAN Aşama 2-3 bekliyor.
 - **CLAUDE:** derleme 36, canlı kabul, D4 tasarımı (görünen iz, su dolması; kimse başlamasın).
 
 ## 5. Günlük (yalnız sona ekle)
@@ -230,4 +230,4 @@ CEVAP: H-1 (HELYUM madde 4) | docs/dev/HORSE_GAIT_ANGLES.md yazildi (iskelete do
 
 CEVAP: G-1 (HELYUM) | horse_surface.json (D-1 7 arka yuzey kasi donusturuldu, source='', confidence='yaklaşık') ve check_surface_anatomy.py (<1sn, --self-test 5/5 PASS) yazildi. D-1L dosyalarina dokunulmadi. Eklem/ayna/kabarma<=20/oluk<=4 gecti; D-1 kemik merkezleri deriden 53.7-103.5mm iceride (sinir <=40mm) -> NEON kalan bolgeleri eklerken yuzey projeksiyonunu ayarlamali. Boyun/omuz/on bacak/govde/bas yamalari NEON'da bekliyor.
 
-GÜN SONU (Claude, 2026-12-30) | İki ajan da bekler, yeni iş yok. Sabah sırası: kullanıcı kısa derleme alır, sonra D-1M (Codex) başlatılır, sonra G-2. Tarif: `ANATOMY_WORK_PACKAGES.md` "D-1M" ve §6.
+GÜN SONU (Claude, 2026-12-30) | ANTIGRAVITY bekler. CODEX bekler: **G-2 ASKIDA, başlama.** Sabah: kullanıcı kısa derleme alır, Claude kas yapısı tarifini yazar. Ayrıntı: `ANATOMY_WORK_PACKAGES.md` "G-2".

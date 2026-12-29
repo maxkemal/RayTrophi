@@ -224,6 +224,7 @@ if(D.targets){
      (enabled?'   ·   Hacim A / B   %'+fit.volume[i].join(' / %')+(D.skin_ab&&corrected?'   ·   Kas en fazla '+peak.toFixed(1)+' mm':''):'   ·   Kaslar kapalı');
    }else status.textContent='Dinlenme pozu';
    normals(p,n);
+   if(D.relief&&corrected&&relief)quadNormals(p,n,relief.coarseQuads,D.relief.coarse_vertices);
   }
   arrays.forEach((a,k)=>{
    g.bindBuffer(g.ARRAY_BUFFER,attributes[k].buffer);
@@ -272,6 +273,11 @@ const tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex);g.texParameteri(g.TE
    corner,parent:un(d.parent,Uint32Array),bary:un(d.bary,Float32Array),
    rh:un(d.rest_h,Float32Array),sh:un(d.stress_h,Float32Array),
    side:un(d.dense_side,Float32Array),denseTri,
+   stencilIdx:un(d.stencil_idx,Uint32Array),stencilPtr:un(d.stencil_ptr,Uint32Array),
+   stencilW:un(d.stencil_w,Float32Array),grids:un(d.grids,Uint32Array),
+   gridSize:d.grid_size,derivative:un(d.derivative,Float32Array),
+   fade:un(d.fade,Float32Array),coarseQuads:un(d.coarse_quads,Uint32Array),
+   baseNormals:new Float32Array(d.dense_vertices*3),
    game:makeSurface(corner.length,ids,un(d.game_uv,Float32Array),un(d.game_side,Float32Array)),
    dense:makeSurface(d.dense_vertices,denseTri),
    remaining:un(d.game_remaining,Uint32Array),extra:un(d.extra_tri,Uint32Array),
@@ -287,6 +293,38 @@ const tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex);g.texParameteri(g.TE
   const c=D.clips[clip],u=c.loop?phase*c.count:Math.min(phase,1)*(c.count-1);
   const i=Math.floor(u)%c.count,j=c.loop?(i+1)%c.count:Math.min(i+1,c.count-1),t=u%1;
   return c.relief_weight[i].map((x,k)=>x*(1-t)+c.relief_weight[j][k]*t);
+ }
+ function quadNormals(p,n,quads,count){
+  n.fill(0,0,count*3);
+  for(let i=0;i<quads.length;i+=4){
+   const a=3*quads[i],b=3*quads[i+1],c=3*quads[i+2],d=3*quads[i+3];
+   const x=p[c]-p[a],y=p[c+1]-p[a+1],z=p[c+2]-p[a+2],
+         u=p[d]-p[b],v=p[d+1]-p[b+1],w=p[d+2]-p[b+2];
+   for(let k=0;k<4;k++){const t=3*quads[i+k];n[t]+=y*w-z*v;n[t+1]+=z*u-x*w;n[t+2]+=x*v-y*u;}
+  }
+  for(let i=0;i<count*3;i+=3){
+   const r=1/Math.max(1e-12,Math.hypot(n[i],n[i+1],n[i+2]));
+   n[i]*=r;n[i+1]*=r;n[i+2]*=r;
+  }
+ }
+ function denseNormals(surface,r){
+  const p=surface.p,n=surface.n,b=r.baseNormals,N=r.gridSize,d=r.derivative,g=r.grids;
+  n.fill(0);
+  for(let base=0;base<g.length;base+=N*N){
+   for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+    let x=0,y=0,z=0,u=0,v=0,w=0;
+    for(let k=0;k<N;k++){
+     const a=3*g[base+j*N+k],c=3*g[base+k*N+i],da=d[i*N+k],db=d[j*N+k];
+     x+=da*p[a];y+=da*p[a+1];z+=da*p[a+2];u+=db*p[c];v+=db*p[c+1];w+=db*p[c+2];
+    }
+    const t=3*g[base+j*N+i];n[t]+=y*w-z*v;n[t+1]+=z*u-x*w;n[t+2]+=x*v-y*u;
+   }
+  }
+  for(let i=0,k=0;i<n.length;i+=3,k++){
+   const f=r.fade[k],m=Math.hypot(n[i],n[i+1],n[i+2]),a=m>1e-12?f/m:0,bb=m>1e-12?1-f:1;
+   const x=n[i]*a+b[i]*bb,y=n[i+1]*a+b[i+1]*bb,z=n[i+2]*a+b[i+2]*bb;
+   const inv=1/Math.max(1e-12,Math.hypot(x,y,z));n[i]=x*inv;n[i+1]=y*inv;n[i+2]=z*inv;
+  }
  }
  function updateRelief(w){
   if(!relief||!skinArrays||displayMode==="A")return;
@@ -308,14 +346,22 @@ const tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex);g.texParameteri(g.TE
     let x=0,y=0,z=0,nx=0,ny=0,nz=0,col=0;
     for(let j=0;j<4;j++){
      const id=relief.parent[i*4+j],k=relief.bary[i*4+j];
-     x+=p[id*3]*k;y+=p[id*3+1]*k;z+=p[id*3+2]*k;
      nx+=n[id*3]*k;ny+=n[id*3+1]*k;nz+=n[id*3+2]*k;col+=c[id]*k;
     }
+    for(let j=relief.stencilPtr[i];j<relief.stencilPtr[i+1];j++){
+     const id=relief.stencilIdx[j]*3,k=relief.stencilW[j];
+     x+=p[id]*k;y+=p[id+1]*k;z+=p[id+2]*k;
+    }
+    if(i<D.relief.coarse_vertices){
+     const a=i*3,dx=x-p[a],dy=y-p[a+1],dz=z-p[a+2],len=Math.hypot(dx,dy,dz);
+     if(len>.001){const k=.001/len;x=p[a]+dx*k;y=p[a+1]+dy*k;z=p[a+2]+dz*k;}
+    }
     const inv=1/Math.max(1e-12,Math.hypot(nx,ny,nz));
+    relief.baseNormals[i*3]=nx*inv;relief.baseNormals[i*3+1]=ny*inv;relief.baseNormals[i*3+2]=nz*inv;
     const ww=w[relief.side[i]],h=reliefEnabled?(relief.rh[i]*(1-ww)+relief.sh[i]*ww):0;
     q.p[i*3]=x+nx*inv*h;q.p[i*3+1]=y+ny*inv*h;q.p[i*3+2]=z+nz*inv*h;q.c[i]=col;
    }
-   normals(q.p,q.n,relief.denseTri);uploadSurface(q);
+   denseNormals(q,relief);uploadSurface(q);
   }
  }
  function drawRelief(U,w){

@@ -89,6 +89,7 @@ checkpoints, not proof that a later build/listening/physics gate passed.
 | [MOTION_QUALITY.md](MOTION_QUALITY.md) | **REFERANS:** Dört ayaklı hareket denetçisi: ölçüler, sürüm karşılaştırma, en kötü bulgular |
 | [SKIN_EFFECTS_D1K.md](SKIN_EFFECTS_D1K.md) | **REFERANS:** Kaslardan deri düzeltmesi, açı ızgarasıyla eğitim ve ölçümler |
 | [MUSCLE_RELIEF_D1L.md](MUSCLE_RELIEF_D1L.md) | **REFERANS:** Kalçada sık ağ, kas olukları ve ondan pişen normal; ölçümler |
+| [MUSCLE_RELIEF_D1M.md](MUSCLE_RELIEF_D1M.md) | **REFERANS:** Sık ağda eğri bölme ve çizgi ölçümleri |
 | [MOTION_QUALITY_H3.md](MOTION_QUALITY_H3.md) | **REFERANS:** Eylem ölçümleri (yatma, zıplama, yuvarlanma) ve tür düzeltmelerinin önce/sonra tablosu |
 | [HORSE_GAIT_ANGLES.md](HORSE_GAIT_ANGLES.md) | **TASLAK:** At arka bacak açıları ve kemik oranı; kaynaklar doğrulanmadı |
 | [CHARACTER_TISSUE_ROADMAP.md](CHARACTER_TISSUE_ROADMAP.md) | **AKTİF 2026-12-29:** Kas ve doku araştırması, at ölçümleri, C++ kas çekirdeği |

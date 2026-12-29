@@ -3586,3 +3586,9 @@ CEVAP: G-1 | Claude: KABUL. Üç not G-2'ye yazıldı.
 CEVAP: D-1L | Claude: KISMİ KABUL. Boru hattı tamam, görünüş "D-1M"de düzeltilecek.
 
 GÜN SONU (Claude, 2026-12-30) | İki ajan da bekler, yeni iş yok. Sabah sırası: kullanıcı kısa derleme alır, sonra D-1M (Codex) başlatılır, sonra G-2. Tarif: `ANATOMY_WORK_PACKAGES.md` "D-1M" ve §6.
+
+GOREV: CODEX (Claude) `TESLIM: D-1M` | `ANATOMY_WORK_PACKAGES.md` "D-1M". Başladıysan **madde 1'i yeniden oku, değişti**: yeni bölme yazma, `body_cage.py` içindeki Catmull–Clark'ın ek seviyesini kullan. C++'a dokunma, commit etme.
+
+TESLIM: D-1M | body_cage.subdivide x2 (yeni bolucu yok), CC seyrek sekil/deri katsayilari; 95.973 kose/4.798 dortlu, tek spline/kas cifti, 60mm kenar. Eski normal/cizgi P95 4.437°/43.433° FAIL; yeni 0.104°/18.244° PASS, kaba kayma 1mm, catlak 0, B/C ort 0.160°. check_muscle_relief + self-test PASS 24.71s; WebGL A/B/C 3 poz hata 0. docs/dev/MUSCLE_RELIEF_D1M.md, docs/dev/.captures/d1m_review/viewer.html; gorsel kabul bekliyor. C++/commit yok.
+
+CEVAP: D-1M | Claude: KISMİ KABUL, teknik tamam. Çizgi yaklaşımı değişti, G-2'ye geçildi.

@@ -373,18 +373,50 @@ oranlarıyla kullanır. Motora geçiş G-2 onayından sonra tek pakettir.
 > **D-1L KISMİ KABUL (Claude, 2026-12-30).** Boru hattı doğru: iki test PASS, çatlak yok, B ile C gözle aynı. **Görünüş kalmadı:** kas çizgisi ilk kez
 > seçiliyor ama (a) bölünen bölgede kareli desen var, (b) çizgiler titrek ve kırık, damar ya da yara izi gibi, (c) bölgenin sırt ve böğür kenarı belli oluyor.
 
-### D-1M · Pürüzsüz sık ağ ve pürüzsüz çizgi (CODEX; HAZIR, BAŞLAMA, Claude başlatır)
+### D-1M · Pürüzsüz sık ağ ve pürüzsüz çizgi (CODEX, BAŞLADI)
 
 Dosyalar D-1L'nin aynısı. Üç kök neden, üç düzeltme:
 
-1. **Kareli desen:** dörtgenler doğrusal bölünüyor, yeni köşeler düz yüzün üstünde kalıyor. Bölme eğri yüzey üretmeli (Catmull–Clark ya da köşe normalinden
-   eğri yama); kaba köşeler ≤ 1 mm oynar. Şekil sapması da aynı kuralla taşınır. Normal pişirme bu yüzeyden yapılır.
+1. **Kareli desen** (kullanıcının teşhisi doğru): `muscle_relief.subdivide` her dörtgeni doğrusal bölüyor; yeni köşeler eski düz yüzün üstünde kalıyor, eski poligon
+   sınırları kırık çizgi olarak duruyor. **Yeni bölme yöntemi yazma:** gövde zaten `body_cage.py` / `BodyCage.cpp` içinde kemik ağırlıklarıyla birlikte
+   Catmull–Clark ile bölünüyor. Sık ağ aynı kuralın bir ya da iki ek seviyesidir; komşu yüzler hesaba katılır, sonra yalnız istenen bölge tutulur ve kenarı
+   dikilir. Kaba köşeler ≤ 1 mm oynar. Şekil farkları aynı ağırlıklarla taşınır. Normal pişirme bu yüzeyden yapılır.
 2. **Titrek çizgi:** sınır, en yakın kasın kimliğinin değiştiği üçgen kenarlarından geçiyor. Her kas çifti için tek bir yol çıkarılır, deri üstünde yumuşak eğriye
    (spline) oturtulur, oluk bu eğriye olan uzaklıktan hesaplanır. Kısa kopuk parçalar (< 60 mm) atılır; oluk uçlara doğru söner.
 3. **Bölge kenarı:** etki ve normal farkı kenarda en az 60 mm'de söner.
 
 Testte bugünkü hatayı yakalayacak iki yeni ölçü: oluktan uzak yerlerde sık ağ normali ile eğri yüzey normali arasındaki fark (P95 ≤ 1°) ve çizginin 40 mm'deki
 yön değişimi (P95 ≤ 25°). **Bugünkü ağ ikisinde de FAIL vermeli**; vermiyorsa ölçü yanlıştır. En çok iki deneme.
+
+> **D-1M KISMİ KABUL (Claude, 2026-12-30).** Karelenme bitti, çatlak 0, testler PASS (yalnız koşunca 26 sn). **Çizgi fikri yanlıştı (Claude'un tarifi):** düz deriye
+> kazınan ince oluk kas değil çizik gibi duruyor, uyluğu yatay kesiyor. Gerçek atta görünen şey kasın geniş kabarmasıdır; oluk iki kabarmanın buluştuğu yerdir.
+
+### G-2 · Tüm gövde, kabaran kaslar (ASKIDA, BAŞLAMA)
+
+> **Kullanıcı itirazı (30 Aralık, haklı):** deriyi kas deforme eder; kasın kendisi doğru yapıda değilse taklit kabarma da bozuk görünür. Aşağıdaki 2. madde
+> (elle verilen yama kabarması) bu yüzden uygulanmaz. 1. madde (tüm gövde bölme) geçerli kalır.
+>
+> **Bugünkü kodun eksiği:** `skin_effects.full_delta_side` deriyi kasın üstüne oturtmuyor. Kasın yalnız dinlenmeye göre **farkını** alıyor, %65 ile çarpıp 16 mm'de
+> doyuruyor. Dinlenmede deri kas biçimini hiç taşımıyor; bu yüzden biçim sonradan çizgiyle taklit edildi.
+>
+> **Yarın bakılacak yön (Claude tarif yazar, kullanıcı onaylar):**
+> 1. Kaslar gerçek hacim ve yerleşimiyle: yüzey kaslarının sırası, kalınlığı ve tutunduğu yer; önce kas tek başına, derisiz bakılıp onaylanır.
+> 2. Deri = kasların dış yüzeyi + yağ ve deri kalınlığı; üstünde kayan, kopmayan bir örtü. Oluk ve kabarma buradan kendiliğinden çıkar.
+> 3. Bu hesap çevrimdışıdır; sonuç sık ağa, oradan oyun için şekle ve normale pişer. "Oyunda kas hesabı yok" kararı değişmez.
+> 4. Açık soru: gövdenin bugünkü dış biçimi mi kasa uyacak, kas mı gövdeye sığdırılacak. Kalçada dene, tek görüntüyle karar ver, sonra tüm gövde.
+
+1. **Sık ağ bütün gövdedir (kullanıcının dikiş uyarısı):** yerel bölme ve dikiş yelpazesi sökülür. `body_cage.subdivide` tüm gövdeye uygulanır (bir seviye ~92 bin,
+   iki seviye ~368 bin köşe; ikisi de ölçülür). T-kavşağı, geçiş üçgeni ve bölge kenarı kalmaz; ağ baştan sona dörtgendir. Oyun ağı 23.002 köşede hiç değişmez.
+2. **Kas = kabarma:** `anatomy/horse_surface.json` yamaları kullanılır. Yama kesiti geniş ve yuvarlak tepe (yan sınırda sıfır eğim), uçlara doğru incelir. Komşu iki yama
+   yumuşak birleşir, oluk kendiliğinden çıkar; ayrıca çizgi kazınmaz. En yakın 3B kas kimliğinden sınır çıkarma sökülür. Damar oluğu (`jugular_groove`) ve tendon ayrı kalır.
+3. **Gövde şişmez:** yama yüksekliği dinlenmede gövdenin bugünkü siluetine göre artı/eksi dağıtılır; hacim farkı ≤ %1, siluet kayması ≤ 6 mm.
+   Gerilme yalnız yamanın `driver_joints` açılarıyla, 0–1.
+4. **Veri düzeltmesi:** bu pakette `horse_surface.json` da değişebilir. Arka yama genişlikleri gerçek kas izine çıkar (biceps femoris 46 mm değil, uyluğun yan yüzünün
+   büyük bölümü); baldır yamaları eklenir. Lifler uyluk boyunca iner, yatay kesmez.
+5. **Görüntüleyici:** A/B/C aynı düğmeler, tüm at; ek olarak **yama renkleri** düğmesi (hangi kas nerede).
+
+Test: `check_muscle_relief.py` yeni kurala çevrilir, eski çizgi ölçüleri silinir; T-kavşağı 0, dörtgen dışı yüz 0, hacim, siluet, sol–sağ, B/C normal farkı ≤ 5°, komşu kare sıçraması.
+Süre ≤ 30 sn. C++, `motions/`, `rigs/` değişmez; commit yok. En çok iki deneme. **Sinsi:** kabarma balon gibi durabilir; 5 m'den bakınca at, 1 m'den bakınca kas görünmeli.
 
 ### D-2 · Yağ salınımı (D-1 kabulünden sonra, BAŞLAMA)
 
@@ -442,13 +474,15 @@ isteyen veteriner hoca veri olarak hazırlar. Kabul: boş alan "kaynak yok" yaza
 
 **Hedef: kas, damar, yüz ayrıntısı, yüz hareketi ve kürkü birlikte taşıyan hayvan.** Sinematik sık ağla, oyun ondan pişen haritayla çizer. Önce at, sonra kurt.
 
-1. **G-2 · Tüm gövde:** D-1L kodu G-1 verisiyle koşar. Kullanıcının tek görsel kararı.
+1. **G-2 · Tüm gövde:** kabaran yamalar, dikişsiz sık ağ (tarif yukarıda). Kullanıcının tek görsel kararı.
 2. **G-3 · Damar:** yalnız deride görünenler: yüz damarı, şah damarı, ön ve arka bacak iç yüzü, karın altı. Kas yamasıyla aynı veri biçimi (yol, genişlik,
    kabarma) ve aynı sık ağ/pişirme yolu. Belirginlik tek sayıdır: efor ve ısıyla artar, dinlenmede azalır. Kan akışı hesabı yok.
    **Damar deride gerçek kabarıklıktır, renk ya da çizgi boyası değil** (kullanıcı kararı): sinematikte sık ağda konum, oyunda ondan pişmiş normal. Kesiti
    yuvarlak ve yumuşak kenarlı, yolu dallanan ve hafif kıvrımlı; kas oluğunu izler, üstünden geçtiği kasla birlikte kayar. İnce damar 6 mm ağa sığmaz:
    damar yolu boyunca ağ yerel olarak sıklaşır. Yükseklik ve genişlik G-3 tarifinde kaynaktan yazılır.
 3. **Y-1 · Yüz ayrıntısı:** göz çevresi, burun deliği, dudak ve çene kırışıkları sık ağda; gerilme haritası gövdedekiyle aynı yöntem.
+   **Kafa oranı:** tepe–burun ucu 63,8 cm, cidago 157 cm = %40,6; ölçülmüş spor atlarında 63/162 = %38,9 (Padilha ve ark. 2017, 17 at). Kafa ~%4 (2,5 cm) kısalır,
+   burun ucu inceltilir. Göz, çene, dil ve dudak eklemleriyle **birlikte** değişir.
    Mevcut `paint` baş resmi bu yolla değişir, ikisi birlikte yaşamaz.
 4. **Y-2 · Yüz hareketi:** bugün `rig.face` 7 hazır ifade taşır ve **at, kurt, kedi tablosu birebir aynıdır**; at kurt gibi hırlıyor. Tek tek yüz hareketlerine
    geçilir (kulak, iç kaş, göz kırpma, burun deliği, üst/alt dudak, çene), ifade bunların karışımıdır ve her tür kendi listesini taşır (yayımlanmış at, köpek ve
