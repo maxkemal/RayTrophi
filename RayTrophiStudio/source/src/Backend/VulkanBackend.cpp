@@ -3,6 +3,7 @@
 #include "Backend/VulkanMaterialTextureBinding.h"
 #include "../Hair/HairCinematicLighting.h"
 #include "../Hair/HairRtPhysicsUpload.h"
+#include "../Hair/HairRtPrepassTiming.h"
 #include "Backend/VulkanRtSampleBatch.h"
 #include "Backend/VulkanRtProbePass.h"
 #if defined(RT_PLAYER) && (defined(_WIN32) || defined(__ANDROID__))
@@ -988,7 +989,7 @@ void VulkanDevice::shutdown() {
         // First: a compile worker still uses the device, the layouts and the cache.
         shutdownRTPipelineBuild();
         vkDeviceWaitIdle(m_device);
-        Hair::GpuPhysics::releaseDevice(*this);Hair::RtPhysicsUpload::release(m_device);
+        Hair::GpuPhysics::releaseDevice(*this);Hair::RtPhysicsUpload::release(m_device);Hair::RtPrepassTiming::release(m_device);
 
         acousticPass.reset();
         acousticSurfacePass.reset();
@@ -11196,7 +11197,9 @@ void VulkanBackendAdapter::recordHairPrepass(VkCommandBuffer cmd) {
     if (!m_device->m_blasList[blasIdx].externalGeometry) return;   // not the GPU hair BLAS
 
     // 1. Expand guides -> segment SSBO + AABB buffer (device-resident, no upload).
+    const auto timing=Hair::RtPrepassTiming::begin(m_device->getDevice(),m_device->getPhysicalDevice(),m_device->getComputeQueueFamily(),cmd,m_device->m_blasList[blasIdx].aabbCount,uint32_t(m_hairGpuDispatches.size()),m_hairAnyDynamic);
     m_device->recordHairExpand(cmd, m_hairGpuDispatches);
+    Hair::RtPrepassTiming::expanded(cmd,timing);
 
     // 2. compute write -> AS build read.
     VkMemoryBarrier b1{}; b1.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
@@ -11207,7 +11210,8 @@ void VulkanBackendAdapter::recordHairPrepass(VkCommandBuffer cmd) {
 
     // 3. Refit the hair BLAS in place (full MODE_BUILD every frame for dynamic hair, whose
     //    chaotic motion would otherwise degenerate a refit-only BVH — see recordHairBlasRefit).
-    m_device->recordHairBlasRefit(cmd, blasIdx, m_hairAnyDynamic);
+    const bool updated=m_device->recordHairBlasRefit(cmd, blasIdx, m_hairAnyDynamic);
+    Hair::RtPrepassTiming::end(m_device->getDevice(),cmd,timing,updated,m_device->m_blasList[blasIdx].refitCount==0);
 
     // 4. Hair BLAS build -> raygen read (the trace immediately follows in this cmd).
     //

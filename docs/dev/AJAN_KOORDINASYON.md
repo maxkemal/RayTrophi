@@ -294,3 +294,7 @@ TESLIM: SAÇ-GPU-3 | Raster 10/10 PASS: uzun guide native60tick + live130tick/8,
 SORU: SAÇ-RT-1 | Kullanıcı raster kabulünden sonra cinematik Vulkan RT yoluna geçişi istedi. Önce aynı 1,11M fixture gerçek RT hazırlık/AS/render ölçüsü; VulkanBackend yalnız dar hair upload bağlantısı gerekirse.
 
 TESLIM: SAÇ-RT-1 | KISMİ: 1,11M full RT, CPU fixed0, GPU shadow45tick/2,957M bit eş; pack42,18→7,66ms, transfer5,29→2,28, A/B PNG SHA eş, root .000349mm; toplam2,07pose/s değişmedi. GPU trace362ms; tanı uzun~333–592ms vs coat36–41ms (fresh guide SHA farkı, kesin speedup değil). Linked sıcak.126–.485s; cold volume348s. 7+3+2 Studio TU, 6 Player /Zs, SPV/guard/audit, exit0; RT1Final.exe, ana exe korundu. SAC_RT1.md; next AS/trace, HDR açık.
+
+SORU: SAÇ-RT-2 | Kullanıcı coat saçılma maliyeti ve dikkatli devam istedi; özel GPU expand/BLAS timestamp ile trace ayrımı, aynı pose/quality tanı. VulkanBackend yalnız hair prepass/cleanup.
+
+TESLIM: SAÇ-RT-2 | KISMİ: coat aynı guide SHA 3bounce38,79ms, bounce0 tanı27,49, shadow0 38,60, restore38,50. GPU134/134: coat expand29,26/refit4,88; full28,999/build37,25; uzun3,28/build10,37. Shadow tangent shader A/B sabit guide/3bounce, ~1% varyans içi RED, SPV değişmedi. Linked hair hot .077s. Studio ayrı profil link/Player /Zs, no crash. SAC_RT2.md; next GPU bind cache + BLAS split. Ana exe korunuyor.
