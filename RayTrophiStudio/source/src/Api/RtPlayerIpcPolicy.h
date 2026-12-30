@@ -232,6 +232,7 @@ inline bool supportsMethod(const std::string &method) {
          method == "anim.trigger_graph_param" ||
          method == "anim.state_machines" || method == "anim.force_state" ||
          method == "rig.face.get" || method == "rig.face.set" ||
+         method == "rig.anatomy.get" || method == "rig.anatomy.set" ||
          method == "anim.physical.secondary" ||
          method == "anim.physical.configure" ||
          method == "anim.physical.impact" ||

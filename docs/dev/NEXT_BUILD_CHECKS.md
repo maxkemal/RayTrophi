@@ -2,7 +2,93 @@
 
 > **Durum:** CANLI — 2026-12-28 gün sonu. Aşağıdaki her madde kendi başına, boş sahnede koşar.
 
-## Sıradaki derleme: hayvan yürüyüşü (30 Aralık)
+
+
+
+## Sayaç düzeltmesi (derleme bekliyor, tek başına derleme gerektirmez)
+
+1. `rt_cinematic_character_ipc.py --live --confirm-empty-scene` çıkış kodu 0 olmalı. Bozuksa `optimization_evidence` içindeki `shape_fallback_calls` artık GERÇEK yavaş yolu gösterir.
+2. `rt_sin1c_project_lifecycle.py --live --confirm-empty-scene`: taban artık atsız render sonrası; attan sonra fark ≤500 MB.
+
+## (✔ derlendi 20:09, CANLI KABUL) SİN-1C + HIZ-1 ek / SİN-1B rest
+
+- SİN-1C: ProjectManager.cpp, VulkanBackend.cpp, RigPoseAuthoring.cpp + dar DeferredCpuSkinning.h; HairSystem_Skinning.cpp + private HairGuideFramePolar.h; RtIpcMethodDescriptors.cpp (descriptor overlay) + scene_ui_hierarchy.cpp. VulkanDenoiserCuda.cpp (Studio CUDA external memory), VulkanBackend.cpp proje sınırında extent/AOV retirement; /Zs nihai 12/12, gerçek exit=0. SIN1C_LIFECYCLE.md kesin denetim matrisi. SPV/kanonik asset/arayüz değişmedi; HIZ-1 ve SİN-1B ek düzeltmeleri de aynı build.
+- Eski 18:13 motor gerçek poz/bellek FAIL: boş 691 MB, gallop→head 9.129 MB, project.new 4.774 MB; aynı adlı deri eski poz, kürk yeni. Kürksüz OIDN render→new 2.268 MB kalıntı. Yeni exe için ayrı boş oturumda test: python -B scripts/test/rt_sin1c_project_lifecycle.py --live --confirm-empty-scene. Taze head referansı↔gallop Animated frame15 sonrası head↔project.new sonrası head, ilk gerçek render CPU örneklemesinden önce; renk/köşe, her new sonrası üç okuma tek tek boş+500 MB içinde.
+- HIZ-1 ek ve SİN-1B rest kabulü aşağıdaki aynı build içindir: canlı rt_cinematic_character_ipc.py, 0 static_upload, dönüş fallback=0 ve update_geometry <9 ms, hiz1_hair_roots.rest <=0.3mm, gerçek et/efor hareketi.
+- EV kontratı: agent.describe camera.set_ev_compensation yalnız physical, manual/auto saklar ama uygulanmaz; physical EV +1 kamera çarpanı 2, post.set_exposure lineer kazanç her kipte çalışır. Doymamış gerçek PNG kontrolü.
+- Görünüm: docs/dev/.captures/sin1c/horse_sin1c_{rest,gallop,head}.rtp; 1M + 50.624 uzun tel, final peak 4.003 GB (18:13), <=6 GB görsel adayda geçti. Gallop UI'de Scene→Pose→Sin1Gallop→Scene→Animated→frame15. Aynı ışıkla tüy açık/kapalı; kısa tüy karın bantlarının azalması ve kök/yeleyi kontrol et. Yeni 256 spp head no denoise, küçük fireflies kalıyor; görsel karar kullanıcı/Claude. Rapor SIN1C.md, SIN1C_BELLY.md, SIN1C_EXPOSURE.md, SIN1C_LIFECYCLE.md.
+
+## HIZ-1 ek düzeltme + SİN-1B madde 6 (tek derleme, Codex tesliminden sonra)
+
+`VulkanBackend.cpp`, `VulkanShapePass.cpp` (+ Codex'in palet düzeltmesi). Başlık düzeni ve shader değişmedi, artımlı.
+
+1. `rt_cinematic_character_ipc.py --live --confirm-empty-scene` (boş sahne; açılış küpünü sil) baştan sona PASS. `static_upload` oynarken 0 olmalı; >0 ise bağ hâlâ her karede kuruluyor.
+2. Sinematik → oyun → oynat: `accel.vulkan_shape.fallback` 0, `update_geometry` 9 ms'den düşük. Yüksekse toplu yol yine düşüyor.
+3. **Sinsi:** kas/et kabarması donar ama at yürür. Et salınımı `rig.anatomy.get` ile VE gözle hareket etmeli; bağ artık korunduğu için eski ağın verisi kalmış olabilir (kaliteyi iki kez değiştirip bak).
+4. SİN-1B rest skin snapshot: Player/Studio 4/4 /Zs, native test_cinematic_rest_palette.cpp 5/5 PASS. Dar header (3 TU) ve private helper. Aynı canlı testte hiz1_hair_roots.rest maksimum <=0.3 mm (eski 199 mm FAIL), gerçek rest palette, CPU fresh ancak tam palet varsa. Eşikleri gevşetme. SİN-1B üç 128 spp PNG ve kanonik RTP açılışları 18:13 PASS, yeni rest kaynak düzeltmesi bu exe'de değildir. docs/dev/SIN1B.md.
+
+## (✔ derlendi 18:13, CANLI KABUL) HIZ-1
+
+HIZ-1 18:13 canlı KABUL: 5,7 → 28fps. SİN-1B yeni kanonik UV asset ve üç ayrı RTP 18:13 ana Studio ile doğrulandı. Eski runtime_1608 kaldırıldı.
+
+18:03 Player düzeltmesi: RtApi ortak deferred include ve ShapeBinding başarılı uygulama revizyonu; iki hedefte üçer TU /Zs 0 hata. Tam build/link tekrar alınmalı; docs/dev/HIZ1_BUILD_FIX.md.
+
+1. Studio/Player x64 Release **tek artımlı derleme** (16:08 tabanına HIZ-1); yeni `mesh_shapes.spv` hem source hem Release HIZ ile beraber (binding1 weights, eski exe ile kullanma). Geniş ortak header yok. `HIZ1_SHAPE.md`, `HIZ1_AUTHORING_CPU.md`, `HIZ1_CPU.md`, `HIZ1_VERIFICATION.md`.
+2. Ayrı **boş ve atıl Studio Vulkan oturumu**: `python -B scripts/test/rt_cinematic_character_ipc.py --live --confirm-empty-scene --report docs/dev/.captures/hiz1_review/live_verification.json`. Eski M-1/M-1B kabul maskeleri, xray, pose, effor, game/face ve RTP korunur; kuyruk >.05° dörtnalda (yürüyüşte eski .01°). Material, 24fps timeline, capture açık; game/cine/cine effects off gerçek presented `display_frames` FPS, hedef cine **≥20**. 19,5/5,7/12 eski karşılaştırmadır, yeni FPS henüz ölçülmedi. Warm `shape.record>0`, static upload/CPU demand/CPU clear yok, visible CPU deferred, gizli skip. Ardından pause/pick/samples `cpu_samples_fresh` ve actual visible CPU positions Python ≤.5mm; GPU readback değildir.
+3. Aynı test roll 128 guide root gerçek held pose skin triangle ≤.3mm ve hareket; GPU child direct readback yok. Elle de HIZ yeni SPV ile Material/RayFusion/Vulkan RT, CPU render'e geçişte ilk tampon temizliği, kısa/uzun kürk kökleri ve pose-edit/selection; stale CPU AOV yok. Ölçüm `perf.list` scoped kayıtlarıyla, GPU/device failure fallback ayrıca kontrol.
+4. SİN-1 yerel aday `docs/dev/.captures/sin1/` 3x48spp PNG ve `sin1_gallop_3s.mp4` (72 gerçek frame; 1680x945 raw). `horse_sin1_gallop.rtp` **yalnız eşlik eden runtime_1608 ve yerel UV-split horse.rtanat** ile mevcut aday; HIZ yeni derlemeyle eşlik eden UV asset'in yerel kopyası uyumlu tutulmadan ana asset ile açma. FHD hedefi/old viewport sınırı ve 8spp firefly, yele/göz görünümünü kullanıcı değerlendirir. docs/dev/SIN1.md. Depoya atma; G-3/Y-1/Y-2 başlatma.
+
+## (✔ derlendi 16:08, CANLI 30 Aralık) M-1B + K-1A
+
+Sonuç: salınım, saydam görünüm, kürk kökü, yoğunluk (1M) ve ışık geçti. `rt_cinematic_character_ipc.py` yalnız kuyruk denetiminde FAIL (ölçüm yürüyüşte, HIZ-1). Oynatma yavaş: HIZ-1. Yuvarlanma ve 2M/4M tel denenmedi.
+
+Kaynak ve bağımsız denetimler hazır; canlı Studio/GPU sahnesi kullanıcı derlemesinden sonra. 14:44 M-1 kabul edilmiş derlemeyi geri alma. SİN-1 başlanmadı.
+
+1. Studio/Player x64 Release **tek artımlı derleme** (PANEL-1 + M-1B + K-1A). Değişen SPV'lerin kaynak/Release kopyalarını beraber al: M-1B 12 raster variant, `hair_expand` (vk1.1/1.2), RT `hair_closesthit` ve `raygen`/DI/R5 variantları. Shader/push/descriptor boyutu sabit; yeni GuideBuf ek veri ve opt-in material flag aynı paket. Yeni at `hair_collision_capsules` body JSON. Başlık maliyet kuralına uyuldu; HairBSDF.h/IBackend.h/HairUI.h değişmedi. /Zs tam derleme/link değildir.
+2. PANEL-1 mevcut 1–6 manuel denetim ve M-1B: boş, atıl Studio sahnesi → oluştur/Play (seçili klip; `pose_source=authored_clip`), Cinematic ve Game. M-1B tek doğrulama: `python -B scripts/test/rt_cinematic_character_ipc.py --live --confirm-empty-scene --report docs/dev/.captures/m1b_review/live_verification.json`. 12 stride ve gerçek frame, effort/swing/abd >0, pause/pose edit state bit eşit, Game FleshSwing/Face/secondary, gerçek rig rest mismatch; görünür CPU sample ≤.5mm (GPU readback değil), 14:44 mask/counters korunur. RT kas/deri opacity .40/.12, transmission0; Material/RayFusion screen-door coverage ile kemik ve kas okunmalı, cam/lekeler olmamalı, görünümden çıkış ve RTP reopen özgün malzemeler. Gerçek canlı görsel kabulü elle de kontrol et.
+3. Yeni, ayrı atıl sahnede sinematik at, mevcut `hair.*` (mesh map) ile küçük kısa gövde groom (4 CP, bölmesiz, 2–6mm, scalp bağlı) ve mevcut BodyMane uzun yele/kuyruk. Rest, yürüyüş ve `roll`; kökler deriden ayrılmamalı (bağımsız gerçek RTX3060 fixture 0.000205mm, CP eşliği0.001413mm; canlı sahne ayrı). Kısa gövde tüyünde fizik yok, uzun groom dinamik. Pause/ayar değişikliğinde simulated time ilerlemez, dönen ve hızlı gövdede ataleti gözle. 24 tahmini kapsül ile yele boyuna/kuyruk bacağa girmemeli; proxy fixture başarısı gerçek bütün mesh teması garantisi değil. Roll'de uzun tel gerilme/komşu hacim itmesini gözle (12-root proxy fixture 20,242mm max segment uzaması); tel-tel tam çarpışma değil.
+4. Aynı disposable groom, Vulkan RT: `python -B scripts/test/rt_hair_cinematic_lighting_ipc.py --groom <groom-adı> --disposable-scene`. `hair.update` sadece `cinematic_bounces=0/1/4/16`, sıçrama sayısı render max_bounces içinde. Kapalı legacy; açıldığında R/TT/TRT/MS yön örneklemesi, emissive tek kez, sabit ambient/glow yok. Beyaz fırın (enerji ≤1), kapkaranlık ortam (emission=0) siyah, gök/başka tel görünürlük; gerçek RT render ile kontrol et. Kayıt-aç ve Undo'da değer korunmalı; saçın kök/segment sayısı değişmemeli.
+5. Yoğunluk **yeni boş disposable scene**: önce güvenli 1M cap `python -B scripts/test/rt_hair_density_ipc.py --live --confirm-empty-scene --max-strands 1000000 --report docs/dev/.captures/k1a_density/live_1m.json`; sonra VRAM yeterliyse aynı komut capsiz 0.5/1/2/4M. Betik VRAM guard, gerçek GPU bellek ve host setup/refit süresi; doğrudan GPU BLAS/refit timestamp yoksa PARTIAL (rt time ile karıştırma). Known segment+AABB alt sınırı260/520/1040/2080MB, guide region+BVH/scratch ek; 8mm kıvrımlıda K=1 her zaman yeterli değil. Kaydet-aç/Player smoke ayrı boş sahnede; eski hair.bake_game_fur yolu değişmez.
+6. **Sinsi:** Kök başlangıcı doğru olup roll'de kopması, GPU nearest3/child shape koşturulurken hidden groom materyal slotlarının şaşması, uzun tel kapsül sınırı yüzünden gerilme, ya da beyaz fırında 1'den büyük enerji. Bu gerçek render/animasyon kapılarını atlama. Sonuç `M1B_CLOCK.md`, `M1B_XRAY.md`, `M1B_VERIFICATION.md`, `K1A_ROOT.md`, `K1A_DENSITY.md` `K1A_DYNAMICS.md`, `K1A_LIGHT.md`.
+
+## PANEL-1 · Character Studio sadeleştirme (✔ derlendi 16:08, panele kullanıcı bakacak)
+
+`CharacterStudioPanel.cpp` ve `RigEditingUI.cpp`; başlık değişmedi, artımlı. `/Zs` PASS, canlı görülmedi.
+
+1. Build → Skeleton → `Advanced rig editing` aç: ImGui kimlik uyarısı YOK. Varsa ortak bir bölüm yine iki kez çiziliyor.
+2. `+` → Horse → `Create character`: panel Animate'e geçer, at yürümeye başlar. Durağan kalırsa solda hata metnine bak.
+3. Başka harekete tek tık: hemen o hareket oynar, zaman çizelgesinin sonuna dek sürer. Bir adımda donuyorsa `cycles` hesabı bozuk.
+4. Solda `Quality` = Cinematic, `View` = Muscles: at oynarken değişir.
+5. `Pause`, `Stop`, kare sürgüsü ve `Save clip` çalışır; `Save clip` tek döngü yazar.
+6. **Sinsi:** at yürür ama et ve karın donuktur. M-1B aynı derlemede olmalı; `rig.anatomy.get` içinde `swing_bind_weights` sıfırdan farklı olmalı.
+
+## (✔ derlendi 14:44, CANLI 30 Aralık) M-1 + ÖNB-1B
+
+Sonuç: yükleme, üç çizim kipi, maske 12/12, yürüyüş konumu, Python, kaydet-aç ve oyuna dönüş geçti. Kalan: Character Studio'da seçili klip oynarken et/karın salınmıyor; Saydam görünüm bozuk; rig uyuşmazlığı reddi beklenen metinle gelmiyor (hepsi M-1B). Canlı test bu yüzden sonunda FAIL verir.
+
+Kaynakta sinematik at, derleme/link ve CANLI GPU deneyi bekliyor. /Zs C++20 denetimi ayrı raporlar `M1_CORE.md`, `M1_API.md`; veri `M1_DATA.md`. **K-1A/SİN-1 başlanmadı.**
+
+1. Studio ve Player x64 Release **bir kez artımlı** derle (eski KAVAL-1/ÖNB-1/ÖNB-1B ile birlikte). `horse.rtanat` hem kaynakta hem çalışma dizinindeki `assets/characters/cinematic/` altında 80.583.629 bayt olmalı; Player masaüstü `bodies/*.json` da gelir. CMake desktop zaten bütün assets'i kopyalar; Android sürümüne ağır veri zorunlu değil. Shader/descriptor ABI/SPV değişimi yok. Derleme sonrası eski exe ile karıştırma.
+2. Boş, atıl Studio sahnesi: `Character Studio` → at oluştur → `Anatomy / Quality`. Varsayılan `Game (current body)` önceki gövdeyle aynı. `Cinematic` seç; Deri, Kaslar, İskelet ve Saydam karşılaştır (Material, RayFusion, Vulkan RT). İskelet kontrol çizgisi değil gerçek kemik ağı; kas+zar/deri/göz ayrı mesh. Tek at; aynı eklem/ayak konumu, yürüyüş/dörtnal/otlama. ÖNB-1B ön-alt kırışığı dinlenmede kalktı; graze omuz/karın küçük katı ve mandibula eski kusuru biliniyor, görsel kabul ayrı.
+3. Aynı **boş ve kaydedilmemiş atıl sahne** ile tek test: `python -B scripts/test/rt_cinematic_character_ipc.py --live --confirm-empty-scene --report docs/dev/.captures/m1_review/live_verification.json`. Önce tüm sahne temiz olmalı; betik kendi geçici sahnesini kurar/kaydeder/açar ve sonunda temizler. Kendi çalışma sahnenizi bu doğrulama için kullanmayın. Game eski/geri dönüş, dört görünüm, kaydet-aç, efor/salınım ve hata yolları, gerçek RT zaman damgası/VRAM. CPU sample Python ≤0,5mm; GPU şekli doğrudan GPU readback ile doğrulanmazsa NOT_DIRECTLY_MEASURED, sahte PASS değil. Vulkan RT/RayFusion/Material görsel eşliği ayrıca elle.
+4. `python -B scripts/test/rt_cinematic_character_ipc.py --offline` kaynak verisi: 55 eklem, 5 ağ ve 4 pose × e0/.25/1; max float32 taşıma 0,000419mm (canlı poz farkı değildir). Kayıtlı `quality/view/effort_multiplier/swing` geri gelir; dosya yok/rig yanlışsa açık hata, eski game gövdesi korunur. IPC `rig.anatomy.get/set`; Python `rig.anatomy_get/anatomy_set`.
+5. **Sinsi:** Saydam görünümde deri/kas saydam malzeme üzerinden kemik görünür olmalı. Dinamik salınım ve karın/nefes, gerçek backend çizdiği ağda hareket etmeli, rig/IK yeri değişmemeli. Sadece `rig.anatomy.get` loaded=true görmek yeterli değil. RT GPU süre/bellek farkını canlı JSON'dan kaydet; CPU diagnostic GPU readback değildir.
+
+## (✔ derlendi 12:14, CANLI 30 Aralık) yuvarlanma, sıçrama ve göz
+
+11 tür, 360/362 PASS (sınır 0,1 mm). Kalan iki fark: ayı `hit` tek kare 5,97 mm, tavşan `death` 1,08 mm (H-5). At gözü Studio görüntüsünde temiz. `roll`/`leap` hareketine gözle bakılmadı, yalnız sayısal.
+
+`RigMotionSolver.cpp`, `RigBodyMotion.cpp`, `BodyCage.cpp`; başlık değişmedi, artımlı. Yeni/değişen `motions/`, `rigs/dog.json`, `bodies/{horse,red_deer}.json` derlemeyle kopyalanır.
+
+1. At oluştur, başına yandan bak: göz altında yırtık gibi iz yok. Varsa eski `BodyCage.cpp` ya da eski `bodies/horse.json`.
+2. At ve köpek `roll`: bacak bir karede yer değiştirmiyor, dönüş akıyor. Zıplıyorsa C++ Python ile ayrıştı.
+3. Kedi ve vaşak açılıyor, `leap` ve `pounce` oynuyor. "motion bulunamadı" çıkarsa iç içe `base` okuması çalışmıyor.
+4. Claude: `rt_rig_motion_ipc.py` ile Python = C++ (sınır 0,1 mm), `check_body_port.py` ile at ve geyik gövdesi.
+5. **Sinsi:** kedi, tavşan, tilki, çakal gözünde hâlâ küçük katlanma var (GÖZ-1B); bu derlemenin hatası değildir.
+
+## (✔ derlendi, CANLI 30 Aralık) hayvan yürüyüşü
+
+10 türde yürüyüş ve eylemler Studio ile Python arasında aynı: en büyük fark 0,0004 mm (155 hareket), sınır 0,1 mm. Görünüşe Studio içinde gözle bakılmadı.
 
 `RigMotionSolver.cpp` + yeni `MusclePose.cpp` (hiçbir yerden çağrılmıyor); yeni `motions/{bear,cat,small_canid,wild_feline}.json` derlemeyle kopyalanır.
 

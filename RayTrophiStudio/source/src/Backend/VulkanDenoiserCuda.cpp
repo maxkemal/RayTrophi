@@ -10,9 +10,9 @@
 
 namespace Backend {
 struct VulkanBackendAdapter::VulkanCudaDenoiserInterop {
-    // Imported Vulkan memory (one per AOV). CUDA owns the Win32 handle once
-    // cudaImportExternalMemory succeeds; the memory itself stays owned by
-    // Vulkan, so we must destroy this import BEFORE freeing VkDeviceMemory.
+    // Imported Vulkan memory (one per AOV). The exported NT HANDLE stays
+    // application-owned and is closed after import; the CUDA import and mapping
+    // must be released before freeing the Vulkan-owned VkDeviceMemory.
     cudaExternalMemory_t colorExt = nullptr;
     cudaExternalMemory_t albedoExt = nullptr;
     cudaExternalMemory_t normalExt = nullptr;
@@ -38,9 +38,14 @@ void VulkanBackendAdapter::destroyGpuDenoiserInterop() {
         return;
     VulkanCudaDenoiserInterop* s = m_gpuDenoiserInterop;
 
-    // Order matters: free CUDA-owned dst buffers, drop mapped ptrs via destroyExternalMemory
-    // (which also closes the Win32 HANDLE CUDA took ownership of), then the VkDeviceMemory
-    // gets freed later when the caller destroys the VkBuffer handles.
+    // Use the importing device even if another backend switched the current CUDA
+    // device. The Linux fd ownership rule does not apply to OpaqueWin32.
+    int prevDevice = 0;
+    const bool havePrevDevice = cudaGetDevice(&prevDevice) == cudaSuccess;
+    if (s->cudaOrdinal >= 0) cudaSetDevice(s->cudaOrdinal);
+    // The render/renderer has drained its work before retiring these allocations.
+    // CUDA explicitly requires cudaFree of each mapped pointer before destroying
+    // its external memory object; then the caller may free VkDeviceMemory.
     auto freeDst = [](void*& p) {
         if (p) {
             cudaFree(p);
@@ -52,7 +57,10 @@ void VulkanBackendAdapter::destroyGpuDenoiserInterop() {
     freeDst(s->normalDstDev);
 
     auto dropExt = [](cudaExternalMemory_t& e, void*& mapped) {
-        mapped = nullptr; // was a child of `e`; destroyed with it
+        if (mapped) {
+            cudaFree(mapped);
+            mapped = nullptr;
+        }
         if (e) {
             cudaDestroyExternalMemory(e);
             e = nullptr;
@@ -68,6 +76,7 @@ void VulkanBackendAdapter::destroyGpuDenoiserInterop() {
 
     delete s;
     m_gpuDenoiserInterop = nullptr;
+    if (havePrevDevice) cudaSetDevice(prevDevice);
 }
 
 bool VulkanBackendAdapter::ensureGpuDenoiserInterop(int width, int height, bool needAux) {
@@ -81,7 +90,7 @@ bool VulkanBackendAdapter::ensureGpuDenoiserInterop(int width, int height, bool 
         return false;
 
     // Fast path FIRST — after the initial import the Win32 handles have been
-    // nulled (CUDA took ownership) so the handle-presence checks below would
+    // closed by the application, so the handle-presence checks below would
     // permanently fail on every subsequent frame. The interop object itself
     // remains valid and reusable. NOTE: hasAux is a runtime usage flag, not a
     // structural property — we don't invalidate on aux toggle, because re-import
@@ -156,7 +165,9 @@ bool VulkanBackendAdapter::ensureGpuDenoiserInterop(int width, int height, bool 
             cudaGetLastError();
             return false;
         }
-        // CUDA owns the Win32 handle after a successful import.
+        // OpaqueWin32 is a shared NT HANDLE: CUDA retains its own reference,
+        // not ownership of the exported application HANDLE (CUDA SDK contract).
+        CloseHandle(static_cast<HANDLE>(win32Handle));
         win32Handle = nullptr;
         cudaExternalMemoryBufferDesc bufDesc{};
         bufDesc.offset = 0;

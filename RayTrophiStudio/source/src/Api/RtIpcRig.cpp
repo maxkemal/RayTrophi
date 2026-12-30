@@ -12,6 +12,7 @@
 #include "Api/RtApiRigEditing.h"
 #include "Api/RtApiRigBinding.h"
 #include "Api/RtApiRigBody.h"
+#include "Api/RtApiCinematicAnatomy.h"
 #include "Api/RtApiRigAnatomy.h"
 #include "Animation/RigGeodesicWeights.h"
 #include "Animation/RigEnvelopeWeights.h"
@@ -688,6 +689,47 @@ bool dispatchRigIpc(const std::string &method, const json &params,
     }
     if(method=="rig.list_bodies") {
         out=enqueue([](UIContext&){json value;auto r=rtapi::listRigBodies(value);return r.ok?value:failure(r);});return true;
+    }
+    if (method == "rig.anatomy.get") {
+        if (!params.is_object() || !params.contains("character") ||
+            !params["character"].is_string() || params["character"].get<std::string>().empty() ||
+            (params.contains("samples") && !params["samples"].is_boolean()) ||
+            params.size() != (params.contains("samples") ? 2 : 1)) {
+            out = {{"__error", "Expected character and optional samples boolean"},
+                   {"code", "invalid_parameter"}};
+            return true;
+        }
+        const auto character = params.at("character").get<std::string>();
+        const bool samples = params.value("samples", false);
+        out = enqueue([character, samples](UIContext&) {
+            json report;
+            const auto result = rtapi::getCinematicAnatomy(character, report, samples);
+            return result.ok ? report : failure(result);
+        });
+        return true;
+    }
+    if (method == "rig.anatomy.set") {
+        if (!params.is_object() || !params.contains("character") ||
+            !params["character"].is_string() || params["character"].get<std::string>().empty() ||
+            (params.contains("quality") && !params["quality"].is_string()) ||
+            (params.contains("view") && !params["view"].is_string()) ||
+            (params.contains("effort_multiplier") && !params["effort_multiplier"].is_number()) ||
+            (params.contains("swing") && !params["swing"].is_object())) {
+            out = {{"__error", "Expected character and a settings object"},
+                   {"code", "invalid_parameter"}};
+            return true;
+        }
+        // The core validates enum values, ranges, nested keys and unknown
+        // fields atomically; IPC and embedded Python use the identical path.
+        const auto character = params.at("character").get<std::string>();
+        json patch = params;
+        patch.erase("character");
+        out = enqueue([character, patch](UIContext&) {
+            json report;
+            const auto result = rtapi::setCinematicAnatomy(character, patch, report);
+            return result.ok ? report : failure(result);
+        });
+        return true;
     }
     if(method=="rig.create_body") {
         if(!params.contains("character")||!params["character"].is_string()||!params.contains("body")||!params["body"].is_string()||

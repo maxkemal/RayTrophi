@@ -4316,6 +4316,7 @@
   },
   "hair.get": {
     "summary": "Return one hair groom's full settings",
+    "notes": "Top-level cinematic_bounces is 0 (legacy direct-only) or the opted-in Vulkan RT hair continuation budget 1..16.",
     "tags": "hair"
   },
   "hair.create": {
@@ -4332,6 +4333,8 @@
   },
   "hair.update": {
     "summary": "Update hair groom settings (including use_mesh_map and lift), keeping what you do not send",
+    "notes": "Set cinematic_bounces in a separate call containing only name and cinematic_bounces; no strand regeneration. 0 is legacy, 1..16 enable normalized Vulkan RT fiber transport. The global render bounce limit still applies. CPU/OptiX/raster are unchanged.",
+    "params": {"cinematic_bounces": {"type": "int", "required": false, "description": "Per-groom Vulkan RT continuation budget, 0..16 (default 0)"}},
     "tags": "hair|configure"
   },
   "hair.grow": {
@@ -4735,8 +4738,8 @@
     "tags": "animation|progress"
   },
   "anim.physical.secondary": {
-    "summary": "Inspect or enable the rig definition's secondary joint springs",
-    "returns": "{enabled, links}",
+    "summary": "Inspect or enable rig secondary joint springs, or configure skin swing",
+    "returns": "{enabled, links} or {enabled, amount, regions, rebind_geometry, confidence, ...}",
     "params": {
       "character": {
         "type": "string",
@@ -4745,8 +4748,14 @@
       "enabled": {
         "type": "bool",
         "required": false
+      },
+      "swing": {
+        "type": "object",
+        "required": false,
+        "description": "Optional skin swing enabled/amount and region frequency/damping"
       }
-    }
+    },
+    "notes": "Without swing, use the previous optional enabled boolean for secondary joint springs. The swing object instead selects independent soft tissue settings: enabled boolean, amount 0..2, optional regions left_front/right_front/left_hind/right_hind/belly, frequency .5..20 Hz and damping .01.. .95; estimates. Existing M-1 per-character cinematic quality/view use rig.anatomy.get/set."
   },
   "anim.physical.configure": {
     "summary": "Configure runtime physical animation response for a skinned character",
@@ -6461,8 +6470,8 @@
     "notes": "The recorded debt is PAID (2026-09-06): this preset now writes the physical 'aperture' as well, so the panel f-stop dial, the viewport HUD triangle and this method all produce the same f-number - previously turning one left the others showing a different value. It still does NOT force blur on: the lens is sampled only while camera.set_depth_of_field is on, and camera.get 'effective_lens_radius' is the value every renderer actually uses. Index 0 is 'Custom' and leaves the aperture untouched. PRIORITY ORDER, and it is the most common reason these dials look dead: the exposure MODE now lives in the post chain, not on the camera. Read post.get_exposure 'mode' - only 'physical' reads ISO/shutter/f-stop; under 'manual' and 'auto_histogram' they are NOT read and the camera term is 1.0. Set it first with post.configure_exposure {\"settings\":{\"mode\":\"physical\"}}. The camera's own auto_exposure / use_physical_exposure flags are LEGACY: syncDisplay forces both in physical mode, so toggling them does not change the Vulkan or Rendered image. These setters still SUCCEED because they really do write the setting - the image not moving is the model's precedence, not a fault. Read camera.get exposure_factor for the multiplier ACTUALLY applied (it is g_display_post.camera_exposure, so it reads 1.0 whenever the mode is not physical)."
   },
   "camera.set_ev_compensation": {
-    "summary": "Set exposure compensation in stops; this one applies in EVERY mode",
-    "notes": "Unlike the preset dials this is always read, so it is the reliable way to move exposure without first arranging auto_exposure/use_physical_exposure. Rejected outside [-10, +10]."
+    "summary": "Store camera EV compensation in stops; applied only in physical post exposure mode",
+    "notes": "Range [-10, +10]. The setter stores the value without changing the post mode. Physical mode multiplies the camera factor by 2^ev; manual and auto_histogram ignore camera EV (camera.get exposure_factor is 1), including render.start. For brightness in any mode use post.set_exposure: its value is linear gain, so doubling the current gain adds one stop. Read post.get_exposure for the active mode."
   },
   "scene.export_usd": {
     "summary": "Export meshes, scatter, motion, hair, clouds, cameras and lights to USD, USDA, USDC or USDZ",
@@ -11765,5 +11774,64 @@
     "access": "read",
     "params": {},
     "tags": "terrain|tracks|stats"
+  },
+  "rig.anatomy.get": {
+    "summary": "Read a character's runtime cinematic anatomy settings and state",
+    "notes": "This runtime view is distinct from rig.get_anatomy (skeletal authoring). Default game keeps the existing body. Optional samples returns CPU geometry and pose diagnostics; CPU geometry can be stale on a GPU skinning frame.",
+    "access": "read",
+    "returns": "{quality, view, effort_multiplier, swing, loaded, meshes, effort, ...}",
+    "params": {
+      "character": {
+        "type": "string",
+        "required": true,
+        "description": "Character import name"
+      },
+      "samples": {
+        "type": "bool",
+        "required": false,
+        "default": "false",
+        "description": "Include CPU geometry and skin palette diagnostics"
+      }
+    },
+    "tags": "rig|cinematic|anatomy|skin|muscle|bone|effort|swing",
+    "related": "rig.anatomy.set|rig.get_anatomy|rig.list_characters"
+  },
+  "rig.anatomy.set": {
+    "summary": "Set per-character cinematic anatomy quality, view and effort",
+    "notes": "Atomic partial settings: quality game or cinematic; view skin, muscle, bone or xray; effort_multiplier 0..2; swing object with optional enabled bool and amount 0..2. Game keeps its body. Missing or incompatible baked asset returns an explicit error; no asset path is accepted. Settings persist in the project.",
+    "access": "write",
+    "returns": "{quality, view, effort_multiplier, swing, loaded, meshes, effort, ...}",
+    "params": {
+      "character": {
+        "type": "string",
+        "required": true,
+        "description": "Character import name"
+      },
+      "quality": {
+        "type": "string",
+        "required": false,
+        "enum": "game|cinematic",
+        "description": "Character representation"
+      },
+      "view": {
+        "type": "string",
+        "required": false,
+        "enum": "skin|muscle|bone|xray",
+        "description": "Cinematic anatomy display"
+      },
+      "effort_multiplier": {
+        "type": "number",
+        "required": false,
+        "description": "Contact-driven effort scale in [0,2]"
+      },
+      "swing": {
+        "type": "object",
+        "required": false,
+        "description": "enabled boolean, amount in [0,2]; omitted fields unchanged"
+      }
+    },
+    "tags": "rig|cinematic|anatomy|skin|muscle|bone|effort|swing",
+    "verify_with": "rig.anatomy.get",
+    "related": "rig.anatomy.get|rig.get_anatomy"
   }
 }

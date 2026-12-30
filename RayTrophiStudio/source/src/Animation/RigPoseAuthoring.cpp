@@ -1,15 +1,79 @@
 #include "Animation/RigPoseAuthoring.h"
+#include "Animation/PhysicalAnimation.h"
 #include "Animation/RigIKTimeline.h"
 #include "Animation/RigPoseView.h"
 #include "Animation/RigBindingScope.h"
+#include "Animation/DeferredCpuSkinning.h"
+#include "PerfProfile.h"
+#include "globals.h"
+#include <mutex>
+#include <unordered_map>
 #include "TriangleMesh.h"
 #include <cmath>
 namespace RigAuthoring {
 namespace {
+thread_local bool gpuAuthoringReady=false;
+using Palette=std::vector<Matrix4x4>;
+struct DeferredMesh {
+ std::weak_ptr<TriangleMesh> mesh;
+ std::weak_ptr<DNA::GeometryDetail> geometry;
+ std::shared_ptr<const Palette> palette;
+};
+struct StatsEntry { std::weak_ptr<AnimationController> owner; AuthoringCpuSkinStats stats; };
+std::mutex deferredMutex;
+std::unordered_map<const TriangleMesh*,DeferredMesh> deferred;
+std::unordered_map<std::string,StatsEntry> statsByCharacter;
+void publishDeferred(const std::vector<std::shared_ptr<TriangleMesh>>& meshes,const Palette& palette) {
+ if(meshes.empty())return;
+ auto p=std::make_shared<const Palette>(palette); // one snapshot per character, not per part
+ std::lock_guard<std::mutex> lock(deferredMutex);
+ for(auto i=deferred.begin();i!=deferred.end();)if(i->second.mesh.expired())i=deferred.erase(i);else ++i;
+ for(const auto& mesh:meshes)deferred[mesh.get()]={mesh,mesh->geometry,p};
+}
+void publishStats(const SceneData::ImportedModelContext& model,const AuthoringCpuSkinStats& stats) {
+ std::lock_guard<std::mutex> lock(deferredMutex);
+ for(auto i=statsByCharacter.begin();i!=statsByCharacter.end();)if(i->second.owner.expired())i=statsByCharacter.erase(i);else ++i;
+ statsByCharacter[model.importName]={model.animator,stats};
+}
+
 const AnimationData* selectedClip(const SceneData& scene,const std::string& character) {
  const auto key=scene.rigView.pose.clips.find(character);if(key==scene.rigView.pose.clips.end())return nullptr;
  for(const auto& clip:scene.animationDataList)if(clip&&clip->rigAuthoring&&clip->modelName==character&&clip->name==key->second)return clip.get();return nullptr;
 }
+}
+AuthoringGpuScope::AuthoringGpuScope(bool ready):previous(gpuAuthoringReady){gpuAuthoringReady=ready;}
+AuthoringGpuScope::~AuthoringGpuScope(){gpuAuthoringReady=previous;}
+AuthoringCpuSkinStats authoringCpuSkinStats(const SceneData& scene,const std::string& character){
+ std::lock_guard<std::mutex> lock(deferredMutex);
+ auto i=statsByCharacter.find(character);if(i==statsByCharacter.end())return {};
+ for(const auto& model:scene.importedModelContexts)if(model.importName==character&&model.animator&&i->second.owner.lock()==model.animator)return i->second.stats;
+ return {};
+}
+// The cache and counters belong to the one live project, not to a node name.
+void clearProjectDeferredCpuSkinning(){
+ std::lock_guard<std::mutex> lock(deferredMutex);
+ deferred.clear();statsByCharacter.clear();
+}
+bool forgetDeferredCpuMesh(const TriangleMesh& mesh){std::lock_guard<std::mutex> lock(deferredMutex);return deferred.erase(&mesh)!=0;}
+void forgetDeferredCpuSkinning(const SceneData& scene,const std::string& character){
+ std::lock_guard<std::mutex> lock(deferredMutex);statsByCharacter.erase(character);
+ for(const auto& object:scene.world.objects)if(auto mesh=std::dynamic_pointer_cast<TriangleMesh>(object);mesh&&meshBelongsToRig(scene,character,*mesh))deferred.erase(mesh.get());
+}
+bool refreshDeferredCpuMesh(TriangleMesh& mesh){
+ std::shared_ptr<const Palette> palette;
+ {std::lock_guard<std::mutex> lock(deferredMutex);auto i=deferred.find(&mesh);if(i==deferred.end())return false;
+  if(i->second.mesh.lock().get()==&mesh&&i->second.geometry.lock()==mesh.geometry)palette=i->second.palette;
+  deferred.erase(i);}
+ if(!palette||palette->empty())return false;
+ RTPERF_FRAME_SCOPE("anim.authoring.cpu_demand");
+ const bool changed=mesh.applySkinning(*palette);
+ // Even a pose-hash hit may follow a CPU update while the acceleration structure was stale.
+ g_cpu_bvh_stale=true;
+ return changed;
+}
+bool refreshDeferredCpuSkinning(const SceneData& scene,bool visibleOnly){
+ bool changed=false;for(const auto& object:scene.world.objects)if(auto mesh=std::dynamic_pointer_cast<TriangleMesh>(object);mesh&&(!visibleOnly||mesh->visible))changed=refreshDeferredCpuMesh(*mesh)||changed;
+ return changed;
 }
 bool canAuthorPose(const SceneData& scene,const std::string& character,std::string& error) {
     error.clear();
@@ -126,31 +190,53 @@ bool currentPoseHierarchy(const SceneData& scene,const std::string& character,Ra
   if(limitHits)*limitHits=std::move(hits);return true;
  }error="unknown_character";return false;
 }
-bool applyAuthoringPose(SceneData& scene,SceneData::ImportedModelContext& model,std::vector<Matrix4x4>& skin,bool cpu,bool& changed) {
+bool applyAuthoringPose(SceneData& scene,SceneData::ImportedModelContext& model,std::vector<Matrix4x4>& skin,bool cpu,bool& changed,bool timelinePlaying) {
  auto& state=scene.rigView.pose;
  const bool activePrimary=state.active&&state.character==model.importName;
  auto savedIt=scene.rigView.character_poses.find(model.importName);
  const bool activeSaved=(savedIt!=scene.rigView.character_poses.end()&&savedIt->second.active);
  const bool active=activePrimary||activeSaved;
- if(!active && (isRestPoseView(scene,model.importName)||!selectedClip(scene,model.importName)))return false;
+ if(!active && (isRestPoseView(scene,model.importName)||!selectedClip(scene,model.importName))){if(model.rigPoseSource=="authored_clip"||model.rigPoseSource=="pose")forgetDeferredCpuSkinning(scene,model.importName);return false;}
+ RTPERF_FRAME_SCOPE("anim.authoring.pose");
  changed=false;synchronizePoseFrame(scene);RayTrophi::NodeHierarchy pose;std::string error;
  if(!currentPoseHierarchy(scene,model.importName,pose,error,true))return true;
  std::vector<PreviewJoint> joints;if(!sampleRigPose(pose,nullptr,0,joints,error))return true;
  if(skin.size()<scene.boneData.getBoneIndexCapacity())skin.resize(scene.boneData.getBoneIndexCapacity(),Matrix4x4::identity());
  auto inverse=model.globalInverseTransform;const auto found=scene.boneData.perModelInverses.find(model.importName);if(found!=scene.boneData.perModelInverses.end())inverse=found->second;
- JointGlobals globals;std::vector<std::pair<unsigned int,Matrix4x4>> matrices;
+ JointGlobals globals;std::vector<std::pair<unsigned int,Matrix4x4>> matrices,previous;
  for(const auto& joint:joints) {
   globals[joint.name]=joint.world;
   const auto i=scene.boneData.boneNameToIndex.find(joint.name);const auto offset=scene.boneData.boneOffsetMatrices.find(joint.name);
   if(i==scene.boneData.boneNameToIndex.end()||offset==scene.boneData.boneOffsetMatrices.end())continue;
   const auto matrix=inverse*joint.world*offset->second;
-  for(int r=0;r<4;++r)for(int c=0;c<4;++c){if(!std::isfinite(matrix.m[r][c]))return true;changed=changed||skin[i->second].m[r][c]!=matrix.m[r][c];}
-  matrices.emplace_back(i->second,matrix);
+  for(int r=0;r<4;++r)for(int c=0;c<4;++c)if(!std::isfinite(matrix.m[r][c]))return true;
+  previous.emplace_back(i->second,skin[i->second]);matrices.emplace_back(i->second,matrix);
  }
  for(const auto& p:matrices)skin[p.first]=p.second;
  captureGlobals(scene,model.importName,globals,active?"pose":"authored_clip");
- (void)cpu; // Keep canonical flat CPU positions/picking and weight overlays in sync too.
- for(const auto& o:scene.world.objects){auto mesh=std::dynamic_pointer_cast<TriangleMesh>(o);if(mesh&&mesh->hasSkinWeights()&&meshBelongsToRig(scene,model.importName,*mesh))changed=mesh->applySkinning(skin)||changed;}
+ // Fresh base pose -> exactly one secondary evaluation -> final palette/shape
+ // weights -> CPU skin. Do not take the controller/ozz branch a second time.
+ const auto* clip=selectedClip(scene,model.importName);
+ const auto& clockState=state.character!=model.importName&&savedIt!=scene.rigView.character_poses.end()?savedIt->second:state;
+ const double seconds=clip&&clip->ticksPerSecond>0?clip->duration/clip->ticksPerSecond:0.;
+ const size_t index=static_cast<size_t>(&model-scene.importedModelContexts.data());
+ {RTPERF_FRAME_SCOPE("anim.authoring.secondary");
+ changed=PhysicalAnimation::applyAuthoringSecondary(scene,index,skin,clip?clip->name:std::string(),clockState.fps,seconds,timelinePlaying,active);}
+ for(const auto& p:previous)for(int r=0;r<4;++r)for(int c=0;c<4;++c)changed=changed||skin[p.first].m[r][c]!=p.second.m[r][c];
+ // The authored palette/secondary state ALWAYS evaluates. GPU playback can
+ // consume exactly that palette and ShapeBase without materializing CPU P/N.
+ // Pause, editing, CPU fallback and explicit selection/samples use real skinning.
+ const bool canDefer=deferAuthoringCpuSkin(cpu,gpuAuthoringReady,timelinePlaying,active,scene.rigView.edit_mode);
+ AuthoringCpuSkinStats stats;std::vector<std::shared_ptr<TriangleMesh>> pending;
+ {RTPERF_FRAME_SCOPE("anim.authoring.cpu_skin");
+ for(const auto& o:scene.world.objects){auto mesh=std::dynamic_pointer_cast<TriangleMesh>(o);if(!mesh||!mesh->hasSkinWeights()||!meshBelongsToRig(scene,model.importName,*mesh))continue;
+  if(mesh->visible)++stats.visible;else ++stats.hidden;
+  if(!mesh->visible||canDefer){pending.push_back(mesh);if(mesh->visible)++stats.deferred;continue;}
+  forgetDeferredCpuMesh(*mesh);
+  if(mesh->applySkinning(skin)){++stats.updated;changed=true;if(!cpu)g_cpu_bvh_stale=true;}
+ }}
+ publishDeferred(pending,skin);publishStats(model,stats);
+ if(stats.deferred)g_cpu_bvh_stale=true;
  model.rigPoseViewCpuApplied=false;model.rigPoseViewCpuRestorePending=true;
  model.restPoseApplied=false; // A clipless character must re-enter rest after the pose ends.
  if(active){state.acknowledgeEvaluation(scene.timeline.current_frame);state.placementAcknowledged=rigScenePlacement(scene,model.importName,state.evaluatedPlacement,error);scene.rigView.pose_view_dirty.erase(model.importName);}

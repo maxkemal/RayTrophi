@@ -1,4 +1,6 @@
 #include "Core/RuntimeFrameStep.h"
+#include "Animation/DeferredCpuSkinning.h"
+#include "Backend/VulkanBackend.h"
 #include "../Fauna/FaunaSceneFeed.h"
 #include "Core/ContactPoseScope.h"
 #include "Core/PlayerAtmosphere.h"
@@ -128,6 +130,9 @@ FrameStepResult stepRuntimeFrame(SceneData &scene, Renderer &renderer,
     // 2. Skeletal / node animation evaluation (poses hold while game_state pauses)
     if (!Game::gameplayFrozen()) {
         RTPERF_SCOPE("runtime.step.animation");
+        auto* vkAuthor=dynamic_cast<Backend::VulkanBackendAdapter*>(input.backend);
+        auto* vkDevice=vkAuthor?vkAuthor->getVulkanDevice():nullptr;
+        RigAuthoring::AuthoringGpuScope authorGpu(vkDevice&&vkDevice->isInitialized()&&vkDevice->hasSkinningPipeline());
         result.animation_updated =
             renderer.updateAnimationState(scene, input.animation_time_s, false, false);
     }

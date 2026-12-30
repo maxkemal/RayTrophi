@@ -61,6 +61,7 @@
 #include "imgui_impl_sdlrenderer2.h"  // De�i�tirildi: sdlrenderer2
 #include <scene_ui.h>
 #include "Animation/RigPoseView.h"
+#include "Animation/DeferredCpuSkinning.h"
 #include "Api/RtApiViewport.h"
 #include "Api/RtApiRender.h"
 #include "Api/RtApiCore.h"
@@ -5308,6 +5309,10 @@ int main(int argc, char* argv[]) try {
                             autonomous_anim_graph_playing ||
                             force_bind_pose;
                         if (should_update_animation) {
+                            RTPERF_FRAME_SCOPE("loop.scene_update");
+                            auto* vkAuthor=dynamic_cast<Backend::VulkanBackendAdapter*>(activeViewportBackend);
+                            auto* vkDevice=vkAuthor?vkAuthor->getVulkanDevice():nullptr;
+                            RigAuthoring::AuthoringGpuScope authorGpu(vkDevice&&vkDevice->isInitialized()&&vkDevice->hasSkinningPipeline()&&!force_bind_pose&&!ui.isAnyViewportToolActive());
                             geometry_updated = ray_renderer.updateAnimationState(scene, time, false, force_bind_pose);
                         }
 
@@ -6715,10 +6720,12 @@ int main(int argc, char* argv[]) try {
                 // CPU fallback: the CPU AOV accumulation buffers are empty on the GPU
                 // render path, so pull the primary-hit AOVs to the host first, then run
                 // the full surface-locked stylize (CPU path already fills them).
-                if (isActiveRenderBackendGpu() && g_backend && scene.camera) {
-                    ray_renderer.fillStylizeAOVFromBackend(g_backend.get(), *scene.camera);
+                bool validAov = ray_renderer.cpu_accumulation_valid;
+                if (isActiveRenderBackendGpu()) {
+                    validAov = g_backend && scene.camera &&
+                        ray_renderer.fillStylizeAOVFromBackend(g_backend.get(), *scene.camera);
                 }
-                applyStylizeToSurfaceWithCamera(surface, ray_renderer, true, scene.camera.get());
+                applyStylizeToSurfaceWithCamera(surface, ray_renderer, validAov, scene.camera.get());
             }
             // Log only when the active stylize path changes, so it confirms which
             // backend ran without spamming every frame.
@@ -6829,6 +6836,10 @@ int main(int argc, char* argv[]) try {
                     
                     if (has_file_animations) {
                         // File-based animations present - need full update (Assimp skinning, node hierarchy)
+                        RTPERF_FRAME_SCOPE("loop.timeline_post_update");
+                        auto* vkAuthor=dynamic_cast<Backend::VulkanBackendAdapter*>(g_backend.get());
+                        auto* vkDevice=vkAuthor?vkAuthor->getVulkanDevice():nullptr;
+                        RigAuthoring::AuthoringGpuScope authorGpu(has_active_render_gpu_backend&&vkDevice&&vkDevice->isInitialized()&&vkDevice->hasSkinningPipeline()&&!ui.isAnyViewportToolActive());
                         bool geometry_modified = ray_renderer.updateAnimationState(scene, time, 
                            !has_active_render_gpu_backend);
                         

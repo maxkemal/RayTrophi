@@ -91,6 +91,17 @@ checkpoints, not proof that a later build/listening/physics gate passed.
 | [MUSCLE_RELIEF_D1L.md](MUSCLE_RELIEF_D1L.md) | **REFERANS:** Kalçada sık ağ, kas olukları ve ondan pişen normal; ölçümler |
 | [MUSCLE_RELIEF_D1M.md](MUSCLE_RELIEF_D1M.md) | **REFERANS:** Sık ağda eğri bölme ve çizgi ölçümleri |
 | [MOTION_QUALITY_H3.md](MOTION_QUALITY_H3.md) | **REFERANS:** Eylem ölçümleri (yatma, zıplama, yuvarlanma) ve tür düzeltmelerinin önce/sonra tablosu |
+| [KAS1.md](KAS1.md) | **AKTİF 2026-12-30:** At kalçası gerçek kas hacimleri, kısmi teslim ölçümleri; devamı KAS-1B |
+| [AG1.md](AG1.md) | **AKTİF 2026-12-30:** At deri ağının akışı ve katlanma ölçümü; koşullu kabul |
+| [KAS2.md](KAS2.md) | **AKTİF 2026-12-30:** Atın yağ, bağ ve deri katmanı, ölçümler (kısmi) |
+| [KAT2B.md](KAT2B.md) | **REFERANS 2026-12-30:** Kasın kubbe kabarma biçimi; son formül iş paketinde (KAT-2C) |
+| [KAT2_LAYER.md](KAT2_LAYER.md) | **AKTİF 2026-12-30:** Bütün at kas katmanı, ölçümler, kalan işler KAT-2B |
+| [KAT2_HIP.md](KAT2_HIP.md) | **AKTİF 2026-12-30:** Kalça ve omuz dikişinin yumuşatılması |
+| [KAT2.md](KAT2.md) | **REFERANS 2026-12-30:** Elle çizilmiş kas haritası |
+| [KAT1.md](KAT1.md) | **ARŞİV 2026-12-30:** İlk kas katmanı denemesi, KAT-2 yerini aldı |
+| [AG2.md](AG2.md) | **ARŞİV 2026-12-30:** Reddedilen ikinci deri ağı |
+| [KAS1B.md](KAS1B.md) | **REFERANS 2026-12-30:** Kas grupları ve hacim kaynakları |
+| [GOZ_1_DIAGNOSIS.md](GOZ_1_DIAGNOSIS.md) | **AKTİF 2026-12-30:** Göz çevresi ağ katlanmasının nedeni, 11 türde ölçüm |
 | [HORSE_GAIT_ANGLES.md](HORSE_GAIT_ANGLES.md) | **TASLAK:** At arka bacak açıları ve kemik oranı; kaynaklar doğrulanmadı |
 | [CHARACTER_TISSUE_ROADMAP.md](CHARACTER_TISSUE_ROADMAP.md) | **AKTİF 2026-12-29:** Kas ve doku araştırması, at ölçümleri, C++ kas çekirdeği |
 | [CHARACTER_SYSTEM.md](CHARACTER_SYSTEM.md) | **AKTİF 2026-12-27:** Hayvan ve insan için tek karakter sistemi: iskelet ve şekil sözleşmesi, panel düzeni, iş paketleri P1–P9; iskelet ve sekiz hareket motorda, derleme bekliyor |

@@ -523,6 +523,8 @@ uint32_t requiredCapabilities(const std::string& method) {
     if (method == "anim.physical.secondary") return SceneWrite;
     if (method == "rig.face.get") return Read;
     if (method == "rig.face.set") return SceneWrite;
+    if (method == "rig.anatomy.get") return Read;
+    if (method == "rig.anatomy.set") return SceneWrite;
     if (method == "mesh.shapes.list") return Read;
     if (method == "mesh.shapes.add" || method == "mesh.shapes.set_weight") return SceneWrite;
     if (method == "mesh.operation.commit_positions") return SceneWrite;
@@ -866,7 +868,7 @@ bool editsProject(const std::string& method) {
         if (method.rfind(prefix, 0) == 0) return (requiredCapabilities(method) & SceneWrite) != 0;
     }
     if (method == "mesh.shapes.add" || method == "mesh.shapes.set_weight") return true;
-    if (method == "rig.face.set") return true;
+    if (method == "rig.face.set" || method == "rig.anatomy.set") return true;
     return false;
 }
 

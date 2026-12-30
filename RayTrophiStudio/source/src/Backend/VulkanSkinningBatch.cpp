@@ -1,5 +1,7 @@
 #include "Backend/VulkanBackend.h"
+#include "Backend/VulkanShapePass.h"
 
+#include <algorithm>
 #include <cstring>
 #include <vector>
 
@@ -90,6 +92,21 @@ bool VulkanDevice::dispatchSkinningBatch(
     }
     if (indices.empty()) {
         return true;
+    }
+    std::vector<ShapeBinding*> shapeBindings;
+    shapeBindings.reserve(indices.size());
+    for(uint32_t i:indices){
+        auto& blas=m_blasList[i];
+        if(!blas.shapeBinding)continue;
+        if(std::find(shapeBindings.begin(),shapeBindings.end(),blas.shapeBinding.get())!=shapeBindings.end())
+            return false;
+        if(!prepareShapeBase(*this,*blas.shapeBinding,blas.baseVertexBuffer,
+                             blas.baseNormalBuffer,blas.vertexCount)){
+            if(!updateShapeBaseFallback(*this,*blas.shapeBinding,blas.baseVertexBuffer,
+                                       blas.baseNormalBuffer,blas.vertexCount))return false;
+            continue;
+        }
+        shapeBindings.push_back(blas.shapeBinding.get());
     }
 
     // Bone indices across the scene address one global palette. One BLAS owns
@@ -222,6 +239,7 @@ bool VulkanDevice::dispatchSkinningBatch(
         return false;
     }
 
+    recordShapeBases(*this,commandBuffer,shapeBindings);
     vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_COMPUTE,
                       m_skinningPipeline);
     for (const uint32_t index : indices) {
@@ -240,10 +258,10 @@ bool VulkanDevice::dispatchSkinningBatch(
     VkMemoryBarrier skinningBarrier{};
     skinningBarrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
     skinningBarrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-    skinningBarrier.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
+    skinningBarrier.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR|VK_ACCESS_SHADER_READ_BIT;
     vkCmdPipelineBarrier(
         commandBuffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-        VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+        VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR|VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
         0, 1, &skinningBarrier, 0, nullptr, 0, nullptr);
 
     for (const uint32_t index : indices) {
@@ -280,8 +298,9 @@ bool VulkanDevice::dispatchSkinningBatch(
         VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
         0, 1, &refitBarrier, 0, nullptr, 0, nullptr);
 
-    endSingleTimeCommands(commandBuffer);
-    return true;
+    const bool submitted=endSingleTimeCommands(commandBuffer);
+    finishShapeBases(shapeBindings,submitted);
+    return submitted;
 }
 
 } // namespace VulkanRT

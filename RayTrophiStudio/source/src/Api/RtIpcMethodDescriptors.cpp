@@ -605,16 +605,17 @@ static const MethodRegistration reg_anim_physical_reset(desc_anim_physical_reset
 static const MethodParam params_anim_physical_secondary[] = {
     {"character", "string", true, "", nullptr, nullptr, nullptr, false},
     {"enabled", "bool", false, "", nullptr, nullptr, "bool", false},
+    {"swing", "object", false, "Optional skin swing enabled/amount and region frequency/damping", nullptr, nullptr, nullptr, false},
 };
 static const MethodDescriptor desc_anim_physical_secondary = {
     "anim.physical.secondary", "anim",
-    "Inspect or enable the rig definition's secondary joint springs",
-    nullptr,
-    "write", "SceneWrite", false, "{enabled, links}",
+    "Inspect or enable rig secondary joint springs, or configure skin swing",
+    "Without swing, use the previous optional enabled boolean for secondary joint springs. The swing object instead selects independent soft tissue settings: enabled boolean, amount 0..2, optional regions left_front/right_front/left_hind/right_hind/belly, frequency .5..20 Hz and damping .01.. .95; estimates. Existing M-1 per-character cinematic quality/view use rig.anatomy.get/set.",
+    "write", "SceneWrite", false, "{enabled, links} or {enabled, amount, regions, rebind_geometry, confidence, ...}",
     "anim|physical|secondary",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    params_anim_physical_secondary, 2,
+    params_anim_physical_secondary, 3,
     true
 };
 static const MethodRegistration reg_anim_physical_secondary(desc_anim_physical_secondary);
@@ -1409,8 +1410,8 @@ static const MethodParam params_camera_set_ev_compensation[] = {
 };
 static const MethodDescriptor desc_camera_set_ev_compensation = {
     "camera.set_ev_compensation", "camera",
-    "Set exposure compensation in stops; this one applies in EVERY mode",
-    "Unlike the preset dials this is always read, so it is the reliable way to move exposure without first arranging auto_exposure/use_physical_exposure. Rejected outside [-10, +10].",
+    "Store camera EV compensation in stops; applied only in physical post exposure mode",
+    "Range [-10, +10]. The setter stores the value without changing the post mode. Physical mode multiplies the camera factor by 2^ev; manual and auto_histogram ignore camera EV (camera.get exposure_factor is 1), including render.start. For brightness in any mode use post.set_exposure: its value is linear gain, so doubling the current gain adds one stop. Read post.get_exposure for the active mode.",
     "write", "SceneWrite", false, "any",
     "camera|set|ev|compensation",
     nullptr,
@@ -5193,7 +5194,7 @@ static const MethodParam params_hair_get[] = {
 static const MethodDescriptor desc_hair_get = {
     "hair.get", "hair",
     "Return one hair groom's full settings",
-    nullptr,
+    "Top-level cinematic_bounces is 0 (legacy direct-only) or the opted-in Vulkan RT hair continuation budget 1..16.",
     "read", "Read", false, "any",
     "hair|get",
     nullptr,
@@ -5348,6 +5349,7 @@ static const MethodRegistration reg_hair_trim(desc_hair_trim);
 
 static const MethodParam params_hair_update[] = {
     {"name", "string", true, "", nullptr, nullptr, "string", false},
+    {"cinematic_bounces", "int", false, "Per-groom Vulkan RT continuation budget, 0..16 (default 0)", "0", nullptr, "number", false},
     {"child_radius", "float", false, "", nullptr, nullptr, "number", false},
     {"children_per_guide", "int", false, "", nullptr, nullptr, "number", false},
     {"clumpiness", "float", false, "", nullptr, nullptr, "number", false},
@@ -5379,12 +5381,12 @@ static const MethodParam params_hair_update[] = {
 static const MethodDescriptor desc_hair_update = {
     "hair.update", "hair",
     "Update hair groom settings (including use_mesh_map and lift), keeping what you do not send",
-    nullptr,
+    "Set cinematic_bounces in a separate call containing only name and cinematic_bounces; no strand regeneration. 0 is legacy, 1..16 enable normalized Vulkan RT fiber transport. The global render bounce limit still applies. CPU/OptiX/raster are unchanged.",
     "write", "SceneWrite", false, "any",
     "hair|update|configure",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    params_hair_update, 28,
+    params_hair_update, 29,
     true
 };
 static const MethodRegistration reg_hair_update(desc_hair_update);
@@ -11362,6 +11364,43 @@ static const MethodDescriptor desc_rig_add_bone = {
     true
 };
 static const MethodRegistration reg_rig_add_bone(desc_rig_add_bone);
+
+static const MethodParam params_rig_anatomy_get[] = {
+    {"character", "string", true, "Character import name", nullptr, nullptr, "string", false},
+    {"samples", "bool", false, "Include CPU geometry and skin palette diagnostics", "false", nullptr, "bool", false},
+};
+static const MethodDescriptor desc_rig_anatomy_get = {
+    "rig.anatomy.get", "rig",
+    "Read a character's runtime cinematic anatomy settings and state",
+    "This runtime view is distinct from rig.get_anatomy (skeletal authoring). Default game keeps the existing body. Optional samples returns CPU geometry and pose diagnostics; CPU geometry can be stale on a GPU skinning frame.",
+    "read", "Read", false, "{quality, view, effort_multiplier, swing, loaded, meshes, effort, ...}",
+    "rig|anatomy|get|cinematic|skin|muscle|bone|effort|swing",
+    "rig.anatomy.set|rig.get_anatomy|rig.list_characters",
+    nullptr, nullptr, nullptr, nullptr,
+    params_rig_anatomy_get, 2,
+    true
+};
+static const MethodRegistration reg_rig_anatomy_get(desc_rig_anatomy_get);
+
+static const MethodParam params_rig_anatomy_set[] = {
+    {"character", "string", true, "Character import name", nullptr, nullptr, "string", false},
+    {"quality", "string", false, "Character representation", nullptr, "game|cinematic", nullptr, false},
+    {"view", "string", false, "Cinematic anatomy display", nullptr, "skin|muscle|bone|xray", nullptr, false},
+    {"effort_multiplier", "number", false, "Contact-driven effort scale in [0,2]", nullptr, nullptr, nullptr, false},
+    {"swing", "object", false, "enabled boolean, amount in [0,2]; omitted fields unchanged", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_rig_anatomy_set = {
+    "rig.anatomy.set", "rig",
+    "Set per-character cinematic anatomy quality, view and effort",
+    "Atomic partial settings: quality game or cinematic; view skin, muscle, bone or xray; effort_multiplier 0..2; swing object with optional enabled bool and amount 0..2. Game keeps its body. Missing or incompatible baked asset returns an explicit error; no asset path is accepted. Settings persist in the project.",
+    "write", "SceneWrite", false, "{quality, view, effort_multiplier, swing, loaded, meshes, effort, ...}",
+    "rig|anatomy|set|cinematic|skin|muscle|bone|effort|swing",
+    "rig.anatomy.get|rig.get_anatomy",
+    nullptr, nullptr, "rig.anatomy.get", nullptr,
+    params_rig_anatomy_set, 5,
+    true
+};
+static const MethodRegistration reg_rig_anatomy_set(desc_rig_anatomy_set);
 
 static const MethodParam params_rig_apply_bone_envelope[] = {
     {"character", "string", true, "", nullptr, nullptr, "string", false},

@@ -1,7 +1,9 @@
 #include "Animation/RigPoseView.h"
+#include "Animation/CinematicAnatomy.h"
 #include "Animation/PhysicalAnimation.h"
 #include "Input/ExternalBodyRig.h"
 #include "Animation/RigPoseAuthoring.h"
+#include "Animation/DeferredCpuSkinning.h"
 #include "Animation/RigPosePreview.h"
 #include "Animation/RigBindingScope.h"
 #include "TriangleMesh.h"
@@ -36,7 +38,7 @@ bool restSkin(const SceneData& scene,const SceneData::ImportedModelContext& mode
 void skinFlatMeshes(SceneData& scene,const std::string& character,const std::vector<Matrix4x4>& skin) {
     for(const auto& object:scene.world.objects) {
         const auto mesh=std::dynamic_pointer_cast<TriangleMesh>(object);
-        if(mesh && meshBelongsToRig(scene,character,*mesh) && mesh->hasSkinWeights())mesh->applySkinning(skin);
+        if(mesh && meshBelongsToRig(scene,character,*mesh) && mesh->hasSkinWeights()){forgetDeferredCpuMesh(*mesh);mesh->applySkinning(skin);}
     }
 }
 }
@@ -48,6 +50,7 @@ bool synchronizeCpuSkinning(SceneData& scene,const std::vector<Matrix4x4>& skin)
         if(!mesh || !mesh->hasSkinWeights() || !mesh->geometry)continue;
         // Generic transform synchronization may have replaced P independently
         // of the pose hash. Rebuild from P_orig and the current pose once.
+        forgetDeferredCpuMesh(*mesh);
         mesh->geometry->last_skinned_pose_hash=0;
         changed=mesh->applySkinning(skin) || changed;
     }
@@ -108,11 +111,13 @@ bool setPoseView(SceneData& scene,const std::string& character,const std::string
     }
     error="unknown_character";return false;
 }
-bool applyRestPoseView(SceneData& scene,SceneData::ImportedModelContext& model,std::vector<Matrix4x4>& skin,bool cpu,bool& changed) {
+bool applyRestPoseView(SceneData& scene,SceneData::ImportedModelContext& model,std::vector<Matrix4x4>& skin,bool cpu,bool& changed,bool timelinePlaying,bool* authoringHandled) {
+    if(authoringHandled)*authoringHandled=false;
     if (Input::copyExternalBodyRigPose(scene, model.importName, skin, changed)) {
+        forgetDeferredCpuSkinning(scene,model.importName);
         return true;
     }
-    if(applyAuthoringPose(scene,model,skin,cpu,changed))return true;
+    if(applyAuthoringPose(scene,model,skin,cpu,changed,timelinePlaying)){if(authoringHandled)*authoringHandled=true;return true;}
     changed=false;if(!isRestPoseView(scene,model.importName))return false;
     const bool cached=!scene.rigView.pose_view_dirty.count(model.importName) && model.rigPoseSource=="rest_view" && (!cpu || model.rigPoseViewCpuApplied);
     std::vector<PreviewJoint> joints;std::unordered_map<unsigned int,Matrix4x4> matrices;std::string error;
@@ -130,6 +135,7 @@ bool applyRestPoseView(SceneData& scene,SceneData::ImportedModelContext& model,s
     if(cached && !matricesChanged)return true;
     JointGlobals globals;for(const auto& joint:joints)globals.emplace(joint.name,joint.world);
     captureGlobals(scene,model.importName,globals,"rest_view");
+    CinematicAnatomy::publishRestSkinPalette(scene,model.importName,skin);
     if(model.hasAnimation)for(const auto& object:scene.world.objects) {
         const auto mesh=std::dynamic_pointer_cast<TriangleMesh>(object);
         if(!mesh || mesh->hasSkinWeights() || !mesh->transform)continue;

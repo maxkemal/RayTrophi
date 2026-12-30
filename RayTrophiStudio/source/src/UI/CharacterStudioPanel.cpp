@@ -6,19 +6,24 @@
 #include "Api/RtApiHairCards.h"
 #include "Api/RtApiMeshTools.h"
 #include "Api/RtApiPhysicalAnimation.h"
+#include "Api/RtApiProject.h"
 #include "Api/RtApiRig.h"
 #include "Api/RtApiRigBody.h"
+#include "Api/RtApiCinematicAnatomy.h"
 #include "Api/RtApiRigEditing.h"
 #include "Api/RtApiRigMotion.h"
 #include "Api/RtApiRigPoseAuthoring.h"
+#include "Api/RtApiRigPoseView.h"
 #include "Api/RtApiRigWeightMap.h"
 #include "Api/RtApiRigTemplates.h"
 #include "Animation/BodyCage.h"
 #include "Animation/RigBodyMotion.h"
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <map>
 #include "Api/RtApiViewport.h"
+#include "Api/SimulationTransportApi.h"
 #include "UI/AuthoringKit.h"
 #include "UI/RigAnatomyUI.h"
 #include "UI/RigBindingUI.h"
@@ -53,10 +58,7 @@ struct Controls {
     std::string body, message, motion, reportFor, selectedControl;
     Json report, choices;
     std::string library;
-    uint64_t revision = 0;
-    float speed = 1;
-    bool focus = false, playing = false;
-    double cursor = 0;
+    bool focus = false, playing = false, playWhenReady = false;
     std::string playingClip, requested;
 };
 Controls ui;
@@ -273,6 +275,10 @@ void catalog() {
         Json report;
         if (accept(rtapi::createRigBody(ui.name, ui.body, ui.height, report))) {
             choose(ui.name);
+            ui.showNewCatalog = false;
+            ui.stage = Animate;
+            ui.motion.clear();
+            ui.playWhenReady = true;
             std::string next;
             if (rtapi::getNextRigName(ui.body, next)) {
                 std::snprintf(ui.name, sizeof(ui.name), "%s", next.c_str());
@@ -515,6 +521,7 @@ void drawControlPicker(const std::string& character) {
         const std::string mirrorId = c.value("mirror_id", std::string());
         if (!ctrlFilter.PassFilter(label.c_str()) && !ctrlFilter.PassFilter(id.c_str())) continue;
         const bool sel = (ui.selectedControl == id || c.value("selected", false));
+        ImGui::PushID(id.c_str()); // Two controls may share a display label.
         if (ImGui::Selectable(label.c_str(), sel)) {
             ui.selectedControl = id;
             std::string rOut;
@@ -525,6 +532,7 @@ void drawControlPicker(const std::string& character) {
             std::string rOut;
             accept(rtapi::selectRigControl(character, mirrorId, false, rOut));
         }
+        ImGui::PopID();
     }
     ImGui::EndChild();
 }
@@ -771,6 +779,158 @@ bool birdRig(const std::string& id) {
     return false;
 }
 
+constexpr const char* previewClip = "CharacterStudio_Preview";
+
+const Json* motionRow(const std::string& name) {
+    for (const auto& row : ui.choices) {
+        if (row.value("motion", "") == name) return &row;
+    }
+    return nullptr;
+}
+
+std::string motionLabel(const std::string& name) {
+    if (name == "flap_glide") return "Flap and glide";
+    if (name == "settle") return "Fold wings";
+    if (name == "unfold") return "Open wings";
+    std::string label = name;
+    std::replace(label.begin(), label.end(), '_', ' ');
+    if (!label.empty()) label[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(label[0])));
+    return label;
+}
+
+// Clips can only be written in pose mode; the panel always hands the scene back.
+bool writeClip(const std::string& character, const RigAuthoring::BoneView& rig,
+               const std::string& clip, const RigAuthoring::BodyMotionSettings& settings) {
+    std::string mode, active;
+    if (!accept(rtapi::getRigMode(mode, active))) return false;
+    if (mode != "scene" && active != character && !accept(rtapi::setRigMode("scene"))) return false;
+    if ((mode != "pose" || active != character) && !accept(rtapi::setRigMode("pose", character))) return false;
+    const auto created = rtapi::createRigMotionClip(character, clip, settings, rig.rig_revision);
+    const auto returned = rtapi::setRigMode("scene");
+    rtapi::selectRigBone(character, rig.name);
+    requestOpen();
+    return accept(created) && accept(returned);
+}
+
+bool runTimeline(bool play) {
+    try {
+        rtapi::setTimelinePlaying(play);
+        return true;
+    } catch (const std::exception& e) {
+        ui.message = e.what();
+        return false;
+    }
+}
+
+// Plays through the scene timeline, not by scrubbing poses: soft tissue, face and
+// secondary motion only advance with the real clock.
+void playMotion(const std::string& character, const RigAuthoring::BoneView& rig,
+                const RigAuthoring::BodyMotionSettings& base, const Json& transport) {
+    ui.playingClip.clear();
+    if (!accept(rtapi::previewRigMotion(character, base, -1, ui.report))) return;
+    auto settings = base;
+    const double seconds = (std::max)(.05, ui.report.value("seconds", 1.));
+    if (ui.report.value("loops", true)) {
+        const double range = (transport.value("end_frame", 250) - transport.value("start_frame", 0)) /
+                             (std::max)(1., transport.value("fps", 24.));
+        settings.cycles = std::clamp(static_cast<int>(std::ceil(range / seconds)), 1, 64);
+    }
+    runTimeline(false);
+    if (!writeClip(character, rig, previewClip, settings)) return;
+    if (!accept(rtapi::setRigPoseView(character, "animated"))) return;
+    if (!accept(rtapi::setFrame(transport.value("start_frame", 0)))) return;
+    if (runTimeline(true)) ui.playingClip = ui.motion;
+}
+
+void motionList(const std::string& character, const RigAuthoring::BoneView& rig, const Json& transport) {
+    const float gap = ImGui::GetStyle().ItemSpacing.x;
+    const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+    std::string clicked;
+    bool first = true;
+    for (const auto& row : ui.choices) {
+        const auto name = row.at("motion").get<std::string>();
+        const auto label = motionLabel(name);
+        const float width = ImGui::CalcTextSize(label.c_str()).x + 2 * ImGui::GetStyle().FramePadding.x;
+        if (!first && ImGui::GetItemRectMax().x + gap + width < right) ImGui::SameLine();
+        first = false;
+        const bool isCurrent = ui.motion == name;
+        if (isCurrent) {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+        }
+        ImGui::PushID(name.c_str());
+        if (ImGui::Button(label.c_str())) clicked = name;
+        ImGui::PopID();
+        if (isCurrent) ImGui::PopStyleColor();
+    }
+    if (ui.playWhenReady && clicked.empty()) clicked = ui.motion;
+    ui.playWhenReady = false;
+    if (clicked.empty()) return;
+    ui.motion = clicked;
+    RigAuthoring::BodyMotionSettings settings;
+    settings.definition = rig.template_id;
+    settings.motion = clicked;
+    playMotion(character, rig, settings, transport);
+}
+
+void playback(const std::string& character, const RigAuthoring::BoneView& rig, const Json& transport) {
+    RigAuthoring::BodyMotionSettings settings;
+    settings.definition = rig.template_id;
+    settings.motion = ui.motion;
+    const int start = transport.value("start_frame", 0);
+    const int end = (std::max)(start + 1, transport.value("end_frame", 250));
+    int frame = transport.value("frame", start);
+    const bool loaded = !ui.playingClip.empty() && ui.playingClip == ui.motion;
+    if (ImGui::Button(ui.playing ? "Pause" : "Play")) {
+        if (ui.playing) {
+            runTimeline(false);
+        } else if (loaded && frame < end) {
+            runTimeline(true);
+        } else {
+            playMotion(character, rig, settings, transport);
+        }
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!loaded);
+    if (ImGui::Button("Stop")) {
+        runTimeline(false);
+        accept(rtapi::setFrame(start));
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Save clip")) {
+        runTimeline(false);
+        if (writeClip(character, rig, ui.motion, settings)) {
+            ui.playingClip.clear();
+            ui.message = "Saved clip: " + ui.motion;
+        }
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Stores one cycle of this motion as a named clip on the character.");
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("%s", motionLabel(ui.motion).c_str());
+    if (!loaded || !ui.report.contains("metrics")) return;
+
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::SliderInt("##Frame", &frame, start, end, "Frame %d")) {
+        runTimeline(false);
+        accept(rtapi::setFrame(frame));
+    }
+    const auto& metrics = ui.report["metrics"];
+    if (metrics.contains("contacts")) {
+        const double seconds = (std::max)(.05, ui.report.value("seconds", 1.));
+        double cycle = (frame - start) / (std::max)(1., transport.value("fps", 24.)) / seconds;
+        cycle = ui.report.value("loops", true) ? cycle - std::floor(cycle) : (std::min)(cycle, 1.);
+        strips(metrics["contacts"], static_cast<float>(cycle));
+        if (metrics.contains("outside_limits") && ImGui::TreeNode("Motion check")) {
+            ImGui::TextWrapped("Slip %.3f mm/frame    Limits exceeded: %d",
+                               metrics.value("slip_per_frame", 0.) * 1000,
+                               static_cast<int>(metrics.at("outside_limits").size()));
+            ImGui::TreePop();
+        }
+    }
+}
+
 void motion(const std::string& character) {
     std::vector<RigAuthoring::BoneView> bones;
     if (!rtapi::listRigBones(character, bones) || bones.empty()) {
@@ -784,151 +944,47 @@ void motion(const std::string& character) {
         }
         ui.library = rig.template_id;
     }
-    const auto& choices = ui.choices;
-    if (choices.empty()) {
+    if (ui.choices.empty()) {
         ImGui::TextWrapped("No motion library for this rig.");
         return;
     }
-    if (ui.reportFor != character || ui.revision != rig.rig_revision) {
-        ui.revision = rig.rig_revision;
+    if (ui.reportFor != character) {
         ui.reportFor = character;
         ui.motion.clear();
         ui.report.clear();
-        ui.playing = false;
+        ui.playingClip.clear();
     }
-    const bool bird = birdRig(rig.template_id);
-    if (ui.motion.empty() && !choices.empty()) {
-        ui.motion = choices.front().at("motion").get<std::string>();
+    if (!motionRow(ui.motion)) {
+        ui.motion = motionRow("walk") ? "walk" : motionRow("flap") ? "flap"
+            : ui.choices.front().at("motion").get<std::string>();
     }
-    bool playNow = false;
-    const float gap = ImGui::GetStyle().ItemSpacing.x;
-    for (const auto& row : choices) {
-        const auto name = row.at("motion").get<std::string>();
-        const auto label = !bird ? name : name == "flap" ? "Flap" :
-            name == "flap_glide" ? "Flap and glide" : name == "glide" ? "Glide" :
-            name == "settle" ? "Fold wings" : name == "unfold" ? "Open wings" :
-            name == "stand" ? "Stand" : name;
-        const float width = ImGui::CalcTextSize(label.c_str()).x + 2 * ImGui::GetStyle().FramePadding.x;
-        if (&row != &choices.front() &&
-            ImGui::GetItemRectMax().x + gap + width < ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x) {
-            ImGui::SameLine();
-        }
-        const bool isCurrent = (ui.motion == name);
-        if (isCurrent) {
-            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-        }
-        if (ImGui::Button(label.c_str())) {
-            playNow = bird;
-            ui.motion = name;
-            ui.playing = false;
-            ui.report.clear();
-            ui.cursor = 0;
-        }
-        if (isCurrent) {
-            ImGui::PopStyleColor();
-        }
-    }
-    if (ui.motion.empty()) {
-        ImGui::TextDisabled("Choose a motion");
+    Json transport;
+    try {
+        transport = rtapi::timelineTransport();
+    } catch (const std::exception& e) {
+        ImGui::TextWrapped("%s", e.what());
         return;
     }
-    RigAuthoring::BodyMotionSettings settings;
-    settings.definition = rig.template_id;
-    settings.motion = ui.motion;
-    Json state;
-    const bool hasActiveClip = rtapi::getRigPoseState(character, state) &&
-                               state.value("active", false) &&
-                               state.value("clip", "") == ui.playingClip &&
-                               ui.report.contains("metrics");
-    bool preview = playNow;
-    bool create = false;
-    if (ImGui::Button(ui.playing ? "Pause" : "Play")) {
-        if (hasActiveClip) {
-            ui.playing = !ui.playing;
-            const double fps = state.value("fps", 30.);
-            ui.cursor = state.value("frame", 0) / fps;
-        } else {
-            preview = true;
+    ui.playing = !ui.playingClip.empty() && transport.value("playing", false);
+
+    // Wide dock: motions left, playback right. Narrow: playback stays on top, always in reach.
+    const auto avail = ImGui::GetContentRegionAvail();
+    const float line = ImGui::GetFrameHeightWithSpacing();
+    if (avail.x > ImGui::GetFontSize() * 44.f) {
+        const float height = (std::max)(line * 6.f, avail.y - line * 1.5f);
+        if (ImGui::BeginChild("Motions", ImVec2(avail.x * .5f, height), true)) {
+            motionList(character, rig, transport);
         }
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Stop")) {
-        ui.playing = false;
-        ui.cursor = 0;
-        if (hasActiveClip) {
-            accept(rtapi::setRigPoseFrame(0));
+        ImGui::EndChild();
+        ImGui::SameLine();
+        if (ImGui::BeginChild("Playback", ImVec2(0, height), true)) {
+            playback(character, rig, transport);
         }
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Create clip")) {
-        create = true;
-    }
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8);
-    ImGui::SliderFloat("Speed", &ui.speed, .1f, 3.f, "%.2fx");
-    if (preview || create) {
-        ui.playing = false;
-        if (!accept(rtapi::previewRigMotion(character, settings, -1, ui.report))) {
-            return;
-        }
-        std::string mode, active;
-        if (!accept(rtapi::getRigMode(mode, active))) {
-            return;
-        }
-        if (mode != "pose" || active != character) {
-            if (!accept(rtapi::setRigMode("pose", character))) {
-                return;
-            }
-            requestOpen();
-        }
-        ui.playingClip = preview ? "CharacterStudio_Preview" : ui.motion;
-        if (!accept(rtapi::createRigMotionClip(character, ui.playingClip, settings,
-                                               rig.rig_revision), "Clip ready")) {
-            return;
-        }
-        ui.cursor = 0;
-        ui.playing = accept(rtapi::setRigPoseFrame(0), "Clip ready") && preview;
-    }
-    if (!ui.report.contains("metrics")) {
-        return;
-    }
-    const auto& metrics = ui.report["metrics"];
-    if (!bird && metrics.contains("outside_limits")) {
-        ImGui::TextWrapped("Slip %.3f mm/frame    Limits exceeded: %d",
-                       metrics.value("slip_per_frame", 0.) * 1000,
-                       static_cast<int>(metrics.at("outside_limits").size()));
-    }
-    if (!rtapi::getRigPoseState(character, state) || !state.value("active", false) ||
-        state.value("clip", "") != ui.playingClip) {
-        ui.playing = false;
-        return;
-    }
-    const double fps = state.value("fps", 30.);
-    const double duration = ui.report.value("seconds", 1.);
-    const int last = (std::max)(1, static_cast<int>(fps * duration));
-    int frame = state.value("frame", 0);
-    ImGui::SetNextItemWidth(-1);
-    if (ImGui::SliderInt("##Timeline", &frame, 0, last)) {
-        ui.playing = false;
-        accept(rtapi::setRigPoseFrame(frame));
-    }
-    if (ui.playing) {
-        ui.cursor += ImGui::GetIO().DeltaTime * ui.speed;
-        if (ui.cursor >= duration) {
-            if (ui.report.value("loops", true)) {
-                ui.cursor = std::fmod(ui.cursor, duration);
-            } else {
-                ui.cursor = duration;
-                ui.playing = false;
-            }
-        }
-        const int next = static_cast<int>(ui.cursor * fps);
-        if (frame != next && !accept(rtapi::setRigPoseFrame(next))) {
-            ui.playing = false;
-        }
-    }
-    if (metrics.contains("contacts")) {
-        strips(metrics["contacts"], static_cast<float>(frame) / static_cast<float>(last));
+        ImGui::EndChild();
+    } else {
+        playback(character, rig, transport);
+        ImGui::SeparatorText("Motions");
+        motionList(character, rig, transport);
     }
 }
 
@@ -1062,48 +1118,133 @@ void inspectorControl(const std::string& character) {
     }
 }
 
+void cinematicAnatomyDisplay(const std::string& character) {
+    Json report;
+    const auto status = rtapi::getCinematicAnatomy(character, report);
+    if (!status.ok) {
+        ImGui::TextWrapped("Anatomy unavailable: %s", status.error.c_str());
+        return;
+    }
+    const auto apply = [&](const Json& settings) {
+        Json updated;
+        if (accept(rtapi::setCinematicAnatomy(character, settings, updated))) {
+            report = std::move(updated);
+        }
+    };
+    static constexpr const char* qualityValues[] = {"game", "cinematic"};
+    static constexpr const char* qualityLabels[] = {"Game (current body)", "Cinematic"};
+    auto quality = report.value("quality", std::string("game"));
+    const float labelWidth = ImGui::GetFontSize() * 4.f;
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Quality");
+    ImGui::SameLine(labelWidth);
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::BeginCombo("##AnatomyQuality", quality == "cinematic" ? qualityLabels[1] : qualityLabels[0])) {
+        for (int i = 0; i < 2; ++i) {
+            const bool selected = quality == qualityValues[i];
+            if (ImGui::Selectable(qualityLabels[i], selected)) {
+                apply({{"quality", qualityValues[i]}});
+            }
+            if (selected) ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+    quality = report.value("quality", std::string("game"));
+    const bool cinematic = quality == "cinematic";
+    const auto loadError = report.value("last_error", std::string{});
+    if (!loadError.empty()) {
+        ImGui::TextColored(ImVec4(1.f, .50f, .28f, 1.f), "Anatomy asset unavailable");
+        ImGui::TextWrapped("%s", loadError.c_str());
+        ImGui::TextWrapped("The existing game body is kept.");
+    }
+
+    static constexpr const char* viewValues[] = {"skin", "muscle", "bone", "xray"};
+    static constexpr const char* viewLabels[] = {"Skin", "Muscles", "Skeleton", "X-ray"};
+    std::string view = report.value("view", std::string("skin"));
+    int shown = 0;
+    for (int i = 0; i < 4; ++i) if (view == viewValues[i]) shown = i;
+    ImGui::BeginDisabled(!cinematic);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("View");
+    ImGui::SameLine(labelWidth);
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::BeginCombo("##AnatomyView", viewLabels[shown])) {
+        for (int i = 0; i < 4; ++i) {
+            const bool selected = shown == i;
+            if (ImGui::Selectable(viewLabels[i], selected)) {
+                apply({{"view", viewValues[i]}});
+            }
+            if (selected) ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::EndDisabled();
+    if (!cinematic) {
+        return;
+    }
+    if (!ImGui::TreeNode("Muscle and swing")) {
+        return;
+    }
+    float effort = report.value("effort_multiplier", .8f);
+    ImGui::TextUnformatted("Effort multiplier");
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::SliderFloat("##AnatomyEffort", &effort, 0.f, 2.f, "%.2f")) {
+        apply({{"effort_multiplier", effort}});
+    }
+    Json swing = report.value("swing", Json::object());
+    bool enabled = swing.value("enabled", true);
+    float amount = swing.value("amount", 1.f);
+    bool swingChanged = ImGui::Checkbox("Soft tissue swing", &enabled);
+    ImGui::BeginDisabled(!enabled);
+    ImGui::TextUnformatted("Swing amount");
+    ImGui::SetNextItemWidth(-1);
+    swingChanged |= ImGui::SliderFloat("##AnatomySwing", &amount, 0.f, 2.f, "%.2f");
+    ImGui::EndDisabled();
+    if (swingChanged) {
+        apply({{"swing", {{"enabled", enabled}, {"amount", amount}}}});
+    }
+    ImGui::TreePop();
+}
+
 void inspector(UIContext& ctx, const std::string& character) {
     if (character.empty()) {
         ImGui::TextWrapped("Create or select a character first.");
         return;
     }
-    ImGui::TextUnformatted(character.c_str());
     ImGui::PushID(character.c_str());
+    // Shared rig sections reuse plain labels, so each one gets its own ID scope.
+    const auto section = [](const char* id, auto&& draw) {
+        ImGui::PushID(id);
+        draw();
+        ImGui::PopID();
+    };
     if (ui.stage == Build) {
         if (ui.buildStep == Surface) {
             surface(character);
         } else if (ui.buildStep == Face) {
             face(character);
         } else if (ui.buildStep == Skinning) {
-            RigUI::drawRigWeightMapControls(ctx);
             static std::string skinTargetMesh;
-            ImGui::SeparatorText("Fitting & Binding");
-            RigUI::drawRigFitting(ctx, character, skinTargetMesh);
-            RigUI::drawRigBinding(ctx, character, skinTargetMesh);
+            section("Weights", [&] { RigUI::drawRigWeightMapControls(ctx); });
+            section("Fitting", [&] { RigUI::drawRigFitting(ctx, character, skinTargetMesh); });
+            section("Binding", [&] { RigUI::drawRigBinding(ctx, character, skinTargetMesh); });
         } else {
-            skeleton(character);
-            ImGui::Separator();
-            if (UIWidgets::CollapsingHeader("Skeleton Tools (Joint, Mirror, Anatomy)", ImGuiTreeNodeFlags_DefaultOpen)) {
-                RigUI::drawRigPoseViewControls(ctx, character);
-                RigUI::drawRigJointProfile(ctx, character);
-                RigUI::drawRigAnatomy(ctx, character);
-                RigUI::drawRigMirror(ctx, character);
-            }
-            if (UIWidgets::CollapsingHeader("Full Rig Authoring")) {
-                RigUI::drawRigEditing(ctx);
+            section("PoseView", [&] { RigUI::drawRigPoseViewControls(ctx, character); });
+            section("Bones", [&] { skeleton(character); });
+            section("Joints", [&] { RigUI::drawRigJointProfile(ctx, character); });
+            section("Anatomy", [&] { RigUI::drawRigAnatomy(ctx, character); });
+            section("Mirror", [&] { RigUI::drawRigMirror(ctx, character); });
+            if (UIWidgets::CollapsingHeader("Advanced rig editing")) {
+                section("Advanced", [&] { RigUI::drawRigEditing(ctx); });
             }
         }
     } else if (ui.stage == Control) {
-        inspectorControl(character);
-        ImGui::Separator();
-        if (UIWidgets::CollapsingHeader("Pose, IK & Finger Controls", ImGuiTreeNodeFlags_DefaultOpen)) {
-            RigUI::drawRigPoseAuthoring(ctx);
-        }
+        section("Control", [&] { inspectorControl(character); });
+        section("PoseKeys", [&] { RigUI::drawRigPoseAuthoring(ctx); });
     } else if (ui.stage == Animate) {
-        motion(character);
-        ImGui::Separator();
-        if (UIWidgets::CollapsingHeader("Retarget / Mapping")) {
-            RigUI::drawMapping(ctx);
+        section("Motion", [&] { motion(character); });
+        if (UIWidgets::CollapsingHeader("Retarget from another character")) {
+            section("Retarget", [&] { RigUI::drawMapping(ctx); });
         }
     } else {
         ImGui::TextWrapped("Test mode: run physics and playback checks in the viewport.");
@@ -1146,7 +1287,9 @@ void drawRail(UIContext& ctx) {
     if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("New character from species catalog");
     }
-    if (ui.showNewCatalog) {
+    std::vector<std::string> characters;
+    rtapi::listRigCharacters(characters);
+    if (ui.showNewCatalog || characters.empty()) {
         if (UI::Authoring::beginCard("body", "Species")) {
             catalog();
             UI::Authoring::endCard();
@@ -1159,8 +1302,10 @@ void drawRail(UIContext& ctx) {
         accept(rtapi::characterStudioView(studio ? std::string{} : current));
     }
     ImGui::EndDisabled();
-    std::vector<std::string> characters;
-    rtapi::listRigCharacters(characters);
+    if (characters.empty()) {
+        if (!ui.message.empty()) ImGui::TextWrapped("%s", ui.message.c_str());
+        return;
+    }
     ImGui::SetNextItemWidth(-1);
     if (ImGui::BeginCombo("##Character", current.empty() ? "Select character" : current.c_str())) {
         for (const auto& name : characters) {
@@ -1176,6 +1321,12 @@ void drawRail(UIContext& ctx) {
     const bool hasTemplate = hasBones && !bones.front().template_id.empty();
     if (bird && (ui.buildStep == Surface || ui.buildStep == Face)) ui.buildStep = Skeleton;
     if (!hasTemplate && ui.buildStep == Proportions) ui.buildStep = Skeleton;
+
+    if (!current.empty()) {
+        ImGui::PushID("Look");
+        cinematicAnatomyDisplay(current);
+        ImGui::PopID();
+    }
 
     static constexpr const char* modeLabels[] = {"Build", "Control", "Animate"};
     ImGui::SeparatorText("Mode");
@@ -1303,11 +1454,15 @@ nlohmann::json panelStateJson() {
     RigAuthoring::BoneView bone;
     bool hasBone = false;
     rtapi::getSelectedRigBone(bone, hasBone);
+    const auto character = selected();
+    Json anatomy = nullptr;
+    if (!character.empty()) rtapi::getCinematicAnatomy(character, anatomy);
     return {
+        {"cinematic_anatomy", anatomy},
         {"stage", stageNames[static_cast<int>(ui.stage)]},
         {"step", stepNames[static_cast<int>(ui.buildStep)]},
         {"selected_species", ui.body},
-        {"character", selected()},
+        {"character", character},
         {"isolated", isolated()},
         {"shading", currentShadingMode()},
         {"bones_visible", bonesVisible},
@@ -1316,7 +1471,6 @@ nlohmann::json panelStateJson() {
         {"selected_control", ui.selectedControl},
         {"motion", ui.motion},
         {"playing", ui.playing},
-        {"speed", ui.speed},
         {"height", ui.height},
         {"name", std::string(ui.name)},
         {"message", ui.message},

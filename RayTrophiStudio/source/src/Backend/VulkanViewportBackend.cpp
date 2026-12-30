@@ -10658,13 +10658,6 @@ void VulkanViewportBackend::syncRasterSkinnedVertices(
     if (!m_rasterSkinningBatch) {
       m_rasterSkinningBatch = std::make_shared<RasterSkinningBatchState>();
     }
-    for (auto& entry : m_rasterMeshes) {
-        auto& mesh = entry.second;
-        if (mesh.hasSkinning && mesh.shapeBinding) {
-            VulkanRT::updateShapeBase(*m_device, *mesh.shapeBinding, mesh.baseVertexBuffer,
-                                      mesh.baseNormalBuffer, mesh.vertexCount);
-        }
-    }
     const bool batchOk = dispatchRasterSkinningBatchAsync(
         *m_device, *m_rasterSkinningBatch, m_rasterMeshes, boneMatrices,
         [this]() { drainInteractiveViewportInFlight("skinning_async"); }, skinnedMeshCount);
@@ -10692,6 +10685,8 @@ void VulkanViewportBackend::syncRasterSkinnedVertices(
     if (!mesh.hasSkinning)
       continue;
     ++skinnedMeshCount;
+    if(mesh.shapeBinding && !VulkanRT::updateShapeBaseFallback(*m_device,*mesh.shapeBinding,
+        mesh.baseVertexBuffer,mesh.baseNormalBuffer,mesh.vertexCount))continue;
     const bool dispatched = m_device->dispatchSkinningToBuffers(
         mesh.baseVertexBuffer, mesh.baseNormalBuffer, mesh.boneIndexBuffer,
         mesh.boneWeightBuffer, mesh.persistentBoneMatsBuffer,

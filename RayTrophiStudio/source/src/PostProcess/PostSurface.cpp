@@ -244,6 +244,7 @@ void applyStylizeToSurfaceWithCamera(SDL_Surface* surface, Renderer& renderer, b
     const WorldData stylize_world = renderer.world.getGPUData();
     const bool use_cpu_stylize_aov =
         use_cpu_aov &&
+        (renderer.cpu_accumulation_valid || renderer.m_stylizeAOVValid) &&
         renderer.cpu_albedo_accumulation_buffer.size() == static_cast<size_t>(width * height) &&
         renderer.cpu_normal_accumulation_buffer.size() == static_cast<size_t>(width * height) &&
         renderer.cpu_world_position_accumulation_buffer.size() == static_cast<size_t>(width * height) &&

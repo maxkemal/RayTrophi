@@ -1,0 +1,70 @@
+{
+  "format": "raytrophi.motions",
+  "version": 1,
+  "plan": "quadruped",
+  "reference_hip_height": 0.645,
+  "units": "metres and degrees for the reference rig size; time in seconds, gait phases 0..1",
+  "id": "wolf",
+  "base": "quadruped",
+  "notes": "H-5 only walk/gallop front paw swing; all other motions inherit exactly.",
+  "gaits": {
+    "walk": {
+      "seconds": 0.92,
+      "stride": 0.8,
+      "duty": 0.62,
+      "lift": 0.055,
+      "drop": 0.022,
+      "bob": 0.008,
+      "yaw": 5,
+      "roll": 3,
+      "flex": 0,
+      "tail": 9,
+      "neck": 0,
+      "nose": 0,
+      "ears": 0,
+      "touchdown": {
+        "left_hind": 0,
+        "left_front": 0.23,
+        "right_hind": 0.5,
+        "right_front": 0.73
+      },
+      "front_swing": {
+        "lean_peak_deg": 15,
+        "digit_curl_deg": 20,
+        "digit_release_fraction": 0.08,
+        "wrist_source_deg": 73.9,
+        "source": "Holler et al. 2010 AJVR 71:734-740, Table 1, whole-cycle elbow 52.9 and carpus 73.9 deg; Miao et al. 2026 doi:10.3389/fvets.2026.1878605 Fig2A, trot swing elbow 56.0 carpus 88.7 MCP 104.8 deg. Gallop wrist estimate=1.10*trot ROM; curl is gentle authored rest-relative estimate, not measured ROM.",
+        "confidence": "tahmin"
+      }
+    },
+    "gallop": {
+      "seconds": 0.44,
+      "stride": 2.1,
+      "duty": 0.21,
+      "lift": 0.13,
+      "drop": 0.06,
+      "bob": 0.016,
+      "yaw": 2,
+      "roll": 1,
+      "flex": 9,
+      "tail": 6,
+      "neck": 22,
+      "nose": 3,
+      "ears": 48,
+      "touchdown": {
+        "left_hind": 0,
+        "right_hind": 0.1,
+        "right_front": 0.42,
+        "left_front": 0.53
+      },
+      "front_swing": {
+        "lean_peak_deg": 5,
+        "digit_curl_deg": 25,
+        "digit_release_fraction": 0.08,
+        "wrist_source_deg": 97.57,
+        "source": "Holler et al. 2010 AJVR 71:734-740, Table 1, whole-cycle elbow 52.9 and carpus 73.9 deg; Miao et al. 2026 doi:10.3389/fvets.2026.1878605 Fig2A, trot swing elbow 56.0 carpus 88.7 MCP 104.8 deg. Gallop wrist estimate=1.10*trot ROM; curl is gentle authored rest-relative estimate, not measured ROM.",
+        "confidence": "tahmin"
+      }
+    }
+  }
+}

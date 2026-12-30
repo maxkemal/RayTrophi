@@ -51,7 +51,7 @@ void main() {
 #endif
     if (impostor) return;
     // Only the camera prepass excludes transmission. Atlas behavior is retained.
-    if ((pc.materialMeta.y & (1u << 30u)) != 0u &&
+    if ((pc.materialMeta.y & (1u << 30u)) != 0u && !previewAnatomyXray(mat) &&
         (((mat.flags & MATERIAL_FLAGS_PREVIEW_CUTOUT) == 0u && mat.opacity < 0.999) || mat.transmission > 0.001 ||
          materialTextureValid(uint(mat.transmission_tex)) || (mat.flags & ((1u << 17u) | (1u << 19u) | (1u << 24u))) != 0u)) discard;
 

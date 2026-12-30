@@ -3,6 +3,8 @@
  */
 
 #include "RtApiInternal.h"
+#include "Api/RtApiHairLighting.h"
+#include "../Hair/HairCinematicLighting.h"
 #include "Hair/BodyMane.h"
 #include "Hair/HairSystem.h"
 #include "ProjectManager.h"
@@ -126,17 +128,23 @@ class HairGroomCommand final : public SceneCommand {
                      std::string description)
         : before_(std::move(before)),
           after_(std::move(after)),
-          description_(std::move(description)) {}
+          description_(std::move(description)) {
+        if(g_ctx){
+            const auto& system=g_ctx->renderer.getHairSystem();
+            if(before_)beforeLighting_=Hair::CinematicLighting::get(system,before_->name);
+            if(after_)afterLighting_=Hair::CinematicLighting::get(system,after_->name);
+        }
+    }
 
-    void execute(UIContext& ctx) override { apply(ctx, after_, before_); }
-    void undo(UIContext& ctx) override { apply(ctx, before_, after_); }
+    void execute(UIContext& ctx) override { apply(ctx, after_, before_, afterLighting_); }
+    void undo(UIContext& ctx) override { apply(ctx, before_, after_, beforeLighting_); }
     Type getType() const override { return Type::Heavy; }
     std::string getDescription() const override { return description_; }
 
   private:
     static void apply(UIContext& ctx,
                       const std::optional<Hair::HairGroom>& target,
-                      const std::optional<Hair::HairGroom>& previous) {
+                      const std::optional<Hair::HairGroom>& previous,unsigned lighting) {
         auto& system = ctx.renderer.getHairSystem();
         if (previous.has_value() && system.exists(previous->name)) {
             system.removeGroom(previous->name);
@@ -145,7 +153,8 @@ class HairGroomCommand final : public SceneCommand {
             if (system.exists(target->name)) {
                 system.removeGroom(target->name);
             }
-            system.appendGroom(Hair::HairGroom(*target));
+            if(system.appendGroom(Hair::HairGroom(*target)))
+                Hair::CinematicLighting::set(system,target->name,lighting);
         }
         syncHairRenderer(ctx);
         ProjectManager::getInstance().markModified();
@@ -154,9 +163,54 @@ class HairGroomCommand final : public SceneCommand {
     std::optional<Hair::HairGroom> before_;
     std::optional<Hair::HairGroom> after_;
     std::string description_;
+    unsigned beforeLighting_=0,afterLighting_=0;
+};
+
+void applyHairLighting(UIContext& ctx,const std::string& name,unsigned count) {
+    auto& system=ctx.renderer.getHairSystem();
+    if(!system.exists(name))return;
+    Hair::CinematicLighting::set(system,name,count);
+    // Reuse the canonical visible groom/material map without regenerating
+    // strands or rebuilding the CPU BVH. Vulkan refits existing topology.
+    ctx.renderer.uploadHairToGPU();
+    ctx.renderer.resetCPUAccumulation();
+    ctx.start_render=true;
+    ProjectManager::getInstance().markModified();
+}
+class HairLightingCommand final : public SceneCommand {
+public:
+    HairLightingCommand(std::string name,unsigned oldValue,unsigned nextValue)
+        : name_(std::move(name)),old_(oldValue),next_(nextValue) {}
+    void execute(UIContext& ctx) override {applyHairLighting(ctx,name_,next_);}
+    void undo(UIContext& ctx) override {applyHairLighting(ctx,name_,old_);}
+    Type getType() const override {return Type::Generic;}
+    std::string getDescription() const override {return "Change cinematic hair lighting "+name_;}
+private:
+    std::string name_;unsigned old_,next_;
 };
 
 } // namespace
+
+Result getHairCinematicBounces(const std::string& name,unsigned& count) {
+    if(!g_ctx)return notBound();
+    const auto& system=g_ctx->renderer.getHairSystem();
+    if(!system.exists(name))return Result::fail("hair groom not found: "+name);
+    count=Hair::CinematicLighting::get(system,name);
+    return Result::success();
+}
+Result setHairCinematicBounces(const std::string& name,int count) {
+    if(!g_ctx)return notBound();
+    if(renderJobActive())return Result::fail("cannot change hair lighting during render");
+    if(count<0||count>static_cast<int>(Hair::CinematicLighting::MaxBounces))
+        return Result::fail("cinematic_bounces must be an integer from 0 to 16");
+    unsigned old=0;
+    auto r=getHairCinematicBounces(name,old);if(!r.ok)return r;
+    if(old==static_cast<unsigned>(count))return Result::success();
+    if(g_history)g_history->executeAndRecord(*g_ctx,
+        std::make_unique<HairLightingCommand>(name,old,static_cast<unsigned>(count)));
+    else applyHairLighting(*g_ctx,name,static_cast<unsigned>(count));
+    return Result::success();
+}
 
 Result listHairGrooms(std::vector<HairGroomInfo>& out_grooms) {
     if (!g_ctx) return notBound();

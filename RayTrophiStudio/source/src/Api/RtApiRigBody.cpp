@@ -1,4 +1,6 @@
 #include "Api/RtApiRigBody.h"
+#include "Api/RtApiCinematicAnatomy.h"
+#include "Animation/CinematicAnatomy.h"
 #include "Animation/BodyCage.h"
 #include "Animation/ControlRig.h"
 #include "Animation/RigPoseAuthoring.h"
@@ -590,4 +592,60 @@ Result createRigBody(const std::string& character, const std::string& id, float 
         return Result::fail("rig_body_failed");
     }
 }
+Result getCinematicAnatomy(const std::string& character, json& report, bool samples) {
+    report = nullptr;
+    if (!g_ctx) return Result::fail("api_not_bound");
+    if (renderJobActive()) return Result::fail("scene_locked");
+    try {
+        std::string error;
+        if (!CinematicAnatomy::get(g_ctx->scene, character, report, error, samples)) {
+            return Result::fail(error);
+        }
+        return Result::success();
+    } catch (const std::exception&) {
+        return Result::fail("cinematic_anatomy_read_failed");
+    }
+}
+
+Result setCinematicAnatomy(const std::string& character, const json& settings, json& report) {
+    report = nullptr;
+    if (!g_ctx) return Result::fail("api_not_bound");
+    if (renderJobActive()) return Result::fail("scene_locked");
+    if (!settings.is_object() || settings.empty()) return Result::fail("invalid_parameter");
+    try {
+        json before;
+        std::string error;
+        if (!CinematicAnatomy::get(g_ctx->scene, character, before, error)) {
+            return Result::fail(error);
+        }
+        if (!CinematicAnatomy::set(g_ctx->scene, character, settings, report, error)) {
+            return Result::fail(error);
+        }
+        const bool qualityChanged = before.value("quality", "game") != report.value("quality", "game");
+        const bool viewChanged = before.value("view", "skin") != report.value("view", "skin");
+        const bool rebuild = report.value("rebuild_geometry", false);
+        if (qualityChanged || viewChanged || rebuild) {
+            // Derived anatomy is a regular flat mesh for every renderer.
+            // A representation change must wake the same rebuild path as
+            // ordinary body creation, never a private viewport-only path.
+            if (g_ctx->selection.hasSelection() && g_ctx->selection.selected.mesh_object) {
+                const auto& selected = g_ctx->selection.selected.mesh_object->nodeName;
+                if (selected.rfind(character + "__Anatomy_", 0) == 0 &&
+                    report.value("quality", "game") == "game") {
+                    g_ctx->selection.clearSelection();
+                }
+            }
+            g_materials_dirty = true;
+            scheduleSceneMutationRebuilds(*g_ctx, true);
+            ui.mesh_cache_valid = false;
+        }
+        g_ctx->renderer.invalidateAnimationGeometry();
+        g_ctx->start_render = true;
+        ProjectManager::getInstance().markModified();
+        return Result::success();
+    } catch (const std::exception&) {
+        return Result::fail("cinematic_anatomy_update_failed");
+    }
+}
+
 } // namespace rtapi

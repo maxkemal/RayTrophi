@@ -5,6 +5,18 @@
   "label": "Medium Dog",
   "rig": "dog",
   "plan": "quadruped",
+  "head_band": {
+    "enabled": true,
+    "neck_collar_head_share": 0.5,
+    "throat_release": 1.0,
+    "notes": "Tahmin: authored skull rings rigid; last neck ring and first two ventral throat arcs transition"
+  },
+  "joint_band": {
+    "enabled": false,
+    "front": [0.25, 0.19, 0.18, 0.25, 0.0],
+    "hind": [0.27, 0.19, 0.18, 0.25, 1.5],
+    "notes": "tahmin: wrist proximal and distal, toe proximal and distal fractions of adjacent bone lengths; posterior hock bias"
+  },
   "units": "metres, same space as the rig rest pose; one connected quad cage, left half, mirrored in x",
   "notes": "Section count and order match wolf.json (24,314 vertices). Proportions tailored to medium erect-eared Canis lupus familiaris (0.51 m shoulder, 0.78 m body, broad chest, blunter muzzle, sturdy legs, smooth tail).",
   "trunk": {

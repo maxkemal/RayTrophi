@@ -1,0 +1,8550 @@
+{
+  "schema": "raytrophi.osteology.v1",
+  "package": "KURT-1",
+  "rig": "wolf",
+  "label": "Kurt — osteoloji ve kas tutunmalari",
+  "units": "mm",
+  "sides": [
+    "left",
+    "right"
+  ],
+  "roles": {
+    "front_scapula": "{side}_front.scapula",
+    "front_upper": "{side}_front.upper",
+    "front_lower": "{side}_front.lower",
+    "front_wrist": "{side}_front.wrist",
+    "front_toe": "{side}_front.toe",
+    "neck_upper": "neck.3",
+    "neck_mid": "neck.2",
+    "neck_low": "neck.1",
+    "chest": "chest",
+    "spine_3": "spine.3",
+    "spine_2": "spine.2",
+    "spine_1": "spine.1",
+    "head": "head",
+    "jaw": "jaw",
+    "girdle": "pelvis",
+    "thigh": "{side}_hind.upper",
+    "crus": "{side}_hind.lower",
+    "tarsus": "{side}_hind.wrist",
+    "digit": "{side}_hind.toe",
+    "tail_root": "tail.1",
+    "tail_2": "tail.2",
+    "tail_3": "tail.3",
+    "tail_4": "tail.4",
+    "tail_tip": "tail.tip"
+  },
+  "groups": [
+    {
+      "id": "shoulder",
+      "name": "Omuz"
+    },
+    {
+      "id": "forelimb",
+      "name": "Ön bacak"
+    },
+    {
+      "id": "neck",
+      "name": "Boyun"
+    },
+    {
+      "id": "trunk",
+      "name": "Gövde ve kaburga kafesi"
+    },
+    {
+      "id": "head",
+      "name": "Kafatası ve çene"
+    },
+    {
+      "id": "hip",
+      "name": "Pelvis",
+      "focus": "thigh",
+      "height": 0.28
+    },
+    {
+      "id": "femur",
+      "name": "Uyluk ve diz",
+      "focus": "thigh",
+      "height": 0.315,
+      "offset": [
+        0.0,
+        -82.5,
+        40.0
+      ]
+    },
+    {
+      "id": "crus",
+      "name": "Baldır",
+      "focus": "crus",
+      "height": 0.32,
+      "offset": [
+        0.0,
+        -85.0,
+        -55.0
+      ]
+    },
+    {
+      "id": "hock",
+      "name": "Tarsus",
+      "focus": "tarsus",
+      "height": 0.16
+    },
+    {
+      "id": "metatarsus",
+      "name": "Metatarsus",
+      "focus": "tarsus",
+      "height": 0.235,
+      "offset": [
+        0.0,
+        -110.0,
+        0.0
+      ]
+    },
+    {
+      "id": "foot",
+      "name": "Parmaklar ve pati",
+      "focus": "digit",
+      "height": 0.17,
+      "offset": [
+        0.0,
+        -37.5,
+        19.0
+      ]
+    }
+  ],
+  "bones": [
+    {
+      "id": "scapula",
+      "name": "Scapula (free / synsarcosis)",
+      "role": "front_scapula",
+      "group": "shoulder",
+      "bilateral": true,
+      "step": 3,
+      "forms": [
+        [
+          -9.0,
+          -41.0,
+          -5.0,
+          8.0,
+          57.0,
+          27.0,
+          -30.0
+        ],
+        [
+          -7.0,
+          -5.0,
+          -31.0,
+          6.0,
+          16.0,
+          -138.0,
+          80.0,
+          11.0
+        ],
+        [
+          -5.0,
+          -31.0,
+          8.0,
+          6.0,
+          15.0,
+          -135.0,
+          76.0,
+          10.0
+        ]
+      ],
+      "adjacent": [
+        "humerus",
+        "thoracic_withers",
+        "ribcage_front",
+        "ribcage_mid",
+        "cervical_low"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "humerus",
+      "name": "Humerus",
+      "role": "front_upper",
+      "group": "shoulder",
+      "bilateral": true,
+      "step": 3,
+      "forms": [
+        [
+          -3.0,
+          -1.0,
+          -6.0,
+          14.0,
+          17.0,
+          15.0,
+          0.0
+        ],
+        [
+          -3.0,
+          -11.0,
+          -9.0,
+          10.0,
+          -6.0,
+          -162.0,
+          -112.0,
+          10.0
+        ],
+        [
+          -6.0,
+          -167.0,
+          -116.0,
+          18.0,
+          14.0,
+          14.0,
+          0.0
+        ]
+      ],
+      "adjacent": [
+        "scapula",
+        "radius",
+        "ulna",
+        "ribcage_front",
+        "sternum"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "radius",
+      "name": "Radius",
+      "role": "front_lower",
+      "group": "forelimb",
+      "bilateral": true,
+      "step": 2.5,
+      "forms": [
+        [
+          -5.0,
+          -6.0,
+          9.0,
+          10.0,
+          -15.0,
+          -215.0,
+          18.0,
+          7.0
+        ],
+        [
+          -15.0,
+          -215.0,
+          18.0,
+          12.0,
+          9.0,
+          9.0,
+          0.0
+        ]
+      ],
+      "adjacent": [
+        "humerus",
+        "ulna",
+        "carpus"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "ulna",
+      "name": "Ulna + olecranon",
+      "role": "front_lower",
+      "group": "forelimb",
+      "bilateral": true,
+      "step": 2.5,
+      "forms": [
+        [
+          3.0,
+          28.0,
+          -27.0,
+          9.0,
+          17.0,
+          12.0,
+          -18.0
+        ],
+        [
+          4.0,
+          19.0,
+          -22.0,
+          9.0,
+          -3.0,
+          -213.0,
+          3.0,
+          5.0
+        ]
+      ],
+      "adjacent": [
+        "humerus",
+        "radius",
+        "carpus"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "carpus",
+      "name": "Carpal cluster",
+      "role": "front_wrist",
+      "group": "forelimb",
+      "bilateral": true,
+      "step": 2.5,
+      "forms": [
+        [
+          0.0,
+          -1.0,
+          1.0,
+          14.0,
+          12.0,
+          12.0,
+          0.0
+        ]
+      ],
+      "adjacent": [
+        "radius",
+        "ulna",
+        "mc2",
+        "mc3",
+        "mc4",
+        "mc5"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "mc2",
+      "name": "mc2 (digit 2)",
+      "role": "front_wrist",
+      "group": "forelimb",
+      "bilateral": true,
+      "step": 2.0,
+      "forms": [
+        [
+          -9.1,
+          -5.0,
+          0.0,
+          3.0,
+          -17.0,
+          -114.0,
+          20.0,
+          3.0
+        ]
+      ],
+      "adjacent": [
+        "carpus",
+        "fore_p1",
+        "fore_sesamoids",
+        "mc3",
+        "mc4",
+        "mc5"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "mc3",
+      "name": "mc3 (digit 3)",
+      "role": "front_wrist",
+      "group": "forelimb",
+      "bilateral": true,
+      "step": 2.0,
+      "forms": [
+        [
+          -2.8,
+          -5.0,
+          0.0,
+          3.0,
+          -6.0,
+          -114.0,
+          20.0,
+          3.5
+        ]
+      ],
+      "adjacent": [
+        "carpus",
+        "fore_p1",
+        "fore_sesamoids",
+        "mc2",
+        "mc4",
+        "mc5"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "mc4",
+      "name": "mc4 (digit 4)",
+      "role": "front_wrist",
+      "group": "forelimb",
+      "bilateral": true,
+      "step": 2.0,
+      "forms": [
+        [
+          2.8,
+          -5.0,
+          0.0,
+          3.0,
+          6.0,
+          -114.0,
+          20.0,
+          3.5
+        ]
+      ],
+      "adjacent": [
+        "carpus",
+        "fore_p1",
+        "fore_sesamoids",
+        "mc2",
+        "mc3",
+        "mc5"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "mc5",
+      "name": "mc5 (digit 5)",
+      "role": "front_wrist",
+      "group": "forelimb",
+      "bilateral": true,
+      "step": 2.0,
+      "forms": [
+        [
+          9.1,
+          -5.0,
+          0.0,
+          3.0,
+          17.0,
+          -114.0,
+          20.0,
+          3.0
+        ]
+      ],
+      "adjacent": [
+        "carpus",
+        "fore_p1",
+        "fore_sesamoids",
+        "mc2",
+        "mc3",
+        "mc4"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "fore_p1",
+      "name": "Phalange 1 (digits II-V, grouped)",
+      "role": "front_toe",
+      "group": "forelimb",
+      "bilateral": true,
+      "step": 1.8,
+      "forms": [
+        [
+          -17.0,
+          1.0,
+          -8.0,
+          4.4,
+          -19.0,
+          -4.0,
+          15.0,
+          4.0
+        ],
+        [
+          -6.0,
+          1.0,
+          -2.0,
+          5.0,
+          -6.0,
+          -4.0,
+          21.0,
+          4.0
+        ],
+        [
+          6.0,
+          1.0,
+          -2.0,
+          5.0,
+          6.0,
+          -4.0,
+          21.0,
+          4.0
+        ],
+        [
+          17.0,
+          1.0,
+          -8.0,
+          4.4,
+          19.0,
+          -4.0,
+          15.0,
+          4.0
+        ]
+      ],
+      "adjacent": [
+        "mc2",
+        "mc3",
+        "mc4",
+        "mc5",
+        "fore_sesamoids",
+        "fore_p2"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "fore_p2",
+      "name": "Phalange 2 (digits II-V, grouped)",
+      "role": "front_toe",
+      "group": "forelimb",
+      "bilateral": true,
+      "step": 1.8,
+      "forms": [
+        [
+          -17.0,
+          -4.0,
+          15.0,
+          3.4,
+          -19.0,
+          -11.0,
+          30.0,
+          3.5
+        ],
+        [
+          -6.0,
+          -4.0,
+          21.0,
+          4.0,
+          -6.0,
+          -11.0,
+          36.0,
+          3.5
+        ],
+        [
+          6.0,
+          -4.0,
+          21.0,
+          4.0,
+          6.0,
+          -11.0,
+          36.0,
+          3.5
+        ],
+        [
+          17.0,
+          -4.0,
+          15.0,
+          3.4,
+          19.0,
+          -11.0,
+          30.0,
+          3.5
+        ]
+      ],
+      "adjacent": [
+        "fore_p1",
+        "fore_p3"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "fore_p3",
+      "name": "Phalange 3 (digits II-V, grouped)",
+      "role": "front_toe",
+      "group": "forelimb",
+      "bilateral": true,
+      "step": 1.8,
+      "forms": [
+        [
+          -17.0,
+          -14.0,
+          30.0,
+          2.552,
+          -19.0,
+          -19.0,
+          44.0,
+          1.76
+        ],
+        [
+          -6.0,
+          -11.0,
+          36.0,
+          3.5,
+          -6.0,
+          -16.0,
+          50.0,
+          2.0
+        ],
+        [
+          6.0,
+          -11.0,
+          36.0,
+          3.5,
+          6.0,
+          -16.0,
+          50.0,
+          2.0
+        ],
+        [
+          17.0,
+          -14.0,
+          30.0,
+          2.552,
+          19.0,
+          -19.0,
+          44.0,
+          1.76
+        ]
+      ],
+      "adjacent": [
+        "fore_p2"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "fore_sesamoids",
+      "name": "Proximal sesamoid group",
+      "role": "front_toe",
+      "group": "forelimb",
+      "bilateral": true,
+      "step": 1.5,
+      "forms": [
+        [
+          -17.0,
+          -5.0,
+          -5.0,
+          3.0,
+          3.0,
+          3.5,
+          0.0
+        ],
+        [
+          -6.0,
+          -5.0,
+          -5.0,
+          3.0,
+          3.0,
+          3.5,
+          0.0
+        ],
+        [
+          6.0,
+          -5.0,
+          -5.0,
+          3.0,
+          3.0,
+          3.5,
+          0.0
+        ],
+        [
+          17.0,
+          -5.0,
+          -5.0,
+          3.0,
+          3.0,
+          3.5,
+          0.0
+        ]
+      ],
+      "adjacent": [
+        "mc2",
+        "mc3",
+        "mc4",
+        "mc5",
+        "fore_p1"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "mt2",
+      "name": "mt2 (digit 2)",
+      "role": "tarsus",
+      "group": "metatarsus",
+      "bilateral": true,
+      "step": 2.0,
+      "forms": [
+        [
+          -6.825,
+          -30.0,
+          1.0,
+          2.6,
+          -12.41,
+          -142.0,
+          17.0,
+          2.7
+        ]
+      ],
+      "adjacent": [
+        "central",
+        "p1",
+        "sesamoids",
+        "mt3",
+        "mt4",
+        "mt5"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "mt3",
+      "name": "mt3 (digit 3)",
+      "role": "tarsus",
+      "group": "metatarsus",
+      "bilateral": true,
+      "step": 2.0,
+      "forms": [
+        [
+          -2.8,
+          -30.0,
+          1.0,
+          3.0,
+          -6.0,
+          -142.0,
+          17.0,
+          3.5
+        ]
+      ],
+      "adjacent": [
+        "central",
+        "p1",
+        "sesamoids",
+        "mt2",
+        "mt4",
+        "mt5"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "mt4",
+      "name": "mt4 (digit 4)",
+      "role": "tarsus",
+      "group": "metatarsus",
+      "bilateral": true,
+      "step": 2.0,
+      "forms": [
+        [
+          2.8,
+          -30.0,
+          1.0,
+          3.0,
+          6.0,
+          -142.0,
+          17.0,
+          3.5
+        ]
+      ],
+      "adjacent": [
+        "central",
+        "p1",
+        "sesamoids",
+        "mt2",
+        "mt3",
+        "mt5"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "mt5",
+      "name": "mt5 (digit 5)",
+      "role": "tarsus",
+      "group": "metatarsus",
+      "bilateral": true,
+      "step": 2.0,
+      "forms": [
+        [
+          6.825,
+          -30.0,
+          1.0,
+          2.6,
+          12.41,
+          -142.0,
+          17.0,
+          2.7
+        ]
+      ],
+      "adjacent": [
+        "central",
+        "p1",
+        "sesamoids",
+        "mt2",
+        "mt3",
+        "mt4"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "p1",
+      "name": "Phalange 1 (digits II-V, grouped)",
+      "role": "digit",
+      "group": "foot",
+      "bilateral": true,
+      "step": 1.8,
+      "forms": [
+        [
+          -17.0,
+          -0.8,
+          -8.0,
+          4.4,
+          -19.0,
+          -5.8,
+          15.0,
+          4.0
+        ],
+        [
+          -6.0,
+          -0.8,
+          -2.0,
+          5.0,
+          -6.0,
+          -5.8,
+          21.0,
+          4.0
+        ],
+        [
+          6.0,
+          -0.8,
+          -2.0,
+          5.0,
+          6.0,
+          -5.8,
+          21.0,
+          4.0
+        ],
+        [
+          17.0,
+          -0.8,
+          -8.0,
+          4.4,
+          19.0,
+          -5.8,
+          15.0,
+          4.0
+        ]
+      ],
+      "adjacent": [
+        "mt2",
+        "mt3",
+        "mt4",
+        "mt5",
+        "sesamoids",
+        "p2"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "p2",
+      "name": "Phalange 2 (digits II-V, grouped)",
+      "role": "digit",
+      "group": "foot",
+      "bilateral": true,
+      "step": 1.8,
+      "forms": [
+        [
+          -17.0,
+          -4.0,
+          15.0,
+          3.4,
+          -19.0,
+          -11.0,
+          30.0,
+          3.5
+        ],
+        [
+          -6.0,
+          -4.0,
+          21.0,
+          4.0,
+          -6.0,
+          -11.0,
+          36.0,
+          3.5
+        ],
+        [
+          6.0,
+          -4.0,
+          21.0,
+          4.0,
+          6.0,
+          -11.0,
+          36.0,
+          3.5
+        ],
+        [
+          17.0,
+          -4.0,
+          15.0,
+          3.4,
+          19.0,
+          -11.0,
+          30.0,
+          3.5
+        ]
+      ],
+      "adjacent": [
+        "p1",
+        "p3"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "p3",
+      "name": "Phalange 3 (digits II-V, grouped)",
+      "role": "digit",
+      "group": "foot",
+      "bilateral": true,
+      "step": 1.8,
+      "forms": [
+        [
+          -17.0,
+          -13.6,
+          30.0,
+          2.552,
+          -19.0,
+          -18.6,
+          44.0,
+          1.76
+        ],
+        [
+          -6.0,
+          -11.0,
+          36.0,
+          3.5,
+          -6.0,
+          -16.0,
+          50.0,
+          2.0
+        ],
+        [
+          6.0,
+          -11.0,
+          36.0,
+          3.5,
+          6.0,
+          -16.0,
+          50.0,
+          2.0
+        ],
+        [
+          17.0,
+          -13.6,
+          30.0,
+          2.552,
+          19.0,
+          -18.6,
+          44.0,
+          1.76
+        ]
+      ],
+      "adjacent": [
+        "p2"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "sesamoids",
+      "name": "Proximal sesamoid group",
+      "role": "digit",
+      "group": "foot",
+      "bilateral": true,
+      "step": 1.5,
+      "forms": [
+        [
+          -17.0,
+          -5.0,
+          -5.0,
+          3.0,
+          3.0,
+          3.5,
+          0.0
+        ],
+        [
+          -6.0,
+          -5.0,
+          -5.0,
+          3.0,
+          3.0,
+          3.5,
+          0.0
+        ],
+        [
+          6.0,
+          -5.0,
+          -5.0,
+          3.0,
+          3.0,
+          3.5,
+          0.0
+        ],
+        [
+          17.0,
+          -5.0,
+          -5.0,
+          3.0,
+          3.0,
+          3.5,
+          0.0
+        ]
+      ],
+      "adjacent": [
+        "mt2",
+        "mt3",
+        "mt4",
+        "mt5",
+        "p1"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "fore_digit_I",
+      "name": "Vestigial first digit / dewclaw",
+      "role": "front_wrist",
+      "group": "forelimb",
+      "bilateral": true,
+      "step": 1.8,
+      "forms": [
+        [
+          -12.0,
+          -82.0,
+          1.0,
+          2.4,
+          -15.0,
+          -92.0,
+          6.0,
+          2.0
+        ]
+      ],
+      "adjacent": [
+        "mc2"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "coxa",
+      "name": "Os coxae",
+      "role": "girdle",
+      "group": "hip",
+      "bilateral": true,
+      "step": 3,
+      "forms": [
+        [
+          36.0,
+          -3.0,
+          24.0,
+          18.0,
+          18.0,
+          53.0,
+          -8.0
+        ],
+        [
+          42.0,
+          0.0,
+          41.0,
+          13.0,
+          58.0,
+          -60.0,
+          -57.0,
+          15.0
+        ],
+        [
+          57.0,
+          -61.0,
+          -59.0,
+          13.0,
+          37.0,
+          -87.0,
+          -98.0,
+          12.0
+        ],
+        [
+          36.0,
+          -87.0,
+          -95.0,
+          9.0,
+          13.0,
+          -70.0,
+          -40.0,
+          8.0
+        ]
+      ],
+      "adjacent": [
+        "femur",
+        "sacrum",
+        "lumbar_last",
+        "caudal_first"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "femur",
+      "name": "Femur",
+      "role": "thigh",
+      "group": "femur",
+      "bilateral": true,
+      "step": 3,
+      "forms": [
+        [
+          0.0,
+          1.0,
+          1.0,
+          16.0,
+          16.0,
+          15.0,
+          0.0
+        ],
+        [
+          9.0,
+          -7.0,
+          -7.0,
+          9.0,
+          20.0,
+          15.0,
+          0.0
+        ],
+        [
+          2.0,
+          -11.0,
+          4.0,
+          10.0,
+          13.0,
+          -203.0,
+          73.0,
+          9.0
+        ],
+        [
+          15.0,
+          -207.0,
+          77.0,
+          20.5,
+          15.0,
+          14.0,
+          0.0
+        ]
+      ],
+      "adjacent": [
+        "coxa",
+        "patella",
+        "tibia",
+        "fibula"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "patella",
+      "name": "Patella",
+      "role": "thigh",
+      "group": "femur",
+      "bilateral": true,
+      "step": 2,
+      "forms": [
+        [
+          16.0,
+          -195.0,
+          99.0,
+          10.0,
+          13.0,
+          7.0,
+          -18.0
+        ]
+      ],
+      "adjacent": [
+        "femur",
+        "tibia"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "tibia",
+      "name": "Tibia",
+      "role": "crus",
+      "group": "crus",
+      "bilateral": true,
+      "step": 2.5,
+      "forms": [
+        [
+          -2.0,
+          -5.0,
+          -6.0,
+          15.0,
+          13.0,
+          13.0,
+          0.0
+        ],
+        [
+          -2.0,
+          -15.0,
+          -7.0,
+          10.0,
+          -10.0,
+          -194.0,
+          -124.0,
+          7.5
+        ],
+        [
+          -10.0,
+          -192.0,
+          -127.0,
+          10.0,
+          9.0,
+          9.0,
+          0.0
+        ]
+      ],
+      "adjacent": [
+        "femur",
+        "fibula",
+        "patella",
+        "talus",
+        "calcaneus"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "fibula",
+      "name": "Fibula (full length)",
+      "role": "crus",
+      "group": "crus",
+      "bilateral": true,
+      "step": 2.0,
+      "forms": [
+        [
+          12.0,
+          -15.0,
+          -16.0,
+          4.2,
+          -2.0,
+          -195.0,
+          -131.0,
+          3.3
+        ]
+      ],
+      "adjacent": [
+        "femur",
+        "tibia",
+        "talus",
+        "calcaneus"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "talus",
+      "name": "Talus",
+      "role": "tarsus",
+      "group": "hock",
+      "bilateral": true,
+      "step": 2,
+      "forms": [
+        [
+          0.0,
+          0.0,
+          3.0,
+          10.0,
+          11.0,
+          9.0,
+          0.0
+        ]
+      ],
+      "adjacent": [
+        "tibia",
+        "fibula",
+        "calcaneus",
+        "central"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "calcaneus",
+      "name": "Calcaneus (raised heel)",
+      "role": "tarsus",
+      "group": "hock",
+      "bilateral": true,
+      "step": 2,
+      "forms": [
+        [
+          0.0,
+          -9.0,
+          -10.0,
+          8.0,
+          0.0,
+          31.0,
+          -27.0,
+          7.0
+        ]
+      ],
+      "adjacent": [
+        "talus",
+        "tibia",
+        "fibula",
+        "central",
+        "mt5"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "central",
+      "name": "Central tarsal",
+      "role": "tarsus",
+      "group": "hock",
+      "bilateral": true,
+      "step": 2,
+      "forms": [
+        [
+          0.0,
+          -19.0,
+          2.0,
+          12.0,
+          7.0,
+          10.0,
+          0.0
+        ]
+      ],
+      "adjacent": [
+        "talus",
+        "calcaneus",
+        "t12",
+        "t3",
+        "t4",
+        "mt2",
+        "mt3",
+        "mt4",
+        "mt5"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "t12",
+      "name": "t12 tarsal",
+      "role": "tarsus",
+      "group": "hock",
+      "bilateral": true,
+      "step": 1.8,
+      "forms": [
+        [
+          -7.0,
+          -24.0,
+          1.0,
+          4.5,
+          6.0,
+          6.5,
+          0.0
+        ]
+      ],
+      "adjacent": [
+        "central",
+        "t12",
+        "t3",
+        "t4",
+        "mt2",
+        "mt3",
+        "mt4",
+        "mt5"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "t3",
+      "name": "t3 tarsal",
+      "role": "tarsus",
+      "group": "hock",
+      "bilateral": true,
+      "step": 1.8,
+      "forms": [
+        [
+          0.0,
+          -24.0,
+          1.0,
+          4.5,
+          6.0,
+          6.5,
+          0.0
+        ]
+      ],
+      "adjacent": [
+        "central",
+        "t12",
+        "t3",
+        "t4",
+        "mt2",
+        "mt3",
+        "mt4",
+        "mt5"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "t4",
+      "name": "t4 tarsal",
+      "role": "tarsus",
+      "group": "hock",
+      "bilateral": true,
+      "step": 1.8,
+      "forms": [
+        [
+          9.0,
+          -24.0,
+          1.0,
+          4.5,
+          6.0,
+          6.5,
+          0.0
+        ]
+      ],
+      "adjacent": [
+        "central",
+        "t12",
+        "t3",
+        "t4",
+        "mt2",
+        "mt3",
+        "mt4",
+        "mt5"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "thoracic_withers",
+      "name": "thoracic_withers",
+      "role": "chest",
+      "group": "trunk",
+      "bilateral": false,
+      "step": 3,
+      "forms": [
+        [
+          0.0,
+          3.0,
+          43.0,
+          9.0,
+          0.0,
+          13.0,
+          109.0,
+          9.0
+        ],
+        [
+          0.0,
+          4.5,
+          52.9,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          4.5,
+          52.9,
+          5.0,
+          0.0,
+          21.5,
+          48.9,
+          3.5
+        ],
+        [
+          0.0,
+          11.5,
+          99.1,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          11.5,
+          99.1,
+          5.0,
+          0.0,
+          28.5,
+          95.1,
+          3.5
+        ]
+      ],
+      "adjacent": [
+        "cervical_low",
+        "thoracic_mid",
+        "ribcage_front",
+        "scapula"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "cervical_low",
+      "name": "cervical_low",
+      "role": "neck_low",
+      "group": "neck",
+      "bilateral": false,
+      "step": 3,
+      "forms": [
+        [
+          0.0,
+          -2.0,
+          -1.0,
+          9.0,
+          0.0,
+          33.0,
+          60.0,
+          9.0
+        ],
+        [
+          0.0,
+          3.25,
+          8.15,
+          15.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          3.25,
+          8.15,
+          5.0,
+          0.0,
+          20.25,
+          4.15,
+          3.5
+        ],
+        [
+          0.0,
+          27.75,
+          50.85,
+          15.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          27.75,
+          50.85,
+          5.0,
+          0.0,
+          44.75,
+          46.85,
+          3.5
+        ]
+      ],
+      "adjacent": [
+        "thoracic_withers",
+        "cervical_mid",
+        "scapula"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "cervical_mid",
+      "name": "cervical_mid",
+      "role": "neck_mid",
+      "group": "neck",
+      "bilateral": false,
+      "step": 3,
+      "forms": [
+        [
+          0.0,
+          -2.0,
+          0.0,
+          9.0,
+          0.0,
+          45.0,
+          59.0,
+          9.0
+        ],
+        [
+          0.0,
+          5.05,
+          8.85,
+          15.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          5.05,
+          8.85,
+          5.0,
+          0.0,
+          22.05,
+          4.85,
+          3.5
+        ],
+        [
+          0.0,
+          37.95,
+          50.15,
+          15.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          37.95,
+          50.15,
+          5.0,
+          0.0,
+          54.95,
+          46.15,
+          3.5
+        ]
+      ],
+      "adjacent": [
+        "cervical_low",
+        "atlas_axis"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "atlas_axis",
+      "name": "atlas_axis",
+      "role": "neck_upper",
+      "group": "neck",
+      "bilateral": false,
+      "step": 3,
+      "forms": [
+        [
+          0.0,
+          0.0,
+          -1.0,
+          9.0,
+          0.0,
+          40.0,
+          52.0,
+          9.0
+        ],
+        [
+          0.0,
+          6.0,
+          6.95,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          6.0,
+          6.95,
+          5.0,
+          0.0,
+          23.0,
+          2.95,
+          3.5
+        ],
+        [
+          0.0,
+          34.0,
+          44.05,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          34.0,
+          44.05,
+          5.0,
+          0.0,
+          51.0,
+          40.05,
+          3.5
+        ]
+      ],
+      "adjacent": [
+        "cervical_mid",
+        "cranium",
+        "mandible"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "thoracic_mid",
+      "name": "thoracic_mid",
+      "role": "spine_3",
+      "group": "trunk",
+      "bilateral": false,
+      "step": 3,
+      "forms": [
+        [
+          0.0,
+          -4.0,
+          17.0,
+          9.0,
+          0.0,
+          -12.0,
+          163.0,
+          9.0
+        ],
+        [
+          0.0,
+          -5.2,
+          38.9,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          -5.2,
+          38.9,
+          5.0,
+          0.0,
+          11.8,
+          34.9,
+          3.5
+        ],
+        [
+          0.0,
+          -8.0,
+          90.0,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          -8.0,
+          90.0,
+          5.0,
+          0.0,
+          9.0,
+          86.0,
+          3.5
+        ],
+        [
+          0.0,
+          -10.8,
+          141.1,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          -10.8,
+          141.1,
+          5.0,
+          0.0,
+          6.2,
+          137.1,
+          3.5
+        ]
+      ],
+      "adjacent": [
+        "thoracic_withers",
+        "thoracic_low",
+        "ribcage_front",
+        "ribcage_mid"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "thoracic_low",
+      "name": "thoracic_low",
+      "role": "spine_2",
+      "group": "trunk",
+      "bilateral": false,
+      "step": 3,
+      "forms": [
+        [
+          0.0,
+          -8.0,
+          36.0,
+          9.0,
+          0.0,
+          -14.0,
+          147.0,
+          9.0
+        ],
+        [
+          0.0,
+          -8.9,
+          52.65,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          -8.9,
+          52.65,
+          5.0,
+          0.0,
+          8.1,
+          48.65,
+          3.5
+        ],
+        [
+          0.0,
+          -13.1,
+          130.35,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          -13.1,
+          130.35,
+          5.0,
+          0.0,
+          3.9,
+          126.35,
+          3.5
+        ]
+      ],
+      "adjacent": [
+        "thoracic_mid",
+        "lumbar",
+        "ribcage_mid",
+        "ribcage_rear"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "lumbar",
+      "name": "lumbar",
+      "role": "spine_1",
+      "group": "trunk",
+      "bilateral": false,
+      "step": 3,
+      "forms": [
+        [
+          0.0,
+          -0.5,
+          -30.0,
+          9.0,
+          0.0,
+          5.5,
+          166.0,
+          9.0
+        ],
+        [
+          0.0,
+          0.4,
+          -0.6,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.4,
+          -0.6,
+          5.0,
+          0.0,
+          12.4,
+          -4.6,
+          3.5
+        ],
+        [
+          0.0,
+          1.8,
+          45.133,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.8,
+          45.133,
+          5.0,
+          0.0,
+          13.8,
+          41.133,
+          3.5
+        ],
+        [
+          0.0,
+          3.2,
+          90.867,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          3.2,
+          90.867,
+          5.0,
+          0.0,
+          15.2,
+          86.867,
+          3.5
+        ],
+        [
+          0.0,
+          4.6,
+          136.6,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          4.6,
+          136.6,
+          5.0,
+          0.0,
+          16.6,
+          132.6,
+          3.5
+        ]
+      ],
+      "adjacent": [
+        "thoracic_low",
+        "lumbar_last",
+        "ribcage_rear"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "lumbar_last",
+      "name": "lumbar_last",
+      "role": "spine_1",
+      "group": "trunk",
+      "bilateral": false,
+      "step": 3,
+      "forms": [
+        [
+          0.0,
+          -14.0,
+          -113.0,
+          9.0,
+          0.0,
+          -9.0,
+          -30.0,
+          9.0
+        ],
+        [
+          0.0,
+          -13.25,
+          -100.55,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          -13.25,
+          -100.55,
+          5.0,
+          0.0,
+          -1.25,
+          -104.55,
+          3.5
+        ],
+        [
+          0.0,
+          -9.75,
+          -42.45,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          -9.75,
+          -42.45,
+          5.0,
+          0.0,
+          2.25,
+          -46.45,
+          3.5
+        ]
+      ],
+      "adjacent": [
+        "lumbar",
+        "sacrum",
+        "coxa"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "sacrum",
+      "name": "sacrum",
+      "role": "girdle",
+      "group": "hip",
+      "bilateral": false,
+      "step": 3,
+      "forms": [
+        [
+          0.0,
+          1.0,
+          17.0,
+          9.0,
+          0.0,
+          -4.0,
+          -91.0,
+          9.0
+        ],
+        [
+          0.0,
+          0.25,
+          0.8,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.25,
+          0.8,
+          5.0,
+          0.0,
+          17.25,
+          -3.2,
+          3.5
+        ],
+        [
+          0.0,
+          -3.25,
+          -74.8,
+          17.0,
+          10.0,
+          13.0,
+          0.0
+        ],
+        [
+          0.0,
+          -3.25,
+          -74.8,
+          5.0,
+          0.0,
+          13.75,
+          -78.8,
+          3.5
+        ]
+      ],
+      "adjacent": [
+        "lumbar_last",
+        "coxa",
+        "caudal_first"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "caudal_first",
+      "name": "caudal_first",
+      "role": "tail_root",
+      "group": "hip",
+      "bilateral": false,
+      "step": 3,
+      "forms": [
+        [
+          0.0,
+          6.0,
+          33.0,
+          5.0,
+          0.0,
+          -35.0,
+          -47.0,
+          4.0
+        ]
+      ],
+      "adjacent": [
+        "sacrum",
+        "coxa",
+        "caudal_2"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "caudal_2",
+      "name": "caudal_2",
+      "role": "tail_2",
+      "group": "hip",
+      "bilateral": false,
+      "step": 3,
+      "forms": [
+        [
+          0.0,
+          30.0,
+          18.0,
+          5.0,
+          0.0,
+          -44.0,
+          -27.0,
+          4.0
+        ]
+      ],
+      "adjacent": [
+        "caudal_first",
+        "caudal_3"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "caudal_3",
+      "name": "caudal_3",
+      "role": "tail_3",
+      "group": "hip",
+      "bilateral": false,
+      "step": 3,
+      "forms": [
+        [
+          0.0,
+          46.0,
+          3.0,
+          5.0,
+          0.0,
+          -45.0,
+          -8.0,
+          4.0
+        ]
+      ],
+      "adjacent": [
+        "caudal_2",
+        "caudal_4"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "caudal_4",
+      "name": "caudal_4",
+      "role": "tail_4",
+      "group": "hip",
+      "bilateral": false,
+      "step": 3,
+      "forms": [
+        [
+          0.0,
+          45.0,
+          2.0,
+          5.0,
+          0.0,
+          -41.0,
+          -11.0,
+          4.0
+        ]
+      ],
+      "adjacent": [
+        "caudal_3",
+        "caudal_5"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "caudal_5",
+      "name": "caudal_5",
+      "role": "tail_tip",
+      "group": "hip",
+      "bilateral": false,
+      "step": 3,
+      "forms": [
+        [
+          0.0,
+          49.0,
+          4.0,
+          5.0,
+          0.0,
+          -36.0,
+          -4.0,
+          4.0
+        ]
+      ],
+      "adjacent": [
+        "caudal_4"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "ribcage_front",
+      "name": "ribcage front",
+      "role": "chest",
+      "group": "trunk",
+      "bilateral": true,
+      "step": 3.0,
+      "forms": [
+        [
+          12.0,
+          8.0,
+          25.0,
+          4.5,
+          40.3,
+          -26.0,
+          17.0,
+          4.5
+        ],
+        [
+          40.3,
+          -26.0,
+          17.0,
+          4.5,
+          65.0,
+          -84.0,
+          13.0,
+          4.5
+        ],
+        [
+          65.0,
+          -84.0,
+          13.0,
+          4.5,
+          55.25,
+          -176.0,
+          7.0,
+          4.5
+        ],
+        [
+          55.25,
+          -176.0,
+          7.0,
+          4.5,
+          35.0,
+          -214.0,
+          13.0,
+          4.5
+        ],
+        [
+          35.0,
+          -214.0,
+          13.0,
+          4.5,
+          9.0,
+          -224.0,
+          25.0,
+          4.5
+        ],
+        [
+          12.0,
+          8.0,
+          -1.0,
+          4.5,
+          40.3,
+          -26.0,
+          -9.0,
+          4.5
+        ],
+        [
+          40.3,
+          -26.0,
+          -9.0,
+          4.5,
+          65.0,
+          -84.0,
+          -13.0,
+          4.5
+        ],
+        [
+          65.0,
+          -84.0,
+          -13.0,
+          4.5,
+          55.25,
+          -176.0,
+          -19.0,
+          4.5
+        ],
+        [
+          55.25,
+          -176.0,
+          -19.0,
+          4.5,
+          35.0,
+          -214.0,
+          -13.0,
+          4.5
+        ],
+        [
+          35.0,
+          -214.0,
+          -13.0,
+          4.5,
+          9.0,
+          -224.0,
+          -1.0,
+          4.5
+        ],
+        [
+          12.0,
+          8.0,
+          -27.0,
+          4.5,
+          40.3,
+          -26.0,
+          -35.0,
+          4.5
+        ],
+        [
+          40.3,
+          -26.0,
+          -35.0,
+          4.5,
+          65.0,
+          -84.0,
+          -39.0,
+          4.5
+        ],
+        [
+          65.0,
+          -84.0,
+          -39.0,
+          4.5,
+          55.25,
+          -176.0,
+          -45.0,
+          4.5
+        ],
+        [
+          55.25,
+          -176.0,
+          -45.0,
+          4.5,
+          35.0,
+          -214.0,
+          -39.0,
+          4.5
+        ],
+        [
+          35.0,
+          -214.0,
+          -39.0,
+          4.5,
+          9.0,
+          -224.0,
+          -27.0,
+          4.5
+        ],
+        [
+          12.0,
+          8.0,
+          -53.0,
+          4.5,
+          40.3,
+          -26.0,
+          -61.0,
+          4.5
+        ],
+        [
+          40.3,
+          -26.0,
+          -61.0,
+          4.5,
+          65.0,
+          -84.0,
+          -65.0,
+          4.5
+        ],
+        [
+          65.0,
+          -84.0,
+          -65.0,
+          4.5,
+          55.25,
+          -176.0,
+          -71.0,
+          4.5
+        ],
+        [
+          55.25,
+          -176.0,
+          -71.0,
+          4.5,
+          35.0,
+          -214.0,
+          -65.0,
+          4.5
+        ],
+        [
+          35.0,
+          -214.0,
+          -65.0,
+          4.5,
+          9.0,
+          -224.0,
+          -53.0,
+          4.5
+        ]
+      ],
+      "adjacent": [
+        "thoracic_withers",
+        "thoracic_mid",
+        "thoracic_low",
+        "lumbar",
+        "sternum",
+        "scapula",
+        "humerus",
+        "ribcage_front",
+        "ribcage_mid",
+        "ribcage_rear"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "ribcage_mid",
+      "name": "ribcage mid",
+      "role": "spine_3",
+      "group": "trunk",
+      "bilateral": true,
+      "step": 3.0,
+      "forms": [
+        [
+          12.0,
+          -7.0,
+          41.0,
+          4.5,
+          43.4,
+          -41.0,
+          33.0,
+          4.5
+        ],
+        [
+          43.4,
+          -41.0,
+          33.0,
+          4.5,
+          70.0,
+          -99.0,
+          29.0,
+          4.5
+        ],
+        [
+          70.0,
+          -99.0,
+          29.0,
+          4.5,
+          59.5,
+          -191.0,
+          23.0,
+          4.5
+        ],
+        [
+          59.5,
+          -191.0,
+          23.0,
+          4.5,
+          35.0,
+          -229.0,
+          29.0,
+          4.5
+        ],
+        [
+          35.0,
+          -229.0,
+          29.0,
+          4.5,
+          9.0,
+          -239.0,
+          41.0,
+          4.5
+        ],
+        [
+          12.0,
+          -7.0,
+          15.0,
+          4.5,
+          43.4,
+          -41.0,
+          7.0,
+          4.5
+        ],
+        [
+          43.4,
+          -41.0,
+          7.0,
+          4.5,
+          70.0,
+          -99.0,
+          3.0,
+          4.5
+        ],
+        [
+          70.0,
+          -99.0,
+          3.0,
+          4.5,
+          59.5,
+          -191.0,
+          -3.0,
+          4.5
+        ],
+        [
+          59.5,
+          -191.0,
+          -3.0,
+          4.5,
+          35.0,
+          -229.0,
+          3.0,
+          4.5
+        ],
+        [
+          35.0,
+          -229.0,
+          3.0,
+          4.5,
+          9.0,
+          -239.0,
+          15.0,
+          4.5
+        ],
+        [
+          12.0,
+          -7.0,
+          -11.0,
+          4.5,
+          43.4,
+          -41.0,
+          -19.0,
+          4.5
+        ],
+        [
+          43.4,
+          -41.0,
+          -19.0,
+          4.5,
+          70.0,
+          -99.0,
+          -23.0,
+          4.5
+        ],
+        [
+          70.0,
+          -99.0,
+          -23.0,
+          4.5,
+          59.5,
+          -191.0,
+          -29.0,
+          4.5
+        ],
+        [
+          59.5,
+          -191.0,
+          -29.0,
+          4.5,
+          35.0,
+          -229.0,
+          -23.0,
+          4.5
+        ],
+        [
+          35.0,
+          -229.0,
+          -23.0,
+          4.5,
+          9.0,
+          -239.0,
+          -11.0,
+          4.5
+        ],
+        [
+          12.0,
+          -7.0,
+          -37.0,
+          4.5,
+          43.4,
+          -41.0,
+          -45.0,
+          4.5
+        ],
+        [
+          43.4,
+          -41.0,
+          -45.0,
+          4.5,
+          70.0,
+          -99.0,
+          -49.0,
+          4.5
+        ],
+        [
+          70.0,
+          -99.0,
+          -49.0,
+          4.5,
+          59.5,
+          -191.0,
+          -55.0,
+          4.5
+        ],
+        [
+          59.5,
+          -191.0,
+          -55.0,
+          4.5,
+          35.0,
+          -229.0,
+          -49.0,
+          4.5
+        ],
+        [
+          35.0,
+          -229.0,
+          -49.0,
+          4.5,
+          9.0,
+          -239.0,
+          -37.0,
+          4.5
+        ],
+        [
+          12.0,
+          -7.0,
+          -63.0,
+          4.5,
+          43.4,
+          -41.0,
+          -71.0,
+          4.5
+        ],
+        [
+          43.4,
+          -41.0,
+          -71.0,
+          4.5,
+          70.0,
+          -99.0,
+          -75.0,
+          4.5
+        ],
+        [
+          70.0,
+          -99.0,
+          -75.0,
+          4.5,
+          59.5,
+          -183.64,
+          -81.0,
+          4.5
+        ],
+        [
+          59.5,
+          -183.64,
+          -81.0,
+          4.5,
+          35.0,
+          -221.64,
+          -75.0,
+          4.5
+        ],
+        [
+          35.0,
+          -221.64,
+          -75.0,
+          4.5,
+          9.0,
+          -231.64,
+          -63.0,
+          4.5
+        ]
+      ],
+      "adjacent": [
+        "thoracic_withers",
+        "thoracic_mid",
+        "thoracic_low",
+        "lumbar",
+        "sternum",
+        "scapula",
+        "humerus",
+        "ribcage_front",
+        "ribcage_mid",
+        "ribcage_rear"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "ribcage_rear",
+      "name": "ribcage rear",
+      "role": "spine_2",
+      "group": "trunk",
+      "bilateral": true,
+      "step": 3.0,
+      "forms": [
+        [
+          12.0,
+          -17.0,
+          41.0,
+          4.5,
+          43.4,
+          -51.0,
+          33.0,
+          4.5
+        ],
+        [
+          43.4,
+          -51.0,
+          33.0,
+          4.5,
+          70.0,
+          -109.0,
+          29.0,
+          4.5
+        ],
+        [
+          70.0,
+          -109.0,
+          29.0,
+          4.5,
+          59.5,
+          -185.32,
+          23.0,
+          4.5
+        ],
+        [
+          59.5,
+          -185.32,
+          23.0,
+          4.5,
+          35.0,
+          -223.32,
+          29.0,
+          4.5
+        ],
+        [
+          35.0,
+          -223.32,
+          29.0,
+          4.5,
+          9.0,
+          -233.32,
+          41.0,
+          4.5
+        ],
+        [
+          12.0,
+          -17.0,
+          15.0,
+          4.5,
+          35.96,
+          -51.0,
+          7.0,
+          4.5
+        ],
+        [
+          35.96,
+          -51.0,
+          7.0,
+          4.5,
+          58.0,
+          -109.0,
+          3.0,
+          4.5
+        ],
+        [
+          58.0,
+          -109.0,
+          3.0,
+          4.5,
+          49.3,
+          -177.0,
+          -3.0,
+          4.5
+        ],
+        [
+          49.3,
+          -177.0,
+          -3.0,
+          4.5,
+          35.0,
+          -215.0,
+          3.0,
+          4.5
+        ],
+        [
+          35.0,
+          -215.0,
+          3.0,
+          4.5,
+          9.0,
+          -225.0,
+          15.0,
+          4.5
+        ],
+        [
+          12.0,
+          -17.0,
+          -11.0,
+          4.5,
+          35.96,
+          -51.0,
+          -19.0,
+          4.5
+        ],
+        [
+          35.96,
+          -51.0,
+          -19.0,
+          4.5,
+          58.0,
+          -109.0,
+          -23.0,
+          4.5
+        ],
+        [
+          58.0,
+          -109.0,
+          -23.0,
+          4.5,
+          49.3,
+          -168.68,
+          -29.0,
+          4.5
+        ],
+        [
+          49.3,
+          -168.68,
+          -29.0,
+          4.5,
+          35.0,
+          -206.68,
+          -23.0,
+          4.5
+        ],
+        [
+          35.0,
+          -206.68,
+          -23.0,
+          4.5,
+          9.0,
+          -216.68,
+          -11.0,
+          4.5
+        ],
+        [
+          12.0,
+          -17.0,
+          -37.0,
+          4.5,
+          35.96,
+          -51.0,
+          -45.0,
+          4.5
+        ],
+        [
+          35.96,
+          -51.0,
+          -45.0,
+          4.5,
+          58.0,
+          -109.0,
+          -49.0,
+          4.5
+        ],
+        [
+          58.0,
+          -109.0,
+          -49.0,
+          4.5,
+          49.3,
+          -160.36,
+          -55.0,
+          4.5
+        ],
+        [
+          49.3,
+          -160.36,
+          -55.0,
+          4.5,
+          35.0,
+          -198.36,
+          -49.0,
+          4.5
+        ],
+        [
+          35.0,
+          -198.36,
+          -49.0,
+          4.5,
+          9.0,
+          -208.36,
+          -37.0,
+          4.5
+        ]
+      ],
+      "adjacent": [
+        "thoracic_withers",
+        "thoracic_mid",
+        "thoracic_low",
+        "lumbar",
+        "sternum",
+        "scapula",
+        "humerus",
+        "ribcage_front",
+        "ribcage_mid",
+        "ribcage_rear"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "sternum",
+      "name": "Sternum",
+      "role": "chest",
+      "group": "trunk",
+      "bilateral": false,
+      "step": 3.0,
+      "forms": [
+        [
+          0.0,
+          -218.0,
+          42.0,
+          11.0,
+          0.0,
+          -230.0,
+          -50.0,
+          10.0
+        ],
+        [
+          0.0,
+          -230.0,
+          -50.0,
+          10.0,
+          0.0,
+          -216.0,
+          -136.0,
+          9.0
+        ],
+        [
+          0.0,
+          -216.0,
+          -136.0,
+          9.0,
+          0.0,
+          -185.0,
+          -199.0,
+          6.0
+        ]
+      ],
+      "adjacent": [
+        "ribcage_front",
+        "ribcage_mid",
+        "ribcage_rear",
+        "humerus"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "cranium",
+      "name": "Cranium + zygomatic arch",
+      "role": "head",
+      "group": "head",
+      "bilateral": false,
+      "step": 2.5,
+      "forms": [
+        [
+          0.0,
+          4.0,
+          28.0,
+          44.0,
+          42.0,
+          49.0,
+          0.0
+        ],
+        [
+          0.0,
+          -2.0,
+          78.0,
+          32.0,
+          33.0,
+          36.0,
+          0.0
+        ],
+        [
+          0.0,
+          -21.0,
+          140.0,
+          19.0,
+          17.0,
+          47.0,
+          0.0
+        ],
+        [
+          0.0,
+          -22.0,
+          199.0,
+          17.0,
+          13.0,
+          19.0,
+          0.0
+        ],
+        [
+          38.0,
+          -16.0,
+          28.0,
+          7.0,
+          28.0,
+          -22.0,
+          93.0,
+          6.0
+        ],
+        [
+          -38.0,
+          -16.0,
+          28.0,
+          7.0,
+          -28.0,
+          -22.0,
+          93.0,
+          6.0
+        ]
+      ],
+      "adjacent": [
+        "mandible",
+        "atlas_axis"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    },
+    {
+      "id": "mandible",
+      "name": "Mandible",
+      "role": "jaw",
+      "group": "head",
+      "bilateral": false,
+      "step": 2.3,
+      "forms": [
+        [
+          31.0,
+          31.0,
+          -34.0,
+          7.0,
+          27.0,
+          -24.0,
+          21.0,
+          7.0
+        ],
+        [
+          -31.0,
+          31.0,
+          -34.0,
+          7.0,
+          -27.0,
+          -24.0,
+          21.0,
+          7.0
+        ],
+        [
+          27.0,
+          -24.0,
+          21.0,
+          7.0,
+          11.05,
+          -21.0,
+          120.0,
+          4.2
+        ],
+        [
+          -27.0,
+          -24.0,
+          21.0,
+          7.0,
+          -11.05,
+          -21.0,
+          120.0,
+          4.2
+        ],
+        [
+          -11.05,
+          -21.0,
+          120.0,
+          4.2,
+          11.05,
+          -21.0,
+          120.0,
+          4.2
+        ]
+      ],
+      "adjacent": [
+        "cranium",
+        "atlas_axis"
+      ],
+      "confidence": "tahmin",
+      "source": "Current rigs/wolf.json landmarks; anatomy proportions and cage-fit estimates."
+    }
+  ],
+  "muscles": [
+    {
+      "id": "brachiocephalicus",
+      "name": "Brachiocephalicus",
+      "region": "neck",
+      "target_cm3": 86.51,
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644772/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 86.51,
+          "origin": {
+            "bone": "atlas_axis",
+            "line": [
+              [
+                7.135,
+                27.264,
+                25.761
+              ],
+              [
+                7.517,
+                25.424,
+                24.657
+              ],
+              [
+                5.592,
+                25.508,
+                21.482
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "humerus",
+            "line": [
+              [
+                6.031,
+                -56.5,
+                -40.368
+              ],
+              [
+                5.68,
+                -71.5,
+                -50.5
+              ],
+              [
+                5.228,
+                -92.5,
+                -65.5
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "cervical_mid",
+              "point": [
+                11.819,
+                22.283,
+                31.362
+              ]
+            },
+            {
+              "bone": "cervical_low",
+              "point": [
+                7.035,
+                11.567,
+                23.089
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.3,
+              0.9
+            ],
+            [
+              0.6,
+              1.0
+            ],
+            [
+              0.85,
+              0.72
+            ],
+            [
+              1.0,
+              0.3
+            ]
+          ],
+          "edge": 0.22
+        }
+      ],
+      "group": "brachiocephalicus_group",
+      "reference_mass_g": 91.7
+    },
+    {
+      "id": "sternocephalicus",
+      "name": "Sternocephalicus",
+      "region": "neck",
+      "target_cm3": 84.0,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 84.0,
+          "origin": {
+            "bone": "sternum",
+            "line": [
+              [
+                4.128,
+                -207.935,
+                40.525
+              ],
+              [
+                7.15,
+                -213.858,
+                12.5
+              ],
+              [
+                9.577,
+                -221.136,
+                -11.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "mandible",
+            "line": [
+              [
+                32.929,
+                10.597,
+                -22.389
+              ],
+              [
+                31.342,
+                7.929,
+                -20.474
+              ],
+              [
+                31.243,
+                3.363,
+                -15.839
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "cervical_low",
+              "point": [
+                6.117,
+                2.213,
+                19.033
+              ]
+            },
+            {
+              "bone": "cervical_mid",
+              "point": [
+                6.285,
+                17.107,
+                29.252
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.25
+            ],
+            [
+              0.25,
+              0.85
+            ],
+            [
+              0.5,
+              1.0
+            ],
+            [
+              0.75,
+              0.78
+            ],
+            [
+              1.0,
+              0.2
+            ]
+          ],
+          "edge": 0.25
+        }
+      ],
+      "group": "brachiocephalicus_group"
+    },
+    {
+      "id": "splenius",
+      "name": "Splenius",
+      "region": "neck",
+      "target_cm3": 154.0,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 1,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 154.0,
+          "origin": {
+            "bone": "thoracic_withers",
+            "line": [
+              [
+                3.181,
+                23.521,
+                91.509
+              ],
+              [
+                1.421,
+                18.106,
+                81.602
+              ],
+              [
+                1.444,
+                21.536,
+                52.334
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "atlas_axis",
+            "line": [
+              [
+                5.654,
+                31.626,
+                27.507
+              ],
+              [
+                10.064,
+                33.171,
+                31.939
+              ],
+              [
+                5.592,
+                25.508,
+                21.482
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "cervical_mid",
+              "point": [
+                4.432,
+                36.384,
+                38.281
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.3,
+              0.9
+            ],
+            [
+              0.6,
+              1.0
+            ],
+            [
+              0.85,
+              0.72
+            ],
+            [
+              1.0,
+              0.3
+            ]
+          ],
+          "edge": 0.2
+        }
+      ],
+      "group": "neck_side_group"
+    },
+    {
+      "id": "trapezius",
+      "name": "Trapezius (cervicis et thoracis)",
+      "region": "neck",
+      "target_cm3": 91.79,
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644772/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "cervicis",
+          "reference_cm3": 45.895,
+          "origin": {
+            "bone": "cervical_low",
+            "line": [
+              [
+                3.452,
+                44.424,
+                48.353
+              ],
+              [
+                3.008,
+                25.005,
+                28.993
+              ],
+              [
+                6.712,
+                13.796,
+                3.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "scapula",
+            "line": [
+              [
+                0.038,
+                -25.935,
+                9.12
+              ],
+              [
+                5.858,
+                -50.307,
+                23.476
+              ],
+              [
+                11.981,
+                -71.039,
+                35.931
+              ]
+            ]
+          },
+          "via": [],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.3,
+              0.9
+            ],
+            [
+              0.6,
+              1.0
+            ],
+            [
+              0.85,
+              0.72
+            ],
+            [
+              1.0,
+              0.3
+            ]
+          ],
+          "edge": 0.16
+        },
+        {
+          "id": "thoracis",
+          "reference_cm3": 45.895,
+          "origin": {
+            "bone": "thoracic_withers",
+            "line": [
+              [
+                2.452,
+                18.464,
+                83.461
+              ],
+              [
+                2.5,
+                15.918,
+                71.5
+              ],
+              [
+                1.962,
+                22.503,
+                47.417
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "scapula",
+            "line": [
+              [
+                -3.882,
+                -18.5,
+                4.5
+              ],
+              [
+                4.421,
+                -42.5,
+                16.5
+              ],
+              [
+                9.597,
+                -63.503,
+                31.38
+              ]
+            ]
+          },
+          "via": [],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.3,
+              0.9
+            ],
+            [
+              0.6,
+              1.0
+            ],
+            [
+              0.85,
+              0.72
+            ],
+            [
+              1.0,
+              0.3
+            ]
+          ],
+          "edge": 0.16
+        }
+      ],
+      "group": "trapezius_group",
+      "reference_mass_g": 97.3
+    },
+    {
+      "id": "rhomboideus",
+      "name": "Rhomboideus (cervicis et thoracis)",
+      "region": "neck",
+      "target_cm3": 85.38,
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644772/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 1,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 85.38,
+          "origin": {
+            "bone": "thoracic_withers",
+            "line": [
+              [
+                3.181,
+                23.521,
+                91.509
+              ],
+              [
+                2.5,
+                16.362,
+                74.5
+              ],
+              [
+                1.399,
+                24.278,
+                48.362
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "scapula",
+            "line": [
+              [
+                -8.667,
+                -10.663,
+                6.284
+              ],
+              [
+                -8.814,
+                1.178,
+                -5.782
+              ],
+              [
+                -7.489,
+                6.324,
+                -34.721
+              ]
+            ]
+          },
+          "via": [],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.3,
+              0.9
+            ],
+            [
+              0.6,
+              1.0
+            ],
+            [
+              0.85,
+              0.72
+            ],
+            [
+              1.0,
+              0.3
+            ]
+          ],
+          "edge": 0.22
+        }
+      ],
+      "group": "neck_side_group",
+      "reference_mass_g": 90.5
+    },
+    {
+      "id": "serratus_ventralis_cervicis",
+      "name": "Serratus ventralis cervicis",
+      "region": "neck",
+      "target_cm3": 148.11,
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644772/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 1,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 148.11,
+          "origin": {
+            "bone": "cervical_mid",
+            "line": [
+              [
+                8.866,
+                23.5,
+                31.5
+              ],
+              [
+                13.505,
+                2.5,
+                13.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "scapula",
+            "line": [
+              [
+                -8.667,
+                -10.663,
+                6.284
+              ],
+              [
+                -5.833,
+                -37.822,
+                24.101
+              ],
+              [
+                0.561,
+                -55.761,
+                33.162
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "cervical_low",
+              "point": [
+                12.77,
+                18.375,
+                30.463
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.3,
+              0.9
+            ],
+            [
+              0.6,
+              1.0
+            ],
+            [
+              0.85,
+              0.72
+            ],
+            [
+              1.0,
+              0.3
+            ]
+          ],
+          "edge": 0.24
+        }
+      ],
+      "group": "neck_side_group",
+      "reference_mass_g": 157
+    },
+    {
+      "id": "cervical_deep_filler",
+      "name": "Derin boyun kas dolgusu (longus colli / multifidus)",
+      "region": "neck",
+      "target_cm3": 266.0,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 2,
+      "filler": true,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "filler",
+          "reference_cm3": 266.0,
+          "origin": {
+            "bone": "atlas_axis",
+            "line": [
+              [
+                6.369,
+                20.438,
+                15.5
+              ],
+              [
+                9.635,
+                14.706,
+                3.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "cervical_low",
+            "line": [
+              [
+                11.251,
+                -4.211,
+                6.5
+              ],
+              [
+                9.055,
+                28.097,
+                37.936
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "cervical_mid",
+              "point": [
+                7.412,
+                20.027,
+                32.107
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.25
+            ],
+            [
+              0.25,
+              0.85
+            ],
+            [
+              0.5,
+              1.0
+            ],
+            [
+              0.75,
+              0.78
+            ],
+            [
+              1.0,
+              0.2
+            ]
+          ],
+          "edge": 0.35
+        }
+      ],
+      "group": "neck_deep_filler"
+    },
+    {
+      "id": "supraspinatus",
+      "name": "Supraspinatus",
+      "region": "shoulder_chest",
+      "target_cm3": 76.16,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 76.16,
+          "origin": {
+            "bone": "scapula",
+            "line": [
+              [
+                -8.667,
+                -10.663,
+                6.284
+              ],
+              [
+                -4.526,
+                -42.614,
+                26.249
+              ],
+              [
+                10.27,
+                -84.678,
+                52.382
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "humerus",
+            "line": [
+              [
+                3.153,
+                11.127,
+                2.14
+              ],
+              [
+                -4.5,
+                9.11,
+                5.746
+              ],
+              [
+                -12.073,
+                8.106,
+                2.092
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "scapula",
+              "point": [
+                16.13,
+                -109.443,
+                76.944
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.25
+            ],
+            [
+              0.25,
+              0.85
+            ],
+            [
+              0.5,
+              1.0
+            ],
+            [
+              0.75,
+              0.78
+            ],
+            [
+              1.0,
+              0.2
+            ]
+          ],
+          "edge": 0.28
+        }
+      ],
+      "group": "deltoid_scapula_group"
+    },
+    {
+      "id": "infraspinatus",
+      "name": "Infraspinatus",
+      "region": "shoulder_chest",
+      "target_cm3": 87.5,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 87.5,
+          "origin": {
+            "bone": "scapula",
+            "line": [
+              [
+                -7.587,
+                -3.605,
+                -1.615
+              ],
+              [
+                2.683,
+                -33.393,
+                7.5
+              ],
+              [
+                13.41,
+                -75.5,
+                25.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "humerus",
+            "line": [
+              [
+                8.65,
+                7.244,
+                -2.5
+              ],
+              [
+                10.159,
+                -8.5,
+                -8.5
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "scapula",
+              "point": [
+                24.46,
+                -117.279,
+                58.904
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.25
+            ],
+            [
+              0.25,
+              0.85
+            ],
+            [
+              0.5,
+              1.0
+            ],
+            [
+              0.75,
+              0.78
+            ],
+            [
+              1.0,
+              0.2
+            ]
+          ],
+          "edge": 0.28
+        }
+      ],
+      "group": "deltoid_scapula_group"
+    },
+    {
+      "id": "deltoideus",
+      "name": "Deltoideus",
+      "region": "shoulder_chest",
+      "target_cm3": 50.4,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 50.4,
+          "origin": {
+            "bone": "scapula",
+            "line": [
+              [
+                -5.868,
+                -10.601,
+                3.358
+              ],
+              [
+                6.289,
+                -49.196,
+                19.5
+              ],
+              [
+                15.417,
+                -81.426,
+                40.361
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "humerus",
+            "line": [
+              [
+                5.717,
+                -65.5,
+                -44.5
+              ],
+              [
+                5.546,
+                -77.5,
+                -53.5
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "humerus",
+              "point": [
+                7.554,
+                -15.266,
+                -10.885
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.3,
+              0.9
+            ],
+            [
+              0.6,
+              1.0
+            ],
+            [
+              0.85,
+              0.72
+            ],
+            [
+              1.0,
+              0.3
+            ]
+          ],
+          "edge": 0.24
+        }
+      ],
+      "group": "deltoid_scapula_group"
+    },
+    {
+      "id": "biceps_brachii",
+      "name": "Biceps brachii",
+      "region": "shoulder_chest",
+      "target_cm3": 42.21,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 1,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 42.21,
+          "origin": {
+            "bone": "scapula",
+            "line": [
+              [
+                18.153,
+                -124.913,
+                84.075
+              ],
+              [
+                24.648,
+                -132.73,
+                85.437
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "radius",
+            "line": [
+              [
+                4.152,
+                -16.25,
+                7.75
+              ],
+              [
+                3.516,
+                -28.75,
+                10.25
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "humerus",
+              "point": [
+                -4.375,
+                -67.671,
+                -30.863
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.25
+            ],
+            [
+              0.25,
+              0.85
+            ],
+            [
+              0.5,
+              1.0
+            ],
+            [
+              0.75,
+              0.78
+            ],
+            [
+              1.0,
+              0.2
+            ]
+          ],
+          "edge": 0.3
+        }
+      ],
+      "group": "shoulder_under_filler"
+    },
+    {
+      "id": "triceps_long_head",
+      "name": "Triceps brachii (caput longum)",
+      "region": "shoulder_chest",
+      "target_cm3": 321.7,
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644772/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "long",
+          "reference_cm3": 321.7,
+          "origin": {
+            "bone": "scapula",
+            "line": [
+              [
+                -3.664,
+                3.292,
+                -31.5
+              ],
+              [
+                3.671,
+                -42.303,
+                -7.485
+              ],
+              [
+                19.833,
+                -99.5,
+                49.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "ulna",
+            "line": [
+              [
+                6.036,
+                41.057,
+                -35.108
+              ],
+              [
+                12.185,
+                26.75,
+                -28.314
+              ],
+              [
+                12.461,
+                14.475,
+                -25.577
+              ]
+            ]
+          },
+          "via": [],
+          "thickness": [
+            [
+              0.0,
+              0.25
+            ],
+            [
+              0.25,
+              0.85
+            ],
+            [
+              0.5,
+              1.0
+            ],
+            [
+              0.75,
+              0.78
+            ],
+            [
+              1.0,
+              0.2
+            ]
+          ],
+          "edge": 0.3
+        }
+      ],
+      "group": "triceps_group",
+      "reference_mass_g": 341
+    },
+    {
+      "id": "triceps_lateral_head",
+      "name": "Triceps brachii (caput laterale)",
+      "region": "shoulder_chest",
+      "target_cm3": 121.7,
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644772/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "lateral",
+          "reference_cm3": 121.7,
+          "origin": {
+            "bone": "humerus",
+            "line": [
+              [
+                5.533,
+                -68.5,
+                -50.5
+              ],
+              [
+                4.888,
+                -110.5,
+                -77.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "ulna",
+            "line": [
+              [
+                11.349,
+                31.75,
+                -30.814
+              ],
+              [
+                11.808,
+                11.75,
+                -25.814
+              ]
+            ]
+          },
+          "via": [],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.3,
+              0.9
+            ],
+            [
+              0.6,
+              1.0
+            ],
+            [
+              0.85,
+              0.72
+            ],
+            [
+              1.0,
+              0.3
+            ]
+          ],
+          "edge": 0.25
+        }
+      ],
+      "group": "triceps_group",
+      "reference_mass_g": 129
+    },
+    {
+      "id": "triceps_medial_head",
+      "name": "Triceps brachii (caput mediale)",
+      "region": "shoulder_chest",
+      "target_cm3": 11.55,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 1,
+      "filler": true,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "medial",
+          "reference_cm3": 11.55,
+          "origin": {
+            "bone": "humerus",
+            "line": [
+              [
+                -13.85,
+                -65.5,
+                -44.5
+              ],
+              [
+                -14.855,
+                -110.5,
+                -77.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "ulna",
+            "line": [
+              [
+                -5.217,
+                24.25,
+                -30.814
+              ],
+              [
+                -5.033,
+                9.25,
+                -23.314
+              ]
+            ]
+          },
+          "via": [],
+          "thickness": [
+            [
+              0.0,
+              0.25
+            ],
+            [
+              0.25,
+              0.85
+            ],
+            [
+              0.5,
+              1.0
+            ],
+            [
+              0.75,
+              0.78
+            ],
+            [
+              1.0,
+              0.2
+            ]
+          ],
+          "edge": 0.3
+        }
+      ],
+      "group": "shoulder_under_filler"
+    },
+    {
+      "id": "pectoralis_descendens",
+      "name": "Pectoralis descendens",
+      "region": "shoulder_chest",
+      "target_cm3": 135.47,
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644772/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 135.47,
+          "origin": {
+            "bone": "sternum",
+            "line": [
+              [
+                4.12,
+                -207.939,
+                42.5
+              ],
+              [
+                7.15,
+                -213.858,
+                12.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "humerus",
+            "line": [
+              [
+                -12.465,
+                -59.5,
+                -36.014
+              ],
+              [
+                -14.22,
+                -98.5,
+                -65.5
+              ]
+            ]
+          },
+          "via": [],
+          "thickness": [
+            [
+              0.0,
+              0.25
+            ],
+            [
+              0.25,
+              0.85
+            ],
+            [
+              0.5,
+              1.0
+            ],
+            [
+              0.75,
+              0.78
+            ],
+            [
+              1.0,
+              0.2
+            ]
+          ],
+          "edge": 0.28
+        }
+      ],
+      "group": "pectoral_group",
+      "reference_mass_g": 143.6
+    },
+    {
+      "id": "pectoralis_ascendens",
+      "name": "Pectoralis ascendens (profundus)",
+      "region": "shoulder_chest",
+      "target_cm3": 377.36,
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644772/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 377.36,
+          "origin": {
+            "bone": "sternum",
+            "line": [
+              [
+                10.518,
+                -224.909,
+                -53.5
+              ],
+              [
+                7.562,
+                -223.815,
+                -119.5
+              ],
+              [
+                2.5,
+                -205.434,
+                -172.796
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "humerus",
+            "line": [
+              [
+                -14.571,
+                3.5,
+                1.172
+              ],
+              [
+                -9.684,
+                5.989,
+                5.483
+              ]
+            ]
+          },
+          "via": [],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.3,
+              0.9
+            ],
+            [
+              0.6,
+              1.0
+            ],
+            [
+              0.85,
+              0.72
+            ],
+            [
+              1.0,
+              0.3
+            ]
+          ],
+          "edge": 0.22
+        }
+      ],
+      "group": "pectoral_group",
+      "reference_mass_g": 400
+    },
+    {
+      "id": "subscapularis_filler",
+      "name": "Subscapularis (derin omuz dolgu)",
+      "region": "shoulder_chest",
+      "target_cm3": 98.0,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 2,
+      "filler": true,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "filler",
+          "reference_cm3": 98.0,
+          "origin": {
+            "bone": "scapula",
+            "line": [
+              [
+                -5.632,
+                -18.5,
+                9.751
+              ],
+              [
+                -4.618,
+                -60.53,
+                35.408
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "humerus",
+            "line": [
+              [
+                -15.298,
+                3.5,
+                -0.328
+              ],
+              [
+                -12.261,
+                -16.377,
+                -3.476
+              ]
+            ]
+          },
+          "via": [],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.3,
+              0.9
+            ],
+            [
+              0.6,
+              1.0
+            ],
+            [
+              0.85,
+              0.72
+            ],
+            [
+              1.0,
+              0.3
+            ]
+          ],
+          "edge": 0.28
+        }
+      ],
+      "group": "shoulder_under_filler"
+    },
+    {
+      "id": "extensor_carpi_radialis",
+      "name": "Extensor carpi radialis",
+      "region": "forelimb",
+      "target_cm3": 36.4,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 36.4,
+          "origin": {
+            "bone": "humerus",
+            "line": [
+              [
+                0.864,
+                -146.683,
+                -110.454
+              ],
+              [
+                6.74,
+                -159.206,
+                -121.918
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "mc3",
+            "line": [
+              [
+                -3.745,
+                -4.5,
+                2.641
+              ],
+              [
+                -2.5,
+                -8.5,
+                3.48
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "radius",
+              "point": [
+                -4.818,
+                -107.389,
+                18.657
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.4
+            ],
+            [
+              0.2,
+              1.0
+            ],
+            [
+              0.45,
+              0.85
+            ],
+            [
+              0.7,
+              0.25
+            ],
+            [
+              1.0,
+              0.12
+            ]
+          ],
+          "edge": 0.28
+        }
+      ],
+      "group": "forearm_cranial_group"
+    },
+    {
+      "id": "extensor_digitorum_communis",
+      "name": "Extensor digitorum communis (Ortak parmak uzatıcısı)",
+      "region": "forelimb",
+      "target_cm3": 23.8,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 23.8,
+          "origin": {
+            "bone": "humerus",
+            "line": [
+              [
+                4.426,
+                -155.589,
+                -119.361
+              ],
+              [
+                6.605,
+                -162.102,
+                -124.525
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "fore_p3",
+            "line": [
+              [
+                -4.452,
+                -8.668,
+                34.294
+              ],
+              [
+                -3.781,
+                -13.102,
+                44.889
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "radius",
+              "point": [
+                -3.026,
+                -109.442,
+                17.755
+              ]
+            },
+            {
+              "bone": "carpus",
+              "point": [
+                7.021,
+                -2.74,
+                11.134
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.4
+            ],
+            [
+              0.2,
+              1.0
+            ],
+            [
+              0.45,
+              0.85
+            ],
+            [
+              0.7,
+              0.25
+            ],
+            [
+              1.0,
+              0.12
+            ]
+          ],
+          "edge": 0.26
+        }
+      ],
+      "group": "forearm_cranial_group"
+    },
+    {
+      "id": "ulnaris_lateralis",
+      "name": "Ulnaris lateralis (Extensor carpi ulnaris)",
+      "region": "forelimb",
+      "target_cm3": 32.2,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 32.2,
+          "origin": {
+            "bone": "humerus",
+            "line": [
+              [
+                5.916,
+                -160.102,
+                -123.918
+              ],
+              [
+                5.442,
+                -167.5,
+                -126.637
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "carpus",
+            "line": [
+              [
+                7.44,
+                -1.556,
+                -8.996
+              ],
+              [
+                9.017,
+                -6.136,
+                -6.453
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "radius",
+              "point": [
+                -3.315,
+                -109.442,
+                13.639
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.4
+            ],
+            [
+              0.2,
+              1.0
+            ],
+            [
+              0.45,
+              0.85
+            ],
+            [
+              0.7,
+              0.25
+            ],
+            [
+              1.0,
+              0.12
+            ]
+          ],
+          "edge": 0.26
+        }
+      ],
+      "group": "forearm_caudal_group"
+    },
+    {
+      "id": "flexor_carpi_ulnaris",
+      "name": "Flexor carpi ulnaris",
+      "region": "forelimb",
+      "target_cm3": 28.7,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 1,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 28.7,
+          "origin": {
+            "bone": "ulna",
+            "line": [
+              [
+                -5.048,
+                14.026,
+                -26.046
+              ],
+              [
+                -5.277,
+                -10.75,
+                -18.314
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "carpus",
+            "line": [
+              [
+                2.25,
+                0.75,
+                -10.591
+              ],
+              [
+                2.245,
+                -6.929,
+                -9.096
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "radius",
+              "point": [
+                -13.719,
+                -117.454,
+                12.842
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.4
+            ],
+            [
+              0.2,
+              1.0
+            ],
+            [
+              0.45,
+              0.85
+            ],
+            [
+              0.7,
+              0.25
+            ],
+            [
+              1.0,
+              0.12
+            ]
+          ],
+          "edge": 0.28
+        }
+      ],
+      "group": "forearm_caudal_group"
+    },
+    {
+      "id": "fore_sdft",
+      "name": "Flexor digitorum superficialis (Ön SDFT)",
+      "region": "forelimb",
+      "target_cm3": 33.6,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 1,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 33.6,
+          "origin": {
+            "bone": "humerus",
+            "line": [
+              [
+                -18.287,
+                -156.733,
+                -118.598
+              ],
+              [
+                -17.442,
+                -167.5,
+                -126.637
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "fore_p2",
+            "line": [
+              [
+                -13.926,
+                -5.1,
+                16.0
+              ],
+              [
+                8.511,
+                -5.1,
+                18.333
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "carpus",
+              "point": [
+                -1.003,
+                -5.85,
+                -4.046
+              ]
+            },
+            {
+              "bone": "fore_sesamoids",
+              "point": [
+                -2.405,
+                -5.35,
+                -6.243
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.4
+            ],
+            [
+              0.2,
+              1.0
+            ],
+            [
+              0.45,
+              0.85
+            ],
+            [
+              0.7,
+              0.25
+            ],
+            [
+              1.0,
+              0.12
+            ]
+          ],
+          "edge": 0.26
+        }
+      ],
+      "group": "forearm_caudal_group"
+    },
+    {
+      "id": "fore_ddft",
+      "name": "Flexor digitorum profundus (Ön DDFT)",
+      "region": "forelimb",
+      "target_cm3": 43.4,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 2,
+      "filler": true,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 43.4,
+          "origin": {
+            "bone": "radius",
+            "line": [
+              [
+                -11.04,
+                -36.25,
+                2.023
+              ],
+              [
+                -10.542,
+                -93.638,
+                4.22
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "fore_p3",
+            "line": [
+              [
+                -3.688,
+                -14.206,
+                39.148
+              ],
+              [
+                -3.425,
+                -12.707,
+                34.481
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "carpus",
+              "point": [
+                -1.63,
+                -6.377,
+                -2.666
+              ]
+            },
+            {
+              "bone": "fore_sesamoids",
+              "point": [
+                -2.843,
+                -5.841,
+                -6.139
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.4
+            ],
+            [
+              0.2,
+              1.0
+            ],
+            [
+              0.45,
+              0.85
+            ],
+            [
+              0.7,
+              0.25
+            ],
+            [
+              1.0,
+              0.12
+            ]
+          ],
+          "edge": 0.28
+        }
+      ],
+      "group": "forearm_caudal_group"
+    },
+    {
+      "id": "longissimus_dorsi",
+      "name": "Longissimus thoracis et lumborum",
+      "region": "trunk",
+      "target_cm3": 434.0,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 434.0,
+          "origin": {
+            "bone": "lumbar",
+            "line": [
+              [
+                8.864,
+                3.9,
+                16.5
+              ],
+              [
+                6.594,
+                -6.431,
+                84.837
+              ],
+              [
+                5.5,
+                -5.375,
+                130.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "thoracic_withers",
+            "line": [
+              [
+                7.346,
+                15.286,
+                53.5
+              ],
+              [
+                8.877,
+                7.5,
+                77.5
+              ],
+              [
+                9.819,
+                3.106,
+                102.414
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "thoracic_low",
+              "point": [
+                11.531,
+                -9.252,
+                92.637
+              ]
+            },
+            {
+              "bone": "thoracic_mid",
+              "point": [
+                9.863,
+                -9.162,
+                91.639
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.25
+            ],
+            [
+              0.25,
+              0.85
+            ],
+            [
+              0.5,
+              1.0
+            ],
+            [
+              0.75,
+              0.78
+            ],
+            [
+              1.0,
+              0.2
+            ]
+          ],
+          "edge": 0.24
+        }
+      ],
+      "group": "back_long_group"
+    },
+    {
+      "id": "latissimus_dorsi",
+      "name": "Latissimus dorsi",
+      "region": "trunk",
+      "target_cm3": 306.6,
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644772/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 306.6,
+          "origin": {
+            "bone": "thoracic_mid",
+            "line": [
+              [
+                -0.5,
+                -0.8,
+                120.5
+              ],
+              [
+                2.5,
+                1.953,
+                63.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "humerus",
+            "line": [
+              [
+                -13.725,
+                -53.5,
+                -38.5
+              ],
+              [
+                -14.267,
+                -80.5,
+                -56.5
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "ribcage_mid",
+              "point": [
+                48.686,
+                -74.652,
+                7.169
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.3,
+              0.9
+            ],
+            [
+              0.6,
+              1.0
+            ],
+            [
+              0.85,
+              0.72
+            ],
+            [
+              1.0,
+              0.3
+            ]
+          ],
+          "edge": 0.16
+        }
+      ],
+      "group": "latissimus_group",
+      "reference_mass_g": 325
+    },
+    {
+      "id": "serratus_ventralis_thoracis",
+      "name": "Serratus ventralis thoracis",
+      "region": "trunk",
+      "target_cm3": 113.21,
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644772/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 1,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 113.21,
+          "origin": {
+            "bone": "ribcage_front",
+            "line": [
+              [
+                65.368,
+                -98.0,
+                -36.007
+              ],
+              [
+                65.649,
+                -101.0,
+                -62.655
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "scapula",
+            "line": [
+              [
+                6.414,
+                -42.753,
+                -1.786
+              ],
+              [
+                -0.412,
+                -8.857,
+                -19.5
+              ]
+            ]
+          },
+          "via": [],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.3,
+              0.9
+            ],
+            [
+              0.6,
+              1.0
+            ],
+            [
+              0.85,
+              0.72
+            ],
+            [
+              1.0,
+              0.3
+            ]
+          ],
+          "edge": 0.22
+        }
+      ],
+      "group": "ribcage_over_filler",
+      "reference_mass_g": 120
+    },
+    {
+      "id": "obliquus_externus_abdominis",
+      "name": "Obliquus externus abdominis",
+      "region": "trunk",
+      "target_cm3": 266.0,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 266.0,
+          "origin": {
+            "bone": "ribcage_mid",
+            "line": [
+              [
+                63.531,
+                -119.0,
+                27.0
+              ],
+              [
+                66.901,
+                -125.0,
+                -46.355
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "ribcage_rear",
+            "line": [
+              [
+                54.933,
+                -149.32,
+                3.269
+              ],
+              [
+                52.785,
+                -107.32,
+                -44.837
+              ]
+            ]
+          },
+          "via": [],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.3,
+              0.9
+            ],
+            [
+              0.6,
+              1.0
+            ],
+            [
+              0.85,
+              0.72
+            ],
+            [
+              1.0,
+              0.3
+            ]
+          ],
+          "edge": 0.14
+        }
+      ],
+      "group": "abdomen_side_group"
+    },
+    {
+      "id": "rectus_abdominis",
+      "name": "Rectus abdominis",
+      "region": "trunk",
+      "target_cm3": 168.0,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 168.0,
+          "origin": {
+            "bone": "sternum",
+            "line": [
+              [
+                8.995,
+                -224.5,
+                -98.5
+              ],
+              [
+                2.5,
+                -204.596,
+                -174.296
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "ribcage_rear",
+            "line": [
+              [
+                51.814,
+                -104.32,
+                -51.489
+              ],
+              [
+                52.647,
+                -118.494,
+                -26.073
+              ]
+            ]
+          },
+          "via": [],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.3,
+              0.9
+            ],
+            [
+              0.6,
+              1.0
+            ],
+            [
+              0.85,
+              0.72
+            ],
+            [
+              1.0,
+              0.3
+            ]
+          ],
+          "edge": 0.18
+        }
+      ],
+      "group": "abdomen_side_group"
+    },
+    {
+      "id": "intercostales_filler",
+      "name": "İnterkostal dolgu kütlesi (mm. intercostales)",
+      "region": "trunk",
+      "target_cm3": 224.0,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 2,
+      "filler": true,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "filler",
+          "reference_cm3": 224.0,
+          "origin": {
+            "bone": "ribcage_front",
+            "line": [
+              [
+                66.069,
+                -88.93,
+                -34.024
+              ],
+              [
+                66.0,
+                -95.0,
+                -62.1
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "ribcage_rear",
+            "line": [
+              [
+                62.175,
+                -104.288,
+                4.873
+              ],
+              [
+                50.719,
+                -83.32,
+                -43.733
+              ]
+            ]
+          },
+          "via": [
+            {
+              "bone": "ribcage_mid",
+              "point": [
+                63.248,
+                -106.063,
+                -16.383
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.3,
+              0.9
+            ],
+            [
+              0.6,
+              1.0
+            ],
+            [
+              0.85,
+              0.72
+            ],
+            [
+              1.0,
+              0.3
+            ]
+          ],
+          "edge": 0.25
+        }
+      ],
+      "group": "ribcage_over_filler"
+    },
+    {
+      "id": "masseter",
+      "name": "Masseter (Çiğneme kası)",
+      "region": "head",
+      "target_cm3": 59.5,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 59.5,
+          "origin": {
+            "bone": "cranium",
+            "line": [
+              [
+                34.374,
+                8.25,
+                58.114
+              ],
+              [
+                31.676,
+                -1.75,
+                82.75
+              ],
+              [
+                20.99,
+                -4.25,
+                104.977
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "mandible",
+            "line": [
+              [
+                32.875,
+                8.342,
+                -20.04
+              ],
+              [
+                31.291,
+                5.645,
+                -18.158
+              ],
+              [
+                31.693,
+                -13.282,
+                1.985
+              ]
+            ]
+          },
+          "via": [],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.3,
+              0.9
+            ],
+            [
+              0.6,
+              1.0
+            ],
+            [
+              0.85,
+              0.72
+            ],
+            [
+              1.0,
+              0.3
+            ]
+          ],
+          "edge": 0.28
+        }
+      ],
+      "group": "masseter_group"
+    },
+    {
+      "id": "lumbar_deep_filler",
+      "name": "Derin bel dolgusu (multifidus / psoas / quadratus lumborum)",
+      "region": "trunk",
+      "group": "lumbar_filler",
+      "target_cm3": 154.0,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 2,
+      "filler": true,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "heads": [
+        {
+          "id": "filler",
+          "reference_cm3": 154.0,
+          "origin": {
+            "bone": "thoracic_low",
+            "line": [
+              [
+                12.31,
+                -9.485,
+                121.44
+              ],
+              [
+                10.341,
+                -9.6,
+                66.853
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "lumbar",
+            "line": [
+              [
+                7.434,
+                -3.847,
+                127.5
+              ],
+              [
+                7.978,
+                -5.2,
+                13.296
+              ]
+            ]
+          },
+          "via": [],
+          "thickness": [
+            [
+              0.0,
+              0.35
+            ],
+            [
+              0.5,
+              1.0
+            ],
+            [
+              1.0,
+              0.35
+            ]
+          ],
+          "edge": 0.35
+        }
+      ]
+    },
+    {
+      "id": "gluteus_medius",
+      "target_cm3": 113.21,
+      "heads": [
+        {
+          "id": "broad",
+          "reference_cm3": 113.21,
+          "origin": {
+            "bone": "lumbar_last",
+            "line": [
+              [
+                -0.5,
+                -3.209,
+                -81.5
+              ],
+              [
+                -0.5,
+                -3.241,
+                -84.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "femur",
+            "line": [
+              [
+                14.641,
+                10.053,
+                3.5
+              ],
+              [
+                17.114,
+                6.327,
+                -4.936
+              ],
+              [
+                14.743,
+                4.518,
+                -14.601
+              ]
+            ]
+          },
+          "width_axis": [
+            0,
+            0,
+            1
+          ],
+          "width_thickness": 2.6,
+          "depth": 0,
+          "width_profile": [
+            1.2,
+            1.13,
+            1.05,
+            0.78,
+            0.3
+          ],
+          "edge_thickness": [
+            1.0,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "origin_areas": [
+            {
+              "bone": "coxa",
+              "line": [
+                [
+                  32.412,
+                  14.368,
+                  58.501
+                ],
+                [
+                  51.588,
+                  10.555,
+                  37.5
+                ]
+              ]
+            },
+            {
+              "bone": "sacrum",
+              "line": [
+                [
+                  2.316,
+                  12.198,
+                  -7.873
+                ],
+                [
+                  -0.5,
+                  6.74,
+                  -50.5
+                ],
+                [
+                  6.38,
+                  7.447,
+                  -71.5
+                ]
+              ]
+            }
+          ],
+          "via": [
+            {
+              "bone": "coxa",
+              "point": [
+                32.863,
+                13.3,
+                -10.857
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.3
+            ],
+            [
+              0.25,
+              0.84
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0.75,
+              0.8
+            ],
+            [
+              1.0,
+              0.25
+            ]
+          ],
+          "edge": 0.12
+        }
+      ],
+      "group": "gluteus_medius",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644771/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "reference_mass_g": 120
+    },
+    {
+      "id": "biceps_femoris",
+      "target_cm3": 457.55,
+      "heads": [
+        {
+          "id": "vertebral",
+          "reference_cm3": 352.799,
+          "origin": {
+            "bone": "coxa",
+            "line": [
+              [
+                40.934,
+                -41.5,
+                -37.5
+              ],
+              [
+                40.263,
+                -44.395,
+                -37.374
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "patella",
+            "line": [
+              [
+                21.284,
+                -186.351,
+                100.451
+              ],
+              [
+                23.205,
+                -188.32,
+                100.464
+              ]
+            ]
+          },
+          "width_axis": [
+            0,
+            0,
+            1
+          ],
+          "width_thickness": 2.1,
+          "depth": 0,
+          "width_profile": [
+            0.7632,
+            1.0812000000000002,
+            1.3568,
+            1.3038,
+            0.901
+          ],
+          "edge_thickness": [
+            1,
+            1,
+            0.95,
+            0.66,
+            0.12
+          ],
+          "origin_areas": [
+            {
+              "bone": "sacrum",
+              "line": [
+                [
+                  7.584,
+                  2.651,
+                  -47.5
+                ],
+                [
+                  5.369,
+                  7.054,
+                  -68.575
+                ]
+              ]
+            },
+            {
+              "bone": "coxa",
+              "line": [
+                [
+                  47.5,
+                  -84.786,
+                  -72.37
+                ],
+                [
+                  44.5,
+                  -90.702,
+                  -81.591
+                ]
+              ]
+            }
+          ],
+          "insertion_areas": [
+            {
+              "bone": "tibia",
+              "line": [
+                [
+                  6.498,
+                  -5.284,
+                  -16.583
+                ],
+                [
+                  3.638,
+                  -33.058,
+                  -27.063
+                ]
+              ]
+            }
+          ],
+          "via": [
+            {
+              "bone": "femur",
+              "point": [
+                35.122,
+                -61.87,
+                -21.717
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.3
+            ],
+            [
+              0.25,
+              0.84
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0.75,
+              0.8
+            ],
+            [
+              1.0,
+              0.25
+            ]
+          ],
+          "edge": 0.12
+        },
+        {
+          "id": "intermediate",
+          "reference_cm3": 50.173,
+          "origin": {
+            "bone": "coxa",
+            "line": [
+              [
+                50.433,
+                -87.246,
+                -79.456
+              ],
+              [
+                48.315,
+                -90.584,
+                -85.5
+              ],
+              [
+                50.521,
+                -86.5,
+                -97.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "patella",
+            "line": [
+              [
+                25.191,
+                -190.552,
+                98.224
+              ],
+              [
+                24.856,
+                -190.552,
+                96.224
+              ]
+            ]
+          },
+          "width_axis": [
+            0,
+            0,
+            1
+          ],
+          "width_thickness": 2.5,
+          "depth": 0,
+          "width_profile": [
+            0.7632,
+            1.0812000000000002,
+            1.2508,
+            1.1448,
+            0.8798
+          ],
+          "edge_thickness": [
+            1,
+            1,
+            0.95,
+            0.66,
+            0.12
+          ],
+          "insertion_areas": [
+            {
+              "bone": "tibia",
+              "line": [
+                [
+                  5.773,
+                  -10.25,
+                  -16.501
+                ],
+                [
+                  2.832,
+                  -26.007,
+                  -23.794
+                ]
+              ]
+            }
+          ],
+          "via": [
+            {
+              "bone": "femur",
+              "point": [
+                35.122,
+                -130.413,
+                -21.717
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.3
+            ],
+            [
+              0.25,
+              0.84
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0.75,
+              0.8
+            ],
+            [
+              1.0,
+              0.25
+            ]
+          ],
+          "edge": 0.12
+        },
+        {
+          "id": "caudal",
+          "reference_cm3": 54.578,
+          "origin": {
+            "bone": "coxa",
+            "line": [
+              [
+                50.417,
+                -89.5,
+                -91.5
+              ],
+              [
+                48.114,
+                -92.829,
+                -94.5
+              ],
+              [
+                41.785,
+                -96.478,
+                -103.661
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "tibia",
+            "line": [
+              [
+                2.192,
+                -36.849,
+                -30.789
+              ],
+              [
+                -0.221,
+                -59.154,
+                -45.906
+              ]
+            ]
+          },
+          "width_axis": [
+            0,
+            0,
+            1
+          ],
+          "width_thickness": 2.2,
+          "depth": 0,
+          "width_profile": [
+            0.8586000000000001,
+            1.0812000000000002,
+            1.2084,
+            0.8162,
+            0.371
+          ],
+          "edge_thickness": [
+            1,
+            1,
+            0.95,
+            0.66,
+            0.12
+          ],
+          "insertion_areas": [
+            {
+              "bone": "calcaneus",
+              "line": [
+                [
+                  4.364,
+                  35.364,
+                  -30.0
+                ],
+                [
+                  3.0,
+                  35.364,
+                  -31.364
+                ]
+              ]
+            }
+          ],
+          "via": [
+            {
+              "bone": "femur",
+              "point": [
+                33.918,
+                -143.218,
+                -21.717
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.3
+            ],
+            [
+              0.25,
+              0.84
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0.75,
+              0.8
+            ],
+            [
+              1.0,
+              0.25
+            ]
+          ],
+          "edge": 0.12
+        }
+      ],
+      "group": "biceps_femoris",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644771/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "reference_mass_g": 485
+    },
+    {
+      "id": "semitendinosus",
+      "target_cm3": 184.91,
+      "heads": [
+        {
+          "id": "vertebral",
+          "reference_cm3": 112.492,
+          "origin": {
+            "bone": "coxa",
+            "line": [
+              [
+                40.934,
+                -41.5,
+                -37.5
+              ],
+              [
+                40.263,
+                -44.395,
+                -37.374
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "tibia",
+            "line": [
+              [
+                -8.202,
+                -37.75,
+                -31.576
+              ],
+              [
+                -8.647,
+                -50.4,
+                -39.65
+              ],
+              [
+                -8.014,
+                -55.984,
+                -43.836
+              ]
+            ]
+          },
+          "width_axis": [
+            1,
+            0,
+            0
+          ],
+          "width_thickness": 1.7,
+          "depth": 0,
+          "width_profile": [
+            0.78,
+            1.08,
+            1.16,
+            0.91,
+            0.43
+          ],
+          "edge_thickness": [
+            1.0,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "origin_areas": [
+            {
+              "bone": "sacrum",
+              "line": [
+                [
+                  8.264,
+                  6.782,
+                  -77.656
+                ],
+                [
+                  7.106,
+                  7.849,
+                  -76.76
+                ]
+              ]
+            }
+          ],
+          "via": [
+            {
+              "bone": "femur",
+              "point": [
+                4.63,
+                -110.83,
+                -21.717
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.3
+            ],
+            [
+              0.25,
+              0.84
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0.75,
+              0.8
+            ],
+            [
+              1.0,
+              0.25
+            ]
+          ],
+          "edge": 0.12
+        },
+        {
+          "id": "pelvic",
+          "reference_cm3": 72.418,
+          "origin": {
+            "bone": "coxa",
+            "line": [
+              [
+                41.309,
+                -97.388,
+                -91.679
+              ],
+              [
+                24.865,
+                -91.293,
+                -97.5
+              ],
+              [
+                32.5,
+                -98.228,
+                -100.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "tibia",
+            "line": [
+              [
+                -9.953,
+                -39.075,
+                -30.946
+              ],
+              [
+                -8.008,
+                -48.452,
+                -38.858
+              ],
+              [
+                -8.012,
+                -63.524,
+                -48.81
+              ]
+            ]
+          },
+          "width_axis": [
+            1,
+            0,
+            0
+          ],
+          "width_thickness": 1.8,
+          "depth": 0,
+          "width_profile": [
+            0.75,
+            1.14,
+            1.09,
+            0.86,
+            0.4
+          ],
+          "edge_thickness": [
+            1.0,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "via": [
+            {
+              "bone": "femur",
+              "point": [
+                -6.604,
+                -134.179,
+                -21.717
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.3
+            ],
+            [
+              0.25,
+              0.84
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0.75,
+              0.8
+            ],
+            [
+              1.0,
+              0.25
+            ]
+          ],
+          "edge": 0.12
+        }
+      ],
+      "group": "semitendinosus",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644771/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "reference_mass_g": 196
+    },
+    {
+      "id": "semimembranosus",
+      "target_cm3": 160.38,
+      "heads": [
+        {
+          "id": "pelvic",
+          "reference_cm3": 160.38,
+          "origin": {
+            "bone": "coxa",
+            "line": [
+              [
+                22.468,
+                -87.585,
+                -76.5
+              ],
+              [
+                25.889,
+                -90.37,
+                -82.5
+              ],
+              [
+                29.475,
+                -94.722,
+                -88.624
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "femur",
+            "line": [
+              [
+                1.433,
+                -199.5,
+                67.39
+              ],
+              [
+                4.327,
+                -199.5,
+                64.47
+              ],
+              [
+                4.468,
+                -190.238,
+                63.466
+              ]
+            ]
+          },
+          "width_axis": [
+            0,
+            0,
+            1
+          ],
+          "width_thickness": 2.64,
+          "depth": 1,
+          "width_profile": [
+            0.77,
+            1.1,
+            1.07,
+            0.86,
+            0.42
+          ],
+          "edge_thickness": [
+            1.0,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "via": [
+            {
+              "bone": "femur",
+              "point": [
+                -15.832,
+                -119.115,
+                -21.717
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.3
+            ],
+            [
+              0.25,
+              0.84
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0.75,
+              0.8
+            ],
+            [
+              1.0,
+              0.25
+            ]
+          ],
+          "edge": 0.12
+        }
+      ],
+      "group": "semimembranosus",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644771/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 1,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "reference_mass_g": 170
+    },
+    {
+      "id": "vastus_lateralis",
+      "target_cm3": 129.25,
+      "heads": [
+        {
+          "id": "lateral",
+          "reference_cm3": 129.25,
+          "origin": {
+            "bone": "femur",
+            "line": [
+              [
+                15.379,
+                -79.5,
+                27.5
+              ],
+              [
+                13.802,
+                -58.5,
+                17.676
+              ],
+              [
+                11.849,
+                -40.684,
+                9.238
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "patella",
+            "line": [
+              [
+                21.999,
+                -187.552,
+                101.224
+              ],
+              [
+                23.205,
+                -188.32,
+                100.464
+              ],
+              [
+                23.272,
+                -190.552,
+                93.938
+              ]
+            ]
+          },
+          "width_axis": [
+            0,
+            0,
+            1
+          ],
+          "width_thickness": 2.76,
+          "depth": 1,
+          "width_profile": [
+            0.65,
+            1.05,
+            1.13,
+            0.8,
+            0.36
+          ],
+          "edge_thickness": [
+            1.0,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "via": [
+            {
+              "bone": "femur",
+              "point": [
+                28.703,
+                -112.336,
+                67.296
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.3
+            ],
+            [
+              0.25,
+              0.84
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0.75,
+              0.8
+            ],
+            [
+              1.0,
+              0.25
+            ]
+          ],
+          "edge": 0.12
+        }
+      ],
+      "group": "quadriceps",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644771/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 1,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "reference_mass_g": 137
+    },
+    {
+      "id": "vastus_medialis",
+      "target_cm3": 95.28,
+      "heads": [
+        {
+          "id": "medial",
+          "reference_cm3": 95.28,
+          "origin": {
+            "bone": "femur",
+            "line": [
+              [
+                -2.812,
+                -85.5,
+                33.5
+              ],
+              [
+                -4.361,
+                -64.782,
+                21.215
+              ],
+              [
+                -4.753,
+                -40.553,
+                9.324
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "patella",
+            "line": [
+              [
+                10.001,
+                -187.552,
+                101.224
+              ],
+              [
+                6.809,
+                -190.552,
+                98.224
+              ],
+              [
+                7.144,
+                -190.552,
+                96.224
+              ]
+            ]
+          },
+          "width_axis": [
+            0,
+            0,
+            1
+          ],
+          "width_thickness": 2.4,
+          "depth": 1,
+          "width_profile": [
+            0.75,
+            1.1,
+            1.06,
+            0.82,
+            0.35
+          ],
+          "edge_thickness": [
+            1.0,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "via": [
+            {
+              "bone": "femur",
+              "point": [
+                -15.832,
+                -125.894,
+                64.15
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.3
+            ],
+            [
+              0.25,
+              0.84
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0.75,
+              0.8
+            ],
+            [
+              1.0,
+              0.25
+            ]
+          ],
+          "edge": 0.12
+        }
+      ],
+      "group": "quadriceps",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644771/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 1,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "reference_mass_g": 101
+    },
+    {
+      "id": "tensor_fasciae_latae",
+      "target_cm3": 88.9,
+      "heads": [
+        {
+          "id": "sheet",
+          "reference_cm3": 88.9,
+          "origin": {
+            "bone": "coxa",
+            "line": [
+              [
+                48.59,
+                -6.298,
+                56.389
+              ],
+              [
+                49.694,
+                -8.389,
+                52.292
+              ],
+              [
+                51.652,
+                -9.53,
+                47.327
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "patella",
+            "line": [
+              [
+                19.532,
+                -185.74,
+                101.011
+              ],
+              [
+                23.879,
+                -189.76,
+                101.037
+              ]
+            ]
+          },
+          "width_axis": [
+            0,
+            0,
+            1
+          ],
+          "width_thickness": 3.7199999999999998,
+          "depth": 0,
+          "width_profile": [
+            0.37,
+            0.86,
+            1.28,
+            1.26,
+            1.06
+          ],
+          "edge_thickness": [
+            1.0,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "insertion_areas": [
+            {
+              "bone": "tibia",
+              "line": [
+                [
+                  7.356,
+                  -7.75,
+                  -15.891
+                ],
+                [
+                  7.496,
+                  -6.14,
+                  -15.997
+                ]
+              ]
+            },
+            {
+              "bone": "femur",
+              "line": [
+                [
+                  14.53,
+                  -112.5,
+                  47.582
+                ],
+                [
+                  14.188,
+                  -110.504,
+                  47.191
+                ]
+              ]
+            }
+          ],
+          "via": [
+            {
+              "bone": "femur",
+              "point": [
+                35.122,
+                -79.948,
+                70.966
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.3
+            ],
+            [
+              0.25,
+              0.84
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0.75,
+              0.8
+            ],
+            [
+              1.0,
+              0.25
+            ]
+          ],
+          "edge": 0.12
+        }
+      ],
+      "group": "gluteus_tfl",
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection."
+    },
+    {
+      "id": "rectus_femoris",
+      "target_cm3": 251.89,
+      "heads": [
+        {
+          "id": "central",
+          "reference_cm3": 251.89,
+          "origin": {
+            "bone": "coxa",
+            "line": [
+              [
+                44.5,
+                -34.511,
+                9.857
+              ],
+              [
+                42.705,
+                -34.173,
+                9.305
+              ],
+              [
+                47.5,
+                -38.423,
+                4.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "patella",
+            "line": [
+              [
+                11.334,
+                -187.074,
+                101.598
+              ],
+              [
+                17.0,
+                -185.38,
+                101.371
+              ],
+              [
+                21.999,
+                -187.552,
+                101.224
+              ]
+            ]
+          },
+          "width_axis": [
+            1,
+            0,
+            0
+          ],
+          "width_thickness": 2.16,
+          "depth": 1,
+          "width_profile": [
+            0.5,
+            1.04,
+            1.15,
+            0.85,
+            0.4
+          ],
+          "edge_thickness": [
+            1.0,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "via": [
+            {
+              "bone": "femur",
+              "point": [
+                10.247,
+                -103.297,
+                84.072
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.3
+            ],
+            [
+              0.25,
+              0.84
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0.75,
+              0.8
+            ],
+            [
+              1.0,
+              0.25
+            ]
+          ],
+          "edge": 0.12,
+          "planes": [
+            {
+              "roles": [
+                "thigh",
+                "crus"
+              ],
+              "axis": [
+                0,
+                0,
+                1
+              ],
+              "mirror": false,
+              "sense": -1,
+              "offset_m": 0,
+              "scale_m": 0.02,
+              "grid_float": false
+            }
+          ]
+        }
+      ],
+      "group": "quadriceps",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644771/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 1,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "reference_mass_g": 267
+    },
+    {
+      "id": "gastrocnemius",
+      "target_cm3": 81.13,
+      "heads": [
+        {
+          "id": "medial",
+          "reference_cm3": 40.803,
+          "origin": {
+            "bone": "femur",
+            "line": [
+              [
+                8.311,
+                -188.734,
+                59.11
+              ],
+              [
+                5.563,
+                -170.094,
+                53.404
+              ],
+              [
+                7.365,
+                -178.5,
+                55.6
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "calcaneus",
+            "line": [
+              [
+                -1.0,
+                37.275,
+                -24.403
+              ],
+              [
+                2.597,
+                37.275,
+                -28.0
+              ],
+              [
+                4.769,
+                32.0,
+                -31.769
+              ]
+            ]
+          },
+          "width_axis": [
+            0,
+            0,
+            1
+          ],
+          "width_thickness": 1.92,
+          "depth": 0,
+          "width_profile": [
+            0.78,
+            1.1,
+            1.07,
+            0.56,
+            0.15
+          ],
+          "edge_thickness": [
+            1.0,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "via": [
+            {
+              "bone": "tibia",
+              "point": [
+                -8.07,
+                -44.631,
+                -82.764
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.3
+            ],
+            [
+              0.25,
+              0.84
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0.75,
+              0.8
+            ],
+            [
+              1.0,
+              0.25
+            ]
+          ],
+          "edge": 0.12
+        },
+        {
+          "id": "lateral",
+          "reference_cm3": 40.327,
+          "origin": {
+            "bone": "femur",
+            "line": [
+              [
+                16.375,
+                -188.109,
+                59.302
+              ],
+              [
+                15.5,
+                -175.5,
+                54.687
+              ],
+              [
+                12.5,
+                -169.5,
+                51.485
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "calcaneus",
+            "line": [
+              [
+                1.0,
+                37.275,
+                -24.403
+              ],
+              [
+                4.364,
+                35.364,
+                -30.0
+              ],
+              [
+                6.275,
+                32.0,
+                -29.597
+              ]
+            ]
+          },
+          "width_axis": [
+            0,
+            0,
+            1
+          ],
+          "width_thickness": 2.16,
+          "depth": 0,
+          "width_profile": [
+            0.78,
+            1.1,
+            1.07,
+            0.55,
+            0.15
+          ],
+          "edge_thickness": [
+            1.0,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "via": [
+            {
+              "bone": "tibia",
+              "point": [
+                11.348,
+                -42.85,
+                -80.715
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.3
+            ],
+            [
+              0.25,
+              0.84
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0.75,
+              0.8
+            ],
+            [
+              1.0,
+              0.25
+            ]
+          ],
+          "edge": 0.12
+        }
+      ],
+      "group": "gastrocnemius",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644771/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "reference_mass_g": 86.0
+    },
+    {
+      "id": "gluteus_superficialis",
+      "target_cm3": 149.06,
+      "heads": [
+        {
+          "id": "sheet",
+          "reference_cm3": 149.06,
+          "origin": {
+            "bone": "coxa",
+            "line": [
+              [
+                49.694,
+                -8.389,
+                52.292
+              ],
+              [
+                49.229,
+                -7.316,
+                54.389
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "femur",
+            "line": [
+              [
+                15.223,
+                -97.5,
+                30.5
+              ],
+              [
+                14.729,
+                -88.702,
+                27.231
+              ],
+              [
+                14.048,
+                -78.297,
+                22.924
+              ]
+            ]
+          },
+          "width_axis": [
+            0,
+            0,
+            1
+          ],
+          "width_thickness": 4.08,
+          "depth": 0,
+          "width_profile": [
+            0.65,
+            1.08,
+            1.1,
+            0.81,
+            0.32
+          ],
+          "edge_thickness": [
+            1.0,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "origin_areas": [
+            {
+              "bone": "sacrum",
+              "line": [
+                [
+                  11.411,
+                  3.217,
+                  -68.664
+                ],
+                [
+                  10.344,
+                  4.981,
+                  -71.5
+                ]
+              ]
+            }
+          ],
+          "via": [
+            {
+              "bone": "femur",
+              "point": [
+                35.122,
+                -11.405,
+                10.153
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.3
+            ],
+            [
+              0.25,
+              0.84
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0.75,
+              0.8
+            ],
+            [
+              1.0,
+              0.25
+            ]
+          ],
+          "edge": 0.12
+        }
+      ],
+      "group": "gluteus_tfl",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644771/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "reference_mass_g": 158
+    },
+    {
+      "id": "adductor",
+      "target_cm3": 254.72,
+      "heads": [
+        {
+          "id": "sheet",
+          "reference_cm3": 254.72,
+          "origin": {
+            "bone": "coxa",
+            "line": [
+              [
+                14.605,
+                -71.605,
+                -32.637
+              ],
+              [
+                14.741,
+                -81.177,
+                -52.614
+              ],
+              [
+                19.038,
+                -84.967,
+                -67.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "femur",
+            "line": [
+              [
+                4.762,
+                -187.5,
+                61.655
+              ],
+              [
+                2.21,
+                -160.5,
+                53.514
+              ],
+              [
+                -0.087,
+                -127.5,
+                42.5
+              ]
+            ]
+          },
+          "width_axis": [
+            0,
+            0,
+            1
+          ],
+          "width_thickness": 3.0,
+          "depth": 2,
+          "width_profile": [
+            0.8,
+            1.15,
+            1.12,
+            0.9,
+            0.48
+          ],
+          "edge_thickness": [
+            1.0,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "via": [
+            {
+              "bone": "femur",
+              "point": [
+                -15.832,
+                -113.842,
+                0.717
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.5
+            ],
+            [
+              0.25,
+              1.0
+            ],
+            [
+              0.5,
+              1.0
+            ],
+            [
+              0.75,
+              0.85
+            ],
+            [
+              1.0,
+              0.35
+            ]
+          ],
+          "edge": 0.12,
+          "planes": [
+            {
+              "roles": [
+                "thigh",
+                "crus"
+              ],
+              "axis": [
+                1,
+                0,
+                0
+              ],
+              "mirror": true,
+              "sense": 1,
+              "offset_m": 0.015,
+              "scale_m": 0.018,
+              "grid_float": true
+            }
+          ]
+        }
+      ],
+      "group": "medial_filler",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644771/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 2,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "reference_mass_g": 270
+    },
+    {
+      "id": "gracilis",
+      "target_cm3": 107.8,
+      "heads": [
+        {
+          "id": "sheet",
+          "reference_cm3": 107.8,
+          "origin": {
+            "bone": "coxa",
+            "line": [
+              [
+                11.395,
+                -65.656,
+                -33.951
+              ],
+              [
+                8.728,
+                -74.272,
+                -35.326
+              ],
+              [
+                12.312,
+                -79.524,
+                -49.5
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "tibia",
+            "line": [
+              [
+                -10.178,
+                -17.75,
+                -16.271
+              ],
+              [
+                -10.111,
+                -28.768,
+                -23.654
+              ],
+              [
+                -8.651,
+                -42.911,
+                -34.642
+              ]
+            ]
+          },
+          "width_axis": [
+            0,
+            0,
+            1
+          ],
+          "width_thickness": 4.56,
+          "depth": 0,
+          "width_profile": [
+            0.82,
+            1.21,
+            1.3,
+            1.03,
+            0.48
+          ],
+          "edge_thickness": [
+            1.0,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "via": [
+            {
+              "bone": "femur",
+              "point": [
+                -15.832,
+                -111.583,
+                1.241
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.3
+            ],
+            [
+              0.25,
+              0.84
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0.75,
+              0.8
+            ],
+            [
+              1.0,
+              0.25
+            ]
+          ],
+          "edge": 0.12
+        }
+      ],
+      "group": "medial_filler",
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection."
+    },
+    {
+      "id": "vastus_intermedius",
+      "target_cm3": 67.55,
+      "heads": [
+        {
+          "id": "deep",
+          "reference_cm3": 67.55,
+          "origin": {
+            "bone": "femur",
+            "line": [
+              [
+                9.6,
+                -70.317,
+                34.498
+              ],
+              [
+                12.079,
+                -58.445,
+                27.694
+              ],
+              [
+                6.5,
+                -40.5,
+                24.519
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "patella",
+            "line": [
+              [
+                13.081,
+                -186.465,
+                101.834
+              ],
+              [
+                17.0,
+                -186.552,
+                102.291
+              ],
+              [
+                10.859,
+                -184.821,
+                98.306
+              ]
+            ]
+          },
+          "width_axis": [
+            1,
+            0,
+            0
+          ],
+          "width_thickness": 2.52,
+          "depth": 2,
+          "width_profile": [
+            0.65,
+            1.05,
+            1.05,
+            0.79,
+            0.33
+          ],
+          "edge_thickness": [
+            1.0,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "via": [
+            {
+              "bone": "femur",
+              "point": [
+                4.63,
+                -113.089,
+                55.762
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.3
+            ],
+            [
+              0.25,
+              0.84
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0.75,
+              0.8
+            ],
+            [
+              1.0,
+              0.25
+            ]
+          ],
+          "edge": 0.12
+        }
+      ],
+      "group": "quadriceps",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644771/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 2,
+      "filler": false,
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "reference_mass_g": 71.6
+    },
+    {
+      "id": "tibialis_cranialis",
+      "group": "calf_front",
+      "target_cm3": 23.77,
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644771/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "heads": [
+        {
+          "id": "existing",
+          "reference_cm3": 23.77,
+          "origin": {
+            "bone": "tibia",
+            "line": [
+              [
+                -10.374,
+                -22.75,
+                -5.326
+              ],
+              [
+                -12.832,
+                -17.429,
+                -7.25
+              ],
+              [
+                -12.429,
+                -18.575,
+                -9.75
+              ],
+              [
+                -12.181,
+                -15.25,
+                -12.799
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "mt2",
+            "line": [
+              [
+                -7.905,
+                -28.191,
+                1.3
+              ],
+              [
+                -6.11,
+                -28.05,
+                1.3
+              ],
+              [
+                -7.57,
+                -28.41,
+                2.59
+              ]
+            ]
+          },
+          "width_axis": [
+            1,
+            0,
+            0
+          ],
+          "width_thickness": 1.6,
+          "depth": 0,
+          "width_profile": [
+            0.5,
+            1.0,
+            1.0,
+            0.6,
+            0.2
+          ],
+          "edge_thickness": [
+            1,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "via": [
+            {
+              "bone": "tibia",
+              "point": [
+                -9.868,
+                -98.054,
+                -48.957
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.4
+            ],
+            [
+              0.25,
+              0.9
+            ],
+            [
+              0.5,
+              1.0
+            ],
+            [
+              0.75,
+              0.6
+            ],
+            [
+              1.0,
+              0.1
+            ]
+          ],
+          "edge": 0.12
+        }
+      ],
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "reference_mass_g": 25.2
+    },
+    {
+      "id": "extensor_digitorum_longus",
+      "group": "calf_front",
+      "target_cm3": 34.25,
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644771/ Table 1, greyhound mean mass / 1.06 g/cm3; wolf transfer estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "heads": [
+        {
+          "id": "existing",
+          "reference_cm3": 34.25,
+          "origin": {
+            "bone": "femur",
+            "line": [
+              [
+                21.486,
+                -190.687,
+                75.28
+              ],
+              [
+                20.155,
+                -188.776,
+                74.26
+              ],
+              [
+                21.974,
+                -190.44,
+                72.5
+              ],
+              [
+                22.256,
+                -190.788,
+                69.773
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "p3",
+            "line": [
+              [
+                -3.308,
+                -9.906,
+                34.326
+              ],
+              [
+                4.508,
+                -9.413,
+                33.704
+              ],
+              [
+                6.348,
+                -9.284,
+                33.324
+              ]
+            ]
+          },
+          "width_axis": [
+            1,
+            0,
+            0
+          ],
+          "width_thickness": 1.6,
+          "depth": 0,
+          "width_profile": [
+            0.5,
+            1.0,
+            1.0,
+            0.6,
+            0.2
+          ],
+          "edge_thickness": [
+            1,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "via": [
+            {
+              "bone": "tibia",
+              "point": [
+                3.437,
+                -29.791,
+                -15.15
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.4
+            ],
+            [
+              0.25,
+              0.9
+            ],
+            [
+              0.5,
+              1.0
+            ],
+            [
+              0.75,
+              0.6
+            ],
+            [
+              1.0,
+              0.1
+            ]
+          ],
+          "edge": 0.12
+        }
+      ],
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection.",
+      "reference_mass_g": 36.3
+    },
+    {
+      "id": "extensor_digitorum_lateralis",
+      "group": "calf_front",
+      "target_cm3": 11.78,
+      "source": "anatomy/horse_body.json or anatomy/horse.json; body-mass proportion 0.07 engineering estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "heads": [
+        {
+          "id": "existing",
+          "reference_cm3": 11.78,
+          "origin": {
+            "bone": "fibula",
+            "line": [
+              [
+                8.253,
+                -49.029,
+                -33.303
+              ],
+              [
+                8.8,
+                -46.52,
+                -31.621
+              ],
+              [
+                10.817,
+                -50.195,
+                -34.192
+              ],
+              [
+                10.659,
+                -46.362,
+                -40.412
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "p3",
+            "line": [
+              [
+                -3.308,
+                -9.906,
+                34.326
+              ],
+              [
+                4.508,
+                -9.413,
+                33.704
+              ],
+              [
+                6.348,
+                -9.284,
+                33.324
+              ]
+            ]
+          },
+          "width_axis": [
+            1,
+            0,
+            0
+          ],
+          "width_thickness": 1.6,
+          "depth": 0,
+          "width_profile": [
+            0.5,
+            1.0,
+            1.0,
+            0.6,
+            0.2
+          ],
+          "edge_thickness": [
+            1,
+            0.98,
+            0.86,
+            0.54,
+            0.12
+          ],
+          "via": [
+            {
+              "bone": "tibia",
+              "point": [
+                3.797,
+                -95.086,
+                -69.446
+              ]
+            }
+          ],
+          "thickness": [
+            [
+              0.0,
+              0.4
+            ],
+            [
+              0.25,
+              0.9
+            ],
+            [
+              0.5,
+              1.0
+            ],
+            [
+              0.75,
+              0.6
+            ],
+            [
+              1.0,
+              0.1
+            ]
+          ],
+          "edge": 0.12
+        }
+      ],
+      "note": "Attachment lines retargeted to canid proxy; estimated, not measured dissection."
+    },
+    {
+      "id": "temporalis",
+      "name": "Temporalis",
+      "group": "masseter_group",
+      "region": "head",
+      "target_cm3": 110.0,
+      "source": "Canid temporal fossa / coronoid process; volume estimate",
+      "confidence": "tahmin",
+      "depth": 0,
+      "filler": false,
+      "heads": [
+        {
+          "id": "main",
+          "reference_cm3": 110.0,
+          "origin": {
+            "bone": "cranium",
+            "line": [
+              [
+                29.711,
+                29.188,
+                7.012
+              ],
+              [
+                39.599,
+                21.143,
+                35.25
+              ],
+              [
+                34.278,
+                10.809,
+                57.596
+              ]
+            ]
+          },
+          "insertion": {
+            "bone": "mandible",
+            "line": [
+              [
+                24.227,
+                24.718,
+                -31.412
+              ],
+              [
+                32.929,
+                10.597,
+                -22.389
+              ],
+              [
+                22.295,
+                4.65,
+                -5.35
+              ]
+            ]
+          },
+          "thickness": [
+            [
+              0,
+              0.35
+            ],
+            [
+              0.35,
+              1
+            ],
+            [
+              0.7,
+              0.8
+            ],
+            [
+              1,
+              0.15
+            ]
+          ],
+          "edge": 0.2
+        }
+      ]
+    }
+  ],
+  "muscle_groups": [
+    {
+      "id": "trapezius_group",
+      "name": "Trapezius",
+      "region": "neck",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "trapezius"
+      ],
+      "target_cm3": 91.79,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "latissimus_group",
+      "name": "Latissimus dorsi",
+      "region": "trunk",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "latissimus_dorsi"
+      ],
+      "target_cm3": 306.6,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "deltoid_scapula_group",
+      "name": "Deltoid + kürek üstü (supra/infraspinatus)",
+      "region": "shoulder_chest",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "supraspinatus",
+        "infraspinatus",
+        "deltoideus"
+      ],
+      "target_cm3": 214.06,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "triceps_group",
+      "name": "Triceps (uzun + yan baş)",
+      "region": "shoulder_chest",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "triceps_long_head",
+        "triceps_lateral_head"
+      ],
+      "target_cm3": 443.4,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "pectoral_group",
+      "name": "Göğüs (pectoralis descendens + ascendens)",
+      "region": "shoulder_chest",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "pectoralis_descendens",
+        "pectoralis_ascendens"
+      ],
+      "target_cm3": 512.83,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "forearm_cranial_group",
+      "name": "Ön kol önü (ekstansörler)",
+      "region": "forelimb",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "extensor_carpi_radialis",
+        "extensor_digitorum_communis"
+      ],
+      "target_cm3": 60.2,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "forearm_caudal_group",
+      "name": "Ön kol arkası (ulnaris + fleksörler)",
+      "region": "forelimb",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "ulnaris_lateralis",
+        "flexor_carpi_ulnaris",
+        "fore_sdft",
+        "fore_ddft"
+      ],
+      "target_cm3": 137.9,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "neck_side_group",
+      "name": "Boyun yanı (splenius/rhomboideus/serratus)",
+      "region": "neck",
+      "depth": 1,
+      "filler": false,
+      "members": [
+        "splenius",
+        "rhomboideus",
+        "serratus_ventralis_cervicis"
+      ],
+      "target_cm3": 387.49,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "brachiocephalicus_group",
+      "name": "Brachiocephalicus + sternocephalicus",
+      "region": "neck",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "brachiocephalicus",
+        "sternocephalicus"
+      ],
+      "target_cm3": 170.51,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "back_long_group",
+      "name": "Sırt boyu (longissimus dorsi)",
+      "region": "trunk",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "longissimus_dorsi"
+      ],
+      "target_cm3": 434.0,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "abdomen_side_group",
+      "name": "Karın yanı (obliquus externus + rectus)",
+      "region": "trunk",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "obliquus_externus_abdominis",
+        "rectus_abdominis"
+      ],
+      "target_cm3": 434.0,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "masseter_group",
+      "name": "Çiğneme kası (masseter)",
+      "region": "head",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "masseter",
+        "temporalis"
+      ],
+      "target_cm3": 169.5,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "neck_deep_filler",
+      "name": "Dolgu · boyun derini",
+      "region": "neck",
+      "depth": 2,
+      "filler": true,
+      "members": [
+        "cervical_deep_filler"
+      ],
+      "target_cm3": 266.0,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "shoulder_under_filler",
+      "name": "Dolgu · omuz altı (subscapularis/biceps/triceps med.)",
+      "region": "shoulder_chest",
+      "depth": 2,
+      "filler": true,
+      "members": [
+        "biceps_brachii",
+        "triceps_medial_head",
+        "subscapularis_filler"
+      ],
+      "target_cm3": 151.76,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "ribcage_over_filler",
+      "name": "Dolgu · göğüs kafesi üstü (serratus/interkostal)",
+      "region": "trunk",
+      "depth": 2,
+      "filler": true,
+      "members": [
+        "serratus_ventralis_thoracis",
+        "intercostales_filler"
+      ],
+      "target_cm3": 337.21,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "lumbar_filler",
+      "name": "Dolgu · bel (derin)",
+      "region": "trunk",
+      "depth": 2,
+      "filler": true,
+      "members": [
+        "lumbar_deep_filler"
+      ],
+      "target_cm3": 154.0,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "gluteus_medius",
+      "name": "gluteus_medius",
+      "region": "hindlimb",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "gluteus_medius"
+      ],
+      "target_cm3": 113.21,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "gluteus_tfl",
+      "name": "gluteus_tfl",
+      "region": "hindlimb",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "tensor_fasciae_latae",
+        "gluteus_superficialis"
+      ],
+      "target_cm3": 237.96,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "biceps_femoris",
+      "name": "biceps_femoris",
+      "region": "hindlimb",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "biceps_femoris"
+      ],
+      "target_cm3": 457.55,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "semitendinosus",
+      "name": "semitendinosus",
+      "region": "hindlimb",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "semitendinosus"
+      ],
+      "target_cm3": 184.91,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "semimembranosus",
+      "name": "semimembranosus",
+      "region": "hindlimb",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "semimembranosus"
+      ],
+      "target_cm3": 160.38,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "quadriceps",
+      "name": "quadriceps",
+      "region": "hindlimb",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "vastus_lateralis",
+        "vastus_medialis",
+        "rectus_femoris",
+        "vastus_intermedius"
+      ],
+      "target_cm3": 543.97,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "gastrocnemius",
+      "name": "gastrocnemius",
+      "region": "hindlimb",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "gastrocnemius"
+      ],
+      "target_cm3": 81.13,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "calf_front",
+      "name": "calf_front",
+      "region": "hindlimb",
+      "depth": 0,
+      "filler": false,
+      "members": [
+        "tibialis_cranialis",
+        "extensor_digitorum_longus",
+        "extensor_digitorum_lateralis"
+      ],
+      "target_cm3": 69.8,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    },
+    {
+      "id": "medial_filler",
+      "name": "medial_filler",
+      "region": "hindlimb",
+      "depth": 1,
+      "filler": true,
+      "members": [
+        "adductor",
+        "gracilis"
+      ],
+      "target_cm3": 362.52,
+      "confidence": "tahmin",
+      "note": "Canid attachment and volume estimate."
+    }
+  ],
+  "note": "Canis lupus: mevcut kurt rig ve deri kafesi, at ile ortak bolge/grup kimlikleri. Her kemik formu/hat karaktere ait tahmindir; klinik anatomik model degildir. Omuz synsarcosis: klavikula kemik koprusu yoktur. Dort yuk tasiyan parmak, I. on parmak vestijiyal; rig tek pati/metapodial hareketi tasir. Bel esnek, kuyruk omurlari rig segmentlerinde gruplanmistir.",
+  "sources": [
+    {
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4089341/",
+      "note": "Gray wolf morphometric indices, Table 2/3; measured cohort ratios, projected lengths below are estimates."
+    },
+    {
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644771/",
+      "note": "Williams et al. 2008 racing greyhound hind limb, Table 1 mean mass g, n=6. Density 1.06 g/cm3."
+    },
+    {
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2644772/",
+      "note": "Williams et al. racing greyhound thoracic limb, Table 1 mean mass g, n=7; synsarcosis and scapula movement discussed."
+    }
+  ],
+  "morphometrics": {
+    "confidence": "tahmin (rig uzunlugu x yayinlanan grup ortalamasi; dogrudan kurt olcumu degil)",
+    "wolf_femur_epicondylar_index": {
+      "measured_ratio": 0.181,
+      "cohort": "C. l. lupus female 0.179 / male 0.183; Table 3",
+      "rig_based_mm": 40.91
+    },
+    "wolf_distal_radius_ulna_styloid_index": {
+      "measured_ratio": 0.1995,
+      "cohort": "C. l. lupus female 0.196 / male 0.203; Table 3",
+      "rig_based_mm": 43.99
+    },
+    "wolf_olecranon_index": {
+      "measured_ratio": 0.1775,
+      "cohort": "C. l. lupus female 0.176 / male 0.179; Table 3",
+      "rig_based_mm": 60.06
+    }
+  }
+}

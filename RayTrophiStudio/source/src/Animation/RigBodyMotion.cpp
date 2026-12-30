@@ -5,6 +5,7 @@
 #include "Animation/RigMotionSolver.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <unordered_map>
@@ -40,26 +41,56 @@ std::string text(const json &doc, const char *key, const std::string &fallback) 
 }
 std::string libraryId(const json &library) { return text(library, "id", library["plan"].get<std::string>()); }
 
-// A set with a "base" lists only what it changes or adds; the rest comes from the base set.
+// A set with a "base" lists only what it changes or adds; nested base chains are resolved
+// recursively (e.g. cat -> feline -> quadruped), with cycle protection.
 const std::vector<json> &motionLibraries() {
     static const auto documents = [] {
         const auto files = readDocuments("motions", "raytrophi.motions");
-        std::vector<json> out;
-        for (json doc : files) {
+        std::unordered_map<std::string, size_t> byKey;
+        auto keyOf = [](const std::string &plan, const std::string &id) { return plan + "\n" + id; };
+        for (size_t i = 0; i < files.size(); ++i)
+            byKey[keyOf(files[i]["plan"].get<std::string>(), libraryId(files[i]))] = i;
+
+        std::vector<json> resolved(files.size());
+        std::vector<uint8_t> state(files.size(), 0); // 0=unvisited, 1=visiting, 2=done
+
+        auto resolve = [&](auto &&self, size_t idx) -> bool {
+            if (state[idx] == 2)
+                return true;
+            if (state[idx] == 1)
+                return false; // Cycle in base chain.
+            state[idx] = 1;
+            json doc = files[idx];
             if (doc.contains("base")) {
-                const auto base = std::find_if(files.begin(), files.end(), [&](const json &other) {
-                    return !other.contains("base") && doc["base"] == libraryId(other) && other["plan"] == doc["plan"];
-                });
-                if (base == files.end())
-                    continue;
+                if (!doc["base"].is_string()) {
+                    state[idx] = 0;
+                    return false;
+                }
+                const auto it = byKey.find(keyOf(doc["plan"].get<std::string>(), doc["base"].get<std::string>()));
+                if (it == byKey.end() || !self(self, it->second)) {
+                    state[idx] = 0;
+                    return false;
+                }
+                const json &baseDoc = resolved[it->second];
                 for (const char *group : {"gaits", "actions"}) {
-                    json merged = base->contains(group) && (*base)[group].is_object() ? (*base)[group] : json::object();
+                    json merged = baseDoc.contains(group) && baseDoc[group].is_object()
+                                      ? baseDoc[group]
+                                      : json::object();
                     if (doc.contains(group) && doc[group].is_object())
                         merged.update(doc[group]);
                     doc[group] = std::move(merged);
                 }
             }
-            out.push_back(std::move(doc));
+            resolved[idx] = std::move(doc);
+            state[idx] = 2;
+            return true;
+        };
+
+        std::vector<json> out;
+        out.reserve(files.size());
+        for (size_t i = 0; i < files.size(); ++i) {
+            if (resolve(resolve, i))
+                out.push_back(resolved[i]);
         }
         return out;
     }();

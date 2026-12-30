@@ -1,4 +1,5 @@
 #include "Backend/VulkanMaterialTextureBinding.h"
+#include "../Hair/HairCinematicLighting.h"
 #include "Backend/VulkanRtSampleBatch.h"
 #include "Backend/VulkanRtProbePass.h"
 #if defined(RT_PLAYER) && (defined(_WIN32) || defined(__ANDROID__))
@@ -1004,6 +1005,7 @@ void VulkanDevice::shutdown() {
         m_lutImagesStorageCapable = false;
 
         // Destroy skinning compute resources (persistent across frames).
+        releaseShapeDeviceCaches(*this);
         if (m_shapePipeline) {
             vkDestroyPipeline(m_device, m_shapePipeline, nullptr);
             m_shapePipeline = VK_NULL_HANDLE;
@@ -1169,15 +1171,8 @@ void VulkanDevice::shutdown() {
         destroyBuffer(m_instanceDataBuffer);
         destroyBuffer(m_worldBuffer);
         destroyBuffer(m_volumeBuffer);
-        destroyBuffer(m_hairMaterialBuffer);
-        destroyBuffer(m_hairSegmentBuffer);
-        if (m_hairSegmentStagingPtr) { vkUnmapMemory(m_device, m_hairSegmentStaging.memory); m_hairSegmentStagingPtr = nullptr; }
-        destroyBuffer(m_hairSegmentStaging);
-        // GPU hair expansion resources.
-        if (m_hairGuideStagingPtr) { vkUnmapMemory(m_device, m_hairGuideStaging.memory); m_hairGuideStagingPtr = nullptr; }
-        destroyBuffer(m_hairGuideStaging);
-        destroyBuffer(m_hairGuideBuffer);
-        destroyBuffer(m_hairAabbBuffer);
+        // Same owner teardown as a project close, including both coat buffers.
+        updateHairSegmentBuffer({});
         destroyHairExpandPipeline();
         destroyBuffer(m_terrainLayerBuffer);
         destroyBuffer(m_matProgramBuffer);
@@ -6539,7 +6534,33 @@ bool VulkanDevice::updateFoamSphereBuffer(
 // Hair segment / material SSBO upload (bindings 10 and 11)
 // ════════════════════════════════════════════════════════════════════════════════
 void VulkanDevice::updateHairSegmentBuffer(const std::vector<VulkanRT::HairSegmentGPU>& segments) {
-    if (segments.empty()) return;
+    if (segments.empty()) {
+        // Empty = retire the device's complete segment stream. Only reached
+        // on a drained project/device boundary, AFTER BLAS borrowed aliases
+        // have gone. In-project refits and geometry rebuilds keep capacity.
+        {
+            std::lock_guard<std::mutex> lock(m_rtDescriptorMutex);
+            bindRtStorageFallback(this, 10);
+            bindRtStorageFallback(this, 11);
+        }
+        // Cached descriptor keys must not survive VkBuffer handle reuse.
+        for (auto& slot : m_hairExpandDescBuffers) slot = VK_NULL_HANDLE;
+        auto retireMapped = [this](BufferHandle& h, void*& ptr) {
+            if (ptr) { vkUnmapMemory(m_device, h.memory); ptr = nullptr; }
+            destroyBuffer(h);
+        };
+        retireMapped(m_hairSegmentStaging, m_hairSegmentStagingPtr);
+        retireMapped(m_hairGuideStaging, m_hairGuideStagingPtr);
+        retireMapped(m_hairGuideCoatStaging, m_hairGuideCoatStagingPtr);
+        destroyBuffer(m_hairSegmentBuffer);
+        destroyBuffer(m_hairMaterialBuffer);
+        destroyBuffer(m_hairGuideBuffer);
+        destroyBuffer(m_hairGuideCoatBuffer);
+        destroyBuffer(m_hairAabbBuffer);
+        m_hairGuideSlot = m_hairGuideBasePoints = m_hairGuideSlotPoints = 0;
+        m_hairGuideColorBase = m_hairGuideColorSlotCount = 0;
+        return;
+    }
     const uint64_t dataSize = segments.size() * sizeof(VulkanRT::HairSegmentGPU);
 
     bool hairSegBufferGrew = false;
@@ -9323,7 +9344,11 @@ uint32_t VulkanBackendAdapter::uploadTriangleMeshIndexed(const TriangleMesh* mes
                 cached.vertexCount == mesh->geometry->get_vertex_count()) {
                 m_soloBlasIndexedMesh[index] = {const_cast<TriangleMesh *>(mesh), useOriginalSpace};
                 if (!mesh->geometry->shapes.empty()) {
-                    cached.shapeBinding = VulkanRT::bindShapes(mesh->geometry, false);
+                    // Reassembly re-enters here every animated frame. Rebinding the same
+                    // geometry would drop its GPU shape cache and re-upload every delta.
+                    auto& binding = cached.shapeBinding;
+                    if (!binding || binding->corners || binding->source.lock() != mesh->geometry)
+                        binding = VulkanRT::bindShapes(mesh->geometry, false);
                     if (!cached.hasSkinning && !refitIndexedSoloBLAS(index, false)) {
                         return UINT32_MAX;
                     }
@@ -11360,17 +11385,14 @@ void VulkanBackendAdapter::updateSceneGeometry(const std::vector<std::shared_ptr
         // preparation happens before submission; retain the established
         // single-BLAS implementation as a correctness fallback.
         if (!b.empty()) {
-            for (auto& blas : m_device->m_blasList) {
-                if (blas.hasSkinning && blas.shapeBinding) {
-                    VulkanRT::updateShapeBase(*m_device, *blas.shapeBinding,
-                        blas.baseVertexBuffer, blas.baseNormalBuffer, blas.vertexCount);
-                }
-            }
             if (!m_device->dispatchSkinningBatch(b)) {
                 for (uint32_t i = 0;
                      i < static_cast<uint32_t>(m_device->m_blasList.size());
                      ++i) {
-                    if (m_device->m_blasList[i].hasSkinning) {
+                    auto& blas=m_device->m_blasList[i];
+                    if (blas.hasSkinning) {
+                        if(blas.shapeBinding&&!VulkanRT::updateShapeBaseFallback(*m_device,*blas.shapeBinding,
+                             blas.baseVertexBuffer,blas.baseNormalBuffer,blas.vertexCount))continue;
                         m_device->dispatchSkinning(i, b);
                     }
                 }
@@ -14373,7 +14395,7 @@ void VulkanBackendAdapter::uploadHairMaterials(const std::vector<HairMaterialDat
         gm.ior            = m.ior;
         gm.cuticleAngle   = m.cuticleAngle;
         // Block 3: Mode & Surface
-        gm.colorMode      = (uint32_t)m.colorMode;
+        gm.colorMode      = Hair::CinematicLighting::unpackMode(m.colorMode);
         gm.radialRoughness = m.radialRoughness;
         gm.specularTint   = m.specularTint;
         gm.diffuseSoftness = m.diffuseSoftness;
@@ -14401,7 +14423,9 @@ void VulkanBackendAdapter::uploadHairMaterials(const std::vector<HairMaterialDat
         gm.absorption[0]  = m.absorption.x;
         gm.absorption[1]  = m.absorption.y;
         gm.absorption[2]  = m.absorption.z;
-        gm.enableGradient = m.enableRootTipGradient ? 1u : 0u;
+        // Existing 144-byte block: bit 0 remains gradient, bits 1..5 hair budget.
+        gm.enableGradient = (m.enableRootTipGradient ? 1u : 0u) |
+                            (Hair::CinematicLighting::unpackBudget(m.colorMode)<<1u);
         // Block 9: Random & ID
         gm.randomHue      = m.randomHue;
         gm.randomValue    = m.randomValue;
@@ -16925,6 +16949,17 @@ void VulkanBackendAdapter::destroyInteractiveViewportResources(bool keepPipeline
 }
 
 void VulkanBackendAdapter::resetForProjectReload() {
+    std::lock_guard<std::recursive_mutex> projectLock(m_mutex);
+    // A topology rebuild restores the last pose of THIS project. Crossing a
+    // project boundary instead must invalidate the replay source on BOTH
+    // devices, regardless of character name, slot count or matrix hash.
+    m_currentSkinMatrices.clear();
+    m_rasterSkinPoseHash = 0;
+    m_lastObjects.clear();
+    m_soloBlasBuildTriangles.clear();
+    m_soloBlasBuildTriangleSlots.clear();
+    m_soloBlasIndexedMesh.clear();
+    m_hairGpuDispatches.clear();
     // Block the OIDN viewport denoiser from touching backend CUDA buffers while
     // we tear down/rebuild. Without this, the render thread keeps calling
     // applyOIDNDenoisingGPU against the now-freed device pointers from
@@ -16952,6 +16987,53 @@ void VulkanBackendAdapter::resetForProjectReload() {
     m_interactiveViewport = {};
     m_interactiveViewport.dirty = true;
     rebuildAccelerationStructure();
+    if (m_device && m_device->isInitialized()) {
+        // rebuildAccelerationStructure released the BLAS-owned backing/refit
+        // scratch first; GPU-generated hair AABBs were borrowed, not owned.
+        m_device->updateHairSegmentBuffer({});
+        m_device->destroyBuffer(m_device->m_tlasScratchBuffer);
+
+        // The previous project can leave a full final-render extent resident
+        // even in an empty editor. Use the existing resize/shutdown retirement
+        // order, not a device or persistent RT pipeline reset. In particular,
+        // resetAccumulation above can have queued an asynchronous clear.
+        m_device->waitIdle();
+        drainInFlightTraces();
+        releaseDirectRtBillboardTargets();
+        retireDirectRtImage();
+        releaseUpscaleResources();
+        // These per-extent processors retain descriptors into the old AOVs.
+        if (m_restirGi) m_restirGi->destroy(*m_device);
+        m_volumeTemporal.destroy(*m_device);
+        m_motionHistory.destroy(*m_device);
+        m_device->drainDenoiserCopy();
+        destroyGpuDenoiserInterop();
+        closeUnimportedDenoiserSharedHandles();
+        for (auto* staging : { &m_stagingBuffer, &m_denoiserColorStagingBuffer,
+                &m_denoiserAlbedoStagingBuffer, &m_denoiserNormalStagingBuffer,
+                &m_denoiserPositionStagingBuffer, &m_denoiserColorSharedStaging,
+                &m_denoiserAlbedoSharedStaging, &m_denoiserNormalSharedStaging }) {
+            m_device->destroyBuffer(*staging);
+        }
+        m_denoiserColorSharedAllocSize = 0;
+        m_denoiserAlbedoSharedAllocSize = 0;
+        m_denoiserNormalSharedAllocSize = 0;
+        for (auto& staging : m_tonemappedStagings) m_device->destroyBuffer(staging);
+        for (auto* target : { &m_outputImage, &m_varianceImage, &m_tonemappedImage,
+                &m_denoiserColorImage, &m_denoiserAlbedoImage, &m_denoiserNormalImage,
+                &m_denoiserPositionImage, &m_pathStatsImage }) {
+            m_device->destroyImage(*target);
+        }
+        // Clear the acoustic AOV view aliases and descriptor write memoization;
+        // an address may be reused when the next frame allocates new images.
+        m_device->updateTonemapDescriptors({}, {});
+        m_device->m_rtDescWriteHash = 0;
+        m_imageWidth = 0;
+        m_imageHeight = 0;
+        m_tonemappedFrameSlot = 0;
+        for (auto& inFlight : m_tonemappedSlotInFlight) inFlight = false;
+        m_imagesCleared = false;
+    }
     g_viewport_rebuild_in_progress.store(false, std::memory_order_release);
 }
 

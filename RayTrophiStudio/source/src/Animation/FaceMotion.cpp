@@ -151,7 +151,7 @@ bool faceCommand(SceneData& scene, const std::string& op, const Json& p, Json& o
 }
 
 namespace Face {
-bool evaluate(Model& model, const Matrix4x4& world, float dt, Pose& pose) {
+bool evaluate(Model& model, const Matrix4x4& world, float dt, Pose& pose,bool authoredClock) {
     std::lock_guard<std::mutex> lock(faceMutex);
     auto found = faces.find(model.importName);
     if (found == faces.end()) return false;
@@ -172,7 +172,7 @@ bool evaluate(Model& model, const Matrix4x4& world, float dt, Pose& pose) {
         for (const auto& role : model.rigAnatomy.roles) f.bones[role.role] = role.bone;
         readLids(model, f);
     }
-    if (!std::isfinite(dt) || dt < 0 || (model.animator && model.animator->isPaused())) dt = 0;
+    if (!std::isfinite(dt) || dt < 0 || (!authoredClock&&model.animator && model.animator->isPaused())) dt = 0;
     f.time += dt;
     auto matrix = [&](const std::string& role, Matrix4x4& result) {
         const auto key = f.bones.find(role);

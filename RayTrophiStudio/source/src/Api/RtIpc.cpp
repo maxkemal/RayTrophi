@@ -34,6 +34,7 @@
 #include "RtIpcRealtimeDenoiser.h"
 #include "RtIpcRestirGi.h"
 #include "Api/RtApiIndirectSource.h"
+#include "Api/RtApiHairLighting.h"
 #include "RtIpcUpscale.h"
 #include "RtReflectionBindings.h"
 #include "RtRigBindings.h"
@@ -6198,6 +6199,8 @@ json dispatchMethod(const std::string& method, const json& params) {
     };
     auto hairInfoJson = [hairSettingsJson](const rtapi::HairGroomInfo& i) {
         json j{{"name",i.name},{"bound_mesh",i.bound_mesh},{"guide_count",i.guide_count},{"child_count",i.child_count},{"point_count",i.point_count},{"material",i.material},{"visible",i.visible},{"dirty",i.dirty},{"settings",hairSettingsJson(i.settings)}};
+        unsigned lighting=0;
+        if(rtapi::getHairCinematicBounces(i.name,lighting).ok) j["cinematic_bounces"]=lighting;
         if (!i.strands.empty()) {
             json arr = json::array();
             for (const auto& s : i.strands) {
@@ -6219,7 +6222,19 @@ json dispatchMethod(const std::string& method, const json& params) {
     if (method == "hair.list") return enqueueQuery([hairInfoJson](UIContext&) { std::vector<rtapi::HairGroomInfo> v; auto r=rtapi::listHairGrooms(v); if(!r.ok)return json{{"__error",r.error}}; json out=json::array(); for(const auto& i:v)out.push_back(hairInfoJson(i)); return out; });
     if (method == "hair.get") { auto name=requireString(params,"name"); bool inc=optionalBool(params,"include_strands",false); return enqueueQuery([name,inc,hairInfoJson](UIContext&){rtapi::HairGroomInfo i; auto r=rtapi::getHairGroom(name,i,inc); return r.ok?hairInfoJson(i):json{{"__error",r.error}};}); }
     if (method == "hair.create") { auto mesh=requireString(params,"mesh"); auto name=optionalString(params,"name","HairGroom"); auto s=readHairSettings(params,{}); return enqueueQuery([mesh,name,s,hairInfoJson](UIContext&){rtapi::HairGroomInfo i; auto r=rtapi::createHairGroom(mesh,name,s,i); return r.ok?hairInfoJson(i):json{{"__error",r.error}};}); }
-    if (method == "hair.update") { auto name=requireString(params,"name"); if(params.contains("visible")) (void)requireBool(params,"visible"); return enqueueResult([name,params,readHairSettings](UIContext&){rtapi::HairGroomInfo i; auto r=rtapi::getHairGroom(name,i); if(!r.ok)return r; i.settings=readHairSettings(params,i.settings); bool visible=params.value("visible",i.visible); return rtapi::updateHairGroom(name,i.settings,params.contains("visible")?&visible:nullptr);}); }
+    if (method == "hair.update") {
+        auto name=requireString(params,"name");
+        if(params.contains("cinematic_bounces")) {
+            const auto& value=params["cinematic_bounces"];
+            if(params.size()!=2)throw std::runtime_error("set cinematic_bounces separately from geometry settings");
+            if(!value.is_number_integer() || (value.is_number_unsigned() ? value.get<uint64_t>()>16u :
+                (value.get<int64_t>()<0||value.get<int64_t>()>16)))throw std::runtime_error("cinematic_bounces must be an integer from 0 to 16");
+            int n=optionalInt(params,"cinematic_bounces",0);
+            return enqueueResult([name,n](UIContext&){return rtapi::setHairCinematicBounces(name,n);});
+        }
+        if(params.contains("visible")) (void)requireBool(params,"visible");
+        return enqueueResult([name,params,readHairSettings](UIContext&){rtapi::HairGroomInfo i; auto r=rtapi::getHairGroom(name,i); if(!r.ok)return r; i.settings=readHairSettings(params,i.settings); bool visible=params.value("visible",i.visible); return rtapi::updateHairGroom(name,i.settings,params.contains("visible")?&visible:nullptr);});
+    }
     if (method == "hair.rename") { auto name=requireString(params,"name"); auto next=requireString(params,"new_name"); return enqueueQuery([name,next,hairInfoJson](UIContext&){rtapi::HairGroomInfo i; auto r=rtapi::renameHairGroom(name,next,i); return r.ok?hairInfoJson(i):json{{"__error",r.error}};}); }
     if (method == "hair.remove") { auto name=requireString(params,"name"); return enqueueResult([name](UIContext&){return rtapi::removeHairGroom(name);}); }
     if (method == "hair.restyle") { auto name=requireString(params,"name"); return enqueueResult([name](UIContext&){return rtapi::restyleHairGroom(name);}); }

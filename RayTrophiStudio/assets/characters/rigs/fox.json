@@ -4,7 +4,7 @@
   "id": "fox",
   "label": "Red Fox (Vulpes vulpes)",
   "plan": "quadruped",
-  "motions": "small_canid",
+  "motions": "fox",
   "units": "metres, +Y up, +Z forward, +X left; rest pose, paws at y = 0",
   "notes": {
     "sourced": "Vulpes vulpes: head-and-body 0.68 m (0.455-0.90 m), shoulder height 0.394 m (0.35-0.46 m), walk stride 0.35 m (ADW / Dimensions.com / UK tracking, scripts/fauna/creature_reference.json); humerus 114 mm (97-146), radius 116 mm (90-135), femur 121 mm (111-151), tibia 127 mm (112-165) (OsteoID / boneidentification.com); condylobasal skull 144 mm (110-148), ear 90 mm (70-110), tail 420 mm (300-555) (SkullSite / WildlifeOnline / FaunaFocus)",

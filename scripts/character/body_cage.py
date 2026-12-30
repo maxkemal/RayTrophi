@@ -8,6 +8,7 @@ same vertex numbers. The left half is built and mirrored; midline vertices are s
 import argparse, json, pathlib
 import numpy as np
 import rig_motion as rm
+import head_binding as hb
 
 HALF = 8            # quads from the top midline to the bottom midline
 LIP = 5             # row of the mouth line
@@ -97,11 +98,21 @@ def build(rig, body):
         for j in range(HALF + 1):
             p = section(row, j); middle = (section(row, 0) + section(row, HALF)) / 2
             w = tail.at(middle) if i < first else {"pelvis": 1.0} if i == first else spine.at(middle)
+            w = hb.ring_weights(w, i-skull, j, body)
             ring.append(c.add(p, w))
         grid.append(ring)
     # Trunk skin near a limb root follows the limb: the shoulder blade above, the upper arm below it.
     for name, limb in body["legs"].items():
         a, b = (first + k for k in limb["faces"])
+        # ONB-1B: author the shared coarse opening *before* subdivision and
+        # root weight blending. The 12-vertex seam/face order is unchanged.
+        if "seam_m" in limb:
+            top, low = LEG
+            loop = [grid[b][top+1]] + [grid[i][top] for i in range(b,a-1,-1)] + [grid[a][top+1]] + [grid[i][low] for i in range(a,b+1)]
+            seam = np.asarray(limb["seam_m"],float)
+            if seam.shape != (len(loop),3) or not np.isfinite(seam).all() or np.any(seam[:,0]<=0):
+                raise ValueError("invalid_body_definition: leg seam_m")
+            for v,p in zip(loop,seam): c.points[v]=p.copy()
         root, back, ahead, shares = {"front": (["scapula", "upper", "lower"], 1.2, 3.5, [0, .35, .65, .85, .9, .9, .75, .35]),
                                "hind": (["upper", "lower"], 2.0, 2.0, [0, 0, .08, .25, .45, .6, .5, .2])}[name]
         chain = Chain(rig, [f"left_{name}.{k}" for k in root])
@@ -206,15 +217,101 @@ def build(rig, body):
     ahead = ahead * np.sign(ahead[2]); upv = np.cross(ahead, out); upv = upv * np.sign(upv[1]); a = np.radians(eye["slant"])
     ax, ay = ahead * np.cos(a) - upv * np.sin(a), upv * np.cos(a) + ahead * np.sin(a)      # inner corner sits lower
     base = [grid[ei + p][ej + q] for p, q in ((0, 0), (1, 0), (2, 0), (2, 1), (2, 2), (1, 2), (0, 2), (0, 1))]
+    # GÖZ-1 (A): capture original head cage triangles before expanding the 8 eye-frame vertices.
+    head_tris = []
+    for i_g in range(skull, len(grid) - 1):
+        row_a, row_b = grid[i_g], grid[i_g + 1]
+        for j_g in range(len(row_a) - 1):
+            p00, p10, p11, p01 = c.points[row_a[j_g]].copy(), c.points[row_b[j_g]].copy(), c.points[row_b[j_g + 1]].copy(), c.points[row_a[j_g + 1]].copy()
+            head_tris.append((p00, p10, p11))
+            head_tris.append((p00, p11, p01))
+
+    def _project_along_out(pt_plane, fallback_depth):
+        """Intersect line (pt_plane + t * out) with original head cage triangles; return (pt, hit)."""
+        best_t = None; best_err = 1e9
+        for ta, tb, tc in head_tris:
+            e1, e2 = tb - ta, tc - ta
+            h = np.cross(out, e2); det = float(e1 @ h)
+            if abs(det) < 1e-10:
+                continue
+            inv = 1.0 / det
+            s = pt_plane - ta
+            u_b = float(s @ h) * inv
+            if u_b < -1e-4 or u_b > 1.0 + 1e-4:
+                continue
+            q = np.cross(s, e1)
+            v_b = float(out @ q) * inv
+            if v_b < -1e-4 or u_b + v_b > 1.0 + 1e-4:
+                continue
+            t_hit = float(e2 @ q) * inv
+            err = abs(t_hit - fallback_depth)
+            if err < best_err:
+                best_err = err; best_t = t_hit
+        if best_t is None:
+            return pt_plane + out * fallback_depth, False
+        return pt_plane + out * best_t, True
+
+    angles = (135, 90, 45, 0, -45, -90, -135, 180)
+    r1_w, r1_h = eye["width"] * 1.22, eye["height"] * 1.50
+    min_w, min_h = r1_w * 1.36, r1_h * 1.36  # ensures base >= 1.15 * ring0 where ring0 = mid(base, ring1)
+    for k, d in enumerate(angles):
+        u, v = np.cos(np.radians(d)), np.sin(np.radians(d))
+        rel = c.points[base[k]] - o
+        px0, py0, pd = float(rel @ ax), float(rel @ ay), float(rel @ out)
+        px, py = px0, py0
+        proj = (px / min_w) * u + (py / min_h) * v
+        moved = False
+        if proj < 1.0:
+            px += (1.0 - proj) * u * min_w
+            py += (1.0 - proj) * v * min_h
+            moved = True
+        e_norm = float(np.hypot(px / min_w, py / min_h))
+        if e_norm < 1.0 and e_norm > 1e-9:
+            px /= e_norm; py /= e_norm; moved = True
+        if moved:
+            # Stay on the original head cage surface and clear of the mirror plane (x >= 0.004).
+            proj_pt, hit = _project_along_out(o + ax * px + ay * py, pd)
+            if not hit or proj_pt[0] < 0.004:
+                lo_s, hi_s = 0.0, 1.0
+                best_pt = c.points[base[k]].copy()
+                for _ in range(8):
+                    ms = 0.5 * (lo_s + hi_s)
+                    cand, ok = _project_along_out(o + ax * (px0 + (px - px0) * ms) + ay * (py0 + (py - py0) * ms), pd)
+                    if ok and cand[0] >= 0.004:
+                        best_pt = cand; lo_s = ms
+                    else:
+                        hi_s = ms
+                proj_pt = best_pt
+            c.points[base[k]] = proj_pt
+    base_pts = [c.points[v].copy() for v in base]
+    base_depths = [float((p - o) @ out) for p in base_pts]
+    r2_depths = []
+    for d in angles:
+        f2 = ax * eye["width"] * np.cos(np.radians(d)) + ay * eye["height"] * np.sin(np.radians(d))
+        r2_depths.append(np.sqrt(max((eye["radius"] * (1 + LIFT[2])) ** 2 - f2 @ f2, (eye["radius"] * .38) ** 2)))
+    r1_pts = []
+    for k, d in enumerate(angles):
+        u, v = np.cos(np.radians(d)), np.sin(np.radians(d))
+        flat1 = ax * r1_w * u + ay * r1_h * v
+        d1 = 0.45 * base_depths[k] + 0.55 * r2_depths[k]
+        r1_pts.append(o + flat1 + out * d1)
+    r0_pts = [0.5 * (bp + p1) for bp, p1 in zip(base_pts, r1_pts)]
     has_lids = "left_lid.upper" in rig.names
-    for wide, high, lift, moves in ((1.75, 2.3, LIFT[0], 0), (1.22, 1.5, LIFT[1], .45), (1.0, 1.0, LIFT[2], 1), (.96, .92, None, 1)):
+    for ring_idx, (wide, high, lift, moves) in enumerate(((1.75, 2.3, LIFT[0], 0), (1.22, 1.5, LIFT[1], .45), (1.0, 1.0, LIFT[2], 1), (.96, .92, None, 1))):
         ring = []; c.group = 0 if lift else 2
-        for d in (135, 90, 45, 0, -45, -90, -135, 180):
-            u, v = np.cos(np.radians(d)), np.sin(np.radians(d)); flat = ax * eye["width"] * wide * u + ay * eye["height"] * high * v
-            depth = -.004 if lift is None else np.sqrt(max((eye["radius"] * (1 + lift)) ** 2 - flat @ flat, (eye["radius"] * .38) ** 2))
+        for k, d in enumerate(angles):
+            u, v = np.cos(np.radians(d)), np.sin(np.radians(d))
+            if ring_idx == 0:
+                pt = r0_pts[k]
+            elif ring_idx == 1:
+                pt = r1_pts[k]
+            else:
+                flat = ax * eye["width"] * wide * u + ay * eye["height"] * high * v
+                depth = -.004 if lift is None else np.sqrt(max((eye["radius"] * (1 + lift)) ** 2 - flat @ flat, (eye["radius"] * .38) ** 2))
+                pt = o + flat + out * depth
             # The margins follow the lid bones, the two corners stay on the skull.
             lid = moves * min(1, abs(v) * 1.8) if has_lids else 0
-            ring.append(c.add(o + flat + out * depth, blend(head, {"left_lid.upper" if v > 0 else "left_lid.lower": 1.0}, lid)))
+            ring.append(c.add(pt, blend(head, {"left_lid.upper" if v > 0 else "left_lid.lower": 1.0}, lid)))
         c.bridge(base, ring); base = ring
     m = c.add(o - out * .005, head)
     for k in range(0, 8, 2):
@@ -228,8 +325,13 @@ def build(rig, body):
         # front, lateral front to back, back, medial back to front
         loop = [grid[b][top + 1]] + [grid[i][top] for i in range(b, a - 1, -1)] + [grid[a][top + 1]] + [grid[i][low] for i in range(a, b + 1)]
         turn = np.radians(np.arange(12) * 30)
+        front_x = np.asarray(limb.get("ring_front_x_m",np.zeros(len(limb["rings"]))),float)
+        if front_x.shape != (len(limb["rings"]),) or not np.isfinite(front_x).all() or np.max(np.abs(front_x))>.15:
+            raise ValueError("invalid_body_definition: ring_front_x_m")
         for k, (fz, fy, bz, by, cx, w) in enumerate(limb["rings"]):
-            f, r = np.array([cx, fy, fz]), np.array([cx, by, bz]); mid, half = (f + r) / 2, (f - r) / 2
+            # Optional coarse ring skew: the side-bearing extensor mass shifts
+            # the cranial endpoint, not individual refined surface vertices.
+            f, r = np.array([cx+front_x[k], fy, fz]), np.array([cx, by, bz]); mid, half = (f + r) / 2, (f - r) / 2
             weight = chain.at(mid, .12, 1.2)   # a ring shared half and half goes flat when the wrist folds
             if k < 2:
                 weight = blend(weight, {"chest" if name == "front" else "pelvis": 1.0}, {"front": (.05, 0), "hind": (.22, .06)}[name][k])
@@ -546,6 +648,58 @@ def ball(center, radius, rings=12, segments=20):
     return np.array(v), f
 
 
+def tight_joints(rig, points, weights, body):
+    """KAVAL-1: narrow, rest-local joint bands; no geometric deformation here.
+
+    The two distal bands are fractions of the adjacent bone lengths. Keep the
+    existing toe/tip split so authored paws and hooves remain distinct and the
+    operation can be applied again after a topology-only refinement.
+    """
+    config = body.get("joint_band")
+    if config is None:
+        return weights
+    if not isinstance(config.get("enabled", True), bool):
+        raise ValueError("invalid_body_definition: joint_band enabled")
+    if not config.get("enabled", True):
+        return weights
+    w = weights.copy()
+    for limb in rm.LEGS:
+        hind = "hind" in limb
+        pr, di, fr, ft, ca = config["hind" if hind else "front"]
+        if not all(np.isfinite([pr, di, fr, ft, ca])) or not all(
+                0 < x <= 1 for x in (pr, di, fr, ft)) or not 0 <= ca <= 4:
+            raise ValueError("invalid_body_definition: joint_band")
+        ids = [rig.names.index(f"{limb}.{key}") for key in ("lower", "wrist", "toe", "tip")]
+        rest = np.array([rig.rest[rig.names[i]] for i in ids])
+        d = np.diff(rest, axis=0)
+        length = np.linalg.norm(d, axis=1)
+        if np.min(length) < 1e-9:
+            raise ValueError("invalid_body_definition: joint_band zero length")
+        axis = d[1] / length[1]
+        own = w[:, ids].sum(1) > .98
+        q = points[own]
+        a = (q - rest[1]) @ axis
+        b = (q - rest[2]) @ axis
+        # Bias the posterior hock prominence toward the cannon; the rest of
+        # the band follows its own shaft coordinate, not mesh ring density.
+        if hind:
+            a += ca * np.maximum(0., rest[1, 2] - q[:, 2] - .04 * length[1])
+        u = np.clip((a + pr * length[0]) / (pr * length[0] + di * length[1]), 0, 1)
+        v = np.clip((b + fr * length[1]) / (fr * length[1] + ft * length[2]), 0, 1)
+        u = u * u * (3 - 2 * u)
+        v = v * v * (3 - 2 * v)
+        old = w[own][:, ids]
+        foot = old[:, 2] + old[:, 3]
+        hoof = np.divide(old[:, 3], foot, out=np.zeros_like(foot), where=foot > 1e-12)
+        new = np.zeros_like(w[own])
+        new[:, ids[0]] = 1 - u
+        new[:, ids[1]] = u * (1 - v)
+        new[:, ids[2]] = u * v * (1 - hoof)
+        new[:, ids[3]] = u * v * hoof
+        w[own] = new
+    return w
+
+
 def make(rig, body, levels=2):
     points, sparse, faces, soft, groups = build(rig, body); groups = np.array(groups)
     if volume(points, faces) < 0:
@@ -571,6 +725,7 @@ def make(rig, body, levels=2):
         points, weights, faces, lines = subdivide(points, weights, faces, lines)
         if k == max(levels - 2, 0):
             points = sculpt(points, faces, body)     # before the last step, so the forms stay smooth
+    weights = tight_joints(rig, points, weights, body)
     # Four influences: taking the fifth off all of them fades a bone out, cutting it off would leave a visible step.
     weights = np.maximum(weights - np.sort(weights, axis=1)[:, -5][:, None], 0)
     weights /= weights.sum(1, keepdims=True)

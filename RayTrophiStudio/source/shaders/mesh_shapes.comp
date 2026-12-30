@@ -3,6 +3,7 @@ layout(local_size_x = 128) in;
 // Each output record contains the bind pose and a range in the sparse tail.
 // Raster records can reference the same range at several triangle corners.
 layout(std430, binding = 0) readonly buffer Records { uint words[]; };
+layout(std430, binding = 1) readonly buffer Weights { float weights[]; };
 layout(std430, binding = 5) writeonly buffer Positions { float positions[]; };
 layout(std430, binding = 6) writeonly buffer Normals { float normals[]; };
 layout(push_constant) uniform Params { uint count; uint first; } pc;
@@ -18,7 +19,8 @@ void main() {
     vec3 p = triple(r);
     vec3 n = triple(r + 3);
     for (uint i = words[r+6]; i < words[r+7]; i += 7) {
-        float w = uintBitsToFloat(words[i]);
+        float w = weights[words[i]];
+        if (w == 0.0) continue;
         p += w * triple(i+1);
         n += w * triple(i+4);
     }

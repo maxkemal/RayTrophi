@@ -5,6 +5,30 @@
   "label": "Domestic Horse",
   "rig": "horse",
   "plan": "quadruped",
+  "head_band": {
+    "enabled": true,
+    "neck_collar_head_share": 0.5,
+    "throat_release": 1.0,
+    "notes": "Tahmin: authored skull rings rigid; last neck ring and first two ventral throat arcs transition"
+  },
+  "joint_band": {
+    "enabled": true,
+    "front": [
+      0.25,
+      0.19,
+      0.18,
+      0.25,
+      0.0
+    ],
+    "hind": [
+      0.27,
+      0.19,
+      0.18,
+      0.25,
+      1.5
+    ],
+    "notes": "tahmin: wrist proximal and distal, toe proximal and distal fractions of adjacent bone lengths; posterior hock bias"
+  },
   "units": "metres, same space as the rig rest pose; one connected quad cage, left half, mirrored in x",
   "notes": "Rows as in wolf.json. Proportions drawn against published skeletal landmarks: carpus 0.30 H, hock 0.37 H, elbow 0.60 H, fetlock 0.12 H, body as long as the withers height; the toe joint is the fetlock, the tip joint the hoof.",
   "trunk": {
@@ -467,44 +491,44 @@
       ],
       "rings": [
         [
-          0.56,
-          0.9,
+          0.525,
+          0.925,
           0.31,
-          0.86,
-          0.168,
-          0.07
-        ],
-        [
-          0.535,
-          0.8,
-          0.325,
-          0.775,
-          0.168,
-          0.061
-        ],
-        [
-          0.51,
-          0.7,
-          0.35,
-          0.69,
-          0.168,
-          0.052
-        ],
-        [
-          0.5,
-          0.6,
-          0.375,
-          0.6,
-          0.167,
-          0.043
+          0.9,
+          0.181,
+          0.06
         ],
         [
           0.492,
+          0.812,
+          0.338,
+          0.794,
+          0.183,
+          0.049
+        ],
+        [
+          0.478,
+          0.71,
+          0.352,
+          0.704,
+          0.181,
+          0.045
+        ],
+        [
+          0.474,
+          0.605,
+          0.373,
+          0.605,
+          0.175,
+          0.037
+        ],
+        [
+          0.478,
           0.535,
-          0.39,
+          0.385,
           0.535,
-          0.166,
-          0.042
+          0.172,
+          0.035
         ],
         [
           0.495,
@@ -581,7 +605,84 @@
           0.452,
           0.061
         ]
-      }
+      },
+      "seam_m": [
+        [
+          0.16629,
+          0.999325,
+          0.63063
+        ],
+        [
+          0.200035,
+          1.067315,
+          0.628995
+        ],
+        [
+          0.215,
+          1.00136,
+          0.56021
+        ],
+        [
+          0.224125,
+          0.99091,
+          0.457905
+        ],
+        [
+          0.228045,
+          0.98136,
+          0.374645
+        ],
+        [
+          0.2344,
+          0.98423,
+          0.2783
+        ],
+        [
+          0.18681,
+          0.92437,
+          0.27245
+        ],
+        [
+          0.118285,
+          0.86541,
+          0.28025
+        ],
+        [
+          0.118625,
+          0.86694,
+          0.370145
+        ],
+        [
+          0.11417,
+          0.87543,
+          0.46062
+        ],
+        [
+          0.109695,
+          0.89433,
+          0.5656
+        ],
+        [
+          0.10266,
+          0.94285,
+          0.63459
+        ]
+      ],
+      "ring_front_x_m": [
+        0.03,
+        0.035,
+        0.035,
+        0.022,
+        0.008,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "seam_note": "ONB-1B: twelve shared control vertices, same front/lateral/posterior/medial ordering as LEG root loop; local coarse cage only. Anterior ring endpoint shifts towards lateral extensor mass; posterior olecranon/loose fold at root. Shape estimated from actual horse radius/ulna/humerus and frozen muscle slice profiles; no refined-mesh radial clamp or normal guard."
     },
     "hind": {
       "faces": [
@@ -718,7 +819,7 @@
   "eye": {
     "face": [
       1,
-      1
+      2
     ],
     "center": [
       0.095,
@@ -1426,5 +1527,445 @@
       "body_fade": 0.2,
       "strength": 1.0
     }
-  ]
+  ],
+  "abdominal_motion": {
+    "confidence": "tahmin",
+    "source": [
+      {
+        "url": "https://pubmed.ncbi.nlm.nih.gov/21059059/",
+        "note": "One Thoroughbred study; up to 80mm cranio-caudal scapular glide, dorsoventral gait dependent; 20mm chest sink is estimate, not measured."
+      },
+      {
+        "url": "https://pubmed.ncbi.nlm.nih.gov/1602274/",
+        "note": "Thoroughbred canter 9/11m/s ventilation measured 1 breath per stride; viscera not sole driver."
+      },
+      {
+        "url": "https://pubmed.ncbi.nlm.nih.gov/8061904/",
+        "note": "Canter/gallop pressure, ground contact and chest volume phase coupling."
+      }
+    ],
+    "center_m": [
+      0,
+      0.94,
+      -0.06
+    ],
+    "radii_m": [
+      0.38,
+      0.44,
+      0.35
+    ],
+    "hz": 2.3,
+    "damping": 0.55,
+    "carry": 0.52,
+    "strike": 0.0,
+    "vertical_limit_m": 0.012,
+    "longitudinal_limit_m": 0.016,
+    "skin_follow_tau_s": 0.035,
+    "effort_stiffen": 0.65,
+    "idle_breath_hz": 0.2,
+    "walk_breath_hz": 0.28,
+    "breath_m": 0.01,
+    "chest_sink_m": 0.02,
+    "chest_center_m": [
+      0,
+      1.08,
+      0.4
+    ],
+    "chest_radii_m": [
+      0.3,
+      0.38,
+      0.23
+    ]
+  },
+  "hair_collision_capsules": {
+    "confidence": "tahmin",
+    "source": "Capsule proxy fitted to trunk.body and legs.front/hind control ring centers/widths; reference metres, each endpoint skinned by rig role; not a triangle collision mesh. Rounded rear endpoint inset to body ring3; neck radius tracks section width to avoid occupying the anchored crest.",
+    "friction": 0.3,
+    "capsules": [
+      {
+        "group": "body",
+        "a_role": "pelvis",
+        "b_role": "pelvis",
+        "a_m": [
+          0,
+          1.24,
+          -0.5475
+        ],
+        "b_m": [
+          0,
+          1.23,
+          -0.4475
+        ],
+        "radius_m": 0.23
+      },
+      {
+        "group": "body",
+        "a_role": "pelvis",
+        "b_role": "spine.2",
+        "a_m": [
+          0,
+          1.23,
+          -0.4475
+        ],
+        "b_m": [
+          0,
+          1.1525,
+          0.0
+        ],
+        "radius_m": 0.315
+      },
+      {
+        "group": "body",
+        "a_role": "spine.2",
+        "b_role": "chest",
+        "a_m": [
+          0,
+          1.1525,
+          0.0
+        ],
+        "b_m": [
+          0,
+          1.156,
+          0.29
+        ],
+        "radius_m": 0.325
+      },
+      {
+        "group": "body",
+        "a_role": "chest",
+        "b_role": "neck.1",
+        "a_m": [
+          0,
+          1.156,
+          0.29
+        ],
+        "b_m": [
+          0,
+          1.205,
+          0.539
+        ],
+        "radius_m": 0.3
+      },
+      {
+        "group": "body",
+        "a_role": "neck.1",
+        "b_role": "neck.2",
+        "a_m": [
+          0,
+          1.205,
+          0.539
+        ],
+        "b_m": [
+          0,
+          1.3525,
+          0.656
+        ],
+        "radius_m": 0.215
+      },
+      {
+        "group": "body",
+        "a_role": "neck.2",
+        "b_role": "neck.3",
+        "a_m": [
+          0,
+          1.3525,
+          0.656
+        ],
+        "b_m": [
+          0,
+          1.575,
+          0.7755
+        ],
+        "radius_m": 0.17
+      },
+      {
+        "group": "body",
+        "a_role": "neck.3",
+        "b_role": "head",
+        "a_m": [
+          0,
+          1.575,
+          0.7755
+        ],
+        "b_m": [
+          0,
+          1.739,
+          0.889
+        ],
+        "radius_m": 0.115
+      },
+      {
+        "group": "front",
+        "a_role": "left_front.upper",
+        "b_role": "left_front.lower",
+        "a_m": [
+          0.181,
+          0.9125,
+          0.4175
+        ],
+        "b_m": [
+          0.175,
+          0.605,
+          0.4235
+        ],
+        "radius_m": 0.115
+      },
+      {
+        "group": "front",
+        "a_role": "left_front.lower",
+        "b_role": "left_front.wrist",
+        "a_m": [
+          0.175,
+          0.605,
+          0.4235
+        ],
+        "b_m": [
+          0.165,
+          0.4,
+          0.4425
+        ],
+        "radius_m": 0.07
+      },
+      {
+        "group": "front",
+        "a_role": "left_front.wrist",
+        "b_role": "left_front.toe",
+        "a_m": [
+          0.165,
+          0.4,
+          0.4425
+        ],
+        "b_m": [
+          0.165,
+          0.1225,
+          0.465
+        ],
+        "radius_m": 0.05
+      },
+      {
+        "group": "front",
+        "a_role": "left_front.toe",
+        "b_role": "left_front.tip",
+        "a_m": [
+          0.165,
+          0.1225,
+          0.465
+        ],
+        "b_m": [
+          0.165,
+          0.064,
+          0.5
+        ],
+        "radius_m": 0.055
+      },
+      {
+        "group": "hind",
+        "a_role": "left_hind.upper",
+        "b_role": "left_hind.lower",
+        "a_m": [
+          0.165,
+          1.025,
+          -0.56
+        ],
+        "b_m": [
+          0.168,
+          0.7475,
+          -0.57
+        ],
+        "radius_m": 0.19
+      },
+      {
+        "group": "hind",
+        "a_role": "left_hind.lower",
+        "b_role": "left_hind.wrist",
+        "a_m": [
+          0.168,
+          0.7475,
+          -0.57
+        ],
+        "b_m": [
+          0.162,
+          0.5525,
+          -0.6525
+        ],
+        "radius_m": 0.1
+      },
+      {
+        "group": "hind",
+        "a_role": "left_hind.wrist",
+        "b_role": "left_hind.toe",
+        "a_m": [
+          0.162,
+          0.5525,
+          -0.6525
+        ],
+        "b_m": [
+          0.16,
+          0.19,
+          -0.65
+        ],
+        "radius_m": 0.056
+      },
+      {
+        "group": "hind",
+        "a_role": "left_hind.toe",
+        "b_role": "left_hind.tip",
+        "a_m": [
+          0.16,
+          0.19,
+          -0.65
+        ],
+        "b_m": [
+          0.16,
+          0.064,
+          -0.59
+        ],
+        "radius_m": 0.06
+      },
+      {
+        "group": "front",
+        "a_role": "right_front.upper",
+        "b_role": "right_front.lower",
+        "a_m": [
+          -0.181,
+          0.9125,
+          0.4175
+        ],
+        "b_m": [
+          -0.175,
+          0.605,
+          0.4235
+        ],
+        "radius_m": 0.115
+      },
+      {
+        "group": "front",
+        "a_role": "right_front.lower",
+        "b_role": "right_front.wrist",
+        "a_m": [
+          -0.175,
+          0.605,
+          0.4235
+        ],
+        "b_m": [
+          -0.165,
+          0.4,
+          0.4425
+        ],
+        "radius_m": 0.07
+      },
+      {
+        "group": "front",
+        "a_role": "right_front.wrist",
+        "b_role": "right_front.toe",
+        "a_m": [
+          -0.165,
+          0.4,
+          0.4425
+        ],
+        "b_m": [
+          -0.165,
+          0.1225,
+          0.465
+        ],
+        "radius_m": 0.05
+      },
+      {
+        "group": "front",
+        "a_role": "right_front.toe",
+        "b_role": "right_front.tip",
+        "a_m": [
+          -0.165,
+          0.1225,
+          0.465
+        ],
+        "b_m": [
+          -0.165,
+          0.064,
+          0.5
+        ],
+        "radius_m": 0.055
+      },
+      {
+        "group": "hind",
+        "a_role": "right_hind.upper",
+        "b_role": "right_hind.lower",
+        "a_m": [
+          -0.165,
+          1.025,
+          -0.56
+        ],
+        "b_m": [
+          -0.168,
+          0.7475,
+          -0.57
+        ],
+        "radius_m": 0.19
+      },
+      {
+        "group": "hind",
+        "a_role": "right_hind.lower",
+        "b_role": "right_hind.wrist",
+        "a_m": [
+          -0.168,
+          0.7475,
+          -0.57
+        ],
+        "b_m": [
+          -0.162,
+          0.5525,
+          -0.6525
+        ],
+        "radius_m": 0.1
+      },
+      {
+        "group": "hind",
+        "a_role": "right_hind.wrist",
+        "b_role": "right_hind.toe",
+        "a_m": [
+          -0.162,
+          0.5525,
+          -0.6525
+        ],
+        "b_m": [
+          -0.16,
+          0.19,
+          -0.65
+        ],
+        "radius_m": 0.056
+      },
+      {
+        "group": "hind",
+        "a_role": "right_hind.toe",
+        "b_role": "right_hind.tip",
+        "a_m": [
+          -0.16,
+          0.19,
+          -0.65
+        ],
+        "b_m": [
+          -0.16,
+          0.064,
+          -0.59
+        ],
+        "radius_m": 0.06
+      },
+      {
+        "group": "head",
+        "a_role": "head",
+        "b_role": "head",
+        "a_m": [
+          0,
+          1.805,
+          1.015
+        ],
+        "b_m": [
+          0,
+          1.52,
+          1.3
+        ],
+        "radius_m": 0.11
+      }
+    ]
+  }
 }

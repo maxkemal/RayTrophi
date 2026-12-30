@@ -4,6 +4,7 @@
   "id": "dog",
   "label": "Medium Dog (Canis lupus familiaris)",
   "plan": "quadruped",
+  "motions": "dog",
   "units": "metres, +Y up, +Z forward, +X left; rest pose, paws at y = 0",
   "notes": {
     "sourced": "Canis lupus familiaris (medium erect-eared working dog, Kelpie/Shepherd type): shoulder height 0.51 m (430-600 mm), body length 0.78 m (10:9 body-to-height ratio), tail reaching hock ~310 mm (FCI / Royal Kennel Club / Dimensions.com); humerus 144 mm, radius 150 mm, femur 154 mm, tibia 160 mm (within Canis familiaris osteometric range, boneidentification.com)",

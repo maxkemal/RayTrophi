@@ -1,3 +1,4 @@
+#include "Animation/DeferredCpuSkinning.h"
 #ifndef RT_PLAYER
 #include "Import/StudioUsd.h"
 #endif
@@ -610,6 +611,8 @@ Result pickRayDiagnostics(float u, float v, PickDiagnostics& out) {
     if (!std::isfinite(u) || !std::isfinite(v) || u < 0.0f || u > 1.0f || v < 0.0f || v > 1.0f)
         return {false, "u and v are normalized screen coordinates in [0,1]"};
 
+    RigAuthoring::refreshDeferredCpuSkinning(g_ctx->scene);
+    if(g_cpu_bvh_stale&&g_ctx->scene.bvh){g_ctx->renderer.refitBVH(g_ctx->scene,g_ctx->render_settings.UI_use_embree);g_cpu_bvh_stale=false;}
     const Ray viewportRay = g_ctx->scene.camera->get_viewport_ray(u, v);
     const Ray renderRay   = g_ctx->scene.camera->get_ray(u, v);
     const Vec3 dv = viewportRay.direction.normalize();

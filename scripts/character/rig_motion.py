@@ -56,7 +56,7 @@ def scale_motions(motions, scale):
         if "phases" in a:
             a["phases"] = [[p[0] * ts, *p[1:]] for p in a["phases"]]
         for cname, keys in a.get("channels", {}).items():
-            ls = scale if cname in ("y", "z") else 1.0
+            ls = scale if cname in ("x", "y", "z") else 1.0
             a["channels"][cname] = [[t * ts, v * ls] for t, v in keys]
         for leg in a.get("legs", {}).values():
             for cname, keys in leg.items():
@@ -161,6 +161,33 @@ def paw(gait, limb, tt):
     return np.array([0, y, z]), lean, heel
 
 
+def front_swing(gait, rig, leg, phase, lean, heel):
+    """H-5: share swing flexion between elbow/carpus, curl the digit
+    toward the palm. Keep the old paw timing and all planted samples exact."""
+    cfg = gait.get("front_swing")
+    if not cfg or not leg.endswith("front") or not gait["duty"] < phase < 1.0:
+        return lean, heel
+    f = (phase - gait["duty"]) / (1.0 - gait["duty"])
+    def smooth(x):
+        u = float(np.clip(x, 0.0, 1.0))
+        return u*u*u*(10.0 - 15.0*u + 6.0*u*u)
+    blend = smooth(f/.12) * smooth((1-f)/.12)
+    ramp = cfg["digit_release_fraction"]
+    toe_blend = smooth(f/ramp) * smooth((1-f)/ramp)
+    middle = cfg["lean_peak_deg"]
+    authored = (30 + (middle-30)*smooth(f/.38) if f < .38 else
+                middle + (-20-middle)*smooth((f-.38)/.62))
+    meta = rig.rest[leg+".wrist"] - rig.rest[leg+".toe"]
+    rest_lean = np.degrees(np.arctan2(meta[2], meta[1]))
+    # The toe's local pitch is heel - (lean - restLean). Positive flexes
+    # the distal toe toward the palmar side; the old swing drove it negative.
+    old_curl = heel - (lean-rest_lean)
+    target = cfg["digit_curl_deg"] * np.sin(np.pi*f)**2
+    lean += (authored-lean)*blend
+    curl = old_curl + (target-old_curl)*toe_blend
+    return lean, lean-rest_lean+curl
+
+
 def solve_leg(rig, leg, pos, world, target, lean, heel, local, reach, frame_id, foot=None, hold=0.0):
     """target: toe tip minus its rest position. foot: world rotation of the paw for actions; the
     knee then bends in the trunk's own frame, or along the paw when it is planted (hold = 1), and the joint limits hold even if the paw must miss."""
@@ -192,6 +219,34 @@ def solve_leg(rig, leg, pos, world, target, lean, heel, local, reach, frame_id, 
         up = world[trunk]
     a = np.linalg.norm(R[J["lower"]] - R[J["upper"]])
     b = np.linalg.norm(R[J["wrist"]] - R[J["lower"]])
+    smoothstep = lambda x: (lambda u: u * u * (3.0 - 2.0 * u))(float(np.clip(x, 0.0, 1.0)))
+    side_sign = 1.0 if leg.startswith("left") else -1.0
+    # H-4B: smoothly blend metapodial upright rotation with smoothstep(hold) so planted paws
+    # stay locked without snapping across hold == 0.999.
+    eff_lean = lean
+    if foot is not None and hold > 1e-6:
+        h_w = smoothstep(hold)
+        lo, hi = rig.limits["front.elbow" if front else "hind.stifle"]
+        d_max = float(np.sqrt(a*a + b*b - 2*a*b * np.cos(np.radians(hi - .5))))
+        if np.linalg.norm(wrist - hip) > d_max:
+            to_hip = F.T @ (hip - ball)
+            if abs(to_hip[1]) > 1e-6 or abs(to_hip[2]) > 1e-6:
+                hip_lean = np.degrees(np.arctan2(to_hip[2], to_hip[1]))
+                meta_len = float(np.linalg.norm(rest_meta))
+                # Binary search smallest blend from authored lean toward hip_lean that fits d_max.
+                t_lo, t_hi = 0.0, 1.0
+                diff = ((hip_lean - lean + 180.0) % 360.0) - 180.0
+                for _ in range(10):
+                    tm = 0.5 * (t_lo + t_hi)
+                    cand_lean = lean + diff * tm
+                    cand_w = ball + F @ pitch(cand_lean - rest_lean) @ rest_meta
+                    if np.linalg.norm(cand_w - hip) <= d_max:
+                        t_hi = tm
+                    else:
+                        t_lo = tm
+                if meta_len > 1e-6:
+                    eff_lean = lean + diff * t_hi * h_w
+                    wrist = ball + F @ pitch(eff_lean - rest_lean) @ rest_meta
     delta = wrist - hip; dist = np.linalg.norm(delta)
     reach.append((dist / (a + b), leg, frame_id))
     dist_c = min(dist, 0.9995 * (a + b))
@@ -199,36 +254,84 @@ def solve_leg(rig, leg, pos, world, target, lean, heel, local, reach, frame_id, 
         lo, hi = rig.limits["front.elbow" if front else "hind.stifle"]
         span = lambda deg: np.sqrt(a*a + b*b - 2*a*b * np.cos(np.radians(deg)))
         dist_c = float(np.clip(dist, span(lo + .5), span(hi - .5)))
-    axis = delta / dist
+    axis = delta / dist if dist > 1e-9 else np.array([0.0, -1.0, 0.0])
+    # H-4B: keep carried/rolling distal limb contact spheres (wrist, toe, tip) above ground
+    # with smoothstep(1 - hold) blend and a smooth horizontal fallback near vertical.
+    air_w = 1.0 - smoothstep(hold) if foot is not None else 0.0
+    if foot is not None and air_w > 1e-6 and dist_c > 1e-6:
+        r_wrist = max([0.0] + [v for joint, offset, v in rig.limb if joint == J["wrist"] and not any(offset)])
+        r_toe = max([0.0] + [v for joint, offset, v in rig.limb if joint == J["toe"] and not any(offset)])
+        r_tip = max([0.0] + [v for joint, offset, v in rig.limb if joint == J["tip"] and not any(offset)])
+        meta_down = (F @ pitch(eff_lean - rest_lean)) @ (R[J["toe"]] - R[J["wrist"]])
+        tip_down = foot_r @ (R[J["tip"]] - R[J["toe"]])
+        min_end_y = max(r_wrist, r_toe - meta_down[1], r_tip - (meta_down[1] + tip_down[1]))
+        if hip[1] + axis[1] * dist_c < min_end_y:
+            want_y = float(np.clip((min_end_y - hip[1]) / dist_c, -1.0, 1.0))
+            new_y = float(axis[1] + (want_y - axis[1]) * air_w)
+            push_w = smoothstep((new_y - axis[1]) / 0.15)
+            hx, hz = float(axis[0]), float(axis[2])
+            hlen = float(np.hypot(hx, hz))
+            hscale = float(np.sqrt(max(0.0, 1.0 - new_y * new_y)))
+            ref_v = world[trunk] @ np.array([side_sign, 0.0, 0.35 if front else -0.35])
+            rx, rz = float(ref_v[0]), float(ref_v[2])
+            rlen = float(np.hypot(rx, rz))
+            if rlen < 1e-6:
+                ref_v = world[trunk] @ np.array([0.0, 0.0, 1.0 if front else -1.0])
+                rx, rz = float(ref_v[0]), float(ref_v[2])
+                rlen = float(np.hypot(rx, rz))
+            if rlen > 1e-6:
+                rx /= rlen; rz /= rlen
+            else:
+                rx, rz = side_sign, 0.0
+            # Blend horizontal direction smoothly toward the stable trunk axis only as much as
+            # the ground push actually lifts the limb (push_w) and when near vertical (1 - w_h).
+            ref_scale = 0.45
+            w_ref = (1.0 - smoothstep(hlen / ref_scale)) * push_w
+            px, pz = -rz * side_sign, rx * side_sign
+            opp = float(np.clip(-(hx * rx + hz * rz) / max(hlen, 1e-6), 0.0, 1.0))
+            bx = hx + rx * (ref_scale * w_ref) + px * (0.20 * ref_scale * w_ref * opp)
+            bz = hz + rz * (ref_scale * w_ref) + pz * (0.20 * ref_scale * w_ref * opp)
+            blen = float(np.hypot(bx, bz))
+            if blen > 1e-6:
+                bx /= blen; bz /= blen
+            else:
+                bx, bz = rx, rz
+            axis = np.array([bx * hscale, new_y, bz * hscale])
     pole = np.array([0, 0, -1.0 if front else 1.0])
     rest_pole = pole
     if foot is not None: pole = unit(world[trunk] @ pole * (1.05 - hold) + foot @ pole * hold)
-    bend = unit(pole - axis * (pole @ axis))
+    bend_raw = pole - axis * (pole @ axis)
+    if foot is not None:
+        bn = float(np.linalg.norm(bend_raw))
+        if bn < 0.35:
+            # Near pole||axis singularity, blend smoothly toward world +Y (never flips during roll).
+            up_fb = np.array([0.0, 1.0, 0.0]) - axis * axis[1]
+            un = float(np.linalg.norm(up_fb))
+            if un > 1e-6:
+                bend_raw = bend_raw + (up_fb / un) * (0.35 * (1.0 - smoothstep(bn / 0.35)))
+    bend = unit(bend_raw)
     along = (a*a - b*b + dist_c**2) / (2 * dist_c)
     rad = np.sqrt(max(0, a*a - along**2))
     if foot is not None:
         r_knee = max([0.0] + [v for joint, offset, v in rig.limb if joint == J["lower"] and not any(offset)])
         center = hip + axis * along
         if r_knee > 0.0 and rad > 1e-6 and center[1] + bend[1] * rad < r_knee:
-            u = bend
-            v = unit(np.cross(axis, bend))
-            amp = np.hypot(u[1], v[1])
+            up_perp = np.array([0.0, 1.0, 0.0]) - axis * axis[1]
+            amp = float(np.linalg.norm(up_perp))
             if amp > 1e-9:
+                up_hat = up_perp / amp
                 need = (r_knee - center[1]) / rad
-                phi = np.arctan2(v[1], u[1])
-                turn = lambda q: (q + np.pi) % (2 * np.pi) - np.pi
-                if need >= amp:
-                    theta = turn(phi)
+                if need >= amp * 0.999:
+                    bend = up_hat
                 else:
-                    dt = np.arccos(np.clip(need / amp, -1.0, 1.0))
-                    t1, t2 = turn(phi + dt), turn(phi - dt)
-                    outward = world[trunk] @ np.array([1.0 if leg.startswith("left") else -1.0, 0.0, 0.0])
-                    p1 = u * np.cos(t1) + v * np.sin(t1)
-                    p2 = u * np.cos(t2) + v * np.sin(t2)
-                    theta, other = (t1, t2) if (p1 @ outward) >= (p2 @ outward) else (t2, t1)
-                    if abs(theta) > np.pi / 2 and abs(other) < abs(theta): theta = other
-                theta = np.clip(theta, -np.pi / 2, np.pi / 2)  # past this the joint would pass in front of the limb
-                bend = unit(u * np.cos(theta) + v * np.sin(theta))
+                    # Continuous closed-form lift from bend toward up_hat (no atan2/branch flip).
+                    c = float(np.clip(bend @ up_hat, -0.9999, 0.9999))
+                    s = float(np.clip(need / amp, -0.9999, 0.9999))
+                    if s > c:
+                        k = -c + s * float(np.sqrt(max(0.0, (1.0 - c * c) / max(1e-6, 1.0 - s * s))))
+                        cand = bend + up_hat * max(0.0, k)
+                        cn = float(np.linalg.norm(cand))
+                        bend = cand / cn if cn > 1e-6 else up_hat
     knee = hip + axis * along + bend * rad
     end = hip + axis * dist_c
     side = 1.0 if front else -1.0
@@ -239,8 +342,8 @@ def solve_leg(rig, leg, pos, world, target, lean, heel, local, reach, frame_id, 
                             (J["lower"], end - knee, R[J["wrist"]] - R[J["lower"]])):
         world[joint] = frame(now, hinge) @ frame(was, rest_hinge).T
         local[joint] = up.T @ world[joint]; up = world[joint]
-    local[J["wrist"]] = up.T @ F @ pitch(lean - rest_lean)
-    local[J["toe"]] = pitch(lean - rest_lean).T @ pitch(heel)
+    local[J["wrist"]] = up.T @ F @ pitch(eff_lean - rest_lean)
+    local[J["toe"]] = pitch(eff_lean - rest_lean).T @ pitch(heel)
 
 
 def aim_head(rig, gait, t, beat, local, world):
@@ -343,6 +446,7 @@ def pose(rig, gait, t, reach):
             change = step_signal(gait, t, LEGS.index(leg)) * (4 * swing * (1 - swing))**3
             tt += .005 * (1 - gait["duty"]) * change
         offset, lean, heel = paw(gait, leg.split("_")[1], tt)
+        lean, heel = front_swing(gait, rig, leg, tt, lean, heel)
         if change:
             offset[1] *= 1 + .025 * change
             offset[2] += .002 * change

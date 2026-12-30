@@ -1375,3 +1375,453 @@ def package_muscles(rig, bound_muscles, clips=None):
             )
         out.append(entry)
     return out
+
+
+# KAS-1: offline structural plates, separate from pre-approval legacy skin rings.
+class MuscleStructure:
+    """Multi-head, capacity-constrained plate packing around authored bony landmarks.
+    The skin is never a clipping surface. All fields are evaluated in posed metres.
+    """
+    def __init__(self, rig, profile, muscle_detail=None):
+        self.rig=rig
+        self.roles=profile["roles"]
+        raw=profile["muscle_structure"]
+        self.detail=raw.get("muscle_detail","groups") if muscle_detail is None else muscle_detail
+        if self.detail not in ("groups","full"):raise ValueError("Unknown muscle_detail")
+        self.spec=dict(raw)
+        if self.detail=="groups":
+            muscles=[]
+            for g in raw["groups"]:
+                members=[m for m in raw["muscles"] if m["group"]==g["id"]]
+                if not members:raise ValueError("Empty muscle group "+g["id"])
+                # Never author the same volume twice.
+                muscles.append({**g,"target_cm3":sum(m["target_cm3"] for m in members),
+                                "members":tuple(m["id"] for m in members)})
+            self.spec["muscles"]=muscles
+            self.spec["neighbors"]=raw["group_neighbors"]
+        self._filler_fields={}
+        self.bones=anatomy_mesh.build_structure_bones(rig,profile)
+        bs={x["id"]:x for x in profile["bones"]+self.spec["axial_bones"]}
+        self.bmap={(b["id"],b["side"]):b for b in self.bones}
+        self.surfaces={}
+        for b in self.bones:
+            spec=bs[b["id"]]
+            org=rig.rest[rig.names[b["joint"]]]
+            self.surfaces[b["id"],b["side"]]=BoneSurface(b,spec,org)
+        self._left_rest=None
+        self.eye=np.repeat(np.c_[np.eye(3),np.zeros(3)][None],len(rig.names),axis=0)
+
+    def head_paths(self,side,mats):
+        result=[]
+        for muscle in self.spec["muscles"]:
+            total=sum(h["reference_cm3"] for h in muscle["heads"])
+            for h in muscle["heads"]:
+                def point(link,attach=False):
+                    name,*local=link
+                    bone=self.bmap.get((name,side),self.bmap.get((name,"mid")))
+                    j=bone["joint"]
+                    v=self.rig.rest[self.rig.names[j]]+_to_metres(local,side)
+                    if attach:
+                        surf=self.surfaces.get((name,side),self.surfaces.get((name,"mid")))
+                        _,_,foot=surf.signed_query(v[None,:],k_tris=12,margin=.25)
+                        v=foot[0]
+                    return mats[j,:,:3]@v+mats[j,:,3],j
+                def links(kind):
+                    areas=[h[kind]]+h.get(kind+"_areas",[])
+                    return [[area["bone"],*xyz] for area in areas for xyz in area["line"]]
+                org,ins=links("origin"),links("insertion")
+                aa=np.array([point(link,True)[0] for link in org])
+                bb=np.array([point(link,True)[0] for link in ins])
+                a=aa.mean(0);b=bb.mean(0)
+                guides=h.get("via",[])
+                if guides:
+                    vals=[point([guide["bone"],*guide["point"]]) for guide in guides]
+                    c=np.mean([v[0] for v in vals],axis=0);j=vals[0][1]
+                else:
+                    c=(a+b)*.5
+                    j=self.bmap.get((org[0][0],side),self.bmap.get((org[0][0],"mid")))["joint"]
+                long=_unit(b-a)
+                if "width_axis" in h:axis=mats[j,:,:3]@(np.asarray(h["width_axis"])*[_side_sign(side),1,1])
+                else:
+                    axis=aa[-1]-aa[0]+bb[-1]-bb[0]
+                    if np.linalg.norm(axis-long*(axis@long))<1e-8:axis=np.eye(3)[np.argmin(abs(long))]
+                wide=_unit(axis-long*(axis@long));thin=_unit(np.cross(long,wide))
+                target=muscle["target_cm3"]*1e-6*h["reference_cm3"]/total
+                area=target/(2.0*np.linalg.norm(b-a))
+                width=np.sqrt(area*h.get("width_thickness",2.0))
+                result.append(dict(id=muscle["id"],head=h["id"],spec=h,org_links=org,ins_links=ins,
+                                   filler=muscle.get("filler",False),rigid_role=muscle.get("rigid_role"),
+                                   origins=aa,insertions=bb,a=a,b=b,c=c,
+                                   long=long,wide=wide,thin=thin,width=width,
+                                   thick=area/width,target=target,depth=h.get("depth",muscle["depth"])))
+        return result
+
+    def solve(self,side="left",matrices=None,step=.005):
+        """Build one posed side. One owner per continuous field point (or void);
+        clipping is against posed bones and competing head scores, never skin."""
+        from scipy.ndimage import map_coordinates, gaussian_filter, distance_transform_edt, label
+        if side=="right" and (matrices is None or np.array_equal(matrices,self.eye)):
+            # Bilateral authoring uses a single rest source and reflected winding.
+            # Re-solving thresholds on two floating-point sampling origins caused
+            # asymmetric slivers despite symmetric anatomical landmark data.
+            left=self.solve("left",None,step)
+            flip=np.array([-1.,1.,1.])
+            def mirrored(b):
+                return {**b,"points":b["points"]*flip,"triangles":b["triangles"][:,::-1].copy()}
+            return [{**mirrored(h),"side":"right","start":h["start"]*flip,"end":h["end"]*flip,
+                     "attachments":[mirrored(a) for a in h["attachments"]],
+                     "contacts":{j:p*flip for j,p in h["contacts"].items()},
+                     "origin_line":h["origin_line"]*flip,"insertion_line":h["insertion_line"]*flip} for h in left]
+        if side=="left" and matrices is None and self._left_rest is not None and self._left_rest[0]==step:
+            return self._left_rest[1]
+        mat=self.eye if matrices is None else matrices
+        posed=matrices is not None and not np.array_equal(mat,self.eye)
+        fixed={}
+        if posed and any(m.get("filler",False) for m in self.spec["muscles"]):
+            rest=self.solve(side,None,step)
+            for item in rest:
+                if item.get("filler",False):
+                    spec=next(m for m in self.spec["muscles"] if m["id"]==item["id"])
+                    role=self.rig.names.index(self.roles.get(spec["rigid_role"],spec["rigid_role"]).format(side=side))
+                    rot,trans=mat[role,:,:3],mat[role,:,3]
+                    fixed[item["id"]]=(item,rot,trans)
+        heads=self.head_paths(side,mat)
+        ap=np.vstack([np.vstack([h["origins"],h["insertions"],h["c"]]) for h in heads]+
+                     [item["points"]@rot.T+tr for item,rot,tr in fixed.values()])
+        lo=np.floor((ap.min(0)-[.36,.30,.36])/step)*step
+        hi=np.ceil((ap.max(0)+[.36,.30,.36])/step)*step
+        # Midline cannot migrate into contralateral tissue; symmetric lattice.
+        pelvis=self.rig.names.index("pelvis")
+        if np.allclose(mat[pelvis,0,:3],[1,0,0],atol=1e-5):
+            if side=="left":lo[0]=np.floor((mat[pelvis,0,3]-.015)/step)*step
+            else:hi[0]=np.ceil((mat[pelvis,0,3]+.015)/step)*step
+        axes=[np.arange(a,b+step*.1,step,dtype=np.float32) for a,b in zip(lo,hi)]
+        grid=np.ix_(*axes); shape=tuple(map(len,axes))
+        def dot(x,y):return x[0]*y[0]+x[1]*y[1]+x[2]*y[2]
+        clearance=np.full(shape,.1,np.float32)
+        for (name,bs),bone in self.surfaces.items():
+            r,t=mat[bone.joint,:,:3],mat[bone.joint,:,3]
+            corners=np.array(np.meshgrid(*zip(bone.bmin,bone.bmax))).reshape(3,-1).T@r.T+t
+            sl=tuple(slice(np.searchsorted(ax,corners[:,i].min()-.012),
+                           np.searchsorted(ax,corners[:,i].max()+.012))
+                     for i,ax in enumerate(axes))
+            if any(x.stop<=x.start for x in sl):continue
+            xyz=np.stack(np.meshgrid(*(ax[k] for ax,k in zip(axes,sl)),indexing="ij"),axis=-1)
+            xyz=(xyz-t)@r
+            d=map_coordinates(bone.sdf,((xyz-bone.sdf_origin)/bone.sdf_step).transpose(3,0,1,2),
+                              order=1,mode="constant",cval=.1,prefilter=False)
+            clearance[sl]=np.minimum(clearance[sl],d)
+        # Projected pelvic sagittal plane; not the old body surface.
+        signed=_side_sign(side)*(dot(grid,mat[pelvis,:,:3][:,0])-mat[pelvis,:,3]@mat[pelvis,:,:3][:,0])
+        clearance=np.minimum(clearance-(.0065 if self.detail=="groups" else .0045),signed-.001).astype(np.float32)
+        costs=[]; slices=[];fixed_grid=np.full(shape,10.,np.float32)
+        for h in heads:
+            if h["id"] in fixed:
+                item,rot,tr=fixed[h["id"]]
+                p=item["points"]@rot.T+tr
+                sl=tuple(slice(np.searchsorted(ax,p[:,i].min()-.025),
+                               np.searchsorted(ax,p[:,i].max()+.025)) for i,ax in enumerate(axes))
+                xyz=np.stack(np.meshgrid(*(ax[k] for ax,k in zip(axes,sl)),indexing="ij"),axis=-1)
+                rest=(xyz-tr)@rot
+                if side=="right":rest[...,0]*=-1
+                field,origin,ds=self._filler_fields[h["id"]]
+                cost=map_coordinates(field,((rest-origin)/ds).transpose(3,0,1,2),
+                                     order=1,mode="constant",cval=10.,prefilter=False)
+                fixed_grid[sl]=np.minimum(fixed_grid[sl],cost)
+                slices.append(sl);costs.append(cost.astype(np.float32));continue
+            a,b,c=h["a"],h["b"],h["c"];spec=h["spec"]
+            L=np.linalg.norm(b-a);long,wide,thin=h["long"],h["wide"],h["thin"]
+            disp=c-(a+b)*.5;disp-=long*(long@disp)
+            # End width is anatomical line extent, not an arbitrary circular cap.
+            wa=max(.008,float(np.max(np.abs((h["origins"]-a)@wide))))
+            wb=max(.008,float(np.max(np.abs((h["insertions"]-b)@wide))))
+            wide_max=max(h["width"]*1.35,wa,wb)
+            pad=2.7*(np.abs(wide)*wide_max+np.abs(thin)*h["thick"])+.070
+            controls=np.vstack([h["origins"],h["insertions"],c])
+            sl=tuple(slice(np.searchsorted(ax,controls[:,i].min()-pad[i]),
+                           np.searchsorted(ax,controls[:,i].max()+pad[i])) for i,ax in enumerate(axes))
+            local=np.ix_(*(ax[k]-np.float32(ai) for ax,k,ai in zip(axes,sl,a)))
+            axial=dot(local,long);lat=dot(local,wide)
+            # Interpolate the *ordered* skeletal origin/insertion strips at the
+            # same fractional lateral position across the belly. Axial and
+            # normal offsets of the actual line enter the ruled sheet.
+            def line_offsets(points,centre,v,radius):
+                d=points-centre
+                w=d@wide;ix=np.argsort(w)
+                w=w[ix];dd=d[ix]
+                k=np.r_[True,np.diff(w)>1e-6]
+                if k.sum()<2:return np.zeros_like(v),np.zeros_like(v)
+                at=np.clip(v,-1,1)*radius
+                return np.interp(at,w[k],dd[k]@long).astype(np.float32),np.interp(at,w[k],dd[k]@thin).astype(np.float32)
+            u0=np.clip(axial/L,0,1)
+            g=4*u0*(1-u0)
+            width0=(1-u0)*wa+u0*wb+g*h["width"]*spec.get("width_scale",.78)
+            v0=(lat-g*(disp@wide))/np.maximum(width0,.008)
+            oa,ta=line_offsets(h["origins"],a,v0,wa)
+            ob,tb=line_offsets(h["insertions"],b,v0,wb)
+            u=(axial-oa)/np.maximum(.06,L+ob-oa)
+            w=np.clip(u,0,1);g=4*w*(1-w)
+            profile=np.interp(w,[0,.25,.5,.75,1],spec.get("width_profile",[.6,1.,1.,.85,.3])).astype(np.float32)
+            radius=(1-w)*wa+w*wb+g*h["width"]*spec.get("width_scale",.83)*profile
+            vv=(lat-g*(disp@wide))/np.maximum(radius,.008)
+            thick=np.interp(w,*np.asarray(spec["thickness"]).T).astype(np.float32)*h["thick"]
+            cross=np.interp(np.clip(abs(vv),0,1),[0,.25,.5,.75,1],spec.get("edge_thickness",[1.,.98,.86,.54,spec.get("edge",.16)])).astype(np.float32)
+            normal=dot(local,thin)-g*(disp@thin)-(1-w)*ta-w*tb
+            # Rounded lamina: flat central thickness, taper by BOTH coordinates.
+            cost=.5*np.log(np.maximum(vv**4+(normal/np.maximum(thick*cross,.0025))**2,1e-7))
+            cap=np.maximum(-u,u-1)*13-.04
+            cost=np.maximum(cost,cap)
+            # Optional anatomy planes are DATA, not muscle-name branches.
+            for plane in spec.get("planes",()):
+                r0,r1=plane["roles"]
+                j=self.rig.names.index(self.roles[r0].format(side=side))
+                k=self.rig.names.index(self.roles[r1].format(side=side))
+                f0=mat[j,:,:3]@self.rig.rest[self.rig.names[j]]+mat[j,:,3]
+                f1=mat[k,:,:3]@self.rig.rest[self.rig.names[k]]+mat[k,:,3]
+                d=_unit(f1-f0);axis=np.asarray(plane["axis"],float)
+                if plane["mirror"]:axis*=np.array([_side_sign(side),1,1])
+                normal=mat[j,:,:3]@axis;normal=_unit(normal-d*(normal@d))
+                xyz=np.ix_(*(ax[k]-(np.float32(fi) if plane["grid_float"] else fi) for ax,k,fi in zip(axes,sl,f0)))
+                cost=np.maximum(cost,(plane["sense"]*dot(xyz,normal)+plane["offset_m"])/plane["scale_m"])
+            # Smooth scores, not extracted disconnected triangles, so shared
+            # boundaries do not acquire a grid-derived saw-tooth.
+            cost=gaussian_filter(np.minimum(cost,20).astype(np.float32),.92 if self.detail=="groups" else .65)
+            slices.append(sl);costs.append(cost)
+        # Rigid filler precomputed on rest skeleton cannot be displaced by
+        # competing posed muscles. It is the same solver rest field, transformed
+        # with exactly one bone; no muscle contraction or skin fitting.
+        for i,(h,k) in enumerate(zip(heads,slices)):
+            if h["id"] in fixed:
+                costs[i]=np.where(costs[i]<0,-40.+costs[i],40.+costs[i]).astype(np.float32)
+            elif fixed:
+                costs[i]=np.maximum(costs[i],np.where(fixed_grid[k]<0,30.,-50.)).astype(np.float32)
+        # Coarse quadrature solves the inverse volume problem. Jacobi thresholds
+        # are quantiles of each head's score advantage over the best competitor.
+        # The final reported volume is from the closed fine mesh, not voxel count.
+        step2=2*step;small=clearance[::2,::2,::2]>0; sr=[]
+        co=np.full((len(heads),)+small.shape,50.,np.float32)
+        for i,(sl,cost) in enumerate(zip(slices,costs)):
+            dest=tuple(slice((k.start+1)//2,(k.stop+1)//2) for k in sl)
+            src=tuple(slice(k.start%2,None,2) for k in sl)
+            co[(i,)+dest]=cost[src];sr.append(dest)
+        # Deep head support can approach bones but cannot become the free
+        # outside silhouette. The enclosing superficial layer is determined
+        # from the other authored sheets, not the old skin.
+        outer=np.min(co[[i for i,h in enumerate(heads) if h["depth"]<2]],axis=0)
+        core_distance=distance_transform_edt(outer<.35,sampling=step2)
+        deep_penalty=np.maximum(0.,.012-core_distance).astype(np.float32)*47.
+        for i,h in enumerate(heads):
+            if h["depth"]==2:co[i]+=deep_penalty
+        # Filler is not allowed to define the external lateral/rear contour.
+        # Derive a covered space from authored superficial fields in the same
+        # anatomical coordinate lattice; inward medial opening stays allowed.
+        cover=None
+        if any(h["filler"] for h in heads) and not fixed:
+            exterior=np.min(co[[i for i,h in enumerate(heads) if not h["filler"]]],axis=0)<.18
+            if side=="left":
+                lateral=np.maximum.accumulate(exterior[::-1],axis=0)[::-1]
+                lateral=np.concatenate([lateral[2:],np.zeros_like(lateral[:2])],axis=0)
+            else:
+                lateral=np.maximum.accumulate(exterior,axis=0)
+                lateral=np.concatenate([np.zeros_like(lateral[:2]),lateral[:-2]],axis=0)
+            rear=np.maximum.accumulate(exterior,axis=2)
+            rear=np.concatenate([np.zeros_like(rear[:,:,:2]),rear[:,:,:-2]],axis=2)
+            cover=lateral&rear
+            for i,h in enumerate(heads):
+                if h["filler"]:co[i][~cover]=30.
+        bias=np.zeros(len(heads),np.float32)
+        n=co.shape[0]
+        targets=np.asarray([max(1,round(h["target"]*1.01/step2**3)) for h in heads],int)
+        for iteration in range(28):
+            best=np.zeros(small.shape,np.float32);runner=best.copy()
+            owner=np.full(small.shape,-1,np.int8)
+            for i in range(n):
+                d=co[i]-bias[i];win=d<best
+                runner=np.where(win,best,np.minimum(runner,d));best=np.minimum(best,d);owner[win]=i
+            count=np.bincount((owner[small]+1).ravel(),minlength=n+1)[1:]
+            if np.max(np.abs(count/targets-1))<.018:break
+            new=bias.copy()
+            for i,k in enumerate(sr):
+                if heads[i]["id"] in fixed:continue
+                valid=small[k]&(co[(i,)+k]<20)
+                margin=(co[(i,)+k]-np.where(owner[k]==i,runner[k],best[k]))[valid]
+                nth=min(len(margin)-1,targets[i]-1)
+                if nth<0:raise ValueError("Empty field for "+heads[i]["id"])
+                new[i]=np.partition(margin,nth)[nth]
+            bias+=.75*(new-bias)
+        del co
+        # Refine the core mask on the common grid, using the same support
+        # definition and a trilinear transfer of its signed coarse distance.
+        # Costs greater than 20 can never win even after volume balancing.
+        from scipy.ndimage import zoom
+        deep_fine=zoom(deep_penalty,2,order=1,prefilter=False,grid_mode=False)
+        deep_fine=deep_fine[tuple(slice(0,n) for n in shape)]
+        for i,(h,k) in enumerate(zip(heads,slices)):
+            if h["depth"]==2:costs[i]+=deep_fine[k]
+        if cover is not None:
+            fine=zoom(cover.astype(np.float32),2,order=1,prefilter=False,grid_mode=False)
+            fine=fine[tuple(slice(0,n) for n in shape)]>.5
+            for i,(h,k) in enumerate(zip(heads,slices)):
+                if h["filler"]:costs[i]=np.where(fine[k],costs[i],30.).astype(np.float32)
+        best=np.zeros(shape,np.float32);runner=best.copy();owner=np.full(shape,-1,np.int8)
+        second=owner.copy()
+        for i,(k,cost) in enumerate(zip(slices,costs)):
+            d=cost-bias[i];old=best[k];win=d<old
+            second[k]=np.where(win,owner[k],np.where(d<runner[k],i,second[k]))
+            runner[k]=np.where(win,old,np.minimum(runner[k],d));owner[k][win]=i;best[k]=np.minimum(old,d)
+        # Actual separating grid edges: unlike nearest-node labels this cannot
+        # confuse a third muscle or the outer surface with an opposed interface.
+        # Record the UNGAPPED crossing. The independent audit measures from here
+        # to both emitted triangle meshes; increasing the cleft cannot erase it.
+        refs=[{} for _ in heads]
+        def raw_at(i,idx):
+            k=slices[i];loc=idx-np.array([x.start for x in k])
+            ok=np.all((loc>=0)&(loc<costs[i].shape),axis=1)
+            out=np.full(len(idx),50.)
+            out[ok]=costs[i][tuple(loc[ok].T)]-bias[i]
+            return out
+        for axis in range(3):
+            sa=[slice(None)]*3;sb=sa.copy();sa[axis]=slice(None,-1);sb[axis]=slice(1,None)
+            sa,sb=tuple(sa),tuple(sb);a,b=owner[sa],owner[sb]
+            ok=(a>=0)&(b>=0)&(a!=b)&(clearance[sa]>0)&(clearance[sb]>0)
+            idx=np.argwhere(ok);la=a[ok];lb=b[ok]
+            code=np.minimum(la,lb).astype(int)*len(heads)+np.maximum(la,lb)
+            for v in np.unique(code):
+                i,j=divmod(int(v),len(heads))
+                ia=idx[code==v];ib=ia.copy();ib[:,axis]+=1
+                da=raw_at(i,ia)-raw_at(j,ia);db=raw_at(i,ib)-raw_at(j,ib)
+                frac=np.clip(da/(da-db+1e-16),0,1);p=lo+step*ia;p[:,axis]+=step*frac
+                refs[i].setdefault(j,[]).append(p)
+        # Uncapped positive exterior values are essential for a fair volume
+        # comparison: the optimizer caps best at zero for its "void" owner,
+        # which must NOT be used as the geometric envelope isovalue.
+        raw_envelope=np.full(shape,50.,np.float32)
+        for i,(k,cost) in enumerate(zip(slices,costs)):
+            raw_envelope[k]=np.minimum(raw_envelope[k],fixed_grid[k] if heads[i]["id"] in fixed else cost-bias[i])
+        envelope=np.maximum(raw_envelope,-clearance/.025)
+        ii=np.argwhere(envelope<0);low=ii.min(0)-2;high=ii.max(0)+3
+        ep,et=anatomy_mesh.tetra_surface(envelope[tuple(slice(x,y) for x,y in zip(low,high))],
+                                        lo+low*step,step)
+        envelope_volume=abs(_signed_volume(ep,et))
+        result=[]
+        for i,(h,k,cost) in enumerate(zip(heads,slices,costs)):
+            if h["id"] in fixed:
+                old,rot,tr=fixed[h["id"]]
+                result.append({**old,"points":old["points"]@rot.T+tr,"origin_line":old["origin_line"]@rot.T+tr,
+                               "insertion_line":old["insertion_line"]@rot.T+tr,"start":old["start"]@rot.T+tr,
+                               "end":old["end"]@rot.T+tr,"envelope_volume":envelope_volume,
+                               "contacts":{j:np.vstack(chunks) for j,chunks in refs[i].items()}})
+                continue
+            other=np.where(owner[k]==i,runner[k],best[k])
+            # A common cost difference at both sides makes matching crossings;
+            # use a small fixed interface gap, not a welded tissue overlap.
+            field=np.maximum(cost-bias[i]-other+.003,-clearance[k]/.025)
+            if fixed:field=np.maximum(field,.045-fixed_grid[k])
+            inside=field<0
+            cc,count=label(inside) # six-face adjacency; retain physical main head
+            if not count:raise ValueError("Lost muscle head: "+h["id"])
+            freq=np.bincount(cc.ravel());freq[0]=0;main=int(np.argmax(freq))
+            discarded=int(freq.sum()-freq[main])
+            field=np.where(inside&(cc!=main),np.maximum(-field,.025),field)
+            inside=np.argwhere(field<0)
+            low=inside.min(0)-2;high=inside.max(0)+3
+            if np.any(low<0) or np.any(high>field.shape):raise ValueError("Unbounded plate: "+h["id"])
+            sub=tuple(slice(x,y) for x,y in zip(low,high))
+            origin=lo+(np.array([x.start for x in k])+low)*step
+            p,t=anatomy_mesh.tetra_surface(field[sub],origin,step)
+            if h["filler"] and not posed and side=="left":
+                self._filler_fields[h["id"]]=(field[sub].copy(),origin.copy(),step)
+            # Retain a single connected exterior component. A concave cavity
+            # would have negative orientation; do not silently fill it.
+            from scipy.sparse import coo_matrix
+            from scipy.sparse.csgraph import connected_components
+            edges=t[:,[0,1,2,0]].reshape(-1,4)
+            graph=coo_matrix((np.ones(3*len(t)),(edges[:,:3].ravel(),edges[:,1:].ravel())),
+                             shape=(len(p),len(p)))
+            n,lab=connected_components(graph,directed=False)
+            if n>1:
+                volumes=[_signed_volume(p,t[lab[t[:,0]]==part]) for part in range(n)]
+                big=int(np.argmax(volumes))
+                keep=np.array([v<0 or j==big for j,v in enumerate(volumes)])[lab[t[:,0]]]
+                t=t[keep];used,new=np.unique(t,return_inverse=True);p=p[used];t=new.reshape(-1,3)
+            attachments=[]
+            # Ordered bone surface lines span the sheet ends. Use a thin
+            # ribbon band to actual nearest belly points (not a point cap).
+            tree=cKDTree(p)
+            line_uncovered=0;line_samples=0
+            for kind,points in (() if h["filler"] else (("origin",h["origins"]),("insertion",h["insertions"]))):
+                links=h["org_links"] if kind=="origin" else h["ins_links"]
+                for j,(x,y) in enumerate(zip(points,points[1:])):
+                    # A cross-bone strip is two segments on their own hosts,
+                    # never an interpolated point through the skeletal interior.
+                    if links[j][0]!=links[j+1][0]:
+                        refs_line=[(links[j][0],x[None]),(links[j+1][0],y[None])]
+                    else:
+                        refs_line=[(links[j][0],np.linspace(x,y,max(2,int(np.linalg.norm(y-x)/.012)+2)))]
+                    for name,line in refs_line:
+                        bone=self.surfaces.get((name,side),self.surfaces.get((name,"mid")))
+                        r,tr=mat[bone.joint,:,:3],mat[bone.joint,:,3]
+                        local=(line-tr)@r
+                        _,gn,foot=bone.signed_query(local,k_tris=12,margin=.12)
+                        # Additional offset row creates real finite attachment area.
+                        tangent=h["long"]@r
+                        off=tangent[None,:]-gn*np.sum(gn*tangent,axis=1,keepdims=True)
+                        off/=np.maximum(1e-12,np.linalg.norm(off,axis=1,keepdims=True))
+                        _,_,foot2=bone.signed_query(foot+.004*off,k_tris=12,margin=.12)
+                        if len(foot)==1:
+                            _,_,foot3=bone.signed_query(foot+.008*(h["wide"]@r),k_tris=12,margin=.12)
+                            foot=np.vstack([foot,foot3]);foot2=np.vstack([foot2,foot3+.002*off[0]])
+                            _,_,foot2=bone.signed_query(foot2,k_tris=12,margin=.12)
+                        base=np.vstack([foot,foot2])@r.T+tr
+                        separation,top_ids=tree.query(base);top=p[top_ids]
+                        line_samples+=len(base)
+                        if self.detail=="groups":
+                            # Bone-attached bands cannot teleport from a far
+                            # belly to its landmark through other tissue.
+                            # Rejected strips remain explicit unmet anchors.
+                            if float(separation.max())>.022:
+                                line_uncovered+=len(base);continue
+                            probe=np.vstack([base+(top-base)*u for u in (.19,.38,.57,.76,.94)])
+                            bad=False
+                            for bone in self.surfaces.values():
+                                br,bt=mat[bone.joint,:,:3],mat[bone.joint,:,3]
+                                inside=bone.signed_query((probe-bt)@br,k_tris=8,margin=.002)[0]
+                                if float(inside.min())<-.0001:bad=True;break
+                            if bad:line_uncovered+=len(base);continue
+                        # A narrow closed band. Top endpoints are exact on belly.
+                        k2=len(foot);band=np.vstack([top,base]);bt=[]
+                        loop=list(range(k2))+list(range(2*k2-1,k2-1,-1))
+                        for u,v in zip(loop,loop[1:]+loop[:1]):
+                            bt.extend([[u,v,v+2*k2],[u,v+2*k2,u+2*k2]])
+                        for u in range(k2-1):
+                            v=u+1;w=u+k2;x=v+k2
+                            bt.extend([[u,w,x],[u,x,v],[u+2*k2,x+2*k2,w+2*k2],[u+2*k2,v+2*k2,x+2*k2]])
+                        bt=np.asarray(bt,int)
+                        if self.detail=="groups":
+                            probe=np.vstack([band,band[bt].mean(axis=1)])
+                            cut=False
+                            for bone in self.surfaces.values():
+                                br,btm=mat[bone.joint,:,:3],mat[bone.joint,:,3]
+                                dist=bone.signed_query((probe-btm)@br,k_tris=12,margin=.002)[0]
+                                if float(dist.min())<-.0001:cut=True;break
+                            if cut:line_uncovered+=len(base);continue
+                        attachments.append(dict(host=name,points=band,triangles=bt,base_start=2*k2))
+            result.append(dict(id=h["id"],head=h["head"],depth=h["depth"],filler=h["filler"],side=side,
+                               line_uncovered=line_uncovered,line_samples=line_samples,
+                               points=p,triangles=t,contacts={j:np.vstack(chunks) for j,chunks in refs[i].items()},
+                               attachments=attachments,origin_line=h["origins"],insertion_line=h["insertions"],
+                               start=h["a"],end=h["b"],target_cm3=h["target"]*1e6,
+                               discarded_voxels=discarded,envelope_volume=envelope_volume))
+        if self.detail=="groups":
+            surfaces=[BoneSurface(dict(id=h["id"],side=side,joint=0,points=h["points"],triangles=h["triangles"])) for h in result]
+            for i,h in enumerate(result):
+                kept=[]
+                for band in h["attachments"]:
+                    p=band["points"];probe=np.vstack([p,p[band["triangles"]].mean(axis=1)])
+                    safe=all(float(other.signed_query(probe,k_tris=10,margin=.004)[0].min())>=-.0004
+                             for j,other in enumerate(surfaces) if j!=i)
+                    if safe:kept.append(band)
+                    else:h["line_uncovered"]+=band["base_start"]
+                h["attachments"]=kept
+        if side=="left" and matrices is None:self._left_rest=(step,result)
+        return result

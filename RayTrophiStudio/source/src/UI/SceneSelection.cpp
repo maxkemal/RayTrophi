@@ -3,6 +3,7 @@
 #include "Camera.h"
 #include "Triangle.h"
 #include "TriangleMesh.h"
+#include "Animation/DeferredCpuSkinning.h"
 #include "MeshEdit/SplineObject.h"
 #include "Matrix4x4.h"
 #include "PointLight.h"
@@ -492,6 +493,8 @@ void SceneSelection::addToSelection(const SelectableItem& item) {
         canonicalItem.mesh_face_index = canonicalItem.object->faceIndex;
     }
 
+    // An explicit hierarchy/API/viewport selection needs current CPU geometry.
+    if(canonicalItem.mesh_object)RigAuthoring::refreshDeferredCpuMesh(*canonicalItem.mesh_object);
     // Check if already selected
     if (!isSelected(canonicalItem)) {
         multi_selection.push_back(canonicalItem);

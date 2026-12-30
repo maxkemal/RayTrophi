@@ -1,0 +1,3000 @@
+{
+  "schema": "raytrophi.muscle_map.v1",
+  "mirror_axis": "x",
+  "rig": "wolf",
+  "note": "KURT-1 rest quad cage; manual closed projected curves, no automatic group assignment. Canid geometry estimated. Maps and fascia are data only; no layer solve.",
+  "source_files": [
+    "anatomy/wolf_body.json",
+    "bodies/wolf.json",
+    "rigs/wolf.json"
+  ],
+  "groups": [
+    {
+      "id": "gluteus_medius",
+      "color": [
+        0.86,
+        0.27,
+        0.25
+      ],
+      "priority": 20,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            -7.0,
+            -124.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            33.0,
+            -103.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            48.0,
+            -62.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            50.0,
+            -8.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            33.0,
+            35.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            -8.0,
+            14.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            -43.0,
+            -24.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            -47.0,
+            -80.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            -30.0,
+            -113.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; pelvis",
+      "confidence": "tahmin",
+      "fade_mm": 8.0,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 45.0
+    },
+    {
+      "id": "gluteus_tfl",
+      "color": [
+        0.25,
+        0.44,
+        0.9
+      ],
+      "priority": 22,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            57.0,
+            50.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            50.0,
+            86.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            18.0,
+            113.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -41.0,
+            129.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -86.0,
+            136.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -100.0,
+            107.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -67.0,
+            71.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -15.0,
+            43.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            26.0,
+            27.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; left_hind.upper",
+      "confidence": "tahmin",
+      "fade_mm": 8.0,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 27.5
+    },
+    {
+      "id": "biceps_femoris",
+      "color": [
+        0.77,
+        0.5,
+        0.22
+      ],
+      "priority": 28,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            49.0,
+            -59.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            34.0,
+            -27.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -4.0,
+            6.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -51.0,
+            26.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -99.0,
+            41.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -146.0,
+            67.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -185.0,
+            77.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -190.0,
+            35.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -151.0,
+            -2.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -90.0,
+            -35.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -29.0,
+            -57.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; left_hind.upper",
+      "confidence": "tahmin",
+      "fade_mm": 8.0,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 30.0
+    },
+    {
+      "id": "semitendinosus",
+      "color": [
+        0.78,
+        0.25,
+        0.53
+      ],
+      "priority": 10,
+      "kind": "muscle",
+      "view": "rear",
+      "curve": [
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            -24.0,
+            29.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            2.0,
+            52.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            28.0,
+            22.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            39.0,
+            -31.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            39.0,
+            -93.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            31.0,
+            -156.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            12.0,
+            -190.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            -2.0,
+            -179.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -122.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            5.0,
+            -64.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            -10.0,
+            -6.0,
+            0.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; left_hind.upper",
+      "confidence": "tahmin",
+      "fade_mm": 5.5,
+      "visibility_mm": 26,
+      "join_mm": 0,
+      "thickness_cap_mm": 35.0,
+      "depth_bounds_mm": [
+        -447,
+        -180
+      ]
+    },
+    {
+      "id": "semimembranosus",
+      "color": [
+        0.29,
+        0.68,
+        0.61
+      ],
+      "priority": 9,
+      "kind": "muscle",
+      "view": "inner",
+      "curve": [
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            104.0,
+            -105.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            95.0,
+            -75.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            68.0,
+            -36.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            33.0,
+            -4.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            6.0,
+            9.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -17.0,
+            -11.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            1.0,
+            -45.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            37.0,
+            -79.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            69.0,
+            -105.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; left_hind.lower",
+      "confidence": "tahmin",
+      "fade_mm": 5.5,
+      "visibility_mm": 14,
+      "join_mm": 0,
+      "thickness_cap_mm": 35.0
+    },
+    {
+      "id": "quadriceps",
+      "color": [
+        0.88,
+        0.61,
+        0.27
+      ],
+      "priority": 24,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -53.0,
+            71.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -53.0,
+            111.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -61.0,
+            140.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -103.0,
+            151.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -151.0,
+            136.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -200.0,
+            108.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -216.0,
+            84.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -180.0,
+            74.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -130.0,
+            58.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -77.0,
+            50.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; left_hind.upper",
+      "confidence": "tahmin",
+      "fade_mm": 8.0,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 35.0
+    },
+    {
+      "id": "gastrocnemius",
+      "color": [
+        0.36,
+        0.74,
+        0.32
+      ],
+      "priority": 30,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            19.0,
+            -86.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            12.0,
+            -52.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -32.0,
+            -43.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -84.0,
+            -75.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -144.0,
+            -114.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -179.0,
+            -142.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -152.0,
+            -160.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -101.0,
+            -137.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -36.0,
+            -113.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; left_hind.lower",
+      "confidence": "tahmin",
+      "fade_mm": 8.0,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 22.5
+    },
+    {
+      "id": "calf_front",
+      "color": [
+        0.61,
+        0.38,
+        0.86
+      ],
+      "priority": 31,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -6.0,
+            -1.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -18.0,
+            31.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -61.0,
+            15.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -98.0,
+            -17.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -149.0,
+            -63.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -187.0,
+            -94.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -161.0,
+            -103.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -114.0,
+            -73.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -61.0,
+            -41.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; left_hind.lower",
+      "confidence": "tahmin",
+      "fade_mm": 5.5,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 17.5
+    },
+    {
+      "id": "trapezius_group",
+      "color": [
+        0.83,
+        0.61,
+        0.19
+      ],
+      "priority": 14,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            38.0,
+            -82.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            63.0,
+            -14.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            72.0,
+            47.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            52.0,
+            85.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            15.0,
+            53.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -25.0,
+            4.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -23.0,
+            -47.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            8.0,
+            -76.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; left_front.scapula",
+      "confidence": "tahmin",
+      "fade_mm": 8.0,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 27.5
+    },
+    {
+      "id": "latissimus_group",
+      "color": [
+        0.37,
+        0.26,
+        0.72
+      ],
+      "priority": 23,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            0.0,
+            14.0,
+            -315.0
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            0.0,
+            10.0,
+            -246.0
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            0.0,
+            8.0,
+            -151.0
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            0.0,
+            10.0,
+            -46.0
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            0.0,
+            20.0,
+            31.0
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            0.0,
+            -9.0,
+            85.0
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            0.0,
+            -61.0,
+            102.0
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            0.0,
+            -125.0,
+            91.0
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            0.0,
+            -154.0,
+            52.0
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            0.0,
+            -97.0,
+            3.0
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            0.0,
+            -53.0,
+            -72.0
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            0.0,
+            -22.0,
+            -195.0
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            0.0,
+            -12.0,
+            -294.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; spine.3",
+      "confidence": "tahmin",
+      "fade_mm": 8.0,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 22.5
+    },
+    {
+      "id": "deltoid_scapula_group",
+      "color": [
+        0.19,
+        0.66,
+        0.82
+      ],
+      "priority": 16,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            10.0,
+            -12.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            13.0,
+            24.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -19.0,
+            64.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -74.0,
+            95.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -126.0,
+            102.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -167.0,
+            75.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -131.0,
+            35.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -80.0,
+            -8.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -37.0,
+            -33.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; left_front.scapula",
+      "confidence": "tahmin",
+      "fade_mm": 8.0,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 30.0
+    },
+    {
+      "id": "triceps_group",
+      "color": [
+        0.89,
+        0.36,
+        0.46
+      ],
+      "priority": 18,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            0.0,
+            106.0,
+            -185.0
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            0.0,
+            113.0,
+            -143.0
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            0.0,
+            84.0,
+            -102.0
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            0.0,
+            31.0,
+            -76.0
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            0.0,
+            -26.0,
+            -43.0
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            0.0,
+            -92.0,
+            -38.0
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            0.0,
+            -139.0,
+            -76.0
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            0.0,
+            -170.0,
+            -125.0
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            0.0,
+            -141.0,
+            -152.0
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            0.0,
+            -71.0,
+            -174.0
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            0.0,
+            4.0,
+            -190.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; left_front.upper",
+      "confidence": "tahmin",
+      "fade_mm": 8.0,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 35.0
+    },
+    {
+      "id": "pectoral_group",
+      "color": [
+        0.29,
+        0.73,
+        0.46
+      ],
+      "priority": 19,
+      "kind": "muscle",
+      "view": "front",
+      "curve": [
+        {
+          "joint": "chest",
+          "local_mm": [
+            0.0,
+            -43.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            37.0,
+            -33.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            72.0,
+            -75.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            98.0,
+            -131.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            99.0,
+            -192.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            72.0,
+            -231.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            32.0,
+            -245.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            0.0,
+            -222.0,
+            0.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; chest",
+      "confidence": "tahmin",
+      "fade_mm": 8.0,
+      "visibility_mm": 23,
+      "join_mm": 0,
+      "thickness_cap_mm": 32.5
+    },
+    {
+      "id": "forearm_cranial_group",
+      "color": [
+        0.2,
+        0.47,
+        0.75
+      ],
+      "priority": 30,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            24.0,
+            22.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            15.0,
+            56.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            -30.0,
+            51.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            -80.0,
+            46.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            -138.0,
+            35.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            -199.0,
+            29.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            -190.0,
+            12.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            -143.0,
+            7.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            -83.0,
+            9.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            -29.0,
+            10.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; left_front.lower",
+      "confidence": "tahmin",
+      "fade_mm": 5.5,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 17.5
+    },
+    {
+      "id": "forearm_caudal_group",
+      "color": [
+        0.79,
+        0.55,
+        0.77
+      ],
+      "priority": 31,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            15.0,
+            -47.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            17.0,
+            -9.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            -15.0,
+            10.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            -69.0,
+            1.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            -128.0,
+            -3.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            -201.0,
+            6.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            -190.0,
+            -13.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            -134.0,
+            -29.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            -75.0,
+            -41.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            -27.0,
+            -49.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; left_front.lower",
+      "confidence": "tahmin",
+      "fade_mm": 5.5,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 22.5
+    },
+    {
+      "id": "neck_side_group",
+      "color": [
+        0.24,
+        0.58,
+        0.35
+      ],
+      "priority": 17,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            59.0,
+            -60.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            97.0,
+            -15.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            121.0,
+            34.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            137.0,
+            83.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            112.0,
+            109.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            80.0,
+            79.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            50.0,
+            41.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            12.0,
+            10.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            -35.0,
+            -26.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            -62.0,
+            -71.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            -23.0,
+            -90.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; neck.2",
+      "confidence": "tahmin",
+      "fade_mm": 8.0,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 37.5
+    },
+    {
+      "id": "brachiocephalicus_group",
+      "color": [
+        0.83,
+        0.32,
+        0.15
+      ],
+      "priority": 15,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            85.0,
+            80.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            79.0,
+            127.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            49.0,
+            154.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            10.0,
+            126.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            -31.0,
+            76.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            -83.0,
+            35.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            -147.0,
+            -5.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            -192.0,
+            -45.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            -169.0,
+            -65.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            -87.0,
+            -33.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            -29.0,
+            5.0
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            0.0,
+            30.0,
+            43.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; neck.2",
+      "confidence": "tahmin",
+      "fade_mm": 8.0,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 27.5
+    },
+    {
+      "id": "back_long_group",
+      "color": [
+        0.74,
+        0.43,
+        0.21
+      ],
+      "priority": 12,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            0.0,
+            25.0,
+            -236.0
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            0.0,
+            34.0,
+            -168.0
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            0.0,
+            33.0,
+            -30.0
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            0.0,
+            39.0,
+            99.0
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            0.0,
+            52.0,
+            190.0
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            0.0,
+            59.0,
+            249.0
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            0.0,
+            27.0,
+            233.0
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            0.0,
+            8.0,
+            165.0
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            0.0,
+            -1.0,
+            40.0
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            0.0,
+            7.0,
+            -95.0
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            0.0,
+            5.0,
+            -205.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; spine.2",
+      "confidence": "tahmin",
+      "fade_mm": 8.0,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 40.0
+    },
+    {
+      "id": "abdomen_side_group",
+      "color": [
+        0.82,
+        0.69,
+        0.33
+      ],
+      "priority": 26,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -28.0,
+            -71.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -22.0,
+            7.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -44.0,
+            109.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -64.0,
+            215.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -118.0,
+            306.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -198.0,
+            325.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -237.0,
+            285.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -239.0,
+            195.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -216.0,
+            101.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -191.0,
+            9.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -172.0,
+            -71.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -102.0,
+            -101.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; spine.1",
+      "confidence": "tahmin",
+      "fade_mm": 8.0,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 22.5
+    },
+    {
+      "id": "masseter_group",
+      "color": [
+        0.68,
+        0.26,
+        0.43
+      ],
+      "priority": 11,
+      "kind": "muscle",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "head",
+          "local_mm": [
+            0.0,
+            43.0,
+            -8.0
+          ]
+        },
+        {
+          "joint": "head",
+          "local_mm": [
+            0.0,
+            61.0,
+            24.0
+          ]
+        },
+        {
+          "joint": "head",
+          "local_mm": [
+            0.0,
+            57.0,
+            62.0
+          ]
+        },
+        {
+          "joint": "head",
+          "local_mm": [
+            0.0,
+            37.0,
+            90.0
+          ]
+        },
+        {
+          "joint": "head",
+          "local_mm": [
+            0.0,
+            12.0,
+            86.0
+          ]
+        },
+        {
+          "joint": "head",
+          "local_mm": [
+            0.0,
+            -5.0,
+            70.0
+          ]
+        },
+        {
+          "joint": "head",
+          "local_mm": [
+            0.0,
+            -40.0,
+            91.0
+          ]
+        },
+        {
+          "joint": "head",
+          "local_mm": [
+            0.0,
+            -79.0,
+            73.0
+          ]
+        },
+        {
+          "joint": "head",
+          "local_mm": [
+            0.0,
+            -85.0,
+            33.0
+          ]
+        },
+        {
+          "joint": "head",
+          "local_mm": [
+            0.0,
+            -54.0,
+            5.0
+          ]
+        },
+        {
+          "joint": "head",
+          "local_mm": [
+            0.0,
+            -9.0,
+            -11.0
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Estimated Canis lupus rest contour; head",
+      "confidence": "tahmin",
+      "fade_mm": 8.0,
+      "visibility_mm": 18,
+      "join_mm": 0,
+      "thickness_cap_mm": 17.5
+    }
+  ],
+  "bare_curves": [
+    {
+      "id": "groin",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -98.0,
+            141.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -89.51,
+            138.66
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -86.0,
+            133.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -89.51,
+            127.34
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -98.0,
+            125.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -106.49,
+            127.34
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -110.0,
+            133.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -106.49,
+            138.66
+          ]
+        }
+      ],
+      "closed": true,
+      "fade_mm": 3,
+      "visibility_mm": 14,
+      "landmarks": "Canid estimated palpable landmark",
+      "confidence": "tahmin"
+    },
+    {
+      "id": "tuber_coxae",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            22.0,
+            33.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            26.95,
+            30.95
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            29.0,
+            26.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            26.95,
+            21.05
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            22.0,
+            19.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            17.05,
+            21.05
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            15.0,
+            26.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            17.05,
+            30.95
+          ]
+        }
+      ],
+      "closed": true,
+      "fade_mm": 3,
+      "visibility_mm": 14,
+      "landmarks": "Canid estimated palpable landmark",
+      "confidence": "tahmin"
+    },
+    {
+      "id": "patella",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            17.0,
+            29.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            23.36,
+            26.66
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            26.0,
+            21.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            23.36,
+            15.34
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            17.0,
+            13.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            10.64,
+            15.34
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            8.0,
+            21.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            10.64,
+            26.66
+          ]
+        }
+      ],
+      "closed": true,
+      "fade_mm": 3,
+      "visibility_mm": 14,
+      "landmarks": "Canid estimated palpable landmark",
+      "confidence": "tahmin"
+    },
+    {
+      "id": "tibial_crest",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -16.0,
+            21.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -9.64,
+            19.24
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -7.0,
+            15.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -9.64,
+            10.76
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -16.0,
+            9.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -22.36,
+            10.76
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -25.0,
+            15.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0.0,
+            -22.36,
+            19.24
+          ]
+        }
+      ],
+      "closed": true,
+      "fade_mm": 3,
+      "visibility_mm": 14,
+      "landmarks": "Canid estimated palpable landmark",
+      "confidence": "tahmin"
+    },
+    {
+      "id": "hock",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            0.0,
+            1.0,
+            -1.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            0.0,
+            8.07,
+            -3.34
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            0.0,
+            11.0,
+            -9.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            0.0,
+            8.07,
+            -14.66
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            0.0,
+            1.0,
+            -17.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            0.0,
+            -6.07,
+            -14.66
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            0.0,
+            -9.0,
+            -9.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            0.0,
+            -6.07,
+            -3.34
+          ]
+        }
+      ],
+      "closed": true,
+      "fade_mm": 3,
+      "visibility_mm": 14,
+      "landmarks": "Canid estimated palpable landmark",
+      "confidence": "tahmin"
+    },
+    {
+      "id": "olecranon",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            29.0,
+            -18.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            34.66,
+            -20.05
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            37.0,
+            -25.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            34.66,
+            -29.95
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            29.0,
+            -32.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            23.34,
+            -29.95
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            21.0,
+            -25.0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            0.0,
+            23.34,
+            -20.05
+          ]
+        }
+      ],
+      "closed": true,
+      "fade_mm": 3,
+      "visibility_mm": 14,
+      "landmarks": "Canid estimated palpable landmark",
+      "confidence": "tahmin"
+    },
+    {
+      "id": "scapular_spine",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -32.0,
+            29.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -24.93,
+            27.24
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -22.0,
+            23.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -24.93,
+            18.76
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -32.0,
+            17.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -39.07,
+            18.76
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -42.0,
+            23.0
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            0.0,
+            -39.07,
+            27.24
+          ]
+        }
+      ],
+      "closed": true,
+      "fade_mm": 3,
+      "visibility_mm": 14,
+      "landmarks": "Canid estimated palpable landmark",
+      "confidence": "tahmin"
+    },
+    {
+      "id": "carpus",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            0.0,
+            0.0,
+            8.0
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            0.0,
+            5.66,
+            5.66
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            0.0,
+            8.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            0.0,
+            5.66,
+            -5.66
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            0.0,
+            0.0,
+            -8.0
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            0.0,
+            -5.66,
+            -5.66
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            0.0,
+            -8.0,
+            0.0
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            0.0,
+            -5.66,
+            5.66
+          ]
+        }
+      ],
+      "closed": true,
+      "fade_mm": 3,
+      "visibility_mm": 14,
+      "landmarks": "Canid estimated palpable landmark",
+      "confidence": "tahmin"
+    }
+  ],
+  "fascia": [
+    {
+      "id": "thoracolumbar_fascia",
+      "kind": "fascia",
+      "contractile": false,
+      "closed": true,
+      "view": "top",
+      "fade_mm": 29.0,
+      "muscle_retain": 0.35,
+      "groove_gain": 0.0,
+      "landmarks": "Estimated wolf fascia region",
+      "curve": [
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            -10.0,
+            0.0,
+            -210.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            50.0,
+            0.0,
+            -190.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            74.0,
+            0.0,
+            -110.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            67.0,
+            0.0,
+            40.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            58.0,
+            0.0,
+            230.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            52.0,
+            0.0,
+            350.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            26.0,
+            0.0,
+            405.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            -8.0,
+            0.0,
+            397.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            -13.0,
+            0.0,
+            30.0
+          ]
+        }
+      ],
+      "confidence": "tahmin"
+    },
+    {
+      "id": "gluteal_fascia",
+      "kind": "fascia",
+      "contractile": false,
+      "closed": true,
+      "view": "side",
+      "fade_mm": 27.5,
+      "muscle_retain": 0.75,
+      "groove_gain": 0.0,
+      "landmarks": "Estimated wolf fascia region",
+      "curve": [
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            5.0,
+            -113.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            48.0,
+            -68.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            54.0,
+            5.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            26.0,
+            47.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            -25.0,
+            10.0
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            0.0,
+            -36.0,
+            -74.0
+          ]
+        }
+      ],
+      "confidence": "tahmin"
+    },
+    {
+      "id": "fascia_lata_anterior",
+      "kind": "fascia",
+      "contractile": false,
+      "closed": true,
+      "view": "side",
+      "fade_mm": 24.0,
+      "muscle_retain": 0.52,
+      "groove_gain": 0.0,
+      "landmarks": "Estimated wolf fascia region",
+      "curve": [
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            31.0,
+            46.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            47.0,
+            98.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -21.0,
+            133.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -100.0,
+            146.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -181.0,
+            119.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -216.0,
+            83.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -129.0,
+            60.0
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            0.0,
+            -30.0,
+            28.0
+          ]
+        }
+      ],
+      "confidence": "tahmin"
+    },
+    {
+      "id": "ventral_inguinal_fascia",
+      "kind": "fascia",
+      "contractile": false,
+      "closed": true,
+      "view": "side",
+      "fade_mm": 32.5,
+      "muscle_retain": 0.4,
+      "groove_gain": 0.0,
+      "landmarks": "Estimated wolf fascia region",
+      "curve": [
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -142.0,
+            -105.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -139.0,
+            -35.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -180.0,
+            140.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -201.0,
+            284.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -236.0,
+            340.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -266.0,
+            268.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -250.0,
+            110.0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            0.0,
+            -207.0,
+            -37.0
+          ]
+        }
+      ],
+      "confidence": "tahmin"
+    }
+  ],
+  "bare_belly": {
+    "bounds_mm": {
+      "z": [
+        -182,
+        189
+      ],
+      "y": [
+        0,
+        535
+      ]
+    },
+    "normal_y_max": -0.3,
+    "note": "Ventral abdomen only; side wall remains eligible."
+  },
+  "projection_limits": {
+    "medial_lateral_gap_m": 0.007,
+    "inner_x_max_m": 0.092,
+    "inner_x_min_m": 0.009,
+    "rear_x_min_m": 0.025,
+    "eye_yz_m": [
+      0.7885,
+      0.6325
+    ],
+    "eye_clearance_m": 0.015
+  },
+  "appearance_relief": {
+    "kat2b_peak_mm": {
+      "gluteus_medius": 9.5,
+      "gluteus_tfl": 5.5,
+      "biceps_femoris": 9.0,
+      "semitendinosus": 6.0,
+      "semimembranosus": 6.0,
+      "quadriceps": 6.0,
+      "gastrocnemius": 4.5,
+      "calf_front": 4.5,
+      "trapezius_group": 2.5,
+      "latissimus_group": 2.5,
+      "deltoid_scapula_group": 5.0,
+      "triceps_group": 9.5,
+      "pectoral_group": 6.0,
+      "forearm_cranial_group": 4.5,
+      "forearm_caudal_group": 4.5,
+      "neck_side_group": 5.5,
+      "brachiocephalicus_group": 4.0,
+      "back_long_group": 1.5,
+      "abdomen_side_group": 1.5,
+      "masseter_group": 6.0
+    },
+    "confidence": "tahmin",
+    "kat2b_note": "Fur-covered canid: group peak exactly half horse peak, data for future layer stage only."
+  }
+}

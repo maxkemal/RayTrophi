@@ -13,6 +13,7 @@
 #include "Api/RtApiRigEditing.h"
 #include "Api/RtApiRigBinding.h"
 #include "Api/RtApiRigBody.h"
+#include "Api/RtApiCinematicAnatomy.h"
 #include "Api/RtApiRigAnatomy.h"
 #include "Animation/RigGeodesicWeights.h"
 #include "Animation/RigEnvelopeWeights.h"
@@ -316,6 +317,21 @@ void registerRigPython(py::module_& module) {
         require(rtapi::listRigBodies(value));
         return py::module_::import("json").attr("loads")(value.dump());
     });
+    rig.def("anatomy_get",
+        [](const std::string& character, bool samples) {
+            nlohmann::json report;
+            require(rtapi::getCinematicAnatomy(character, report, samples));
+            return py::module_::import("json").attr("loads")(report.dump());
+        }, py::arg("character"), py::arg("samples") = false);
+    rig.def("anatomy_set",
+        [](const std::string& character, const py::dict& settings) {
+            const auto encoded = py::module_::import("json").attr("dumps")(settings).cast<std::string>();
+            const auto patch = nlohmann::json::parse(encoded, nullptr, false);
+            if (patch.is_discarded()) throw std::invalid_argument("invalid_anatomy_settings");
+            nlohmann::json report;
+            require(rtapi::setCinematicAnatomy(character, patch, report));
+            return py::module_::import("json").attr("loads")(report.dump());
+        }, py::arg("character"), py::arg("settings"));
     rig.def(
         "create_body",
         [](const std::string &character, const std::string &body, float height) {

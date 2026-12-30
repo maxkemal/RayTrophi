@@ -77,7 +77,7 @@ def phase_shift(a, frames):
     return a[lo % len(a)] * (1-frac.reshape(shape)) + a[(lo+1) % len(a)] * frac.reshape(shape)
 
 
-def measure_leg(points, local, stance, target, rest, hip_height, step_m, dt, limits, leg):
+def measure_leg(points, local, stance, target, rest, hip_height, step_m, dt, limits, leg, swing_profile=None):
     """All arrays in metres/radians-free matrices; metric records retain peak frames."""
     n = len(points)
     metrics = {}
@@ -156,6 +156,22 @@ def measure_leg(points, local, stance, target, rest, hip_height, step_m, dt, lim
         angles = {"front.shoulder": planar(points[:, 5], points[:, 0], points[:, 1]),
                   "front.elbow": 360-planar(points[:, 0], points[:, 1], points[:, 2]),
                   "front.wrist": planar(points[:, 1], points[:, 2], points[:, 3])}
+    if swing_profile is not None and "front" in leg:
+        # Signed rest-relative flexion. The carpus uses the actual posed
+        # segments, and the digit's local pitch is palmar-positive by the
+        # rig convention. Do not gate planted samples or untargeted gaits.
+        r = rest[None, :, :]
+        r_elbow = float(360-planar(r[:,0], r[:,1], r[:,2])[0])
+        r_wrist = float(planar(r[:,1], r[:,2], r[:,3])[0])
+        elbow = (r_elbow-angles["front.elbow"]+180) % 360-180
+        wrist = (r_wrist-angles["front.wrist"]+180) % 360-180
+        digit = np.degrees(np.arctan2(local[:,3,2,1], local[:,3,1,1]))
+        peak("front.elbow_swing_flex", np.where(~stance, np.maximum(0,elbow), np.nan), "deg")
+        peak("front.toe_swing_curl", np.where(~stance, np.maximum(0,digit), np.nan), "deg")
+        peak("front.toe_reverse", np.where(~stance, np.maximum(0,-digit), np.nan),
+             "deg", gate=10.0)
+        peak("front.wrist_swing_flex", np.where(~stance, np.maximum(0,wrist), np.nan),
+             "deg", gate=float(swing_profile["wrist_source_deg"])+15.0)
     for name, series in angles.items():
         unwrapped = np.degrees(np.unwrap(np.radians(series)))
         lo, hi = float(unwrapped.min()), float(unwrapped.max())
@@ -393,7 +409,7 @@ def audit_species(job):
             stance = np.array([q[leg][1] for _, q, _, _ in solved], bool)
             target = np.array([q[leg][0]+rig.rest[f"{leg}.tip"] for _, q, _, _ in solved])
             legs[leg] = measure_leg(points, local, stance, target, rest, hip,
-                                    gait["stride"]/frames, dt, rig.limits, leg)
+                                    gait["stride"]/frames, dt, rig.limits, leg, gait.get("front_swing"))
             points_by_leg[leg] = points
         for limb in ("front", "hind"):
             left, right = "left_"+limb, "right_"+limb
@@ -524,6 +540,30 @@ def self_test():
     assert all([m["value"] for m in grouped[k]] == [3, 2, 1]
                for k in ("slip", "rotation"))
     assert grouped["zero"][0]["value"] == 0
+    # H-5 injections: independent geometry for wrist and actual toe-local
+    # orientation. Same bad poses planted or disabled must not trigger H-5.
+    front_rest = np.vstack((rest, [.1,.63,-.03]))
+    front = np.tile(front_rest, (n, 1, 1))
+    swing = np.zeros(n, bool)
+    profile = {"wrist_source_deg": 73.9}
+    def front_run(q, local=rot, contact=swing, enabled=profile):
+        return measure_leg(q, local, contact, front[:,4], front_rest, .5, 0., .02,
+                           {}, "left_front", enabled)
+    assert front_run(front)["front.toe_reverse"]["status"] != "FAIL"
+    injected = rot.copy()
+    x=np.deg2rad(-35)
+    injected[4,3]=[[1,0,0],[0,np.cos(x),-np.sin(x)],[0,np.sin(x),np.cos(x)]]
+    assert front_run(front,injected)["front.toe_reverse"]["status"] == "FAIL"
+    folded=front.copy()
+    x=np.deg2rad(110)
+    m=np.array([[1,0,0],[0,np.cos(x),-np.sin(x)],[0,np.sin(x),np.cos(x)]])
+    folded[7,3:5] = front[7,2] + (m @ (front[7,3:5]-front[7,2]).T).T
+    assert front_run(folded)["front.wrist_swing_flex"]["status"] == "FAIL"
+    both=front_run(folded,injected,np.ones(n,bool))
+    assert both["front.toe_reverse"]["status"] == "N/A"
+    assert both["front.wrist_swing_flex"]["status"] == "N/A"
+    assert "front.toe_reverse" not in front_run(front,injected,enabled=None)
+    print("PASS H-5 injections: reversed toe, excessive carpal flexion, planted/untargeted guard")
     print("PASS self-test: drift, contact, swing, NaN, ROM, limits, seam rotation, "
           "linear/angular acceleration, correlation, symmetry, comparison")
 

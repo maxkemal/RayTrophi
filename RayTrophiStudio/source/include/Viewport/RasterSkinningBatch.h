@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Backend/VulkanBackend.h"
+#include "Backend/VulkanShapePass.h"
 #include "Matrix4x4.h"
 
 #include <algorithm>
@@ -91,6 +92,19 @@ inline bool dispatchRasterSkinningBatchAsync(
 
     if (skinnedMeshes.empty()) {
         return true;
+    }
+    std::vector<VulkanRT::ShapeBinding*> shapeBindings;
+    shapeBindings.reserve(skinnedMeshes.size());
+    for(auto* mesh:skinnedMeshes)if(mesh->shapeBinding){
+        if(std::find(shapeBindings.begin(),shapeBindings.end(),mesh->shapeBinding.get())!=shapeBindings.end())
+            return false; // distinct destination buffers cannot alias one shape descriptor
+        if(!VulkanRT::prepareShapeBase(device,*mesh->shapeBinding,mesh->baseVertexBuffer,
+                                      mesh->baseNormalBuffer,mesh->vertexCount)){
+            if(!VulkanRT::updateShapeBaseFallback(device,*mesh->shapeBinding,mesh->baseVertexBuffer,
+                                                mesh->baseNormalBuffer,mesh->vertexCount))return false;
+            continue;
+        }
+        shapeBindings.push_back(mesh->shapeBinding.get());
     }
 
     bool drained = false;
@@ -261,6 +275,7 @@ inline bool dispatchRasterSkinningBatchAsync(
         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
         0, 1, &transferBarrier, 0, nullptr, 0, nullptr);
 
+    VulkanRT::recordShapeBases(device,cmd,shapeBindings);
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, device.m_skinningPipeline);
     const uint32_t boneCount = static_cast<uint32_t>(boneMatrices.size());
     for (auto* meshPtr : skinnedMeshes) {
@@ -281,8 +296,8 @@ inline bool dispatchRasterSkinningBatchAsync(
         vkCmdDispatch(cmd, groupCount, 1u, 1u);
     }
 
-    VkPipelineStageFlags postDstStage = VK_PIPELINE_STAGE_VERTEX_INPUT_BIT;
-    VkAccessFlags postDstAccess = VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT;
+    VkPipelineStageFlags postDstStage = VK_PIPELINE_STAGE_VERTEX_INPUT_BIT|VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+    VkAccessFlags postDstAccess = VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT|VK_ACCESS_SHADER_READ_BIT;
     if (hasRayQuery) {
         postDstStage |= VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR;
         postDstAccess |= VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
@@ -298,7 +313,9 @@ inline bool dispatchRasterSkinningBatchAsync(
         postDstStage,
         0, 1, &postBarrier, 0, nullptr, 0, nullptr);
 
-    return device.endSingleTimeCommandsAsync(cmd);
+    const bool submitted=device.endSingleTimeCommandsAsync(cmd);
+    VulkanRT::finishShapeBases(shapeBindings,submitted);
+    return submitted;
 }
 
 } // namespace Backend

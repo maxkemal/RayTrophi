@@ -44,6 +44,7 @@ layout(push_constant) uniform CameraPC {
 
 // ─── Payload (shared ABI, single source of truth) ────────────────────────────
 #include "rt_payload.glsl"
+#include "hair_transport_contract.glsl"
 
 layout(location = 0) rayPayloadInEXT RayPayload payload;
 // Shadow payload: rgb = transmissive tint, w = reached-light flag (0 = occluded).
@@ -354,7 +355,7 @@ vec3 hair_bsdf_eval(
     float eta   = mat.ior;
 
     // Root-to-tip gradient
-    if (mat.enableGradient != 0u) {
+    if ((mat.enableGradient & 1u) != 0u) {
         vec3 tipSigma = -log(max(mat.tipColor, vec3(0.001))) * 0.5;
         float t = vStrand * mat.rootTipBalance;
         sigma_a = mix(sigma_a, tipSigma, t);
@@ -445,11 +446,6 @@ vec3 hair_bsdf_eval(
         bsdf = bsdf * (1.0 - coatFresnel) + coatSpec;
     }
 
-    // ─── Emission ────────────────────────────────────────────────────────
-    if (mat.emissionStrength > 0.0) {
-        bsdf += mat.emission * mat.emissionStrength;
-    }
-
     // Final normalization
     float denom = max(cosThetaD * cosThetaD, 0.001);
     bsdf /= denom;
@@ -463,6 +459,8 @@ vec3 hair_bsdf_eval(
 // ═══════════════════════════════════════════════════════════════════════════════
 // Main
 // ═══════════════════════════════════════════════════════════════════════════════
+
+#include "hair_transport.glsl"
 
 void shadeHairHit()
 {
@@ -499,6 +497,8 @@ void shadeHairHit()
     }
     if (matID >= matCount) matID = 0u;
     HairGpuMaterial mat = hairMats[matID];
+    uint budget = min(mat.enableGradient >> 1u, HAIR_MAX_BOUNCES);
+    bool cinematic = budget > 0u && (payload.primaryMeta & PL_NO_SKY_RADIANCE) == 0u;
 
     // ─── Per-strand Randomization ─────────────────────────────────────────
     uint strandID = seg.strandID;
@@ -555,19 +555,29 @@ void shadeHairHit()
     vec3 bitangent = cross(tangent, normalize(wo_perp));
     float h = clamp(dot(normal, bitangent), -1.0, 1.0);
 
-    // ─── Ambient (Parity with OptiX) ─────────────────────────────────────
-    vec3 skyDir_amb = normalize(normal + vec3(0.0, 1.0, 0.0));
-    vec3 skyColor = get_ambient_sky(skyDir_amb);
-    vec3 ambient_bsdf = hairColor * (0.318309886); // 1.0 / PI
-    float ambScale = ((seg.packedCoatColor & 0xFF000000u) != 0u) ? 0.25 : 0.15;
-    vec3 radiance = ambient_bsdf * skyColor * ambScale;
-    radiance += 0.01 * hairColor; 
+    // Emission is radiance from this hit, never BSDF or per-light energy.
+    vec3 radiance = mat.emissionStrength > 0.0 ? mat.emission * mat.emissionStrength : vec3(0);
+    HairTransport transport;
+    if (cinematic) {
+        normal = hairHitNormal(hitPoint, seg, V);
+        transport = hairTransportSetup(V, tangent, normal, mat, sigma_a, vStrand);
+    } else {
+        // Legacy game/preview path: retain the original ambient and glow.
+        vec3 skyDir_amb = normalize(normal + vec3(0.0, 1.0, 0.0));
+        vec3 skyColor = get_ambient_sky(skyDir_amb);
+        vec3 ambient_bsdf = hairColor * (0.318309886);
+        float ambScale = ((seg.packedCoatColor & 0xFF000000u) != 0u) ? 0.25 : 0.15;
+        radiance += ambient_bsdf * skyColor * ambScale;
+        radiance += 0.01 * hairColor;
+    }
 
     // ─── Light Loop ──────────────────────────────────────────────────────
     uint numLights = cam.lightCount;
     // Per-pixel seed for soft-shadow jitter / area sampling
     uvec2 pixel = uvec2(gl_LaunchIDEXT.xy);
     uint baseSeed = pcg_hash(pixel.x * 1973u + pixel.y * 9277u + cam.frameCount * 26699u);
+
+    if (cinematic) baseSeed = pcg_hash(baseSeed ^ payload.seed);
 
     for (uint li = 0u; li < numLights; li++) {
         LightData light = lights.l[li];
@@ -644,7 +654,10 @@ void shadeHairHit()
         // Shadow ray
         vec3 shadowVis = vec3(1.0);
         if (light.area_u.w < 0.5) {
-            vec3 shadowOrig = offset_ray(hitPoint, normal);
+            vec3 shadowOrig = cinematic ? hairExitOrigin(hitPoint,lightDir,seg) : offset_ray(hitPoint, normal);
+            float shadowMin = cinematic ? HAIR_PATH_TMIN : HAIR_SHADOW_TMIN;
+            float shadowMax = cinematic ? lightDist-length(shadowOrig-hitPoint)-shadowMin : lightDist-0.002;
+            if (cinematic && shadowMax <= shadowMin) continue;
             shadowPayload = vec4(1.0, 1.0, 1.0, 0.0);
 
             // Two shadow paths, chosen per-material by mat.selfShadow. Both use the
@@ -670,7 +683,7 @@ void shadeHairHit()
             traceRayEXT(
                 topLevelAS, shadowFlags,
                 RT_MASK_DIRECT_SHADOW, 0, 0, 1,
-                shadowOrig, HAIR_SHADOW_TMIN, lightDir, lightDist - 0.002,
+                shadowOrig, shadowMin, lightDir, shadowMax,
                 1
             );
             if (shadowPayload.w < 0.5) continue;      // fully occluded by an opaque blocker
@@ -678,12 +691,14 @@ void shadeHairHit()
         }
 
         // Marschner BSDF evaluation
-        vec3 bsdf = hair_bsdf_eval(V, lightDir, tangent, mat, sigma_a, h, vStrand);
+        float pdf;
+        vec3 bsdf = cinematic ? hairTransportEval(transport,lightDir,pdf)
+                              : hair_bsdf_eval(V, lightDir, tangent, mat, sigma_a, h, vStrand);
         radiance += max(bsdf * lightColor * atten * shadowVis, vec3(0.0));
     }
 
     // Exposure
-    radiance *= cam.exposure_factor;
+    if (!cinematic) radiance *= cam.exposure_factor; // raygen exposes cinematic radiance once
 
     if ((payload.primaryMeta & PL_PRIMARY_DONE) == 0u) {
         payload.primaryARG  = packHalf2x16(hairColor.rg);
@@ -702,11 +717,22 @@ void shadeHairHit()
     payload.scatterDir    = normalize(gl_WorldRayDirectionEXT);
     payload.scattered   = false;
     payload.skipVolumeAABBs   = false;
+    if (cinematic) {
+        vec3 wi;
+        payload.attenuation = hairTransportSample(transport,payload.seed,wi);
+        payload.scatterDir = wi;
+        payload.scatterOrigin = hairExitOrigin(hitPoint,wi,seg);
+        payload.bounceType = HAIR_BOUNCE_BASE + budget;
+        payload.scattered = any(greaterThan(payload.attenuation,vec3(0)));
+    }
 }
 
 void main() {
     uint pathFlags = payload.primaryMeta & (PL_CAMERA_SEGMENT | PL_NO_SKY_RADIANCE);
     shadeHairHit();
     payload.primaryMeta |= pathFlags;
+    uint hitType = payload.bounceType;
     cloudApplyHitSegment(gl_HitTEXT);
+    // A coincidentally forward TT sample still spends a real hair bounce.
+    if (hairBounceTag(hitType)) payload.bounceType = hitType;
 }

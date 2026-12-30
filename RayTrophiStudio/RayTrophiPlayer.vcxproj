@@ -3647,4 +3647,12 @@
     </ItemGroup>
     <Copy SourceFiles="@(RayTrophiPlayerCharacterTex)" DestinationFolder="$(OutDir)assets\characters\textures" SkipUnchangedFiles="true" />
   </Target>
+  <Target Name="CopyCinematicCharacterAssets" AfterTargets="Build" Condition="Exists('$(ProjectDir)assets\characters\cinematic')">
+    <ItemGroup>
+      <RayTrophiPlayerCinematicAsset Include="$(ProjectDir)assets\characters\**\*.rtanat" />
+      <RayTrophiPlayerCinematicBody Include="$(ProjectDir)assets\characters\bodies\*.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(RayTrophiPlayerCinematicAsset)" DestinationFiles="@(RayTrophiPlayerCinematicAsset->'$(OutDir)assets\characters\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(RayTrophiPlayerCinematicBody)" DestinationFolder="$(OutDir)assets\characters\bodies" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

@@ -1,4 +1,5 @@
 #include "Animation/BodyCage.h"
+#include "BodyHeadBinding.h"
 #include "Animation/BirdBody.h"
 #include <algorithm>
 #include <array>
@@ -193,7 +194,11 @@ struct Builder {
             const V middle = (section(rows[i], 0) + section(rows[i], Half)) * .5;
             const Weights w = i < first ? tail.at(middle) : i == first ? bone("pelvis") : spine.at(middle);
             std::vector<int> ring;
-            for (int j = 0; j <= Half; ++j) ring.push_back(c.add(section(rows[i], j), w));
+            for (int j = 0; j <= Half; ++j) {
+                const auto bound = BodyHeadBinding::ringWeights(w, i - skull, j,
+                                                                rig.index("head"), body);
+                ring.push_back(c.add(section(rows[i], j), bound));
+            }
             grid.push_back(ring);
         }
         const json &legs = get(body, "legs");
@@ -231,6 +236,17 @@ struct Builder {
     void limbRoot(const std::string &name, const json &limb) {
         const auto [a, b] = span(limb);
         if (a < 3 || b >= skull - 1) bad("leg faces");
+        // ONB-1B: twelve shared coarse trunk/limb vertices are authored
+        // prior to weighting, smoothing and subdivision, never post-clipped.
+        if (limb.contains("seam_m")) {
+            std::vector<int> loop={grid[b][Top+1]};
+            for(int i=b;i>=a;--i)loop.push_back(grid[i][Top]);
+            loop.push_back(grid[a][Top+1]);
+            for(int i=a;i<=b;++i)loop.push_back(grid[i][Low]);
+            const auto seam=table(limb["seam_m"],3,loop.size(),"leg seam_m");
+            if(seam.size()!=loop.size())bad("leg seam_m size");
+            for(size_t i=0;i<loop.size();++i){const auto &p=seam[i];if(p[0]<=0)bad("leg seam_m x");c.points[loop[i]]=V{p[0],p[1],p[2]};}
+        }
         const bool front = name == "front";
         const std::string side = "left_" + name + ".";
         const Chain chain(rig, front ? std::vector<std::string>{side + "scapula", side + "upper", side + "lower"}
@@ -393,19 +409,126 @@ struct Builder {
         std::vector<int> base;
         for (const auto &[p, q] : {std::pair<int, int>{0, 0}, {1, 0}, {2, 0}, {2, 1}, {2, 2}, {1, 2}, {0, 2}, {0, 1}})
             base.push_back(grid[ei + p][ej + q]);
+        // GOZ-1 (A): capture original head cage triangles before expanding the 8 eye-frame vertices.
+        struct Tri { V a, b, c; };
+        std::vector<Tri> headTris;
+        for (int iG = skull; iG < static_cast<int>(grid.size()) - 1; ++iG) {
+            const auto &rowA = grid[iG], &rowB = grid[iG + 1];
+            for (size_t jG = 0; jG + 1 < rowA.size(); ++jG) {
+                const V p00 = c.points[rowA[jG]], p10 = c.points[rowB[jG]];
+                const V p11 = c.points[rowB[jG + 1]], p01 = c.points[rowA[jG + 1]];
+                headTris.push_back({p00, p10, p11});
+                headTris.push_back({p00, p11, p01});
+            }
+        }
+        auto projectAlongOut = [&](const V &ptPlane, double fallbackDepth, bool &hit) -> V {
+            bool found = false;
+            double bestT = fallbackDepth, bestErr = 1e9;
+            for (const auto &t : headTris) {
+                const V e1 = t.b - t.a, e2 = t.c - t.a;
+                const V h = cross(out, e2);
+                const double det = dot(e1, h);
+                if (std::fabs(det) < 1e-10) continue;
+                const double inv = 1.0 / det;
+                const V s = ptPlane - t.a;
+                const double uB = dot(s, h) * inv;
+                if (uB < -1e-4 || uB > 1.0 + 1e-4) continue;
+                const V q = cross(s, e1);
+                const double vB = dot(out, q) * inv;
+                if (vB < -1e-4 || uB + vB > 1.0 + 1e-4) continue;
+                const double tHit = dot(e2, q) * inv;
+                const double err = std::fabs(tHit - fallbackDepth);
+                if (err < bestErr) {
+                    bestErr = err;
+                    bestT = tHit;
+                    found = true;
+                }
+            }
+            hit = found;
+            return ptPlane + out * bestT;
+        };
+        const std::array<int, 8> angles{135, 90, 45, 0, -45, -90, -135, 180};
+        const double r1W = width * 1.22, r1H = height * 1.50;
+        const double minW = r1W * 1.36, minH = r1H * 1.36;
+        for (size_t k = 0; k < 8; ++k) {
+            const double a = angles[k] * Pi / 180;
+            const double u = std::cos(a), v = std::sin(a);
+            const V rel = c.points[base[k]] - o;
+            const double px0 = dot(rel, ax), py0 = dot(rel, ay), pd = dot(rel, out);
+            double px = px0, py = py0;
+            const double proj = (px / minW) * u + (py / minH) * v;
+            bool moved = false;
+            if (proj < 1.0) {
+                px += (1.0 - proj) * u * minW;
+                py += (1.0 - proj) * v * minH;
+                moved = true;
+            }
+            const double eNorm = std::hypot(px / minW, py / minH);
+            if (eNorm < 1.0 && eNorm > 1e-9) {
+                px /= eNorm;
+                py /= eNorm;
+                moved = true;
+            }
+            if (moved) {
+                bool hit = false;
+                V projPt = projectAlongOut(o + ax * px + ay * py, pd, hit);
+                if (!hit || projPt.x < 0.004) {
+                    double loS = 0.0, hiS = 1.0;
+                    V bestPt = c.points[base[k]];
+                    for (int it = 0; it < 8; ++it) {
+                        const double ms = 0.5 * (loS + hiS);
+                        bool ok = false;
+                        const V cand = projectAlongOut(o + ax * (px0 + (px - px0) * ms) + ay * (py0 + (py - py0) * ms), pd, ok);
+                        if (ok && cand.x >= 0.004) {
+                            bestPt = cand;
+                            loS = ms;
+                        } else {
+                            hiS = ms;
+                        }
+                    }
+                    projPt = bestPt;
+                }
+                c.points[base[k]] = projPt;
+            }
+        }
+        std::array<V, 8> basePts, r1Pts, r0Pts;
+        std::array<double, 8> baseDepths, r2Depths;
+        for (size_t k = 0; k < 8; ++k) {
+            basePts[k] = c.points[base[k]];
+            baseDepths[k] = dot(basePts[k] - o, out);
+            const double a = angles[k] * Pi / 180;
+            const V f2 = ax * (width * std::cos(a)) + ay * (height * std::sin(a));
+            const double reach2 = radius * 1.25;
+            r2Depths[k] = std::sqrt((std::max)(reach2 * reach2 - dot(f2, f2), radius * .38 * radius * .38));
+            const V flat1 = ax * (r1W * std::cos(a)) + ay * (r1H * std::sin(a));
+            const double d1 = 0.45 * baseDepths[k] + 0.55 * r2Depths[k];
+            r1Pts[k] = o + flat1 + out * d1;
+            r0Pts[k] = (basePts[k] + r1Pts[k]) * 0.5;
+        }
         const bool lids = rig.index("left_lid.upper") >= 0 && rig.index("left_lid.lower") >= 0;
         // Width, height, lift over the eyeball in radii, share of the lid bones; the last ring is the pocket.
-        for (const auto &r : {std::array<double, 4>{1.75, 2.3, .30, 0}, {1.22, 1.5, .40, .45}, {1.0, 1.0, .25, 1}, {.96, .92, -1, 1}}) {
+        const std::array<std::array<double, 4>, 4> rings{
+            {{1.75, 2.3, .30, 0}, {1.22, 1.5, .40, .45}, {1.0, 1.0, .25, 1}, {.96, .92, -1, 1}}};
+        for (size_t ringIdx = 0; ringIdx < rings.size(); ++ringIdx) {
+            const auto &r = rings[ringIdx];
             c.group = r[2] < 0 ? 2 : 0;
             std::vector<int> ring;
-            for (int d : {135, 90, 45, 0, -45, -90, -135, 180}) {
-                const double a = d * Pi / 180;
-                const V flat = ax * (width * r[0] * std::cos(a)) + ay * (height * r[1] * std::sin(a));
-                const double reach = radius * (1 + r[2]);
-                const double depth = r[2] < 0 ? -.004 : std::sqrt((std::max)(reach * reach - dot(flat, flat), radius * .38 * radius * .38));
+            for (size_t k = 0; k < 8; ++k) {
+                const double a = angles[k] * Pi / 180;
+                V pt;
+                if (ringIdx == 0) {
+                    pt = r0Pts[k];
+                } else if (ringIdx == 1) {
+                    pt = r1Pts[k];
+                } else {
+                    const V flat = ax * (width * r[0] * std::cos(a)) + ay * (height * r[1] * std::sin(a));
+                    const double reach = radius * (1 + r[2]);
+                    const double depth = r[2] < 0 ? -.004 : std::sqrt((std::max)(reach * reach - dot(flat, flat), radius * .38 * radius * .38));
+                    pt = o + flat + out * depth;
+                }
                 // The margins follow the lid bones, the two corners stay on the skull.
                 const double lid = lids ? r[3] * (std::min)(1.0, std::abs(std::sin(a)) * 1.8) : 0;
-                ring.push_back(c.add(o + flat + out * depth,
+                ring.push_back(c.add(pt,
                                      lid > 0 ? blend(skullBone, bone(std::sin(a) > 0 ? "left_lid.upper" : "left_lid.lower"), lid) : skullBone));
             }
             c.bridge(base, ring);
@@ -431,9 +554,11 @@ struct Builder {
         for (int i = a; i <= b; ++i) loop.push_back(grid[i][Low]);
         const Weights trunk = bone(front ? "chest" : "pelvis");
         const auto rings = table(get(limb, "rings"), 6, 4, "leg rings");
+        const auto frontX=limb.contains("ring_front_x_m")?numbers(limb["ring_front_x_m"],rings.size(),"ring_front_x_m"):std::vector<double>(rings.size(),0.);
+        for(double v:frontX)if(std::abs(v)>.15)bad("ring_front_x_m range");
         for (size_t k = 0; k < rings.size(); ++k) {
             const auto &r = rings[k];
-            const V f{r[4], r[1], r[0]}, back{r[4], r[3], r[2]}, mid = (f + back) * .5, half = (f - back) * .5;
+            const V f{r[4]+frontX[k], r[1], r[0]}, back{r[4], r[3], r[2]}, mid = (f + back) * .5, half = (f - back) * .5;
             Weights w = chain.at(mid, .12, 1.2);   // a ring shared half and half goes flat when the wrist folds
             if (k < 2) w = blend(w, trunk, front ? (k ? 0 : .05) : (k ? .06 : .22));
             std::vector<int> ring;
@@ -597,6 +722,64 @@ struct Surface {
     std::vector<int> groups; // One per face, see Cage.
     size_t joints = 0;
 };
+
+// KAVAL-1. Rest-local bands are expressed in adjacent bone lengths, so
+// the same schema applies to differently sized animals and subdivision levels.
+void tightJoints(Surface &s, const RigMotion::Rig &rig, const json &body) {
+    if (!body.contains("joint_band")) return;
+    const auto &cfg = body["joint_band"];
+    if (!cfg.is_object()) bad("joint_band");
+    if (cfg.contains("enabled")) {
+        if (!cfg["enabled"].is_boolean()) bad("joint_band enabled");
+        if (!cfg["enabled"].get<bool>()) return;
+    }
+    for (const char *limb : {"left_hind", "left_front", "right_hind", "right_front"}) {
+        const bool hind = std::string(limb).find("hind") != std::string::npos;
+        const auto band = numbers(get(cfg, hind ? "hind" : "front"), 5, "joint_band");
+        for (size_t n = 0; n < 4; ++n) {
+            if (band[n] <= 0 || band[n] > 1) bad("joint_band fraction");
+        }
+        if (band[4] < 0 || band[4] > 4) bad("joint_band hock bias");
+        std::array<int, 4> ids;
+        std::array<V, 4> rest;
+        size_t k = 0;
+        for (const char *key : {"lower", "wrist", "toe", "tip"}) {
+            ids[k] = rig.index(std::string(limb) + "." + key);
+            if (ids[k] < 0) bad("joint_band missing joint");
+            rest[k] = rig.rest[ids[k]];
+            ++k;
+        }
+        std::array<double, 3> length;
+        for (size_t n = 0; n < length.size(); ++n) {
+            length[n] = norm(rest[n + 1] - rest[n]);
+            if (length[n] < 1e-9) bad("joint_band zero length");
+        }
+        const V axis = (rest[2] - rest[1]) * (1 / length[1]);
+        const double pr = band[0] * length[0], di = band[1] * length[1];
+        const double fr = band[2] * length[1], ft = band[3] * length[2];
+        for (size_t n = 0; n < s.points.size(); ++n) {
+            double *w = s.weights.data() + n * s.joints;
+            double own = 0;
+            for (int id : ids) own += w[id];
+            if (own <= .98) continue;
+            const V &q = s.points[n];
+            double a = dot(q - rest[1], axis);
+            const double b = dot(q - rest[2], axis);
+            if (hind) {
+                a += band[4] * (std::max)(0., rest[1].z - q.z - .04 * length[1]);
+            }
+            const double u = smooth((a + pr) / (pr + di));
+            const double v = smooth((b + fr) / (fr + ft));
+            const double foot = w[ids[2]] + w[ids[3]];
+            const double hoof = foot > 1e-12 ? w[ids[3]] / foot : 0.;
+            std::fill(w, w + s.joints, 0.);
+            w[ids[0]] = 1 - u;
+            w[ids[1]] = u * (1 - v);
+            w[ids[2]] = u * v * (1 - hoof);
+            w[ids[3]] = u * v * hoof;
+        }
+    }
+}
 
 // Values per point pass through the same Catmull-Clark rule, whether positions or weights.
 std::vector<double> refine(const std::vector<double> &v, size_t width, const Faces &faces,
@@ -1191,6 +1374,7 @@ bool build(const json &body, const RigMotion::Rig &rig, int levels, std::vector<
             subdivide(s);
             if (k == (std::max)(levels - 2, 0)) sculpt(s, body); // Before the last step, so the forms stay smooth.
         }
+        tightJoints(s, rig, body); // After refinement, before the four-influence limit.
         for (const V &p : s.points)
             if (!std::isfinite(p.x + p.y + p.z)) throw std::invalid_argument("body_not_finite");
         for (auto &part : skinParts(s, rig, body)) output.push_back(std::move(part));

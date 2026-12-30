@@ -1,0 +1,3527 @@
+{
+  "schema": "raytrophi.muscle_map.v1",
+  "rig": "horse",
+  "units": "mm in rest joint-local frame; left landmarks mirrored to right",
+  "source": "KAT-2 manual authoring from ANATOMY_WORK_PACKAGES.md; horse_surface.json and horse_body.json anatomical landmarks",
+  "note": "One closed periodic curve per superficial group. Explicit chart and authored priority define projection overlap; no geodesic automatic labelling.",
+  "body_reference": "AĞ-1 locally corrected hip/shoulder ring; no AĞ-2. Reproject the same bone-local curves, preserve original AĞ-1 reference.",
+  "mirror_axis": "x",
+  "groups": [
+    {
+      "id": "gluteus_medius",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "tail.1",
+          "local_mm": [
+            170,
+            63,
+            14
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            127,
+            -190
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            160,
+            -16
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            170,
+            116,
+            -49
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            71,
+            131
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            -6,
+            79
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            88,
+            46
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            103,
+            -31
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            -19,
+            -181
+          ]
+        }
+      ],
+      "landmarks": "TC → bel sırtı → KD → TR → TC",
+      "priority": 20,
+      "fade_mm": 14,
+      "visibility_mm": 22,
+      "color": [
+        0.86,
+        0.27,
+        0.25
+      ],
+      "thickness_cap_mm": 90,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "gluteus_tfl",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            40,
+            108
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            11,
+            37
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            87,
+            12
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -9,
+            58
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -100,
+            90
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            90,
+            -31
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            24,
+            3
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            75,
+            16
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -88,
+            155
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            49,
+            190
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            -50,
+            160
+          ]
+        }
+      ],
+      "landmarks": "TC to upper lateral patella; excludes groin",
+      "priority": 22,
+      "fade_mm": 12,
+      "visibility_mm": 20,
+      "color": [
+        0.25,
+        0.44,
+        0.9
+      ],
+      "thickness_cap_mm": 55,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "biceps_femoris",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            16,
+            -244
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            15,
+            -165
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            108,
+            -28
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            40,
+            22
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -57,
+            68
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            110,
+            -33
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            25,
+            7
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -42,
+            -32
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -35,
+            -85
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -240,
+            -31
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -145,
+            -115
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            -178,
+            -220
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            -74,
+            -244
+          ]
+        }
+      ],
+      "landmarks": "KD/TI to TT and proximal caudal crus",
+      "priority": 28,
+      "fade_mm": 13,
+      "visibility_mm": 20,
+      "color": [
+        0.77,
+        0.5,
+        0.22
+      ],
+      "thickness_cap_mm": 60,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "semitendinosus",
+      "view": "rear",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "tail.1",
+          "local_mm": [
+            38,
+            21,
+            15
+          ]
+        },
+        {
+          "joint": "tail.1",
+          "local_mm": [
+            95,
+            60,
+            15
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            143,
+            -16,
+            -250
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            174,
+            -120,
+            -250
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            73,
+            -75,
+            -190
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            78,
+            -170,
+            -190
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -14,
+            -330
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            -32,
+            -18,
+            -330
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            -4,
+            -190,
+            -190
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            -10,
+            -80,
+            -190
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            82,
+            -115,
+            -250
+          ]
+        },
+        {
+          "joint": "tail.1",
+          "local_mm": [
+            48,
+            -35,
+            15
+          ]
+        }
+      ],
+      "landmarks": "KD → TI → baldır iç arkası; orta şerit 8–12 cm",
+      "priority": 10,
+      "fade_mm": 11,
+      "visibility_mm": 24,
+      "color": [
+        0.78,
+        0.25,
+        0.53
+      ],
+      "thickness_cap_mm": 70,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "semimembranosus",
+      "view": "inner",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            100,
+            -213,
+            -252
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            100,
+            -216,
+            -222
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            -30,
+            -118,
+            -130
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            -30,
+            -168,
+            -71
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            -30,
+            -200,
+            7
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            -70,
+            40,
+            -47
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            -70,
+            2,
+            -9
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            -70,
+            -10,
+            -101
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            -30,
+            -244,
+            -75
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            -30,
+            -185,
+            -151
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            100,
+            -278,
+            -246
+          ]
+        }
+      ],
+      "landmarks": "TI iç yanı → uyluk iç arkası → diz iç yanı; yandan görünmez",
+      "priority": 9,
+      "fade_mm": 11,
+      "visibility_mm": 22,
+      "color": [
+        0.29,
+        0.68,
+        0.61
+      ],
+      "thickness_cap_mm": 70,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "quadriceps",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            90,
+            99
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            80,
+            151
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            -116,
+            140
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -10,
+            244
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -98,
+            257
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            97,
+            104
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            31,
+            46
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            37,
+            6
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            100,
+            -12
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -74,
+            105
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            12,
+            92
+          ]
+        }
+      ],
+      "landmarks": "TR altı → PA, ön kenarda TFL ile BF arasında dar şerit",
+      "priority": 24,
+      "fade_mm": 10,
+      "visibility_mm": 20,
+      "color": [
+        0.88,
+        0.61,
+        0.27
+      ],
+      "thickness_cap_mm": 70,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "gastrocnemius",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            19,
+            -170
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -5,
+            -95
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -80,
+            -118
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -170,
+            -153
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            10,
+            101,
+            27
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            10,
+            37,
+            -31
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            10,
+            55,
+            -57
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            10,
+            152,
+            -52
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -102,
+            -244
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -23,
+            -222
+          ]
+        }
+      ],
+      "landmarks": "BF altı → CA, baldır arkası, aşağı kiriş",
+      "priority": 30,
+      "fade_mm": 10,
+      "visibility_mm": 20,
+      "color": [
+        0.36,
+        0.74,
+        0.32
+      ],
+      "thickness_cap_mm": 45,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "calf_front",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -1,
+            -18
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -58,
+            8
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -157,
+            -43
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            10,
+            110,
+            133
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            10,
+            40,
+            88
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            10,
+            37,
+            40
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            10,
+            122,
+            53
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -148,
+            -134
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -59,
+            -81
+          ]
+        }
+      ],
+      "landmarks": "TT dış yanı → CA ön üstü",
+      "priority": 31,
+      "fade_mm": 10,
+      "visibility_mm": 18,
+      "color": [
+        0.61,
+        0.38,
+        0.86
+      ],
+      "thickness_cap_mm": 35,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "trapezius_group",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            170,
+            129,
+            -21
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            170,
+            190,
+            -82
+          ]
+        },
+        {
+          "joint": "neck.1",
+          "local_mm": [
+            170,
+            340,
+            -35
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            170,
+            254,
+            -75
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            170,
+            240,
+            -29
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            170,
+            110,
+            -84
+          ]
+        },
+        {
+          "joint": "neck.1",
+          "local_mm": [
+            170,
+            206,
+            -13
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            -94,
+            -45
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            -79,
+            -121
+          ]
+        }
+      ],
+      "landmarks": "Cidago/boyun dorsali → spina scapulae",
+      "priority": 14,
+      "fade_mm": 12,
+      "visibility_mm": 22,
+      "color": [
+        0.83,
+        0.61,
+        0.19
+      ],
+      "thickness_cap_mm": 55,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "latissimus_group",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            170,
+            53,
+            -80
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            170,
+            65,
+            30
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            170,
+            57,
+            -45
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            170,
+            80,
+            -85
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            170,
+            70,
+            -150
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            170,
+            -10,
+            -100
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            170,
+            -110,
+            -135
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            -10,
+            60,
+            -410
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            -10,
+            128,
+            -460
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            170,
+            -70,
+            -190
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            170,
+            -23,
+            -150
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            170,
+            0,
+            -55
+          ]
+        }
+      ],
+      "landmarks": "Broad dorsal fan; narrows forward/ventrally behind elbow under triceps; rear lower ribs excluded",
+      "priority": 23,
+      "fade_mm": 15,
+      "visibility_mm": 22,
+      "color": [
+        0.37,
+        0.26,
+        0.72
+      ],
+      "thickness_cap_mm": 45,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "deltoid_scapula_group",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            -75,
+            -95
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            -20,
+            -10
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            -45,
+            72
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            -130,
+            120
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            -10,
+            130,
+            -33
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            -10,
+            14,
+            -70
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            -10,
+            -30,
+            -152
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            -330,
+            -55
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            -210,
+            -94
+          ]
+        }
+      ],
+      "landmarks": "Scapula spina ve çukurlar → humerus dışı",
+      "priority": 16,
+      "fade_mm": 12,
+      "visibility_mm": 20,
+      "color": [
+        0.19,
+        0.66,
+        0.82
+      ],
+      "thickness_cap_mm": 60,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "triceps_group",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "chest",
+          "local_mm": [
+            170,
+            72,
+            -215
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            15,
+            -165
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            5,
+            -80
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            -105,
+            -40
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            -10,
+            135,
+            -205
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            -10,
+            5,
+            -165
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            65,
+            60
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            1,
+            0
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            3,
+            -80
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            -10,
+            -40,
+            -423
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            170,
+            -130,
+            -217
+          ]
+        }
+      ],
+      "landmarks": "Broad triangular scapular caudal border to olecranon; upper lateral shoulder freed from pectoral",
+      "priority": 18,
+      "fade_mm": 12,
+      "visibility_mm": 20,
+      "color": [
+        0.89,
+        0.36,
+        0.46
+      ],
+      "thickness_cap_mm": 70,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "pectoral_group",
+      "view": "front",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "chest",
+          "local_mm": [
+            0,
+            -100,
+            230
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            78,
+            -110,
+            230
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            156,
+            -180,
+            240
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            10,
+            -40,
+            10
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            2,
+            35,
+            200
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -72,
+            -17,
+            180
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            15,
+            -405,
+            190
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            0,
+            -310,
+            210
+          ]
+        }
+      ],
+      "landmarks": "Cranial chest and between front legs, front view; only a thin lateral edge",
+      "priority": 19,
+      "fade_mm": 12,
+      "visibility_mm": 28,
+      "color": [
+        0.29,
+        0.73,
+        0.46
+      ],
+      "thickness_cap_mm": 65,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "forearm_cranial_group",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            0,
+            50
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            -18,
+            127
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            -117,
+            133
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            -217,
+            118
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            5,
+            140,
+            34
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            5,
+            50,
+            28
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            5,
+            54,
+            3
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            5,
+            167,
+            -20
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            -156,
+            49
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            -58,
+            21
+          ]
+        }
+      ],
+      "landmarks": "Humerus lateral epicondyle → karpus ekstansör hattı",
+      "priority": 30,
+      "fade_mm": 9,
+      "visibility_mm": 18,
+      "color": [
+        0.2,
+        0.47,
+        0.75
+      ],
+      "thickness_cap_mm": 35,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "forearm_caudal_group",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            -30,
+            -55
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            -24,
+            4
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            -70,
+            29
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            -190,
+            42
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            5,
+            158,
+            -16
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            5,
+            48,
+            -12
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            5,
+            50,
+            -48
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            5,
+            173,
+            -71
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            -164,
+            -21
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            -72,
+            -55
+          ]
+        }
+      ],
+      "landmarks": "Olecranon / humerus → arka ön kol fleksör hattı",
+      "priority": 31,
+      "fade_mm": 9,
+      "visibility_mm": 18,
+      "color": [
+        0.79,
+        0.55,
+        0.77
+      ],
+      "thickness_cap_mm": 45,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "neck_side_group",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "neck.1",
+          "local_mm": [
+            170,
+            260,
+            -40
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            170,
+            195,
+            -84
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            170,
+            341,
+            65
+          ]
+        },
+        {
+          "joint": "neck.3",
+          "local_mm": [
+            170,
+            235,
+            56
+          ]
+        },
+        {
+          "joint": "neck.3",
+          "local_mm": [
+            170,
+            235,
+            140
+          ]
+        },
+        {
+          "joint": "neck.3",
+          "local_mm": [
+            170,
+            134,
+            96
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            170,
+            205,
+            161
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            170,
+            40,
+            45
+          ]
+        },
+        {
+          "joint": "neck.1",
+          "local_mm": [
+            170,
+            146,
+            95
+          ]
+        },
+        {
+          "joint": "neck.1",
+          "local_mm": [
+            170,
+            150,
+            -10
+          ]
+        }
+      ],
+      "landmarks": "Splenius / rhomboid / serratus, boyun yanı",
+      "priority": 17,
+      "fade_mm": 14,
+      "visibility_mm": 22,
+      "color": [
+        0.24,
+        0.58,
+        0.35
+      ],
+      "thickness_cap_mm": 75,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "brachiocephalicus_group",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "jaw",
+          "local_mm": [
+            170,
+            97,
+            -145
+          ]
+        },
+        {
+          "joint": "jaw",
+          "local_mm": [
+            170,
+            36,
+            -98
+          ]
+        },
+        {
+          "joint": "neck.3",
+          "local_mm": [
+            170,
+            -30,
+            108
+          ]
+        },
+        {
+          "joint": "neck.3",
+          "local_mm": [
+            170,
+            -145,
+            30
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            170,
+            -80,
+            105
+          ]
+        },
+        {
+          "joint": "neck.1",
+          "local_mm": [
+            170,
+            -60,
+            180
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            -10,
+            -10,
+            0
+          ]
+        },
+        {
+          "joint": "{side}_front.upper",
+          "local_mm": [
+            -10,
+            1,
+            -82
+          ]
+        },
+        {
+          "joint": "neck.1",
+          "local_mm": [
+            170,
+            15,
+            101
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            170,
+            -7,
+            45
+          ]
+        },
+        {
+          "joint": "neck.2",
+          "local_mm": [
+            170,
+            140,
+            135
+          ]
+        },
+        {
+          "joint": "neck.3",
+          "local_mm": [
+            170,
+            60,
+            45
+          ]
+        }
+      ],
+      "landmarks": "Atlas/mandibula → omuz ön ve alt boyun",
+      "priority": 15,
+      "fade_mm": 13,
+      "visibility_mm": 20,
+      "color": [
+        0.83,
+        0.32,
+        0.15
+      ],
+      "thickness_cap_mm": 55,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "back_long_group",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            140,
+            160
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            170,
+            115,
+            47
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            170,
+            110,
+            -52
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            170,
+            105,
+            100
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            170,
+            140,
+            32
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            170,
+            125,
+            100
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            170,
+            75,
+            80
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            170,
+            47,
+            -50
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            170,
+            21,
+            0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            170,
+            24,
+            75
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            170,
+            58,
+            -45
+          ]
+        }
+      ],
+      "landmarks": "L1–L5 → T1–T18 dorsal longissimus",
+      "priority": 12,
+      "fade_mm": 12,
+      "visibility_mm": 24,
+      "color": [
+        0.74,
+        0.43,
+        0.21
+      ],
+      "thickness_cap_mm": 80,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "abdomen_side_group",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            -25,
+            110
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            170,
+            -20,
+            10
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            170,
+            -55,
+            -80
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            170,
+            -100,
+            -140
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            170,
+            -143,
+            -220
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            170,
+            -191,
+            -162
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            170,
+            -320,
+            -156
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            170,
+            -415,
+            -215
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            170,
+            -479,
+            -165
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            170,
+            -480,
+            -115
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            170,
+            -437,
+            -40
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -180,
+            195
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            -210,
+            145
+          ]
+        }
+      ],
+      "landmarks": "Entire flank from rear ribs to TC and front of groin, lower edge close to ventral belly",
+      "priority": 26,
+      "fade_mm": 16,
+      "visibility_mm": 22,
+      "color": [
+        0.82,
+        0.69,
+        0.33
+      ],
+      "thickness_cap_mm": 45,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    },
+    {
+      "id": "masseter_group",
+      "view": "side",
+      "closed": true,
+      "curve": [
+        {
+          "joint": "head",
+          "local_mm": [
+            170,
+            -153,
+            -65
+          ]
+        },
+        {
+          "joint": "head",
+          "local_mm": [
+            170,
+            -130,
+            -5
+          ]
+        },
+        {
+          "joint": "head",
+          "local_mm": [
+            170,
+            -149,
+            70
+          ]
+        },
+        {
+          "joint": "jaw",
+          "local_mm": [
+            170,
+            -32,
+            67
+          ]
+        },
+        {
+          "joint": "jaw",
+          "local_mm": [
+            170,
+            -46,
+            137
+          ]
+        },
+        {
+          "joint": "jaw",
+          "local_mm": [
+            170,
+            -96,
+            185
+          ]
+        },
+        {
+          "joint": "jaw",
+          "local_mm": [
+            170,
+            -160,
+            172
+          ]
+        },
+        {
+          "joint": "jaw",
+          "local_mm": [
+            170,
+            -192,
+            97
+          ]
+        },
+        {
+          "joint": "jaw",
+          "local_mm": [
+            170,
+            -180,
+            2
+          ]
+        },
+        {
+          "joint": "jaw",
+          "local_mm": [
+            170,
+            -158,
+            -90
+          ]
+        },
+        {
+          "joint": "jaw",
+          "local_mm": [
+            170,
+            -100,
+            -131
+          ]
+        }
+      ],
+      "landmarks": "Broad posterior jaw cheek, zygomatic arch to mandibular ramus; orbit excluded",
+      "priority": 11,
+      "fade_mm": 9,
+      "visibility_mm": 18,
+      "color": [
+        0.68,
+        0.26,
+        0.43
+      ],
+      "thickness_cap_mm": 35,
+      "join_mm": 5.0,
+      "kind": "muscle"
+    }
+  ],
+  "bare_curves": [
+    {
+      "id": "groin",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -3,
+            47
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            35,
+            75
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -180,
+            247
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -141,
+            247
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -138,
+            217
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -174,
+            192
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            48,
+            34
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Kasik kivrimi",
+      "fade_mm": 6,
+      "visibility_mm": 24
+    },
+    {
+      "id": "tuber_coxae",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            31,
+            84
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            45,
+            113
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            30,
+            134
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            6,
+            131
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            -9,
+            103
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            9,
+            81
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "TC",
+      "fade_mm": 6,
+      "visibility_mm": 24
+    },
+    {
+      "id": "patella",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            87,
+            21
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            95,
+            49
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            80,
+            71
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            59,
+            68
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            47,
+            41
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            62,
+            21
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "PA",
+      "fade_mm": 6,
+      "visibility_mm": 24
+    },
+    {
+      "id": "tibial_crest",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            14,
+            -16
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            9,
+            10
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -9,
+            23
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -28,
+            5
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            -20,
+            -24
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "TT",
+      "fade_mm": 6,
+      "visibility_mm": 24
+    },
+    {
+      "id": "hock",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            10,
+            87,
+            -61
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            10,
+            96,
+            -40
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            10,
+            72,
+            -24
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            10,
+            51,
+            -26
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            10,
+            41,
+            -50
+          ]
+        },
+        {
+          "joint": "{side}_hind.wrist",
+          "local_mm": [
+            10,
+            57,
+            -64
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "CA",
+      "fade_mm": 6,
+      "visibility_mm": 24
+    },
+    {
+      "id": "olecranon",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            50,
+            -62
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            56,
+            -38
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            39,
+            -19
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            17,
+            -23
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            9,
+            -46
+          ]
+        },
+        {
+          "joint": "{side}_front.lower",
+          "local_mm": [
+            -2,
+            23,
+            -66
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Dirsek çıkıntısı",
+      "fade_mm": 6,
+      "visibility_mm": 24
+    },
+    {
+      "id": "scapular_spine",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            -70,
+            -26
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            -74,
+            -13
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            -113,
+            10
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            -170,
+            28
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            -179,
+            10
+          ]
+        },
+        {
+          "joint": "{side}_front.scapula",
+          "local_mm": [
+            40,
+            -135,
+            -6
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Kürek sırtı",
+      "fade_mm": 6,
+      "visibility_mm": 24
+    },
+    {
+      "id": "carpus",
+      "view": "side",
+      "curve": [
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            5,
+            50,
+            -49
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            5,
+            53,
+            -19
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            5,
+            35,
+            4
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            5,
+            17,
+            2
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            5,
+            12,
+            -33
+          ]
+        },
+        {
+          "joint": "{side}_front.wrist",
+          "local_mm": [
+            5,
+            29,
+            -50
+          ]
+        }
+      ],
+      "closed": true,
+      "landmarks": "Ön bilek",
+      "fade_mm": 6,
+      "visibility_mm": 24
+    }
+  ],
+  "bare_belly": {
+    "bounds_mm": {
+      "z": [
+        -365,
+        425
+      ],
+      "y": [
+        0,
+        1170
+      ]
+    },
+    "normal_y_max": -0.3,
+    "note": "Ventral abdomen only; side abdominal wall stays eligible."
+  },
+  "source_files": [
+    "anatomy/horse_surface.json",
+    "anatomy/horse_body.json",
+    "anatomy/horse.json"
+  ],
+  "layer_settings": {
+    "skin_mm": 2.5,
+    "fat_mm": 5.0,
+    "visible_outward_limit_mm": 20.0,
+    "groove_rim_mm": 25.0,
+    "seam_depth_mm": 1.2,
+    "note": "Anatomical hind caps from KAT-2; body caps provisional engineering estimates. Excess target volume is unmeshed hidden share."
+  },
+  "appearance_relief": {
+    "kat2b_peak_mm": {
+      "gluteus_medius": 19,
+      "gluteus_tfl": 11,
+      "biceps_femoris": 18,
+      "semitendinosus": 12,
+      "semimembranosus": 12,
+      "quadriceps": 12,
+      "gastrocnemius": 9,
+      "calf_front": 9,
+      "trapezius_group": 5,
+      "latissimus_group": 5,
+      "deltoid_scapula_group": 10,
+      "triceps_group": 19,
+      "pectoral_group": 12,
+      "forearm_cranial_group": 9,
+      "forearm_caudal_group": 9,
+      "neck_side_group": 11,
+      "brachiocephalicus_group": 8,
+      "back_long_group": 3,
+      "abdomen_side_group": 3,
+      "masseter_group": 12
+    },
+    "kat2b_smoothing_mm": 25,
+    "kat2b_note": "Estimated independent efor 1 dome peaks; surface-only, no change to map or closed core. Low effort uses accepted prior field.",
+    "note": "Separate geometric skin carrier field from authored bone/attachment landmarks; not a third muscle-volume fit. Distances and widths in metres via mm below.",
+    "rib_bones": [
+      "ribcage_front",
+      "ribcage_mid",
+      "ribcage_rear"
+    ],
+    "rib_width_mm": 8.5,
+    "rib_raise_mm": 6.0,
+    "rib_thin_region_mm": 33.0,
+    "rib_muscle_surface_mm": 3.0,
+    "scapula_spine": {
+      "bone": "scapula",
+      "forms": [
+        26,
+        27,
+        28
+      ],
+      "width_mm": 12.0,
+      "raise_mm": 5.0
+    },
+    "hip_landmarks": [
+      {
+        "bone": "coxa",
+        "form": 9,
+        "width_mm": 24.0,
+        "raise_mm": 4.0
+      },
+      {
+        "bone": "coxa",
+        "form": 11,
+        "width_mm": 22.0,
+        "raise_mm": 3.0
+      }
+    ],
+    "grooves": [
+      {
+        "groups": [
+          "triceps_group",
+          "latissimus_group"
+        ],
+        "width_mm": 16.0,
+        "sink_mm": 5.0
+      },
+      {
+        "groups": [
+          "biceps_femoris",
+          "semitendinosus"
+        ],
+        "width_mm": 14.0,
+        "sink_mm": 4.0
+      },
+      {
+        "groups": [
+          "neck_side_group",
+          "brachiocephalicus_group"
+        ],
+        "width_mm": 15.0,
+        "sink_mm": 3.0
+      }
+    ],
+    "rump_median": {
+      "width_mm": 24.0,
+      "sink_mm": 3.0
+    },
+    "patella_abdomen": {
+      "width_mm": 11.0,
+      "sink_mm": 3.5
+    },
+    "combined_limit_mm": 20.0,
+    "fascia_smooth_steps": 8,
+    "rest_effort": 0.25,
+    "rib_rest_visibility": 0.32,
+    "lower_bone_features": [
+      {
+        "profile": "torso",
+        "bones": [
+          "carpus",
+          "fore_sesamoids",
+          "fore_p1"
+        ],
+        "raise_mm": 4.5,
+        "width_mm": 9
+      },
+      {
+        "profile": "hind",
+        "bones": [
+          "talus",
+          "calcaneus",
+          "central",
+          "t12",
+          "t3",
+          "t4",
+          "ses_med",
+          "ses_lat",
+          "p1"
+        ],
+        "raise_mm": 4.8,
+        "width_mm": 10
+      }
+    ],
+    "shaft_features": [
+      {
+        "profile": "torso",
+        "bones": [
+          "mc3",
+          "mc2_4"
+        ],
+        "raise_mm": 2.4,
+        "width_mm": 7
+      },
+      {
+        "profile": "hind",
+        "bones": [
+          "mt3",
+          "mt2",
+          "mt4"
+        ],
+        "raise_mm": 2.4,
+        "width_mm": 7
+      }
+    ],
+    "note_new_scope": "Fascia is a second map area kind and only a noncontractile carrier smoothing/attenuation field. Bone relief can remain below the carpus/tarsus but muscles cannot. The archived second physical volume fit is not changed.",
+    "anatomy_visual_targets": [
+      "Dorsal fascia hides discrete long-back muscle border",
+      "Gluteal upper-anterior fascia rounds broad rump",
+      "Fascia lata covers quadriceps; BF/ST remain posterior",
+      "Ventral abdominal/groin fascia smooths lower belly",
+      "Exposed diagonal ribs behind latissimus; abdominal serrations and exact muscle boundaries remain core-map work",
+      "Triceps largest shoulder mass; trapezius small triangle; 3-4 broad neck bundles; rounded posterior masseter; distal lower legs tendon/bone only"
+    ]
+  },
+  "fascia": [
+    {
+      "id": "thoracolumbar_fascia",
+      "kind": "fascia",
+      "contractile": false,
+      "closed": true,
+      "view": "top",
+      "fade_mm": 58,
+      "muscle_retain": 0.35,
+      "groove_gain": 0.0,
+      "landmarks": "Wide thoracolumbar dorsal fascia, bilateral withers behind to rump; back long only mild fullness",
+      "curve": [
+        {
+          "joint": "tail.1",
+          "local_mm": [
+            -38,
+            120,
+            70
+          ]
+        },
+        {
+          "joint": "tail.1",
+          "local_mm": [
+            95,
+            120,
+            65
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            168,
+            110,
+            -60
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            164,
+            90,
+            -70
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            146,
+            125,
+            -70
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            132,
+            135,
+            -90
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            105,
+            170,
+            -112
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            0,
+            170,
+            -95
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            -38,
+            145,
+            -80
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            -45,
+            90,
+            50
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gluteal_fascia",
+      "kind": "fascia",
+      "contractile": false,
+      "closed": true,
+      "view": "side",
+      "fade_mm": 55,
+      "muscle_retain": 0.75,
+      "groove_gain": 0.0,
+      "landmarks": "Gluteus medius upper anterior covering; rounded integrated rump",
+      "curve": [
+        {
+          "joint": "tail.1",
+          "local_mm": [
+            170,
+            135,
+            80
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            162,
+            -60
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            150,
+            100
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            170,
+            60,
+            -35
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            5,
+            148
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            125,
+            75
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            4,
+            -107
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fascia_lata_anterior",
+      "kind": "fascia",
+      "contractile": false,
+      "closed": true,
+      "view": "side",
+      "fade_mm": 48,
+      "muscle_retain": 0.52,
+      "groove_gain": 0.0,
+      "landmarks": "Broad taut fascia lata from short TFL under tuber coxae to patella; quadriceps beneath, not separate visible strip",
+      "curve": [
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            30,
+            70
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            24,
+            150
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            105,
+            260
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -10,
+            274
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -110,
+            255
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            51,
+            77
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            4,
+            21
+          ]
+        },
+        {
+          "joint": "{side}_hind.lower",
+          "local_mm": [
+            0,
+            45,
+            -41
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -100,
+            76
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            -100,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ventral_inguinal_fascia",
+      "kind": "fascia",
+      "contractile": false,
+      "closed": true,
+      "view": "side",
+      "fade_mm": 65,
+      "muscle_retain": 0.4,
+      "groove_gain": 0.0,
+      "landmarks": "Ventral abdominal and inguinal fascia; no independent contraction or edge groove",
+      "curve": [
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -90,
+            160
+          ]
+        },
+        {
+          "joint": "pelvis",
+          "local_mm": [
+            170,
+            -225,
+            186
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            170,
+            -299,
+            -70
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            170,
+            -265,
+            -70
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            170,
+            -182,
+            -120
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            170,
+            -207,
+            10
+          ]
+        },
+        {
+          "joint": "chest",
+          "local_mm": [
+            170,
+            -375,
+            20
+          ]
+        },
+        {
+          "joint": "spine.3",
+          "local_mm": [
+            170,
+            -518,
+            40
+          ]
+        },
+        {
+          "joint": "spine.2",
+          "local_mm": [
+            170,
+            -555,
+            0
+          ]
+        },
+        {
+          "joint": "spine.1",
+          "local_mm": [
+            170,
+            -522,
+            10
+          ]
+        },
+        {
+          "joint": "{side}_hind.upper",
+          "local_mm": [
+            40,
+            -245,
+            152
+          ]
+        }
+      ]
+    }
+  ],
+  "skin_layer": {
+    "confidence": "yaklaşık; bölgesel deri değerleri kaynakla sınırlandırıldı, yağ/bağ/kayma tahmini",
+    "source": "",
+    "note": "No measured horse-specific skin/fat map was available in this package. Geometry in mm. Bone-local ellipsoid regions blend C1, in listed order. These are engineering estimates.",
+    "default": {
+      "skin_mm": 2.5,
+      "fat_mm": 5.0,
+      "bind": 0.35,
+      "slide_mm": 12.0
+    },
+    "steps": 12,
+    "fat_diffusion_steps": 6,
+    "combined_limit_mm": 20.0,
+    "regions": [
+      {
+        "id": "neck",
+        "joint": "neck.2",
+        "local_mm": [
+          0,
+          0,
+          0
+        ],
+        "radius_mm": [
+          205,
+          300,
+          240
+        ],
+        "skin_mm": 2.7,
+        "fat_mm": 4.8,
+        "bind": 0.38,
+        "slide_mm": 12,
+        "bone_anchor": false,
+        "confidence": "yaklaşık"
+      },
+      {
+        "id": "head",
+        "joint": "head",
+        "local_mm": [
+          0,
+          -90,
+          120
+        ],
+        "radius_mm": [
+          180,
+          300,
+          300
+        ],
+        "skin_mm": 2.1,
+        "fat_mm": 1.8,
+        "bind": 0.72,
+        "slide_mm": 5,
+        "bone_anchor": false,
+        "confidence": "yaklaşık"
+      },
+      {
+        "id": "dorsal",
+        "joint": "spine.2",
+        "local_mm": [
+          0,
+          130,
+          0
+        ],
+        "radius_mm": [
+          195,
+          140,
+          420
+        ],
+        "skin_mm": 6.0,
+        "fat_mm": 3.5,
+        "bind": 0.6,
+        "slide_mm": 7,
+        "bone_anchor": false,
+        "source": "10.1007/s11259-026-11124-4",
+        "confidence": "skin site measured approximate; fat estimated"
+      },
+      {
+        "id": "ventral_trunk",
+        "joint": "spine.3",
+        "local_mm": [
+          0,
+          -325,
+          0
+        ],
+        "radius_mm": [
+          340,
+          230,
+          470
+        ],
+        "skin_mm": 2.8,
+        "fat_mm": 8.0,
+        "bind": 0.15,
+        "slide_mm": 22,
+        "bone_anchor": false,
+        "confidence": "yaklaşık"
+      },
+      {
+        "id": "shoulder_side",
+        "joint": "{side}_front.upper",
+        "local_mm": [
+          50,
+          140,
+          -70
+        ],
+        "radius_mm": [
+          195,
+          260,
+          220
+        ],
+        "skin_mm": 3.0,
+        "fat_mm": 6.0,
+        "bind": 0.3,
+        "slide_mm": 16,
+        "bone_anchor": false,
+        "confidence": "yaklaşık"
+      },
+      {
+        "id": "rump_side",
+        "joint": "{side}_hind.upper",
+        "local_mm": [
+          65,
+          80,
+          -55
+        ],
+        "radius_mm": [
+          220,
+          255,
+          230
+        ],
+        "skin_mm": 1.8,
+        "fat_mm": 6.5,
+        "bind": 0.2,
+        "slide_mm": 21,
+        "bone_anchor": false,
+        "source": "PMID37185892",
+        "confidence": "histology croup approximate; fat estimated"
+      },
+      {
+        "id": "flank",
+        "joint": "pelvis",
+        "local_mm": [
+          0,
+          -180,
+          175
+        ],
+        "radius_mm": [
+          315,
+          205,
+          240
+        ],
+        "skin_mm": 2.7,
+        "fat_mm": 7.8,
+        "bind": 0.12,
+        "slide_mm": 24,
+        "bone_anchor": false,
+        "confidence": "yaklaşık"
+      },
+      {
+        "id": "groin",
+        "joint": "{side}_hind.upper",
+        "local_mm": [
+          -30,
+          -185,
+          100
+        ],
+        "radius_mm": [
+          155,
+          165,
+          175
+        ],
+        "skin_mm": 1.0,
+        "fat_mm": 7.5,
+        "bind": 0.06,
+        "slide_mm": 27,
+        "bone_anchor": false,
+        "source": "10.1007/s11259-026-11124-4; PMID37185892",
+        "confidence": "skin site measured approximate; fat estimated"
+      },
+      {
+        "id": "chest_underside",
+        "joint": "chest",
+        "local_mm": [
+          0,
+          -315,
+          70
+        ],
+        "radius_mm": [
+          250,
+          180,
+          180
+        ],
+        "skin_mm": 2.8,
+        "fat_mm": 7.8,
+        "bind": 0.24,
+        "slide_mm": 18,
+        "bone_anchor": false,
+        "confidence": "yaklaşık"
+      },
+      {
+        "id": "axilla_loose_fold",
+        "joint": "{side}_front.lower",
+        "local_mm": [
+          -22,
+          4,
+          -45
+        ],
+        "radius_mm": [
+          62,
+          104,
+          55
+        ],
+        "skin_mm": 1.8,
+        "fat_mm": 3.2,
+        "bind": 0.02,
+        "slide_mm": 45,
+        "bone_anchor": false,
+        "confidence": "tahmin"
+      },
+      {
+        "id": "inguinal_loose_fold",
+        "joint": "{side}_hind.upper",
+        "local_mm": [
+          -30,
+          -180,
+          105
+        ],
+        "radius_mm": [
+          85,
+          105,
+          80
+        ],
+        "skin_mm": 1.3,
+        "fat_mm": 3.5,
+        "bind": 0.02,
+        "slide_mm": 42,
+        "bone_anchor": false,
+        "confidence": "tahmin"
+      },
+      {
+        "id": "scapular_crest",
+        "joint": "{side}_front.scapula",
+        "local_mm": [
+          55,
+          -165,
+          54
+        ],
+        "radius_mm": [
+          85,
+          140,
+          75
+        ],
+        "skin_mm": 2.7,
+        "fat_mm": 2.6,
+        "bind": 0.98,
+        "slide_mm": 2.0,
+        "bone_anchor": true,
+        "confidence": "yaklaşık"
+      },
+      {
+        "id": "tuber_coxae",
+        "joint": "{side}_hind.upper",
+        "local_mm": [
+          95,
+          135,
+          110
+        ],
+        "radius_mm": [
+          95,
+          95,
+          105
+        ],
+        "skin_mm": 2.8,
+        "fat_mm": 2.8,
+        "bind": 0.98,
+        "slide_mm": 2.0,
+        "bone_anchor": true,
+        "confidence": "yaklaşık"
+      },
+      {
+        "id": "patella",
+        "joint": "{side}_hind.lower",
+        "local_mm": [
+          55,
+          5,
+          36
+        ],
+        "radius_mm": [
+          95,
+          95,
+          100
+        ],
+        "skin_mm": 2.5,
+        "fat_mm": 1.8,
+        "bind": 0.98,
+        "slide_mm": 2.0,
+        "bone_anchor": true,
+        "confidence": "yaklaşık"
+      },
+      {
+        "id": "tibial_crest",
+        "joint": "{side}_hind.lower",
+        "local_mm": [
+          34,
+          -155,
+          0
+        ],
+        "radius_mm": [
+          90,
+          190,
+          90
+        ],
+        "skin_mm": 2.3,
+        "fat_mm": 2.0,
+        "bind": 0.96,
+        "slide_mm": 2.5,
+        "bone_anchor": true,
+        "confidence": "yaklaşık"
+      },
+      {
+        "id": "elbow",
+        "joint": "{side}_front.lower",
+        "local_mm": [
+          28,
+          15,
+          -30
+        ],
+        "radius_mm": [
+          82,
+          85,
+          83
+        ],
+        "skin_mm": 2.5,
+        "fat_mm": 2.3,
+        "bind": 0.94,
+        "slide_mm": 2.5,
+        "bone_anchor": true,
+        "confidence": "yaklaşık"
+      },
+      {
+        "id": "hock",
+        "joint": "{side}_hind.wrist",
+        "local_mm": [
+          0,
+          0,
+          0
+        ],
+        "radius_mm": [
+          100,
+          140,
+          100
+        ],
+        "skin_mm": 2.0,
+        "fat_mm": 1.4,
+        "bind": 0.99,
+        "slide_mm": 1.5,
+        "bone_anchor": true,
+        "confidence": "yaklaşık"
+      },
+      {
+        "id": "carpus",
+        "joint": "{side}_front.wrist",
+        "local_mm": [
+          0,
+          0,
+          0
+        ],
+        "radius_mm": [
+          90,
+          120,
+          90
+        ],
+        "skin_mm": 2.0,
+        "fat_mm": 1.4,
+        "bind": 0.99,
+        "slide_mm": 1.5,
+        "bone_anchor": true,
+        "confidence": "yaklaşık"
+      },
+      {
+        "id": "hind_shaft",
+        "joint": "{side}_hind.wrist",
+        "local_mm": [
+          0,
+          -195,
+          0
+        ],
+        "radius_mm": [
+          95,
+          245,
+          90
+        ],
+        "skin_mm": 2.0,
+        "fat_mm": 1.5,
+        "bind": 0.98,
+        "slide_mm": 2.0,
+        "bone_anchor": true,
+        "confidence": "yaklaşık"
+      },
+      {
+        "id": "fore_shaft",
+        "joint": "{side}_front.wrist",
+        "local_mm": [
+          0,
+          -150,
+          0
+        ],
+        "radius_mm": [
+          85,
+          200,
+          90
+        ],
+        "skin_mm": 2.0,
+        "fat_mm": 1.5,
+        "bind": 0.98,
+        "slide_mm": 2.0,
+        "bone_anchor": true,
+        "confidence": "yaklaşık"
+      }
+    ],
+    "sources": [
+      {
+        "doi": "10.1007/s11259-026-11124-4",
+        "note": "Topographic horse skin thickness; inguinal ~1 mm, dorsum ~6 mm; variable by site/breed; 15th-rib biopsy 3.06±0.75 mm."
+      },
+      {
+        "url": "https://pubmed.ncbi.nlm.nih.gov/37185892/",
+        "note": "2023 histology: croup dermis 1.764 mm + epidermis .036 mm; inner thigh dermis .824 + epidermis .049 mm. Histologic methods differ from gross/ultrasound."
+      },
+      {
+        "doi": "10.1186/s13028-016-0243-2",
+        "note": "Equid ultrasound at 3rd lumbar: skin+fat mean 7.1 mm at BCS≈5.5. Not fat alone; no direct subtraction across studies."
+      }
+    ]
+  }
+}

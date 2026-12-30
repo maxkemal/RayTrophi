@@ -14,6 +14,7 @@
 #include "OptixWrapper.h"
 #include "ColorProcessingParams.h"
 #include "SceneSelection.h"
+#include "Animation/DeferredCpuSkinning.h"
 #include "MeshEdit/ProfileSplineOverlay.h"
 #include "MeshEdit/SplineObject.h"
 #include "MeshEdit/SplineObjectLifecycle.h"
@@ -1116,6 +1117,7 @@ void SceneUI::handleMouseSelection(UIContext& ctx) {
                         obj_name = tri->getNodeName();
                     }
                     if (obj_name != gpu_picked_name) continue;
+                    if(auto mesh=std::dynamic_pointer_cast<TriangleMesh>(obj))RigAuthoring::refreshDeferredCpuMesh(*mesh);
                     if (obj->hit(r, 0.001f, closest_so_far, temp_rec)) {
                         hit = true;
                         closest_so_far = temp_rec.t;
@@ -1138,6 +1140,7 @@ void SceneUI::handleMouseSelection(UIContext& ctx) {
                 // here — once — right before we query it. GPU pick handles the common case,
                 // so this rarely fires; when it does it's a one-time cost on a click rather
                 // than a stall on every brush stroke.
+                RigAuthoring::refreshDeferredCpuSkinning(ctx.scene);
                 extern bool g_cpu_bvh_stale;
                 if (g_cpu_bvh_stale && ctx.scene.bvh) {
                     ctx.renderer.refitBVH(ctx.scene, ctx.render_settings.UI_use_embree);
@@ -2702,6 +2705,7 @@ void SceneUI::triggerDuplicate(UIContext& ctx) {
 }
 
 void SceneUI::performObjectMarqueeSelection(UIContext& ctx, float x1, float y1, float x2, float y2) {
+    RigAuthoring::refreshDeferredCpuSkinning(ctx.scene);
     ImGuiIO& io = ImGui::GetIO();
     if (!ctx.scene.camera) return;
 
@@ -2928,6 +2932,7 @@ void SceneUI::performObjectMarqueeSelection(UIContext& ctx, float x1, float y1, 
 void SceneUI::performObjectLassoSelection(UIContext& ctx, const std::vector<ImVec2>& points) {
     if (points.size() < 3) return;
 
+    RigAuthoring::refreshDeferredCpuSkinning(ctx.scene);
     ImGuiIO& io = ImGui::GetIO();
     if (!ctx.scene.camera) return;
 

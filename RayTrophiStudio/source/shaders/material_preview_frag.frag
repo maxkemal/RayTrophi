@@ -1221,7 +1221,7 @@ void main() {
     // or opacity; partial opacity also becomes legacy glass below. All of those
     // cases must retain the per-fragment classification path.
     if (RT_SPEC_GLASS && drawPhase == PREVIEW_PHASE_TRANSMISSION &&
-        (isImpostor ||
+        (isImpostor || previewAnatomyXray(mat) ||
          !rasterMaterialMayTransmit(mat.transmission, mat.opacity,
              validTexture(mat.transmission_tex), validTexture(mat.opacity_tex),
              graphOffset != MATPROG_NONE, (matFlags & PREVIEW_MAT_FLAG_BUBBLE) != 0u,

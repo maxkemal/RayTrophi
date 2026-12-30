@@ -1,5 +1,6 @@
 {
   "format": "raytrophi.rig", "version": 2, "id": "wolf", "label": "Wolf (anatomical)", "plan": "quadruped",
+  "motions": "wolf",
   "units": "metres, +Y up, +Z forward, +X left; rest pose, paws at y = 0",
   "notes": {
     "sourced": "humerus, radius, femur, tibia, skull and body length: scripts/fauna/creature_reference.json; metacarpal III 87.5 mm, metatarsal III 97.1 mm, calcaneus 57.2 mm: Baryshnikov 2015 (wolf, mostly Late Pleistocene)",

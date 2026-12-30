@@ -36,7 +36,7 @@ def primitive(row, grid=None):
                     + ((c*z-s*y)/radii[2])**2) - 1.) * radii.min()
 
 
-def surface(field, low, step):
+def surface(field, low, step, return_cells=False):
     # Surface nets: one vertex at the mean zero crossing of each active cell.
     inside = field < 0
     shape = np.array(field.shape)-1
@@ -65,7 +65,8 @@ def surface(field, low, step):
         reverse = ~inside[tuple(edge.T)]
         quad[reverse] = quad[reverse, ::-1]
         faces.extend((quad[:, [0, 1, 2]], quad[:, [0, 2, 3]]))
-    return low + (cells + vertices/counts[:, None])*step, np.vstack(faces)
+    out = low + (cells + vertices/counts[:, None])*step, np.vstack(faces)
+    return (*out,cells) if return_cells else out
 
 
 def mesh(spec):
@@ -161,3 +162,73 @@ def package(rig, profile, clips=None):
                 muscles=muscles, sides=profile["sides"], camera=profile["camera"],
                 region=profile["region"], landmarks=profile.get("landmarks", []),
                 names=rig.names, roles=profile["roles"])
+
+
+def build_structure_bones(rig, profile):
+    """Hip/thigh review skeleton. Midline bones are single, not mirrored twins.
+    The established whole-body drawing and skin consumer remain unchanged."""
+    region=set(profile["muscle_structure"].get("bone_ids",["coxa","femur","patella","tibia","fibula","calcaneus","talus"]))
+    scope={**profile,"bones":[b for b in profile["bones"] if b["id"] in region]}
+    bones=build(rig,scope)
+    for spec in profile["muscle_structure"]["axial_bones"]:
+        points,tri=mesh(spec)
+        joint=rig.names.index(spec["joint"])
+        bones.append(dict(id=spec["id"],name=spec["name"],side="mid",joint=joint,
+                          group="hip",points=rig.rest[spec["joint"]]+.001*points,
+                          triangles=tri))
+    return bones
+
+
+def tetra_surface(field, low, step):
+    """Topology-safe isosurface on a conforming six-tetrahedron lattice.
+    Every crossing of a lattice edge has a single welded index. No ambiguous
+    four-face edge of the one-vertex-per-cell surface-net representation.
+    """
+    field=np.asarray(field,float)
+    shape=np.asarray(field.shape);size=field.size
+    offsets=np.asarray(list(product((0,1),repeat=3)),int)
+    signs=field<0
+    active=np.zeros(tuple(shape-1),bool)
+    base=signs[:-1,:-1,:-1]
+    for o in offsets[1:]:
+        active|=signs[tuple(slice(x,x+n-1) for x,n in zip(o,shape))]!=base
+    cells=np.argwhere(active)
+    if not len(cells):raise ValueError("Empty tetra surface")
+    corners=np.ravel_multi_index((cells[:,None,:]+offsets).transpose(2,0,1),shape)
+    flat=field.ravel();all_edges=[];orient=[]
+    # Freudenthal split is face-compatible for every adjacent cube.
+    from itertools import permutations
+    for perm in permutations(range(3)):
+        a=np.zeros(3,int);ids=[0]
+        for ax in perm:
+            a[ax]=1;ids.append(int(a@[4,2,1]))
+        node=corners[:,ids]
+        mask=np.sum((flat[node]<0)*(1<<np.arange(4)),axis=1)
+        tet_pos=cells[:,None,:]+offsets[ids]
+        for case in range(1,15):
+            use=np.flatnonzero(mask==case)
+            if not len(use):continue
+            ins=[i for i in range(4) if case&(1<<i)]
+            out=[i for i in range(4) if not case&(1<<i)]
+            if len(ins)==1:
+                e=[(ins[0],j) for j in out];tris=[e]
+            elif len(out)==1:
+                e=[(j,out[0]) for j in ins];tris=[e]
+            else:
+                a,b=ins;c,d=out
+                # Four crossings in their quadrilateral cyclic order.
+                e=[(a,c),(a,d),(b,d),(b,c)];tris=[[e[0],e[1],e[2]],[e[0],e[2],e[3]]]
+            direction=tet_pos[use][:,out].mean(axis=1)-tet_pos[use][:,ins].mean(axis=1)
+            for tri in tris:
+                e=np.sort(node[use][:,np.asarray(tri)],axis=-1)
+                all_edges.append(e[:,:,0]*size+e[:,:,1]);orient.append(direction)
+    edge,inv=np.unique(np.concatenate(all_edges).ravel(),return_inverse=True)
+    n0=edge//size;n1=edge%size;d0=flat[n0];d1=flat[n1]
+    alpha=d0/(d0-d1)
+    p0=np.array(np.unravel_index(n0,shape)).T;p1=np.array(np.unravel_index(n1,shape)).T
+    p=np.asarray(low)+step*(p0+alpha[:,None]*(p1-p0))
+    t=inv.reshape(-1,3)
+    q=p[t];normal=np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0])
+    flip=np.einsum("ij,ij->i",normal,np.vstack(orient))<0
+    t[flip]=t[flip,::-1]
+    return p,t.astype(np.int32)

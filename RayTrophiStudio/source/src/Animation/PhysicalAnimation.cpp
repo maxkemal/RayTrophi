@@ -1,6 +1,9 @@
 #include "Animation/PhysicalAnimation.h"
 #include "PhysicalPose.h"
 #include "SecondaryMotion.h"
+#include "SecondaryPlaybackClock.h"
+#include "FleshSwing.h"
+#include "CinematicAnatomyRuntime.h"
 #include "FaceMotionInternal.h"
 #include "Animation/RigPoseView.h"
 #include "AnimationController.h"
@@ -15,6 +18,7 @@
 #include <cmath>
 #include <initializer_list>
 #include <mutex>
+#include <limits>
 #include <string_view>
 #include <unordered_set>
 
@@ -31,6 +35,9 @@ constexpr int maxFalls = 2;
 constexpr float radians = .01745329252f;
 std::mutex guard;
 std::unordered_map<std::string, Actor> actors;
+struct AuthoringClockEntry {std::weak_ptr<AnimationController> owner;std::string clip;AuthoredFrameClock clock;bool editing=false;};
+std::unordered_map<std::string,AuthoringClockEntry> authoredClocks;
+
 
 bool number(const Json& j, float& out, float low, float high) {
     if (!j.is_number()) {
@@ -419,6 +426,9 @@ bool command(SceneData& scene, const std::string& op, const Json& params, Json& 
             continue;
         }
         if (op == "secondary") {
+            // Optional independent skin sway; original rigid-link secondary controls unchanged.
+            if (params.contains("swing"))
+                return FleshSwing::configure(scene, model, params["swing"], output, error);
             return Secondary::configure(model, params, output, error);
         }
         auto it = actors.find(character);
@@ -662,23 +672,32 @@ void blocked(const std::string& character, float dx, float dz, float dt) {
 void clear() {
     std::lock_guard<std::mutex> lock(guard);
     actors.clear();
+    authoredClocks.clear();
     Secondary::clear();
+    FleshSwing::clear();
+    CinematicAnatomy::clear();
     Face::clear();
 }
 
 void release(const std::string& character) {
     std::lock_guard<std::mutex> lock(guard);
     actors.erase(character);
+    authoredClocks.erase(character);
     Secondary::release(character);
+    FleshSwing::release(character);
 }
 
 bool faceActive(const std::string& character) { return Face::active(character); }
 bool anyFaceActive() { return Face::anyActive(); }
 bool faceNeedsEvaluation(int frame) { return Face::needsEvaluation(frame); }
 
-bool facePoseChanged(const SceneData& scene, size_t index, const std::vector<Matrix4x4>& palette) {
-    return Face::poseChanged(scene.importedModelContexts[index], palette,
-                             scene.timeline.current_frame);
+bool facePoseChanged(const SceneData& scene, size_t index, const std::vector<Matrix4x4>& palette,bool includeSecondary) {
+    const bool face = Face::poseChanged(scene.importedModelContexts[index], palette,
+                                       scene.timeline.current_frame);
+    if(!includeSecondary)return face; // Rest does not evaluate the secondary shape layers.
+    std::lock_guard<std::mutex> lock(guard);
+    return face || FleshSwing::changed(scene.importedModelContexts[index].importName) ||
+           CinematicAnatomy::Runtime::changed(scene.importedModelContexts[index]);
 }
 
 namespace {
@@ -708,7 +727,7 @@ bool applySecondary(SceneData& scene, size_t index, float dt, std::vector<Matrix
     std::lock_guard<std::mutex> lock(guard);
     auto& model = scene.importedModelContexts[index];
     if (model.rigTemplateId.empty()) return false;
-    if (Face::active(model.importName)) ensureBindGlobals(model);
+    if (Face::active(model.importName) || CinematicAnatomy::Runtime::active(model)) ensureBindGlobals(model);
     if (model.rigJointGlobals.empty()) return false;
     static const Actor defaultPlacement;
     const Matrix4x4 world = placement(scene, model, defaultPlacement);
@@ -718,7 +737,53 @@ bool applySecondary(SceneData& scene, size_t index, float dt, std::vector<Matrix
     const bool faceChanged = Face::evaluate(model, world, dt, corrections);
     const bool changed = Secondary::evaluate(model, world, dt, corrections) || faceChanged;
     if (!corrections.empty()) publish(model, scene.boneData, world, corrections, palette);
-    return changed;
+    const bool fleshChanged = FleshSwing::evaluate(model, world, dt, palette);
+    const bool cinematicChanged = CinematicAnatomy::Runtime::evaluate(model, world, dt, palette);
+    return changed || fleshChanged || cinematicChanged;
+}
+
+void suspendAuthoringSecondary(const std::string& character) {
+    std::lock_guard<std::mutex> lock(guard);
+    // History anchor only: never release the configured swing/face/rigid states.
+    authoredClocks.erase(character);
+}
+
+bool applyAuthoringSecondary(SceneData& scene,size_t index,std::vector<Matrix4x4>& palette,
+                            const std::string& clip,float fps,double durationSeconds,
+                            bool timelinePlaying,bool editing) {
+    std::lock_guard<std::mutex> lock(guard);
+    auto& model=scene.importedModelContexts[index];
+    if(model.rigTemplateId.empty()||model.rigJointGlobals.empty())return false;
+    auto& entry=authoredClocks[model.importName];
+    const bool newOwner=entry.owner.lock()!=model.animator;
+    if(newOwner){entry={};entry.owner=model.animator;}
+    const bool changedClip=newOwner||entry.clip!=clip||entry.editing!=editing;
+    entry.clip=clip;entry.editing=editing;
+    const bool valid=std::isfinite(fps)&&fps>0.f&&std::isfinite(durationSeconds)&&durationSeconds>0.;
+    const int end=valid?static_cast<int>(std::min(std::floor(durationSeconds*fps),double(std::numeric_limits<int>::max()))):0;
+    const int frame=valid?std::clamp(scene.timeline.current_frame,0,end):0;
+    const float phase=valid?std::clamp(float(double(frame)/fps/durationSeconds),0.f,1.f):0.f;
+    // The selected authoring pose samples timeline frames even though the
+    // AnimationController was paused on entering Pose mode. Do not unpause it.
+    // A large seek or backwards/loop jump rebases only derivative history.
+    const auto clock=entry.clock.sample(frame,fps,timelinePlaying&&!editing&&valid&&!clip.empty(),changedClip,clip,phase);
+    static const Actor defaultPlacement;
+    const Matrix4x4 world=placement(scene,model,defaultPlacement);
+    const float determinant=world.determinant();
+    if(!std::isfinite(determinant)||std::abs(determinant)<1e-12f)return false;
+    Pose corrections,links;
+    const bool faceWasActive=Face::active(model.importName);
+    Face::evaluate(model,world,clock.dt,corrections,true);
+    // In Pose edit, the authored bone transforms remain the editor authority;
+    // keep the secondary link integrator/history without adding its rotation.
+    Secondary::evaluate(model,world,clock.dt,links,&clock);
+    if(!editing)for(const auto& [bone,delta]:links)corrections.emplace(bone,delta);
+    if(!corrections.empty())publish(model,scene.boneData,world,corrections,palette);
+    const bool faceChanged=faceWasActive&&Face::poseChanged(model,palette,scene.timeline.current_frame);
+    const bool fleshChanged=FleshSwing::evaluate(model,world,clock.dt,palette,&clock);
+    const bool cinematicChanged=CinematicAnatomy::Runtime::evaluate(model,world,clock.dt,palette,&clock);
+    const bool correctiveChanged=DNA::driveCorrectives(scene,index,palette);
+    return faceChanged||fleshChanged||cinematicChanged||correctiveChanged;
 }
 
 bool apply(SceneData& scene, size_t index, float dt, std::vector<Matrix4x4>& palette) {

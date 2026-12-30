@@ -3,7 +3,7 @@
 #include "scene_data.h"
 
 namespace PhysicalAnimation::Face {
-bool evaluate(SceneData::ImportedModelContext& model, const Matrix4x4& world, float dt, Pose& pose);
+bool evaluate(SceneData::ImportedModelContext& model, const Matrix4x4& world, float dt, Pose& pose,bool authoredClock=false);
 bool active(const std::string& name);
 bool anyActive();
 bool needsEvaluation(int frame);

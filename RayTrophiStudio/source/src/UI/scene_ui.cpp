@@ -2,6 +2,8 @@
 #include "../Fauna/FaunaSceneFeed.h"
 #include "Core/RuntimeSimulationClock.h"
 #include "Game/GameRuntime.h"
+#include "Game/GameStateMachine.h"
+#include "Hair/HairDynamicsClock.h"
 #include "PostProcess/PostService.h"
 #include "UI/VolumeMaterialUI.h"
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -3845,9 +3847,13 @@ void SceneUI::draw(UIContext& ctx)
     {
         ctx.scene.refreshSimulationForceFieldSnapshot();
         const auto& forceSnapshot = ctx.scene.getSimulationWorld().getForceFieldSnapshot();
-        const float currentTime = ctx.scene.timeline.current_frame / 24.0f; // matches the sim time base
-        ctx.renderer.getHairSystem().setDynamicsEnvironment(
-            forceSnapshot.empty() ? nullptr : &forceSnapshot, currentTime);
+        const float fps=std::max(1.f,float(ctx.render_settings.animation_fps));
+        const float currentTime=Game::studioPlayerAnimationTime(float(ctx.render_settings.animation_playback_frame-ctx.render_settings.animation_start_frame)/fps);
+        auto& hairs=ctx.renderer.getHairSystem();
+        hairs.setDynamicsEnvironment(forceSnapshot.empty()?nullptr:&forceSnapshot,currentTime);
+        // Rigid/gizmo grooms can update here without a skeleton. Skinned clock
+        // remains owned by the renderer's final-pose publication, not stale P.
+        if(hairs.getTotalStrandCount()>0)Hair::publishGuideDynamics(hairs,ctx.scene,ctx.renderer.finalBoneMatrices,currentTime,!Game::gameplayFrozen()&&(timeline.isPlaying()||(Game::playtestActive()&&(!Game::playtest().paused||Game::playtest().stepping_frame))),false);
     }
 
     const bool drawing = VegetationUI::branchTools(

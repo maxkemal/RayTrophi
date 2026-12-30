@@ -23,12 +23,14 @@
 #include "Prefab/LinkedPrefab.h"
 #include "Animation/AnimationData.h"
 #include "Animation/PhysicalAnimation.h"
+#include "Animation/DeferredCpuSkinning.h"
 #include "Animation/FaceMotion.h"
 #include "Animation/RigAnatomy.h"
 #include "Animation/RigBindingScope.h"
 #include "Animation/RigEditing.h"
 #include "Animation/RigIKTimeline.h"
 #include "Animation/RigSerialization.h"
+#include "CinematicAnatomyPersistence.h"
 #include "AreaLight.h"
 #include "ProjectViewFields.h"
 #include "AshDebrisSerialization.h"
@@ -1561,6 +1563,14 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
     } catch (...) {
     }
   }
+  // Scene-owned CPU demand snapshots can otherwise outlive the scene through
+  // old mesh references retained by the UI or the render device.
+  RigAuthoring::clearProjectDeferredCpuSkinning();
+#ifndef RT_PLAYER
+  // The Studio final/viewport OIDN filter borrows backend frame buffers.
+  // Drop its bindings before retiring those resources; it is recreated lazily.
+  if (!defer_backend_reset) renderer.releaseGpuDenoiserResources();
+#endif
   // Releases the wet paint atlas while the compute backend is idle and alive.
   for (const auto& hooks : Game::registry().hooks()) {
     if (hooks.before_project_open) hooks.before_project_open();
@@ -1677,8 +1687,10 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
       renderer.m_backend != g_viewport_backend.get()) {
     try {
       renderer.m_backend->waitForCompletion();
-      if (render_settings.use_vulkan) {
-        renderer.m_backend->rebuildAccelerationStructure();
+      if (auto* vkRender = dynamic_cast<Backend::VulkanBackendAdapter*>(renderer.m_backend)) {
+        // This is a project replacement, not a topology rebuild within the
+        // same project. Both independent devices must retire their old pose.
+        vkRender->resetForProjectReload();
       } else {
         renderer.rebuildBackendGeometry(scene);
       }
@@ -2656,6 +2668,7 @@ bool ProjectManager::saveProjectImpl(
           !fj.is_null()) {
         c["faceMotion"] = fj;
       }
+      CinematicAnatomyPersistence::saveContext(scene, ctx, c);
       j_contexts.push_back(c);
     }
     root["importedModelContexts"] = j_contexts;
@@ -4255,11 +4268,27 @@ bool ProjectManager::openProject(
     SCENE_LOG_ERROR("[ProjectManager] " + rigRuntimeError);
     return false;
   }
-  if (!scene.animationDataList.empty() &&
-      !scene.boneData.boneNameToIndex.empty()) {
-    renderer.initializeAnimationSystem(scene);
-    renderer.updateAnimationWithGraph(scene, 0.0f, true);
+  const bool initializeClips = !scene.animationDataList.empty() &&
+                               !scene.boneData.boneNameToIndex.empty();
+  if (initializeClips) renderer.initializeAnimationSystem(scene);
+  // Restore runtime-derived anatomy only after game rig members, materials,
+  // and animator/pose authorities are rebuilt. No GPU work on this thread.
+  simdjson::dom::array anatomyContexts;
+  if (!root["importedModelContexts"].get(anatomyContexts)) {
+    for (const auto element : anatomyContexts) {
+      simdjson::dom::element anatomyValue;
+      std::string_view character;
+      if (element["cinematicAnatomy"].get(anatomyValue) ||
+          element["importName"].get(character)) continue;
+      std::string anatomyError;
+      if (!CinematicAnatomyPersistence::restoreContext(
+              scene, std::string(character), sjsonToNlohmann(anatomyValue), anatomyError)) {
+        SCENE_LOG_ERROR("[ProjectManager] Cinematic anatomy fallback for " +
+                        std::string(character) + ": " + anatomyError);
+      }
+    }
   }
+  if (initializeClips) renderer.updateAnimationWithGraph(scene, 0.0f, true);
 
   // IMPORTANT: Do not push GPU data from this loader thread.
   // Backend can be switched/destroyed concurrently (e.g. project requests

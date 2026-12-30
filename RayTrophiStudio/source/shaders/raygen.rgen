@@ -365,6 +365,7 @@ layout(set = 0, binding = 40, rgba32ui) uniform uimage2D motionHistory1;
 const uint MAT_FLAG_MARBLE_VOLUME = (1u << 20);
 
 #include "rt_payload.glsl"
+#include "hair_transport_contract.glsl"
 #include "restir_gi_common.glsl"
 layout(set=0, binding=45, std430) writeonly buffer GiCandidates { GiPacked giOutput[]; };
 #include "svgf_motion_guide.glsl"
@@ -1015,6 +1016,7 @@ void main() {
     int diffuseBounceCount = 0;
     int transmissionBounceCount = 0;
     int resinBounceCount = 0;
+    uint hairBounceCount = 0u;
     // Resin is energy-preserving (thin/white coats don't decay throughput), so RR
     // can't terminate its paths and a full-depth GI run in a crowded scene blows the
     // GPU watchdog (TDR). Cap resin interactions to a small fixed budget — the base
@@ -1049,8 +1051,9 @@ void main() {
         bool useSkipGasVolumes = payload.skipGasVolumes;
         // Only the final SDF -> solid handoff excludes ALL volume boxes.
         // Gas -> SDF must keep its original interval for water absorption.
+        float nextTMin = hairBounceCount > 0u && hairBounceTag(payload.bounceType) ? HAIR_PATH_TMIN : T_MIN;
         float solidHandoffTMin = useSkipVolumeAABBs
-            ? plSolidHandoffTMin(payload.volumeTraversalMask, T_MIN) : T_MIN;
+            ? plSolidHandoffTMin(payload.volumeTraversalMask, nextTMin) : nextTMin;
 
         payload.radiance      = vec3(0.0);
         payload.attenuation   = vec3(1.0);
@@ -1169,7 +1172,8 @@ void main() {
         bounceRadiance = softClipFireflies(bounceRadiance, 64.0);
         radiance += bounceRadiance;
 
-        bool isTransparentPass = plIsTransparentPass(payload, rayDir);
+        bool isHairBounce = hairBounceTag(payload.bounceType);
+        bool isTransparentPass = !isHairBounce && plIsTransparentPass(payload, rayDir);
 
         // Record first substantive interaction even if this bounce terminates.
         float hitPosLen2 = dot(payload.scatterOrigin, payload.scatterOrigin);
@@ -1204,6 +1208,16 @@ void main() {
             diCandidate = diResult(firstHitPos);
 #endif
         if (!payload.scattered) break;
+        // Hair is its own transport class: no Lambert probe/photon anchor.
+        // Count continued hair interactions across intervening non-hair hits.
+        if (isHairBounce) {
+            lastBounceType = payload.bounceType;
+            if (hairBounceCount >= hairBounceBudget(payload.bounceType)) {
+                subBudgetCapped = true;
+                break;
+            }
+            ++hairBounceCount;
+        }
 
         // ── PHOTON CAUSTIC GATHER (Faz 2 / Dilim 2) ─────────────────────────
         // At the first diffuse vertex of the camera path, add the photon-map

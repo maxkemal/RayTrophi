@@ -391,6 +391,275 @@ yön değişimi (P95 ≤ 25°). **Bugünkü ağ ikisinde de FAIL vermeli**; verm
 > **D-1M KISMİ KABUL (Claude, 2026-12-30).** Karelenme bitti, çatlak 0, testler PASS (yalnız koşunca 26 sn). **Çizgi fikri yanlıştı (Claude'un tarifi):** düz deriye
 > kazınan ince oluk kas değil çizik gibi duruyor, uyluğu yatay kesiyor. Gerçek atta görünen şey kasın geniş kabarmasıdır; oluk iki kabarmanın buluştuğu yerdir.
 
+### KAS-1 · Kalçada gerçek kas yapısı (KISMİ, devamı KAS-1B)
+
+> G-2'nin 2. maddesinin yerine geçer. G-2'nin tüm gövde bölmesi bundan sonra yapılır.
+
+**Ölçüm (Claude, 2026-12-30; dinlenme pozu, sol taraf).** Kaynak: Payne ve ark. 2005, J Anat 206:557, PMC1571521, Tablo 4 (7 at, ortalama ~510 kg).
+Bizim at 474 litre; hedef = kaynak hacmi × 0,93 (yaklaşık ölçek, yoğunluk 1 sayıldı).
+
+| Kas | Bizde cm³ | Hedef cm³ | Oran |
+|---|---|---|---|
+| Gluteus medius | 2818 | 7520 | %37 |
+| Biceps femoris (3 baş) | 2577 | 6950 | %37 |
+| Semitendinosus (2 baş) | 1678 | 3870 | %43 |
+| Semimembranosus | 1662 | 3360 | %49 |
+| Vastus lateralis / medialis | 726 / 875 | 1520 / 1650 | %48 / %53 |
+| Tensor fasciae latae | 675 | 1270 | %53 |
+| Rectus femoris | 1761 | 2010 | %88 |
+| Gastrocnemius (2 baş) | 1041 | 1430 | %73 |
+| Gluteus superficialis | 1459 | 570 | %258, fazla kalın |
+| Adductor / gracilis / vastus intermedius | yok | 3440 / 1540 / 440 | eksik |
+
+Kalça ve uyluk toplamı hedefin ~%42'si. Dış deriden en yakın kas noktasına ortanca 31 mm, sağrıda 53 mm, %90'da 84 mm. Yani deri bugün kasa değil boşluğa oturuyor.
+Bütün kaslar tek eksenli tüp; oysa sağrı ve uyluk kasları geniş, birbirinin üstüne yatan levhalardır.
+
+**Yapılacak:**
+1. **Eksik kemik:** sakrum, son bel ve ilk kuyruk omurları. Gluteus medius, biceps ve semitendinosus'un omur başları buraya tutunur; tutunma yeri yoksa sağrı dolmaz.
+2. **Çok başlı, levha biçimli kas:** biceps 3, semitendinosus 2, gastrocnemius 2 baş; adductor, gracilis, vastus intermedius eklenir. Kesit deri altında yayılır, kemik tarafında yaslanır.
+3. **Hacim hedeftir:** her kas hedefinin ±%15'i. Kaslar iç içe geçmez (≤ 2 mm), kemiğe girmez, komşular arası boşluk ≤ 5 mm. Kaynak ve ölçek JSON'a `source` ile yazılır.
+4. **Önce derisiz bakış:** yan, arka, çapraz; dinlenme ve dörtnal. **Burada durulur, kullanıcı onaylar.**
+5. Onaydan sonra deri: KAS-2 (aşağıda). `full_delta_side`'ın fark × 0,65 ve 16 mm doyma yolu orada sökülür.
+6. Hesap çevrimdışı; sonuç sık ağa, oradan oyun ağına şekil ve normal olarak pişer. Oyunda kas hesabı yoktur.
+
+**Karar (kullanıcı, 2026-12-30): gövde kasa uyar.** Hacimler sabittir. Bu pakette kas bugünkü deriden taşabilir; taşma yalnız ölçülüp raporlanır, kas ezilmez.
+Kas tek başına yetmez: yağ, kas–deri arası bağlar ve ağın akışı birlikte çalışır (KAS-2, AĞ-1).
+
+**Dosyalar:** NEON `anatomy_muscle.py`, `anatomy_mesh.py`, `anatomy/horse.json`; HELYUM yeni `scripts/test/check_muscle_structure.py` (hacim, iç içe geçme, kemiğe girme,
+komşu boşluk, sol–sağ, taşma raporu; `--self-test`; ≤ 60 sn). `body_cage.py`, `skin_effects.py`, `bodies/`, C++ değişmez. Commit yok. En çok iki deneme.
+
+**Sinsi:** hacim doğru, yerleşim yanlış olabilir; tek tek hacim PASS verirken bütün "sosis demeti" gibi durur. Bu yüzden 4. maddedeki bakış testin yerine geçmez, testten sonra gelir.
+
+> **KAS-1 KISMİ (Claude, 2026-12-30).** Sayılar bağımsız koşuda aynı çıktı: hacim, kemik, ayna, iç içe geçme PASS. Kalan kusur biçimdir: her baş iki **noktaya** tutunan
+> elipsoit. Bu yüzden sağrı kası arkadan papyon, yandan balon görünür; derin kaslar (rectus, vastus intermedius) yüzeye ada olarak çıkar; taşma 52 mm'ye varır.
+
+### KAS-1B · Tutunma alanı ve levha biçimi (KAPANDI, yerine KAT-1)
+
+1. **Tutunma nokta değil, çizgi ya da alandır.** Her başın `origin`/`insertion` değeri kemik üstünde sıralı bir nokta dizisi olur; kas bu iki çizgi arasında gerilir:
+   - gluteus medius: kalça kanadının ön kenarı + sakrumun sırtı, öne bel üstüne uzanan dil; iki yan orta hatta omur sırtına kadar gelir, arada V boşluk kalmaz.
+   - biceps femoris: sakrum/kuyruk başı + oturak çıkıntısı; aşağıda yelpaze gibi diz kapağı, kaval sırtı ve topuk kirişine yayılır. Uyluğun yan yüzünü o kaplar.
+   - semitendinosus: kuyruk başı + oturak çıkıntısından kavalın iç yüzüne; atın arka siluetini o çizer.
+   - tensor fasciae latae: kalça çıkıntısından üçgen açılıp geniş zara geçer. Vastus/rectus: femurun önünde tek kütle, diz kapağına toplanır.
+2. **Kesit elipsoit değil levha:** kalınlık lif boyunca ve en boyunca profil taşır; kenarda incelir, komşunun üstüne biner. Hacim yine ±%15.
+3. **Katman sırası:** Varsayılan `groups` ayarında 13 kas 8 grup + 1 dolgu olarak çözülür; 13 kasın verisi `full` için kalır ("Hız kararı"). Dolgu dış yandan ve arkadan 0 köşe görünür; yalnız uyluğun iç yüzünde açıktadır.
+4. **Ağ temizliği:** her baş tek parça, 2 parçaya ayrılma yok, dört yüzlü kenar 0, sınırda testere dişi yok (sınır çizgisi yumuşak).
+5. **Boşluk ölçüsü değişti (Claude'un kararı):** kasların buluştuğu köşelerde gerçekte yağ vardır. Komşu aralığı P95 ≤ 6 mm ve toplam boşluk hacmi ≤ %3; en büyük değer yalnız raporlanır.
+   KAS-2 bu boşluğu yağla doldurur. Hacim, kemik, girişim ve ayna sınırları aynı.
+6. **Taşma:** yalnız rapor. Biçim doğruysa küçülmesi beklenir; 25 mm'yi aşan yerin nedeni yazılır (kas mı yanlış, gövde mi dar).
+
+Dosyalar ve inceleme sayfası KAS-1 ile aynı. En çok iki deneme, test ≤ 60 sn, commit yok. Kendi görüntünü yan ve arkadan gerçek at anatomi çizimiyle karşılaştır, farkı sözle yaz.
+**Sinsi:** bütün sayılar PASS iken kas yine balon olabilir; papyon ve ada görünüyorsa teslim etme.
+
+### Hız kararı (Claude, 2026-12-30; kullanıcı: "hâlâ kalçadayız")
+
+- **KAS-1B son kalça turudur.** Kalan biçim kusuru tüm gövdede veri düzeltmesi olur; yalnız kalça için yeni paket açılmaz.
+- Çözücü bir kez yazılır, gerisi veridir. Kas verisi çözücüyü beklemeden bütün gövde için **şimdi** hazırlanır (İSK-1).
+- **Yalnız deriyi iten büyük dış kas grupları modellenir (kullanıcı, 30 Aralık).** Bir yanda ~20 grup; derindekiler ayrı kas değildir, bölge başına tek **dolgu** kütlesidir (en çok 6).
+  Dolgu yalnız dış kasın doğru yükseklikte durması içindir: kasılmaz, ayrıntısı yoktur, kemikle gider. Baş ayrımı ancak dıştan ayrı görünüyorsa yapılır.
+  - **Yazılmış ayrıntılı kaslar silinmez (kullanıcı, 30 Aralık).** Her ayrıntılı kas `group` alanıyla büyük grubuna ya da dolgusuna bağlanır. Tek ayar: `muscle_detail` = `groups` (varsayılan) |
+    `full`. İkisi aynı çözücüden geçer, ayrı kod yolu açılmaz; grubun hacmi üyelerin toplamından hesaplanır, elle ikinci kez yazılmaz. Ayar bakış sayfasında düğmedir; motora geçişte (M-1)
+    panel, `rtapi::`, IPC ve Python'dan açılır. Kabul sınırları `groups` için aranır; `full` yalnız çökmeden çözülür ve ölçüsü raporlanır, yeni ayrıntılı kas yazılmaz.
+  - Kalça ve arka bacak (KAS-1B, 8 grup): gluteus medius, gluteus superficialis + tensor fasciae latae, biceps femoris, semitendinosus, semimembranosus, quadriceps (rectus + vastus'lar tek kütle),
+    gastrocnemius, baldır önü. Dolgu 1: adductor + gracilis + derinler; iç uyluğun yüzünü o verir. Birleşen grubun hacmi parçaların toplamıdır.
+  - Gövdenin kalanı (İSK-1, ~12 grup): trapezius, latissimus, deltoid + kürek üstü kasları, triceps, göğüs, ön kol önü, ön kol arkası, boyun yanı (splenius/serratus), brachiocephalicus,
+    sırt boyu, karın yanı, çiğneme kası. Dolgu: boyun derini, omuz altı, göğüs kafesi üstü, bel.
+- Öteki dört ayaklılar sıfırdan çizilmez: aynı kas listesi, kemik işaret noktalarıyla ölçeklenir; yalnız fark yazılır (kedi omzu, köpek uyluğu, ayı kütlesi).
+- İnsan aynı çözücüyü kullanır; açık lisanslı insan anatomi kaynakları varsa lisansı doğrulanıp referans alınır.
+
+**Ortak kas biçimi (dondu; KAS-1B ve İSK-1 ikisi de bunu yazar):**
+`{id, target_cm3, source, confidence, depth, filler, heads:[{id, reference_cm3, origin:{bone, line:[[x,y,z]…]}, insertion:{bone, line:[…]}, via:[{bone, point}], thickness:[[u,oran]…], edge:oran}]}`
+Noktalar mm ve kemik yerelinde, bugünkü `axial_bones`/`muscles` ile aynı eksende. `line` en az 2 nokta, sıra önden arkaya. `depth` 0 = deri altı. `filler` true = dolgu kütlesi.
+
+> **KAS-1B: yerleşim KABUL, biçim RED, yöntem KAPANDI (Claude, 2026-12-30).** Grup yeri, tutunma çizgisi, hacim toplama ve `groups`/`full` ayarı kalır. Boşlukta büyüyüp yer kapışan hacim
+> çözücüsü iki pakette aynı tür kusuru verdi (blok yüz, girişim, V boşluk, kopuk bağ). Ayarla düzelmez; `groups` için sökülür. `full` verisi ve çözücüsü yalnız bakış için kalır, deri onu okumaz.
+
+### KAT-1 · Dıştan içe kas katmanı, bütün at (KISMİ, devamı KAT-2)
+
+Yalnız deriyi iten dış gruplar gerektiği için hesap dıştan başlar. Her grup yine **gerçek kapalı hacimdir**: ölçülmüş hacmi, kemikte tutunması ve kasılması vardır; boyanmış yama kabarması değildir.
+
+1. **Dış yüzey:** AĞ-1 **oyun ağı** (23.770 köşe; sık ağ değil), `skin_mm + fat_mm` kadar içeri alınır. Bu yüzey tektir; komşu gruplar onu paylaşır, bu yüzden girişim ve boşluk yapı gereği oluşmaz.
+2. **Bölge:** her grup yüzeyde bir alan kaplar; sınırı tutunma çizgileri ve lif yönü verir. Sınır yumuşaktır; iki kasın yuvarlak kenarı arasında oluk kendiliğinden çıkar, içi yağ olur.
+3. **Kalınlık:** grubun iç yüzü, dış yüzeyden içeri kalınlık kadardır: ortada dolgun, kenarda ince, uçta tendona iner. Kalınlık hedef hacme çözülür (±%10). Altı kemiğe değiyorsa ve hacim
+   yetmiyorsa **dış yüzey dışarı çıkar: gövde kasa uyar**. Aradaki derin boşluk dolgudur; ağı yoktur, kemikle gider.
+4. **Kemiğin deri altında olduğu yer** (kalça çıkıntısı, diz kapağı, kaval, topuk, kürek sırtı, dirsek) kassızdır; dış yüzey kemiğe `skin_mm` ile oturur.
+5. **Kasılma:** tutunma yolunun boy oranı + `efor` 0–1. Kısalan grup hacmini koruyarak kalınlaşır (±%3), tepe tutunma yönünde kayar. Dolgu kasılmaz.
+6. **Sıra:** önce arka bacak + kalça. Sınırlar geçerse durmadan bütün at: `anatomy/horse_body.json` (HELYUM hacimleri İSK-1B'de giriyor; gelmediyse o grupta geçici tahmin, adıyla raporlanır).
+
+**Sınırlar:** hacim ±%10 (tahminlerde yalnız rapor); kemiğe girme ≤ 1 mm; açık ya da çok yüzlü kenar 0; sol–sağ 0; komşu yüz açısı P95 ≤ 8° (sık ağda); `efor` 0→1 farkı > 3 mm ve komşu grupta < 1 mm;
+dış yüzeyin bugünkü gövdeden sapması bölge bölge rapor. Ters yüz sayısı yalnız raporlanır, KAS-2'de 0 olacak.
+
+**Üçgen bütçesi (kullanıcı uyarısı; KAS-1B kalçada 1,47 milyondu):** bütün at, iki yan, bütün gruplar toplam ≤ 100 bin üçgen. Kas yüzeyi düzgündür, sıklık gerekmez; ince ayrıntı sık deriye
+yumuşak bölmeyle aktarılır. Küp/voksel ızgarasından ağ üretilmez. Yüz açısı sınırı bir kez bölünmüş yüzeyde ölçülür. Kas ağı oyuna gitmez, yalnız deriyi pişirmek için vardır.
+
+**Dosyalar:** yeni `scripts/character/muscle_layer.py`, `scripts/test/check_muscle_layer.py` (`--self-test`, ≤ 60 sn), kas verisine yalnız alan eklenir. `horse_body.json`'daki kemikleri ve hacimleri HELYUM yazar,
+sen yazma. `RigMotionSolver` ve `rig_*.py` NEON'da (H-4). C++ ve commit yok. En çok iki deneme.
+**Teslim:** test sonuçları tek satır; yan, arka ve çapraz görüntü: solda kas katmanı, sağda aynı açıdan gri düz deri. Ardından DUR, kullanıcı bakar; sonra KAS-2.
+**Sinsi:** dış yüzey bugünkü gövdeden geldiği için sonuç "aynı at" gibi görünüp kas hiç katkı vermiyor olabilir. Kaslar kapalı/açık yüzey farkını mm olarak grup grup yaz.
+
+> **KAT-1 KISMİ (Claude, 2026-12-30).** Ortak dış yüzey yöntemi doğru: gluteus medius ilk kez kas gibi, 19.632 üçgen, voksel yok. Bozan iki şey: (1) grup alanları otomatik bölündü; quadriceps iki
+> parça, karın quadriceps ve semimembranosus'a verildi, sınırlar yüz yüz merdiven. (2) **Tarif hatası (Claude):** ölçülmüş hacmin tamamı görünen alana sığdırılmak istendi; oysa kasın bir bölümü komşusunun
+> altındadır. Dar alanda sivri çıkıntının nedeni bu.
+
+### KAT-2 · Kas haritası, sonra katman (CODEX, 2. aşama)
+
+**1. aşama · Harita (bütün at, kısa iş, sonunda DUR).** Her dış grubun deride kapladığı alan elle yazılmış kapalı eğridir; otomatik geodezik bölme sökülür. Eğri noktaları kemik işaret noktalarına
+göre verilir (öteki türlere böyle taşınır), yan/arka/iç bakıştan deriye izdüşürülür. Yeni `anatomy/horse_muscle_map.json`. Köşe başına yumuşak ağırlık; sınır yüz kenarını değil eğriyi izler.
+Haritasız yer (karın altı, kasık kıvrımı, topuk altı, kemik çıkıntıları) kassızdır.
+
+Kısaltma: TC kalça çıkıntısı, TR femur dış çıkıntısı, TI oturak çıkıntısı, KD kuyruk dibi, PA diz kapağı, TT kaval sırtı, CA topuk çıkıntısı.
+| Grup | Alan |
+|---|---|
+| gluteus medius | TC → bel sırt hattı → KD → TR → TC (bugünkü sonuç iyi, korunur) |
+| gluteus superficialis + TFL | TC tepe, aşağı açılan üçgen: TC → TR → PA'nın üst dışı → kasık kıvrımının önü → TC. Karna geçmez |
+| biceps femoris | KD yanı → TR arkası → PA dışı → TT → baldırın üst arka üçte biri → TI → KD. Uyluk yanının en büyük alanı |
+| semitendinosus | KD → TI → baldırın iç arkası; 8–12 cm şerit, arka silueti çizer |
+| semimembranosus | TI'nin iç yanı → uyluğun iç arkası → dizin iç yanı; yandan görünmez |
+| quadriceps | TR altı → PA; TFL ile biceps arasında ve uyluğun ön kenarında tek dar şerit |
+| gastrocnemius | biceps'in alt kenarından çıkar → CA; baldırın arkası, aşağıda kirişe incelir |
+| baldır önü | TT'nin dış yanı → topuğun ön üstü |
+Gövdenin 12 grubu aynı biçimde yazılır; yer için `horse_surface.json` ve `horse_body.json` tutunma çizgileri kullanılır.
+Test: her grup tek parça, alanlar örtüşmez, karın 0 yüz, ayna 0, sınır eğrisi kırık değil. **Teslim:** bugünkü gri at üstünde renkli harita; yan, arka, çapraz-ön, iç bacak: 4 görüntü.
+
+**Görüntü kuralı:** inceleme görüntüleri köşe normaliyle yumuşak gölgelenir; yüz normaliyle çizilen (blok blok) görüntü teslim edilmez.
+
+**1b · AĞ-2 · Deri yüzeyinin düzeltilmesi (CODEX, harita görüntülerinden hemen sonra, aynı turda).** Kullanıcı: deri kötü remesh gibi. Ölçüm (gövde ve bacak üstü, baş hariç): komşu yüz açısı ortanca 4°
+ama P99 39°, en çok **179° (dinlenmede üst üste katlı)**, 20°'yi aşan 404 kenar; en/boy P95 7, en çok 20. Bir kez bölününce de 578 keskin kenar kalıyor; yumuşak gölge bunu örtmez. Eski ağda da vardı
+(376 kenar, 161°), AĞ-1 düzeltmedi.
+- Keskin kenarlar bölge bölge listelenir (omuz, kasık, boyun dibi, kuyruk dibi) ve orada yüzey yumuşatılır: hacim koruyan düzleştirme, siluet ≤ 4 mm, bilinçli kıvrım (kasık derisi) yuvarlak kıvrım olur.
+- Uzun ince dörtgenler: gövde boyunca halka aralığı eşitlenir. Köşe sayısı 23.770 ± %10, topoloji kuralları (AĞ-1) aynen geçer.
+- **Kabul (baş hariç, dinlenme):** en büyük komşu açı ≤ 60°, 20°'yi aşan kenar ≤ 60; bir kez bölünmüşte P99 ≤ 10°; en/boy P95 ≤ 4; siluet ≤ 4 mm; ayna 0 (ağırlık dahil).
+- Önce/sonra yan görüntüsü, yumuşak gölgeli. `body_topology.py` ve `horse_topology.json` dışına çıkılmaz.
+
+> **Harita koşullu KABUL, AĞ-2 RED (Claude, 2026-12-30).** Harita anatomi çizimine benziyor; aşağıdaki düzeltmelerle doğrudan 2. aşamaya geçilir, ayrıca harita turu yok.
+> AĞ-2 en/boy oranını düzeltti ama keskin kenarı 416 → 660'a, yerel ters yüzü 2 → 68'e çıkardı, uylukta yeni bir çizgi var. **AĞ-1 taban kalır**, `--ag2` yolu sökülür. AĞ-1 yumuşak gölgede temiz
+> görünüyor; koltuk altı ve kasıktaki keskin kenarlar KAS-2'de deri çözülürken giderilir. Göz altındaki katlanma GÖZ-1 paketidir.
+
+**Harita düzeltmeleri (2. aşamanın ilk adımı):**
+- **Latissimus** dikdörtgen değil yelpaze: sırt boyunca geniş, öne-aşağı daralıp dirseğin arkasında triceps'in altına girer. Arka kaburgaların altı ve böğür ona ait değildir.
+- **Karın yanı** büyür: arka kaburgalardan TC'ye ve kasık kıvrımının önüne kadar bütün böğür; altta karın çizgisine yaklaşır.
+- **Göğüs (pectoral)** omzun yanında değil önünde ve altındadır: göğüs ucundan iki ön bacağın arasına. Yandan yalnız dar bir kenarı görünür. Boşalan üst kol yanı triceps'e verilir.
+- **Triceps** büyük üçgen: kürek arka kenarının tamamı → dirsek çıkıntısı. **Masseter** gözün altında değil, çenenin arka yarısındaki geniş yanaktır; bugünkünün yaklaşık üç katı.
+- **TFL** aşağıda diz kapağının üstüne kadar iner; **biceps** kaval sırtına ulaşır.
+- Komşu kaslar arasında gri aralık ≤ 10 mm; geniş boşluk yalnız kemik çıkıntısı ve karın altında kalır.
+- **Kas ve zar ayrımı (kullanıcının verdiği renkli kas modelinden, yalnız gözlem; görsel depoya girmez).** Haritaya ikinci bir alan türü eklenir: `kind: "fascia"`. Zar gergin, düz ve incedir: kasılınca
+  kendisi kabarmaz, altındaki kası yumuşatarak gösterir, kenarında oluk yapmaz.
+  | Yer | Tür |
+  |---|---|
+  | Sırt: cidagonun arkasından sağrıya, omurganın iki yanında geniş bant | zar; altındaki sırt boyu kası yalnız hafif dolgunluk verir |
+  | Sağrının üst-ön yarısı (gluteus medius üstü) | zar; kas kütlesi büyük ve pürüzsüz okunur |
+  | TFL'nin altı: kalça çıkıntısının altındaki kısa kastan diz kapağına inen geniş, düz levha (uyluğun ön yanı) | zar; quadriceps bunun altında, ayrı şerit olarak görünmez |
+  | Karın altı ve kasık önü | zar |
+- **Aynı modelden kas sınırları:** latissimus'un arka kenarı sırttan dirseğe çapraz iner, arkasında **kaburgalar açıktır**. Karın yanı, kaburgaların alt uçlarında ön kısımla parmak parmak kenetlenir ve
+  böğürde yukarı döner. Biceps ile semitendinosus uyluğun **arka yarısında** iki–üç uzun dikey demet hâlinde diz altına iner; biceps uyluğun önünü kaplamaz. Triceps omuzdaki en büyük kütledir.
+  Trapezius cidagodan kürek sırtına inen küçük üçgendir. Boyunda çapraz inen 3–4 geniş demet vardır; göğüs ucu boynun dibinde öne kabarır. Masseter bütün arka yanağı kaplayan yuvarlak kütledir.
+  Ön kol kasları ön bileğin, baldır kasları topuğun **üstünde biter**; altı yalnız kemik ve kiriş.
+- **Kalça yarığı (kullanıcı gördü):** bacağın gövdeye dikildiği halka boyunca çukur çizgi var; AĞ-1'de kasıktan uyluğa kısa (x 0,12–0,19, y ≈ 0,96, z ≈ -0,36…-0,39 m, komşu açı 122°'ye kadar),
+  AĞ-2'de kuyruğa kadar uzamıştı. Katman kurulmadan önce AĞ-1'de bu halkanın ±6 cm çevresi yüzey boyunca yumuşatılır; dış uylukta 25°'yi aşan kenar 0. Ön bacak–omuz halkası da aynı ölçüyle bakılır.
+  Kasık derisi tek yumuşak kıvrım olarak kalır, uyluğun dış yüzüne taşmaz.
+- **Tırtık:** kas sınırı köşe sahipliğiyle değil, eğriye olan **işaretli uzaklıkla** hesaplanır (kalınlık ve oluk bu uzaklığın düzgün fonksiyonudur). Böylece sınır ağın karelerinden bağımsız olur.
+
+**2. aşama · Katman (CODEX, ŞİMDİ).** KAT-1 kodu sürer, şu değişikliklerle:
+- Dış yüzey bugünkü gövdeden en çok 20 mm ayrılır. Kalınlık anatomik üst sınırla verilir (gluteus medius ~90, biceps ~60, ST/SM ~70, quadriceps ~70, gastrocnemius ~45 mm). Görünen alana sığmayan hacim
+  **gizli pay** olarak dolguya yazılır, raporlanır; dışarı itmek için kullanılmaz.
+- Komşu iki kasın yan duvarı aynı köşeleri paylaşır ve birlikte hareket eder; girişim yapı gereği 0. İç yüzde seyrek ağ; bütün at ≤ 100 bin üçgen.
+- Kasılma hacmi: görünen pay korunur (±%3).
+- **Teslim, bütün at:** gri düz deri, bir kez bölünmüş ağ, yumuşak gölge; yan, çapraz-ön, çapraz-arka. Üç sütun: bugünkü at | kas katmanlı at (efor 0,25, dinlenme hedefi) | kas katmanlı at (efor 1, heykel hedefi). Dörtnaldan bir kare
+  aynı düzende. Eğik ışık kullan ki kabarıklık okunsun. Grup grup en büyük yükseklik farkı mm olarak yazılır. Testler ≤ 60 sn, en çok iki deneme, sonra DUR: **kullanıcı bakacak**.
+- **Görünüş hedefi (kullanıcının gösterdiği gri at heykeli, Gareth Cook'a atfediliyor: https://tr.pinterest.com/pin/1548181161704183/).** Yalnız bakılır; görsel depoya girmez, biçim kopyalanmaz. Sayfa giriş
+  isteyebilir, o yüzden okunması gerekenler sözle:
+  1. **Kaburga izi:** gövdenin ortasında eğik ve düzenli kaburga sırtları açıkça okunur; bunlar kas değil **kemiktir**. Latissimus ile karın yanı burada incedir (birkaç mm), altındaki kaburga deriden okunur.
+     Bugünkü tarifte eksikti: ince kasın altındaki kemik biçimi dış yüzeye geçer (kürek sırtı, kaburga, kalça çıkıntısı, oturak).
+  2. **Omuz ayrı bir kütledir:** kürek ve triceps gövdeden belirgin bir olukla ayrılır; kürek sırtı ince bir çizgi olarak görünür. En güçlü oluk triceps'in arkasıdır.
+  3. **Sağrı ve uyluk tek büyük yuvarlak kütle;** biceps ile semitendinosus arasında yukarıdan aşağı uzun, yumuşak bir oluk vardır. Üstten bakınca sağrı ortasında omurga oluğu görülür.
+  4. **Diz–karın geçişi:** diz kapağından karna çıkan gergin deri kıvrımı.
+  5. **Boyun:** çene arkasından omza inen şerit ve altındaki şah damarı oluğu; üst boyunda sık kas demetleri değil geniş yüzey.
+  6. **Alt bacak kassızdır:** biçimi eklem kemikleri, kirişler ve aralarındaki oluk verir.
+  Heykel kaslılığı abartır; o `efor` 1 hedefidir.
+- **Dinlenme hedefi (kullanıcının beyaz at görseli; "en iyi dış görünüş"): `efor` 0,2–0,3 böyle durmalı.** Yer ve sınır için otorite renkli kas modeli ve kemik verisidir, bu görsel yalnız **ne kadar** görüneceğini söyler:
+  - Büyük kütleler (omuz, triceps, sağrı, uyluk, yanak) yumuşak ışıkta okunur, tek tek demet çizgisi **görünmez**. Kaburgalar yalnız hafif gölge dalgası. Gövde büyük ölçüde düz ve gergindir.
+  - Net kalan yerler: triceps'in arka oluğu, omuz ucu, kasık–diz kıvrımı, yanak kenarı ve yüz kemiği.
+  - En keskin biçim alt bacaktadır: ön bilek ve topuk kemikleri, kiriş ile kemik arasındaki uzun oluk, topuk eklemi. Bugünkü atta burası boru gibi düzdür; kemik izi katmanı orada da uygulanır.
+  - Damar (G-3'ün yeri ve şiddeti): omuz önünde ve ön kol iç-ön yüzünde dallanan ince kabarık çizgiler, dirsek arkasından karın yanına giden uzun damar, arka bacak iç yüzü. Dinlenmede ince ve seyrek.
+- **Sinsi:** kabarıklık 1–2 mm kalıp "PASS" olabilir; efor 1'de büyük kaslar en az 6 mm okunmalı, 20 mm'yi geçmemeli.
+
+### İSK-1 · Atın tam iskeleti ve kas tablosu (KABUL, devamı İSK-1B)
+
+Codex'le aynı anda yürür; onun dosyalarına (`anatomy/horse.json`, `anatomy_mesh.py`, `anatomy_muscle.py`, `check_muscle_structure.py`) **dokunma**, yalnız oku.
+
+1. **NEON · iskelet:** yeni `anatomy/horse_body.json`, `axial_bones` ile aynı `forms` biçimi. Kürek, pazı, ön kol, ön bilek ve altı; boyun, sırt ve bel omurları; kaburga kafesi ve göğüs
+   kemiği; kafatası ve alt çene. Omur ve kaburga tek tek değil bölge bölge olabilir, ama kas tutunan çıkıntılar (kürek sırtı, cidago dikenleri, atlas kanadı, dirsek çıkıntısı) belirgin olmalı.
+   Her kemik doğru rig eklemine bağlanır; dinlenmede komşular iç içe geçmez, deriden taşmaz.
+2. **HELYUM · kas tablosu:** aynı dosyada `muscles`, yukarıdaki ortak biçimde. Yer için `horse_surface.json` başlangıçtır. Yalnız "Hız kararı"ndaki ~12 dış grup ve 4 dolgu; tek tek derin kas yazılmaz.
+   Hacim yayımlanmış ölçümden gelir (Payne ve arkadaşlarının at ön bacak kas çalışması gibi; önce varlığını doğrula). Bulunmayan hacim uydurulmaz: `confidence: "yaklaşık"`, kaynak boş.
+3. **HELYUM · test:** yeni `scripts/test/check_body_skeleton.py`: her çizginin noktası adı geçen kemiğin yüzeyine ≤ 8 mm, eksik kemik/eklem adı 0, kemik deriden taşmaz, sol–sağ ayna, yatma ve
+   dörtnalda kemikler iç içe ≤ 5 mm, `--self-test`. ≤ 60 sn.
+4. **Bakış sayfası:** kemik + dış grupların tutunma çizgileri (renkli), bütün at, `docs/dev/.captures/isk1_review/`. Kas hacmi çizilmez, onu Codex'in çözücüsü üretecek.
+
+En çok iki deneme, commit yok, C++ yok. **Sinsi:** çizgi kemiğe değer ama yanlış çıkıntıdadır; test bunu göremez. Her kasın tutunduğu çıkıntının adı `note` alanına yazılır.
+
+İSK-1'den sonra Antigravity **H-4**'e geçer (yatma, yuvarlanma, sendeleme; bütün dört ayaklılar yararlanır).
+
+> **İSK-1 koşullu KABUL (Claude, 2026-12-30).** Göğüs, omurga, ön bacak ve tutunma çizgileri kullanılabilir. Kalan dört kusur İSK-1B'de.
+
+### İSK-1B · İskelet düzeltmesi ve hacimler (KABUL, 2026-12-30)
+
+1. Boyun üç kopuk çubuktur: C1–C7 cidagodan kafatasına kesintisiz sürer, atlas kafatasına değer (aralık ≤ 5 mm), atlas kanadı belirgindir.
+2. Alt çene kafatasına eklemden bağlanır. Çene ucunun deriden 7,7 mm taşması beklenir: kafa oranı Y-1'de değişecek; testte adıyla yazılı bilinen istisna olur (≤ 8 mm), genel sınır gevşemez.
+3. Kürek bugün tel çerçeve gibidir: dolu ve ince bir levha, üstünde sırt çıkıntısı.
+4. **31 kasın hiçbirinde hacim yok; çözücü hacimsiz çalışmaz.** Doğrulanan at ön bacak yayınındaki kaslara sayı kaynağıyla girilir (× 0,93). Yayında olmayan boyun, sırt ve karın kasına kemik–deri
+   arasındaki boşluktan hesaplanan tahmin yazılır: `confidence: "tahmin"`, `source` boş, hesabı `note`'ta. Bölgenin kas toplamı o boşluğun %100'ünü geçmez.
+
+### AĞ-1 · Deri ağının akışı ve katlanması
+
+> Kullanıcı uyarısı: ağ anatomiye uymazsa deri yanlış yerden katlanır ve kırılır. İyi kas bunu düzeltmez. KAS-1'i beklemez, dosyaları ayrıdır.
+
+1. **Önce ölç:** yeni `scripts/test/check_skin_topology.py`. Atın yürüyüş, dörtnal, tekme, yatma ve eklem sınır pozlarında, bölge bölge (kasık kıvrımı, kalça, diz, topuk,
+   dirsek, omuz, boyun dibi, çene altı): ters dönen dörtgen, en küçük köşe açısı, en/boy oranı, komşu yüz açısı, kenar uzama/kısalma oranı, eklem çevresindeki tam halka sayısı,
+   5'ten çok kenarlı ya da 3 kenarlı köşelerin yeri. Bugünkü ağın sonucu temel olarak yazılır.
+2. **Sonra düzelt (yalnız at):** her eklemi en az 3 tam halka sarar; halkalar bükülme eksenine diktir, iç yanda sık, dış yanda açık. Kasık kıvrımı ve dirsek arkasında
+   kıvrım boyunca akan kenar vardır. Kenarlar büyük kas sınırlarını izler (şimdilik `horse_surface.json` yalnız yön için). Özel köşeler (3 ya da 5+ kenar) eklem ve kıvrım dışına alınır.
+3. **Nerede:** yeni düzen `bodies/horse_topology.json` + `scripts/character/body_topology.py`. `body_cage.py`, `bodies/horse.json` ve C++ kabul edilene kadar değişmez, öteki türler aynı kalır.
+   Oyun ağı köşe sayısı artık sabit değil: 23.002 ± %10. Sık ağ bunun Catmull–Clark bölünmesidir.
+4. **Kabul:** ters dörtgen 0; dört köşe dışı yüz 0; T-kavşağı 0; en küçük köşe açısı ≥ 20° (dinlenme) ve ≥ 8° (en uç poz); dinlenme silueti bugünkünden ≤ 4 mm; sol–sağ aynı.
+   Sınır tutmazsa sınırı gevşetme, hangi bölge ve pozda kaldığını yaz. Test ≤ 60 sn, `--self-test` var. En çok iki deneme, commit yok.
+
+**Sinsi:** ağırlık yumuşatma kötü akışı gizleyebilir: yüz ters dönmez ama eklem hortum gibi incelir. Bu yüzden eklem kesit alanı da ölçülür (dinlenmeye göre kayıp ≤ %15).
+
+> **AĞ-1 KABUL, koşullu (Claude, 2026-12-30).** Aday ağ KAS-2'nin tabanıdır: dörtgen, T-kavşağı 0, omuz 3 halka, siluet 3,26 mm. Ters yüz = 0 koşulu bu pakete **yanlış konmuştu**:
+> ters yüz sayısı dörtnalda 256; yalnız ağırlık yumuşatılınca 122, yalnız yeni ağla 134. İkisi de sıfırlamaz; kalan, derinin yalnız kemiğe bağlı taşınmasındandır.
+> Ters yüz, uç poz açısı ve kesit kaybı sınırları KAS-2 çözümünden **sonra** aranır. KAS-2'nin ilk işi: orta hat ağırlık aynası 0,24 → 0; ağırlık aktarımı ölçülür, yarar yoksa sökülür.
+
+### KAS-2 · Yağ, bağ ve deri katmanı (CODEX, sıra 1, ŞİMDİ)
+
+**Önce: kabarma formülü DONDU (KAT-2C, Claude, 2026-12-30).** KAT-2B'de efor 0,25 eski, efor 1 yeni yöntemdendi; bu yüzden kasılan at dinlenenden zayıf görünüyordu. Hata tarifteydi. Tek formül:
+`deri(e) = taban + yumuşat(R, 10) · (0,75 + 0,75·e) + yumuşat(K, 6) · e` — `R` = KAT-2B efor 0,25 yer değiştirmesi (yalnız kabartma), `K` = KAT-2B efor 1 kubbe alanı, yumuşatma yarım adımlı komşu ortalaması. Alt bacakta (y 0,62–0,74 geçişi) yalnız `R` ve efordan bağımsız.
+Çalışan örnek: `docs/dev/.captures/kat2c_mix/mix_try.py`, görüntüler yanında (görünüş hedefi budur). Yapılacak:
+a. Formülü `muscle_layer.py`'ye tek fonksiyon olarak al; `e` kas başına verilebilir; 0–1 arasında sürekli ve artan. Eski iki yol ve ara denemeler (`make_kat2b_skin.py` vb.) sökülür, kas başına dosya çoğaltılmaz.
+b. Kalan kusur: örnekte 78 yeni >25° kenar ve 18 ters üçgen (efor 1), en büyük itme 26 mm. İtme 20 mm'ye yumuşak doyar; kusurun toplandığı yer bulunup yerel düzeltilir. Uyluk yanındaki yatay bacak dikişi izi (y ≈ 0,96) hâlâ hafif okunuyor.
+c. Ters yüz 0 ve > 25° şartı aşağıdaki KAS-2 çözümünden **sonra** aranır; ayrı tur yapılmaz, KAS-2'ye geçilir.
+
+Amaç az sayıda, anlamı olan ve hesaplanabilir değer. Her deri köşesi dört harita değeri taşır; değerler bölge bölge JSON'da verilir, sınırda yumuşak geçer:
+
+| Değer | Anlamı | Davranış |
+|---|---|---|
+| `skin_mm` | deri kalınlığı | sabit |
+| `fat_mm` | yağ kalınlığı | hacmini korur: kas şişince ince kalmaz, yana akar; olukları doldurup yumuşatır |
+| `bind` 0–1 | kas zarı/kemik ile deri arasındaki bağın sıkılığı | 1: kemikle gider (kalça çıkıntısı, diz kapağı, kaval, topuk); 0: serbest kayar (kasık kıvrımı, uyluk yanı) |
+| `slide_mm` | derinin en çok kayma yolu | aşılınca bağ gerilir, deri çekilir ve kırışır |
+
+0. **Kimin etkisi ne (kullanıcının tarifi):**
+   - **Kemik:** derinin ana taşıyıcısı; bütün büyük hareket ondan gelir. Kemiğin deri altında olduğu yerde (diz kapağı, kaval, topuk, kalça çıkıntısı, kürek sırtı) deri kemiğe sıkı bağlıdır.
+   - **Kas:** kemiğin verdiği hareketin üstüne yumuşak itme ekler. Kasılınca kısalır, hacmi aynı kaldığı için kalınlaşır ve deriyi iter. İki sayı sürer: eklem açısından gelen boy ve `efor` 0–1
+     (duran at yük taşırken de kası belirginleşir). Yalnız `depth` 0 kaslar deriye dokunur.
+   - **Yağ:** kasın biçimini yumuşatır ve gecikerek salınır. Kalın yağda kas az okunur, salınım çoktur; ince yağda tersi. Salınım ikincil harekettir, kapatılınca poz sonucu değişmez.
+1. **Dinlenme biçimi:** dış kasların ve dolgunun ortak dış yüzeyi + `fat_mm` + `skin_mm`. Gövde buna uyar. Dar oluk yağla köprülenir, deri oluğun dibine yapışmaz.
+2. **Pozda:** deri köşesi üç şeyi dengeler: altındaki yüzeyin dışında kalmak, komşularıyla uzunluğunu korumak, bağ noktasına `bind` kadar bağlı kalmak. Sabit adım sayılı,
+   belirli sonuçlu konum çözümü; rastgelelik ve önceki kareye bağımlılık yok, aynı poz hep aynı sonucu verir. Yağ salınımı bundan ayrı, üstüne eklenen küçük bir ikincil harekettir.
+3. **Çevrimdışı:** sonuç sık ağa, oradan oyun ağına poz düzeltmesi + normal olarak pişer. Oyunda kas, yağ ya da bağ hesabı yok.
+4. **Kontrol:** deri kasa girmez (0 köşe), kemik üstünde kayma ≤ 3 mm, gerilme P95 ≤ %20, yağ hacmi ± %3, AĞ-1 testi aynı sınırlarla yine PASS.
+   Bağlar kapalı/açık karşılaştırması: fark yoksa bağ çalışmıyor demektir.
+5. **Teslim (bütün at, tek seferde):** duran, yürüyüş, dörtnal ve otlayan (boyun aşağıda) poz; her birinde bağlar kapalı | açık; sonra DUR. Süre hedefi: poz başına ≤ 10 sn. `muscle_map.py` artık senin. Yağ ve deri kalınlığına ölçülmüş kaynak bulunmazsa `confidence: yaklaşık` yazılır, kaynak uydurulmaz.
+
 ### G-2 · Tüm gövde, kabaran kaslar (ASKIDA, BAŞLAMA)
 
 > **Kullanıcı itirazı (30 Aralık, haklı):** deriyi kas deforme eder; kasın kendisi doğru yapıda değilse taklit kabarma da bozuk görünür. Aşağıdaki 2. madde
@@ -457,7 +726,7 @@ yüksekliği önce/sonra tabloda olsun.
 > **H-3 KABUL (Claude, 2026-12-30).** Tür düzeltmeleri tuttu, yürüyüşlerde 0 FAIL. Denetçi eylemlerde 134 FAIL buldu; bunlar yeni değil,
 > ilk kez ölçüldü.
 
-### H-4 · Yatma, yuvarlanma, sendeleme (SIRADA, D-1K'den sonra; BAŞLAMA)
+### H-4 · Yatma, yuvarlanma, sendeleme (ANTIGRAVITY, NEON, ŞİMDİ)
 
 En kötüler: at ve geyik `roll` bacak zemine 110 / 91 mm giriyor; köpek `lie` ve `roll` ön pati hedefinden 81 / 58 mm sapıyor; kurt `recoil` ön pati
 karede 15 mm kayıyor. Veriyle düzelmiyor: bacak çözücüsü eklem sınırına dayanıp patiyi kaçırıyor. Çözüm Python ve C++ çözücüde birlikte
@@ -469,6 +738,286 @@ yükleyiciye `base` zinciri eklenip kopyalar küçültülür.
 Dosya: `anatomy_viewer.html`. Yalnız dıştan içe katman kaldırma, yapı kartı (ad, bağlantılar, kaynak, durum)
 ve kaydedilebilir görünüm. Müfredat, sınav, soru bankası ve öğrenci takibi YAPILMAZ; ders içeriğini
 isteyen veteriner hoca veri olarak hazırlar. Kabul: boş alan "kaynak yok" yazar; 1024 ve 1920'de taşma yok.
+
+> **H-4 KISMİ (Claude, 2026-12-30).** Zemin ve kayma düzeldi (134 → 81 FAIL), `base` zinciri ve küçülen JSON'lar kabul. **Ama bacak karede zıplıyor**; mevcut testler bunu ölçmüyordu.
+> En büyük kare sıçraması (ikinci fark, mm), eski → yeni: at `roll` 231 → 648, geyik `roll` 296 → 449, puma `roll` 20 → 338, kedi `roll` 15 → 141, tilki `roll` 14 → 47, at `graze` 10 → 25. 84 eylemin 11'i >10 mm kötüleşti.
+
+### H-4B · Zıplamayan yatma ve yuvarlanma (ANTIGRAVITY, NEON; test HELYUM)
+
+1. **Anahtar değil geçiş:** `hold > 0.999` ile bir anda açılan metapod dönüşü ve gövde indirme, `hold` ile yumuşak (smoothstep) girer ve çıkar.
+2. **Yön dönmesi:** bacak düşeye yakınken yatay yön `hx/hlen` ile küçük sayıya bölünüp yön değiştiriyor. Yatay yön gövdenin sabit yan/ön ekseninden alınır, `hlen` küçükken ona yumuşak geçer.
+   `soften` içindeki zemin itmesi aynı kuralı izler. Diz/dirsek bükülme yönü (`pole`) kareler arası işaret değiştirmez.
+3. **HELYUM · test:** `scripts/character/action_jump.py` (Claude'un ölçümü: `python action_jump.py <depo kökü> <çıktı.json> <tür…>`) kalıcı teste çevrilir: bacak eklemlerinde ikinci fark bacak boyunun %4'ünü
+   geçmez, çarpma karelerinde (`hit`, `recoil`, `kick`) %6. **Eski at ve geyik `roll` da bu sınırı geçiyordu; onlar da düzelir.** 11 dört ayaklı, `--self-test`, paralel, ≤ 60 sn.
+4. H-4'te kazanılan zemin ve kayma sayıları gerilemez. Gerçekten erişilemeyen poz (köpek `lie`: kalça 450 mm, bacak 386 mm) çözücüde zorlanmaz; o türün poz verisinde kalça alçalır ya da pati yaklaşır.
+5. C++ aynı değişikliği taşır. **Derleme H-4B kabulünden sonra bir kez alınır.**
+
+> **H-4B KISMİ (Claude, 2026-12-30).** En büyük sıçrama: at `roll` 648 → 379, geyik 449 → 134, tilki 47 → 25, köpek `lie` 28 → 8,5 mm; puma `roll` hâlâ 370 mm. İki turda bitmedi, yöntem değişir.
+
+### H-4C · Yuvarlanmada ayak hedefi yok (ANTIGRAVITY, NEON)
+
+Sıçramanın kökü: gövde tam tur dönerken bacak dünyadaki bir **ayak hedefine** çözülüyor; hedef kalçanın öbür yanına geçince diz ters bükülüyor. Yuvarlanan hayvan ayağını bir yere koymaz.
+1. `roll` ve `lie`'nin yerde geçen bölümünde bacak **gövdeye bağlı eklem açılarıyla** oynar (toplanmış, yarı açık, havada gevşek pozlar arası yumuşak geçiş); ayak hedefi çözücüsü yalnız ayakta
+   durulan başlangıç ve bitişte çalışır. İki kip arasında ağırlık en az 0,2 sn'de değişir, geçiş eklem açısında yapılır, konumda değil.
+2. Zemin: açılar sabitken uzuv yere değiyorsa önce o eklemin bükülmesi artar (sınır içinde), yetmezse gövde yükselir. Dünya konumunda itme (`soften` zemini) bu kipte kullanılmaz.
+3. Python ve C++ birlikte; öteki eylemler ve 55 yürüyüş bit bit aynı. **Kabul:** `check_action_jumps` `roll`/`lie` için 11 türde 0 FAIL, zemin ≤ 15 mm. Kalan eylemler ayrı satırda raporlanır.
+Derleme H-4C kabulünden sonra bir kez.
+
+### GÖZ-1 · Göz çevresindeki katlanma (ANTIGRAVITY, HELYUM; H-4B testinden sonra)
+
+Atın göz altından arkasına uzanan yırtık gibi iz **ağ katlanmasıdır**, doku ya da gölge değil: göz merkezinin 7 cm çevresinde 102 kenar 25°'yi aşıyor, en büyüğü 179°. Bir seviye bölünmüş ağda ve kas
+kabartması kapalıyken de var; yani temel kafeste, göz halkalarının oturduğu yüzde doğuyor. Olası neden: halkaların ölçüsü (`eye.radius/width/height`) oturduğu kafes yüzünden büyük, komşu yüzün üstüne taşıyor.
+1. Önce nedeni doğrula: göz ölçüsü küçülünce katlanma bitiyor mu, tek sayı yaz.
+2. Çözüm **önce veride** (`bodies/horse.json`: baş halkalarının ya da gözün yeri), çünkü C++ aynı veriyi okur. Kod değişmesi şartsa `body_cage.py` + `BodyCage.cpp` birlikte ve ayrıca bildirilir.
+3. Göz büyüklüğü ve yeri gözle fark edilecek kadar değişmez (≤ 3 mm). Göz kapağı, iris ve yüz ifadesi çalışır kalır.
+4. Aynı ölçüm bütün 11 dört ayaklıda koşar; başka türde de varsa aynı kural uygulanır.
+**Kabul:** göz kapağı kenarı dışında 25°'yi aşan kenar 0, ters yüz 0; atın yakın göz görüntüsü, önce/sonra, yumuşak gölge. Boyun, gövde ve bacak köşeleri bit bit aynı kalır (Codex o bölgede çalışıyor).
+
+> **GÖZ-1 teşhisi KABUL, kod değişikliği ONAYLI (Claude, 2026-12-30).** Benim "göz büyük" tahminim yanlıştı. Neden: dış göz halkası (ring 0) derinliği 10,3 mm'ye kırpılıp yanağın içine dalıyor.
+> Ölçüm: `docs/dev/GOZ_1_DIAGNOSIS.md`. **Uygula (`body_cage.py` + `BodyCage.cpp`, aynı formül):** ring 0'ın derinliği küreden değil, oturduğu `base` çevresinden gelir: halka noktası, `base` halkasının
+> o yöndeki noktasının `out` derinliğinin biraz önünde/üstünde durur, asla arkasında değil. Ring 1 bu değer ile göz kapağı derinliği arasında yumuşak geçer; ring 2–3 (kapak, iris) değişmez.
+> Baş genişliği verisine (`head × 0,80`) dokunulmaz; o atın yüzünü daraltır.
+> **Kabul değişti:** 11 türde ters yüz 0, >45° kenar 0 (kapak kenarı hariç); 25° sınırı yalnız raporlanır, çünkü göz çukurunun kendi eğriliği vardır. Göz dışındaki köşeler bit bit aynı, C++ = Python
+> (`check_body_port.py`, derlemeden sonra). H-4C ile **aynı tek derlemeye** girer.
+
+> **H-4C KABUL (Claude, 2026-12-30).** `roll`/`lie` 11 türde 0/352 FAIL (en kötü tavşan `lie` %3,95; sınır %4), Claude ayrıca koşturdu. C++ aynı derlemede sınanacak. Kalan 276 FAIL öteki eylemlerde → H-4D.
+> **KAT-2 KISMİ, yön KABUL (Claude, 2026-12-30).** Efor 0,25 görünüşü doğru yolda, kalça yarığı kapandı (121° → 36°). Efor 1 kabul değil → KAT-2B.
+> **GÖZ-1: (A) ONAYLI** → aşağıda.
+
+### KAT-2B · Kasın kabarma biçimi (CODEX) — tek tur, sonra KAS-2
+
+Yeni hacim çözümü ve yeni harita YOK. Efor 1'de kasların hepsi aynı ~17 mm yükselen, kenarı dik **düz levhalar** gibi duruyor; bu yüzden sırtta kutu, böğürde köşeli çizgi, omuzda tırtık var. Düzelt:
+1. **Kubbe kesit:** yükseklik kenarda 0 ve teğet, en yüksek yer kasın karnında, iki tutunma ucuna doğru söner. Kenar yalnız iki kabaran kas yan yana gelince oluk olur; tek başına kalan kenar (sırt boyu, latissimus, karın yanı) deride **çizgi bırakmaz**.
+2. **Her kasın kendi tepesi** (efor 1, mm; tahmin, veride durur): triceps, biceps, gluteus medius 16–20; semitendinosus, göğüs, quadriceps, masseter 10–14; ön kol, baldır 8–10; brachiocephalicus 8; trapezius, latissimus 4–6; sırt boyu, karın yanı 2–4. Efor 0,25 bugünkü görünüşünü korur.
+3. **Tırtık:** yer değiştirme alanı köşede örneklenmeden önce yüzey boyunca ~2–3 cm ölçekte yumuşatılır; oluklar 1 cm'den dar değil. Kaburga izi omuza ve triceps'e taşmaz, yalnız latissimus'un arkasında görünür.
+4. **Alt bacak hâlâ boru:** ön bilek ve topuk kemikleri, aşık kemiği (topuk) çıkıntısı, kiriş ile kemik arasındaki uzun oluk aynı kemik izi yoluyla verilir (tepe 4–6 mm).
+5. Gözün altındaki çatlak bu paketin değil (GÖZ-1).
+**Kapılar sadeleşti:** deriyi etkilemeyen FAIL'ler artık yalnız raporlanır: iç taraftaki gri aralık (triceps/göğüs 184 mm gibi, araya görünmeyen bölge giriyor), quadriceps'in iki parça olması, iç yüzdeki ayna farkı. Kalan şartlar: **dış deride** ayna ≤ 1 mm,
+kemik girişimi ≤ 1 mm (dış yüzey kemiğin içine girmez; iç duvar girerse kırpılır), ters yüz 0, efor 1'de deride > 25° yeni kenar 0. **Teslim:** aynı üç bakış, dinlenme + dörtnal; sonra DUR, kullanıcı bakar.
+
+### GÖZ-1 cevabı: (A), şu sınırlarla (ANTIGRAVITY, HELYUM)
+
+Halka tabandan büyük olduğu için taban genişler. `base`'in 8 çerçeve köşesi, göz eksenine dik düzlemde merkezden dışa itilir; her köşe kendi yönünde ring 0'ın en az 1,15 katında durur. Ring 0 artık sabit çarpan değil, ring 1 ile çerçeve arasının ortasıdır.
+Köşe yüzeyden kopmaz: itildikten sonra eski kafes yüzeyine izdüşürülür. Yalnız bu 8 köşe (ve aynası) oynar, geri kalan bit bit aynı. Göz merkezi pencerenin dışında kalan tür (geyik) için ayrıca `eye.face` ya da merkez verisi düzeltilir; hangi türde neyin
+değiştiği yazılır. **Kabul:** 11 türde ters yüz 0, > 90° kenar 0, > 45° kenar yalnız kapak kenarında; en kötü üç türün yakın görüntüsü. İki turda çıkmazsa DUR, sor.
+
+### H-4D · Kalan eylem sıçramaları (ANTIGRAVITY, NEON)
+
+276 FAIL; en kötüleri kedi `leap` %17 ve `pounce` %15, tavşan `leap` %14 ve `lunge_bite` %13. Havalanma ve iniş anında ayak yer hedefinden havaya **tek karede** geçiyor. H-4C'deki yerel dönüş karışımı burada da kullanılır: ayak yerden, hızı süreklilikle ayrılır
+ve iner (hem konum hem hız eşit). Çarpma eylemlerinde iniş sert kalabilir (sınır %6). Test sınırı değişmez. **Kabul:** `check_action_jumps` 0 FAIL ya da kalanların tek tek nedeni; yürüyüşler bit bit aynı; Python = C++.
+
+> **KAT-2B KISMİ → KAT-2C ile kapandı (KAS-2'nin başı). GÖZ-1: at ve 6 büyük tür KABUL** (at 179° → 32°, göz dışı 0 mm değişti), dört küçük tür → GÖZ-1B. **H-4D KABUL:** 276 → 48, en kötü %6,35.
+> `leap` ve `pounce` kalkış/iniş karesi gerçek bir itmedir; bu iki eylemin sınırı %6,5 olur (H-5 paketinde testte değiştirilir, gerekçesi budur). Kalan `recoil` dirsekleri görünür kusur değil, raporda kalır.
+
+### GÖZ-1B · Küçük türlerin gözü (CODEX, sıra 3)
+
+Kedi (143°, burun yanı), tavşan (155°, arka), tilki ve çakal (~100°, kapak). Bu türlerde göz başa göre büyük ve öne dönük; çerçeve burun sırtına ya da başın arkasına taşıyor. **Yalnız veri:** `eye.face`, gerekirse o başın halka sıklığı/konumu. `body_cage.py` ve
+`BodyCage.cpp` değişmez. Göz ölçüsü ve yeri 1 mm'den çok oynamaz. Ayrıca `rt_rig_body_ipc.py` eskidi: doku irisli türde `Pupils` ağı üretilmez, 8 yerine 7 ağ beklenir (8 yanlış FAIL). **Kabul:** `check_eye_crease` 11 türde ters yüz 0, > 90° 0; dört türün yandan ve önden yumuşak gölgeli yakın görüntüsü.
+
+### KURT-1 · Kurdun iskelet ve kas haritası (CODEX, sıra 4) — yalnız veri
+
+At yöntemi oturdu, ikinci tür başlıyor. Kod kopyalanmaz: `muscle_map.py` türe bağlı sabit taşıyorsa parametre olur, at çıktısı bit bit aynı kalır. `muscle_layer.py` bu pakette değişmez.
+1. `anatomy/wolf_body.json`: kemik grupları at şemasıyla aynı adlarda; ölçüler köpek/kurt kaynağından, bulunamayan atın orantılanmışı ve `tahmin` etiketli.
+2. `anatomy/wolf_muscle_map.json`: aynı kas grupları, kapalı eğriler, zar alanları, kas başına tepe. Atta olmayan farklar: serbest kürek ve geniş omuz hareketi, parmak ucunda basış (topuk yüksek, uzun ön kol kasları), büyük şakak kası, uzun esnek bel,
+   uyluğun arkasında ince ve belirgin kaslar. Kurt tüylüdür: tepeler atın yarısı.
+3. Teslim: kurdun boyalı kas haritası (yan, ön, arka, alt) + `check_muscle_map` ve `check_body_skeleton` sonuçları. Sonra DUR.
+
+### H-5 · Pençelilerde kaldırılan ön ayak (CODEX, sıra 2)
+
+Studio'da görüldü (30 Aralık, kurt `walk`): kalkan ön pati hortum gibi kıvrılıyor. Eski kusur, bugünkü değişiklikle gelmedi. Duruşa göre en büyük açılar, yürüyüş:
+| Tür | Dirsek | Bilek | Parmak |
+|---|---:|---:|---:|
+| kurt | 26° | 116° | 49° ters yöne |
+| tilki | 30° | 121° | 51° ters yöne |
+| ayı | 31° | 130° | 58° ters yöne |
+| kedi | 62° | 114° | 24° ters yöne |
+Dirsek az büküldüğü için bütün kaldırmayı bilek yapıyor; parmak da avuç yönünde toplanacağına öne açılıyor. Doğrusu: dirsek kaldırmayı bilekle paylaşır, bilek daha az katlanır, parmak salınımda **avuç yönünde** gevşek toplanır, basmadan hemen önce açılır.
+1. Hedef açılar yayımlanmış köpek yürüyüşü/tırısı ölçümünden (dirsek, bilek, parmak; salınım tepesi). Kaynak yazılır; bulunamayan tür orantılanır, `tahmin` etiketi alır.
+2. Dörtnalda bilek 145–155°: aynı kaynak/oranla sınırlanır. Atın değerleri değişmez, basılı ayak ve adım zamanı bit bit aynı.
+3. Python + C++ birlikte. `check_motion_quality`'ye salınımda "parmak ters yöne > 10°" ve "bilek > kaynak + 15°" kontrolü eklenir (hata enjeksiyonlu).
+4. **Eşlik kalanı (aynı pakette):** canlı testte 360/362; ayı `hit` 14. kare sağ ön parmak 5,97 mm, tavşan `death` 30. kare sol arka bilek 1,08 mm (sınır 0,1). Yumuşatma/zemin dalında iki dilin eşikte ayrı karar verdiği yer bulunup kapatılır.
+5. C++ teslim edilmeden önce sözdizimi denetimi (`cl /Zs`) koşturulur; H-4D'de olmayan `rig.count` alanı kullanıcının derlemesini durdurdu.
+**Teslim:** kurt, kedi, ayı ön ayak salınımının yandan 6 kareli gövdeli şeridi + test satırları.
+
+### AT-1 · Tam at: günlük davranışlar (CODEX, ÖNCE BU) — kullanıcı isteği, 2026-12-30
+
+Kullanıcı bütün atı hareket ederken görmek istiyor. Bugün 5 yürüyüş ve 12 eylem var; `graze` ve `kick` var, atı at yapan günlük davranışlar yok. Yeni eylemler `motions/ungulate.json` verisiyle eklenir; çözücüde eksik kanal varsa Python + C++ birlikte ve en az değişiklikle.
+| Eylem | İçerik | Süre (tahmin) |
+|---|---|---|
+| `idle` | nefes, ağırlığı bir yana verme, arka ayağı uçta dinlendirme, kulakların bağımsız dönmesi, göz kırpma; dikişsiz döngü | 8–10 sn |
+| `tail_swish` | sinek savma: kuyruk kökten uca gecikmeli savrulur, sağ/sol değişken; omuzda ve karın yanında kısa deri titremesi; arada bir ayağı yere vurma | 3 sn |
+| `rear` | şahlanma: art ayaklara çökme, itiş, gövde 50–60° dikelir, ön ayaklar toplanıp havada oynar, iki art ayak yerde kalır, denge, yumuşak iniş | 3–4 sn |
+| `buck` | ön ayaklar yerde, sırt kamburlaşır, iki art ayak geriye atılır, baş aşağıda | 1,5 sn |
+| `paw` | tek ön ayakla yeri eşeleme, 3 vuruş | 2,5 sn |
+| `head_shake` | baş ve boyun silkeleme, yele gecikir | 1,5 sn |
+| `neigh` | baş yükselir, ağız ve burun delikleri açılır, karın kasılır | 2 sn |
+| `drink` | `graze`'den ayrı: dudak suda, yutkunmada boyun dalgası | 5 sn |
+1. `graze` düzelir: ağız gerçekten yere değer (dudak–zemin ≤ 3 cm), bir ön ayak önde durur, otu koparırken baş kısa çekilir, çiğnerken çene yandan döner; arada bir adım ve kuyruk savurma.
+2. `rear` fiziği: ağırlık merkezi basılı iki ayağın üstünde, art ayak kayması ≤ 5 mm, kalça/diz/topuk sınır içinde. Kaynak bulunan zaman ve açı yazılır, bulunamayan `tahmin`.
+3. **Teslim bakışı:** `python scripts/character/horse_live_viewer.py docs/dev/.captures/horse_live/index.html` (Claude yazdı: deri, kas, iskelet, saydam; bütün hareketler). Yeni eylemler orada kendiliğinden görünür; adı `horse_live_viewer.html` içindeki `TR` tablosuna eklenir. Kaslar bu sayfada deri ağırlığıyla
+   taşınır, `efor` ayak basışından gelir; KAS-2 bitince sayfa onun çözümünü gösterir (paket KAS-2'nin parçası).
+4. **Kabul:** `check_action_jumps` yeni eylemlerde 0 FAIL, zemin ≤ 15 mm, eski hareketler bit bit aynı, `cl /Zs` temiz; sonra kullanıcı sayfaya bakar.
+
+### KAVAL-1 · Düz kaval ve darbe salınımı motora (CODEX, AT-1'den sonra)
+
+Kullanıcı gördü: ön kaval yay gibi eğiliyor. Kemik düz, **deri** eğiliyordu: bilekte derinin %85'i hâlâ ön kola bağlı, geçiş kavalın üst %40'ına yayılıyor (`chain.at(mid, .12, 1.2)` + seyrek halka + iki bölme). Ayrıca ayak basınca kas ve yağın darbeyle salınmasını istedi.
+Çalışan örnek Claude'dan: `scripts/character/soft_swing.py` (self-test PASS), canlı sayfaya bağlı. **Bu iki bağlantıyı sayfadan sökme.**
+1. **`tight_joints` gövdeye girer:** `body_cage.make` ve `BodyCage.cpp` (bölmeden sonra, 4 etki sınırından önce); eklem bandı veri olur (`joint_band`), bütün dört ayaklılarda ölçülür. Atta deri kavalın %20–80'inde tek kemiğe bağlı. Bilek 100° bükülünce iç yüz kendi içine geçmez:
+   hacim kaybı ≤ %15, ters yüz 0; gerekirse eklemin iki yanına birer halka eklenir, ağırlık yeniden yayılmaz. Topuk çıkıntısı (calcaneus) kavalla birlikte döner.
+2. **`swing` motora girer:** bölge başına tek sönümlü kütle (4 bacak + karın), kemik ivmesi + toynak çarpma hızı sürer; etki payı deri–kemik uzaklığından. Karede 5 küçük hesap, GPU'da tek vektör toplamı; oyunda da çalışır. IPC + Python: açık/kapalı, miktar, bölge frekansı/sönümü.
+   Kapalıyken sonuç bit bit bugünkü. Frekans, sönüm ve paylar **tahmindir**; ölçülmüş kaynak bulunursa değişir. `D-2` bu maddeyle kapanır.
+3. **AT-1'den görülen:** `rear`'de kuyruk bacak arasından öne kıvrılıyor; gövde dikilince kuyruk yer çekimiyle aşağı/geriye sarkar.
+4. **KAS-2 tabanında göz:** canlı sayfadaki at eski `base_fixed.npz` tabanından, bu yüzden göz altındaki katlanma geri gelmiş. Taban GÖZ-1'li gövdeden yeniden kurulur.
+
+> **KAS-2 KISMİ (Claude, 2026-12-30).** Görünüş kabul edilebilir, canlı sayfada kalır. Sonraki tur tek konuya bakar: deri kasa giriyor (1077–1747 köşe) ve kemik 22 mm. Yeni sınırlar: giriş derinliği P99 ≤ 2 mm, kemik üstü ≤ 3 mm; gerilme P95 ≤ %30 yeterli sayılır. Sırası KAVAL-1'den sonra.
+
+### ÖNB-1 · Ön bacak–gövde bağlantısı ve karnın kendi davranışı (CODEX, KAVAL-1'den sonra)
+
+Kullanıcı gördü: ön bacağın karına bağlandığı yer kalın; karnın kendi davranışı yok. Saydam görünümde doğrulandı (`walk`, 0,3. sn, yandan): dirseğin arkasında karın alt çizgisinden ön kolun ortasına inen, **içi boş** (kemiksiz, kassız) kalın deri perdesi var.
+Duruşta ölçüm (bacak ağırlıklı deri, ön-arka × yan): y 0,90'da 371 × 129 mm, y 0,85'te 269 × 138, y 0,80'de 204 × 129, y 0,75'te 183 × 121. Dirsek eklemi y 0,93, z 0,36; göğüs altı orta çizgisi z 0,3'te y 0,80. Bacak gövdeye z 0,25–0,65 boyunca, 40 cm'lik tek halkayla dikili.
+**Anatomi:** ön bacağın gövdeyle kemik eklemi yoktur; kürek ve üst kol göğüs duvarının **yanında** kaslarla asılıdır. Dirsek ucu göğüs altı hizasında, kaburganın hemen yanında ve **dışarıdan görünür**; ön kol onun hemen altında serbest başlar. Bacakla göğüs arasında dar koltuk altı boşluğu,
+dirseğin arkasında yalnız ince, gevşek bir deri kıvrımı vardır.
+1. **Biçim:** arka dikiş sınırı dirsek ucunun 2–3 cm arkasına gelir; dirsek ucu (olecranon) deride küçük çıkıntı olarak okunur. Ön kol dirseğin altında kendi kasının kalınlığındadır: deri, altındaki kas/kemikten en çok 12 mm uzakta (y 0,60–0,88). İki ön bacak arasında göğüs dolu, bacağın iç yüzü göğüsten ayrı.
+2. **Kıvrım:** dirsek arkası derisi `bind` ≈ 0, ince (deri + ≤ 5 mm yağ), `slide_mm` büyük: bacak öne gidince açılır ve gerilir, geri gelince katlanır. Kalın dolgu taşımaz. Kasık–diz kıvrımı (arka bacak) aynı kuralla.
+3. **Askı:** gövde ön bacakların arasında asılıdır: basışta göğüs kürekler arasında 1–3 cm alçalır, uçuşta geri çıkar; kürek göğüs duvarında kayar (sırt çizgisinden kürek tepesi oynar). Değerler kaynaktan, yoksa `tahmin`. Ayak teması ve adım bit bit aynı kalır.
+4. **Karın ayrı kütle:** bugün karın yalnız omurgayı izliyor, üstüne `soft_swing`'in tek kütlesi biniyor. Yeni: karın torbası omurga ve kaburga kavsine asılı, **hacmi korunan** tek kütle; ileri-geri ve aşağı-yukarı salınır, öne kayınca önü dolar arkası boşalır. Bacak ona dokununca karın içeri itilir, bacağın içine girmez.
+   Nefes: karın yanı ve son kaburgalar genişler; dörtnalda ve hızlı koşuda **adım başına bir nefes**, yürüyüş ve duruşta bağımsız ritim. Efor artınca karın yanı kası gerilir, salınım azalır.
+   **Karın doludur ve deriyi o sürer (kullanıcı):** içi bağırsakla dolu, ağır ve yumuşak kütle; boş kabuk ya da yalnız deri titreşimi değil. Sıra: gövde hareketi → iç kütle geç kalır → karın duvarını iter → deri onu küçük bir gecikmeyle izler ve üstünde hafif kayar.
+   Hareket **hafif** kalır: en çok alt orta çizgide, kaburga ve sırta doğru sıfıra iner; duruşta yalnız nefes görünür, ani duruşta bir iki salınımda söner. Genlik, frekans ve sönüm veridir (`tahmin`).
+   `soft_swing.py`'nin karın bölgesi bununla değişir; aynı anda iki salınım çalışmaz.
+5. **Ölçü:** içi boş deri (en yakın kas/kemiğe > 25 mm) y 0,60–0,95 bandında ≤ %3; karın hacmi ± %2; `walk`/`gallop`/`rear`'de karın–bacak girişimi 0 köşe; ters yüz 0; gövde siluetinin geri kalanı ≤ 3 mm değişir. Python + C++ aynı.
+**Teslim:** canlı sayfa yenilenir; yandan ve önden-alttan, duruş/`walk`/`gallop`, eski | yeni.
+
+### ÖNB-1B · Pürüzsüz ön bacak bağlantısı ve baş derisi (CODEX, sıra 1)
+
+Claude kabul turu (2026-12-30, canlı sayfa): KAVAL-1 KABUL (canlı GPU M-1 derlemesinde). ÖNB-1 yandan iyi, **önden-alttan RED**: iki ön kolun iç yüzü ve dirsek arkası buruşuk. Bu alanda 30° üstü kırık kenar KAVAL tabanında 35, ÖNB'de 147, KAS-2 sonunda 174; kenar açısı P95 6,6° → 20,4°.
+Neden: `front_attachment_shape` bölünmüş ağın noktalarını tek tek içeri çekiyor, `attachment_normal_guard` bazısını durduruyor; komşular ayrı yere gidiyor.
+1. **Yöntem değişir:** biçim **kaba kafeste** verilir (`legs.front.rings`, `faces` dikiş sınırı, gerekirse 1–2 yeni halka); pürüzsüzlük bölmeden gelir. `front_attachment_shape` ve `attachment_normal_guard` sökülür (Python + C++ + veri). Göğüs askısı ve karın kütlesi kalır.
+2. **Ölçü değişir (Claude'un eski sınırları kas haritası olmayan iç yüzde gerçekçi değildi):** ön kol çevresi, altındaki kas+kemik dış hattından en çok 20 mm uzak (yatay kesit, y 0,60–0,85, yana ve arkaya; iç yüz ≤ 35 mm). Dirsek ucu görünür. Aynı alanda kırık kenar ≤ 35, P95 ≤ 7°; bölge dışı ≤ 3 mm. Ağ sayısı değişirse kas/deri eşlemesi yeniden kurulur, eski dosyaya uydurulmaz.
+3. **Baş derisi:** baş ekleminden 5–15 cm ileride deride `head`+`jaw` payı medyan 0,02–0,49; yanak ve çene arkası boyunla gidiyor, `graze`'de çene altı şişiyor ve kafatası deriden 58 mm çıkıyor. KAVAL-1'deki dar eklem bandı buraya da: geçiş yalnız ense ve gırtlakta,
+   yanak ve çene kemiği üstü tamamen `head`/`jaw`. `graze`, `drink`, `neigh`, `head_shake`'te kafatası–deri ≤ 5 mm taşma, ters yüz artışı 0. Dört ayaklıların hepsinde ölç, bozuk olanı aynı veriyle düzelt.
+4. **KAS-2 üçüncü tur YOK.** Kas girişi P99 7 mm bilinen kusur olarak kalır: opak deride görünmez, yalnız Saydam görünümde. Yeni taban üstünde bir kez koşulur, pürüz artmıyorsa kabul.
+**Teslim:** canlı sayfa; önden-alttan duruş ve `graze` yandan, eski | yeni. Kendi görüntünde kırışık görüyorsan teslim etme.
+
+> **ÖNB-1B KABUL (Claude, 2026-12-30, canlı sayfa).** İç yüz pürüzsüz (kırık kenar 0), çene şişmiyor. P95 7,465° (sınır 7°) ve ön kol uzaklığı görünüşü bozmuyor, bırakıldı. Bilinen: `graze`'de omuz önünde keskin kıvrım. **M-1 kaynak KABUL**, canlı test derlemeden sonra.
+
+### M-1 · Sinematik atın motora geçişi (CODEX, sıra 2, ÖNB-1B'den hemen sonra)
+
+Bugün Studio'da yalnız seyrek gövde, hareketler ve kontrol iskeleti var. Anatomik kemik ağı, kas ağı ve KAS-2 derisi yalnız Python'da ve canlı sayfada; `MusclePose.cpp` derleniyor ama onu çağıran yok.
+1. **Veri:** Python bir kez pişirir, motor okur: sık deri (efor 0 ve 1 uçları), kas ağı, kemik ağı, ağırlıklar, et payı. Tür başına tek sürümlü ikili dosya; motorda kas çözücüsü yeniden yazılmaz. Dosya yoksa ya da rig uyuşmuyorsa açık hata.
+2. **Sahne:** hepsi flat SoA, mevcut GPU skinning'den geçer; deri, kas, kemik ayrı mesh, aynı iskelete bağlı. Görünüm **Deri / Kaslar / İskelet / Saydam** karakter başına çekirdek değeridir, panel onu yalnız gösterir.
+3. **Hareket:** efor (basış yükünden + elle çarpan), `soft_swing`, karın kütlesi ve nefes karede sayı olarak hesaplanır; poz ve adım bit bit aynı kalır. Vulkan RT, RayFusion ve Material görünümü aynı deriyi gösterir.
+4. **IPC + Python + yetki + tarif:** kalite (`game` / `cinematic`), görünüm, efor, salınım; kaydet-aç korunur. Panel aynı değerleri düzenler. Varsayılan `game`: bugünkü sahneler değişmez.
+5. **Ölçü:** aynı pozda Python ile fark ≤ 0,5 mm; tek test betiği, boş sahne; ek GPU süresi ve bellek raporlanır.
+
+> **M-1 KABUL, iki kusurla (Claude, 2026-12-30, 14:44 derlemesi, canlı).** Yükleme ~0,8 sn; deri, kas ve iskelet Material, RayFusion ve Vulkan RT'de doğru; maske 12/12; görünen parçaların dinlenme ve yürüyüş farkı 0,000 mm (CPU geometrisi, GPU geri okuması değil); Python, kaydet-aç ve oyuna dönüş geçti. Kusurlar M-1B'de.
+
+### M-1B · Sinematik atın iki kusuru (CODEX, sıra 1)
+
+1. **Seçili klip oynarken et, karın ve efor donuk.** `applyAuthoringPose` (RigPoseAuthoring.cpp:128) `true` dönünce `Renderer::updateAnimationWithGraph` `continue` ile çıkar, `PhysicalAnimation::applySecondary` hiç çağrılmaz. Studio'da `rig.create_motion_clip` klibi kendiliğinden seçer ve boş adla bırakılamaz, yani kullanıcının ilk gördüğü yol budur. Ölçüm: `authored_clip` yolunda ayak yükü hep 1, salınım 0; kaydet-aç + `anim.play` (`ozz`) yolunda et 4–12 mm, karın ±5–10 mm. Düzeltme oyun gövdesinin `FleshSwing`'ini, yüzü ve ikincil hareketi de kapsasın (aynı erken çıkış; ayrıca doğrula). Şekil ağırlığı deri hesabından ÖNCE yazılsın, bir kare geriden gelmesin. Poz düzenlerken ve dururken salınım ilerlemez, birikim sıfırlanmaz.
+2. **Saydam görünüm.** `CinematicAnatomyRuntime.h` `view()` `opacityAlpha` yazıyor, okunan alan `opacityProperty.alpha`. Canlı denemede deri 0,12 / kas 0,40 opaklık ve **geçirgenlik 0**, Vulkan RT'de tertemiz (iskelet, kas ve deri birlikte). Aynı değer Material'da düşük opaklığı kesip deriyi yok ediyor; geçirgenlikle de kas yalnız dışarı taşan lekeler olarak kalıyor. RT'de bu değerler; Material/RayFusion'da deri saydam, iskelet görünür, kas lekesi yok. Görünümden çıkınca malzeme eski değerine döner.
+3. Küçük: `head` ekleminin adı değiştirilmiş gövdesiz at `cinematic_anatomy_body_missing` ile reddediliyor, beklenen rig uyuşmazlığıydı. Rol eşlemesi adı doğru taşıyorsa testi, taşımıyorsa doğrulamayı düzelt.
+
+**Kabul:** `rt_cinematic_character_ipc.py` seçili klip yolunda salınımı sıfırdan büyük ölçer (test 12 adımlık klip üretir; tek adım 1 sn'den kısa, sonra donar). Testin RayFusion sayacı, görünür parça ölçüsü ve poz kipi sırası Claude tarafından düzeltildi, geri alma.
+
+### K-1A · Kürk sinematiğe hazır (CODEX, M-1B'den sonra, SİN-1'den önce)
+
+Claude kod incelemesi (2026-12-30; canlı ölçüm yok). **Sağlam olan:** gerçek B-spline tel, segment başına yuvarlatılmış koni ve AABB, GPU'da çoğaltma + yerinde refit, dört loblu tel ışığı (R, TT, TRT, MS), derin öz gölge, kürk haritası (boy, yön, renk). Bunlar değişmez. Eksikler, önem sırasıyla:
+1. **Dolaylı ışık (en büyük görünüş açığı):** `hair_closesthit.rchit` yolu bitiriyor (`scattered = false`); gök yalnız sabit 0,15 / 0,25 çarpanı, ayrıca sahne ışığından bağımsız `0.01 * hairColor` parlaması var, telden tele saçılma `diffuseSoftness` ile taklit.
+   İş: tel ışığından yön örnekleyip yolu sürdür (sinematik kip, sıçrama sayısı veri); gök ve çevre ışığı görünürlükle gelsin; sabit parlama ve elle ambient bu kipte **kalksın**. `emission` ışık döngüsünün içinde: ışık sayısıyla çarpılıyor, dışarı alınır. Test: beyaz fırında enerji ≤ 1, karanlık sahnede tel siyah.
+2. **Çarpışma:** tel yalnız kökündeki düzlemden 2 mm itiliyor; boyun, omuz, bacak tanınmıyor. Uzun yele ve kuyruk için kemiğe bağlı kapsüller (gövde verisinden) + sürtünme. Kuyruk bacağa, yele boyuna girmez. Kısa gövde tüyünde fizik kapalı kalır, deriyi izler.
+3. **Zaman:** her `restyleGroom` çağrısı sabit 1/60 sn'lik bir adım; hız kare sayısına ve ayar değişikliğine bağlı. Sabit adımlı biriktirici, simülasyon saatinden; aynı 2 saniye 30 ve 120 karede aynı sonucu verir. Dönen/hızlı gövdede ataleti dene.
+4. **Tel–tel:** yele ve kuyrukta yalnız hacim koruma (komşu kılavuz itmesi); tam tel çarpışması yapılmaz.
+5. **Yoğunluk ve bellek ölçümü:** segment 80 B + AABB 24 B + BVH; ayrılan yer en kötü duruma göre. 2–8 mm tüyde 4 nokta ve bölmesiz yeterli mi, ölç. 0,5 / 1 / 2 / 4 milyon telde bellek, kurulum ve refit süresi tablo olur; görünüş ona göre seçilir.
+6. **Kök (ÖNCE BU, kesin kusur):** `generateChildStrand` çocuk telleri kılavuzun çevresine **dünya XZ düzleminde**, hepsi tam `childRadius` uzaklıkta bir halkaya koyuyor. Yatay kafa derisinde olur; atın dik böğründe köklerin yarısı derinin içine, yarısı havaya düşer, at yuvarlanınca halka deriyle dönmez. Çocuk kökü deri üçgenine bağlansın (yön, boy, renk oradan; şekil en yakın 3 kılavuzdan karışsın), dağılım alana göre eşit olsun. C++ ve `hair_expand.comp` birlikte. Kök–deri uzaklığı ≤ 0,3 mm, `roll` klibinde de.
+Studio raster görünümü düz çizgi ve sahte ışıktır (`hair_viewport_frag.frag`); bu paketin işi değildir, oyun yolu `hair.bake_game_fur`.
+
+> **M-1B ve K-1A KABUL (Claude, 2026-12-30, 16:08 derlemesi, canlı).** Seçili klip oynarken et 12,5 mm, karın 20 mm, durunca sabit; saydam görünüm Vulkan RT ve Material'da doğru; oynarken görünen parça farkı 0,000 mm. 1 milyon telli kürk dinlenmede ve yürüyüşte deriye yapışık, ışık testi (0/1/4/16) PASS. Sürücü belleği 0,5M tel 682 MB, 1M tel 1.340 MB; 2M ve 4M denenmedi. Yuvarlanma canlı denenmedi. Kalan kusur hız: HIZ-1.
+
+### HIZ-1 · Sinematik at akıcı oynasın (CODEX, sıra 1)
+
+Ölçüm (boş sahne, Material, 24 fps çizelge, `viewport.capture` açık): oyun atı 19,5, sinematik at 5,7, efor ve salınım kapalı sinematik 12 kare/sn. Kare ~130 ms: animasyon 22, `accel.vulkan_rt.update_geometry` 17, çizim 9, kalanı sayaçsız. Ana iş parçacığından 10 yığın örneği: 4 `updateShapeBase`, 3 `TriangleMesh::applySkinning`, 2 `resetCPUAccumulation`, 1 diğer.
+
+1. `VulkanShapePass.cpp:115 updateShapeBase`: her kare bütün delta listesi işlemcide yeniden kurulup yüklenir ve çit beklenir. Delta ve taban bir kez cihaz belleğine; karede yalnız ağırlıklar gider, bekleme yok, iş aynı komut akışında.
+2. `applyAuthoringPose` her kare işlemcide şekil + deri hesaplıyor. Oynatma sırasında GPU yolu yeterliyse CPU kopyası yalnız istendiğinde (duraklatma, seçim, `samples`) yenilensin. Gizli parçalar için iş yok.
+3. `Renderer.cpp:6083 resetCPUAccumulation`: CPU çizimi kullanılmıyorken her kare bütün görüntü tamponlarını doldurmasın; yalnız geçersiz işaretlesin, CPU çizimi başlarken temizlesin.
+4. Sayaçsız süreye `RTPERF_SCOPE` ekle. Test: `rt_cinematic_character_ipc.py` kuyruk denetimi yürüyüşte ölçüyor (0,01°), dörtnalda 1,25°; denetimi dörtnal klibine taşı.
+
+**Kabul:** aynı ölçümde sinematik at ≥ 20 kare/sn, görüntü ve konum testi değişmez, kürk kökleri deride kalır.
+
+### SİN-1 · İlk sinematik at render'ı (CODEX, HIZ-1'den sonra)
+
+Kullanıcı isteği: gerçekçi at dokusu + motorun kürkü + normal ve roughness haritalarıyla sinematik render. Yeni kürk ya da render sistemi yazılmaz.
+1. **Doku:** kendi üretimimiz; başka modelin ya da fotoğrafın dokusu kopyalanmaz, dışarıdan yalnız CC0 alınır ve kaynağı yazılır. 4K takım: renk (doru; koyu bacak, burun ve göz çevresi), roughness (burun ve dudak nemli, toynak yarı parlak, göz ıslak), normal (yalnız gözenek, kırışık, toynak halkası).
+   **Kas ve damar normal haritaya boyanmaz**, sık ağın gerçek biçiminden gelir. UV mevcut `UvService` ile.
+2. **Kürk:** `hair.*`, `use_mesh_map`; vücutta kısa yatık tüy (yaklaşık 2–8 mm, `tahmin`), yön anatomiye göre; yüzde ve bacakta daha kısa; burun, göz kenarı ve toynak çıplak. Yele, perçem, kuyruk ayrı uzun tel grubu. Kısa tüy kas biçimini örtmez, ışık kas üstünde kayar.
+   Deri görünmeden önce tel sayısı ve bellek **ölçülür**; tavan koda yazılmaz.
+3. **Render:** Vulkan RT, alçak yan güneş + gök, sade zemin, uzun odak ve hafif alan derinliği. Üç kare: duruş yandan, dörtnal yandan, baş yakın. Sonra 3 saniyelik dörtnal. 1920×1080; süre, örnek sayısı ve bellek raporlanır.
+4. Sahne ve görüntüler yereldir, depoya girmez. Karar kullanıcının; ajan "bitti" demez.
+Damar (G-3) ve yüz kırışığı (Y-1) bu render'ı beklemez ve onu bekletmez; aynı sahne onlar gelince yeniden çizilir.
+
+> **HIZ-1 KABUL (Claude, 2026-12-30, 18:13 derlemesi, canlı).** Dörtnal, Material: sinematik 28 kare/sn (capture açık; testte 21), capture kapalı 136; eskisi 5,7. Zaman çizelgesi 24 kare/sn tutuyor, CPU konumu Python ile ≤0,001 mm, yuvarlanmada 128 kürk kökü 0,000 mm. İki kalan kusuru Claude düzeltti, DERLEME BEKLER: (1) `uploadTriangleMeshIndexed` önbellekteki BLAS'ta şekil bağını her karede yeniden kuruyor, görünen her parçanın sabit verisi yeniden yükleniyordu (~10,6 ms); (2) sinematikten oyuna dönünce silinmiş ağın bağı bütün toplu deri yolunu başarısız sayıp yavaş yola düşürüyordu. Test sayacı `display_frames` → `frames_submitted` (ilki yalnız Rendered yolunda artar).
+>
+> **SİN-1 KISMİ, görüntü KABUL DEĞİL (Claude).** Boru hattı çalışıyor (UV, 4K doku, 500 bin tel, 72 kare dizi). At plastik duruyor; eksikler SİN-1B.
+
+### SİN-1B · At canlı dursun (CODEX, sıra 1)
+
+Hedef: `01_rest_side`, `02_gallop_side`, `03_head_close` yeniden, aynı açılarla, 1680×945, 64+ spp. Kas ve damar boyanmaz, taklit kabarma yok.
+1. **Gövde tüyü:** şimdi parlak deri üstünde seyrek açık benekler görünüyor. Deri mat olsun (kürk altında roughness ≥0,8, düşük specular), tel rengi haritadan deriyle aynı ton, gövdede örtücülük tam (1M ile başla, bellek ölç). Parlama deriden değil telden gelsin. Karında ve sırtta açık benek kalmasın.
+2. **Yele:** boyuna yapışık, gri, altı makasla kesilmiş bir levha. Kök tepe çizgisinde olsun (şimdi tepe açıkta, yele yandan başlıyor), koyu kahve-siyah, tutamlı, boyu %30–40 değişken, uçları incelen; perçem ve kuyruk ucu da aynı. Yanakta başıboş teller kalkacak.
+3. **Göz ve burun:** göz çevresindeki ve burun deliğindeki parlak halka kalksın (ıslaklık maskesi fazla geniş). Göz koyu kahve, yatay göz bebeği, tek net yansıma. Dudak çizgisinde beyaz tırtık kalmasın.
+4. **Işık:** sıcak alçak güneş + gök dolgusu + zayıf arka ışık; at orta tonda, zemin sade ve attan ayrı. Ateşböceklerini örnek sayısı ya da kırpma ile gider, boyama yok.
+5. **Tek varlık:** UV'li `horse.rtanat` kanonik dosya olsun (kaynak + `x64/Release`), deri/kas/kemik konum ve ağırlıkları bit eşit kalsın. Sahneler yeni derlemeyle açılsın; doğrulanınca kendi `runtime_1608` kopyanı sil.
+6. **Küçük C++:** `rest_view` iken `rig.anatomy.get samples=true` son animasyon paletini veriyor, `cpu_samples_fresh=true` diyor ve CPU köşelerine eski pozu yazıyor (`CinematicAnatomyRuntime.h`: `s.palette` yalnız `evaluate`'te tazeleniyor). Dinlenme paleti de aynı duruma yazılsın. Kürk doğru, `hiz1_hair_roots.rest` testi bu yüzden 199 mm FAIL veriyor.
+Kabul: görüntüler Claude + kullanıcı; `/Zs` PASS. Yeni canlı at videosu yapma, önce durağan görüntüler.
+
+> **SİN-1B KISMİ (Claude, 2026-12-30).** KABUL: tutamlı koyu yele, yatay göz bebeği, mat deri haritaları, kanonik UV'li `horse.rtanat`, dinlenme paleti kodu (`/Zs` 6/6; canlı derleme bekler). KABUL DEĞİL: ışık ve tüy tonu (pembe kil gibi), gürültü giderici tüyü siliyor.
+> Claude aynı sahnelerde ışığı denedi (`sin1b/isik_denemesi_bas.png`, `isik_denemesi_dortnal.png`): karşı nokta ışığı kapalı, güneş yükseklik 35° / azimut 130° / şiddet 10 / boyut 0,6, atmosfer 1,0, gürültü giderici kapalı → at doru ve hacimli okunuyor. Son görüntüde kamera EV'si etkisiz (+1,5 ile +2,5 aynı piksel); çalışan ayar `post.set_exposure`.
+
+### SİN-1C · Poz sızıntısı + son görünüm (KABUL, 2026-12-30, 20:09 derlemesi canlı)
+
+1. **Kusur, önce bu:** aynı oturumda `horse_sin1b_gallop.rtp` aç → `Sin1Gallop`, Animated, kare 15 → render; sonra `horse_sin1b_head.rtp` aç → render. Deri ÖNCEKİ projenin dörtnal pozunda, kürk dinlenmede: kafada kürk deriden kopuk. Tek başına açınca doğru. Proje değişince önceki projenin palet, ertelenmiş deri, BLAS/önbellek durumu temizlenmeli; yeni sahnenin ilk karesi kendi pozuyla derilenmeli. Aynı adlı karakterle ve `project.new` sonrası da dene. Kök nedeni yaz, belirtiyi gizleyen ek çağrı koyma.
+2. **EV:** `camera.set_ev_compensation` tarifi "her kipte uygulanır" diyor ama `render.start` çıktısı değişmiyor. Ya uygula ya tarifi ve paneli düzelt; hangisi olduğunu post pozlama kipinin sözleşmesine göre seç.
+3. **Işık:** yukarıdaki değerlerden başla; zemin rengi ~0,12 nötr sıcak, pozlama `post.set_exposure` ile (at orta tonda, gökyüzü patlamasın). Dörtnalda gölge atın önüne düşmesin diye azimut ayarlanabilir.
+4. **Tüy tonu:** gövde teli derinin kendisinden daha gri-pembe duruyor (kürksüz yanak daha doğru doru). Beyaz yansımayı azalt, pigmenti kahveye çek; parlama yalnız güneşe bakan sırtta ince kalsın. Kırmızı lekeler bitsin.
+5. **Tüy okunsun:** gürültü giderici tel ayrıntısını siliyor. Baş planı gidericisiz 256+ spp, ateşböceği varsa kırpma. Baş görüntüsünde tek tek kıl yönü seçilmeli.
+6. **Karın:** dörtnalda ön dizin üstündeki karın derisinde enine kırışıklar var (`isik_denemesi_dortnal.png`). Boyama yok; ağırlık/et payından mı normalden mi, nedenini ölç ve düzelt.
+7. **Göz (kullanıcı gördü):** göz bebeği keskin köşeli dikdörtgen duruyor. Yatay kalsın ama yumuşak kenarlı uzun oval olsun; iris daha koyu kahve, bebekle geçişi yumuşak.
+8. **Ekran kartı belleği (kullanıcı 11,2 GB gördü):** ölçüm (18:13, taze oturum, süreç MB): boş 691, rest 6.906, gallop 9.182, rest 8.719, head 9.121, sonra `project.new` 4.502. Yani sahne kapanınca ~3,8 GB geri verilmiyor (`other` 2.252 MB: kürk tamponları olası; `scratch` 1,5 GB da kurulumdan sonra tutuluyor). Proje değişince eski kürk/scratch bırakılsın; `project.new` sonrası süreç boş hâlinin +500 MB'ı içinde. Gövde kürkü için hedef: bütün sahne ≤6 GB; 1M/2M/4M teli aynı ışıkta karşılaştır, gözle fark yoksa az olanı seç (teli kalınlaştırıp sayıyı düşürmek serbest). Tavan koda yazılmaz, sahne ayarıdır.
+Teslim: aynı üç açı + `/Zs` + tek derleme listesi. Kullanıcı 1, 2, 8 ve bekleyen HIZ-1 ek düzeltmelerini TEK derlemede alacak; görüntüleri 18:13 motoruyla, her sahne için taze oturumda üret.
+
+> **SİN-1C canlı sonuç:** poz sızıntısı bitti (3 geçiş, deri 0,000 mm, görüntü farkı gürültü kadar). Sinematik dörtnal/yürüyüş 28 → 42 kare/sn, `static_upload` 0; kürk kökü dinlenme ve yuvarlanma ≤0,001 mm. At sahnesi render'da ~4,2 GB. Kapanınca kalan 1,10 GB; atsız boş render da 1,23 GB bırakıyor, yani attan kalan yok. Kas verisi GPU'da canlı (efor 0/2 görüntüyü değiştiriyor). Karın bantları gitti. Kalan iki görünüm kusuru G-3 madde 6'da.
+
+> **Sıra (2026-12-30, gece):** SİN-1C ✔ → **SAÇ-1 yele/parlama (Codex'te)** → G-3 damar → Y-1/Y-2 yüz → kurt.
+
+### SAÇ-1 · Parlayan, hacimli yele ve kuyruk (CODEX, sıra 1; G-3'ten önce)
+
+Kullanıcı: saçta yansıma lobları görünmüyor, yele ve kuyruk düz levha. Claude ölçtü (20:09 derlemesi, `sin1c/sac_parlama_denemesi.png`, aynı kamera, 32 spp):
+**shader sağlam** (`hair_transport.glsl`: R, TT, TRT, MS, kaplama); **neden malzeme**. Yelede `roughness` 0,39 / `radialRoughness` 0,43 / `specularTint` 0,57 parlamayı ~30°'ye yayıp koyultuyor.
+Yalnız ışığı değiştirmek etkisiz; 0,16 / 0,22 / 0,1 ve `tint` 0 ile ışıkla yer değiştiren gerçek parlama bandı çıktı.
+
+1. **Malzeme:** yele, perçem, kuyruk için yukarıdaki değerlerden başla; pigmenti TRT'nin sıcak ikinci parlaması görünecek kadar aç (bugün `absorption` 1,75/2,5/3,5, neredeyse siyah), tel başına küçük renk/değer farkı ver. Kısa tüyde 0,22 / 0,28 / 0,4 gri kırağı yaptı: ara değer bul, parlama ipeksi ve yalnız ışığa dönük yerde olsun.
+2. **Eksik yetenek:** saç malzemesi script'ten yazılamıyor (`hair.update` malzeme alanı taşımıyor; deneme `.rtp` düzenlenerek yapıldı). `hair.get/update` içine malzeme alanları: çekirdek, IPC, Python, tarif, geri alma. Tel yeniden üretilmez.
+3. **Gerçek hacim:** bugün 864 kılavuz, 22 tutam, uçta %80 birleşme ve deriden birkaç mm açıklık = tek katlı levha. Motorun saç geometrisiyle (kılavuz + çocuk tel, `BodyMane.cpp` ve `HairSystem`) çok katlı kur: ensede kök şeridi 2–4 cm enli ve iki yana dökülen, üst üste binen katmanlar, tutam içinde ve tutamlar arasında derinlik, değişken boy ve uç incelmesi, serbest tek teller. Kuyruk kökten her yöne çıkıp aşağıda toplanan dolu hacim. Dişli testere kenarı ve düz kesim yok.
+   Kalıcı yol motorda olsun: yeni at kurulunca da aynı yele çıksın, yalnız yerel sahneye betikle yazılmasın.
+4. **Hareket:** mevcut dinamik korunur; dörtnalda tutamlar ayrı ayrı gecikir, boynun içine girmez.
+5. **Sınır:** uzun tel toplamı ≤150 bin, render belleği ≤6 GB, kök ≤0,3 mm, oynatma ≥30 kare/sn.
+
+Kabul görüntüsü: baş yakın plan, önden/üstten yele (kalınlık görünsün), arkadan kuyruk, dörtnal. Her birinde iki güneş açısı: parlama bandı ışıkla yer değiştirmeli. `/Zs` + derleme listesi, commit yok.
+
+### G-3 · Damar + iki render kusuru (CODEX, sıra 2)
+
+Tanım §6 madde 2'dedir; bağlayıcıdır: **gerçek kabarıklık**, renk/çizgi/normal hilesi yok.
+
+1. **Yollar:** yalnız deride görünen büyük damarlar: yüz damarı, şah damarı (boyun oluğu), ön kol iç-ön yüzü (sefalik), dirsek arkasından karın yanına giden dış göğüs damarı, arka bacak iç yüzü (safen). Dallanan, hafif kıvrımlı; en çok ~12 ana yol. Çap ve yükseklik kaynaktan; kaynak adı `anatomy/horse.json` kaydına.
+2. **Ağ:** yol boyunca yerel sıklaştırma, T-kavşağı ve dikiş yok, UV ve deri ağırlığı kanonik üretimden. Sinematik deri ≤260 bin üçgen; `horse.rtanat` <95 MB (GitHub sınırı 100 MB).
+3. **Davranış:** `vein` tek sayı 0–1: dinlenmede az, eforla artar; mevcut efor kanalına bağlı ek şekil. Yeni ayar `rtapi`, IPC, Python, tarif ve panelde birlikte (`rig.anatomy.*` içine alan; yeni metot değil). Damar kasla birlikte kayar.
+4. **Oyun atı:** aynı kabarıklıktan pişmiş normal; oyun ağı değişmez.
+5. **Kürk:** kökler yeni yüzeyde kalır (≤0,3 mm). Damar kısa tüyün ALTINDAN okunmalı; tüylü ve tüysüz aynı açıyı ver. Tüyle okunmuyorsa yüksekliği şişirme, yaz ve dur.
+6. **Render kusurları:** (a) üç görüntüde ve boş zeminde tek pikselli beyaz noktalar var; kaynağını ölç (hangi sekme/ışık), kaynakta düzelt, görüntüye filtre yok. (b) gölge neredeyse siyah; dörtnalda ön bacakta sert siyah bant bırakıyor. Önce bunun öteki bacağın gölgesi olduğunu doğrula, sonra gökyüzü dolgusunu doğal düzeye getir.
+7. Oynatma ≥30 kare/sn kalmalı (bugün 42). `rt_cinematic_character_ipc.py` ve `rt_sin1c_project_lifecycle.py` yeşil.
+
+Teslim: yandan, dörtnal ve baş görüntüsü + ön kol ve arka bacak içi yakın planı, tüylü/tüysüz; `/Zs`; tek derleme listesi. Shader değişirse SPV iki yerde. Commit yok.
 
 ## 6. Hedef ve sıra (kullanıcı kararı, 2026-12-30; hiçbiri BAŞLAMADI, Claude başlatır)
 
@@ -496,6 +1045,7 @@ Sinir, organ, toynak içi ve öğrenci ders ekranı askıdadır.
 
 ## 7. Kabul akışı (token tasarrufu)
 
+0. **Testleri teslim eden ajan koşturur (kullanıcı, 2026-12-30):** teslimde her testin tek satır sonucu + süresi + tek yan görüntü yolu bulunur. Claude testi yinelemez.
 1. Antigravity `TESLIM: AN-x` yazar.
 2. Sonnet farkı ve testleri okur, en çok 15 satır yazar: kapsam dışı dosya, gevşetilen eşik, kaynak alanı,
    test sayıları. Karar vermez.

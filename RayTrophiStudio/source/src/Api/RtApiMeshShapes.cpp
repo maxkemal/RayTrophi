@@ -1,4 +1,5 @@
 #include "Api/RtApiMeshShapes.h"
+#include "DNA/ShapeStaticRevision.h"
 
 #include "RtApiInternal.h"
 #include "TriangleMesh.h"
@@ -107,6 +108,7 @@ Result addMeshShape(const std::string& object, const DNA::MeshShape& shape,
     if (duplicate != mesh->geometry->shapes.end())
         return Result::fail("shape already exists: " + shape.name);
     mesh->geometry->shapes.push_back(shape);
+    DNA::markShapeStaticChanged();
     out_index = mesh->geometry->shapes.size() - 1;
     refreshGeometry(mesh);
     return Result::success();

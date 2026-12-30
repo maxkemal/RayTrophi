@@ -1073,6 +1073,19 @@ foreach ($folder in @('rigs', 'motions')) {
     Get-ChildItem -LiteralPath (Join-Path $characterRoot $folder) -Filter '*.json' -File |
         Copy-Item -Destination $target
 }
+# Cinematic geometry is opt-in at runtime; keep bundled desktop data available
+# for projects requesting it. Avoid adding the dense anatomy bake to Android.
+$cinematicRoot = Join-Path $characterRoot 'cinematic'
+if (-not $AndroidAssetsOnly -and (Test-Path -LiteralPath $cinematicRoot)) {
+    $cinematicTarget = Join-Path $out 'assets/characters/cinematic'
+    New-Item -ItemType Directory -Force $cinematicTarget | Out-Null
+    Get-ChildItem -LiteralPath $cinematicRoot -Filter '*.rtanat' -File |
+        Copy-Item -Destination $cinematicTarget
+    $cinematicBodyTarget = Join-Path $out 'assets/characters/bodies'
+    New-Item -ItemType Directory -Force $cinematicBodyTarget | Out-Null
+    Get-ChildItem -LiteralPath (Join-Path $characterRoot 'bodies') -Filter '*.json' -File |
+        Copy-Item -Destination $cinematicBodyTarget
+}
 $itemTarget = Join-Path $out 'assets/items'
 New-Item -ItemType Directory -Force $itemTarget | Out-Null
 Get-ChildItem -LiteralPath (Join-Path $repo 'RayTrophiStudio/assets/items') -Filter '*.json' -File |

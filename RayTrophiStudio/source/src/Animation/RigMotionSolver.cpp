@@ -1,5 +1,6 @@
 #include "Animation/RigMotionSolver.h"
 #include "Animation/BirdBody.h"
+#include "RigFrontSwing.h"
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -46,6 +47,14 @@ M3 transpose(const M3 &a) {
 double radians(double d) { return d * kPi / 180; }
 double degrees(double r) { return r * 180 / kPi; }
 double clip(double v, double lo, double hi) { return (std::max)(lo, (std::min)(hi, v)); }
+double smoothstep(double x) {
+    const double u = clip(x, 0.0, 1.0);
+    return u * u * (3.0 - 2.0 * u);
+}
+double smootherstep(double x) {
+    const double u = clip(x, 0.0, 1.0);
+    return u * u * u * (10.0 - 15.0 * u + 6.0 * u * u);
+}
 double positive(double angle) { // Into 0..360.
     angle = std::fmod(angle, 360.0);
     return angle < 0 ? angle + 360 : angle;
@@ -268,7 +277,42 @@ double solveLeg(const Rig &rig, const Joints &j, int leg, Frame &f, const V3 &ta
         up = f.rotation[trunk];
     }
     const double a = norm(R[J[Lower]] - R[J[Upper]]), b = norm(R[J[Wrist]] - R[J[Lower]]);
-    const V3 delta = wrist - hip;
+    const double sideSign = sideOf(leg);
+    // H-4B: smoothly blend metapodial upright rotation with smoothstep(hold) so planted paws
+    // stay locked without snapping across hold == 0.999.
+    double effLean = lean;
+    V3 effWrist = wrist;
+    if (foot && foot->hold > 1e-6) {
+        const double hW = smoothstep(foot->hold);
+        const auto &range = rig.limits.at(front ? "front.elbow" : "hind.stifle");
+        const double dMax = std::sqrt(a * a + b * b - 2 * a * b * std::cos(radians(range.second - .5)));
+        if (norm(effWrist - hip) > dMax) {
+            const V3 toHip = transpose(F) * (hip - ball);
+            if (std::fabs(toHip.y) > 1e-6 || std::fabs(toHip.z) > 1e-6) {
+                const double hipLean = degrees(std::atan2(toHip.z, toHip.y));
+                const double metaLen = norm(restMeta);
+                double diff = std::fmod(hipLean - lean + 180.0, 360.0);
+                if (diff < 0.0)
+                    diff += 360.0;
+                diff -= 180.0;
+                double tLo = 0.0, tHi = 1.0;
+                for (int it = 0; it < 10; ++it) {
+                    const double tm = 0.5 * (tLo + tHi);
+                    const double candLean = lean + diff * tm;
+                    const V3 candWrist = ball + (F * pitch(candLean - restLean)) * restMeta;
+                    if (norm(candWrist - hip) <= dMax)
+                        tHi = tm;
+                    else
+                        tLo = tm;
+                }
+                if (metaLen > 1e-6) {
+                    effLean = lean + diff * tHi * hW;
+                    effWrist = ball + (F * pitch(effLean - restLean)) * restMeta;
+                }
+            }
+        }
+    }
+    const V3 delta = effWrist - hip;
     const double distance = norm(delta);
     double d = (std::min)(distance, .9995 * (a + b));
     if (foot) {
@@ -278,12 +322,80 @@ double solveLeg(const Rig &rig, const Joints &j, int leg, Frame &f, const V3 &ta
         };
         d = clip(distance, span(range.first + .5), span(range.second - .5));
     }
-    const V3 axis = delta * (1 / distance);
+    V3 axis = distance > 1e-9 ? delta * (1 / distance) : V3{0, -1, 0};
+    // H-4B: keep carried/rolling distal limb contact spheres (wrist, toe, tip) above ground
+    // with smoothstep(1 - hold) blend and a smooth horizontal fallback near vertical.
+    const double airW = foot ? (1.0 - smoothstep(foot->hold)) : 0.0;
+    if (foot && airW > 1e-6 && d > 1e-6) {
+        auto sphereRadius = [&](int joint) {
+            double r = 0.0;
+            for (const auto &c : rig.limb)
+                if (c.joint == joint && c.offset.x == 0 && c.offset.y == 0 && c.offset.z == 0)
+                    r = (std::max)(r, c.radius);
+            return r;
+        };
+        const double rWrist = sphereRadius(J[Wrist]);
+        const double rToe = sphereRadius(J[Toe]);
+        const double rTip = sphereRadius(J[Tip]);
+        const V3 metaDown = (F * pitch(effLean - restLean)) * (R[J[Toe]] - R[J[Wrist]]);
+        const V3 tipDown = (F * pitch(heel)) * (R[J[Tip]] - R[J[Toe]]);
+        const double minEndY = (std::max)({rWrist, rToe - metaDown.y, rTip - (metaDown.y + tipDown.y)});
+        if (hip.y + axis.y * d < minEndY) {
+            const double wantY = clip((minEndY - hip.y) / d, -1.0, 1.0);
+            const double newY = axis.y + (wantY - axis.y) * airW;
+            const double pushW = smoothstep((newY - axis.y) / 0.15);
+            const double hx = axis.x, hz = axis.z;
+            const double hLen = std::hypot(hx, hz);
+            const double hScale = std::sqrt((std::max)(0.0, 1.0 - newY * newY));
+            V3 refV = f.rotation[trunk] * V3{sideSign, 0.0, front ? 0.35 : -0.35};
+            double rx = refV.x, rz = refV.z;
+            double rLen = std::hypot(rx, rz);
+            if (rLen < 1e-6) {
+                refV = f.rotation[trunk] * V3{0.0, 0.0, front ? 1.0 : -1.0};
+                rx = refV.x;
+                rz = refV.z;
+                rLen = std::hypot(rx, rz);
+            }
+            if (rLen > 1e-6) {
+                rx /= rLen;
+                rz /= rLen;
+            } else {
+                rx = sideSign;
+                rz = 0.0;
+            }
+            const double refScale = 0.45;
+            const double wRef = (1.0 - smoothstep(hLen / refScale)) * pushW;
+            const double px = -rz * sideSign, pz = rx * sideSign;
+            const double opp = clip(-(hx * rx + hz * rz) / (std::max)(hLen, 1e-6), 0.0, 1.0);
+            double bx = hx + rx * (refScale * wRef) + px * (0.20 * refScale * wRef * opp);
+            double bz = hz + rz * (refScale * wRef) + pz * (0.20 * refScale * wRef * opp);
+            const double bLen = std::hypot(bx, bz);
+            if (bLen > 1e-6) {
+                bx /= bLen;
+                bz /= bLen;
+            } else {
+                bx = rx;
+                bz = rz;
+            }
+            axis = V3{bx * hScale, newY, bz * hScale};
+        }
+    }
     const V3 restPole{0, 0, front ? -1.0 : 1.0};
     V3 pole = restPole;
     if (foot)
         pole = unit((f.rotation[trunk] * pole) * (1.05 - foot->hold) + (F * pole) * foot->hold);
-    V3 bend = unit(pole - axis * dot(pole, axis));
+    V3 bendRaw = pole - axis * dot(pole, axis);
+    if (foot) {
+        const double bn = norm(bendRaw);
+        if (bn < 0.35) {
+            // Near pole||axis singularity, blend smoothly toward world +Y (never flips during roll).
+            const V3 upFb = V3{0.0, 1.0, 0.0} - axis * axis.y;
+            const double un = norm(upFb);
+            if (un > 1e-6)
+                bendRaw = bendRaw + upFb * ((0.35 * (1.0 - smoothstep(bn / 0.35))) / un);
+        }
+    }
+    V3 bend = unit(bendRaw);
     const double along = (a * a - b * b + d * d) / (2 * d);
     const double rad = std::sqrt((std::max)(0.0, a * a - along * along));
     if (foot) {
@@ -294,31 +406,24 @@ double solveLeg(const Rig &rig, const Joints &j, int leg, Frame &f, const V3 &ta
         }
         const V3 center = hip + axis * along;
         if (rKnee > 0.0 && rad > 1e-6 && center.y + bend.y * rad < rKnee) {
-            const V3 u = bend;
-            const V3 v = unit(cross(axis, bend));
-            const double amp = std::hypot(u.y, v.y);
+            const V3 upPerp = V3{0.0, 1.0, 0.0} - axis * axis.y;
+            const double amp = norm(upPerp);
             if (amp > 1e-9) {
+                const V3 upHat = upPerp * (1.0 / amp);
                 const double need = (rKnee - center.y) / rad;
-                const double phi = std::atan2(v.y, u.y);
-                auto wrapped = [](double q) { // As Python's modulo: the result is in [-pi, pi).
-                    const double r = std::fmod(q + kPi, 2 * kPi);
-                    return (r < 0 ? r + 2 * kPi : r) - kPi;
-                };
-                double theta = wrapped(phi);
-                if (need < amp) {
-                    const double dt = std::acos(std::clamp(need / amp, -1.0, 1.0));
-                    const double t1 = wrapped(phi + dt), t2 = wrapped(phi - dt);
-                    const V3 outward = f.rotation[trunk] * V3{sideOf(leg), 0.0, 0.0};
-                    const V3 p1 = u * std::cos(t1) + v * std::sin(t1);
-                    const V3 p2 = u * std::cos(t2) + v * std::sin(t2);
-                    const bool first = dot(p1, outward) >= dot(p2, outward);
-                    theta = first ? t1 : t2;
-                    const double other = first ? t2 : t1;
-                    if (std::fabs(theta) > kPi / 2 && std::fabs(other) < std::fabs(theta))
-                        theta = other;
+                if (need >= amp * 0.999) {
+                    bend = upHat;
+                } else {
+                    // Continuous closed-form lift from bend toward upHat (no atan2/branch flip).
+                    const double c = clip(dot(bend, upHat), -0.9999, 0.9999);
+                    const double s = clip(need / amp, -0.9999, 0.9999);
+                    if (s > c) {
+                        const double k = -c + s * std::sqrt((std::max)(0.0, (1.0 - c * c) / (std::max)(1e-6, 1.0 - s * s)));
+                        const V3 cand = bend + upHat * (std::max)(0.0, k);
+                        const double cn = norm(cand);
+                        bend = cn > 1e-6 ? cand * (1.0 / cn) : upHat;
+                    }
                 }
-                theta = std::clamp(theta, -kPi / 2, kPi / 2); // Past this the joint would pass in front of the limb.
-                bend = unit(u * std::cos(theta) + v * std::sin(theta));
             }
         }
     }
@@ -336,8 +441,8 @@ double solveLeg(const Rig &rig, const Joints &j, int leg, Frame &f, const V3 &ta
     };
     place(J[Upper], knee - hip, R[J[Lower]] - R[J[Upper]]);
     place(J[Lower], end - knee, R[J[Wrist]] - R[J[Lower]]);
-    local[J[Wrist]] = transpose(up) * F * pitch(lean - restLean);
-    local[J[Toe]] = transpose(pitch(lean - restLean)) * pitch(heel);
+    local[J[Wrist]] = transpose(up) * F * pitch(effLean - restLean);
+    local[J[Toe]] = transpose(pitch(effLean - restLean)) * pitch(heel);
     return distance / (a + b);
 }
 
@@ -345,6 +450,7 @@ double solveLeg(const Rig &rig, const Joints &j, int leg, Frame &f, const V3 &ta
 struct Gait {
     double seconds, stride, duty, lift, drop, bob, yaw, roll, flex, tail, neck, nose, ears, fold;
     double hindSwingLean = 22, hindReachLean = -24;
+    RigFrontSwing::Profile frontSwing;
     double touchdown[4], tailPose[4] = {};
     double variation = 0;
     int seed = 0;
@@ -366,6 +472,8 @@ bool readGait(const json &g, Gait &out) {
             return false;
         *field.second = g[field.first].get<double>();
     }
+    if (!RigFrontSwing::read(g, out.frontSwing))
+        return false;
     out.variation = g.value("variation", 0.);
     out.seed = g.value("seed", 0);
     out.cycles = g.value("cycles", 1);
@@ -489,6 +597,12 @@ GaitPose gaitPose(const Rig &rig, const Joints &j, const Gait &g, double t) {
             phase += .005 * (1 - g.duty) * change;
         }
         Paw paw = pawAt(g, isFront(leg), phase);
+        if (isFront(leg) && g.frontSwing.enabled && phase > g.duty && phase < 1.0) {
+            const int *J = j.leg[leg];
+            const V3 meta = rig.rest[J[Wrist]] - rig.rest[J[Toe]];
+            RigFrontSwing::apply(g.frontSwing, (phase-g.duty)/(1-g.duty),
+                                 degrees(std::atan2(meta.z, meta.y)), paw.lean, paw.heel);
+        }
         if (change != 0) {
             paw.offset.y *= 1 + .025 * change;
             paw.offset.z += .002 * change;
@@ -599,7 +713,7 @@ struct Action {
         return found == legs[leg].end() ? std::array<double, 3>{fallback, 0, 0} : found->second.at(t);
     }
     V3 centre(double t) const {
-        V3 c{0, get("y", t), get("z", t)};
+        V3 c{channels.count("x") ? get("x", t) : 0., get("y", t), get("z", t)};
         if (!flies)
             return c;
         const double span = t1 - t0, vy = (y1 - y0) / span + gravity * span / 2, vz = (z1 - z0) / span;
@@ -684,13 +798,40 @@ Locals actionTrunk(const Rig &rig, const Joints &j, const Action &act, double t)
     if (jaw >= 0 && act.channels.count("jaw")) {
         local[jaw] = pitch(clip(act.get("jaw", t), 0., 35.));
     }
+    if (jaw >= 0 && act.channels.count("jaw_yaw"))
+        local[jaw] = turn(kY, clip(act.get("jaw_yaw", t), -12., 12.)) * local[jaw];
+    if (act.channels.count("blink")) {
+        const V3 axis{act.get("blink_axis_x", t), act.get("blink_axis_y", t), act.get("blink_axis_z", t)};
+        const double blink = clip(act.get("blink", t), 0., 1.);
+        if (norm(axis) > 1e-6) {
+            for (int s = 0; s < 2; ++s) {
+                const std::string prefix = s == 0 ? "left_" : "right_";
+                const V3 hinge = s == 0 ? axis : V3{axis.x, -axis.y, -axis.z};
+                for (const auto &lid : {std::pair<const char*, double>{"lid.upper", act.get("blink_upper", t)},
+                                       {"lid.lower", -act.get("blink_lower", t)}}) {
+                    const int joint = rig.index(prefix + lid.first);
+                    if (joint >= 0) local[joint] = turn(hinge, blink * lid.second);
+                }
+            }
+        }
+    }
     for (int i = 0; i < 4; ++i) { // Each tail joint follows a little later.
         const double late = (std::max)(0.0, t - .05 * (i + 1));
         local[j.tail[i]] = turn(kY, act.get("wag", late) / 4) * pitch(act.get("tail", late) / 4 + (i > 1 ? act.get("curl", late) / 2 : 0));
     }
+    if (act.channels.count("tail_base")) {
+        local[j.tail[0]] = local[j.tail[0]] * pitch(act.get("tail_base", t));
+    }
     for (int s = 0; s < 2; ++s) {
         local[j.ear[s][0]] = pitch(-act.get("ears", t) * .85);
         local[j.ear[s][1]] = pitch(-act.get("ears", t) * .15);
+        const char *ear = s == 0 ? "ear_left" : "ear_right";
+        const char *yaw = s == 0 ? "ear_yaw_left" : "ear_yaw_right";
+        if (act.channels.count(ear) || act.channels.count(yaw)) {
+            const double own = act.channels.count(ear) ? act.get(ear, t) : act.get("ears", t);
+            local[j.ear[s][0]] = turn(kY, act.get(yaw, t)) * pitch(-own * .85);
+            local[j.ear[s][1]] = pitch(-own * .15);
+        }
     }
     return local;
 }
@@ -758,10 +899,290 @@ void soften(const Rig &rig, const Joints &j, std::vector<Frame> &frames) {
                 const int a = soft.chain[s], b = soft.chain[s + 1];
                 const V3 rest = rig.rest[b] - rig.rest[a];
                 auto &f = frames[i];
-                f.rotation[a] = aim(f.rotation[a] * rest, direction[s][i]) * f.rotation[a];
+                double rB = 0.0;
+                for (const auto &contact : rig.limb) {
+                    if (contact.joint == b && norm(contact.offset) == 0.0)
+                        rB = (std::max)(rB, contact.radius);
+                }
+                V3 dir = direction[s][i];
+                const double len = norm(rest);
+                if (rB > 0.0 && len > 1e-9 && f.position[a].y + dir.y * len < rB) {
+                    const double nxtY = f.position[a].y + dir.y * len;
+                    const double dy = clip(rB - f.position[a].y, -len, len);
+                    const V3 flat = level(dir) * len;
+                    const double fn = norm(flat);
+                    const double horiz = std::sqrt((std::max)(0.0, len * len - dy * dy));
+                    V3 ref = level(f.rotation[j.pelvis] * V3{0.0, 0.0, -1.0});
+                    const double rn = norm(ref);
+                    ref = rn > 1e-6 ? ref * (1.0 / rn) : V3{0.0, 0.0, -1.0};
+                    const double refScale = 0.25 * len;
+                    const double wH = smoothstep(fn / (std::max)(refScale, 1e-9));
+                    const double pushW = smoothstep((rB - nxtY) / (std::max)(0.15 * len, 1e-9));
+                    const V3 blend = flat + ref * (refScale * (1.0 - wH) * pushW);
+                    const double bn = norm(blend);
+                    const V3 hDir = bn > 1e-6 ? blend * (1.0 / bn) : ref;
+                    const V3 want = hDir * horiz + V3{0, dy, 0};
+                    dir = unit(want);
+                }
+                f.rotation[a] = aim(f.rotation[a] * rest, dir) * f.rotation[a];
                 f.position[b] = f.position[a] + f.rotation[a] * rest;
             }
     }
+}
+
+// H-4D: Whittaker-Henderson C2 smoother over [lo..hi] with fixed boundary values outside [lo..hi].
+// Exact banded pentadiagonal Cholesky solve (1:1 parity with Python _whittaker_smooth).
+void whittakerSmooth(std::vector<V3> &y, int lo, int hi, double lam) {
+    const int n = static_cast<int>(y.size());
+    const int m = hi - lo + 1;
+    if (m <= 0 || lam <= 0.0)
+        return;
+    std::vector<double> d0(static_cast<size_t>(m), 1.0);
+    std::vector<double> d1(static_cast<size_t>((std::max)(0, m - 1)), 0.0);
+    std::vector<double> d2(static_cast<size_t>((std::max)(0, m - 2)), 0.0);
+    std::vector<V3> b(static_cast<size_t>(m));
+    for (int i = 0; i < m; ++i)
+        b[static_cast<size_t>(i)] = y[static_cast<size_t>(lo + i)];
+
+    const int cStart = (std::max)(1, lo - 1);
+    const int cEnd = (std::min)(n - 2, hi + 1);
+    for (int c = cStart; c <= cEnd; ++c) {
+        const int idx[3] = {c - 1, c, c + 1};
+        const double w[3] = {1.0, -2.0, 1.0};
+        V3 fixed{};
+        for (int k = 0; k < 3; ++k) {
+            if (idx[k] < lo || idx[k] > hi)
+                fixed = fixed + y[static_cast<size_t>(idx[k])] * w[k];
+        }
+        for (int k = 0; k < 3; ++k) {
+            if (idx[k] < lo || idx[k] > hi)
+                continue;
+            const int r = idx[k] - lo;
+            b[static_cast<size_t>(r)] = b[static_cast<size_t>(r)] - fixed * (lam * w[k]);
+            for (int k2 = 0; k2 < 3; ++k2) {
+                if (idx[k2] < lo || idx[k2] > hi || idx[k2] < idx[k])
+                    continue;
+                const int diff = idx[k2] - idx[k];
+                const double val = lam * w[k] * w[k2];
+                if (diff == 0)
+                    d0[static_cast<size_t>(r)] += val;
+                else if (diff == 1)
+                    d1[static_cast<size_t>(r)] += val;
+                else if (diff == 2)
+                    d2[static_cast<size_t>(r)] += val;
+            }
+        }
+    }
+
+    std::vector<double> l0(static_cast<size_t>(m), 0.0);
+    std::vector<double> l1(static_cast<size_t>((std::max)(0, m - 1)), 0.0);
+    std::vector<double> l2(static_cast<size_t>((std::max)(0, m - 2)), 0.0);
+    for (int i = 0; i < m; ++i) {
+        const size_t ui = static_cast<size_t>(i);
+        double s = d0[ui];
+        if (i >= 1)
+            s -= l1[ui - 1] * l1[ui - 1];
+        if (i >= 2)
+            s -= l2[ui - 2] * l2[ui - 2];
+        l0[ui] = std::sqrt((std::max)(s, 1e-12));
+        if (i + 1 < m) {
+            double s1 = d1[ui];
+            if (i >= 1)
+                s1 -= l1[ui - 1] * l2[ui - 1];
+            l1[ui] = s1 / l0[ui];
+        }
+        if (i + 2 < m)
+            l2[ui] = d2[ui] / l0[ui];
+    }
+
+    std::vector<V3> z(static_cast<size_t>(m));
+    for (int i = 0; i < m; ++i) {
+        const size_t ui = static_cast<size_t>(i);
+        V3 s = b[ui];
+        if (i >= 1)
+            s = s - z[ui - 1] * l1[ui - 1];
+        if (i >= 2)
+            s = s - z[ui - 2] * l2[ui - 2];
+        z[ui] = s * (1.0 / l0[ui]);
+    }
+    std::vector<V3> x(static_cast<size_t>(m));
+    for (int i = m - 1; i >= 0; --i) {
+        const size_t ui = static_cast<size_t>(i);
+        V3 s = z[ui];
+        if (i + 1 < m)
+            s = s - x[ui + 1] * l1[ui];
+        if (i + 2 < m)
+            s = s - x[ui + 2] * l2[ui];
+        x[ui] = s * (1.0 / l0[ui]);
+    }
+    for (int i = 0; i < m; ++i)
+        y[static_cast<size_t>(lo + i)] = x[static_cast<size_t>(i)];
+}
+
+// H-4D: Whittaker-Henderson C2 smoothing of non-planted leg joints with fixed planted frames,
+// preserving bone lengths, limb sphere ground clearance, and bit-exact planted paws.
+void softenLegs(const Rig &rig, const Joints &j, const Action &act, std::vector<Frame> &frames) {
+    const int n = static_cast<int>(frames.size());
+    if (n < 5)
+        return;
+    constexpr double kLambdas[2] = {120.0, 40.0};
+    for (int leg = 0; leg < 4; ++leg) {
+        std::vector<char> airMask(static_cast<size_t>(n), 0);
+        bool anyAir = false;
+        for (int i = 0; i < n; ++i) {
+            const double hold = act.foot(leg, "hold", static_cast<double>(i) / kActionFps, 1.0)[0];
+            if (hold < 0.999) {
+                airMask[static_cast<size_t>(i)] = 1;
+                anyAir = true;
+            }
+        }
+        if (!anyAir)
+            continue;
+
+        struct Interval {
+            int lo;
+            int hi;
+        };
+        std::vector<Interval> intervals;
+        for (int i = 0; i < n;) {
+            if (airMask[static_cast<size_t>(i)]) {
+                int end = i;
+                while (end + 1 < n && airMask[static_cast<size_t>(end + 1)])
+                    ++end;
+                intervals.push_back({i, end});
+                i = end + 1;
+            } else {
+                ++i;
+            }
+        }
+
+        const int chain[5] = {
+            j.leg[leg][Upper], j.leg[leg][Lower], j.leg[leg][Wrist],
+            j.leg[leg][Toe], j.leg[leg][Tip]
+        };
+        std::vector<double> lens[4];
+        for (int s = 0; s < 4; ++s) {
+            lens[s].resize(static_cast<size_t>(n));
+            for (int i = 0; i < n; ++i) {
+                const auto &p = frames[static_cast<size_t>(i)].position;
+                lens[s][static_cast<size_t>(i)] = norm(p[chain[s + 1]] - p[chain[s]]);
+            }
+        }
+        const double tipFloor = (std::min)(0.010, rig.rest[chain[4]].y);
+        // Freeze collision offsets before the two passes, just like Python.
+        // Updating render rotations must not change the next floor decision.
+        std::vector<std::array<M3, 4>> collisionRotation(static_cast<size_t>(n));
+        for (int i = 0; i < n; ++i)
+            for (int s = 0; s < 4; ++s)
+                collisionRotation[i][s] = frames[i].rotation[chain[s + 1]];
+
+        std::vector<V3> pts(static_cast<size_t>(n));
+        for (double lam : kLambdas) {
+            for (int s = 0; s < 4; ++s) {
+                const int a = chain[s];
+                const int b = chain[s + 1];
+                const V3 rest = rig.rest[b] - rig.rest[a];
+                for (int i = 0; i < n; ++i)
+                    pts[static_cast<size_t>(i)] = frames[static_cast<size_t>(i)].position[b];
+                for (const auto &iv : intervals)
+                    whittakerSmooth(pts, iv.lo, iv.hi, lam);
+                for (int i = 0; i < n; ++i) {
+                    if (!airMask[static_cast<size_t>(i)])
+                        continue;
+                    auto &f = frames[static_cast<size_t>(i)];
+                    double rB = (s == 3) ? tipFloor : 0.0;
+                    for (const auto &contact : rig.limb) {
+                        if (contact.joint != b)
+                            continue;
+                        const bool hasOff = (contact.offset.x != 0.0 ||
+                                             contact.offset.y != 0.0 ||
+                                             contact.offset.z != 0.0);
+                        const double wy = hasOff ? (collisionRotation[i][s] * contact.offset).y : 0.0;
+                        rB = (std::max)(rB, contact.radius - wy);
+                    }
+                    const double size = lens[s][static_cast<size_t>(i)];
+                    V3 v = pts[static_cast<size_t>(i)] - f.position[a];
+                    const double vn = norm(v);
+                    v = (vn > 1e-9) ? v * (size / vn) : (f.position[b] - f.position[a]);
+                    V3 nxt = f.position[a] + v;
+                    if (rB > 0.0 && nxt.y < rB) {
+                        const double dy = clip(rB - f.position[a].y, -size, size);
+                        const V3 flat = level(v);
+                        const double fn = norm(flat);
+                        const double horiz = std::sqrt((std::max)(0.0, size * size - dy * dy));
+                        const V3 hDir = (fn > 1e-6) ? flat * (1.0 / fn) : V3{0.0, 0.0, 1.0};
+                        nxt = f.position[a] + hDir * horiz + V3{0.0, dy, 0.0};
+                    }
+                    const V3 newDir = nxt - f.position[a];
+                    if (norm(newDir) > 1e-9 && norm(rest) > 1e-9)
+                        f.rotation[a] = aim(f.rotation[a] * rest, unit(newDir)) * f.rotation[a];
+                    f.position[b] = nxt;
+                }
+            }
+        }
+    }
+}
+
+// H-4C: body-attached joint angles for rolling (tucked near ground, relaxed in air, within limits).
+void fkRollLeg(const Rig &rig, const Joints &j, int leg, const std::map<std::string, double> &restAng,
+               double rollDeg, double tNorm, double extraTuck, double wTuck, Locals &out) {
+    const bool front = isFront(leg);
+    const double sideSign = sideOf(leg);
+    const double rRad = radians(rollDeg);
+    const double upPhase = 0.5 * (1.0 - std::cos(rRad));
+    const double sidePhase = std::sin(rRad) * sideSign;
+    const double wave =
+        std::sin(2.0 * kPi * tNorm * 2.0 + (front ? 0.0 : 1.2) + (sideSign > 0.0 ? 0.0 : 0.7));
+    const double rawTuck =
+        (0.68 + 0.16 * (1.0 - upPhase) - 0.08 * sidePhase + 0.04 * wave) * wTuck + extraTuck;
+    const double tuck = 0.5 * (1.0 + std::tanh(2.0 * (rawTuck - 0.5))) * wTuck;
+    const double spread = sideSign * (5.0 + 7.0 * upPhase) * wTuck * (1.0 - 0.5 * extraTuck);
+    const auto &J = j.leg[leg];
+    if (front) {
+        const double elSpan = (std::max)(0.0, restAng.at("front.elbow") - (rig.limits.at("front.elbow").first + 4.0));
+        const double wrSpan = (std::max)(0.0, restAng.at("front.wrist") - (rig.limits.at("front.wrist").first + 4.0));
+        const double dSh = (16.0 + 38.0 * tuck) * wTuck;
+        const double dEl = (std::min)(elSpan, 74.0) * (0.25 + 0.75 * tuck) * wTuck;
+        const double dWr = (std::min)(wrSpan, 78.0) * (0.25 + 0.75 * tuck) * wTuck;
+        out[J[Scapula]] = pitch(-6.0 * tuck * wTuck);
+        out[J[Upper]] = turn(kZ, spread) * pitch(dSh);
+        out[J[Lower]] = pitch(-dEl);
+        out[J[Wrist]] = pitch(dWr);
+        out[J[Toe]] = pitch(12.0 * tuck * wTuck);
+    } else {
+        const double stSpan = (std::max)(0.0, restAng.at("hind.stifle") - (rig.limits.at("hind.stifle").first + 4.0));
+        const double hkSpan = (std::max)(0.0, restAng.at("hind.hock") - (rig.limits.at("hind.hock").first + 4.0));
+        const double dHip = (20.0 + 40.0 * tuck) * wTuck;
+        const double dSt = (std::min)(stSpan, 74.0) * (0.25 + 0.75 * tuck) * wTuck;
+        const double dHk = (std::min)(hkSpan, 72.0) * (0.25 + 0.75 * tuck) * wTuck;
+        out[J[Upper]] = turn(kZ, spread) * pitch(-dHip);
+        out[J[Lower]] = pitch(dSt);
+        out[J[Wrist]] = pitch(-dHk);
+        out[J[Toe]] = pitch(-12.0 * tuck * wTuck);
+    }
+}
+
+double limbSignedPen(const Rig &rig, const Joints &j, const Frame &f, int leg) {
+    const auto &J = j.leg[leg];
+    double pen = -(f.position[J[Tip]].y - (std::min)(.010, rig.rest[J[Tip]].y));
+    auto isLegJoint = [&](int joint) {
+        for (int b = Scapula; b < BoneCount; ++b)
+            if (J[b] == joint)
+                return true;
+        return false;
+    };
+    auto checkList = [&](const std::vector<Contact> &list) {
+        for (const auto &c : list) {
+            if (isLegJoint(c.joint)) {
+                const double y = (f.position[c.joint] + f.rotation[c.joint] * c.offset).y - c.radius;
+                if (-y > pen)
+                    pen = -y;
+            }
+        }
+    };
+    checkList(rig.body);
+    checkList(rig.limb);
+    return pen;
 }
 
 struct Contacts {
@@ -777,6 +1198,53 @@ void solveAction(const Rig &rig, const Joints &j, const Action &act, std::vector
         for (int b = Scapula; b < BoneCount; ++b)
             if (j.leg[leg][b] >= 0)
                 (isFront(leg) ? foreGroup : rearGroup).insert(j.leg[leg][b]);
+    bool rollFk = false;
+    if (const auto it = act.channels.find("roll"); it != act.channels.end()) {
+        for (const auto &kv : it->second.v)
+            if (std::fabs(kv[0]) > 120.0)
+                rollFk = true;
+    }
+    std::map<std::string, double> restAng[4];
+    double legLen[4] = {};
+    double minLegLen = 1e9;
+    Locals standIk(rig.names.size());
+    if (rollFk) {
+        const Frame restFrame = forward(rig, Locals(rig.names.size()), {});
+        for (int leg = 0; leg < 4; ++leg) {
+            restAng[leg] = legAngles(j, restFrame, leg);
+            const auto &J = j.leg[leg];
+            legLen[leg] = norm(rig.rest[J[Lower]] - rig.rest[J[Upper]])
+                        + norm(rig.rest[J[Wrist]] - rig.rest[J[Lower]])
+                        + norm(rig.rest[J[Toe]] - rig.rest[J[Wrist]])
+                        + norm(rig.rest[J[Tip]] - rig.rest[J[Toe]]);
+            minLegLen = (std::min)(minLegLen, legLen[leg]);
+        }
+        // Precompute calm standing IK leg locals at t=0 (including settle and ground clearance).
+        standIk = actionTrunk(rig, j, act, 0.0);
+        const double sSettle = act.get("settle", 0.0);
+        for (int k = 0; sSettle > 0 && k < 4; ++k) {
+            const Frame sf0 = forward(rig, standIk, {});
+            const double sDrop = lowest(sf0, rig.body, &foreGroup).height - lowest(sf0, rig.body, &rearGroup).height;
+            const V3 sAlong = level(sf0.position[j.chest] - sf0.position[j.pelvis]);
+            const double sTilt = degrees(std::atan2(sDrop, norm(sAlong)));
+            standIk[j.pelvis] = turn(cross(kY, sAlong), sSettle * sTilt) * standIk[j.pelvis];
+        }
+        Frame sf = forward(rig, standIk, {});
+        V3 sRoot = act.centre(0.0) + mean - trunkCentre(sf.position, j);
+        sf = forward(rig, standIk, sRoot);
+        sRoot.y -= (std::min)(lowest(sf, rig.body).height, 0.0);
+        sf = forward(rig, standIk, sRoot);
+        for (int leg = 0; leg < 4; ++leg) {
+            const double side = sideOf(leg);
+            const V3 rest = rig.rest[j.leg[leg][Tip]];
+            const auto pl = act.foot(leg, "plant", 0.0);
+            V3 tip = rest + V3{pl[0] * side, pl[1], pl[2]};
+            tip.y = (std::max)(tip.y, (std::min)(.010, rest.y));
+            const FootFrame foot{turn(kY, act.foot(leg, "toe", 0.0)[0] * side), 1.0};
+            solveLeg(rig, j, leg, sf, tip - rest, act.foot(leg, "lean", 0.0, -8)[0],
+                     act.foot(leg, "heel", 0.0)[0], standIk, &foot);
+        }
+    }
     V3 slide, gripPoint, gripWorld;
     int gripJoint = -1;
     const int count = static_cast<int>(std::lround(act.seconds * kActionFps)) + 1;
@@ -807,56 +1275,140 @@ void solveAction(const Rig &rig, const Joints &j, const Action &act, std::vector
             gripWorld = f.position[touch.joint] + f.rotation[touch.joint] * touch.point;
         }
         Contacts c;
-        for (int attempt = 0; attempt < 6; ++attempt) { // A leg folded to its limit props the body up.
+        const bool inFlight = act.flies && t >= act.t0 && t <= act.t1;
+        if (rollFk) {
+            const double rollDeg = act.get("roll", t);
+            const double tNorm = t / (std::max)(act.seconds, 1e-6);
+            const double ramp = clip(act.seconds * 0.18, 0.55, 0.85);
+            const double tuckRamp = clip(act.seconds * 0.25, 0.80, 1.15);
+            const double wFkFrame = (std::min)(smootherstep(t / ramp), smootherstep((act.seconds - t) / ramp));
+            const double wTuck = (std::min)(smootherstep(t / tuckRamp), smootherstep((act.seconds - t) / tuckRamp));
+            auto applyLeg = [&](int leg, double extraTuck) {
+                const auto &J = j.leg[leg];
+                const int startBone = isFront(leg) ? Scapula : Upper;
+                if (wFkFrame <= 1e-6) {
+                    for (int b = startBone; b <= Toe; ++b)
+                        local[J[b]] = standIk[J[b]];
+                    return;
+                }
+                Locals fkLoc(rig.names.size());
+                fkRollLeg(rig, j, leg, restAng[leg], rollDeg, tNorm, extraTuck, wTuck, fkLoc);
+                if (wFkFrame >= 1.0 - 1e-6) {
+                    for (int b = startBone; b <= Toe; ++b)
+                        local[J[b]] = fkLoc[J[b]];
+                } else {
+                    for (int b = startBone; b <= Toe; ++b)
+                        local[J[b]] = mix(standIk[J[b]], fkLoc[J[b]], wFkFrame);
+                }
+            };
             for (int leg = 0; leg < 4; ++leg) {
                 const double side = sideOf(leg);
-                const int trunk = isFront(leg) ? j.chest : j.pelvis;
                 const V3 rest = rig.rest[j.leg[leg][Tip]];
-                auto vector = [&](const char *name) {
-                    const auto v = act.foot(leg, name, t);
-                    return V3{v[0] * side, v[1], v[2]};
-                };
+                const auto pl = act.foot(leg, "plant", t);
+                const V3 ground = rest + V3{pl[0] * side, pl[1], pl[2]}
+                                + V3{slide.x * act.foot(leg, "follow", t)[0], 0, 0};
                 const double hold = act.foot(leg, "hold", t, 1)[0];
-                const V3 ground = rest + vector("plant") + V3{slide.x * act.foot(leg, "follow", t)[0], 0, 0};
-                const V3 air = f.position[trunk] + f.rotation[trunk] * (rest + vector("carry") - rig.rest[trunk]);
-                const FootFrame foot{
-                    mix(f.rotation[trunk], turn(kY, act.foot(leg, "toe", t)[0] * side), hold), hold};
-                V3 tip = air * (1 - hold) + ground * hold;
-                tip.y = (std::max)(tip.y, (std::min)(.010, rest.y)); // A small paw rests lower than a centimetre.
-                const double lean = act.foot(leg, "lean", t, -8)[0];
-                const double heel = act.foot(leg, "heel", t)[0];
-                const M3 footRotation = foot.rotation * pitch(heel);
-                const V3 restMeta = rig.rest[j.leg[leg][Wrist]] - rig.rest[j.leg[leg][Toe]];
-                const double restLean = degrees(std::atan2(restMeta.z, restMeta.y));
-                const M3 wristRotation = foot.rotation * pitch(lean - restLean);
-                for (const auto& contact : rig.limb) {
-                    if (contact.joint == j.leg[leg][Tip] || contact.joint == j.leg[leg][Toe]) {
-                        const V3 pad = rig.rest[contact.joint] - rest + contact.offset;
-                        tip.y = (std::max)(tip.y, contact.radius - (footRotation * pad).y);
-                    } else if (contact.joint == j.leg[leg][Wrist]) {
-                        const V3 ballOff = footRotation * (rig.rest[j.leg[leg][Toe]] - rest);
-                        const V3 wristOff = wristRotation * (restMeta + contact.offset);
-                        tip.y = (std::max)(tip.y, contact.radius - (ballOff.y + wristOff.y));
-                    }
-                }
-                solveLeg(rig, j, leg, f, tip - rest, lean, heel, local, &foot);
-                c.planted[leg] = hold > .999 && ground.y < rest.y + 1e-6;
-                c.wanted[leg] = tip;
+                c.planted[leg] = (wFkFrame <= 1e-6) && hold > .999 && ground.y < rest.y + 1e-6;
+                c.wanted[leg] = V3{ground.x, (std::max)(ground.y, (std::min)(.010, rest.y)), ground.z};
+                applyLeg(leg, 0.0);
             }
             f = forward(rig, local, root + slide);
-            double lift = 0;
-            for (int leg = 0; leg < 4; ++leg)
-                lift = (std::max)(lift, (c.planted[leg] ? c.wanted[leg].y : (std::min)(.010, rig.rest[j.leg[leg][Tip]].y)) - f.position[j.leg[leg][Tip]].y);
-            if (lift < 2e-4)
-                break;
-            root.y += lift;
-            f = forward(rig, local, root + slide);
+            // Step 1: smoothly increase flexion of any leg touching ground (within joint limits).
+            bool changed = false;
+            for (int leg = 0; leg < 4; ++leg) {
+                const double pen = (std::max)(0.0, limbSignedPen(rig, j, f, leg)) * wFkFrame;
+                if (pen > 0.0) {
+                    const double ex = smootherstep(pen / (0.35 * legLen[leg]));
+                    applyLeg(leg, ex);
+                    changed = true;
+                }
+            }
+            if (changed)
+                f = forward(rig, local, root + slide);
+            // Step 2: if flexion alone is not enough, lift the body smoothly (softplus floor).
+            double signedLift = limbSignedPen(rig, j, f, 0);
+            for (int leg = 1; leg < 4; ++leg)
+                signedLift = (std::max)(signedLift, limbSignedPen(rig, j, f, leg));
+            const double epsLift = 0.045 * minLegLen;
+            const double softLift = 0.5 * (signedLift + std::sqrt(signedLift * signedLift + epsLift * epsLift)) * wFkFrame;
+            const double lift = (std::max)((std::max)(0.0, signedLift), softLift);
+            if (lift > 0.0) {
+                root.y += lift;
+                f = forward(rig, local, root + slide);
+            }
+        } else {
+            for (int attempt = 0; attempt < 6; ++attempt) { // A leg folded to its limit props the body up.
+                double holdW[4] = {};
+                for (int leg = 0; leg < 4; ++leg) {
+                    const double side = sideOf(leg);
+                    const int trunk = isFront(leg) ? j.chest : j.pelvis;
+                    const V3 rest = rig.rest[j.leg[leg][Tip]];
+                    auto vector = [&](const char *name) {
+                        const auto v = act.foot(leg, name, t);
+                        return V3{v[0] * side, v[1], v[2]};
+                    };
+                    const double hold = act.foot(leg, "hold", t, 1)[0];
+                    const double sHold = smoothstep(hold);
+                    const V3 ground = rest + vector("plant") + V3{slide.x * act.foot(leg, "follow", t)[0], 0, 0};
+                    const V3 air = f.position[trunk] + f.rotation[trunk] * (rest + vector("carry") - rig.rest[trunk]);
+                    const FootFrame foot{
+                        mix(f.rotation[trunk], turn(kY, act.foot(leg, "toe", t)[0] * side), hold), hold};
+                    V3 tip = air * (1 - hold) + ground * hold;
+                    tip.y = (std::max)(tip.y, (std::min)(.010, rest.y)); // A small paw rests lower than a centimetre.
+                    const double lean = act.foot(leg, "lean", t, -8)[0];
+                    const double heel = act.foot(leg, "heel", t)[0];
+                    const M3 footRotation = foot.rotation * pitch(heel);
+                    const V3 restMeta = rig.rest[j.leg[leg][Wrist]] - rig.rest[j.leg[leg][Toe]];
+                    const double restLean = degrees(std::atan2(restMeta.z, restMeta.y));
+                    const M3 wristRotation = foot.rotation * pitch(lean - restLean);
+                    for (const auto& contact : rig.limb) {
+                        if (contact.joint == j.leg[leg][Tip] || contact.joint == j.leg[leg][Toe]) {
+                            const V3 pad = rig.rest[contact.joint] - rest + contact.offset;
+                            tip.y = (std::max)(tip.y, contact.radius - (footRotation * pad).y);
+                        } else if (contact.joint == j.leg[leg][Wrist]) {
+                            const V3 ballOff = footRotation * (rig.rest[j.leg[leg][Toe]] - rest);
+                            const V3 wristOff = wristRotation * (restMeta + contact.offset);
+                            tip.y = (std::max)(tip.y, contact.radius - (ballOff.y + wristOff.y));
+                        }
+                    }
+                    solveLeg(rig, j, leg, f, tip - rest, lean, heel, local, &foot);
+                    const bool onGround = ground.y < rest.y + 1e-6;
+                    c.planted[leg] = hold > .999 && onGround;
+                    c.wanted[leg] = tip;
+                    holdW[leg] = inFlight ? 0.0 : (onGround ? sHold : 0.0);
+                }
+                f = forward(rig, local, root + slide);
+                double lift = 0;
+                for (int leg = 0; leg < 4; ++leg) {
+                    const double floorY = (std::min)(.010, rig.rest[j.leg[leg][Tip]].y) * (1.0 - holdW[leg])
+                                          + c.wanted[leg].y * holdW[leg];
+                    lift = (std::max)(lift, floorY - f.position[j.leg[leg][Tip]].y);
+                }
+                if (lift >= 2e-4) {
+                    root.y += lift;
+                    f = forward(rig, local, root + slide);
+                    continue;
+                }
+                // H-4B: smoothly lower root within body ground clearance using smoothstep(hold).
+                const double bodyLow = lowest(f, rig.body).height;
+                double drop = 0.0;
+                for (int leg = 0; leg < 4; ++leg) {
+                    drop = (std::max)(drop, (std::max)(0.0, f.position[j.leg[leg][Tip]].y - c.wanted[leg].y) * holdW[leg]);
+                }
+                drop = (std::min)(drop, (std::max)(0.0, bodyLow));
+                if (drop < 2e-4)
+                    break;
+                root.y -= drop;
+                f = forward(rig, local, root + slide);
+            }
         }
         drape(rig, j, f);
         frames.push_back(std::move(f));
         contacts.push_back(c);
     }
     soften(rig, j, frames);
+    if (!rollFk)
+        softenLegs(rig, j, act, frames);
 }
 
 json measureAction(const Rig &rig, const Joints &j, const Action &act, const std::vector<Frame> &frames,
@@ -1125,7 +1677,7 @@ bool Motion::prepare(const Rig &source, const json &library, const std::string &
                 for (auto it = recipe["channels"].begin(); it != recipe["channels"].end(); ++it) {
                     if (!it.value().is_array())
                         continue;
-                    const double ls = (it.key() == "y" || it.key() == "z") ? speciesScale : 1.0;
+                    const double ls = (it.key() == "x" || it.key() == "y" || it.key() == "z") ? speciesScale : 1.0;
                     for (auto &key : it.value()) {
                         if (key.is_array() && key.size() == 2 && key[0].is_number() &&
                             key[1].is_number()) {

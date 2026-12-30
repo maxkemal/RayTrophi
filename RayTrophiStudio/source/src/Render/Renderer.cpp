@@ -1,3 +1,6 @@
+#include "CpuAccumulationLifecycle.h"
+#include "../Hair/HairChildSurface.h"
+#include "../Hair/HairCinematicLighting.h"
 #include <sstream>
 #include "Animation/RigView.h"
 #include "Atmosphere/AtmosphereClouds.h"
@@ -5,11 +8,15 @@
 #include "Backend/LensWeatherGpu.h"
 #include "Game/DynamicTextures.h"
 #include "Game/TransientVfxPose.h"
+#include "Game/GameRuntime.h"
+#include "Game/GameStateMachine.h"
+#include "Hair/HairDynamicsClock.h"
 #include "Paint/SurfaceImpactPaint.h"
 #include "VolumeTemperatureMapping.h"
 #include "VolumeEmissionTransport.h"
 #include "renderer.h"
 #include "Animation/RigPoseView.h"
+#include "Animation/DeferredCpuSkinning.h"
 #include "Animation/RigBindingScope.h"
 #include "Animation/PhysicalAnimation.h"
 #include "../Game/NpcAnimationGate.h"
@@ -24,6 +31,9 @@
 #include <imgui.h>
 #include <imgui_impl_sdlrenderer2.h>
 #include <scene_ui.h>
+#ifndef RT_PLAYER
+extern SceneUI ui;
+#endif
 #include "OfflineRenderBridge.h"
 #include "OfflineDeviceHooks.h"
 #include "OptixMaterialTables.h"
@@ -85,6 +95,7 @@
 #include "MaterialManager.h"
 #include "RenderMaterialEdit.h"
 #include "PBRMaterialSnapshot.h"
+#include "../Animation/AnatomyXrayRaster.h"
 #include "CameraPresets.h"
 #include "TerrainManager.h"
 #include "WaterSystem.h"      // For water/FFT keyframe animation
@@ -524,6 +535,9 @@ bool Renderer::fillStylizeAOVFromBackend(Backend::IBackend* backend, const Camer
         return false;
     }
 
+    // GPU readback shares the AOV arrays with the CPU integrator. It can
+    // overwrite them even if the CPU had a converged frame at this resolution.
+    if (cpu_accumulation_valid) resetCPUAccumulation();
     const size_t pixel_count = static_cast<size_t>(image_width) * static_cast<size_t>(image_height);
     const Vec3 cameraOrigin = camera.lookfrom;   // GPU ray origin (see syncCameraToBackend)
 
@@ -545,7 +559,9 @@ bool Renderer::fillStylizeAOVFromBackend(Backend::IBackend* backend, const Camer
     const int cur_samples = backend->getCurrentSampleCount();
     const bool size_changed =
         cpu_albedo_accumulation_buffer.size() != pixel_count ||
+        cpu_normal_accumulation_buffer.size() != pixel_count ||
         cpu_world_position_accumulation_buffer.size() != pixel_count ||
+        cpu_depth_accumulation_buffer.size() != pixel_count ||
         cpu_material_id_buffer.size() != pixel_count;
     if (forceRefresh || size_changed || cam_hash != m_stylizeAOVCamHash ||
         (cur_samples >= 0 && cur_samples < m_stylizeAOVLastSamples)) {
@@ -554,12 +570,13 @@ bool Renderer::fillStylizeAOVFromBackend(Backend::IBackend* backend, const Camer
     m_stylizeAOVCamHash = cam_hash;
     m_stylizeAOVLastSamples = cur_samples;
 
+    if (cur_samples < 1) { m_stylizeAOVValid = false; return false; }
     if (m_stylizeAOVValid) return true;          // view unchanged → cached AOVs still valid
-    if (cur_samples < 1) return false;           // images cleared at sample 0 — nothing to read yet
 
     // Pull the backend's accumulated primary-hit AOVs to the host. useAuxiliary=true is
     // required (albedo/normal/position only exist in that mode); includeColor=false skips
     // the wasted full-res color copy — stylize reads color from the display surface.
+    RTPERF_FRAME_SCOPE("render.stylize.aov_pull");
     Backend::DenoiserFrameData frame;
     if (!backend->getDenoiserFrame(frame, /*useAuxiliary=*/true, /*includeColor=*/false)) return false;
     if (frame.width != image_width || frame.height != image_height) return false;
@@ -656,8 +673,9 @@ void Renderer::resetResolution(int w, int h) {
     oidnCachedHeight = 0;
     invalidateCPUDenoisedBuffer();
 
-    // Pixel list cache invalidate - resolution changed
-    cpu_pixel_list_valid = false;
+    // Resolution can change with the same pixel count; invalidate all CPU
+    // validity/sample information now, clear accumulation lazily in CPU pass.
+    resetCPUAccumulation();
 }
 
 Renderer::~Renderer()
@@ -816,6 +834,7 @@ void Renderer::initializeAnimationSystem(SceneData& scene) {
 }
 
 bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool apply_cpu_skinning, float timelineSeconds) {
+    RTPERF_FRAME_SCOPE("anim.renderer.graph");
     bool anyChanged = false;
 
     // Resize internal matrix buffer to match scene total bone count
@@ -874,12 +893,22 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
             !Input::externalBodyRigOwns(scene, ctx.importName);
         // The face multiplies the base pose, so force the rest view to recapture it.
         if (facing && ctx.rigPoseSource == "rest_view") ctx.rigPoseSource = "bind";
+        const bool wasAuthored=ctx.rigPoseSource=="authored_clip"||ctx.rigPoseSource=="pose";
+        bool authoringHandled=false;
+#ifdef RT_PLAYER
+        // Runtime has no Studio timeline controls; selected authored pose is an editor path.
+        const bool authoredTimelinePlaying=ctx.animator&&!ctx.animator->isPaused()&&poseDelta>0.f;
+#else
+        const bool authoredTimelinePlaying=ui.timeline.isPlaying();
+#endif
         if (RigAuthoring::applyRestPoseView(scene, ctx, this->finalBoneMatrices,
-                                            apply_cpu_skinning, modelChanged)) {
-            PhysicalAnimation::release(ctx.importName);
+                                            apply_cpu_skinning, modelChanged,authoredTimelinePlaying,&authoringHandled)) {
+            if(authoringHandled){anyChanged=anyChanged||modelChanged;continue;} // pre-skin layers already ran
+            if(wasAuthored)PhysicalAnimation::suspendAuthoringSecondary(ctx.importName);
+            if(Input::externalBodyRigOwns(scene,ctx.importName))PhysicalAnimation::release(ctx.importName);
             if (facing) {
-                PhysicalAnimation::applyFace(scene, index, poseDelta, this->finalBoneMatrices);
-                modelChanged = PhysicalAnimation::facePoseChanged(scene, index, this->finalBoneMatrices);
+                PhysicalAnimation::applyFace(scene, index, 0.f, this->finalBoneMatrices);
+                modelChanged = PhysicalAnimation::facePoseChanged(scene, index, this->finalBoneMatrices,false);
                 // The authoring pose keeps CPU positions in sync even on the GPU path.
                 const bool posing = scene.rigView.pose.active &&
                     scene.rigView.pose.character == ctx.importName;
@@ -896,6 +925,7 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
             anyChanged = anyChanged || modelChanged;
             continue;
         }
+        if(wasAuthored)PhysicalAnimation::suspendAuthoringSecondary(ctx.importName);
         const bool noClip = !(ctx.useAnimGraph && (ctx.runtimeGraph || ctx.graph)) &&
             (!ctx.animator || ctx.animator->getCurrentClipName().empty());
         // Nothing else rewrites a clipless palette: restore rest before layering.
@@ -1264,6 +1294,7 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
 
 
 bool Renderer::updateAnimationState(SceneData& scene, float current_time, bool apply_cpu_skinning, bool force_bind_pose) {
+    RTPERF_FRAME_SCOPE("anim.renderer.state");
     // ===========================================================================
     // GEOMETRY CHANGE TRACKING (Animation Performance Optimization)
     // ===========================================================================
@@ -1329,12 +1360,18 @@ bool Renderer::updateAnimationState(SceneData& scene, float current_time, bool a
                         for (auto& tri : group.triangles) {
                             tri->apply_skinning(static_cast<const std::vector<Matrix4x4>&>(this->finalBoneMatrices));
                         }
-                        for (auto& mesh : group.meshes) {
-                            mesh->applySkinning(static_cast<const std::vector<Matrix4x4>&>(this->finalBoneMatrices));
+                    }
+                    for (auto& mesh : group.meshes) {
+                        // Hair/edit bind view must never resolve a pending authored pose.
+                        const bool hadDeferred=RigAuthoring::forgetDeferredCpuMesh(*mesh);
+                        if(apply_cpu_skinning||hadDeferred) {
+                            const bool updated=mesh->applySkinning(this->finalBoneMatrices);
+                            if(updated&&!apply_cpu_skinning)g_cpu_bvh_stale=true;
                         }
                     }
                 }
             }
+            for(const auto& model:scene.importedModelContexts)RigAuthoring::forgetDeferredCpuSkinning(scene,model.importName);
             
             // Rebuild BVHs — only when CPU skinning was actually applied (CPU render / picking).
             // In the GPU path (apply_cpu_skinning == false, e.g. entering the Hair tab in a
@@ -1348,6 +1385,7 @@ bool Renderer::updateAnimationState(SceneData& scene, float current_time, bool a
             }
 
             if (hairSystem.getTotalStrandCount() > 0) {
+                Hair::publishGuideDynamics(hairSystem,scene,this->finalBoneMatrices,current_time,false);
                 hairSystem.updateAllTransforms(scene.world.objects, this->finalBoneMatrices);
                 if (hairSystem.isBVHDirty()) {
                     hairSystem.buildBVH(true);
@@ -2116,7 +2154,14 @@ bool Renderer::updateAnimationState(SceneData& scene, float current_time, bool a
     // This MUST run after ALL bone/rigid transformations are final.
     if (hairSystem.getTotalStrandCount() > 0) {
         // We pass the final calculated bone matrices.
-        // This handles guide skinning and BVH updates.
+        // This handles guide skinning and BVH updates. Publish only after the
+        // final pose/morph/actor transforms; UI's pre-pose refresh cannot step skinned guides.
+#ifdef RT_PLAYER
+        const bool hairPlaying=!Game::gameplayFrozen();
+#else
+        const bool hairPlaying=!Game::gameplayFrozen()&&(ui.timeline.isPlaying()||(Game::playtestActive()&&(!Game::playtest().paused||Game::playtest().stepping_frame)));
+#endif
+        Hair::publishGuideDynamics(hairSystem,scene,this->finalBoneMatrices,current_time,hairPlaying);
         hairSystem.updateAllTransforms(scene.world.objects, this->finalBoneMatrices);
         
         if (hairSystem.isBVHDirty()) {
@@ -5962,7 +6007,8 @@ Vec3 Renderer::ray_color(const Ray& r, const Hittable* bvh,
         // what path tracing misses. Reflected radiance = albedo * E / π; the
         // grid accumulates across passes, so divide by the pass count.
         if (!caustic_gathered && !is_specular &&
-            render_settings.caustics_enabled && cpu_photon_grid && cpu_photon_grid->ready()) {
+            render_settings.caustics_enabled && cpu_accumulation_valid && cpu_photon_grid &&
+            cpu_photon_grid->passCount > 0 && cpu_photon_grid->ready()) {
             caustic_gathered = true;
             const float passes = (float)(cpu_photon_grid->frameSeed + 1u);
             const Vec3 cE = cpu_photon_grid->gather(rec.point);
@@ -6053,37 +6099,11 @@ uint64_t Renderer::computeCPUCameraHash(const Camera& cam) const {
 }
 
 void Renderer::resetCPUAccumulation() {
-    cpu_accumulated_samples = 0;
-    cpu_accumulation_valid = false;
-    if (cpu_photon_grid) {
-        cpu_photon_grid->clear();      // photon grid restarts with the accumulation
-        cpu_photon_grid->frameSeed = 0;
-    }
-    cpu_last_camera_hash = 0;  // Reset camera hash for animation frames
-    cpu_pixel_list_valid = false;  // Force pixel list rebuild + shuffle on next pass
-    invalidateCPUDenoisedBuffer();
-    if (!cpu_accumulation_buffer.empty()) {
-        std::fill(cpu_accumulation_buffer.begin(), cpu_accumulation_buffer.end(), Vec4{ 0.0f, 0.0f, 0.0f, 0.0f });
-    }
-    if (!cpu_albedo_accumulation_buffer.empty()) {
-        std::fill(cpu_albedo_accumulation_buffer.begin(), cpu_albedo_accumulation_buffer.end(), Vec4{ 0.0f, 0.0f, 0.0f, 0.0f });
-    }
-    if (!cpu_normal_accumulation_buffer.empty()) {
-        std::fill(cpu_normal_accumulation_buffer.begin(), cpu_normal_accumulation_buffer.end(), Vec4{ 0.0f, 0.0f, 0.0f, 0.0f });
-    }
-    if (!cpu_world_position_accumulation_buffer.empty()) {
-        std::fill(cpu_world_position_accumulation_buffer.begin(), cpu_world_position_accumulation_buffer.end(), Vec4{ 0.0f, 0.0f, 0.0f, 0.0f });
-    }
-    if (!cpu_depth_accumulation_buffer.empty()) {
-        std::fill(cpu_depth_accumulation_buffer.begin(), cpu_depth_accumulation_buffer.end(), 0.0f);
-    }
-    if (!cpu_material_id_buffer.empty()) {
-        std::fill(cpu_material_id_buffer.begin(), cpu_material_id_buffer.end(), 0xFFFFFFFFu);
-    }
-    // Reset variance buffer for adaptive sampling
-    if (!cpu_variance_buffer.empty()) {
-        std::fill(cpu_variance_buffer.begin(), cpu_variance_buffer.end(), 0.0f);
-    }
+    RTPERF_FRAME_SCOPE("render.cpu.accum_invalidate");
+    // GPU/Material playback invalidates every animated frame, but does not
+    // consume a CPU accumulation. Leave the allocated bytes untouched until
+    // the first actual CPU pass (including final/offline CPU render).
+    CpuAccumulation::invalidate(*this);
 }
 
 // ============================================================================
@@ -6093,6 +6113,7 @@ void Renderer::resetCPUAccumulation() {
 
 
 void Renderer::uploadHairToGPU() {
+    RTPERF_FRAME_SCOPE("render.hair.upload");
     if (!m_backend) return;
 
     // ── Per-frame coalescing (driver-timeout guard) ──────────────────────────────
@@ -6202,13 +6223,13 @@ void Renderer::uploadHairToGPU() {
                 };
 
                 if (vpChildren > 0u) {
+                    const Hair::ChildSurface::Surface surface(*groom, &finalBoneMatrices);
                     Hair::HairStrand childBuf;
                     for (size_t gi = 0; gi < groom->guides.size(); ++gi) {
                         const Hair::HairStrand& guide = groom->guides[gi];
                         if (guide.points.size() < 2) continue;
                         for (uint32_t c = 0; c < vpChildren; ++c) {
-                            Hair::generateChildStrand(childBuf, guide, static_cast<uint32_t>(gi), c,
-                                                      groom->params, vpBaseSeed);
+                            Hair::ChildSurface::generate(childBuf, *groom, surface, static_cast<uint32_t>(gi), c, vpBaseSeed);
                             emitLines(childBuf);
                         }
                     }
@@ -6259,7 +6280,9 @@ void Renderer::uploadHairToGPU() {
             mat.melaninRedness = mp.melaninRedness; mat.roughness = mp.roughness;
             mat.radialRoughness = mp.radialRoughness; mat.ior = mp.ior;
             mat.cuticleAngle = mp.cuticleAngle * 3.14159f / 180.0f;
-            mat.colorMode = (int)mp.colorMode;    mat.absorption = mp.absorptionCoefficient;
+            mat.colorMode = Hair::CinematicLighting::packTransfer(
+                (int)mp.colorMode,Hair::CinematicLighting::get(hairSystem,groom->name));
+            mat.absorption = mp.absorptionCoefficient;
             mat.specularTint = mp.specularTint;   mat.diffuseSoftness = mp.diffuseSoftness;
             mat.selfShadow = mp.selfShadow;       mat.tint = mp.tint;
             mat.tintColor = mp.tintColor;         mat.coat = mp.coat;
@@ -6362,6 +6385,11 @@ void Renderer::uploadHairToGPU() {
                     }
                 }
 
+                // Surface data follows this groom's guide points; the existing descriptor
+                // and ping-pong guideOffset rebasing cover both. Negative radius is an ABI
+                // sentinel only, never a user-facing parameter.
+                const Hair::ChildSurface::Surface surface = children ? Hair::ChildSurface::Surface(*groom, &finalBoneMatrices) : Hair::ChildSurface::Surface();
+                if (surface.hasSurface()) surface.append(guidePts, *groom);
                 HairPush pc{};
                 // Matrix4x4 is row-major (m[row][col]); GLSL mat4 is column-major.
                 for (int c = 0; c < 4; ++c) for (int r = 0; r < 4; ++r) pc.transform[c * 4 + r] = xf.m[r][c];
@@ -6374,14 +6402,14 @@ void Renderer::uploadHairToGPU() {
                 pc.groomIndex       = groomIndex;
                 pc.segmentBase      = segBase;
                 pc.avgScale         = avgScale;
-                pc.childRadius      = groom->params.childRadius;
+                pc.childRadius      = surface.hasSurface() ? -(std::max)(groom->params.childRadius, 0.f) - 1.f : groom->params.childRadius;
                 pc.clumpiness       = groom->params.clumpiness;
                 pc.frizz            = groom->params.frizz;
                 pc.childBaseSeed    = 54321u + (uint32_t)name.length();
                 pc.guideColorOffset = colorBase;
                 dispatches.push_back(pc);
 
-                pointBase += guideCount * P;
+                pointBase = static_cast<uint32_t>(guidePts.size() / 4u);
                 colorBase += guideCount;
                 segBase   += segThisGroom;
                 anyDynamic |= groom->params.useDynamics;
@@ -6496,6 +6524,7 @@ void Renderer::uploadHairToGPU() {
                 const int guideCount = (int)groom->guides.size();
                 const size_t base = combinedStrands.size();
                 combinedStrands.resize(base + (size_t)guideCount * childrenPerGuide);
+                const Hair::ChildSurface::Surface surface(*groom, &finalBoneMatrices);
 
                 #pragma omp parallel for schedule(static)
                 for (int gi = 0; gi < guideCount; ++gi) {
@@ -6505,8 +6534,7 @@ void Renderer::uploadHairToGPU() {
                     for (uint32_t c = 0; c < childrenPerGuide; ++c) {
                         Backend::HairStrandData& sd = combinedStrands[slot0 + c];
                         if (guide.points.size() < 4) continue;   // leaves an empty entry
-                        Hair::generateChildStrand(childBuf, guide, static_cast<uint32_t>(gi), c,
-                                                  groom->params, childBaseSeed);
+                        Hair::ChildSurface::generate(childBuf, *groom, surface, static_cast<uint32_t>(gi), c, childBaseSeed);
                         fillStrand(sd, childBuf.points, childBuf.rootUV,
                                    childBuf.hasCoatColor, childBuf.coatColor);
                     }
@@ -6531,7 +6559,8 @@ void Renderer::uploadHairToGPU() {
             mat.radialRoughness = mp.radialRoughness;
             mat.ior             = mp.ior;
             mat.cuticleAngle    = mp.cuticleAngle * 3.14159f / 180.0f;
-            mat.colorMode       = (int)mp.colorMode;
+            mat.colorMode       = Hair::CinematicLighting::packTransfer(
+                (int)mp.colorMode,Hair::CinematicLighting::get(hairSystem,groom->name));
             mat.absorption      = mp.absorptionCoefficient;
             mat.specularTint    = mp.specularTint;
             mat.diffuseSoftness = mp.diffuseSoftness;
@@ -6701,6 +6730,19 @@ void Renderer::updateHairGeometryOnGPU(bool forceRebuild) {
 
 void Renderer::setHairMaterial(const Hair::HairMaterialParams& mat) {
     this->hairMaterial = mat;
+    // The canonical Vulkan upload assigns slots only to visible/valid grooms.
+    // The old material-only list also includes hidden grooms. For opted-in hair
+    // use the canonical mapping (and its topology-preserving refit) rather than
+    // accidentally applying the cinematic budget to an adjacent groom.
+    if(dynamic_cast<Backend::VulkanBackendAdapter*>(m_backend)) {
+        for(const auto& name:hairSystem.getGroomNames()) {
+            if(Hair::CinematicLighting::get(hairSystem,name)>0) {
+                uploadHairToGPU();
+                resetCPUAccumulation();
+                return;
+            }
+        }
+    }
 
     if (m_backend) {
         // Collect ALL hair materials from the system to maintain correct indices
@@ -6861,6 +6903,7 @@ void Renderer::traceCpuPhotons(SceneData& scene) {
     const bool fresh = !cpu_photon_grid;
     if (fresh) cpu_photon_grid = std::make_unique<CpuPhotonGrid>();
     CpuPhotonGrid& grid = *cpu_photon_grid;
+    const bool gridNeedsInitialization = !grid.ready();
     grid.ensureAllocated();
 
     // ── Emission target: world-space union AABB of caustic-caster triangles ──
@@ -6930,8 +6973,10 @@ void Renderer::traceCpuPhotons(SceneData& scene) {
     }
     hashF(ctr.x); hashF(ctr.y); hashF(ctr.z); hashF(rad);
     hashF(grid.cellSize); hashF(energy); hashF((float)N);
-    if (fresh || cpu_accumulated_samples == 0 || stateHash != grid.stateHash) {
-        grid.clear();
+    if (gridNeedsInitialization || cpu_accumulated_samples == 0 || stateHash != grid.stateHash) {
+        // clearForCPU already emptied an existing grid when passCount is 0.
+        // Newly allocated or previously populated grids still need a clear.
+        if (gridNeedsInitialization || grid.passCount != 0) grid.clear();
         grid.passCount = 0;
         grid.stateHash = stateHash;
     }
@@ -7035,6 +7080,7 @@ void Renderer::traceCpuPhotons(SceneData& scene) {
 }
 
 void Renderer::render_progressive_pass(SDL_Surface* surface, SDL_Window* window, SceneData& scene, int samples_this_pass, int override_target_samples) {
+    RTPERF_FRAME_SCOPE("render.cpu.progressive_pass");
     // [SAFETY CHECK] Prevent rendering if stopped or loading a new project
     // This prevents access violations when camera/scene data is being destroyed
     extern std::atomic<bool> rendering_stopped_cpu;
@@ -7056,65 +7102,14 @@ void Renderer::render_progressive_pass(SDL_Surface* surface, SDL_Window* window,
     extern RenderSettings render_settings;
 
 
-    // Ensure accumulation buffer is allocated
-    const size_t pixel_count = image_width * image_height;
-    if (cpu_accumulation_buffer.size() != pixel_count) {
-        cpu_accumulation_buffer.resize(pixel_count, Vec4{ 0.0f, 0.0f, 0.0f, 0.0f });
+    const size_t pixel_count = static_cast<size_t>(image_width) * static_cast<size_t>(image_height);
+    const uint64_t current_hash = computeCPUCameraHash(*scene.camera);
+    if (CpuAccumulation::needsClear(*this, pixel_count, current_hash)) {
+        RTPERF_FRAME_SCOPE("render.cpu.accum_clear");
+        CpuAccumulation::clearForCPU(*this, pixel_count, current_hash);
     }
-    if (cpu_albedo_accumulation_buffer.size() != pixel_count) {
-        cpu_albedo_accumulation_buffer.resize(pixel_count, Vec4{ 0.0f, 0.0f, 0.0f, 0.0f });
-    }
-    if (cpu_normal_accumulation_buffer.size() != pixel_count) {
-        cpu_normal_accumulation_buffer.resize(pixel_count, Vec4{ 0.0f, 0.0f, 0.0f, 0.0f });
-    }
-    if (cpu_world_position_accumulation_buffer.size() != pixel_count) {
-        cpu_world_position_accumulation_buffer.resize(pixel_count, Vec4{ 0.0f, 0.0f, 0.0f, 0.0f });
-    }
-    if (cpu_depth_accumulation_buffer.size() != pixel_count) {
-        cpu_depth_accumulation_buffer.resize(pixel_count, 0.0f);
-    }
-    if (cpu_material_id_buffer.size() != pixel_count) {
-        cpu_material_id_buffer.resize(pixel_count, 0xFFFFFFFFu);
-    }
-    cpu_accumulation_valid = true;
-
-    // Photon caustic pass (CPU parity with Vulkan RT): trace this pass's photon
-    // batch into the world-space grid BEFORE the camera rays gather from it.
-    // The grid accumulates across passes; resetCPUAccumulation() clears it.
-    if (render_settings.caustics_enabled && !scene.lights.empty()) {
-        traceCpuPhotons(scene);
-    }
-
-    // Ensure variance buffer is allocated for adaptive sampling
-    if (cpu_variance_buffer.size() != pixel_count) {
-        cpu_variance_buffer.resize(pixel_count, 0.0f);
-    }
-
-    // Camera change detection
-    if (scene.camera) {
-        uint64_t current_hash = computeCPUCameraHash(*scene.camera);
-        bool is_first = (cpu_last_camera_hash == 0);
-
-        if (current_hash != cpu_last_camera_hash) {
-            // Camera changed - reset accumulation and variance
-            std::fill(cpu_accumulation_buffer.begin(), cpu_accumulation_buffer.end(), Vec4{ 0.0f, 0.0f, 0.0f, 0.0f });
-            std::fill(cpu_albedo_accumulation_buffer.begin(), cpu_albedo_accumulation_buffer.end(), Vec4{ 0.0f, 0.0f, 0.0f, 0.0f });
-            std::fill(cpu_normal_accumulation_buffer.begin(), cpu_normal_accumulation_buffer.end(), Vec4{ 0.0f, 0.0f, 0.0f, 0.0f });
-            std::fill(cpu_world_position_accumulation_buffer.begin(), cpu_world_position_accumulation_buffer.end(), Vec4{ 0.0f, 0.0f, 0.0f, 0.0f });
-            std::fill(cpu_depth_accumulation_buffer.begin(), cpu_depth_accumulation_buffer.end(), 0.0f);
-            std::fill(cpu_material_id_buffer.begin(), cpu_material_id_buffer.end(), 0xFFFFFFFFu);
-            std::fill(cpu_variance_buffer.begin(), cpu_variance_buffer.end(), 0.0f);
-            cpu_accumulated_samples = 0;
-            cpu_pixel_list_valid = false;  // Force pixel list rebuild + shuffle
-            invalidateCPUDenoisedBuffer();
-
-            if (!is_first) {
-                // SCENE_LOG_INFO("CPU: Camera changed - resetting accumulation");
-            }
-
-            cpu_last_camera_hash = current_hash;
-        }
-    }
+    // CPU now owns AOVs. GPU stylize must re-pull if the backend switches.
+    m_stylizeAOVValid = false;
 
     // Auto-rebuild hair BVH for live updates
     if (hairSystem.isBVHDirty()) {
@@ -7137,6 +7132,14 @@ void Renderer::render_progressive_pass(SDL_Surface* surface, SDL_Window* window,
         // SCENE_LOG_INFO("CPU Render returned early: cpu_accumulated_samples(" + std::to_string(cpu_accumulated_samples) + ") >= target_max_samples(" + std::to_string(target_max_samples) + ")");
         return; // Already done
     }
+
+    // One photon batch per actual progressive pass, never before invalidation
+    // or on a converged no-op. CPU and Vulkan still use the same photon model.
+    if (render_settings.caustics_enabled && !scene.lights.empty()) {
+        RTPERF_FRAME_SCOPE("render.cpu.photons");
+        traceCpuPhotons(scene);
+    }
+
 
     // Multi-threaded rendering with accumulation
     unsigned int num_threads = std::thread::hardware_concurrency();
@@ -7666,6 +7669,7 @@ void Renderer::rebuildBackendGeometry(SceneData& scene) {
 
 
 void Renderer::rebuildBackendGeometryWithList(const std::vector<std::shared_ptr<Hittable>>& objects) {
+    RTPERF_FRAME_SCOPE("accel.renderer.backend_geometry");
     if (!m_backend) {
         SCENE_LOG_WARN("[Backend] Cannot rebuild - no backend pointer");
         return;
@@ -8187,6 +8191,8 @@ void Renderer::updateBackendMaterials(SceneData& scene, Backend::IBackend* targe
                 PrincipledBSDF* pbsdf = static_cast<PrincipledBSDF*>(mat.get());
                 const PBRMaterialSnapshot snapshot = capturePBRMaterialSnapshot(*pbsdf);
                 data = makeBackendMaterialDataFromSnapshot(snapshot);
+                if (AnatomyXrayRaster::isClone(mat->materialName))
+                    data.flags |= AnatomyXrayRaster::coverageFlag;
 
                 auto getH = [](const std::shared_ptr<Texture>& tex) -> int64_t { return tex ? reinterpret_cast<int64_t>(tex.get()) : 0; };
                 data.albedoTexture = getH(pbsdf->albedoProperty.texture);
@@ -8412,6 +8418,8 @@ void Renderer::updateBackendMaterial(SceneData& scene, uint16_t material_id, Bac
         PrincipledBSDF* pbsdf = static_cast<PrincipledBSDF*>(mat);
         const PBRMaterialSnapshot snapshot = capturePBRMaterialSnapshot(*pbsdf);
         data = makeBackendMaterialDataFromSnapshot(snapshot);
+        if (AnatomyXrayRaster::isClone(mat->materialName))
+            data.flags |= AnatomyXrayRaster::coverageFlag;
 
         auto getH = [](const std::shared_ptr<Texture>& tex) -> int64_t {
             return tex ? reinterpret_cast<int64_t>(tex.get()) : 0;

@@ -1,0 +1,188 @@
+#pragma once
+// Private, per-upload surface snapshot. No persistent child/triangle facades or
+// new GPU descriptor: the packed lanes append to the existing guide buffer.
+#include "Hair/HairSystem.h"
+#include "Triangle.h"
+#include "TriangleMesh.h"
+#include "DNA/MeshShapes.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <limits>
+#include <numeric>
+#include <unordered_map>
+
+namespace Hair::ChildSurface {
+constexpr uint32_t none = 0xffffffffu;
+struct Rng {
+    uint32_t s;
+    explicit Rng(uint32_t seed) : s(seed * 747796405u + 2891336453u) {}
+    float next() { s = s * 747796405u + 2891336453u; uint32_t w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; w = (w >> 22u) ^ w; return float(w >> 8u) * (1.0f / 16777216.0f); }
+};
+// Vec3::normalize intentionally zeroes vectors shorter than 1 mm; for
+// 2-8 mm hair and sub-mm triangle edges that is not a unit direction. Match GLSL.
+inline Vec3 unit(const Vec3& a, const Vec3& fallback) { float d=a.length_squared(); return d>1e-16f ? a*(1.f/std::sqrt(d)) : fallback; }
+inline Vec3 tangent(const Vec3& e, const Vec3& n) { return unit(e - n * Vec3::dot(e, n), unit(Vec3::cross(n, std::abs(n.y) < .9f ? Vec3(0,1,0) : Vec3(1,0,0)), Vec3(1,0,0))); }
+inline Vec3 align(const Vec3& x, const Vec3& a, const Vec3& b, const Vec3& t) {
+    const float c = std::clamp(Vec3::dot(a,b), -1.f, 1.f);
+    if (c < -.9999f) { const Vec3 axis = tangent(t,a); return axis * (2.f * Vec3::dot(axis,x)) - x; }
+    Vec3 v = Vec3::cross(a,b); return x + Vec3::cross(v,x) + Vec3::cross(v,Vec3::cross(v,x)) * (1.f / (1.f+c));
+}
+inline float bits(uint32_t v) { float f; std::memcpy(&f,&v,4); return f; }
+struct Vertex {
+    Vec3 rest, p, n, dir, color;
+    float len = -1.f; // absent; < .001 in an authored map means bare skin
+    bool hasDir = false, hasColor = false;
+};
+struct Face { std::array<uint32_t,3> v; float cdf = 0; uint32_t slot; uint16_t material = 0; std::array<Vec2,3> uv; };
+struct Node { Vec3 p; uint32_t guide, left=none, right=none, axis=0; };
+struct Sample {
+    uint32_t face=none, guides[3]{none,none,none}; float weight[3]{0,0,0};
+    float u=0,v=0, len=-1; Vec3 root, n, t, dir, color; bool hasDir=false, hasColor=false;
+};
+inline Matrix4x4 skinMatrix(const std::vector<std::pair<int,float>>& weights, const std::vector<Matrix4x4>* palette) {
+    if (!palette || palette->empty()) return Matrix4x4::identity();
+    float sum=0; for (auto [i,w]:weights) if (i>=0 && size_t(i)<palette->size() && w>1e-7f) sum+=w;
+    if (sum < 1e-5f) return Matrix4x4::identity();
+    Matrix4x4 m=Matrix4x4::zero(); for(auto [i,w]:weights) if(i>=0&&size_t(i)<palette->size()&&w>1e-7f)
+        for(int r=0;r<4;++r) for(int c=0;c<4;++c) m.m[r][c]+=(*palette)[i].m[r][c]*(w/sum);
+    return m;
+}
+// The reference P is ShapeBase + normalized per-VERTEX LBS, not LBS of a
+// barycentric point with interpolated weights (cross terms are wrong).
+inline std::vector<Vertex> meshVertices(const TriangleMesh& mesh,const Matrix4x4& bindXf,const Matrix4x4& toLocal,const Matrix4x4& currentXf,const std::vector<Matrix4x4>* palette,bool useMap) {
+    const auto& g=*mesh.geometry; const size_t count=g.get_vertex_count();
+    const Vec3* rest=g.get_positions_orig(); if(!rest) rest=g.get_positions();
+    const Vec3* bp=rest; const Vec3* bn=g.get_normals_orig(); if(!bn) bn=g.get_normals();
+    DNA::ShapeBase shape;
+    // A rigid edited mesh has live P/N but may still carry P_orig/N_orig.
+    // Only reconstruct a bind pose where a skin or ShapeBase actually exists.
+    if(palette && (!g.skin_weights.empty() || !g.shapes.empty())) shape.evaluate(g,bp,bn); else { bp=g.get_positions(); bn=g.get_normals(); }
+    if(!bp||!rest) return {};
+    const float* len=useMap?g.get_attribute_data<float>("fur_length"):nullptr;
+    const Vec3* dir=useMap?g.get_attribute_data<Vec3>("fur_dir"):nullptr;
+    const Vec3* col=useMap?g.get_attribute_data<Vec3>("coat_color"):nullptr;
+    Matrix4x4 x=toLocal*currentXf; Matrix4x4 nx=x.inverse().transpose();
+    std::vector<Vertex> out(count);
+    #pragma omp parallel for schedule(static)
+    for(int i=0;i<int(count);++i) {
+        Vertex& v=out[i]; Matrix4x4 m=Matrix4x4::identity();
+        if(palette && size_t(i)<g.skin_weights.size()) m=skinMatrix(g.skin_weights[i],palette);
+        v.rest=bindXf.transform_point(rest[i]); v.p=x.transform_point(m.transform_point(bp[i]));
+        v.n=unit(nx.transform_vector(m.inverse().transpose().transform_vector(bn?bn[i]:Vec3(0,1,0))),Vec3(0,1,0));
+        if(len) v.len=len[i]; if(dir) {v.hasDir=true; v.dir=x.transform_vector(m.transform_vector(dir[i]));}
+        if(col){v.hasColor=true;v.color=col[i];}
+    }
+    return out;
+}
+struct Surface {
+    std::vector<Vertex> vertices; std::vector<Face> faces, allFaces;
+    std::vector<uint32_t> slotFace; std::vector<Node> nodes;
+    bool valid() const {return !faces.empty()&&!nodes.empty();}
+    bool hasSurface() const {return !allFaces.empty()||valid();}
+    // Root lanes are in guide.points space; applying groom.transform exactly
+    // once returns world position, for rigid, posed, and dynamic grooms alike.
+    explicit Surface(const HairGroom& g,const std::vector<Matrix4x4>* palette=nullptr,bool buildGuides=true) {
+        auto locked=g.bound.lockMeshes(); const bool skinned=g.bound.hasSkinData();
+        const Matrix4x4 toLocal=skinned?Matrix4x4::identity():g.transform.inverse();
+        const Matrix4x4 bind=skinned?g.initialMeshTransform:Matrix4x4::identity();
+        std::unordered_map<const TriangleMesh*,uint32_t> offsets;
+        slotFace.assign(g.bound.size(),none); allFaces.reserve(g.bound.size()); faces.reserve(g.bound.size());
+        double total=0; std::vector<double> cumulative; cumulative.reserve(g.bound.size());
+        for(size_t slot=0;slot<g.bound.size();++slot){
+            Triangle scratch; const Triangle* tri=g.bound.resolve(locked,slot,scratch); if(!tri) continue;
+            Face f{}; f.slot=uint32_t(slot); f.material=tri->getMaterialID();
+            for(int j=0;j<3;++j) f.uv[j]=tri->t_ref(j);
+            if(tri->parentMesh && tri->parentMesh->geometry){
+                const auto& mesh=*tri->parentMesh; const auto& geom=*mesh.geometry;
+                size_t off=size_t(tri->faceIndex)*3; if(off+2>=geom.indices.size()) continue;
+                auto [it,inserted]=offsets.emplace(&mesh,uint32_t(vertices.size()));
+                if(inserted){auto v=meshVertices(mesh,bind,toLocal,tri->getTransformMatrix(),palette,g.params.useMeshMap); if(v.empty()){offsets.erase(it);continue;} vertices.insert(vertices.end(),v.begin(),v.end());}
+                for(int j=0;j<3;++j) f.v[j]=it->second+geom.indices[off+j];
+                if(f.v[0]>=vertices.size()||f.v[1]>=vertices.size()||f.v[2]>=vertices.size()) continue;
+            } else {
+                const Matrix4x4 x=toLocal*tri->getTransformMatrix(), nx=x.inverse().transpose();
+                for(int j=0;j<3;++j){Vertex v; auto m=skinMatrix(tri->getSkinBoneWeights(j),palette); v.rest=bind.transform_point(tri->getOriginalVertexPosition(j));
+                    const bool posed=palette&&!tri->getSkinBoneWeights(j).empty();
+                    v.p=x.transform_point(posed?m.transform_point(tri->getOriginalVertexPosition(j)):tri->getVertexPosition(j));
+                    v.n=unit(nx.transform_vector(posed?m.inverse().transpose().transform_vector(tri->getOriginalVertexNormal(j)):tri->getVertexNormal(j)),Vec3(0,1,0));
+                    f.v[j]=uint32_t(vertices.size()); vertices.push_back(v);}
+            }
+            slotFace[slot]=uint32_t(allFaces.size()); allFaces.push_back(f);
+            const Vertex &a=vertices[f.v[0]],&b=vertices[f.v[1]],&c=vertices[f.v[2]];
+            float area=.5f*Vec3::cross(b.rest-a.rest,c.rest-a.rest).length();
+            if(a.len>=0 && b.len>=0 && c.len>=0){if((std::max)({a.len,b.len,c.len})<.001f) continue;
+                const float avg=(a.len+b.len+c.len)/3.f; area*=std::clamp((std::max)(g.params.length,.02f)/(std::max)(avg,.005f),1.f,4.f);}
+            if(!(area>1e-14f)||!std::isfinite(area))continue;
+            total+=area; cumulative.push_back(total); faces.push_back(f);
+        }
+        if(total<=0||!buildGuides)return;
+        for(size_t i=0;i<faces.size();++i) faces[i].cdf=float(cumulative[i]/total);
+        faces.back().cdf=1.f;
+        std::vector<Node> src; src.reserve(g.guides.size());
+        for(uint32_t i=0;i<g.guides.size();++i){const auto& s=g.guides[i];if(s.points.size()<2)continue; Vec3 p=s.baseRootPos;
+            const Face* f=boundFace(s.triangleIndex); if(f){float u=s.barycentricUV.u,v=s.barycentricUV.v;p=mix(*f,&Vertex::rest,u,v);}
+            src.push_back({p,i});}
+        nodes.reserve(src.size()); build(src,0,src.size(),0);
+    }
+    Surface()=default; // isolated geometric/packing tests
+    const Face* boundFace(uint32_t slot)const{return slot<slotFace.size()&&slotFace[slot]!=none?&allFaces[slotFace[slot]]:nullptr;}
+    Vec3 mix(const Face& f,Vec3 Vertex::*field,float u,float v)const{return (vertices[f.v[0]].*field)*(1.f-u-v)+(vertices[f.v[1]].*field)*u+(vertices[f.v[2]].*field)*v;}
+    uint32_t build(std::vector<Node>& a,size_t lo,size_t hi,uint32_t depth){if(lo>=hi)return none;uint32_t axis=depth%3;size_t mid=lo+(hi-lo)/2;
+        std::nth_element(a.begin()+lo,a.begin()+mid,a.begin()+hi,[axis](const Node& x,const Node& y){return x.p[axis]<y.p[axis]||(x.p[axis]==y.p[axis]&&x.guide<y.guide);});
+        uint32_t id=uint32_t(nodes.size());nodes.push_back(a[mid]);nodes[id].axis=axis;uint32_t l=build(a,lo,mid,depth+1),r=build(a,mid+1,hi,depth+1);nodes[id].left=l;nodes[id].right=r;return id;}
+    void nearest(const Vec3& p,Sample& s)const{float d[3]{1e30f,1e30f,1e30f};uint32_t stack[64]{0};float bound[64]{0};int n=1;
+        while(n){--n;uint32_t id=stack[n];if(id==none||bound[n]>d[2])continue;const Node& nd=nodes[id];float ds=(p-nd.p).length_squared();
+            for(int i=0;i<3;++i)if(ds<d[i]||(ds==d[i]&&nd.guide<s.guides[i])){for(int j=2;j>i;--j){d[j]=d[j-1];s.guides[j]=s.guides[j-1];}d[i]=ds;s.guides[i]=nd.guide;break;}
+            float delta=p[nd.axis]-nd.p[nd.axis];uint32_t near=delta<=0?nd.left:nd.right,far=delta<=0?nd.right:nd.left;
+            if(far!=none&&delta*delta<=d[2]){stack[n]=far;bound[n++]=delta*delta;}if(near!=none){stack[n]=near;bound[n++]=0;}}
+        float sum=0;for(int i=0;i<3;++i){if(s.guides[i]!=none){s.weight[i]=1.f/(std::max)(d[i],1e-8f);sum+=s.weight[i];}else s.guides[i]=s.guides[0];}for(float& w:s.weight)w/=sum;
+    }
+    bool sample(Rng& rng,Sample& s)const{if(!valid())return false;
+        // Deterministic rejection clips partially bare triangles without moving
+        // accepted roots off the triangle, and preserves map density weighting.
+        for(int trial=0;trial<32;++trial){float r=rng.next(),u=rng.next(),v=rng.next();if(u+v>1.f){u=1.f-u;v=1.f-v;}
+            auto it=std::upper_bound(faces.begin(),faces.end(),r,[](float a,const Face& f){return a<f.cdf;});size_t i=(std::min)(size_t(it-faces.begin()),faces.size()-1);const Face& f=faces[i];
+            const Vertex &a=vertices[f.v[0]],&b=vertices[f.v[1]],&c=vertices[f.v[2]];float w=1.f-u-v;
+            s.len=a.len*w+b.len*u+c.len*v;if(a.len>=0&&b.len>=0&&c.len>=0&&s.len<.001f)continue;
+            s.root=mix(f,&Vertex::p,u,v);s.n=unit(mix(f,&Vertex::n,u,v),unit(Vec3::cross(b.p-a.p,c.p-a.p),Vec3(0,1,0)));s.t=tangent(b.p-a.p,s.n);
+            s.hasDir=a.hasDir&&b.hasDir&&c.hasDir;s.dir=mix(f,&Vertex::dir,u,v);s.hasColor=a.hasColor&&b.hasColor&&c.hasColor;s.color=mix(f,&Vertex::color,u,v);
+            s.u=u;s.v=v;s.face=uint32_t(i);nearest(mix(f,&Vertex::rest,u,v),s);return true;
+        }return false;
+    }
+    // All offsets relative to the header after guideCount*P, so the existing
+    // ping-pong guideOffset rebasing also rebases the added data.
+    void append(std::vector<float>& out,const HairGroom& g)const{
+        auto lane=[&](float a,float b,float c,float d){out.insert(out.end(),{a,b,c,d});};auto v4=[&](const Vec3& v,float w){lane(v.x,v.y,v.z,w);};
+        const uint32_t vb=2+uint32_t(faces.size()), kb=vb+5*uint32_t(vertices.size()), mb=kb+2*uint32_t(nodes.size());
+        lane(bits(valid()?uint32_t(faces.size()):0u),bits(vb),bits(kb),bits(mb));lane(g.params.length,g.params.lengthVariation,g.params.lift,0.f);
+        for(const auto& f:faces) lane(f.cdf,bits(f.v[0]),bits(f.v[1]),bits(f.v[2]));
+        for(const auto& v:vertices){v4(v.rest,v.len);v4(v.p,0);v4(v.n,0);v4(v.dir,v.hasDir?1.f:0.f);v4(v.color,v.hasColor?1.f:0.f);}
+        for(const auto& nd:nodes){v4(nd.p,bits(nd.guide));lane(bits(nd.left),bits(nd.right),bits(nd.axis),0);}
+        for(const auto& s:g.guides)lane(s.baseLength,s.clumpScale,0,0);
+    }
+};
+// For the CPU materialization performed inside the skinned update, reuse its
+// exact current palette. Renderer uploads receive the same palette explicitly.
+inline thread_local const std::vector<Matrix4x4>* activePalette=nullptr;
+struct PaletteScope{const std::vector<Matrix4x4>* old;explicit PaletteScope(const std::vector<Matrix4x4>& p):old(activePalette){activePalette=&p;}~PaletteScope(){activePalette=old;}};
+inline void generate(HairStrand& child,const HairGroom& g,const Surface& surface,uint32_t gi,uint32_t ci,uint32_t seed){
+    if(!surface.valid()){if(surface.hasSurface())child.points.clear();else generateChildStrand(child,g.guides[gi],gi,ci,g.params,seed);return;}
+    Rng rng(seed+gi*2654435761u+(ci+1u)*2246822519u);Sample s;child.points.clear();if(!surface.sample(rng,s))return;
+    const Face& f=surface.faces[s.face];const HairStrand& a=g.guides[s.guides[0]];child.type=StrandType::INTERPOLATED;child.materialID=a.materialID;child.meshMaterialID=f.material;
+    child.triangleIndex=f.slot;child.barycentricUV=Vec2(s.u,s.v);child.baseRootPos=s.root;child.rootNormal=s.n;
+    child.rootUV=Vec2(f.uv[0].u*(1.f-s.u-s.v)+f.uv[1].u*s.u+f.uv[2].u*s.v,f.uv[0].v*(1.f-s.u-s.v)+f.uv[1].v*s.u+f.uv[2].v*s.v);
+    child.hasCoatColor=s.hasColor||a.hasCoatColor;child.coatColor=s.hasColor?s.color:a.coatColor;child.randomSeed=rng.next();float variation=1.f+(rng.next()-.5f)*2.f*g.params.lengthVariation;
+    const uint32_t P=g.params.pointsPerStrand;auto pt=[&](int k,uint32_t p)->const HairPoint&{auto& points=g.guides[s.guides[k]].points;return points[(std::min)(size_t(p),points.size()-1)];};
+    auto blend=[&](uint32_t p){Vec3 q(0,0,0);for(int k=0;k<3;++k)q=q+(pt(k,p).position-pt(k,0).position)*s.weight[k];return q;};
+    Vec3 aDir=unit(blend(1),s.n),bDir=s.hasDir?unit(unit(s.dir,s.n)*(1.f-std::clamp(g.params.lift,0.f,1.f))+s.n*std::clamp(g.params.lift,0.f,1.f),s.n):aDir;
+    float base=0,clump=0;Vec3 center(0,0,0);for(int k=0;k<3;++k){base+=g.guides[s.guides[k]].baseLength*s.weight[k];clump+=g.guides[s.guides[k]].clumpScale*s.weight[k];center=center+pt(k,0).position*s.weight[k];}
+    float scale=s.len>=0?g.params.length*s.len*variation/(std::max)(base,1e-6f):1.f;child.baseLength=base*scale;
+    Vec3 pull=center-s.root;float d=pull.length();if(d>g.params.childRadius&&d>0.f)pull=pull*(g.params.childRadius/d);
+    Vec3 bit=Vec3::cross(s.n,s.t);child.points.resize(P);for(uint32_t p=0;p<P;++p){float t=float(p)/float((std::max)(P-1,1u));Vec3 q=blend(p);if(s.hasDir)q=align(q,aDir,bDir,s.t);Vec3 pos=s.root+q*scale+pull*(g.params.clumpiness*clump*t*t);
+        if(g.params.frizz>0.f){float jx=rng.next()-.5f,jy=rng.next()-.5f,jz=rng.next()-.5f;pos=pos+(s.t*jx+bit*jy+s.n*jz)*(g.params.frizz*t*.01f);}
+        float radius=0;for(int k=0;k<3;++k)radius+=pt(k,p).radius*s.weight[k];child.points[p].v_coord=t;child.points[p].position=pos;child.points[p].radius=radius*(.7f+.3f*rng.next());}
+    child.rootRadius=child.points.empty()?0.f:child.points[0].radius;
+}
+}

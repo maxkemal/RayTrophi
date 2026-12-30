@@ -4370,6 +4370,7 @@
       <RayTrophiFaunaAsset Include="$(ProjectDir)assets\fauna\**\*.json" />
       <RayTrophiItemAsset Include="$(ProjectDir)assets\items\*.json" />
       <RayTrophiCharacterAsset Include="$(ProjectDir)assets\characters\**\*.json" />
+      <RayTrophiCharacterAsset Include="$(ProjectDir)assets\characters\**\*.rtanat" />
       <RayTrophiCharacterTex Include="$(ProjectDir)assets\characters\textures\*" />
     </ItemGroup>
     <Copy SourceFiles="@(RayTrophiFaunaAsset)" DestinationFiles="@(RayTrophiFaunaAsset->'$(OutDir)assets\fauna\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />

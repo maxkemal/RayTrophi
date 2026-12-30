@@ -29,6 +29,13 @@ void setDefeated(const std::string& character, bool defeated);
 float graphTime(const std::string& character, float timelineSeconds, float dt);
 void blocked(const std::string& character, float dx, float dz, float dt);
 bool applySecondary(SceneData& scene, size_t index, float dt, std::vector<Matrix4x4>& palette);
+// Authored timeline owns the sampled pose; its controller may be paused.
+// Apply presentation layers once, before skinning, using the authored frame clock.
+bool applyAuthoringSecondary(SceneData&,size_t index,std::vector<Matrix4x4>& palette,
+                             const std::string& clip,float fps,double durationSeconds,
+                             bool timelinePlaying,bool editing);
+void suspendAuthoringSecondary(const std::string& character);
+
 bool apply(SceneData& scene, size_t modelIndex, float dt, std::vector<Matrix4x4>& palette);
 void clear();
 void release(const std::string& character); // Physics and secondary; face settings stay.
@@ -37,6 +44,6 @@ bool faceActive(const std::string& character);
 bool anyFaceActive();
 bool faceNeedsEvaluation(int frame); // New setting, new timeline frame or pending restore.
 void applyFace(SceneData& scene, size_t index, float dt, std::vector<Matrix4x4>& palette);
-bool facePoseChanged(const SceneData& scene, size_t index, const std::vector<Matrix4x4>& palette);
+bool facePoseChanged(const SceneData& scene, size_t index, const std::vector<Matrix4x4>& palette,bool includeSecondary=true);
 
 } // namespace PhysicalAnimation

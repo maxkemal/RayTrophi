@@ -4,13 +4,24 @@
 
 Run it in an empty scene; it leaves one wolf (BodyCheckWolf) with a walk clip to look at.
 """
+import json
 import os
+from pathlib import Path
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rt_ipc import RtIpc  # noqa: E402
 
 NAME, SMALL = 'BodyCheckWolf', 'BodyCheckSmall'
+BODIES = Path(__file__).resolve().parents[2] / 'RayTrophiStudio/assets/characters/bodies'
+
+
+def expected_parts(character, species):
+    eye = json.loads((BODIES / (species + '.json')).read_text(encoding='utf8'))['eye']
+    parts = ['Body', 'Mouth', 'Nose', 'Eyes', 'Claws', 'Teeth', 'Tongue']
+    if not eye.get('iris'):
+        parts.append('Pupils')
+    return {character + '_' + part: part for part in parts}
 
 
 def main():
@@ -28,18 +39,22 @@ def main():
 
     made = ipc.call('rig.create_body', character=NAME, body='wolf')
     points = {m['mesh']: m['vertices'] for m in made['meshes']}
-    want = dict(Body=23230, Mouth=306, Nose=988, Eyes=444, Pupils=84, Claws=640, Teeth=1440, Tongue=120)
-    check('eight meshes', points == {NAME + '_' + k: v for k, v in want.items()}, str(points))
+    counts = dict(Body=23230, Mouth=306, Nose=988, Eyes=444, Pupils=84, Claws=640, Teeth=1440, Tongue=120)
+    want = {mesh: counts[part] for mesh, part in expected_parts(NAME, 'wolf').items()}
+    check('%d wolf meshes' % len(want), len(made['meshes']) == len(want) and points == want, str(points))
     bound = ipc.call('rig.get_binding', character=NAME)
     check('bound with its own weights', bound['bound'] and bound['algorithm'] == 'authored' and
-          all(p['present'] for p in bound['parts']) and len(bound['parts']) == 8, str(bound)[:160])
+          all(p['present'] for p in bound['parts']) and len(bound['parts']) == len(points), str(bound)[:160])
     for mesh in points:
         w = ipc.call('rig.weight_stats', mesh=mesh)
         check('weights of ' + mesh, w['contract_valid'] and w['bone_indices_verified'] and w['max_influences'] <= 4 and
               w['unweighted_vertices'] == 0, 'most bones per point %s' % w['max_influences'])
     for species in ('puma', 'lynx', 'cat', 'fox', 'jackal', 'dog'):
-        ok, out = ipc.try_call('rig.create_body', character='BodyCheck_' + species, body=species)
-        check('body of ' + species, ok and len(out['meshes']) == 8, str(out)[:100])
+        character = 'BodyCheck_' + species
+        expected = expected_parts(character, species)
+        ok, out = ipc.try_call('rig.create_body', character=character, body=species)
+        check('body of ' + species, ok and len(out['meshes']) == len(expected) and
+              {m['mesh'] for m in out['meshes']} == expected.keys(), str(out)[:100])
         if ok:
             ipc.call('undo')
     ok, out = ipc.try_call('rig.create_body', character=NAME, body='wolf')

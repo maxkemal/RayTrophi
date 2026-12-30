@@ -9,6 +9,14 @@
   "notes": "Bear-specific hind swing/reach and lower lift from H-2 measured gait audit; other gaits/actions inherit unchanged.",
   "gaits": {
     "gallop": {
+      "front_swing": {
+        "lean_peak_deg": 5,
+        "digit_curl_deg": 25,
+        "digit_release_fraction": 0.017,
+        "wrist_source_deg": 97.57,
+        "source": "Holler et al. 2010 AJVR 71:734-740, Table 1, whole-cycle elbow 52.9 and carpus 73.9 deg; Miao et al. 2026 doi:10.3389/fvets.2026.1878605 Fig2A, trot swing elbow 56.0 carpus 88.7 MCP 104.8 deg. Gallop wrist estimate=1.10*trot ROM; curl is gentle authored rest-relative estimate, not measured ROM.",
+        "confidence": "tahmin"
+      },
       "seconds": 0.44,
       "stride": 2.1,
       "duty": 0.21,
@@ -56,6 +64,14 @@
       "hind_reach_lean": -40
     },
     "walk": {
+      "front_swing": {
+        "lean_peak_deg": 10,
+        "digit_curl_deg": 20,
+        "digit_release_fraction": 0.017,
+        "wrist_source_deg": 73.9,
+        "source": "Holler et al. 2010 AJVR 71:734-740, Table 1, whole-cycle elbow 52.9 and carpus 73.9 deg; Miao et al. 2026 doi:10.3389/fvets.2026.1878605 Fig2A, trot swing elbow 56.0 carpus 88.7 MCP 104.8 deg. Gallop wrist estimate=1.10*trot ROM; curl is gentle authored rest-relative estimate, not measured ROM.",
+        "confidence": "tahmin"
+      },
       "seconds": 0.92,
       "stride": 0.8,
       "duty": 0.62,

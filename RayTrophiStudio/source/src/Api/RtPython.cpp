@@ -32,6 +32,7 @@
 #include "RtRealtimeDenoiserBindings.h"
 #include "RtRestirGiBindings.h"
 #include "Api/RtApiIndirectSource.h"
+#include "Api/RtApiHairLighting.h"
 #include "RtUpscaleBindings.h"
 #include "RtReflectionBindings.h"
 #include "RtRigBindings.h"
@@ -5345,6 +5346,8 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["point_count"] = info.point_count; d["material"] = info.material;
         d["visible"] = info.visible; d["dirty"] = info.dirty;
         d["settings"] = hair_settings_to_dict(info.settings);
+        unsigned lighting=0;
+        if(rtapi::getHairCinematicBounces(info.name,lighting).ok) d["cinematic_bounces"]=lighting;
         if (!info.strands.empty()) {
             py::list strands_list;
             for (const auto& s : info.strands) {
@@ -5395,6 +5398,14 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         return hair_info_to_dict(info);
     }, py::arg("mesh"), py::arg("name") = "HairGroom");
     hair.def("update", [apply_hair_kwargs](const std::string& name, const py::kwargs& kwargs) {
+        if(kwargs.contains("cinematic_bounces")) {
+            if(kwargs.size()!=1)throw std::runtime_error("set cinematic_bounces separately from geometry settings");
+            auto v=kwargs["cinematic_bounces"];
+            if(!py::isinstance<py::int_>(v)||py::isinstance<py::bool_>(v))
+                throw std::runtime_error("cinematic_bounces must be an integer from 0 to 16");
+            requireResult(rtapi::setHairCinematicBounces(name,py::cast<int>(v)));
+            return;
+        }
         rtapi::HairGroomInfo info; requireResult(rtapi::getHairGroom(name, info));
         apply_hair_kwargs(info.settings, kwargs);
         bool visible = info.visible;

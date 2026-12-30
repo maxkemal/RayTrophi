@@ -5,10 +5,34 @@
 #define PREVIEW_CUTOUT_MIP_COVERAGE_SCALE 0.25
 #endif
 
+// Reserved diagnostic clone flag; only these viewport shaders consume bit 27.
+// Stable screen-space stochastic coverage lets ordinary depth select the
+// nearest surviving anatomical layer. Skin and muscle use independent masks,
+// unlike the single opaque-snapshot optical transmission replay.
+const uint PREVIEW_ANATOMY_XRAY = 1u << 27u;
+bool previewAnatomyXray(GpuMaterial mat) {
+    return (mat.flags & PREVIEW_ANATOMY_XRAY) != 0u;
+}
+float previewAnatomyCoverage(float opacity) {
+    uvec2 pixel = uvec2(gl_FragCoord.xy);
+    uint salt = uint(round(clamp(opacity, 0.0, 1.0) * 255.0));
+    uint h = pixel.x * 0x9e3779b9u ^ pixel.y * 0x85ebca6bu ^ salt * 0xc2b2ae35u;
+    h ^= h >> 16u;
+    h *= 0x7feb352du;
+    h ^= h >> 15u;
+    h *= 0x846ca68bu;
+    h ^= h >> 16u;
+    // 24 bits convert exactly to float, deterministic across the camera/id
+    // and main fragment passes. Surviving pixels are opaque, not glass.
+    float threshold = float(h & 0x00ffffffu) * (1.0 / 16777216.0);
+    return threshold < opacity ? 1.0 : 0.0;
+}
+
 float previewSurfaceOpacity(GpuMaterial mat, vec2 uv, vec2 uvDx, vec2 uvDy, bool impostor) {
     // Proxies carry a single representative UV, not an alpha silhouette.
     if (impostor) return 1.0;
     float opacity = clamp(mat.opacity, 0.0, 1.0);
+    if (previewAnatomyXray(mat)) return previewAnatomyCoverage(opacity);
     if (validTexture(mat.opacity_tex)) {
         vec4 texel = sampleMaterialTextureGrad(mat.opacity_tex, uv, uvDx, uvDy);
         bool useAlpha = (mat.flags & 256u) != 0u || mat.opacity_tex == mat.albedo_tex;

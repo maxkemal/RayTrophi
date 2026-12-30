@@ -658,6 +658,10 @@ def build(overlay, namespaces):
             params.pop("name", None)
         if method == "rig.create_motion_clip":
             params.pop("pose_seconds", None)
+        # The shared physical command checks swing only in the secondary
+        # branch; status/reset must not advertise that writer-only field.
+        if method in ("anim.physical.status", "anim.physical.reset"):
+            params.pop("swing", None)
         described = entry.get("params", {})
         order = list(described)
         rows = []

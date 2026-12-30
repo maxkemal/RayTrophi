@@ -5,6 +5,18 @@
   "label": "European hare",
   "rig": "hare",
   "plan": "quadruped",
+  "head_band": {
+    "enabled": false,
+    "neck_collar_head_share": 0.5,
+    "throat_release": 1.0,
+    "notes": "Tahmin: authored skull rings rigid; last neck ring and first two ventral throat arcs transition"
+  },
+  "joint_band": {
+    "enabled": false,
+    "front": [0.25, 0.19, 0.18, 0.25, 0.0],
+    "hind": [0.27, 0.19, 0.18, 0.25, 1.5],
+    "notes": "tahmin: wrist proximal and distal, toe proximal and distal fractions of adjacent bone lengths; posterior hock bias"
+  },
   "units": "metres, same space as the rig rest pose; one connected quad cage, left half, mirrored in x",
   "notes": "Rest silhouette in metres. See rig notes for reference and estimated dimensions.",
   "trunk": {
@@ -39,9 +51,9 @@
     "head": [
       [0.21508, 0.393, 0.22952, 0.275, 0.047, 0.51, 0.85, 1.15],
       [0.228, 0.401, 0.23788, 0.274, 0.05, 0.52, 0.78, 1.25],
-      [0.24092, 0.398, 0.24548, 0.275, 0.051, 0.54, 0.74, 1.25],
-      [0.25308, 0.385, 0.25688, 0.278, 0.046, 0.58, 0.7, 1.15],
-      [0.2622, 0.371, 0.26524, 0.28, 0.044, 0.64, 0.7, 0.95],
+      [0.23592, 0.39483388, 0.24048, 0.27183388, 0.05060721, 0.54, 0.74, 1.25],
+      [0.24808, 0.38183388, 0.25188, 0.27483388, 0.04560721, 0.58, 0.7, 1.15],
+      [0.2572, 0.36783388, 0.26024, 0.27683388, 0.04360721, 0.64, 0.7, 0.95],
       [0.2698, 0.357, 0.27208, 0.282, 0.04, 0.66, 0.68, 0.75],
       [0.27664, 0.344, 0.27816, 0.284, 0.036, 0.68, 0.66, 0.95],
       [0.28196, 0.333, 0.28272, 0.286, 0.03, 0.65, 0.66, 1.05],
@@ -124,7 +136,7 @@
     }
   },
   "eye": {
-    "face": [3, 1],
+    "face": [2, 1],
     "center": [0.041, 0.351, 0.25536],
     "radius": 0.011,
     "width": 0.0117,

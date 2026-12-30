@@ -5,6 +5,7 @@
 #include "Animation/RigTemplates.h"
 #include "Hair/BodyScaleHelper.h"
 #include "Hair/HairSystem.h"
+#include "HairChildSurface.h"
 #include "Renderer.h"
 #include "Triangle.h"
 #include "scene_ui.h"
@@ -72,6 +73,25 @@ Vec3 closestPointOnTri(const Vec3& p, const Vec3& a, const Vec3& b, const Vec3& 
     return a + ab * v + ac * w;
 }
 
+bool closestBoundRoot(const ChildSurface::Surface& surface,const Vec3& desired,HairStrand& strand){
+    float best=std::numeric_limits<float>::max(),u=0,v=0;const ChildSurface::Face* chosen=nullptr;
+    for(const auto& f:surface.allFaces){
+        const auto a=surface.vertices[f.v[0]].rest,b=surface.vertices[f.v[1]].rest,c=surface.vertices[f.v[2]].rest;
+        const auto ab=b-a,ac=c-a;const float aa=ab.length_squared(),bb=ac.length_squared(),cross=Vec3::dot(ab,ac),den=aa*bb-cross*cross;
+        if(den<=1e-20f)continue;const auto cp=closestPointOnTri(desired,a,b,c),d=cp-a;const float dist=(cp-desired).length_squared();
+        if(dist>=best)continue;best=dist;u=std::clamp((bb*Vec3::dot(d,ab)-cross*Vec3::dot(d,ac))/den,0.f,1.f);v=std::clamp((aa*Vec3::dot(d,ac)-cross*Vec3::dot(d,ab))/den,0.f,1.f-u);chosen=&f;
+    }
+    if(!chosen)return false;
+    // Exact same posed vertex-first barycentric frame as the animated guide.
+    const float w=1.f-u-v;strand.triangleIndex=chosen->slot;strand.barycentricUV=Vec2(u,v);
+    strand.baseRootPos=surface.mix(*chosen,&ChildSurface::Vertex::p,u,v);
+    strand.rootNormal=ChildSurface::unit(surface.mix(*chosen,&ChildSurface::Vertex::n,u,v),Vec3(0,1,0));
+    strand.rootUV=Vec2(chosen->uv[0].u*w+chosen->uv[1].u*u+chosen->uv[2].u*v,chosen->uv[0].v*w+chosen->uv[1].v*u+chosen->uv[2].v*v);
+    strand.meshMaterialID=chosen->material;
+    strand.points[0].position=strand.baseRootPos;strand.groomedPositions[0]=strand.baseRootPos;strand.restGroomedPositions[0]=strand.baseRootPos;
+    return true;
+}
+
 bool projectOutsideSurface(Vec3& p,
                            const std::vector<TriCache>& tris,
                            float minClear,
@@ -117,12 +137,11 @@ void maybeCreateBodyManeGroom(UIContext& ctx,
                               const HairGenerationParams& base_params,
                               const std::vector<std::shared_ptr<Triangle>>& triangles,
                               std::vector<HairGroom>* out_created) {
-    if (!base_params.useMeshMap || mesh_name.size() <= 5 ||
-        mesh_name.compare(mesh_name.size() - 5, 5, "_Body") != 0) {
-        return;
-    }
-
-    const std::string charName = mesh_name.substr(0, mesh_name.size() - 5);
+    const std::string cinematicSuffix="__Anatomy_skin",gameSuffix="_Body";
+    const bool cinematic=mesh_name.size()>cinematicSuffix.size()&&mesh_name.ends_with(cinematicSuffix);
+    const bool game=mesh_name.size()>gameSuffix.size()&&mesh_name.ends_with(gameSuffix);
+    if(!base_params.useMeshMap||(!cinematic&&!game))return;
+    const std::string charName=mesh_name.substr(0,mesh_name.size()-(cinematic?cinematicSuffix.size():gameSuffix.size()));
     std::string rigTemplateId;
     for (const auto& model : ctx.scene.importedModelContexts) {
         if (model.importName == charName) {
@@ -254,6 +273,7 @@ void maybeCreateBodyManeGroom(UIContext& ctx,
     const std::string maneName = uniqueManeName(system, base_groom_name + "_mane");
     HairGenerationParams mp = base_params;
     mp.useMeshMap = false;
+    mp.useDynamics = true; // separate long groom; body coat remains static by default
     mp.guideCount = std::clamp<uint32_t>(static_cast<uint32_t>((std::max)(maneTris.size() * 3u, size_t(420))), 420u, 1000u);
     mp.interpolatedPerGuide = (std::max)(base_params.interpolatedPerGuide, 3u);
     mp.length = 0.28f * scale;
@@ -262,11 +282,14 @@ void maybeCreateBodyManeGroom(UIContext& ctx,
     system.generateOnMesh(maneTris, mp, maneName);
 
     if (auto* mg = system.getGroom(maneName)) {
+        const ChildSurface::Surface surface(*mg,&ctx.renderer.finalBoneMatrices,false);
+        const auto bindXf=mg->initialMeshTransform, invBind=bindXf.inverse();
+        auto localRoot=[&](const HairStrand& strand){const auto* f=surface.boundFace(strand.triangleIndex);return f?invBind.transform_point(surface.mix(*f,&ChildSurface::Vertex::rest,strand.barycentricUV.u,strand.barycentricUV.v)):invBind.transform_point(strand.baseRootPos);};
         // Count crest (non-tail) guides so we can distribute their roots continuously from withers to poll.
         size_t crestGuideCount = 0;
         for (const auto& strand : mg->guides) {
             if (strand.points.size() < 2) continue;
-            const Vec3 r0 = strand.points.front().position;
+            const Vec3 r0 = localRoot(strand);
             if (!(tailLen > 0.01f * scale && r0.z <= tailZ + tailRadius)) {
                 ++crestGuideCount;
             }
@@ -278,8 +301,8 @@ void maybeCreateBodyManeGroom(UIContext& ctx,
             strand.hasCoatColor = true;
             strand.coatColor = maneColor;
             if (strand.points.size() < 2) continue;
-            Vec3 root = strand.points.front().position;
-            const Vec3 rootN = strand.rootNormal.length() > 1e-4f
+            Vec3 root = localRoot(strand);
+            Vec3 rootN = strand.rootNormal.length() > 1e-4f
                 ? strand.rootNormal.normalize()
                 : Vec3(0.0f, 1.0f, 0.0f);
 
@@ -320,23 +343,25 @@ void maybeCreateBodyManeGroom(UIContext& ctx,
                     // Continuous 2-row mane root shifted strictly to one side of the crest.
                     root.x = sideSign * (0.010f + 0.008f * static_cast<float>(rowIdx)) * scale;
                 }
-                // Project root directly onto the nearest body triangle and push 8 mm outward along normal.
-                Vec3 surfN = oneSideN;
-                if (projectOutsideSurface(root, bodyNearTris, 0.008f * scale, true, &surfN)) {
-                    strand.rootNormal = surfN;
-                }
-                strand.points[0].position = root;
-                if (!strand.groomedPositions.empty()) strand.groomedPositions[0] = root;
-                if (!strand.restGroomedPositions.empty()) strand.restGroomedPositions[0] = root;
+                // Preserve the designed crest distribution, but actually change the
+                // binding to the nearest valid mane face. No lifted/off-surface root.
+                closestBoundRoot(surface,bindXf.transform_point(root),strand);
+                rootN=strand.rootNormal;
             }
 
+            if(isTail){if(const auto* face=surface.boundFace(strand.triangleIndex)){
+                const float u=strand.barycentricUV.u,v=strand.barycentricUV.v;
+                strand.baseRootPos=surface.mix(*face,&ChildSurface::Vertex::p,u,v);
+                strand.rootNormal=ChildSurface::unit(surface.mix(*face,&ChildSurface::Vertex::n,u,v),rootN);
+                strand.points[0].position=strand.groomedPositions[0]=strand.restGroomedPositions[0]=strand.baseRootPos;
+                rootN=strand.rootNormal;}}
             strand.baseLength = targetLen;
             const size_t n = strand.points.size();
             const float segLen = targetLen / static_cast<float>(n - 1);
             // Lift cleanly off the crest for the first 15%, then drape strictly to ONE side along the neck.
             const Vec3 liftVec = (Vec3(0.0f, 0.65f, 0.0f) + oneSideN * 0.76f).normalize();
             const Vec3 drapeVec = isTail
-                ? (targetDir + Vec3(0.0f, -0.65f, 0.0f) + rootN * 0.15f).normalize()
+                ? (targetDir + Vec3(0.0f, -0.65f, 0.0f) + invBind.transform_vector(rootN) * 0.15f).normalize()
                 : (root.z >= forelockZ
                     ? (targetDir * 0.65f + Vec3(0.0f, -0.76f, 0.0f)).normalize()
                     : (targetDir * 0.48f + Vec3(0.0f, -0.88f, 0.0f)).normalize());
@@ -345,12 +370,13 @@ void maybeCreateBodyManeGroom(UIContext& ctx,
                 const float archW = isTail
                     ? (1.0f - f) * 0.20f
                     : (f <= 0.15f ? (1.0f - f / 0.15f) : 0.0f);
-                const Vec3 stepDir = (liftVec * archW + drapeVec * (1.0f - archW)).normalize();
+                const Vec3 stepDir = bindXf.transform_vector(liftVec * archW + drapeVec * (1.0f - archW)).normalize();
                 Vec3 nextPos = strand.points[i - 1].position + stepDir * segLen;
                 if (!isTail) {
                     // Project every strand point outside the nearest body surface (12 mm clearance).
                     const float minClear = (0.010f + 0.005f * f) * scale;
-                    projectOutsideSurface(nextPos, bodyNearTris, minClear, false, nullptr);
+                    Vec3 local=invBind.transform_point(nextPos);
+                    if(projectOutsideSurface(local, bodyNearTris, minClear, false, nullptr))nextPos=bindXf.transform_point(local);
                 }
                 strand.points[i].position = nextPos;
                 strand.groomedPositions[i] = nextPos;
@@ -358,11 +384,13 @@ void maybeCreateBodyManeGroom(UIContext& ctx,
                     strand.restGroomedPositions[i] = nextPos;
                 }
             }
+            strand.prevPositions.clear(); // re-initialize after authoring, no fake timestep
             if (strand.restGroomedPositions.size() != strand.groomedPositions.size()) {
                 strand.restGroomedPositions = strand.groomedPositions;
             }
         }
         mg->isDirty = true;
+        ChildSurface::PaletteScope surfacePalette(ctx.renderer.finalBoneMatrices);
         system.regenerateInterpolated(maneName);
         if (out_created) out_created->push_back(*mg);
     }

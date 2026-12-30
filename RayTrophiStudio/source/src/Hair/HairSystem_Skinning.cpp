@@ -1,5 +1,8 @@
-﻿
+
 #include "Hair/HairSystem.h"
+#include "HairChildSurface.h"
+#include "HairGuideDynamicsRuntime.h"
+#include "HairGuideFramePolar.h"
 #include "PerfProfile.h"
 #include "Triangle.h"
 #include "TriangleMesh.h"
@@ -16,44 +19,11 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
     HairGroom& groom = it->second;
     if (groom.bound.empty()) return;
 
-    // --- CHANGE DETECTION ---
-    // If we have bone matrices, compare with cached to avoid setting dirty flags every frame
-    static std::unordered_map<std::string, std::vector<Matrix4x4>> lastMatricesMap;
-    auto& lastMatrices = lastMatricesMap[groomName];
-    
-    bool matricesChanged = false;
-    if (lastMatrices.size() != boneMatrices.size()) {
-        matricesChanged = true;
-    } else {
-        // Optimized check: check translation and diagonal of each bone matrix
-        for (size_t i = 0; i < boneMatrices.size(); ++i) {
-            const auto& m1 = boneMatrices[i];
-            const auto& m2 = lastMatrices[i];
-            if (std::abs(m1.m[3][0] - m2.m[3][0]) > 0.0001f ||
-                std::abs(m1.m[3][1] - m2.m[3][1]) > 0.0001f ||
-                std::abs(m1.m[3][2] - m2.m[3][2]) > 0.0001f ||
-                std::abs(m1.m[0][0] - m2.m[0][0]) > 0.0001f ||
-                std::abs(m1.m[1][1] - m2.m[1][1]) > 0.0001f ||
-                std::abs(m1.m[2][2] - m2.m[2][2]) > 0.0001f) {
-                matricesChanged = true;
-                break;
-            }
-        }
-    }
-    
-    // Force field liveness: while the field time changes (animated/simulated field) keep
-    // ticking so the strands respond every frame even if the skeleton is momentarily still;
-    // a static field time lets a static pose stop (bones already drive motion during play).
-    static std::unordered_map<std::string, float> lastEnvTimeMap;
-    float& lastEnvTime = lastEnvTimeMap[groomName];
-    const bool forceWake = (m_envForce != nullptr) && (lastEnvTime != m_envTime);
-
-    // Also check if groom itself is dirty (e.g. from UI parameter change)
-    if (!matricesChanged && !groom.isDirty && !forceWake) return;
+    // Hash every actual pose/transform/shape channel; a fixed simulation clock
+    // also wakes a dynamic groom when the visible skeleton is momentarily still.
+    const bool moved=GuideDynamics::poseChanged(*this,groom,boneMatrices,m_envTime,m_envForce!=nullptr);
+    if(!moved&&!groom.isDirty&&!GuideDynamics::wake(*this,groom))return;
     RTPERF_FRAME_SCOPE("sim.hair.step");
-
-    lastMatrices = boneMatrices;
-    lastEnvTime  = m_envTime;
     groom.isDirty = false; // We are processing it now
 
     bool anyChange = false;
@@ -69,7 +39,7 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
         if (const Triangle* t0 = groom.bound.resolve(boundLocked, 0, probe))
             rootMat = t0->getTransformMatrix();
     }
-    const Matrix4x4 rootNormMat = rootMat.inverse().transpose();
+    const ChildSurface::Surface posedSurface(groom, &boneMatrices, false);
 
     // Each guide is independent (reads the scalp, writes only its own points), so this
     // parallelises cleanly. Signed loop variable: MSVC only implements OpenMP 2.0.
@@ -95,12 +65,11 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
         Vec3 rawV2 = tri.getOriginalVertexPosition(2);
         
         Vec3 rawP0 = rawV0 * w + rawV1 * u + rawV2 * v;
-        Vec3 rawN0 = (tri.getOriginalVertexNormal(0) * w + 
-                      tri.getOriginalVertexNormal(1) * u + 
-                      tri.getOriginalVertexNormal(2) * v).normalize();
+        Vec3 rawN0 = ChildSurface::unit(tri.getOriginalVertexNormal(0)*w +
+                       tri.getOriginalVertexNormal(1)*u + tri.getOriginalVertexNormal(2)*v,Vec3(0,1,0));
         
         // Consistent tangent in local bind space
-        Vec3 rawT0 = (rawV1 - rawV0).normalize();
+        Vec3 rawT0 = ChildSurface::tangent(rawV1-rawV0,rawN0);
 
         // ORIGIN of the bind frame must be the point the rest pose was authored around,
         // not a freshly measured one. restGroomedPositions comes from generation, where
@@ -113,45 +82,41 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
         // pose, so (rest - P0) stays the small root-relative shape offset it is meant to be.
         // The rotation part was already correct, so the measured frame axes are kept.
         Vec3 P0 = strand.baseRootPos;
-        Vec3 N0 = groom.initialMeshTransform.transform_vector(rawN0).normalize();
-        Vec3 T0 = groom.initialMeshTransform.transform_vector(rawT0).normalize();
+        Vec3 N0 = ChildSurface::unit(groom.initialMeshTransform.inverse().transpose().transform_vector(rawN0),Vec3(0,1,0));
+        Vec3 T0 = ChildSurface::tangent(groom.initialMeshTransform.transform_vector(rawT0),N0);
         
         Vec3 B0 = Vec3::cross(N0, T0).normalize();
         T0 = Vec3::cross(B0, N0).normalize();
 
-        // 2. Calculate SKINNED FRAME (B1)
-        Matrix4x4 skinMat = Matrix4x4::zero();
-        bool hasBones = false;
-        
-        for (int vi = 0; vi < 3; ++vi) {
-            float bary = (vi == 0) ? w : ((vi == 1) ? u : v);
-            const auto& weights = tri.getSkinBoneWeights(vi);
-            for (const auto& [boneIdx, weight] : weights) {
-                if (boneIdx < (int)boneMatrices.size() && weight > 1e-6f) {
-                    const Matrix4x4& m = boneMatrices[boneIdx];
-                    float blendedWeight = weight * bary;
-                    for(int r=0; r<4; ++r) {
-                        for(int c=0; c<4; ++c) {
-                            skinMat.m[r][c] += m.m[r][c] * blendedWeight;
-                        }
-                    }
-                    hasBones = true;
-                }
+        // 2. Actual posed triangle: skin each vertex (including ShapeBase)
+        // first, then barycentric interpolation. Interpolating weights before
+        // skinning gives cross terms and can detach roots from the skin.
+        const auto* f = posedSurface.boundFace(strand.triangleIndex);
+        if (!f) continue;
+        Vec3 P1 = posedSurface.mix(*f, &ChildSurface::Vertex::p, u, v);
+        Vec3 N1 = ChildSurface::unit(posedSurface.mix(*f, &ChildSurface::Vertex::n, u, v), N0);
+        Vec3 T1 = ChildSurface::tangent(posedSurface.vertices[f->v[1]].p - posedSurface.vertices[f->v[0]].p, N1);
+        Vec3 B1 = Vec3::cross(N1, T1).normalize();
+        // For short laid fur the first triangle edge is not a material direction.
+        // Under shear adjacent triangles may rotate that edge very differently.
+        // Transport the orthonormal frame by the polar rotation of BOTH edges;
+        // roots, guide lengths and the long dynamic mane/tail path stay unchanged.
+        if (!groom.params.useDynamics && strand.baseLength > 0.f &&
+            strand.baseLength <= GuideDynamics::shortLength) {
+            auto edges = [](const Vec3& u, const Vec3& v, const Vec3& t, const Vec3& b) {
+                return GuideFrame::Edges2{Vec3::dot(u,t),Vec3::dot(u,b),Vec3::dot(v,t),Vec3::dot(v,b)};
+            };
+            const auto a = edges(groom.initialMeshTransform.transform_vector(rawV1-rawV0),
+                                 groom.initialMeshTransform.transform_vector(rawV2-rawV0),T0,B0);
+            const auto& vtx = posedSurface.vertices;
+            const auto b = edges(vtx[f->v[1]].p-vtx[f->v[0]].p,vtx[f->v[2]].p-vtx[f->v[0]].p,T1,B1);
+            float cs, sn;
+            if (GuideFrame::twist(a,b,cs,sn)) {
+                T1 = ChildSurface::unit(T1*cs+B1*sn,T1);
+                B1 = ChildSurface::unit(Vec3::cross(N1,T1),B1);
             }
         }
-        
-        if (!hasBones) {
-            skinMat = Matrix4x4::identity();
-        }
-
-        Matrix4x4 normalMat = skinMat.inverse().transpose();
-
-        Vec3 P1 = (rootMat * skinMat).transform_point(rawP0);
-        Vec3 N1 = (rootNormMat * normalMat).transform_vector(rawN0).normalize();
-        Vec3 T1 = (rootMat * skinMat).transform_vector(rawT0).normalize();
-        
-        Vec3 B1 = Vec3::cross(N1, T1).normalize();
-        T1 = Vec3::cross(B1, N1).normalize();
+        strand.rootNormal = N1;
 
         // 3. Construct Frame-to-Frame Transformation Matrix (R)
         // We want R that transforms (X0, Y0, Z0) to (X1, Y1, Z1)
@@ -183,6 +148,8 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
     anyChange = guideCount > 0;
 
     if (anyChange) {
+        ChildSurface::PaletteScope surfacePalette(boneMatrices);
+        GuideDynamics::TickScope tick;
         restyleGroom(groomName, m_envForce, m_envTime);   // apply the scene force field in the Verlet
         m_bvhDirty = true;
     }

@@ -55,12 +55,13 @@ State& stateFor(const Model& model) {
 }
 
 // Exact damped response for constant acceleration over the measured interval.
-void advance(Link& link, const Vec3& anchor, float dt) {
+void advance(Link& link, const Vec3& anchor, float dt,bool authored=false) {
     const Vec3 step = anchor - link.previous;
     link.previous = anchor;
-    if (!link.samples || dt > .1f || step.length() > .6f) {
+    if (!link.samples || (!authored&&dt > .1f) || step.length() > .6f) {
         link.samples = 1;
-        link.angle = link.speed = link.velocity = Vec3(0.f);
+        if(!authored)link.angle = link.speed = Vec3(0.f);
+        link.velocity = Vec3(0.f);
         return;
     }
     const Vec3 velocity = step / dt;
@@ -88,19 +89,20 @@ void advance(Link& link, const Vec3& anchor, float dt) {
 }
 }
 
-bool evaluate(const Model& model, const Matrix4x4& world, float dt, Pose& corrections) {
+bool evaluate(const Model& model, const Matrix4x4& world, float dt, Pose& corrections,const SecondaryPlaybackClock* clock) {
     if (!model.animator || model.rigTemplateId.empty() || model.rigJointGlobals.empty()) return false;
     auto& state = stateFor(model);
     const bool wasApplied = state.applied;
     state.applied = false;
     if (!state.enabled) return wasApplied;
-    const bool running = !model.animator->isPaused() && std::isfinite(dt) && dt > 1.e-6f;
+    const bool running = (clock||!model.animator->isPaused()) && std::isfinite(dt) && dt > 1.e-6f;
     for (auto& link : state.links) {
         const auto joint = model.rigJointGlobals.find(link.bone);
         if (joint == model.rigJointGlobals.end()) continue;
         const Vec3 p = world.transform_point(origin(joint->second));
         if (!finite(p)) continue;
-        if (running) advance(link, p, dt);
+        if(clock&&clock->rebase){link.previous=p;link.velocity=Vec3(0.f);link.samples=1;}
+        else if (running) advance(link, p, dt,clock!=nullptr);
         const float angle = link.angle.length();
         if (angle > 1.e-6f) {
             corrections.emplace(link.bone, around(p, link.angle / angle, angle));

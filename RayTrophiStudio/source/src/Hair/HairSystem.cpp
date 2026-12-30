@@ -9,6 +9,14 @@
  */
 
 #include "Hair/HairSystem.h"
+#include "HairChildSurface.h"
+#include "HairCinematicLighting.h"
+#include "HairGuideDynamicsRuntime.h"
+#include "Hair/HairDynamicsClock.h"
+#include "Animation/RigBodyMotion.h"
+#include "Hair/BodyScaleHelper.h"
+#include "Animation/BodyCage.h"
+#include "scene_data.h"
 #include "PerfProfile.h"
 #include "SimulationWorld.h"
 #include "Triangle.h"
@@ -25,6 +33,27 @@
 #include <numeric>
 
 namespace Hair {
+// Called at the final pose boundary, equally for CPU/GPU and Player. Capsules
+// are data-only and attached to canonical bone slots, not new simulation bones.
+void publishGuideDynamics(HairSystem& system,const SceneData& scene,const std::vector<Matrix4x4>& palette,double time,bool playing,bool skinnedReady){
+    using namespace GuideDynamics;Frame next;next.time=time;next.running=playing;next.published=true;
+    if(!skinnedReady){std::lock_guard lock(guard);systems[&system].rigidFrame=std::move(next);return;}
+    std::unordered_set<std::string> wanted;for(const auto& name:system.getGroomNames())if(const auto* g=system.getGroom(name);g&&dynamic(*g)&&g->bound.hasSkinData())wanted.insert(g->boundMeshName);
+    for(const auto& model:scene.importedModelContexts){
+        if(!wanted.count(model.importName+"_Body")&&!wanted.count(model.importName+"__Anatomy_skin"))continue;
+        const nlohmann::json* profile=nullptr;for(const auto& def:RigBody::definitions())if(def.value("rig",std::string())==model.rigTemplateId&&def.contains("hair_collision_capsules")){profile=&def["hair_collision_capsules"];break;}
+        if(!profile||!profile->is_object()||!profile->contains("capsules")||!(*profile)["capsules"].is_array())continue;
+        const float ref=templateBindHeightOf(model.rigTemplateId);float top=0;for(const auto& node:model.skeletonNodes)top=std::max(top,node.globalBindTransform.m[1][3]);const float scale=ref>1e-5f?top/ref:0.f;if(!(scale>0.f&&std::isfinite(scale)))continue;
+        auto slot=[&](const std::string& role)->int {for(const auto& r:model.rigAnatomy.roles)if(r.role==role){auto i=scene.boneData.boneNameToIndex.find(r.bone);if(i!=scene.boneData.boneNameToIndex.end()&&i->second<palette.size())return int(i->second);}return -1;};
+        struct BindCaps {Vec3 a,b;float r;int sa,sb;};std::vector<BindCaps> bind;
+        for(const auto& row:(*profile)["capsules"]){try{const int a=slot(row.at("a_role").get<std::string>()),b=slot(row.at("b_role").get<std::string>());if(a<0||b<0)continue;auto x=row.at("a_m").get<std::array<float,3>>(),y=row.at("b_m").get<std::array<float,3>>();float r=row.at("radius_m").get<float>();if(!(r>0&&r<2.f&&std::isfinite(r))||!std::all_of(x.begin(),x.end(),[](float v){return std::isfinite(v);})||!std::all_of(y.begin(),y.end(),[](float v){return std::isfinite(v);}))continue;bind.push_back({Vec3(x[0],x[1],x[2])*scale,Vec3(y[0],y[1],y[2])*scale,r*scale,a,b});}catch(const std::exception&){continue;}}
+        if(bind.empty())continue;
+        for(const auto& member:model.members)if(const auto mesh=std::dynamic_pointer_cast<TriangleMesh>(member);mesh&&mesh->transform&&(mesh->nodeName==model.importName+"_Body"||mesh->nodeName==model.importName+"__Anatomy_skin")){
+            const auto world=mesh->transform->getFinal();const float size=std::max({world.transform_vector(Vec3(1,0,0)).length(),world.transform_vector(Vec3(0,1,0)).length(),world.transform_vector(Vec3(0,0,1)).length()});
+            auto& caps=next.body[mesh->nodeName];caps.reserve(bind.size());for(const auto& c:bind)caps.push_back({world.transform_point(palette[c.sa].transform_point(c.a)),world.transform_point(palette[c.sb].transform_point(c.b)),c.r*size});}
+    }
+    std::lock_guard lock(guard);auto& state=systems[&system];state.rigidFrame={time,true,playing,{}};state.frame=std::move(next);
+}
 
 // ============================================================================
 // Constants
@@ -196,6 +225,8 @@ HairSystem::HairSystem() {
 }
 
 HairSystem::~HairSystem() {
+    GuideDynamics::forget(*this);
+    CinematicLighting::clear(*this);
     releaseCpuBVH();
 }
 
@@ -270,6 +301,7 @@ void HairSystem::generateOnMesh(
     if (triangles.empty()) return;
     
     // Create or get existing groom
+    GuideDynamics::forget(*this,groomName);
     HairGroom& groom = m_grooms[groomName];
     groom.name = groomName;
     groom.params = params;
@@ -631,14 +663,14 @@ void HairSystem::interpolateChildren(HairGroom& groom) {
     // Pre-size so every (guide, child) writes a FIXED slot — no shared push_back, so the
     // whole thing parallelises per-guide. generateChildStrand is the shared generator, so
     // this materialized path is byte-identical to the procedural Vulkan upload.
+    const ChildSurface::Surface surface(groom, ChildSurface::activePalette);
     groom.interpolated.assign(guideCount * childrenPerGuide, HairStrand{});
 
     #pragma omp parallel for schedule(static)
     for (int gi = 0; gi < static_cast<int>(guideCount); ++gi) {
         for (uint32_t c = 0; c < childrenPerGuide; ++c) {
             HairStrand& child = groom.interpolated[static_cast<size_t>(gi) * childrenPerGuide + c];
-            generateChildStrand(child, groom.guides[gi], static_cast<uint32_t>(gi), c,
-                                groom.params, baseSeed);
+            ChildSurface::generate(child, groom, surface, static_cast<uint32_t>(gi), c, baseSeed);
             child.strandID = static_cast<uint32_t>(guideCount + static_cast<size_t>(gi) * childrenPerGuide + c);
         }
     }
@@ -941,6 +973,8 @@ const HairGroom* HairSystem::getGroom(const std::string& name) const {
 
 void HairSystem::clearAll() {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    GuideDynamics::forget(*this);
+    CinematicLighting::clear(*this);
     m_grooms.clear();
     m_geomToGroom.clear();
     m_geomToTangentOffset.clear();
@@ -955,6 +989,8 @@ void HairSystem::clearAll() {
 
 void HairSystem::removeGroom(const std::string& name) {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    GuideDynamics::forget(*this,name);
+    CinematicLighting::set(*this,name,0);
     auto it = m_grooms.find(name);
     if (it != m_grooms.end()) {
         m_grooms.erase(it);
@@ -983,12 +1019,15 @@ bool HairSystem::renameGroom(const std::string& oldName, const std::string& newN
     auto it = m_grooms.find(oldName);
     if (it != m_grooms.end()) {
         // Create new entry
+        GuideDynamics::forget(*this,oldName);
+        GuideDynamics::forget(*this,newName);
         HairGroom groom = std::move(it->second);
         groom.name = newName;
         
         // Remove old entry and insert new one
         m_grooms.erase(it);
         m_grooms[newName] = std::move(groom);
+        CinematicLighting::rename(*this,oldName,newName);
         
         // Update auxiliary mappings if they point to this name
         for (auto& pair : m_geomToGroom) {
@@ -1121,103 +1160,20 @@ void HairSystem::updateGroomTransform(const std::string& groomName, const Matrix
 
 void HairSystem::updateRigidDynamicGroom(const std::string& groomName, const Matrix4x4& currentMeshTransform) {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    auto it = m_grooms.find(groomName);
-    if (it == m_grooms.end()) return;
-    HairGroom& groom = it->second;
-    if (groom.bound.hasSkinData()) return;   // skinned grooms drive themselves elsewhere
-
-    // Per-frame dedup. updateAllTransforms is called more than once per frame (Renderer::
-    // updateAnimationState AND the UI draw), and — unlike the old freeze-on-stop behaviour —
-    // we now KEEP integrating after motion stops (settle), so a plain change-detection gate
-    // would double-integrate on settle frames. m_dynamicsFrame is bumped once per viewport
-    // frame (beginDynamicsFrame); tick at most once per token. When it is 0 (headless/offline
-    // that never calls beginDynamicsFrame) the gate is disabled and the single per-frame call
-    // ticks normally.
-    static std::unordered_map<std::string, uint64_t> s_lastFrame;
-    if (m_dynamicsFrame != 0 && s_lastFrame[groomName] == m_dynamicsFrame) return;
-
-    // World delta from the pose the groom was generated in.
-    const Matrix4x4 delta = currentMeshTransform * groom.initialMeshTransform.inverse();
-
-    static std::unordered_map<std::string, Matrix4x4> s_lastDelta;
-    static std::unordered_map<std::string, int>        s_calm;   // consecutive near-still frames
-    auto lastIt = s_lastDelta.find(groomName);
-    bool moved = (lastIt == s_lastDelta.end());
-    if (!moved) {
-        const Matrix4x4& L = lastIt->second;
-        for (int i = 0; i < 4 && !moved; ++i)
-            for (int j = 0; j < 4 && !moved; ++j)
-                if (std::abs(L.m[i][j] - delta.m[i][j]) > 1e-6f) moved = true;
-    }
-
-    // Force field liveness: a changing force time means the field is animated/simulated, so
-    // keep responding; a static time (field constant, or none) lets the hair damp to the
-    // field's deflected equilibrium and settle. This is the "affected by fields but does not
-    // dominate / does not break the damping" rule — no separate 'is-playing' flag needed.
-    static std::unordered_map<std::string, float> s_lastEnvTime;
-    const bool forceWake = (m_envForce != nullptr) && (s_lastEnvTime[groomName] != m_envTime);
-
-    // Inertia / natural settle with TWO limits so one stubborn strand cannot pin the renderer
-    // in permanent reset-accumulation: (1) the fraction gate in the probe below calls the groom
-    // "still" once all but a tiny handful of strands have stopped, and (2) a hard budget of
-    // frames since the last real drive (object move / live field) force-settles even a slow
-    // limit-cycle. Either condition → stop ticking so the path tracer converges. A live field
-    // (forceWake) refills the budget every frame, so continuous response is never capped — the
-    // cap only bites when nothing is driving the hair yet a straggler keeps jittering.
-    constexpr int kCalmFramesToRest = 6;
-    constexpr int kMaxSettleFrames  = 300;   // ~5s @60fps hard cap on free-swing after a drive
-    static std::unordered_map<std::string, int> s_budget;
-    if (moved) s_lastDelta[groomName] = delta;
-    if (moved || forceWake) { s_calm[groomName] = 0; s_budget[groomName] = kMaxSettleFrames; }
-    else if (s_budget[groomName] > 0) --s_budget[groomName];
-    if ((s_calm[groomName] >= kCalmFramesToRest || s_budget[groomName] <= 0) && !groom.isDirty) {
-        return;   // hair still (few movers) OR swing budget spent → settle, let the render converge
-    }
+    auto it=m_grooms.find(groomName);if(it==m_grooms.end())return;auto& groom=it->second;
+    if(groom.bound.hasSkinData())return;
+    const bool moved=GuideDynamics::poseChanged(*this,groom,{},m_envTime,m_envForce!=nullptr);
+    if(!moved&&!groom.isDirty&&!GuideDynamics::wake(*this,groom))return;
     RTPERF_FRAME_SCOPE("sim.hair.step");
-    if (m_dynamicsFrame != 0) s_lastFrame[groomName] = m_dynamicsFrame;
-    s_lastEnvTime[groomName] = m_envTime;
-    groom.isDirty = false;
-
-    // Bake the moved rest shape into world-space groomedPositions (the Verlet goal). Each
-    // guide is independent, so parallelise. Baking always from restGroomedPositions (the
-    // fixed rest) keeps this idempotent per frame — no drift.
-    const int guideCount = (int)groom.guides.size();
+    const Matrix4x4 delta=currentMeshTransform*groom.initialMeshTransform.inverse();
+    const auto locked=groom.bound.lockMeshes();const auto norm=currentMeshTransform.inverse().transpose();
     #pragma omp parallel for schedule(static)
-    for (int gi = 0; gi < guideCount; ++gi) {
-        HairStrand& strand = groom.guides[gi];
-        if (strand.restGroomedPositions.size() != strand.groomedPositions.size())
-            strand.restGroomedPositions = strand.groomedPositions;
-        for (size_t i = 0; i < strand.groomedPositions.size(); ++i)
-            strand.groomedPositions[i] = delta.transform_point(strand.restGroomedPositions[i]);
-    }
-
-    // World-space now — the render must NOT re-apply the delta on top (mirrors the skinned
-    // path, which also pins transform to identity). restyleGroom runs the styling + Verlet
-    // integration around the moved goal, so the strands lag and swing with inertia.
-    groom.transform.setIdentity();
-    restyleGroom(groomName, m_envForce, m_envTime);   // apply the scene force field in the Verlet
-    m_bvhDirty = true;
-
-    // Residual-motion probe for the settle gate above: after the Verlet step, prevPositions[p]
-    // holds the pre-step position, so (points[last] - prevPositions[last]) is the tip step this
-    // frame. COUNT how many sampled tips still moved past a per-strand threshold (scales with
-    // hair size) rather than taking the max — so a single lingering strand does not keep the
-    // whole groom "moving". "Still" = at most ~5% of sampled strands moving (the "moving-strand
-    // limit"); that is what lets the accumulation converge while stragglers damp out.
-    int sampled = 0, movers = 0;
-    const int sampleStride = (guideCount > 32) ? (guideCount / 32) : 1;
-    for (int gi = 0; gi < guideCount; gi += sampleStride) {
-        const HairStrand& strand = groom.guides[gi];
-        if (strand.points.size() < 2 || strand.prevPositions.size() != strand.points.size()) continue;
-        ++sampled;
-        const size_t last = strand.points.size() - 1;
-        Vec3 step = strand.points[last].position - strand.prevPositions[last];
-        const float eps = (strand.baseLength > 1e-5f ? strand.baseLength : 1.0f) * 2e-3f; // 0.2%/frame
-        if (Vec3::dot(step, step) > eps * eps) ++movers;
-    }
-    const bool stillThisFrame = (sampled == 0) || (movers * 20 <= sampled);   // <=5% still moving
-    if (stillThisFrame) s_calm[groomName]++;
-    else                s_calm[groomName] = 0;
+    for(int gi=0;gi<int(groom.guides.size());++gi){auto& strand=groom.guides[gi];
+        if(strand.restGroomedPositions.size()!=strand.groomedPositions.size())strand.restGroomedPositions=strand.groomedPositions;
+        for(size_t i=0;i<strand.groomedPositions.size();++i)strand.groomedPositions[i]=delta.transform_point(strand.restGroomedPositions[i]);
+        Triangle scratch;if(const auto* tri=groom.bound.resolve(locked,strand.triangleIndex,scratch)){float u=strand.barycentricUV.u,v=strand.barycentricUV.v;strand.rootNormal=GuideDynamics::unit(norm.transform_vector(tri->getOriginalVertexNormal(0)*(1.f-u-v)+tri->getOriginalVertexNormal(1)*u+tri->getOriginalVertexNormal(2)*v),strand.rootNormal);}}
+    groom.isDirty=false;groom.transform.setIdentity();GuideDynamics::TickScope tick;
+    restyleGroom(groomName,m_envForce,m_envTime);m_bvhDirty=true;
 }
 
 Vec3 HairSystem::getTransformedPosition(const HairStrand& strand, size_t pointIndex, const Matrix4x4& transform) const {
@@ -1275,7 +1231,12 @@ void HairSystem::rebindGroomsToScene(const std::vector<std::shared_ptr<Hittable>
         if (groom.boundMeshName.empty() || groom.bound.isAlive()) continue;
         auto it = rebuilt.find(groom.boundMeshName);
         if (it == rebuilt.end() || it->second.empty()) continue;
+        // A generated mane carries a non-contiguous face subset. A project
+        // re-open must keep its guide face indices and child sampling domain.
+        auto subset=std::move(groom.bound.faceIndex);
+        auto subsetMeshes=std::move(groom.bound.faceMesh);
         groom.bound = it->second;
+        if(!subset.empty()&&subset.size()==subsetMeshes.size()&&groom.bound.meshes.size()==1&&std::all_of(subsetMeshes.begin(),subsetMeshes.end(),[](uint32_t m){return m==0;})&&std::all_of(subset.begin(),subset.end(),[&](uint32_t x){return x<groom.bound.faceIndex.size();})){groom.bound.faceIndex=std::move(subset);groom.bound.faceMesh=std::move(subsetMeshes);}
         groom.bound.invalidateSkinCache();
         groom.isDirty = true;
         m_bvhDirty = true;
@@ -1321,7 +1282,7 @@ void HairSystem::updateAllTransforms(const std::vector<std::shared_ptr<Hittable>
         const Triangle* tri = groom.bound.resolve(locked, 0, scratch);
         if (!tri) continue;
         const Matrix4x4 currentXform = tri->getTransformMatrix();
-        if (groom.params.useDynamics) {
+        if (GuideDynamics::dynamic(groom)) {
             // Dynamic hair must SWING when the object moves (node/timeline anim, gizmo drag),
             // not just rigid-follow — otherwise the strands look frozen while the mesh moves.
             // (Force fields are applied inside its Verlet.)
@@ -1515,7 +1476,7 @@ void HairSystem::restyleGroom(const std::string& name, const Physics::ForceField
         if (!forceManager) {
             return Vec3(0, 0, 0);
         }
-        return forceManager->evaluateAtFiltered(worldPos, time, velocity, false, true, true, false);
+        return forceManager->evaluateAtFiltered(worldPos, GuideDynamics::forceTime(time), velocity, false, true, true, false);
     };
     restyleGroomImpl(name, sampler, time);
 }
@@ -1527,7 +1488,7 @@ void HairSystem::restyleGroom(const std::string& name,
         if (!forceSnapshot) {
             return Vec3(0, 0, 0);
         }
-        return forceSnapshot->evaluateAt(worldPos, time, velocity, RayTrophiSim::SimulationSystemKind::Hair);
+        return forceSnapshot->evaluateAt(worldPos, GuideDynamics::forceTime(time), velocity, RayTrophiSim::SimulationSystemKind::Hair);
     };
     restyleGroomImpl(name, sampler, time);
 }
@@ -1543,6 +1504,9 @@ void HairSystem::restyleGroomImpl(const std::string& name,
     
     HairGroom& groom = it->second;
     const HairGenerationParams& params = groom.params;
+    const bool dynamics=GuideDynamics::dynamic(groom);
+    std::vector<Vec3> styled;std::vector<float> lengths;
+    if(dynamics){styled.resize(groom.guides.size()*params.pointsPerStrand);lengths.resize(styled.size());}else if(params.useDynamics)GuideDynamics::forget(*this,name);
     
     // 1. Update all guide strands based on new styling params. Each strand is independent
     // (styling reads/writes only its own points; frizz uses a per-strand-seeded local RNG;
@@ -1568,11 +1532,6 @@ void HairSystem::restyleGroomImpl(const std::string& name,
             }
         }
         
-        bool initPhysics = false;
-        if (params.useDynamics && strand.prevPositions.size() != params.pointsPerStrand) {
-            strand.prevPositions.resize(params.pointsPerStrand);
-            initPhysics = true;
-        }
 
         float div = (params.pointsPerStrand > 1) ? (float)(params.pointsPerStrand - 1) : 1.0f;
         for (uint32_t p = 0; p < params.pointsPerStrand; ++p) {
@@ -1629,74 +1588,24 @@ void HairSystem::restyleGroomImpl(const std::string& name,
                 goalPos.y -= t * t * params.gravity * strandLength;
             }
 
-            if (!params.useDynamics) {
-                // Static: also fold a steady external-force bend into the goal.
+            if (!dynamics || !GuideDynamics::dynamicGuide(true,strand.baseLength)) {
+                // Static styling remains the exact old rest/force path, also for short coat.
                 if (forceSampler && params.forceInfluence > 0.0f) {
                     Vec3 currentWorldPos = groom.transform.transform_point(goalPos);
                     Vec3 force = forceSampler(currentWorldPos, Vec3(0,0,0));
                     goalPos = goalPos + force * (params.forceInfluence * t * t * 0.1f);
                 }
                 point.position = goalPos;
-            } else {
-                // Dynamics: Verlet inertia + damping + transient external forces AROUND the
-                // drooped goal. Gravity is already baked into goalPos (do NOT re-add), so the
-                // strand SETTLES to the drooped shape and the physics adds secondary swing /
-                // inertia / wind response on top.
-                if (initPhysics || p == 0) {
-                    point.position = goalPos;
-                    strand.prevPositions[p] = goalPos;
-                } else {
-                    Vec3 current = point.position;
-                    Vec3 prev = strand.prevPositions[p];
-                    float dt = 1.0f / 60.0f; // Fixed timestep for stability
-                    float dtSq = dt * dt;
-
-                    // External force fields as acceleration (velocity-dependent, e.g. wind).
-                    Vec3 accel(0, 0, 0);
-                    if (forceSampler && params.forceInfluence > 0.0f) {
-                        Vec3 currentWorldPos = groom.transform.transform_point(current);
-                        Vec3 vel = (current - prev) / dt;
-                        Vec3 force = forceSampler(currentWorldPos, vel);
-                        accel = accel + force * (params.forceInfluence * 5.0f);
-                    }
-
-                    // Verlet: damped velocity + external acceleration.
-                    Vec3 velocity = (current - prev) * params.physicsDamping;
-                    Vec3 nextPos  = current + velocity + accel * dtSq;
-
-                    // Shape restoring toward the drooped goal, divided by mass: HEAVIER hair
-                    // resists the pull, so it deviates/swings more and settles slower. This
-                    // makes physicsMass a real "weight" knob — before, mass only scaled the
-                    // force term, so heavier hair was LESS mobile (backwards).
-                    float restore = params.physicsStiffness / (std::max)(params.physicsMass, 0.05f);
-                    restore = (std::min)(restore, 1.0f);   // clamp for stability
-                    nextPos = nextPos + (goalPos - nextPos) * restore;
-
-                    // --- Surface Collision (Scalp plane at the root) ---
-                    Vec3 toPoint = nextPos - strand.points[0].position; // root is points[0]
-                    float dotN = Vec3::dot(toPoint, strand.rootNormal);
-                    float offset = 0.002f; // 2mm offset from skin
-                    if (dotN < offset) {
-                         Vec3 correction = strand.rootNormal * (offset - dotN);
-                         nextPos = nextPos + correction;
-                         // Prevent bounce by adjusting the previous position so velocity into scalp is zero
-                         strand.prevPositions[p] = current + correction;
-                    } else {
-                         strand.prevPositions[p] = current;
-                    }
-
-                    point.position = nextPos;
-                }
             }
+            if(dynamics){const size_t i=size_t(si)*params.pointsPerStrand+p;styled[i]=goalPos;lengths[i]=p?(strand.groomedPositions[p]-strand.groomedPositions[p-1]).length():0.f;}
 
             point.radius = params.rootRadius * (1.0f - t) + params.tipRadius * t;
         }
 
         // --- Length Constraint Pass ---
         // Also applies to physics to ensure hair doesn't stretch infinitely
-        if (params.pointsPerStrand > 1) {
-            // Multiple constraint iterations for better physics resolution
-            int iterations = params.useDynamics ? 3 : 1; 
+        if (params.pointsPerStrand > 1 && (!dynamics || !GuideDynamics::dynamicGuide(true,strand.baseLength))) {
+            const int iterations=1;
             for (int iter = 0; iter < iterations; ++iter) {
                 for (uint32_t p = 1; p < params.pointsPerStrand; ++p) {
                     float targetSegLen = (strand.groomedPositions[p] - strand.groomedPositions[p-1]).length();
@@ -1712,6 +1621,7 @@ void HairSystem::restyleGroomImpl(const std::string& name,
                 }
             }
         }
+        if(dynamics&&!GuideDynamics::dynamicGuide(true,strand.baseLength))for(uint32_t p=0;p<params.pointsPerStrand;++p)styled[size_t(si)*params.pointsPerStrand+p]=strand.points[p].position;
     }
 
     // [FIX] Skinned grooms have their positions updated to current World Space directly.
@@ -1720,6 +1630,7 @@ void HairSystem::restyleGroomImpl(const std::string& name,
         groom.transform.setIdentity();
     }
 
+    if(dynamics)GuideDynamics::solve(*this,groom,styled,lengths,forceSampler);
     // 2. Interpolate children
     interpolateChildren(groom);
     
@@ -1932,12 +1843,18 @@ nlohmann::json HairSystem::serialize(std::ostream* binaryOut) const {
         nlohmann::json g;
         g["name"] = name;
         g["boundMeshName"] = groom.boundMeshName;
+        const auto locked=groom.bound.lockMeshes();
+        if(locked.size()==1&&locked[0]&&!groom.bound.faceIndex.empty()&&groom.bound.faceIndex.size()!=locked[0]->num_triangles())g["boundFaceSubset"]=groom.bound.faceIndex;
+        // Preserve a saved subset while awaiting its transient scalp rebind.
+        if(locked.empty()&&!groom.bound.faceIndex.empty())g["boundFaceSubset"]=groom.bound.faceIndex;
         g["params"] = groom.params;
         g["transform"] = mat4ToJson(groom.transform);
         g["initialMeshTransform"] = mat4ToJson(groom.initialMeshTransform);
         g["materialName"] = groom.materialName;
         g["visible"] = groom.isVisible;
         g["material"] = groom.material;
+        if (const auto n=CinematicLighting::get(*this,name); n>0)
+            g["material"]["cinematic_bounces"]=n;
 
         if (binaryOut) {
             // Binary Serialization (Fast)
@@ -2070,12 +1987,22 @@ void HairSystem::deserialize(const nlohmann::json& j, std::istream* binaryIn) {
             
             groom.name = name;
             groom.boundMeshName = g.value("boundMeshName", "");
+            if(g.contains("boundFaceSubset")&&g["boundFaceSubset"].is_array()){groom.bound.faceIndex=g["boundFaceSubset"].get<std::vector<uint32_t>>();groom.bound.faceMesh.assign(groom.bound.faceIndex.size(),0u);}
             if (g.contains("params")) groom.params = g["params"];
             if (g.contains("transform")) groom.transform = jsonToMat4(g["transform"]);
             if (g.contains("initialMeshTransform")) groom.initialMeshTransform = jsonToMat4(g["initialMeshTransform"]);
             groom.materialName = g.value("materialName", "");
             groom.isVisible = g.value("visible", true);
-            if (g.contains("material")) groom.material = g["material"];
+            if (g.contains("material")) {
+                groom.material = g["material"];
+                const auto& m=g["material"];
+                if(m.contains("cinematic_bounces")&&m["cinematic_bounces"].is_number_integer()) {
+                    // Out-of-range/malformed project fields cannot enable the mode.
+                    const auto n=m["cinematic_bounces"].get<int64_t>();
+                    if(n>0&&n<=CinematicLighting::MaxBounces)
+                        CinematicLighting::set(*this,name,static_cast<unsigned>(n));
+                }
+            }
             
             std::string storage = g.value("storage", "json");
             const int binVersion = g.value("binaryVersion", 1);
@@ -2182,6 +2109,7 @@ bool HairSystem::appendGroom(HairGroom&& groom) {
     if (!m_grooms.try_emplace(name, std::move(groom)).second) {
         return false;
     }
+    GuideDynamics::forget(*this,name);
     m_statsDirty = true;
     m_cpuBvhDirty = true;
     m_bvhDirty = true;

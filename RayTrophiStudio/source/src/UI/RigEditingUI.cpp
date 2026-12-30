@@ -1,12 +1,4 @@
-#include "UI/RigJointProfileUI.h"
 #include "UI/RigEditingUI.h"
-#include "UI/RigAnatomyUI.h"
-#include "UI/RigPoseViewUI.h"
-#include "UI/RigFittingUI.h"
-#include "UI/RigBindingUI.h"
-#include "UI/RigMirrorUI.h"
-#include "UI/RigPoseAuthoringUI.h"
-#include "UI/RigWeightMapUI.h"
 #include "Animation/RigSelection.h"
 #include "Api/RtApiResult.h"
 #include "Api/RtApiRigTemplates.h"
@@ -26,14 +18,9 @@
 namespace RigUI {
 void drawRigEditing(UIContext& ctx) {
     if (ctx.scene.rigView.pose.active) {
-        drawRigPoseAuthoring(ctx);
-        drawRigJointProfile(ctx, ctx.scene.rigView.pose.character);
-        ImGui::PushID("PoseSecondary");
-        drawRigBinding(ctx, ctx.scene.rigView.pose.character, "", false);
-        ImGui::PopID();
+        ImGui::TextWrapped("Exit pose mode to edit the rig.");
         return;
     }
-    drawRigPoseAuthoring(ctx);
     static char rigName[129]="Rig",jointName[129]="Joint1";
     static char renameName[129]="",copyName[129]="EditableRig";
     static std::string copySource;
@@ -54,7 +41,6 @@ void drawRigEditing(UIContext& ctx) {
     ImGui::TextDisabled("Ctrl: toggle, Shift: range. Rig Edit: Shift-drag blank space for box select.");
     if(ImGui::RadioButton("Active bone pivot",ctx.scene.rigView.selection_pivot=="active"))rtapi::setRigSelectionPivot("active");
     ImGui::SameLine();if(ImGui::RadioButton("Selection center",ctx.scene.rigView.selection_pivot=="center"))rtapi::setRigSelectionPivot("center");
-    drawRigWeightMapControls(ctx);
     const bool editing=ctx.scene.rigView.edit_mode;
     ImGui::Text("Viewport mode: %s",editing?"Rig Edit (bone selection locked)":"Scene");
     if(editing) {
@@ -67,7 +53,7 @@ void drawRigEditing(UIContext& ctx) {
         ImGui::TextDisabled(editing?"Drag edits selected bone rest pose.":"Drag moves/rotates/scales the entire selected rig (G/R/S).");
         ImGui::TextDisabled("Escape cancels; one undo step on release.");
     }
-    if (UIWidgets::CollapsingHeader("Rig Setup", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (UIWidgets::CollapsingHeader("Rig Setup")) {
     ImGui::TextWrapped("Create a meshless rig, then add joints and edit local rest position/rotation.");
     bool overlay=ctx.scene.rigView.visible;
     if(ImGui::Checkbox("Skeleton overlay",&overlay))rtapi::setRigOverlayVisible(overlay);
@@ -107,7 +93,7 @@ void drawRigEditing(UIContext& ctx) {
     }
     ImGui::EndDisabled();
     }
-    if (UIWidgets::CollapsingHeader("Mesh Preparation", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (UIWidgets::CollapsingHeader("Mesh Preparation")) {
 
     if(preflightLoad!=ctx.scene.load_counter){targetMesh.clear();preflight=nullptr;preflightLoad=ctx.scene.load_counter;}
     if(ImGui::BeginCombo("Target mesh",targetMesh.empty()?"Choose mesh":targetMesh.c_str())) {
@@ -175,7 +161,7 @@ void drawRigEditing(UIContext& ctx) {
         ImGui::TextDisabled("Read-only snapshots. Inspect again after mesh or rig edits.");
     }
     }
-    if (UIWidgets::CollapsingHeader("Skeleton Source & Topology", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (UIWidgets::CollapsingHeader("Skeleton Source & Topology")) {
     ImGui::TextDisabled("Create from a template above or copy an eligible imported skeleton.");
     ImGui::BeginDisabled(editing || ImGuizmo::IsUsing());
     if(copySource.empty())for(const auto& model:ctx.scene.importedModelContexts)
@@ -240,7 +226,7 @@ void drawRigEditing(UIContext& ctx) {
                         Vec3 scale;selected.scene_transform.decompose(scenePosition,sceneRotation,scale);sceneScale=scale.x;
                         placementKey=character;placementRevision=selected.rig_revision;
                     }
-                    if (UIWidgets::CollapsingHeader("Whole Rig Scene Placement", ImGuiTreeNodeFlags_DefaultOpen)) {
+                    if (UIWidgets::CollapsingHeader("Whole Rig Scene Placement")) {
                     ImGui::InputFloat3("Scene position",&scenePosition.x);
                     ImGui::InputFloat3("Scene rotation (degrees)",&sceneRotation.x);
                     ImGui::InputFloat("Uniform rig scale",&sceneScale,.05f,.5f,"%.4f");
@@ -322,15 +308,7 @@ void drawRigEditing(UIContext& ctx) {
             }
         }
     }
-    if(!character.empty())drawRigPoseViewControls(ctx,character);
-    drawRigJointProfile(ctx,character);
-    drawRigAnatomy(ctx,character);
     } // end Skeleton Source & Topology
-    if (UIWidgets::CollapsingHeader("Alignment & Deformation", ImGuiTreeNodeFlags_DefaultOpen)) {
-        drawRigMirror(ctx,character);
-        drawRigFitting(ctx,character,targetMesh);
-        drawRigBinding(ctx,character,targetMesh);
-    }
     ImGui::TextDisabled("Owned, unskinned rigs without bound clips; rigid rest transforms and leaf deletion.");
     if(!message.empty())ImGui::TextWrapped("%s",message.c_str());
 }

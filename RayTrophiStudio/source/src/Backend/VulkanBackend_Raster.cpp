@@ -12,6 +12,7 @@
 // ============================================================================
 
 #include "Backend/VulkanBackend.h"
+#include "Backend/VulkanShapePass.h"
 #include "Viewport/ScatterLodSource.h"
 #include "../Viewport/ScatterLodBounds.h"
 #include "../Viewport/RayFusionScatterRevision.h"
@@ -45,6 +46,7 @@ namespace Backend {
 
 void VulkanBackendAdapter::destroyRasterMesh(RasterMeshBuffer& mesh) {
     if (!m_device) return;
+    if(mesh.shapeBinding)VulkanRT::releaseShapeBinding(*mesh.shapeBinding);
     if (mesh.previousSkinPositionBuffer.buffer) {
         m_device->destroyBuffer(mesh.previousSkinPositionBuffer);
     }

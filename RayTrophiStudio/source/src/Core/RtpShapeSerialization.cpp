@@ -57,14 +57,18 @@ bool readString(std::istream& in, std::string& value) {
 } // namespace
 
 bool write(std::ostream& out, const DNA::GeometryDetail& geometry) {
-    if (geometry.shapes.size() > kMaxMeshShapes)
+    // Skin sway shapes are derived runtime controls, never authored shapes.
+    uint32_t shape_count = 0;
+    for (const auto& shape : geometry.shapes)
+        if (shape.kind != "flesh_swing_runtime") ++shape_count;
+    if (shape_count > kMaxMeshShapes)
         return false;
     const uint32_t vertex_count =
         static_cast<uint32_t>(geometry.get_vertex_count());
-    const uint32_t shape_count = static_cast<uint32_t>(geometry.shapes.size());
     out.write(reinterpret_cast<const char*>(&shape_count), sizeof(shape_count));
     uint64_t total_deltas = 0;
     for (const DNA::MeshShape& shape : geometry.shapes) {
+        if (shape.kind == "flesh_swing_runtime") continue;
         total_deltas += shape.deltas.size();
         if (total_deltas > kMaxShapeDeltas) return false;
         if (shape.deltas.size() > kMaxShapeDeltas || !validShape(shape, vertex_count) ||

@@ -2821,7 +2821,7 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                     if (ImGui::IsItemHovered())
                         ImGui::SetTooltip(
                             "Manual EV       = only the post chain's own EV is applied.\n"
-                            "Physical Camera = the ISO / shutter / f-stop dials below are read.\n"
+                            "Physical Camera = ISO, shutter, f-stop and camera EV compensation are applied.\n"
                             "Auto Histogram  = metered from the HDR frame.");
 
                     // ★ Kadranlar okunmuyorsa KAPALI cizilir. Cevirilebilir ama
@@ -2922,7 +2922,9 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                     if (ImGui::SliderFloat("EV Comp", &cam.ev_compensation, -2.0f, 2.0f, "%+.1f EV")) {
                         exposure_changed = true;
                     }
-                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Camera EV compensation (Physical Camera mode only)");
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                        ImGui::SetTooltip("Physical Camera only: +1 EV doubles camera exposure.\n"
+                                          "For brightness in any mode, use the post exposure gain.");
                     ImGui::PopItemWidth();
 
                     if (!dials_live) ImGui::EndDisabled();

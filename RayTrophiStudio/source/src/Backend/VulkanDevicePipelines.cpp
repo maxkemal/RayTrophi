@@ -3,6 +3,7 @@
  * Extracted from VulkanBackend.cpp without changing the public backend API.
  */
 #include "Backend/VulkanBackend.h"
+#include "Backend/VulkanShapePass.h"
 #include "Backend/AtmosphereLutParams.h"
 
 namespace VulkanRT {
@@ -18,6 +19,8 @@ bool VulkanDevice::createSkinningPipeline(const std::vector<uint32_t>& computeSP
     for (auto& blas : m_blasList) {
         blas.skinningDescSet = VK_NULL_HANDLE;
     }
+    releaseShapeDeviceCaches(*this);
+    if (m_shapePipeline) { vkDestroyPipeline(m_device,m_shapePipeline,nullptr); m_shapePipeline=VK_NULL_HANDLE; }
     m_skinningDescSetsLive = 0;
     if (m_skinningPipeline) { vkDestroyPipeline(m_device, m_skinningPipeline, nullptr); m_skinningPipeline = VK_NULL_HANDLE; }
     if (m_skinningPipelineLayout) { vkDestroyPipelineLayout(m_device, m_skinningPipelineLayout, nullptr); m_skinningPipelineLayout = VK_NULL_HANDLE; }

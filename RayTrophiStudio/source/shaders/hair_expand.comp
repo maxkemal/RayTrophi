@@ -135,6 +135,66 @@ void writeSeg(uint slot, uint strandID, uint packedCoat, vec4 cp0, vec4 cp1, vec
     aabb[a+3u]=mx.x; aabb[a+4u]=mx.y; aabb[a+5u]=mx.z;
 }
 
+// K-1A: exactly the same packed Surface lanes / area rejection and nearest-three
+// rest-guide KD query used by HairChildSurface.h. Header is appended after this
+// groom's P*guideCount vec4s. No descriptor, push size or output ABI changes.
+const uint NONE = 0xffffffffu;
+vec3 safeUnit(vec3 a, vec3 fallback) { return dot(a,a)>1e-16 ? normalize(a) : fallback; }
+vec3 surfaceTangent(vec3 e,vec3 n) { return safeUnit(e-n*dot(e,n),safeUnit(cross(n,abs(n.y)<.9?vec3(0,1,0):vec3(1,0,0)),vec3(1,0,0))); }
+vec3 alignShape(vec3 x,vec3 a,vec3 b,vec3 t) {
+    float c=clamp(dot(a,b),-1.,1.); if(c<-.9999){vec3 ax=surfaceTangent(t,a);return ax*(2.*dot(ax,x))-x;}
+    vec3 v=cross(a,b);return x+cross(v,x)+cross(v,cross(v,x))/(1.+c);
+}
+void nearestThree(uint kb,vec3 root,out uvec3 guides,out vec3 weights) {
+    guides=uvec3(NONE); vec3 dist=vec3(1e30);uint stack[64];float bounds[64];int n=1;stack[0]=0u;bounds[0]=0.;
+    while(n>0) {
+        --n;uint id=stack[n];if(id==NONE||bounds[n]>dist.z)continue;
+        vec4 nd=guidePts[kb+2u*id];uvec3 lr=floatBitsToUint(guidePts[kb+2u*id+1u].xyz);
+        uint gi=floatBitsToUint(nd.w);vec3 d=root-nd.xyz;float ds=dot(d,d);
+        for(int i=0;i<3;++i)if(ds<dist[i]||(ds==dist[i]&&gi<guides[i])) {for(int j=2;j>i;--j){dist[j]=dist[j-1];guides[j]=guides[j-1];}dist[i]=ds;guides[i]=gi;break;}
+        float delta=d[lr.z];uint nearID=delta<=0.?lr.x:lr.y,farID=delta<=0.?lr.y:lr.x;
+        if(farID!=NONE&&delta*delta<=dist.z){stack[n]=farID;bounds[n++]=delta*delta;}if(nearID!=NONE){stack[n]=nearID;bounds[n++]=0.;}
+    }
+    weights=vec3(0);float sum=0.;for(int i=0;i<3;++i){if(guides[i]!=NONE){weights[i]=1./max(dist[i],1e-8);sum+=weights[i];}else guides[i]=guides.x;}weights/=sum;
+}
+vec4 baryLane(uvec3 vi,uint vb,uint lane,float u,float v) {
+    return guidePts[vb+5u*vi.x+lane]*(1.-u-v)+guidePts[vb+5u*vi.y+lane]*u+guidePts[vb+5u*vi.z+lane]*v;
+}
+vec4 gp(uint gi,uint p) {return guidePts[pc.guideOffset+gi*pc.pointsPerStrand+p];}
+vec3 childOffset(uvec3 gi,vec3 w,uint p) {return (gp(gi.x,p).xyz-gp(gi.x,0u).xyz)*w.x+(gp(gi.y,p).xyz-gp(gi.y,0u).xyz)*w.y+(gp(gi.z,p).xyz-gp(gi.z,0u).xyz)*w.z;}
+uint packCoat(vec3 color){uvec3 c=uvec3(clamp(color,0.,1.)*255.+.5);return c.x|(c.y<<8u)|(c.z<<16u)|0xff000000u;}
+bool rootedChild(uint localGuide,uint childIndex,uint P,inout vec4 pts[16],out uint packedCoat) {
+    uint h=pc.guideOffset+pc.guideCount*pc.pointsPerStrand;
+    uvec4 info=floatBitsToUint(guidePts[h]);if(info.x==0u){packedCoat=0u;return false;}vec3 params=guidePts[h+1u].xyz;uint vb=h+info.y,kb=h+info.z,mb=h+info.w;
+    rngSeed(pc.childBaseSeed+localGuide*2654435761u+(childIndex+1u)*2246822519u);
+    uvec3 vi;float u=0.,v=0.,len=-1.;bool found=false;
+    for(int trial=0;trial<32;++trial){float r=rngNext();u=rngNext();v=rngNext();if(u+v>1.){u=1.-u;v=1.-v;}
+        uint lo=0u,hi=info.x;while(lo<hi){uint mid=lo+(hi-lo)/2u;if(r<guidePts[h+2u+mid].x)hi=mid;else lo=mid+1u;}
+        vi=floatBitsToUint(guidePts[h+2u+min(lo,info.x-1u)].yzw);len=baryLane(vi,vb,0u,u,v).w;
+        if(guidePts[vb+5u*vi.x].w>=0.&&guidePts[vb+5u*vi.y].w>=0.&&guidePts[vb+5u*vi.z].w>=0.&&len<.001)continue;
+        found=true;break;
+    }
+    if(!found){packedCoat=0u;return false;}
+    vec3 root=baryLane(vi,vb,1u,u,v).xyz;
+    vec3 a=guidePts[vb+5u*vi.x+1u].xyz,b=guidePts[vb+5u*vi.y+1u].xyz,c=guidePts[vb+5u*vi.z+1u].xyz;
+    vec3 normal=safeUnit(baryLane(vi,vb,2u,u,v).xyz,safeUnit(cross(b-a,c-a),vec3(0,1,0))),tangent=surfaceTangent(b-a,normal),bitan=cross(normal,tangent);
+    bool hasDir=guidePts[vb+5u*vi.x+3u].w>0.&&guidePts[vb+5u*vi.y+3u].w>0.&&guidePts[vb+5u*vi.z+3u].w>0.;
+    bool hasColor=guidePts[vb+5u*vi.x+4u].w>0.&&guidePts[vb+5u*vi.y+4u].w>0.&&guidePts[vb+5u*vi.z+4u].w>0.;
+    uvec3 gi;vec3 w;nearestThree(kb,baryLane(vi,vb,0u,u,v).xyz,gi,w);
+    packedCoat=hasColor?packCoat(baryLane(vi,vb,4u,u,v).xyz):guideCoat[pc.guideColorOffset+gi.x];
+    rngNext();float variation=1.+(rngNext()-.5)*2.*params.y;
+    vec3 aDir=safeUnit(childOffset(gi,w,1u),normal),bDir=hasDir?safeUnit(safeUnit(baryLane(vi,vb,3u,u,v).xyz,normal)*(1.-clamp(params.z,0.,1.))+normal*clamp(params.z,0.,1.),normal):aDir;
+    vec2 meta=guidePts[mb+gi.x].xy*w.x+guidePts[mb+gi.y].xy*w.y+guidePts[mb+gi.z].xy*w.z;
+    float scale=len>=0.?params.x*len*variation/max(meta.x,1e-6):1.;
+    vec3 pull=gp(gi.x,0u).xyz*w.x+gp(gi.y,0u).xyz*w.y+gp(gi.z,0u).xyz*w.z-root;
+    float d=length(pull),childRadius=-pc.childRadius-1.;if(d>childRadius&&d>0.)pull*=childRadius/d;
+    for(uint p=0u;p<P;++p){float t=float(p)/float(max(P-1u,1u));vec3 q=childOffset(gi,w,p);if(hasDir)q=alignShape(q,aDir,bDir,tangent);
+        vec3 pos=root+q*scale+pull*(pc.clumpiness*meta.y*t*t);
+        if(pc.frizz>0.){float jx=rngNext()-.5,jy=rngNext()-.5,jz=rngNext()-.5;pos+=(tangent*jx+bitan*jy+normal*jz)*(pc.frizz*t*.01);}
+        float rad=(gp(gi.x,p).w*w.x+gp(gi.y,p).w*w.y+gp(gi.z,p).w*w.z)*(.7+.3*rngNext());pts[p]=vec4(pos,rad);
+    }return true;
+}
+
 const uint MAX_P = 16u;          // pointsPerStrand cap (matches HairGenerationParams usage)
 
 void main() {
@@ -158,9 +218,13 @@ void main() {
 
     // Build this strand's P local control points (pos + radius).
     vec4 pts[MAX_P];
+    uint packedCoat = guideCoat[pc.guideColorOffset + localGuide];
+    bool validChild = true;
 
     if (!isChild) {
         for (uint p = 0u; p < P; ++p) pts[p] = guidePts[gBase + p];
+    } else if (pc.childRadius <= -1.0) {
+        validChild = rootedChild(localGuide, childIndex, P, pts, packedCoat);
     } else {
         // generateChildStrand: deterministic per-child RNG, offset, clumpiness, frizz.
         rngSeed(pc.childBaseSeed + localGuide * 2654435761u + (childIndex + 1u) * 2246822519u);
@@ -183,6 +247,13 @@ void main() {
             float rad = gp.w * rngRange(0.7, 1.0);
             pts[p] = vec4(pos, rad);
         }
+    }
+
+    if (!validChild) {
+        uint spans = (pc.useBSpline != 0u ? P + 4u : P) - 3u;
+        uint count = spans * max(pc.Kmax,1u);
+        for(uint k=0u;k<count;++k)writeDegenerate(pc.segmentBase+tid*count+k,strandID,packedCoat);
+        return;
     }
 
     // Apply the groom transform + radius scale (emitStrand's addPoint).
@@ -213,7 +284,6 @@ void main() {
     // the SAME for every strand of a groom (spans depends only on pointsPerStrand), so the
     // host reserves guideCount*kids*spans*Kmax and this index is collision-free.
     uint strandSegBase = pc.segmentBase + tid * spans * Kmax;
-    uint packedCoat = guideCoat[pc.guideColorOffset + localGuide];
 
     for (uint span = 0u; span < spans; ++span) {
         vec4 c0 = ext[span];

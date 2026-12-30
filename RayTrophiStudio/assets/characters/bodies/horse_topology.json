@@ -1,0 +1,239 @@
+{
+  "schema": "raytrophi.horse_topology.v1",
+  "id": "horse",
+  "opt_in": true,
+  "units": "metres in rig rest coordinates; left control mirrored",
+  "limb_circumference": 48,
+  "bands": [
+    {
+      "name": "front_socket",
+      "center_m": [
+        0.167,
+        0.921,
+        0.461
+      ],
+      "fractions": [
+        0.25,
+        0.61
+      ],
+      "fold_sign": -1
+    },
+    {
+      "name": "hind_socket",
+      "center_m": [
+        0.173,
+        1.052,
+        -0.549
+      ],
+      "fractions": [
+        0.32,
+        0.68
+      ],
+      "fold_sign": 1
+    },
+    {
+      "name": "stifle",
+      "center_m": [
+        0.171,
+        0.943,
+        -0.556
+      ],
+      "fractions": [
+        0.42
+      ],
+      "fold_sign": 1
+    },
+    {
+      "name": "hock",
+      "center_m": [
+        0.162,
+        0.577,
+        -0.651
+      ],
+      "fractions": [
+        0.43
+      ],
+      "fold_sign": -1
+    },
+    {
+      "name": "carpus",
+      "center_m": [
+        0.165,
+        0.478,
+        0.441
+      ],
+      "fractions": [
+        0.42
+      ],
+      "fold_sign": 1
+    },
+    {
+      "name": "behind_elbow",
+      "center_m": [
+        0.169,
+        0.894,
+        0.449
+      ],
+      "fractions": [
+        0.48
+      ],
+      "fold_sign": -1
+    }
+  ],
+  "crease_guides": [
+    {
+      "name": "groin_fold",
+      "path_m": [
+        [
+          0.095,
+          0.918,
+          -0.34
+        ],
+        [
+          0.115,
+          0.985,
+          -0.342
+        ],
+        [
+          0.175,
+          1.037,
+          -0.337
+        ],
+        [
+          0.236,
+          1.054,
+          -0.337
+        ]
+      ]
+    },
+    {
+      "name": "elbow_fold",
+      "path_m": [
+        [
+          0.113,
+          0.83,
+          0.288
+        ],
+        [
+          0.13,
+          0.88,
+          0.285
+        ],
+        [
+          0.193,
+          0.945,
+          0.282
+        ],
+        [
+          0.244,
+          0.976,
+          0.288
+        ]
+      ]
+    }
+  ],
+  "muscle_directions": [
+    "biceps_femoris",
+    "gluteus_medius",
+    "semitendinosus"
+  ],
+  "guide_slide_mm": 3.5,
+  "quality_slide_mm": 8.0,
+  "angle_target_deg": 30,
+  "quality_iterations": 72,
+  "pole_exclusion": [
+    {
+      "center_m": [
+        0.166,
+        0.975,
+        -0.344
+      ],
+      "radius_m": 0.108
+    },
+    {
+      "center_m": [
+        0.17,
+        0.915,
+        0.288
+      ],
+      "radius_m": 0.095
+    }
+  ],
+  "pole_slide_mm": 18.0,
+  "fit_prior": 0.03,
+  "weight_transfer_limit": 0.24,
+  "socket_regions": [
+    {
+      "joint": "left_hind.upper",
+      "radius_m": [
+        0.24,
+        0.24,
+        0.26
+      ]
+    },
+    {
+      "joint": "left_hind.lower",
+      "radius_m": [
+        0.16,
+        0.16,
+        0.22
+      ]
+    },
+    {
+      "joint": "left_front.upper",
+      "radius_m": [
+        0.22,
+        0.22,
+        0.22
+      ]
+    },
+    {
+      "joint": "left_front.lower",
+      "radius_m": [
+        0.14,
+        0.18,
+        0.19
+      ]
+    }
+  ],
+  "attachment_smoothing": {
+    "radius_m": 0.06,
+    "anchor": 0.0015,
+    "collar_anchor": 0.02,
+    "max_move_mm": 28.0,
+    "regions": {
+      "hip": {
+        "seed_min_m": [
+          0.085,
+          0.93,
+          -0.455
+        ],
+        "seed_max_m": [
+          0.215,
+          1.015,
+          -0.335
+        ],
+        "seed_angle_deg": 25.0,
+        "external_x_m": 0.12,
+        "z_min_m": -0.52,
+        "z_max_m": -0.27
+      },
+      "shoulder": {
+        "seed_min_m": [
+          0.075,
+          0.81,
+          0.29
+        ],
+        "seed_max_m": [
+          0.18,
+          0.915,
+          0.57
+        ],
+        "seed_angle_deg": 25.0,
+        "external_x_m": 0.12,
+        "z_min_m": 0.23,
+        "z_max_m": 0.64
+      }
+    }
+  }
+}

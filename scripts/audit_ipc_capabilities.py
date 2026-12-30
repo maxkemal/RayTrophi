@@ -278,6 +278,10 @@ def required(method, namespaces):
         return "Read"
     if method == "rig.face.set":
         return "SceneWrite"
+    if method == "rig.anatomy.get":
+        return "Read"
+    if method == "rig.anatomy.set":
+        return "SceneWrite"
     if method == "mesh.operation.commit_positions":
         return "SceneWrite"
     # Polygon editing. get_state/get_selection build the editable cache to
