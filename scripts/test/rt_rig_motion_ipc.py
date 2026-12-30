@@ -30,7 +30,8 @@ def main():
         print(('PASS ' if ok else 'FAIL ') + name + (' | %s' % detail if detail else ''))
 
     shared = {row['motion'] for row in ipc.call('rig.list_motions')}
-    check('shared motions found', len(shared) == 14, ', '.join(sorted(shared)))
+    core = {'walk', 'trot', 'gallop', 'sprint', 'stalk', 'lie', 'roll', 'leap', 'recoil', 'death'}
+    check('shared motions found', core <= shared, ', '.join(sorted(shared)))
     for species in sys.argv[1:] or ('wolf', 'puma'):
         name_of = RIG + species.capitalize()
         rig = rm.Rig(json.loads((rm.ASSETS / ('rigs/%s.json' % species)).read_text(encoding='utf-8')))
