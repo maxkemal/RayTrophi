@@ -1,0 +1,143 @@
+#version 450
+// EXPERIMENTAL ONLY: failed 60-tick CPU trajectory gate; never ship or dispatch in production.
+// Device-resident fixed 60 Hz guide solver. Private packed vec4 lane ABI.
+// All offsets/counts/indices are exact numeric integers (<2^24), NOT bitcasts.
+// Group record (6 vec4): p/prev/goal/normal; pair/count/cap/count;
+// anchors/planes/guideStart/count; laneStart/points/damping/restore;
+// clear/friction/margin/reserved; levelOff/levelCount/reserved. Goal.w = segment rest length,
+// normal.w = active. Two vec4s per capsule/plane/support; pair = a,b,space.
+layout(local_size_x=64) in;
+layout(std430,binding=0) buffer Data {vec4 d[];};
+layout(push_constant) uniform PC {uint groups,guideCount,laneCount,mode;} pc;
+struct Group {uint p,prev,goal,norm,pair,pairs,cap,caps,anchor,planes,first,count,laneFirst,P,level,levels;float damp,restore,clear,drag,margin;};
+Group group(uint j){
+    uint i=j*6;vec4 a=d[i],b=d[i+1],c=d[i+2],e=d[i+3],f=d[i+4];
+    return Group(uint(a.x),uint(a.y),uint(a.z),uint(a.w),uint(b.x),uint(b.y),uint(b.z),uint(b.w),uint(c.x),uint(c.y),uint(c.z),uint(c.w),uint(e.x),uint(e.y),uint(d[i+5].x),uint(d[i+5].y),e.z,e.w,f.x,f.y,f.z);
+}
+float dot3(vec3 a,vec3 b){precise float v=(a.x*b.x+a.y*b.y)+a.z*b.z;return v;}
+float len3(vec3 a){return sqrt(dot3(a,a));}
+vec3 unit3(vec3 a,vec3 f){float q=dot3(a,a);return q>1e-14?a/sqrt(q):f;}
+vec3 mix3(vec3 a,vec3 b,float t){precise vec3 r=a+(b-a)*t;return r;}
+float axisParam(vec3 p,vec3 a,vec3 b){vec3 v=b-a;float q=dot3(v,v);return q>1e-14?clamp(dot3(p-a,v)/q,0.,1.):0.;}
+vec3 normalAt(vec3 delta,vec3 ca,vec3 cb,vec3 f){vec3 dir=unit3(cb-ca,vec3(0,1,0)),perp=f-dir*dot3(f,dir);return unit3(delta,unit3(perp,unit3(cross(dir,vec3(0,0,1)),vec3(1,0,0))));}
+bool overlap(vec3 a,vec3 b,vec3 ca,vec3 cb,float rad){
+    vec3 lo=min(ca,cb)-rad,hi=max(ca,cb)+rad;
+    return !any(lessThan(max(a,b),lo))&&!any(greaterThan(min(a,b),hi));
+}
+void friction(inout vec3 prev,vec3 p,vec3 n,float drag){precise vec3 v=p-prev;float vn=dot3(v,n);v=(v-n*vn)*(1.-drag)+n*max(vn,0.);prev=p-v;}
+bool pointContact(inout vec3 p,inout vec3 prev,vec3 ca,vec3 cb,float rad,vec3 n,float drag){
+    if(!overlap(p,p,ca,cb,rad))return false;
+    precise vec3 q=mix3(ca,cb,axisParam(p,ca,cb)),delta=p-q;
+    if(dot3(delta,delta)>rad*rad*1.000002)return false;
+    float dist=len3(delta);if(dist>=rad)return false;
+    n=normalAt(delta,ca,cb,n);precise vec3 shift=n*(rad-dist);p+=shift;prev+=shift;friction(prev,p,n,drag);return true;
+}
+struct Closest {float s,t;vec3 delta;};
+Closest closest(vec3 a,vec3 b,vec3 c,vec3 e){
+    precise vec3 u=b-a,v=e-c,w=a-c;precise float A=dot3(u,u),B=dot3(u,v),C=dot3(v,v),D=dot3(u,w),E=dot3(v,w),den=A*C-B*B;
+    float s=den>1e-14?clamp((B*E-C*D)/den,0.,1.):0.,t=C>1e-14?clamp((B*s+E)/C,0.,1.):0.;
+    if(A>1e-14)s=clamp((B*t-D)/A,0.,1.);if(C>1e-14)t=clamp((B*s+E)/C,0.,1.);
+    return Closest(s,t,mix3(a,b,s)-mix3(c,e,t));
+}
+bool edgeContact(inout vec3 a,inout vec3 b,inout vec3 pa,inout vec3 pb,vec3 ca,vec3 cb,float rad,vec3 n,bool fixedA,float drag){
+    if(!overlap(a,b,ca,cb,rad))return false;
+    float start=fixedA?.30:0.;Closest q=closest(mix3(a,b,start),b,ca,cb);q.s=start+(1.-start)*q.s;
+    if(dot3(q.delta,q.delta)>rad*rad*1.000002)return false;float dist=len3(q.delta);if(dist>=rad)return false;
+    n=normalAt(q.delta,ca,cb,n);float wa=fixedA?0.:1.-q.s,wb=q.s,den=wa*wa+wb*wb;if(den<1e-8)return false;
+    precise vec3 shift=n*((rad-dist)/den);
+    if(!fixedA){vec3 e=shift*wa;a+=e;pa+=e;friction(pa,a,n,drag);}
+    vec3 e=shift*wb;b+=e;pb+=e;friction(pb,b,n,drag);return true;
+}
+struct Plane{vec3 p,n;};
+Plane planeAt(Group g,float i){uint k=uint(i)*2+g.planes;return Plane(d[k].xyz,d[k+1].xyz);}
+float shiftFor(vec3 p,Plane q,float margin){precise vec3 v=p-q.p;float h=dot3(v,q.n);if(h>=2.*margin)return 0.;return margin+min(margin,.055*len3(v-q.n*h))-h;}
+Plane closestPlane(Group g,vec3 p,float id,float front,float back){
+    Plane best=planeAt(g,id);if(front<0.)return best;
+    precise vec3 delta=p-best.p;float ds=dot3(delta,delta);if(ds<25.*g.margin*g.margin||dot3(delta,best.n)>12.*g.margin)return best;
+    for(int j=0;j<2;++j){Plane q=planeAt(g,j==0?front:back);precise vec3 v=p-q.p;float dist=dot3(v,v);if(dist<ds){best=q;ds=dist;}}
+    return best;
+}
+void neck(Group g,uint b,inout vec3 p[16],inout vec3 prev[16]){
+    if(g.margin<=0.||d[g.anchor+(b+1)*2].x<0.)return;
+    for(int sweep=0;sweep<2;++sweep)for(uint k=1;k<g.P;++k){
+        vec4 a=d[g.anchor+(b+k)*2],z=d[g.anchor+(b+k)*2+1];
+        Plane n=closestPlane(g,p[k],a.x,a.z,a.w);float s=shiftFor(p[k],n,g.margin);
+        if(s>0.){precise vec3 e=n.n*s;p[k]+=e;prev[k]+=e;}
+        vec3 mid=(p[k]+p[k-1])*.5;Plane m=closestPlane(g,mid,a.y,z.x,z.y);s=shiftFor(mid,m,g.margin);
+        if(s>0.){precise vec3 e=m.n*s;if(k==1)e*=2.;else{p[k-1]+=e;prev[k-1]+=e;}p[k]+=e;prev[k]+=e;}
+    }
+}
+void integrate(Group g,uint guide){
+    uint b=guide*g.P;bool enabled=d[g.norm+guide].w>0.;
+    d[g.p+b]=d[g.prev+b]=vec4(d[g.goal+b].xyz,0);
+    for(uint k=1;k<g.P;++k){
+        uint i=b+k;vec3 goal=d[g.goal+i].xyz;
+        if(!enabled){d[g.p+i]=d[g.prev+i]=vec4(goal,0);continue;}
+        precise vec3 old=d[g.p+i].xyz,v=(old-d[g.prev+i].xyz)*g.damp;
+        precise vec3 pos=old+v;pos+=(goal-pos)*g.restore;
+        d[g.p+i]=vec4(pos,0);d[g.prev+i]=vec4(old,0);
+    }
+}
+// Stable conflict levels: per guide, every pair is executed in the same
+// dependency order as the CPU sorted PGS list. Disjoint pairs commute. A
+// workgroup owns one longitudinal lane; shared memory avoids global RMW
+// for thousands of pair operations. Levels built once at bind/rebase.
+shared vec4 localPos[2048];
+void repulseLane(Group g,uint k){
+    uint lane=gl_LocalInvocationID.x;
+    for(uint j=lane;j<g.count;j+=64u)localPos[j]=d[g.p+j*g.P+k];
+    barrier();
+    for(uint l=0;l<g.levels;++l){
+        vec4 range=d[g.level+l];uint begin=uint(range.x),end=uint(range.y);
+        for(uint j=begin+lane;j<end;j+=64u){
+            vec4 q=d[g.pair+j];uint a=uint(q.x),b=uint(q.y);
+            precise vec3 pa=localPos[a].xyz,pb=localPos[b].xyz,delta=pb-pa;
+            float space=q.z*min(1.,float(k)*.5),ds=dot3(delta,delta);
+            if(ds>space*space*1.000002)continue;float dist=sqrt(ds);if(dist>=space)continue;
+            precise vec3 shift=unit3(delta,vec3(1,0,0))*((space-dist)*.5);
+            localPos[a]=vec4(pa-shift,0);localPos[b]=vec4(pb+shift,0);
+        }
+        barrier();
+    }
+    for(uint j=lane;j<g.count;j+=64u)d[g.p+j*g.P+k]=localPos[j];
+}
+void collide(Group g,uint guide,bool final){
+    if(d[g.norm+guide].w<=0.)return;
+    uint b=guide*g.P;precise vec3 p[16],prev[16];vec3 n=d[g.norm+guide].xyz;
+    for(uint k=0;k<g.P;++k){p[k]=d[g.p+b+k].xyz;prev[k]=d[g.prev+b+k].xyz;}
+    if(!final)for(uint k=1;k<g.P;++k){
+        precise vec3 delta=p[k]-p[k-1];float l=len3(delta),target=d[g.goal+b+k].w;
+        if(l>1e-7){precise vec3 corr=delta*((l-target)/l);if(k==1)p[k]-=corr;else{p[k]-=corr*.5;p[k-1]+=corr*.5;}}
+        else p[k]=p[k-1]+n*target;
+    }
+    if(g.caps==0u){
+        if(!final)for(uint k=1;k<g.P;++k){float dist=dot3(p[k]-p[0],n);if(dist<.002){vec3 corr=n*(.002-dist);p[k]+=corr;prev[k]+=corr;friction(prev[k],p[k],n,g.drag);}}
+    }else{
+        // Conservative per-guide padded AABB, refreshed if a correction
+        // escapes. Only skip capsules provably disjoint; maintain cap order.
+        vec3 lo=p[0],hi=p[0];for(uint k=1;k<g.P;++k){lo=min(lo,p[k]);hi=max(hi,p[k]);}lo-=.018;hi+=.018;
+        uint mask=0;for(uint c=0;c<g.caps;++c){vec4 ca=d[g.cap+c*2],cb=d[g.cap+c*2+1];float rad=ca.w+g.clear;if(overlap(lo,hi,ca.xyz,cb.xyz,rad))mask|=1u<<c;}
+        for(uint k=1;k<g.P;++k){
+            uint remaining=mask;
+            while(remaining!=0u){
+                uint c=uint(findLSB(remaining));remaining&=remaining-1u;
+                vec4 ca=d[g.cap+c*2],cb=d[g.cap+c*2+1];float rad=ca.w+g.clear;
+                bool changed=false;
+                if(final){changed=edgeContact(p[k-1],p[k],prev[k-1],prev[k],ca.xyz,cb.xyz,rad,n,k==1,g.drag);changed=pointContact(p[k],prev[k],ca.xyz,cb.xyz,rad,n,g.drag)||changed;}
+                else {changed=pointContact(p[k],prev[k],ca.xyz,cb.xyz,rad,n,g.drag);changed=edgeContact(p[k-1],p[k],prev[k-1],prev[k],ca.xyz,cb.xyz,rad,n,k==1,g.drag)||changed;}
+                if(changed&&(any(lessThan(min(p[k],p[k-1]),lo))||any(greaterThan(max(p[k],p[k-1]),hi)))){
+                    lo=p[0];hi=p[0];for(uint q=1;q<g.P;++q){lo=min(lo,p[q]);hi=max(hi,p[q]);}lo-=.018;hi+=.018;
+                    mask=0;for(uint s=0;s<g.caps;++s){vec4 a=d[g.cap+s*2],e=d[g.cap+s*2+1];if(overlap(lo,hi,a.xyz,e.xyz,a.w+g.clear))mask|=1u<<s;}
+                    remaining=c==31u?0u:mask&(~0u<<(c+1u));
+                }
+            }
+        }
+    }
+    if(final)neck(g,b,p,prev);
+    for(uint k=0;k<g.P;++k){d[g.p+b+k]=vec4(p[k],0);d[g.prev+b+k]=vec4(prev[k],0);}
+}
+void main(){
+    uint i=pc.mode==1u?gl_WorkGroupID.x:gl_GlobalInvocationID.x;
+    if(pc.mode==1u){if(i>=pc.laneCount)return;for(uint j=0;j<pc.groups;++j){Group g=group(j);if(i>=g.laneFirst&&i<g.laneFirst+g.P-1u){repulseLane(g,1u+i-g.laneFirst);return;}}}
+    else {if(i>=pc.guideCount)return;for(uint j=0;j<pc.groups;++j){Group g=group(j);if(i>=g.first&&i<g.first+g.count){if(pc.mode==0u)integrate(g,i-g.first);else collide(g,i-g.first,pc.mode==3u);return;}}}
+}

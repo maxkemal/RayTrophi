@@ -5310,7 +5310,7 @@ int main(int argc, char* argv[]) try {
                         const bool should_update_animation = has_file_animations ||
                             autonomous_anim_graph_playing ||
                             force_bind_pose;
-                        Hair::RasterPoseHandoff::Scope hairPoseHandoff(should_update_animation&&activeViewportHasRasterBackend&&activeViewportBackend!=g_backend.get()&&!force_bind_pose&&!ui.isAnyViewportToolActive());
+                        Hair::RasterPoseHandoff::Scope hairPoseHandoff(should_update_animation&&activeViewportHasRasterBackend&&activeViewportBackend!=g_backend.get()&&!force_bind_pose&&!ui.isAnyViewportToolActive(),timeline_playing);
                         if (should_update_animation) {
                             RTPERF_FRAME_SCOPE("loop.scene_update");
                             auto* vkAuthor=dynamic_cast<Backend::VulkanBackendAdapter*>(activeViewportBackend);

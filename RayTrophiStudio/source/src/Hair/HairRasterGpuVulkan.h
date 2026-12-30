@@ -13,7 +13,7 @@ using VulkanRT::MemoryLocation;using VulkanRT::BufferCreateInfo;
 struct GatherState {
     VkDescriptorSetLayout layout=VK_NULL_HANDLE;
     VkPipelineLayout pipeLayout=VK_NULL_HANDLE;
-    VkPipeline pipeline=VK_NULL_HANDLE;
+    VkPipeline pipeline=VK_NULL_HANDLE,goalPipeline=VK_NULL_HANDLE;
     VkDescriptorPool pool=VK_NULL_HANDLE;
     std::vector<VkDescriptorSet> sets;
 };
@@ -35,6 +35,7 @@ inline std::unordered_map<const void*,State> states;
 inline void destroyGather(VkDevice vk,GatherState& g){
     if(g.pool)vkDestroyDescriptorPool(vk,g.pool,nullptr);
     if(g.pipeline)vkDestroyPipeline(vk,g.pipeline,nullptr);
+    if(g.goalPipeline)vkDestroyPipeline(vk,g.goalPipeline,nullptr);
     if(g.pipeLayout)vkDestroyPipelineLayout(vk,g.pipeLayout,nullptr);
     if(g.layout)vkDestroyDescriptorSetLayout(vk,g.layout,nullptr);g={};
 }
@@ -109,6 +110,13 @@ inline bool prepareGather(VulkanDevice& dev,GatherState& g,size_t wanted){
     VkDescriptorSetAllocateInfo ai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};ai.descriptorPool=g.pool;ai.descriptorSetCount=n;ai.pSetLayouts=layouts.data();
     if(vkAllocateDescriptorSets(vk,&ai,g.sets.data())!=VK_SUCCESS){g.sets.clear();return false;}return true;
 }
+inline bool prepareGoal(VulkanDevice& dev,GatherState& g){
+    if(g.goalPipeline)return true;const auto code=readCode("hair_guide_goal.spv");if(code.empty())return false;
+    auto vk=dev.getDevice();VkShaderModuleCreateInfo mi{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};mi.codeSize=code.size()*4;mi.pCode=code.data();VkShaderModule module=VK_NULL_HANDLE;
+    if(vkCreateShaderModule(vk,&mi,nullptr,&module)!=VK_SUCCESS)return false;
+    VkComputePipelineCreateInfo ci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};ci.stage={VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};ci.stage.stage=VK_SHADER_STAGE_COMPUTE_BIT;ci.stage.module=module;ci.stage.pName="main";ci.layout=g.pipeLayout;
+    auto res=vkCreateComputePipelines(vk,VK_NULL_HANDLE,1,&ci,nullptr,&g.goalPipeline);vkDestroyShaderModule(vk,module,nullptr);return res==VK_SUCCESS;
+}
 inline bool ensure(VulkanDevice& d,BufferHandle& b,uint64_t bytes,BufferUsage usage,MemoryLocation mem){
     if(b.buffer&&b.size>=bytes)return true;
     d.destroyBuffer(b);BufferCreateInfo ci{};ci.size=bytes;ci.usage=usage;ci.location=mem;
@@ -169,6 +177,7 @@ inline bool expand(const void* owner,VulkanDevice& dev,const Batch& b,BufferHand
         for(const auto& g:b.gathers)for(auto info:{g.source.posed,g.source.baseNormals,g.source.boneIDs,g.source.boneWeights,g.source.palette})
             if(!info.buffer||info.range>lim.maxStorageBufferRange)return false;
     }
+    if(!b.goals.empty()&&(b.gathers.empty()||!prepareGoal(dev,s.gather)))return false;
     constexpr auto storage=BufferUsage::STORAGE;
     // Never let the shader read host memory: a million children each fetch guides
     // and skin vertices, so those reads would all cross PCIe.
@@ -180,12 +189,16 @@ inline bool expand(const void* owner,VulkanDevice& dev,const Batch& b,BufferHand
     if(output.buffer!=s.output){dev.destroyBuffer(output);s.output=VK_NULL_HANDLE;}
     if(!ensure(dev,output,outBytes,storage|BufferUsage::VERTEX|BufferUsage::TRANSFER_DST,MemoryLocation::GPU_ONLY))return false;
     s.output=output.buffer;
+    std::vector<VkBufferCopy> guideCopies;uint64_t cursor=0;
+    for(const auto& g:b.goals){uint64_t from=uint64_t(g.pc.outBase)*16,end=from+uint64_t(g.pc.count)*g.pc.P*16;if(from>cursor)guideCopies.push_back({cursor,cursor,from-cursor});cursor=end;}
+    if(dynamicBytes>cursor)guideCopies.push_back({cursor,cursor,dynamicBytes-cursor});
+    if(!reuse&&guideBytes>dynamicBytes)guideCopies.push_back({dynamicBytes,dynamicBytes,guideBytes-dynamicBytes});
     {
         RTPERF_FRAME_SCOPE("render.hair.raster_gpu_guide_transfer");
         void* mapped=nullptr;
         if(vkMapMemory(dev.getDevice(),s.guideStage.memory,0,VK_WHOLE_SIZE,0,&mapped)!=VK_SUCCESS)return false;
         float* dst=static_cast<float*>(mapped);
-        std::memcpy(dst,b.lanes.data(),size_t(dynamicBytes));
+        for(const auto& c:guideCopies)if(c.srcOffset<dynamicBytes)std::memcpy(dst+c.srcOffset/4,b.lanes.data()+c.srcOffset/4,size_t(c.size));
         if(!reuse)for(const auto& block:b.blocks)if(!block.lanes->empty())
             std::memcpy(dst+b.lanes.size()+block.floatOffset,block.lanes->data(),block.lanes->size()*4);
         VkMappedMemoryRange range{VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE};range.memory=s.guideStage.memory;range.size=VK_WHOLE_SIZE;
@@ -195,8 +208,8 @@ inline bool expand(const void* owner,VulkanDevice& dev,const Batch& b,BufferHand
     auto vk=dev.getDevice();VkCommandBuffer cmd=dev.beginSingleTimeCommands();if(!cmd)return false;
     // Queue submission makes the host writes visible to the copy. Bind cache
     // reads also depend on the previous frame's shader writes.
-    const VkBufferCopy guideCopy{0,0,reuse?dynamicBytes:guideBytes},colorCopy{0,0,colorBytes};
-    vkCmdCopyBuffer(cmd,s.guideStage.buffer,s.guides.buffer,1,&guideCopy);
+    const VkBufferCopy colorCopy{0,0,colorBytes};
+    if(!guideCopies.empty())vkCmdCopyBuffer(cmd,s.guideStage.buffer,s.guides.buffer,uint32_t(guideCopies.size()),guideCopies.data());
     vkCmdCopyBuffer(cmd,s.colorStage.buffer,s.colors.buffer,1,&colorCopy);
     VkMemoryBarrier before{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
     before.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT|VK_ACCESS_SHADER_WRITE_BIT;
@@ -217,6 +230,14 @@ inline bool expand(const void* owner,VulkanDevice& dev,const Batch& b,BufferHand
         }
         VkMemoryBarrier gathered{VK_STRUCTURE_TYPE_MEMORY_BARRIER};gathered.srcAccessMask=VK_ACCESS_SHADER_WRITE_BIT;gathered.dstAccessMask=VK_ACCESS_SHADER_READ_BIT;
         vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,0,1,&gathered,0,nullptr,0,nullptr);
+    }
+    if(!b.goals.empty()){
+        RTPERF_FRAME_SCOPE("render.hair.raster_gpu_guide_goal");
+        vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,s.gather.goalPipeline);
+        vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,s.gather.pipeLayout,0,1,&s.gather.sets[0],0,nullptr);
+        for(const auto& g:b.goals){vkCmdPushConstants(cmd,s.gather.pipeLayout,VK_SHADER_STAGE_COMPUTE_BIT,0,sizeof(GoalPush),&g.pc);vkCmdDispatch(cmd,(g.pc.count+63u)/64u,1,1);}
+        VkMemoryBarrier goal{VK_STRUCTURE_TYPE_MEMORY_BARRIER};goal.srcAccessMask=VK_ACCESS_SHADER_WRITE_BIT;goal.dstAccessMask=VK_ACCESS_SHADER_READ_BIT;
+        vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,0,1,&goal,0,nullptr,0,nullptr);
     }
     vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,reuse?s.cachedPipeline:s.pipeline);
     for(size_t i=0;i<chunks.size();++i){
@@ -259,8 +280,8 @@ inline bool expand(const void* owner,VulkanDevice& dev,const Batch& b,BufferHand
             }
         }else verifyJob=nullptr;
     }
-    VkMemoryBarrier after{VK_STRUCTURE_TYPE_MEMORY_BARRIER};after.srcAccessMask=VK_ACCESS_SHADER_WRITE_BIT;after.dstAccessMask=VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT|VK_ACCESS_SHADER_READ_BIT;
-    vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_PIPELINE_STAGE_VERTEX_INPUT_BIT|VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,0,1,&after,0,nullptr,0,nullptr);
+    VkMemoryBarrier after{VK_STRUCTURE_TYPE_MEMORY_BARRIER};after.srcAccessMask=VK_ACCESS_SHADER_WRITE_BIT;after.dstAccessMask=VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT|VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_TRANSFER_READ_BIT;
+    vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_PIPELINE_STAGE_VERTEX_INPUT_BIT|VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT|VK_PIPELINE_STAGE_TRANSFER_BIT,0,1,&after,0,nullptr,0,nullptr);
     // One queue submission fence, no device-wide idle. Old raster path also
     // waited for one submission while transferring every expanded vertex.
     {RTPERF_FRAME_SCOPE("render.hair.raster_gpu_dispatch");
@@ -274,6 +295,14 @@ inline bool expand(const void* owner,VulkanDevice& dev,const Batch& b,BufferHand
         for(int i=32;i<44;++i){uint32_t u;std::memcpy(&u,&data[i],4);log<<" "<<u<<"/"<<data[i];}log<<"\n";
         for(size_t i=0;i<verifyJob->verify.size();++i){auto [v,cpu]=verifyJob->verify[i];const auto* a=data.data()+verifyHeader/4+i*verifyStride/4;const float corner=a[12];
             log<<v<<" CPU "<<cpu.x<<","<<cpu.y<<","<<cpu.z<<" GPU "<<a[0]<<","<<a[1]<<","<<a[2]<<" corner "<<corner<<" src "<<a[20]<<","<<a[21]<<","<<a[22]<<" mapDir "<<a[13]<<","<<a[14]<<","<<a[15]<<"\n";}
+    }
+    static thread_local unsigned goalVerified=0;
+    if(const auto* path=std::getenv("RAYTROPHI_HAIR_GOAL_VERIFY");path&&goalVerified<2&&!b.goals.empty()){
+        for(const auto& g:b.goals)if(!g.verify.empty()){
+            std::vector<float> data(g.verify.size()*4);dev.downloadBuffer(s.guides,data.data(),data.size()*4,uint64_t(g.pc.outBase)*16);
+            double worst=0;for(size_t i=0;i<g.verify.size();++i){Vec3 p(data[i*4],data[i*4+1],data[i*4+2]);worst=std::max(worst,double((p-g.verify[i]).length())*1000.);}
+            std::ofstream log(path,std::ios::app);log<<"goal "<<goalVerified++<<" count "<<g.pc.count<<" samples "<<g.verify.size()<<" max_mm "<<worst<<"\n";
+        }
     }
     if(!reuse)s.key=b.layoutKey;s.valid=true;vertexCount=uint32_t(b.vertexCount);return true;
 }

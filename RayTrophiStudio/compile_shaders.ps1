@@ -194,6 +194,8 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
             $shader.Name -match '^material_preview(?:_frag|_sky|_shadow|_shadow_frag|_shadow_opaque|_sdf_surface|_volume|_sphere|_sphere_shadow|_sphere_shadow_frag)?\.(vert|frag)$') {
             $flags = @('--target-env=vulkan1.2', '-O')
         }
+        # Preserve the actual native/live-tested static guide arithmetic.
+        if ($shader.Name -eq 'hair_guide_goal.comp') { $flags = @('--target-env=vulkan1.2', '-O0') }
         if ($shader.Name -eq 'volume_closesthit.rchit' -and
             $VolumeOptimization -in @('Off', 'Modular')) {
             # Explicit reference mode for performance/image comparisons.

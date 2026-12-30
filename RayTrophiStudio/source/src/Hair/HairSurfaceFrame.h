@@ -3,6 +3,7 @@
 // one bind version per static mesh/groom. No per-frame serialized bindKey.
 #include "HairChildSurface.h"
 #include "HairRasterPoseHandoff.h"
+#include "HairGpuGuideGoal.h"
 #include "Transform.h"
 #include "PerfProfile.h"
 #include "Core/RenderStateManager.h"
@@ -44,10 +45,13 @@ template<class Key> inline void visitGatherWeights(Key& k,const DNA::GeometryDet
 }
 template<class Key> inline void visitGroomBind(Key& k,const HairGroom& g){
     k.item(g.initialMeshTransform);k.item(g.params.useMeshMap);k.item(g.params.length);
+    const bool goal=GpuGuideGoal::simpleStatic(g);k.item(goal);
+    if(goal){k.item(g.params.rootRadius);k.item(g.params.tipRadius);k.item(g.params.pointsPerStrand);}
     k.range(g.bound.faceIndex.data(),g.bound.faceIndex.size());k.range(g.bound.faceMesh.data(),g.bound.faceMesh.size());
     k.item(g.guides.size());
     for(const auto& s:g.guides){if constexpr(std::is_same_v<Key,CompareKey>)if(!k.equal)break;
-        k.item(s.triangleIndex);k.item(s.barycentricUV);k.item(s.baseRootPos);k.item(s.points.size());}
+        k.item(s.triangleIndex);k.item(s.barycentricUV);k.item(s.baseRootPos);k.item(s.points.size());
+        if(goal){k.item(s.baseLength);k.range(s.restGroomedPositions.data(),s.restGroomedPositions.size());}}
 }
 inline Bytes poseKey(const DNA::GeometryDetail& d,const Matrix4x4& bind,const Matrix4x4& current,const std::vector<Matrix4x4>& palette){
     Bytes k;appendKey(k,bind);appendKey(k,current);appendRange(k,palette.data(),palette.size());
@@ -112,8 +116,9 @@ struct FrameCache {
 // Keep map alive through global Renderer atexit (DEVIR shutdown trap).
 inline auto& frameCaches(){static thread_local auto* caches=new std::unordered_map<const HairSystem*,FrameCache>();return *caches;}
 inline thread_local uint64_t meshEpochCounter=0;
-inline void forgetFrame(const HairSystem& sys){frameCaches().erase(&sys);}
+inline void forgetFrame(const HairSystem& sys){frameCaches().erase(&sys);GpuGuideGoal::forget(sys);}
 inline void forgetFrame(const HairSystem& sys,const std::string& name){
+    GpuGuideGoal::consume(sys,name);
     if(auto it=frameCaches().find(&sys);it!=frameCaches().end()){it->second.grooms.erase(name);
         // A groom edit may also edit a mesh paint map. Invalidate pose while
         // preserving its exact static snapshot for comparison on next use.
@@ -124,6 +129,18 @@ inline void notifyFrameGroomEdit(const HairSystem& sys,const std::string& name){
         if(auto g=it->second.grooms.find(name);g!=it->second.grooms.end())g->second.inspectBind=true;
         for(auto& [mesh,m]:it->second.meshes)m.inspectBind=true;
     }
+}
+inline bool canDeferGoal(const HairSystem& sys,const HairGroom& g){
+    if(!sys.proceduralChildren()||std::getenv("RAYTROPHI_HAIR_GOAL_VERIFY")||!GpuGuideGoal::ordered()||g.isDirty||!GpuGuideGoal::simpleStatic(g))return false;
+    const auto identity=Matrix4x4::identity();if(std::memcmp(&g.transform,&identity,sizeof(identity)))return false;
+    const auto mesh=g.bound.meshes[0].lock();if(!mesh||!mesh->geometry)return false;
+    auto c=frameCaches().find(&sys);if(c==frameCaches().end())return false;
+    auto m=c->second.meshes.find(mesh.get());auto e=c->second.grooms.find(g.name);
+    if(m==c->second.meshes.end()||e==c->second.grooms.end())return false;
+    const auto& s=m->second;const auto& b=e->second;
+    return s.authoritative&&s.gatherMap&&s.sceneGeneration==Core::RenderStateManager::instance().geometryGeneration()&&
+        s.geometry.lock()==mesh->geometry&&!s.inspectBind&&!b.inspectBind&&b.geometry.lock()==mesh->geometry&&b.meshBindVersion==s.bindVersion&&
+        b.stamp==stampGroom(g)&&b.surface.rasterGoalRecords;
 }
 inline const Surface& updateGroomFrame(GroomFrame& entry,MeshFrame& m,const HairGroom& g,const std::shared_ptr<DNA::GeometryDetail>& geometry){
     const uint64_t frame=m.frame;const auto& d=*geometry;const auto stamp=stampGroom(g);
@@ -153,6 +170,7 @@ inline const Surface& updateGroomFrame(GroomFrame& entry,MeshFrame& m,const Hair
     s.vertices.share(m.view(g.params.useMeshMap));
     if(!sameBind){
         s.buildSampling(g);s.rasterFaceNodes=s.staticFaceNodeLanes();s.rasterBindVersion=nextRasterVersion();
+        if(m.authoritative&&m.gatherMap){s.rasterGoalRecords=GpuGuideGoal::build(g,d,s);if(s.rasterGoalRecords)s.rasterGoalVersion=nextRasterVersion();}
         BuildKey build;visitGroomBind(build,g);entry.bind=std::move(build.bytes);
         entry.meshBindVersion=m.bindVersion;entry.geometry=geometry;
     }
@@ -173,6 +191,7 @@ inline bool collectGuideDemand(const HairSystem& sys,const HairGroom& g,const Tr
     for(const auto& name:sys.getGroomNames()){
         const auto* h=sys.getGroom(name);if(!h||!h->isVisible||h->bound.meshes.size()!=1||h->bound.meshes[0].lock().get()!=&mesh)continue;
         if(h->boundMeshName!=g.boundMeshName||std::memcmp(&h->initialMeshTransform,&g.initialMeshTransform,sizeof(Matrix4x4)))return false;
+        if(canDeferGoal(sys,*h))continue;
         for(const auto& s:h->guides){size_t slot=s.triangleIndex;
             if(slot>=h->bound.faceIndex.size()||slot>=h->bound.faceMesh.size()||h->bound.faceMesh[slot]!=0)continue;
             size_t off=size_t(h->bound.faceIndex[slot])*3;if(off+2>=d.indices.size())continue;
@@ -227,13 +246,15 @@ inline const Surface& frameSurface(const HairSystem& sys,const HairGroom& g,cons
         std::vector<uint32_t> demanded;
         const bool sparse=need==SurfaceNeed::Guide&&handoff&&handoff->deferring&&same&&authoritative&&m.gatherMap&&m.mapped&&
             collectGuideDemand(sys,g,*mesh,m,horseScale,priorContacts,demanded);
-        if(sparse){
+        const bool gpuOnly=need==SurfaceNeed::Raster&&same&&authoritative&&m.gatherMap&&m.mapped&&RasterPoseHandoff::find(&d)&&GpuGuideGoal::ordered();
+        if(gpuOnly){RTPERF_FRAME_SCOPE("hair.surface.mesh_pose_gpu_only");}
+        else if(sparse){
             RTPERF_FRAME_SCOPE("hair.surface.mesh_pose_demand");
             const bool haveTuples=m.tuples.vertex.size()==d.get_vertex_count();
             if(haveTuples){RTPERF_FRAME_SCOPE("hair.surface.mesh_pose_tuples");m.tuples.prepare(d.skin_weights,palette,demanded);}
             m.mapped=std::make_shared<std::vector<Vertex>>(meshVertices(d,g.initialMeshTransform,Matrix4x4::identity(),current,palette,true,&demanded,m.mapped.get(),haveTuples?&m.tuples:nullptr));
         }else m.mapped=std::make_shared<std::vector<Vertex>>(meshVertices(*mesh,g.initialMeshTransform,Matrix4x4::identity(),current,palette,true));
-        m.sparse=sparse;m.unmapped.reset();
+        m.sparse=sparse||gpuOnly;m.unmapped.reset();
         if(!same||!m.bindVersion){
             BuildKey key;visitMeshBind(key,d);if(authoritative)visitGatherWeights(key,d);key.item(g.initialMeshTransform);m.bind=std::move(key.bytes);
             m.bindVersion=nextRasterVersion();m.staticVertices=staticVertexLanes(*m.mapped);

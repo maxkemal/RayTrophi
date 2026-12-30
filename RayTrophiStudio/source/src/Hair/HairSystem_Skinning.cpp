@@ -23,7 +23,18 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
     // Hash every actual pose/transform/shape channel; a fixed simulation clock
     // also wakes a dynamic groom when the visible skeleton is momentarily still.
     const bool moved=GuideDynamics::poseChanged(*this,groom,boneMatrices,m_envTime,m_envForce!=nullptr);
-    if(!moved&&!groom.isDirty&&!GuideDynamics::wake(*this,groom))return;
+    if(ChildSurface::canDeferGoal(*this,groom)&&(moved||GpuGuideGoal::has(*this,groomName))){
+        if(moved){RTPERF_FRAME_SCOPE("sim.hair.gpu_goal_defer");GpuGuideGoal::mark(*this,groomName,boneMatrices);m_bvhDirty=m_cpuBvhDirty=true;}
+        return;
+    }
+    // SceneUI re-visits this exact published pose after the ordered viewport
+    // upload. It needs neither a second CPU pose nor a second GPU upload.
+    // The explicit CPU consumer ForceScope still materializes on demand.
+    if(!moved&&!groom.isDirty&&!GpuGuideGoal::forcing&&GpuGuideGoal::has(*this,groomName)){
+        RTPERF_FRAME_SCOPE("sim.hair.gpu_goal_duplicate_skip");return;
+    }
+    const bool deferred=GpuGuideGoal::consume(*this,groomName);
+    if(!deferred&&!moved&&!groom.isDirty&&!GuideDynamics::wake(*this,groom))return;
     RTPERF_FRAME_SCOPE("sim.hair.step");
     if(groom.isDirty) ChildSurface::notifyFrameGroomEdit(*this,groomName);
     groom.isDirty = false; // We are processing it now
@@ -37,7 +48,7 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
     const int boundCount   = (int)groom.bound.size();
     const Matrix4x4 bindNormal=groom.initialMeshTransform.inverse().transpose();
     float horseScale=0.f;std::vector<uint32_t> priorContacts;
-    const bool orderedGpu=RasterPoseHandoff::active&&RasterPoseHandoff::active->deferring&&boundLocked.size()==1&&boundLocked[0]&&boundLocked[0]->geometry;
+    const bool orderedGpu=!GpuGuideGoal::forcing&&RasterPoseHandoff::active&&RasterPoseHandoff::active->deferring&&boundLocked.size()==1&&boundLocked[0]&&boundLocked[0]->geometry;
     if(orderedGpu){
         std::lock_guard guard(GuideDynamics::guard);
         if(auto it=GuideDynamics::systems.find(this);it!=GuideDynamics::systems.end()){
@@ -162,7 +173,7 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
         NeckContact::Scope skinContact(posedSurface,boundLocked.size()==1&&boundLocked[0]?boundLocked[0]->geometry.get():nullptr);
         GuideDynamics::TickScope tick;
         restyleGroom(groomName, m_envForce, m_envTime);   // apply the scene force field in the Verlet
-        m_bvhDirty = true;
+        if(!GpuGuideGoal::forcing)m_bvhDirty = true;
     }
 }
 

@@ -168,6 +168,8 @@ struct Surface {
     uint64_t rasterGatherMapVersion=0,rasterGatherScratchVersion=0;
     std::shared_ptr<const std::vector<float>> rasterGatherMap,rasterGatherScratch;
     Matrix4x4 rasterCurrentXf;
+    uint64_t rasterGoalVersion=0;
+    std::shared_ptr<const std::vector<float>> rasterGoalRecords;
     std::vector<uint32_t> slotFace; std::vector<Node> nodes;
     bool valid() const {return !faces.empty()&&!nodes.empty();}
     bool hasSurface() const {return !allFaces.empty()||valid();}

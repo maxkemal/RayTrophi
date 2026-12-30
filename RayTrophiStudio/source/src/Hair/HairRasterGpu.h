@@ -26,6 +26,8 @@ struct GatherJob {
     RasterPoseHandoff::Source source;
     std::vector<std::pair<uint32_t,Vec3>> verify;
 };
+struct GoalPush {uint32_t count,P,records,pose,outBase,vertexCount;};
+struct GoalJob {GoalPush pc{};size_t recordBlock=0,poseBlock=0;std::vector<Vec3> verify;};
 struct Batch {
     std::vector<float> lanes; // ONLY frame-varying lanes and small headers
     std::vector<uint32_t> colors;
@@ -35,6 +37,7 @@ struct Batch {
     std::vector<Patch> patches;
     std::vector<PoseBlock> poses;
     std::vector<GatherJob> gathers;
+    std::vector<GoalJob> goals;
     bool allowGather=true;
     uint64_t vertexCount=0,bindCount=0,staticFloats=0;
     bool finalized=false;
@@ -72,13 +75,14 @@ struct Batch {
         PoseBlock p{source,offset};if(source)poses.push_back(p);
         return p;
     }
-    bool append(const HairGroom& g,const ChildSurface::Surface& s,uint32_t children,uint32_t seed,float r,float gg,float b) {
+    bool append(const HairGroom& g,const ChildSurface::Surface& s,uint32_t children,uint32_t seed,float r,float gg,float b,bool gpuGoal=false) {
         const size_t n=g.guides.size(),P=g.params.pointsPerStrand;
         if(finalized)return false;if(!n)return true;
         if(P<2||P>16||n>UINT32_MAX)return false;
         const uint64_t total=uint64_t(n)*std::max(children,1u),verts=total*(P-1)*2;
         if(total>UINT32_MAX||verts>UINT32_MAX-vertexCount||lanes.size()/4>UINT32_MAX||colors.size()>UINT32_MAX)return false;
         const bool rooted=children&&s.hasSurface();
+        if(gpuGoal&&!rooted)return false;
         if(rooted&&bindCount+total>=0x80000000ull)return false;
         Push pc{};
         for(int c=0;c<4;++c)for(int row=0;row<4;++row)pc.transform[c*4+row]=g.transform.m[row][c];
@@ -103,13 +107,13 @@ struct Batch {
             const auto& guide=g.guides[j];
             coat[j]=guide.hasCoatColor?pack(guide.coatColor.x)|(pack(guide.coatColor.y)<<8u)|(pack(guide.coatColor.z)<<16u)|0xff000000u:0u;
             float* out=base+size_t(j)*P*4;
-            for(const auto& pt:guide.points){*out++=pt.position.x;*out++=pt.position.y;*out++=pt.position.z;*out++=pt.radius;}
+            if(!gpuGoal)for(const auto& pt:guide.points){*out++=pt.position.x;*out++=pt.position.y;*out++=pt.position.z;*out++=pt.radius;}
             if(metadata){float* m=metadata+size_t(j)*4;m[0]=guide.baseLength;m[1]=guide.clumpScale;m[2]=m[3]=0.f;}
         }
         auto bits=[](float f){uint32_t u;std::memcpy(&u,&f,4);return u;};
         uint32_t* c=coat+n;c[0]=bits(r);c[1]=bits(gg);c[2]=bits(b);c[3]=bits(std::clamp(g.material.tint,0.f,1.f));
         c[4]=bits(g.material.tintColor.x);c[5]=bits(g.material.tintColor.y);c[6]=bits(g.material.tintColor.z);
-        layoutKey.insert(layoutKey.end(),{uint64_t(pc.guideOffset),uint64_t(pc.guideCount),uint64_t(pc.childrenPerGuide),uint64_t(P),uint64_t(seed),uint64_t(bindCount),uint64_t(rooted)});
+        layoutKey.insert(layoutKey.end(),{uint64_t(pc.guideOffset),uint64_t(pc.guideCount),uint64_t(pc.childrenPerGuide),uint64_t(P),uint64_t(seed),uint64_t(bindCount),uint64_t(rooted),uint64_t(gpuGoal)});
         if(rooted){
             const uint64_t meshVersion=s.rasterMeshVersion?s.rasterMeshVersion:ChildSurface::nextRasterVersion();
             const uint64_t groomVersion=s.rasterBindVersion?s.rasterBindVersion:ChildSurface::nextRasterVersion();
@@ -117,6 +121,13 @@ struct Batch {
             const auto faceNodes=s.rasterFaceNodes?s.rasterFaceNodes:s.staticFaceNodeLanes();
             const size_t vb=staticBlock(meshVersion,verts),fb=staticBlock(groomVersion,faceNodes);
             const auto pose=poseBlock(s); // may reallocate; use absolute indices after
+            if(gpuGoal){
+                if(pose.block==SIZE_MAX||!s.rasterGoalRecords||!s.rasterGoalVersion)return false;
+                GoalJob job;job.pc={uint32_t(n),uint32_t(P),0,0,pc.guideOffset,uint32_t(s.rasterPoseVertices->size())};
+                job.recordBlock=staticBlock(s.rasterGoalVersion,s.rasterGoalRecords);job.poseBlock=pose.block;
+                if(std::getenv("RAYTROPHI_HAIR_GOAL_VERIFY"))for(size_t i=0;i<std::min(n,size_t(24));++i)for(const auto& pt:g.guides[i].points)job.verify.push_back(pt.position);
+                goals.push_back(std::move(job));
+            }
             lanes[h]=ChildSurface::bits(s.valid()?uint32_t(s.faces.size()):0u);
             lanes[h+1]=ChildSurface::bits(uint32_t((h+8)/4)); // vertex layout lane
             lanes[h+3]=ChildSurface::bits(uint32_t(meta/4));
@@ -144,6 +155,7 @@ struct Batch {
             g.pc.mapBase=uint32_t(base+blocks[g.mapBlock].floatOffset/4);
             g.pc.outBase=uint32_t(base+blocks[g.outBlock].floatOffset/4);
         }
+        for(auto& g:goals){g.pc.records=uint32_t(base+blocks[g.recordBlock].floatOffset/4);g.pc.pose=uint32_t(base+blocks[g.poseBlock].floatOffset/4);}
         layoutKey.push_back(lanes.size());
         for(const auto& block:blocks)layoutKey.insert(layoutKey.end(),{block.version,uint64_t(block.lanes->size())});
         finalized=true;return true;

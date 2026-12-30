@@ -280,3 +280,7 @@ SORU: SAÇ-GPU-1 | Kullanıcının 22:36/22:39 doğrudan GPU skinning verisi ist
 BİLGİ: SAÇ-GPU-1 | Kullanıcı 22:58 canlı RayFusion kök kaymasını yakaladı. Aynı frame CPU fallback doğru, gather GPU root 0; actual readback corner 7743.0 numerik float bit-cast edilip 1173485568 (OOB). Numeric exact corner float + shader bounds ve native üretim map builder testi düzeltmesi; TESLIM/commit bekliyor.
 
 TESLIM: SAÇ-GPU-1 | KISMİ: gerçek skin GPU gather256/256, 5,59MB/poz upload yok, pack1,60–1,96ms. Kullanıcı 23:07 konumu kabul; OOB corner numeric fix, 48 gerçek GPU kök≤.00101mm, held mask merkez.71px, visual5/5. Tam16,37–17,61 FPS/capture13,24–14,14; fizik5,38–5,75/2 FAIL, 30 FAIL, 7/9; A/B bozuk görsel FPS geçersiz. Studio45,43s/0 hata, /Zs13/13 native+guard+audit, exit0, SPV hash eş. SAC_GPU1.md; GPU-2 guide/fizik, HDR ayrı; BÖL-1 yok.
+
+SORU: SAÇ-GPU-2 | Kullanıcı GPU-2 devamını onayladı. Önce gerçek fixture ile GPU 60 Hz guide solver doğrulama, sonra guide goal/raster bağlantısı; bulut/ReSTIR/RT ABI ve geniş başlıklar yok.
+
+TESLIM: SAÇ-GPU-2 | KISMİ: 25k GPU goal native .000534mm, live192≤.000430mm; 283/283 resident, materialize0, duplicate566, 1.60MB/poz yok; held mask .903px/guide SHA eş. Tam17,30–18,35 FPS/capture16,13–16,18, 7/9; fizik5,36–6,27ms/2 FAIL. GPU B .838ms fakat 60tick23,024mm FAIL, CPU kaldı. 7 Studio TU hedefli link/6 Player /Zs, ana exe korundu; aday GPU2.exe exit0, standard build bekler. SAC_GPU2.md; BÖL-1 yok.

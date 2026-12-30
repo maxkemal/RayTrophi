@@ -5,6 +5,12 @@
 
 
 
+## SAÇ-GPU-2 (23:57; statik GPU guide kabul, uzun fizik KISMİ)
+
+- 25k kısa guide GPU gather→goal→child aynı GPU; native rest/roll 100k point max .000534mm; 192 gerçek GPU point max .000429mm, held same guide SHA ve mask merkez .903px. 283/283 goal/defer, CPU materialize0, 566 duplicate skips; 1.60MB/pose guide upload yok. Full17.30–18.35 FPS/capture16.13–16.18; fixed5.36–6.27ms/2 FAIL ve 30FPS FAIL, 7/9 inherited gates; GPU1 doğru baseline16.37–17.61/13.24–14.14.
+- 2 uzun fizik GPU native adayından B mean .838ms (CPU4.306), 60 tick max23.024mm/prev26.398mm FAIL; CPU solver değişmedi. Test-only shader üretim dışında. Actual roots .000361mm, VRAM2.262GB, exit0.
+- Yedi Studio TU hedefli link ve altı Player /Zs, standart full build PCH geniş derlemesinde durdu; ana exe korunuyor. Aday `x64/Release/RayTrophiStudio_GPU2.exe` gerçek testte kullanıldı, normal Studio/Player derleme henüz gerekir. docs/dev/SAC_GPU2.md. GPU solver trajectory drift ve surface CPU demand, ardından GPU-3/HDR; BÖL-1 bekliyor.
+
 ## SAÇ-GPU-1 (23:07 Studio; gerçek konum kabul, genel hedef KISMİ)
 
 - Hazır raster skinning GPU pos/baseN/weights/palette aynı VkDevice → resident child surface gather; 6 SSBO/24B push, eski raster/RT unchanged. Kullanıcı 22:58 konum hatası bildirdi; GPU readback OOB corner bitcast ortaya çıkardı, numeric exact index+bound fix. 23:07 kullanıcı doğru konumu gördü. Native 116.529 vertex×3, max .000566mm; gerçek GPU 48 sample max ~.001mm, held frame/guide SHA same, 5/5 visual mask gates, 0.71px center. Test scripts/test/rt_hair_skin_gather_visual_ipc.py, optional RAYTROPHI_HAIR_GATHER_VERIFY explicit log; normal no readback.

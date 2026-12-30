@@ -1,0 +1,37 @@
+#version 450
+// Static short guide goals, already-shaped and skinned surface from GPU1.
+// Exact CPU rest-frame basis, including 2-D proper polar twist, then the
+// existing length restoration pass. No force/style/dynamics shortcut.
+layout(local_size_x=64) in;
+layout(std430,binding=0) buffer Data {vec4 d[];};
+layout(push_constant) uniform PC {uint count,P,records,pose,outBase,vertexCount;} pc;
+vec3 unit3(vec3 a,vec3 f){float q=dot(a,a);return q>1e-16?a*inversesqrt(q):f;}
+vec3 oldNormalize(vec3 a){float q=dot(a,a);return q>1e-6?a*inversesqrt(q):vec3(0);}
+vec3 tangent(vec3 e,vec3 n){return unit3(e-n*dot(e,n),unit3(cross(n,abs(n.y)<.9?vec3(0,1,0):vec3(1,0,0)),vec3(1,0,0)));}
+bool twist(vec4 a,vec4 b,out float c,out float s){
+    c=1.;s=0.;float da=a.x*a.w-a.z*a.y,db=b.x*b.w-b.z*b.y,aa=dot(a,a),bb=dot(b,b);
+    if(!(abs(da)>1e-6*aa&&abs(db)>1e-6*bb)||((da<0.)!=(db<0.)))return false;
+    float u=b.x*a.w-b.z*a.y-b.y*a.z+b.w*a.x,v=b.y*a.w-b.w*a.y+b.x*a.z-b.z*a.x,l=sqrt(u*u+v*v);
+    if(!(l>0.)||isnan(l)||isinf(l))return false;
+    float k=(da<0.?-1.:1.)/l;c=u*k;s=v*k;return true;
+}
+void main(){
+    uint gi=gl_GlobalInvocationID.x;if(gi>=pc.count)return;
+    uint r=pc.records+gi*(5u+pc.P),o=pc.outBase+gi*pc.P;
+    vec4 vi=d[r],t0=d[r+1],b0=d[r+2],n0=d[r+3],a=d[r+4];
+    if(any(lessThan(vi.xyz,vec3(0)))||any(greaterThanEqual(vi.xyz,vec3(pc.vertexCount))))return;
+    uvec3 ids=uvec3(vi.xyz);
+    vec3 p0=d[pc.pose+3u*ids.x].xyz,p1=d[pc.pose+3u*ids.y].xyz,p2=d[pc.pose+3u*ids.z].xyz;
+    float u=vi.w,v=t0.w,w=1.-u-v;
+    vec3 P=p0*w+p1*u+p2*v,N=unit3(d[pc.pose+3u*ids.x+1u].xyz*w+d[pc.pose+3u*ids.y+1u].xyz*u+d[pc.pose+3u*ids.z+1u].xyz*v,n0.xyz);
+    vec3 T=tangent(p1-p0,N),B=oldNormalize(cross(N,T)),e=p1-p0,f=p2-p0;
+    float cs,sn;if(twist(a,vec4(dot(e,T),dot(e,B),dot(f,T),dot(f,B)),cs,sn)){T=unit3(T*cs+B*sn,T);B=unit3(cross(N,T),B);}
+    mat3 R=outerProduct(T,t0.xyz)+outerProduct(B,b0.xyz)+outerProduct(N,n0.xyz);
+    vec3 rawPrev=P+R*d[r+5u].xyz,prev=rawPrev;
+    d[o]=vec4(prev,d[r+5u].w);
+    for(uint k=1u;k<pc.P;++k){
+        vec4 local=d[r+5u+k];vec3 raw=P+R*local.xyz;float target=length(raw-rawPrev);vec3 delta=raw-prev;float l=length(delta);
+        prev=prev+(l>1e-6?(delta/l)*target:N*target);
+        d[o+k]=vec4(prev,local.w);rawPrev=raw;
+    }
+}
