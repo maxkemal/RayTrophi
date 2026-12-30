@@ -9,6 +9,8 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <cstdio>
+#include <cstdlib>
 #include <limits>
 #include <numeric>
 #include <atomic>
@@ -122,22 +124,54 @@ struct SkinTupleCache {
         for(int i=0;i<int(jobs.size());++i){const auto k=jobs[i];matrix[k]=skinMatrix(weights[representative[k]],palette);normal[k]=matrix[k].inverse().transpose();}
     }
 };
+// Canonical shape deltas are immutable between geometry-generation changes.
+// Transpose the CPU reference's shape-major walk into exact per-vertex rows.
+// Every contribution remains in its original shape/delta order.
+struct ShapeDemandRows {
+    struct Entry{uint32_t shape,delta;};
+    std::vector<uint32_t> offsets;std::vector<Entry> entries;
+    std::vector<std::pair<const void*,size_t>> stamps;
+    bool matches(const DNA::GeometryDetail& g)const{
+        if(offsets.size()!=g.get_vertex_count()+1||stamps.size()!=g.shapes.size())return false;
+        for(size_t i=0;i<stamps.size();++i)if(stamps[i]!=std::pair<const void*,size_t>{g.shapes[i].deltas.data(),g.shapes[i].deltas.size()})return false;return true;
+    }
+    void build(const DNA::GeometryDetail& g){
+        size_t n=g.get_vertex_count();offsets.assign(n+1,0);stamps.clear();entries.clear();
+        for(const auto& shape:g.shapes){stamps.emplace_back(shape.deltas.data(),shape.deltas.size());for(const auto& d:shape.deltas)if(d.vertex<n)++offsets[d.vertex+1];}
+        for(size_t i=1;i<offsets.size();++i)offsets[i]+=offsets[i-1];entries.resize(offsets.back());auto pos=offsets;
+        for(uint32_t s=0;s<g.shapes.size();++s)for(uint32_t d=0;d<g.shapes[s].deltas.size();++d){auto v=g.shapes[s].deltas[d].vertex;if(v<n)entries[pos[v]++]={s,d};}
+    }
+    void evaluate(const DNA::GeometryDetail& g,size_t i,Vec3& p,Vec3& n,bool normal)const{
+        for(uint32_t k=offsets[i];k<offsets[i+1];++k){auto e=entries[k];const auto& s=g.shapes[e.shape];if(s.weight==0)continue;const auto& d=s.deltas[e.delta];p+=d.position*s.weight;if(normal)n+=d.normal*s.weight;}
+        if(normal)n=n.normalize();
+    }
+};
 // The reference P is ShapeBase + normalized per-VERTEX LBS, not LBS of a
 // barycentric point with interpolated weights (cross terms are wrong).
-inline std::vector<Vertex> meshVertices(const DNA::GeometryDetail& g,const Matrix4x4& bindXf,const Matrix4x4& toLocal,const Matrix4x4& currentXf,const std::vector<Matrix4x4>* palette,bool useMap,const std::vector<uint32_t>* demand=nullptr,const std::vector<Vertex>* prior=nullptr,const SkinTupleCache* tuples=nullptr) {
+inline std::vector<Vertex> meshVertices(const DNA::GeometryDetail& g,const Matrix4x4& bindXf,const Matrix4x4& toLocal,const Matrix4x4& currentXf,const std::vector<Matrix4x4>* palette,bool useMap,const std::vector<uint32_t>* demand=nullptr,const std::vector<Vertex>* prior=nullptr,const SkinTupleCache* tuples=nullptr,const ShapeDemandRows* rows=nullptr) {
     const size_t count=g.get_vertex_count();
     const Vec3* rest=g.get_positions_orig(); if(!rest) rest=g.get_positions();
     const Vec3* bp=rest; const Vec3* bn=g.get_normals_orig(); if(!bn) bn=g.get_normals();
     DNA::ShapeBase shape;
+    const bool sparse=demand&&prior&&prior->size()==count;
+    bool shapeSparse=sparse&&rows&&rows->matches(g)&&palette&&!g.shapes.empty()&&bp;
+    if(shapeSparse&&bp==g.get_positions_orig()&&g.get_positions_orig_count()<count)return {};
+    if(shapeSparse&&bn&&bn==g.get_normals_orig()&&g.get_core_attribute_count(DNA::Attr::N_orig)<count)bn=nullptr;
     // A rigid edited mesh has live P/N but may still carry P_orig/N_orig.
     // Only reconstruct a bind pose where a skin or ShapeBase actually exists.
-    if(palette && (!g.skin_weights.empty() || !g.shapes.empty())) shape.evaluate(g,bp,bn); else { bp=g.get_positions(); bn=g.get_normals(); }
+    if(!shapeSparse){if(palette && (!g.skin_weights.empty() || !g.shapes.empty())) shape.evaluate(g,bp,bn); else { bp=g.get_positions(); bn=g.get_normals(); }}
     if(!bp||!rest) return {};
     const float* len=useMap?g.get_attribute_data<float>("fur_length"):nullptr;
     const Vec3* dir=useMap?g.get_attribute_data<Vec3>("fur_dir"):nullptr;
     const Vec3* col=useMap?g.get_attribute_data<Vec3>("coat_color"):nullptr;
     Matrix4x4 x=toLocal*currentXf; Matrix4x4 nx=x.inverse().transpose();
-    const bool sparse=demand&&prior&&prior->size()==count;
+    // Optional test-only full ShapeBase oracle, never in ordinary frames.
+    if(shapeSparse){static thread_local unsigned checked=0;const char* path=std::getenv("RAYTROPHI_HAIR_SURFACE_VERIFY");if(path&&checked<8){
+        const Vec3* fp=bp;const Vec3* fn=bn;shape.evaluate(g,fp,fn);size_t mismatch=0;double worst=0;
+        for(auto i:*demand){Vec3 p=bp[i],n=bn?bn[i]:Vec3(0,1,0);rows->evaluate(g,i,p,n,bn!=nullptr);mismatch+=std::memcmp(&p,fp+i,12)!=0||(fn&&std::memcmp(&n,fn+i,12)!=0);worst=std::max(worst,double((p-fp[i]).length())*1000.);}
+        if(auto* f=std::fopen(path,"a")){std::fprintf(f,"shape %u demand %zu / %zu mismatch %zu max_mm %.9g\n",checked++,demand->size(),count,mismatch,worst);std::fclose(f);}
+        if(mismatch){shapeSparse=false;bp=fp;bn=fn;}
+    }}
     std::vector<Vertex> out=sparse?*prior:std::vector<Vertex>(count);
     const size_t work=sparse?demand->size():count;
     #pragma omp parallel for schedule(static)
@@ -146,8 +180,9 @@ inline std::vector<Vertex> meshVertices(const DNA::GeometryDetail& g,const Matri
         Vertex& v=out[i]; Matrix4x4 m=Matrix4x4::identity(),nm;
         if(tuples){const auto k=tuples->vertex[i];m=tuples->matrix[k];nm=tuples->normal[k];}
         else {if(palette && i<g.skin_weights.size())m=skinMatrix(g.skin_weights[i],palette);nm=m.inverse().transpose();}
-        v.rest=bindXf.transform_point(rest[i]); v.p=x.transform_point(m.transform_point(bp[i]));
-        v.n=unit(nx.transform_vector(nm.transform_vector(bn?bn[i]:Vec3(0,1,0))),Vec3(0,1,0));
+        Vec3 shapedP=bp[i],shapedN=bn?bn[i]:Vec3(0,1,0);if(shapeSparse)rows->evaluate(g,i,shapedP,shapedN,bn!=nullptr);
+        v.rest=bindXf.transform_point(rest[i]); v.p=x.transform_point(m.transform_point(shapedP));
+        v.n=unit(nx.transform_vector(nm.transform_vector(shapedN)),Vec3(0,1,0));
         if(len) v.len=len[i]; if(dir) {v.hasDir=true; v.dir=x.transform_vector(m.transform_vector(dir[i]));}
         if(col){v.hasColor=true;v.color=col[i];}
     }

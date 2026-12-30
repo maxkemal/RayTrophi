@@ -2,6 +2,8 @@
 #include "HairGuideDynamicsMath.h"
 #include "PerfProfile.h"
 #include "HorseNeckSupportRuntime.h"
+#include "HairRasterPoseHandoff.h"
+#include "HairGpuPhysicsDevice.h"
 #include "Hair/HairSystem.h"
 #include "TriangleMesh.h"
 #include "Transform.h"
@@ -27,6 +29,7 @@ struct GroomState {
     std::vector<Capsule> lastCaps,stepCaps;
     NeckContact::State neck;
     uint64_t poseHash=0;bool poseReady=false,suspended=false;
+    std::shared_ptr<GpuPhysics::State> gpu;size_t gpuIndex=0;HairGroom* gpuGroom=nullptr;
 };
 struct Job {
     GroomState* st=nullptr;HairGroom* groom=nullptr;
@@ -34,7 +37,7 @@ struct Job {
     NativeForce force;
     FixedClock::Ticks ticks{};bool contact=false;float margin=0;
     const std::vector<NeckContact::Plane>* planes=nullptr;
-    float tickSeconds=0;
+    float tickSeconds=0;bool gpuAllowed=false;
 };
 struct System {Frame frame,rigidFrame;std::unordered_map<std::string,GroomState> grooms;std::vector<Job> jobs;std::vector<Task> tasks;};
 inline std::recursive_mutex guard;
@@ -85,7 +88,7 @@ inline bool prepare(Job& job,System& system,HairGroom& groom,GroomState& st){
     for(uint32_t g=0;g<count;++g){const auto& strand=groom.guides[g];active[g]=dynamicGuide(true,strand.baseLength);roots[g]=styled[size_t(g)*P];normals[g]=strand.rootNormal;}
     const auto& caps=capsules(frame,groom);
     const bool fresh=sim.count!=count||sim.points!=P||sim.active!=active||st.lastGoals.size()!=styled.size()||st.lastCaps.size()!=caps.size();
-    if(fresh){sim.count=count;sim.points=P;sim.active=active;sim.p=sim.prev=styled;sim.goals=styled;sim.lengths=lengths;sim.normals=normals;sim.neighbors=neighborPairs(roots,active,std::clamp(groom.params.childRadius*2.f,.004f,.045f));st.lastGoals=styled;st.lastNormals=normals;st.lastCaps=caps;st.clock={};}
+    if(fresh){st.gpu.reset();st.gpuGroom=nullptr;sim.count=count;sim.points=P;sim.active=active;sim.p=sim.prev=styled;sim.goals=styled;sim.lengths=lengths;sim.normals=normals;sim.neighbors=neighborPairs(roots,active,std::clamp(groom.params.childRadius*2.f,.004f,.045f));st.lastGoals=styled;st.lastNormals=normals;st.lastCaps=caps;st.clock={};}
     const bool resumed=st.suspended;if(resumed){
         st.suspended=false;sim.p=sim.prev=sim.goals=styled;st.lastGoals=styled;st.lastNormals=normals;st.lastCaps=caps;st.clock={};
     }
@@ -138,7 +141,10 @@ inline void present(Job& j){
     if(j.contact)st.neck.before.swap(st.neck.now);
     st.lastGoals=styled;st.lastNormals=st.normals;st.lastCaps=*j.caps;
 }
+#include "HairGpuPhysicsBridge.inl"
 inline void runJobs(Job* jobs,size_t n,std::vector<Task>& tasks){
+    if(n&&gpuRun(jobs,n,tasks))return;
+    for(size_t j=0;j<n;++j)materialize(*jobs[j].st,*jobs[j].groom);
     tasks.resize(n);
     for(size_t k=0;k<30;++k){
         bool any=false;for(size_t j=0;j<n;++j)any|=k<jobs[j].ticks.size();if(!any)break;
@@ -159,7 +165,9 @@ struct BatchScope {
 // ends. Immediate UI operations use the same solver without advancing time.
 inline bool submit(HairSystem& sys,HairGroom& g,GroomState& st){
     std::lock_guard lock(guard);auto& system=systems[&sys];Job j;
-    if(!prepare(j,system,g,st))return false;
+    if(st.gpu){const auto& f=g.bound.hasSkinData()?system.frame:system.rigidFrame;const auto* hf=RasterPoseHandoff::active;
+        if(!hf||!hf->physicsDevice||!hf->goals||!f.running||!st.clock.valid||!st.clock.running||f.time<st.clock.last-1e-6||f.time-st.clock.last>.5||!sys.proceduralChildren()||g.isDirty||st.simulation.count!=g.guides.size()||st.simulation.points!=g.params.pointsPerStrand||st.suspended)materialize(st,g);}
+    if(!prepare(j,system,g,st))return false;j.gpuAllowed=sys.proceduralChildren();
     if(activeBatch==&system){system.jobs.push_back(j);return true;}
     runJobs(&j,1,system.tasks);return false;
 }

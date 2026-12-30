@@ -284,3 +284,9 @@ TESLIM: SAÇ-GPU-1 | KISMİ: gerçek skin GPU gather256/256, 5,59MB/poz upload y
 SORU: SAÇ-GPU-2 | Kullanıcı GPU-2 devamını onayladı. Önce gerçek fixture ile GPU 60 Hz guide solver doğrulama, sonra guide goal/raster bağlantısı; bulut/ReSTIR/RT ABI ve geniş başlıklar yok.
 
 TESLIM: SAÇ-GPU-2 | KISMİ: 25k GPU goal native .000534mm, live192≤.000430mm; 283/283 resident, materialize0, duplicate566, 1.60MB/poz yok; held mask .903px/guide SHA eş. Tam17,30–18,35 FPS/capture16,13–16,18, 7/9; fizik5,36–6,27ms/2 FAIL. GPU B .838ms fakat 60tick23,024mm FAIL, CPU kaldı. 7 Studio TU hedefli link/6 Player /Zs, ana exe korundu; aday GPU2.exe exit0, standard build bekler. SAC_GPU2.md; BÖL-1 yok.
+
+SORU: SAÇ-GPU-3 | Kullanıcı uçtan uca GPU saç zincirini onayladı; önce CPU/GPU ilk divergent aşama kanıtı, sonra resident uzun fizik ve surface. Bulut/ReSTIR/RT ABI değişikliği yok.
+
+SORU: SAÇ-GPU-3 | Studio linker tek dar VCOMP140 delay-load bayrağı ve Main OMP_PASSIVE varsayılanı; kullanıcı CPU %96 sorununu çözmeyi onayladı. R2 projede API/IPC/başlık değişikliği yok.
+
+TESLIM: SAÇ-GPU-3 | Raster 10/10 PASS: uzun guide native60tick + live130tick/8,25M p/prev bit eş, .722ms GPU/4,49ms CPU; tick GPU, sparse7184/116529 bit eş, async. VCOMP passive default delay-load CPU%90–93→8,94–10,76, 65,74–71,69FPS/capture32,99; CPU solver/readback/wait0, roots .000345mm, VRAM2,269GB, exit0. 7 Studio TU hedefli link, ana exe korundu; GPU3.exe test; standart derleme bekler. SAC_GPU3.md. RT sinematik sonraki öncelik.

@@ -2,6 +2,7 @@
 #include "../Hair/HairSurfaceFrame.h"
 #include "../Hair/HairRasterLines.h"
 #include "../Hair/HairRasterGpu.h"
+#include "../Hair/HairGuideDynamicsRuntime.h"
 #include "../Hair/HairUploadPolicy.h"
 #include "../Hair/HairRasterPoseHandoff.h"
 #include "Core/RenderStateManager.h"
@@ -23,7 +24,7 @@ void Renderer::uploadHairToGPU() {
     auto& route=Hair::UploadPolicy::state(this,m_backend);
     if(rasterActive&&vulkanBackend)route.defer();
     if(rasterActive&&Hair::RasterPoseHandoff::deferUpload())return;
-    if(!rasterActive||!Hair::GpuGuideGoal::ordered())Hair::GpuGuideGoal::syncAll(hairSystem);
+    if(!rasterActive||!Hair::GpuGuideGoal::ordered()){Hair::GpuGuideGoal::syncAll(hairSystem);Hair::GuideDynamics::syncAll(hairSystem);}
     if(!rasterActive&&vulkanBackend&&route.skipRT(frameToken,vulkanBackend->hairGpuActive()))return;
     auto displayColor = [](const Hair::HairGroom& groom) {
         // Compute display color from the groom's material
@@ -84,17 +85,17 @@ void Renderer::uploadHairToGPU() {
                     Hair::ChildSurface::Surface empty;
                     const auto& surf=kids?Hair::ChildSurface::frameSurface(hairSystem,*g,&finalBoneMatrices,allowGather?Hair::ChildSurface::SurfaceNeed::Raster:Hair::ChildSurface::SurfaceNeed::Full):empty;
                     const bool goal=allowGather&&(Hair::GpuGuideGoal::has(hairSystem,name)||(Hair::GpuGuideGoal::ordered()&&std::getenv("RAYTROPHI_HAIR_GOAL_VERIFY")&&surf.rasterGoalRecords));
-                    if(!batch.append(*g,surf,kids,54321u+uint32_t(name.length()),color.x,color.y,color.z,goal)){valid=false;break;}
+                    if(!batch.append(*g,surf,kids,54321u+uint32_t(name.length()),color.x,color.y,color.z,goal,allowGather?Hair::GuideDynamics::gpuView(hairSystem,name):Hair::GpuPhysics::View{})){valid=false;break;}
                 }
                 } // pack
-                const bool used=!batch.gathers.empty();
+                const bool used=!batch.gathers.empty()||!batch.physics.empty();
                 return std::pair{valid&&batch.upload(*vpb),used};
                 };
                 auto result=attempt(true);gpuDone=result.first;
-                if(!gpuDone&&(result.second||Hair::GpuGuideGoal::any(hairSystem))){Hair::GpuGuideGoal::syncAll(hairSystem);gpuDone=attempt(false).first;}
+                if(!gpuDone&&(result.second||Hair::GpuGuideGoal::any(hairSystem))){Hair::GpuGuideGoal::syncAll(hairSystem);Hair::GuideDynamics::syncAll(hairSystem);gpuDone=attempt(false).first;}
             }
             if (!gpuDone) {
-            Hair::GpuGuideGoal::syncAll(hairSystem);
+            Hair::GpuGuideGoal::syncAll(hairSystem);Hair::GuideDynamics::syncAll(hairSystem);
             std::vector<float> lineVerts;
             for (const auto& gName : groomNames) {
                 const Hair::HairGroom* groom = hairSystem.getGroom(gName);

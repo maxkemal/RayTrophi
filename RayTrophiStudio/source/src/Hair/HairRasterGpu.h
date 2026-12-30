@@ -2,6 +2,7 @@
 // Raster-only transport; RT push/SSBO ABI stays unchanged.
 #include "HairChildSurface.h"
 #include "HairRasterPoseHandoff.h"
+#include "HairGpuPhysicsDevice.h"
 #include "Backend/VulkanBackend.h"
 #include <limits>
 #include <cstdlib>
@@ -28,6 +29,7 @@ struct GatherJob {
 };
 struct GoalPush {uint32_t count,P,records,pose,outBase,vertexCount;};
 struct GoalJob {GoalPush pc{};size_t recordBlock=0,poseBlock=0;std::vector<Vec3> verify;};
+struct PhysicsCopy {GpuPhysics::View source;uint64_t offset;};
 struct Batch {
     std::vector<float> lanes; // ONLY frame-varying lanes and small headers
     std::vector<uint32_t> colors;
@@ -38,6 +40,7 @@ struct Batch {
     std::vector<PoseBlock> poses;
     std::vector<GatherJob> gathers;
     std::vector<GoalJob> goals;
+    std::vector<PhysicsCopy> physics;
     bool allowGather=true;
     uint64_t vertexCount=0,bindCount=0,staticFloats=0;
     bool finalized=false;
@@ -75,7 +78,7 @@ struct Batch {
         PoseBlock p{source,offset};if(source)poses.push_back(p);
         return p;
     }
-    bool append(const HairGroom& g,const ChildSurface::Surface& s,uint32_t children,uint32_t seed,float r,float gg,float b,bool gpuGoal=false) {
+    bool append(const HairGroom& g,const ChildSurface::Surface& s,uint32_t children,uint32_t seed,float r,float gg,float b,bool gpuGoal=false,GpuPhysics::View physicsView={}) {
         const size_t n=g.guides.size(),P=g.params.pointsPerStrand;
         if(finalized)return false;if(!n)return true;
         if(P<2||P>16||n>UINT32_MAX)return false;
@@ -107,13 +110,14 @@ struct Batch {
             const auto& guide=g.guides[j];
             coat[j]=guide.hasCoatColor?pack(guide.coatColor.x)|(pack(guide.coatColor.y)<<8u)|(pack(guide.coatColor.z)<<16u)|0xff000000u:0u;
             float* out=base+size_t(j)*P*4;
-            if(!gpuGoal)for(const auto& pt:guide.points){*out++=pt.position.x;*out++=pt.position.y;*out++=pt.position.z;*out++=pt.radius;}
+            if(!gpuGoal&&!physicsView)for(const auto& pt:guide.points){*out++=pt.position.x;*out++=pt.position.y;*out++=pt.position.z;*out++=pt.radius;}
             if(metadata){float* m=metadata+size_t(j)*4;m[0]=guide.baseLength;m[1]=guide.clumpScale;m[2]=m[3]=0.f;}
         }
         auto bits=[](float f){uint32_t u;std::memcpy(&u,&f,4);return u;};
         uint32_t* c=coat+n;c[0]=bits(r);c[1]=bits(gg);c[2]=bits(b);c[3]=bits(std::clamp(g.material.tint,0.f,1.f));
         c[4]=bits(g.material.tintColor.x);c[5]=bits(g.material.tintColor.y);c[6]=bits(g.material.tintColor.z);
-        layoutKey.insert(layoutKey.end(),{uint64_t(pc.guideOffset),uint64_t(pc.guideCount),uint64_t(pc.childrenPerGuide),uint64_t(P),uint64_t(seed),uint64_t(bindCount),uint64_t(rooted),uint64_t(gpuGoal)});
+        layoutKey.insert(layoutKey.end(),{uint64_t(pc.guideOffset),uint64_t(pc.guideCount),uint64_t(pc.childrenPerGuide),uint64_t(P),uint64_t(seed),uint64_t(bindCount),uint64_t(rooted),uint64_t(gpuGoal),uint64_t(bool(physicsView))});
+        if(physicsView){if(physicsView.size!=n*P*16ull)return false;physics.push_back({physicsView,uint64_t(pc.guideOffset)*16});}
         if(rooted){
             const uint64_t meshVersion=s.rasterMeshVersion?s.rasterMeshVersion:ChildSurface::nextRasterVersion();
             const uint64_t groomVersion=s.rasterBindVersion?s.rasterBindVersion:ChildSurface::nextRasterVersion();

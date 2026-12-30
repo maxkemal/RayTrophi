@@ -5,6 +5,12 @@
 
 
 
+## SAÇ-GPU-3 (31 Aralık 00:27; raster 10/10 PASS)
+
+- Uzun 2432 guide x16, 60 fixed tick CPU/GPU p/prev bit eşit; native GPU .722ms, CPU4.490ms. Live 130 ticks/8.249.344 samples bit eşit. GPU tick input interpolation + solve + presentation async, same raster GPU, no CPU history readback steady. 7184/116529 shape sparse exact (8 frames).
+- VCOMP140 passive wait CPU %90–93 -> %8.94–10.76 (normal), %6.56–7.70 capture. Native default app early env + delay-load, no external env. 65.74–71.69 normal /32.99 capture submitted FPS, authored 24fps, 392/392 poses, 980 ticks, CPU solver/materialize/unconsumed wait 0. Hidden163.84/%6.71, roots .000345mm, VRAM2.269GB. 10/10 PASS, app exit0.
+- Separate RayTrophiStudio_GPU3.exe, main Studio preserved; seven targeted Studio objects and link, Player /Zs; standard Studio build pending. CPU long pose/contact prep still ~3.7–4ms/pose. User asks cinematic RT next; own RT device GPU resident data + AS build/refit + lighting parity. docs/dev/SAC_GPU3.md.
+
 ## SAÇ-GPU-2 (23:57; statik GPU guide kabul, uzun fizik KISMİ)
 
 - 25k kısa guide GPU gather→goal→child aynı GPU; native rest/roll 100k point max .000534mm; 192 gerçek GPU point max .000429mm, held same guide SHA ve mask merkez .903px. 283/283 goal/defer, CPU materialize0, 566 duplicate skips; 1.60MB/pose guide upload yok. Full17.30–18.35 FPS/capture16.13–16.18; fixed5.36–6.27ms/2 FAIL ve 30FPS FAIL, 7/9 inherited gates; GPU1 doğru baseline16.37–17.61/13.24–14.14.

@@ -704,7 +704,7 @@ void HairSystem::buildBVH(bool includeInterpolated) {
 
 void HairSystem::ensureBVH() const {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    GpuGuideGoal::syncAll(*const_cast<HairSystem*>(this));
+    GpuGuideGoal::syncAll(*const_cast<HairSystem*>(this));GuideDynamics::syncAll(*this);
     if (!m_cpuBvhDirty && m_embreeScene) return;
     m_cpuBvhDirty = false;
     // The BVH is a cache: building it does not change what the object represents, but the
@@ -722,7 +722,7 @@ void HairSystem::ensureBVH() const {
 
 HairGPUData HairSystem::prepareGPUData() const {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    GpuGuideGoal::syncAll(*const_cast<HairSystem*>(this));
+    GpuGuideGoal::syncAll(*const_cast<HairSystem*>(this));GuideDynamics::syncAll(*this);
     HairGPUData gpuData;
     
     std::vector<HairStrand> allStrands;
@@ -811,7 +811,7 @@ bool HairSystem::getOptiXCurveDataByGroom(
     bool includeInterpolated
 ) const {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    GpuGuideGoal::sync(*const_cast<HairSystem*>(this),groomName);
+    GpuGuideGoal::sync(*const_cast<HairSystem*>(this),groomName);GuideDynamics::sync(*this,groomName);
     auto it = m_grooms.find(groomName);
     if (it == m_grooms.end()) return false;
     
@@ -960,14 +960,14 @@ size_t HairSystem::getTotalPointCount() const {
 
 HairGroom* HairSystem::getGroom(const std::string& name) {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    if(!groomMetadataOnly&&!GpuGuideGoal::ordered()&&!GpuGuideGoal::forcing)GpuGuideGoal::sync(*this,name);
+    if(!groomMetadataOnly&&!GpuGuideGoal::ordered()&&!GpuGuideGoal::forcing){GpuGuideGoal::sync(*this,name);GuideDynamics::sync(*this,name);}
     auto it = m_grooms.find(name);
     return (it != m_grooms.end()) ? &it->second : nullptr;
 }
 
 const HairGroom* HairSystem::getGroom(const std::string& name) const {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    if(!groomMetadataOnly&&!GpuGuideGoal::ordered()&&!GpuGuideGoal::forcing)GpuGuideGoal::sync(*const_cast<HairSystem*>(this),name);
+    if(!groomMetadataOnly&&!GpuGuideGoal::ordered()&&!GpuGuideGoal::forcing){GpuGuideGoal::sync(*const_cast<HairSystem*>(this),name);GuideDynamics::sync(*this,name);}
     auto it = m_grooms.find(name);
     return (it != m_grooms.end()) ? &it->second : nullptr;
 }
@@ -1019,7 +1019,7 @@ bool HairSystem::renameGroom(const std::string& oldName, const std::string& newN
     // Check if new name is already taken
     if (m_grooms.count(newName)) return false;
     
-    GpuGuideGoal::sync(*this,oldName);
+    GpuGuideGoal::sync(*this,oldName);GuideDynamics::sync(*this,oldName);
     auto it = m_grooms.find(oldName);
     if (it != m_grooms.end()) {
         // Create new entry
@@ -1335,7 +1335,7 @@ void HairSystem::updateFromMeshTransform(const std::string& meshName, const Matr
 
 HairGroom* HairSystem::getGroomByMesh(const std::string& meshName) {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    GpuGuideGoal::syncAll(*this);
+    GpuGuideGoal::syncAll(*this);GuideDynamics::syncAll(*this);
     for (auto& [groomName, groom] : m_grooms) {
         if (groom.boundMeshName == meshName) {
             return &groom;
@@ -1347,7 +1347,7 @@ HairGroom* HairSystem::getGroomByMesh(const std::string& meshName) {
 void HairSystem::addStrandsAtPosition(const std::string& groomName, const Vec3& position, 
                                        const Vec3& normal, float radius, int count) {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    GpuGuideGoal::sync(*this,groomName);
+    GpuGuideGoal::sync(*this,groomName);GuideDynamics::sync(*this,groomName);
     auto it = m_grooms.find(groomName);
     if (it == m_grooms.end()) return;
     
@@ -1454,7 +1454,7 @@ void HairSystem::addStrandsAtPosition(const std::string& groomName, const Vec3& 
 void HairSystem::removeStrandsAtPosition(const std::string& groomName, const Vec3& position, 
                                           float radius) {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    GpuGuideGoal::sync(*this,groomName);
+    GpuGuideGoal::sync(*this,groomName);GuideDynamics::sync(*this,groomName);
     auto it = m_grooms.find(groomName);
     if (it == m_grooms.end()) return;
     
@@ -1509,7 +1509,7 @@ void HairSystem::restyleGroomImpl(const std::string& name,
                                   float time) {
     const auto forceSampler=GuideDynamics::currentForce;
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    if(!GpuGuideGoal::forcing&&!GpuGuideGoal::ordered())GpuGuideGoal::sync(*this,name);
+    if(!GpuGuideGoal::forcing&&!GpuGuideGoal::ordered()){GpuGuideGoal::sync(*this,name);GuideDynamics::sync(*this,name);}
 
     auto it = m_grooms.find(name);
     if (it == m_grooms.end()) return;
@@ -1680,7 +1680,7 @@ void HairSystem::setClumpiness(const std::string& groomName, float clump) {
 void HairSystem::bakeGroomToRest(const std::string& groomName) {
     if (groomName.empty()) return;
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    GpuGuideGoal::sync(*this,groomName);
+    GpuGuideGoal::sync(*this,groomName);GuideDynamics::sync(*this,groomName);
     auto it = m_grooms.find(groomName);
     if (it == m_grooms.end()) return;
     HairGroom& groom = it->second;
@@ -1858,7 +1858,7 @@ static Matrix4x4 jsonToMat4(const nlohmann::json& j) {
 
 nlohmann::json HairSystem::serialize(std::ostream* binaryOut) const {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    GpuGuideGoal::syncAll(*const_cast<HairSystem*>(this));
+    GpuGuideGoal::syncAll(*const_cast<HairSystem*>(this));GuideDynamics::syncAll(*this);
     nlohmann::json j;
     j["materials"] = m_materials;
     nlohmann::json grooms_arr = nlohmann::json::array();

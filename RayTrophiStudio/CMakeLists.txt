@@ -412,6 +412,10 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ${ADDITIONAL_LIBS})
 # Use delay loading for Driver API so the application can gracefully fall back to Vulkan/CPU when NVIDIA driver is missing.
 if(MSVC)
     target_link_options(${PROJECT_NAME} PRIVATE "/DELAYLOAD:nvcuda.dll" "/DELAYLOAD:vulkan-1.dll" "/DELAYLOAD:cudart64_12.dll" "/DELAYLOAD:cudart64_11.dll" "/DELAYLOAD:cufft64_11.dll")
+    if(OpenMP_CXX_FOUND AND CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+        # Read OMP_WAIT_POLICY after the application startup default.
+        target_link_options(${PROJECT_NAME} PRIVATE "/DELAYLOAD:vcomp140.dll")
+    endif()
     # Also need delayimp.lib to hook the delay loading
     target_link_libraries(${PROJECT_NAME} PRIVATE delayimp)
 endif()

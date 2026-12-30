@@ -4,6 +4,7 @@
 #include <vulkan/vulkan.h>
 #include <cstdint>
 #include <vector>
+namespace VulkanRT {class VulkanDevice;}
 namespace Hair::RasterPoseHandoff {
 struct Source {
     const void* geometry=nullptr;
@@ -14,6 +15,7 @@ struct Frame {
     bool deferring=false,pending=false,goals=false;
     const void* adapter=nullptr;
     VkDevice device=VK_NULL_HANDLE;
+    VulkanRT::VulkanDevice* physicsDevice=nullptr;
     std::vector<Source> sources;
 };
 inline thread_local Frame* active=nullptr;

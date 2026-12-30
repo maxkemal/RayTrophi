@@ -50,6 +50,7 @@ inline void destroy(VulkanDevice& dev,State& s){
     s={};
 }
 inline void release(const void* owner,VulkanDevice& dev){
+    GpuPhysics::releaseDevice(dev);
     std::lock_guard lock(resourceMutex);
     auto it=states.find(owner);if(it==states.end())return;
     destroy(dev,it->second);states.erase(it);
@@ -190,7 +191,10 @@ inline bool expand(const void* owner,VulkanDevice& dev,const Batch& b,BufferHand
     if(!ensure(dev,output,outBytes,storage|BufferUsage::VERTEX|BufferUsage::TRANSFER_DST,MemoryLocation::GPU_ONLY))return false;
     s.output=output.buffer;
     std::vector<VkBufferCopy> guideCopies;uint64_t cursor=0;
-    for(const auto& g:b.goals){uint64_t from=uint64_t(g.pc.outBase)*16,end=from+uint64_t(g.pc.count)*g.pc.P*16;if(from>cursor)guideCopies.push_back({cursor,cursor,from-cursor});cursor=end;}
+    std::vector<std::pair<uint64_t,uint64_t>> holes;
+    for(const auto& g:b.goals){uint64_t from=uint64_t(g.pc.outBase)*16;holes.emplace_back(from,from+uint64_t(g.pc.count)*g.pc.P*16);}
+    for(const auto& c:b.physics){if(c.source.device!=dev.getDevice())return false;holes.emplace_back(c.offset,c.offset+c.source.size);}
+    std::sort(holes.begin(),holes.end());for(auto [from,end]:holes){if(from>cursor)guideCopies.push_back({cursor,cursor,from-cursor});cursor=end;}
     if(dynamicBytes>cursor)guideCopies.push_back({cursor,cursor,dynamicBytes-cursor});
     if(!reuse&&guideBytes>dynamicBytes)guideCopies.push_back({dynamicBytes,dynamicBytes,guideBytes-dynamicBytes});
     {
@@ -211,6 +215,12 @@ inline bool expand(const void* owner,VulkanDevice& dev,const Batch& b,BufferHand
     const VkBufferCopy colorCopy{0,0,colorBytes};
     if(!guideCopies.empty())vkCmdCopyBuffer(cmd,s.guideStage.buffer,s.guides.buffer,uint32_t(guideCopies.size()),guideCopies.data());
     vkCmdCopyBuffer(cmd,s.colorStage.buffer,s.colors.buffer,1,&colorCopy);
+    if(!b.physics.empty()){
+        RTPERF_FRAME_SCOPE("render.hair.raster_gpu_physics_copy");
+        VkMemoryBarrier read{VK_STRUCTURE_TYPE_MEMORY_BARRIER};read.srcAccessMask=VK_ACCESS_SHADER_WRITE_BIT;read.dstAccessMask=VK_ACCESS_TRANSFER_READ_BIT;
+        vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,1,&read,0,nullptr,0,nullptr);
+        for(const auto& c:b.physics){VkBufferCopy copy{c.source.offset,c.offset,c.source.size};vkCmdCopyBuffer(cmd,c.source.buffer,s.guides.buffer,1,&copy);}
+    }
     VkMemoryBarrier before{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
     before.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT|VK_ACCESS_SHADER_WRITE_BIT;
     before.dstAccessMask=VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_SHADER_WRITE_BIT;
@@ -287,6 +297,7 @@ inline bool expand(const void* owner,VulkanDevice& dev,const Batch& b,BufferHand
     {RTPERF_FRAME_SCOPE("render.hair.raster_gpu_dispatch");
      RTPERF_FRAME_SCOPE(reuse?"render.hair.raster_gpu_warm":"render.hair.raster_gpu_cold");
      if(!dev.endSingleTimeCommands(cmd)){if(verifyBuffer.buffer)dev.destroyBuffer(verifyBuffer);return false;}}
+    for(const auto& c:b.physics)if(c.source.owner)c.source.owner->consumed();
     if(verifyJob&&verifyBuffer.buffer){
         std::vector<float> data(size_t(verifyHeader+verifyStride*verifyJob->verify.size())/4);
         dev.downloadBuffer(verifyBuffer,data.data(),data.size()*4);dev.destroyBuffer(verifyBuffer);

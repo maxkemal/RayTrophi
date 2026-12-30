@@ -1835,6 +1835,8 @@ void init_RayTrophi_Pro_Dark_Thema()
 }
 
 int main(int argc, char* argv[]) try {
+    // Short GPU-driven playback jobs must not spin all OMP workers between frames.
+    if(!std::getenv("OMP_WAIT_POLICY"))SDL_setenv("OMP_WAIT_POLICY","PASSIVE",0);
     g_main_thread_id = std::this_thread::get_id();
     const int optimizer = VulkanRT::runRTOptimizerIfRequested(argc, argv);
     if (optimizer >= 0) return optimizer;
@@ -5315,6 +5317,7 @@ int main(int argc, char* argv[]) try {
                             RTPERF_FRAME_SCOPE("loop.scene_update");
                             auto* vkAuthor=dynamic_cast<Backend::VulkanBackendAdapter*>(activeViewportBackend);
                             auto* vkDevice=vkAuthor?vkAuthor->getVulkanDevice():nullptr;
+                            hairPoseHandoff.frame.physicsDevice=vkDevice;
                             RigAuthoring::AuthoringGpuScope authorGpu(vkDevice&&vkDevice->isInitialized()&&vkDevice->hasSkinningPipeline()&&!force_bind_pose&&!ui.isAnyViewportToolActive());
                             geometry_updated = ray_renderer.updateAnimationState(scene, time, false, force_bind_pose);
                         }

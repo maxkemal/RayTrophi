@@ -195,7 +195,7 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
             $flags = @('--target-env=vulkan1.2', '-O')
         }
         # Preserve the actual native/live-tested static guide arithmetic.
-        if ($shader.Name -eq 'hair_guide_goal.comp') { $flags = @('--target-env=vulkan1.2', '-O0') }
+        if ($shader.Name -in @('hair_guide_goal.comp', 'hair_guide_solve.comp')) { $flags = @('--target-env=vulkan1.2', '-O0') }
         if ($shader.Name -eq 'volume_closesthit.rchit' -and
             $VolumeOptimization -in @('Off', 'Modular')) {
             # Explicit reference mode for performance/image comparisons.
