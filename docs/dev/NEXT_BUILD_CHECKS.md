@@ -195,3 +195,9 @@ Kaynakta sinematik at, derleme/link ve CANLI GPU deneyi bekliyor. /Zs C++20 dene
 6. **Yürü, dön, ışınlan:** iz yok; rüzgârlı yaprak ve karakter daha gürültülü olabilir, sürüklenmemeli.
 7. **Kayıt:** kaydet, aç → ayarlar geri; `project.new` → kapalı, `near_distance` 8, `resolution_scale` 2.
 8. **★ En sinsisi:** gölgeli zemin makul ama hâlâ kahverengi, ya da kapalı mekân prob sınırında açık gök rengi alıyor. `render.start` referansıyla aynı kareyi sayıyla karşılaştır.
+
+
+## 31 Aralık — SAÇ-RT-1 / GPU3
+- Standard Studio Release derlemesinden sonra aynı `horse_sac1_c_gallop.rtp`, gerçek rendered/Vulkan RT: `scripts/test/rt_hair_cinematic_perf_ipc.py` (named disposable instance, 8 spp). RT1Final ayrı exe testi PASS: GPU guide shadow 45 tick / 2.957.312 sample bit eş, root max .000349mm, CPU fixed 0; RT pack 7.661ms (B normal), render image A/B aynı. Raster GPU3 10/10 kabulü tekrar korunmalı.
+- Shader iterasyonunda `RT_VK_PIPELINE_LIBRARIES=1` forced linked; 0.125–0.485s sıcak, optimizer=false. Cache cold volume library 348s görüldü; render ölçümüne compile ekleme. Üretim varsayılanı değiştirilmedi.
+- Paused seek ve hair görünürlüğü/material edit, project.new/reopen tekrar test: RT split staging statik key yaşam döngüsü ve focus; fresh open uzun guide SHA varyasyonunu ayrıca incele. RT hız hedefi KISMİ, 3 bounce/deep shadow/density korunur; sadece tanısal izolasyon `rt_hair_rt_isolation_ipc.py`. Raporda `SAC_RT1.md`.

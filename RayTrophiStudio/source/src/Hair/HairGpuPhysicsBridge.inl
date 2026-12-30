@@ -14,6 +14,7 @@ inline bool materialize(GroomState& st,HairGroom& g){
     for(size_t j=0;j<g.guides.size();++j){auto& h=g.guides[j];h.prevPositions.resize(l.P);for(unsigned k=0;k<l.P;++k){size_t x=j*l.P+k;h.points[k].position=v(c[x]);h.prevPositions[k]=v(d[x]);}}
     return true;
 }
+inline bool gpuOrdered(){const auto* hf=RasterPoseHandoff::active;return hf&&(hf->goals||hf->rt);}
 inline void sync(const HairSystem& sys,const std::string& name){std::lock_guard lock(guard);auto i=systems.find(&sys);if(i==systems.end())return;auto j=i->second.grooms.find(name);if(j!=i->second.grooms.end()&&j->second.gpuGroom)materialize(j->second,*j->second.gpuGroom);}
 inline void syncAll(const HairSystem& sys){std::lock_guard lock(guard);auto i=systems.find(&sys);if(i==systems.end())return;for(auto& [n,st]:i->second.grooms)if(st.gpuGroom)materialize(st,*st.gpuGroom);}
 inline GpuPhysics::View gpuView(const HairSystem& sys,const std::string& name){std::lock_guard lock(guard);auto i=systems.find(&sys);if(i==systems.end())return {};auto j=i->second.grooms.find(name);return j!=i->second.grooms.end()&&j->second.gpu?j->second.gpu->view(j->second.gpuIndex):GpuPhysics::View{};}
@@ -24,7 +25,7 @@ inline bool gpuRun(Job* jobs,size_t n,std::vector<Task>& tasks){
     using Lane=GpuPhysics::Lane;using Layout=GpuPhysics::Layout;
     static bool failed=false;const auto* hf=RasterPoseHandoff::active;
     const auto* opt=std::getenv("RAYTROPHI_HAIR_GPU_PHYSICS");
-    if(failed||!hf||!hf->deferring||!hf->goals||!hf->physicsDevice||(opt&&std::strcmp(opt,"1")))return false;
+    if(failed||!hf||!hf->deferring||!(hf->goals||hf->rt)||!hf->physicsDevice||(opt&&std::strcmp(opt,"1")))return false;
     const auto* verify=std::getenv("RAYTROPHI_HAIR_PHYSICS_VERIFY");
     auto& dev=*hf->physicsDevice;VkPhysicalDeviceProperties props{};vkGetPhysicalDeviceProperties(dev.getPhysicalDevice(),&props);if(!opt&&(props.vendorID!=0x10de||props.deviceType!=VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU))return false;const auto ticks=jobs[0].ticks.size();
     for(size_t i=0;i<n;++i){auto& j=jobs[i];auto& g=*j.groom;auto& m=j.st->simulation;

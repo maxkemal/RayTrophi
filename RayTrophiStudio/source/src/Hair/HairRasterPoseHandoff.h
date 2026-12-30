@@ -12,7 +12,7 @@ struct Source {
     uint32_t corners=0,bones=0;
 };
 struct Frame {
-    bool deferring=false,pending=false,goals=false;
+    bool deferring=false,pending=false,goals=false,rt=false;
     const void* adapter=nullptr;
     VkDevice device=VK_NULL_HANDLE;
     VulkanRT::VulkanDevice* physicsDevice=nullptr;
@@ -21,7 +21,7 @@ struct Frame {
 inline thread_local Frame* active=nullptr;
 struct Scope {
     Frame frame;Frame* previous=active;
-    explicit Scope(bool enabled,bool goals=false){if(enabled){frame.deferring=true;frame.goals=goals;active=&frame;}}
+    explicit Scope(bool enabled,bool goals=false,bool rt=false){if(enabled){frame.deferring=true;frame.goals=goals;frame.rt=rt;active=&frame;}}
     ~Scope(){close();}
     bool finish(){frame.deferring=false;return frame.pending;}
     void close(){if(active==&frame)active=previous;frame.sources.clear();}

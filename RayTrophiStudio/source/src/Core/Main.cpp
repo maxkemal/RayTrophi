@@ -5312,7 +5312,9 @@ int main(int argc, char* argv[]) try {
                         const bool should_update_animation = has_file_animations ||
                             autonomous_anim_graph_playing ||
                             force_bind_pose;
-                        Hair::RasterPoseHandoff::Scope hairPoseHandoff(should_update_animation&&activeViewportHasRasterBackend&&activeViewportBackend!=g_backend.get()&&!force_bind_pose&&!ui.isAnyViewportToolActive(),timeline_playing);
+                        const bool hairRaster=should_update_animation&&activeViewportHasRasterBackend&&activeViewportBackend!=g_backend.get()&&!force_bind_pose&&!ui.isAnyViewportToolActive();
+                        const bool hairRt=should_update_animation&&timeline_playing&&activeViewportBackend==g_backend.get()&&dynamic_cast<Backend::VulkanBackendAdapter*>(activeViewportBackend)&&!force_bind_pose&&!ui.isAnyViewportToolActive();
+                        Hair::RasterPoseHandoff::Scope hairPoseHandoff(hairRaster||hairRt,hairRaster&&timeline_playing,hairRt);
                         if (should_update_animation) {
                             RTPERF_FRAME_SCOPE("loop.scene_update");
                             auto* vkAuthor=dynamic_cast<Backend::VulkanBackendAdapter*>(activeViewportBackend);
@@ -6845,6 +6847,9 @@ int main(int argc, char* argv[]) try {
                 }
                 else {
                     // We have some animation data - process accordingly
+                    auto* hairRtBackend=dynamic_cast<Backend::VulkanBackendAdapter*>(g_backend.get());
+                    Hair::RasterPoseHandoff::Scope postHairRt(has_file_animations&&hairRtBackend&&ui.viewport_settings.shading_mode==2&&ui.timeline.isPlaying()&&!ui.isAnyViewportToolActive(),false,true);
+                    if(hairRtBackend)postHairRt.frame.physicsDevice=hairRtBackend->getVulkanDevice();
                     
                     if (has_file_animations) {
                         // File-based animations present - need full update (Assimp skinning, node hierarchy)
@@ -6871,9 +6876,12 @@ int main(int argc, char* argv[]) try {
                         // PERFORMANCE: Only update geometry if file-based animations modified it
                         if (has_file_animations) {
                             if (g_backend) {
-                                g_backend->updateGeometry(scene.world.objects);
-                                if (!ray_renderer.finalBoneMatrices.empty())
-                                    g_backend->updateSceneGeometry(scene.world.objects, ray_renderer.finalBoneMatrices);
+                                auto* vk=dynamic_cast<Backend::VulkanBackendAdapter*>(g_backend.get());
+                                const bool topology=g_vulkan_rebuild_pending||g_scene_geometry_generation.load(std::memory_order_acquire)!=g_render_backend_synced_geometry_generation.load(std::memory_order_acquire);
+                                // Keep the original edit/seek and non-hair scene path.
+                                const bool rtPoseOnly=vk&&postHairRt.frame.deferring&&!topology&&ray_renderer.getHairSystem().getGroomCount()>0;
+                                if(!rtPoseOnly)g_backend->updateGeometry(scene.world.objects);
+                                if(rtPoseOnly||!ray_renderer.finalBoneMatrices.empty())g_backend->updateSceneGeometry(scene.world.objects,ray_renderer.finalBoneMatrices);
                             }
                         } else if (wind_active) {
                             if (g_backend) g_backend->updateInstanceTransforms(scene.world.objects);
@@ -6899,6 +6907,7 @@ int main(int argc, char* argv[]) try {
                             // REMOVED: optix_gpu.rebuildTLAS(); // Already done in TimelineWidget
                         }
                         
+                        if(postHairRt.finish())ray_renderer.uploadHairToGPU();postHairRt.close();
                         // If !has_file_animations && !has_manual_keyframes, we don't reach here
                         
                         if ((has_file_animations || timeline_has_camera_keyframes) && scene.camera) {

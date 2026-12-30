@@ -47,8 +47,17 @@ vec4 vertexLane(uint vb,uint vi,uint lane){
 vec4 faceLane(uint h,uint i){return guidePts[floatBitsToUint(guidePts[h+2u].x)+i];}
 uint rootOffset(uint h,uint x){return x;}
 #else
-vec4 vertexLane(uint vb,uint vi,uint lane){return guidePts[vb+5u*vi+lane];}
-vec4 faceLane(uint h,uint i){return guidePts[h+2u+i];}
+// RT legacy stays valid. Bit 31 selects the same split layout as raster,
+ // with offsets relative to the local header/layout for ping-pong rebase.
+vec4 vertexLane(uint vb,uint vi,uint lane){
+    if((pc.useBSpline&0x80000000u)==0u)return guidePts[vb+5u*vi+lane];
+    uvec4 info=floatBitsToUint(guidePts[vb]);
+    if(lane==0u){vec4 x=guidePts[vb+info.y+2u*vi];if(info.w==0u)x.w=-1.;return x;}
+    if(lane==4u)return info.w!=0u?guidePts[vb+info.y+2u*vi+1u]:vec4(0.);
+    if(lane==3u&&info.w==0u)return vec4(0.);
+    return guidePts[vb+info.z+3u*vi+lane-1u];
+}
+vec4 faceLane(uint h,uint i){uint vb=h+2u;return (pc.useBSpline&0x80000000u)!=0u?guidePts[vb+floatBitsToUint(guidePts[vb].x)+i]:guidePts[vb+i];}
 uint rootOffset(uint h,uint x){return h+x;}
 #endif
 vec4 baryLane(uvec3 vi,uint vb,uint lane,float u,float v) {

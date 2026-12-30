@@ -3,6 +3,7 @@
 #include "../Hair/HairRasterLines.h"
 #include "../Hair/HairRasterGpu.h"
 #include "../Hair/HairGuideDynamicsRuntime.h"
+#include "../Hair/HairRtPhysicsUpload.h"
 #include "../Hair/HairUploadPolicy.h"
 #include "../Hair/HairRasterPoseHandoff.h"
 #include "Core/RenderStateManager.h"
@@ -23,8 +24,10 @@ void Renderer::uploadHairToGPU() {
     const auto frameToken=hairSystem.dynamicsFrame();
     auto& route=Hair::UploadPolicy::state(this,m_backend);
     if(rasterActive&&vulkanBackend)route.defer();
-    if(rasterActive&&Hair::RasterPoseHandoff::deferUpload())return;
-    if(!rasterActive||!Hair::GpuGuideGoal::ordered()){Hair::GpuGuideGoal::syncAll(hairSystem);Hair::GuideDynamics::syncAll(hairSystem);}
+    const auto* hf=Hair::RasterPoseHandoff::active;const bool orderedRt=hf&&hf->rt&&!rasterActive&&vulkanBackend;
+    if((rasterActive||orderedRt)&&Hair::RasterPoseHandoff::deferUpload())return;
+    if(!rasterActive||!Hair::GpuGuideGoal::ordered())Hair::GpuGuideGoal::syncAll(hairSystem);
+    if(!Hair::GuideDynamics::gpuOrdered()||(!rasterActive&&!orderedRt))Hair::GuideDynamics::syncAll(hairSystem);
     if(!rasterActive&&vulkanBackend&&route.skipRT(frameToken,vulkanBackend->hairGpuActive()))return;
     auto displayColor = [](const Hair::HairGroom& groom) {
         // Compute display color from the groom's material
@@ -270,6 +273,12 @@ void Renderer::uploadHairToGPU() {
         if (vulkanBackend->hairGpuAvailable()) {
             using HairPush = VulkanRT::VulkanDevice::HairExpandPush;
             std::vector<float> guidePts;                 // vec4 flat: pos.xyz, radius (guide-major)
+            std::vector<Hair::RtPhysicsUpload::Copy> physicsCopies;
+            Hair::RasterGpu::Batch rtBatch;rtBatch.allowGather=false;
+            bool splitPack=true,splitFailed=false;
+            for(const auto& name:groomNames){const auto* g=hairSystem.getGroom(name);if(!g||!g->isVisible||g->guides.empty())continue;
+                auto mesh=g->bound.meshes.size()==1?g->bound.meshes[0].lock():nullptr;
+                if(!mesh||!mesh->transient||!mesh->nodeName.ends_with("__Anatomy_skin")||g->params.pointsPerStrand<4||g->params.pointsPerStrand>16||std::any_of(g->guides.begin(),g->guides.end(),[&](const auto& x){return x.points.size()!=g->params.pointsPerStrand;})){splitPack=false;break;}}
             std::vector<uint32_t> guideCoatColors;       // packedCoatColor per guide
             std::vector<HairPush> dispatches;
             std::vector<Backend::IBackend::HairMaterialData> gpuMaterials;
@@ -300,8 +309,16 @@ void Renderer::uploadHairToGPU() {
                 float sz = Vec3(xf.m[0][2], xf.m[1][2], xf.m[2][2]).length();
                 float avgScale = (sx + sy + sz) / 3.0f;
 
-                // Guide control points, raw local (pos + radius); pad short strands.
-                guidePts.reserve(guidePts.size() + (size_t)guideCount * P * 4);
+                Hair::ChildSurface::Surface empty;
+                const auto& surface=children?Hair::ChildSurface::frameSurface(hairSystem,*groom,&finalBoneMatrices):empty;
+                // Guide control points, raw local (pos + radius); pad short strands on legacy layout.
+                const auto physics=orderedRt?Hair::GuideDynamics::gpuView(hairSystem,name):Hair::GpuPhysics::View{};
+                if(splitPack){
+                    if(!rtBatch.append(*groom,surface,children,54321u+uint32_t(name.length()),0,0,0,false,physics)){splitFailed=true;break;}
+                }else{
+                const bool borrowed=physics&&physics.size==uint64_t(guideCount)*P*16;
+                if(borrowed){physicsCopies.push_back({physics,uint64_t(guidePts.size())*4});guidePts.resize(guidePts.size()+size_t(guideCount)*P*4);}
+                else guidePts.reserve(guidePts.size() + (size_t)guideCount * P * 4);
                 guideCoatColors.reserve(guideCoatColors.size() + guideCount);
                 auto packU8 = [](float v) -> uint32_t {
                     float c = std::clamp(v, 0.0f, 1.0f);
@@ -316,7 +333,7 @@ void Renderer::uploadHairToGPU() {
                                    | 0xFF000000u;
                     }
                     guideCoatColors.push_back(packedCoat);
-                    for (uint32_t p = 0; p < P; ++p) {
+                    if(!borrowed)for (uint32_t p = 0; p < P; ++p) {
                         const Hair::HairPoint& hp = (p < g.points.size()) ? g.points[p] : g.points.back();
                         guidePts.push_back(hp.position.x);
                         guidePts.push_back(hp.position.y);
@@ -328,18 +345,17 @@ void Renderer::uploadHairToGPU() {
                 // Surface data follows this groom's guide points; the existing descriptor
                 // and ping-pong guideOffset rebasing cover both. Negative radius is an ABI
                 // sentinel only, never a user-facing parameter.
-                Hair::ChildSurface::Surface empty;
-                const auto& surface=children?Hair::ChildSurface::frameSurface(hairSystem,*groom,&finalBoneMatrices):empty;
                 if (surface.hasSurface()) surface.append(guidePts, *groom);
-                HairPush pc{};
+                }
+                HairPush pc=splitPack?rtBatch.jobs.back().pc:HairPush{};
                 // Matrix4x4 is row-major (m[row][col]); GLSL mat4 is column-major.
                 for (int c = 0; c < 4; ++c) for (int r = 0; r < 4; ++r) pc.transform[c * 4 + r] = xf.m[r][c];
-                pc.guideOffset      = pointBase;   // POINT-flat base (grooms may differ in P)
+                pc.guideOffset      = splitPack?rtBatch.jobs.back().pc.guideOffset:pointBase;   // POINT-flat base (grooms may differ in P)
                 pc.guideCount       = guideCount;
                 pc.childrenPerGuide = children;
                 pc.pointsPerStrand  = P;
                 pc.Kmax             = Kmax;
-                pc.useBSpline       = useBSpline ? 1u : 0u;
+                pc.useBSpline       = (useBSpline ? 1u : 0u)|(splitPack?0x80000000u:0u);
                 pc.groomIndex       = groomIndex;
                 pc.segmentBase      = segBase;
                 pc.avgScale         = avgScale;
@@ -347,10 +363,10 @@ void Renderer::uploadHairToGPU() {
                 pc.clumpiness       = groom->params.clumpiness;
                 pc.frizz            = groom->params.frizz;
                 pc.childBaseSeed    = 54321u + (uint32_t)name.length();
-                pc.guideColorOffset = colorBase;
+                pc.guideColorOffset = splitPack?rtBatch.jobs.back().pc.guideColorOffset:colorBase;
                 dispatches.push_back(pc);
 
-                pointBase = static_cast<uint32_t>(guidePts.size() / 4u);
+                pointBase = static_cast<uint32_t>((splitPack?rtBatch.lanes.size():guidePts.size()) / 4u);
                 colorBase += guideCount;
                 segBase   += segThisGroom;
                 anyDynamic |= groom->params.useDynamics;
@@ -358,11 +374,17 @@ void Renderer::uploadHairToGPU() {
                 ++groomIndex;
             }
 
+            if(splitPack&&!splitFailed){
+                if(!rtBatch.finalizeRt())splitFailed=true;
+                else{guidePts=rtBatch.lanes;guidePts.resize(rtBatch.fullFloats());guideCoatColors=rtBatch.colors;
+                    for(const auto& c:rtBatch.physics)physicsCopies.push_back({c.source,c.offset});}
+            }
             } // RT pack
-            const uint32_t worstSegments = segBase;
+            const uint32_t worstSegments = splitFailed?0:segBase;
             if (!dispatches.empty() && worstSegments > 0) {
                 RTPERF_FRAME_SCOPE("render.hair.rt_transfer");
                 if (!gpuMaterials.empty()) vulkanBackend->uploadHairMaterials(gpuMaterials);
+                Hair::RtPhysicsUpload::Scope imports(physicsCopies,splitPack?&rtBatch:nullptr);
                 if (vulkanBackend->uploadHairGuidesGPU(guidePts, dispatches, worstSegments, anyDynamic, guideCoatColors)) {
                     static size_t s_lastGpuSeg = SIZE_MAX;
                     if (worstSegments != s_lastGpuSeg) {
@@ -386,6 +408,7 @@ void Renderer::uploadHairToGPU() {
         // materialID is set to the groom index so each strand looks up the
         // correct entry in the per-groom hair material buffer.
         RTPERF_FRAME_SCOPE("render.hair.rt_cpu_fallback");
+        Hair::GuideDynamics::syncAll(hairSystem);
         std::vector<Backend::HairStrandData> combinedStrands;
         std::vector<Backend::IBackend::HairMaterialData> allMaterials;
 

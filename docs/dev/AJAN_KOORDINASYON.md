@@ -290,3 +290,7 @@ SORU: SAÇ-GPU-3 | Kullanıcı uçtan uca GPU saç zincirini onayladı; önce CP
 SORU: SAÇ-GPU-3 | Studio linker tek dar VCOMP140 delay-load bayrağı ve Main OMP_PASSIVE varsayılanı; kullanıcı CPU %96 sorununu çözmeyi onayladı. R2 projede API/IPC/başlık değişikliği yok.
 
 TESLIM: SAÇ-GPU-3 | Raster 10/10 PASS: uzun guide native60tick + live130tick/8,25M p/prev bit eş, .722ms GPU/4,49ms CPU; tick GPU, sparse7184/116529 bit eş, async. VCOMP passive default delay-load CPU%90–93→8,94–10,76, 65,74–71,69FPS/capture32,99; CPU solver/readback/wait0, roots .000345mm, VRAM2,269GB, exit0. 7 Studio TU hedefli link, ana exe korundu; GPU3.exe test; standart derleme bekler. SAC_GPU3.md. RT sinematik sonraki öncelik.
+
+SORU: SAÇ-RT-1 | Kullanıcı raster kabulünden sonra cinematik Vulkan RT yoluna geçişi istedi. Önce aynı 1,11M fixture gerçek RT hazırlık/AS/render ölçüsü; VulkanBackend yalnız dar hair upload bağlantısı gerekirse.
+
+TESLIM: SAÇ-RT-1 | KISMİ: 1,11M full RT, CPU fixed0, GPU shadow45tick/2,957M bit eş; pack42,18→7,66ms, transfer5,29→2,28, A/B PNG SHA eş, root .000349mm; toplam2,07pose/s değişmedi. GPU trace362ms; tanı uzun~333–592ms vs coat36–41ms (fresh guide SHA farkı, kesin speedup değil). Linked sıcak.126–.485s; cold volume348s. 7+3+2 Studio TU, 6 Player /Zs, SPV/guard/audit, exit0; RT1Final.exe, ana exe korundu. SAC_RT1.md; next AS/trace, HDR açık.

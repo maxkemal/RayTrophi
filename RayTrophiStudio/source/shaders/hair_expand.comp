@@ -139,7 +139,7 @@ void main() {
     bool validChild = expandStrand(tid,kids,P,pts,packedCoat);
 
     if (!validChild) {
-        uint spans = (pc.useBSpline != 0u ? P + 4u : P) - 3u;
+        uint spans = ((pc.useBSpline & 1u) != 0u ? P + 4u : P) - 3u;
         uint count = spans * max(pc.Kmax,1u);
         for(uint k=0u;k<count;++k)writeDegenerate(pc.segmentBase+tid*count+k,strandID,packedCoat);
         return;
@@ -156,7 +156,7 @@ void main() {
     // ext length = P + 4 (B-spline) or P (linear). spansPerStrand below matches host.
     vec4 ext[20];   // MAX_P (16) + 4
     uint extN;
-    if (pc.useBSpline != 0u) {
+    if ((pc.useBSpline & 1u) != 0u) {
         ext[0] = pts[0]; ext[1] = pts[0];
         for (uint p = 0u; p < P; ++p) ext[2u + p] = pts[p];
         ext[2u + P] = pts[P - 1u]; ext[3u + P] = pts[P - 1u];
@@ -181,7 +181,7 @@ void main() {
         vec4 c3 = ext[span + 3u];
         uint spanSlot = strandSegBase + span * Kmax;
 
-        uint K = (pc.useBSpline != 0u) ? spanRate(c0, c1, c2, c3, Kmax) : 1u;
+        uint K = ((pc.useBSpline & 1u) != 0u) ? spanRate(c0, c1, c2, c3, Kmax) : 1u;
 
         if (K <= 1u) {
             writeSeg(spanSlot, strandID, packedCoat, c0, c1, c2, c3);

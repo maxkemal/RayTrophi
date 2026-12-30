@@ -166,7 +166,7 @@ struct BatchScope {
 inline bool submit(HairSystem& sys,HairGroom& g,GroomState& st){
     std::lock_guard lock(guard);auto& system=systems[&sys];Job j;
     if(st.gpu){const auto& f=g.bound.hasSkinData()?system.frame:system.rigidFrame;const auto* hf=RasterPoseHandoff::active;
-        if(!hf||!hf->physicsDevice||!hf->goals||!f.running||!st.clock.valid||!st.clock.running||f.time<st.clock.last-1e-6||f.time-st.clock.last>.5||!sys.proceduralChildren()||g.isDirty||st.simulation.count!=g.guides.size()||st.simulation.points!=g.params.pointsPerStrand||st.suspended)materialize(st,g);}
+        if(!hf||!hf->physicsDevice||!(hf->goals||hf->rt)||!f.running||!st.clock.valid||!st.clock.running||f.time<st.clock.last-1e-6||f.time-st.clock.last>.5||!sys.proceduralChildren()||g.isDirty||st.simulation.count!=g.guides.size()||st.simulation.points!=g.params.pointsPerStrand||st.suspended)materialize(st,g);}
     if(!prepare(j,system,g,st))return false;j.gpuAllowed=sys.proceduralChildren();
     if(activeBatch==&system){system.jobs.push_back(j);return true;}
     runJobs(&j,1,system.tasks);return false;

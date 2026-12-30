@@ -48,7 +48,7 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
     const int boundCount   = (int)groom.bound.size();
     const Matrix4x4 bindNormal=groom.initialMeshTransform.inverse().transpose();
     float horseScale=0.f;std::vector<uint32_t> priorContacts;bool neckBindingCold=false;
-    const bool orderedGpu=!GpuGuideGoal::forcing&&RasterPoseHandoff::active&&RasterPoseHandoff::active->deferring&&boundLocked.size()==1&&boundLocked[0]&&boundLocked[0]->geometry;
+    const bool orderedGpu=!GpuGuideGoal::forcing&&RasterPoseHandoff::active&&RasterPoseHandoff::active->deferring&&!RasterPoseHandoff::active->rt&&boundLocked.size()==1&&boundLocked[0]&&boundLocked[0]->geometry;
     if(orderedGpu){
         std::lock_guard guard(GuideDynamics::guard);
         if(auto it=GuideDynamics::systems.find(this);it!=GuideDynamics::systems.end()){

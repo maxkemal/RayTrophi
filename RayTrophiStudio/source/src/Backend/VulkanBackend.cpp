@@ -2,6 +2,7 @@
 #include "RtSkinningWarmup.h"
 #include "Backend/VulkanMaterialTextureBinding.h"
 #include "../Hair/HairCinematicLighting.h"
+#include "../Hair/HairRtPhysicsUpload.h"
 #include "Backend/VulkanRtSampleBatch.h"
 #include "Backend/VulkanRtProbePass.h"
 #if defined(RT_PLAYER) && (defined(_WIN32) || defined(__ANDROID__))
@@ -987,6 +988,7 @@ void VulkanDevice::shutdown() {
         // First: a compile worker still uses the device, the layouts and the cache.
         shutdownRTPipelineBuild();
         vkDeviceWaitIdle(m_device);
+        Hair::GpuPhysics::releaseDevice(*this);Hair::RtPhysicsUpload::release(m_device);
 
         acousticPass.reset();
         acousticSurfacePass.reset();
@@ -6026,6 +6028,7 @@ bool VulkanDevice::prepareHairExpandBuffers(const std::vector<float>& guidePoint
                                             const std::vector<uint32_t>& guideCoatColors) {
     if (guidePointsXYZR.empty() || worstCaseSegmentCount == 0) return false;
     const uint64_t guideBytes = guidePointsXYZR.size() * sizeof(float);
+    if(!Hair::RtPhysicsUpload::valid(m_device,guideBytes))return false;
     const uint32_t coatCount  = (std::max)(1u, static_cast<uint32_t>(guideCoatColors.size()));
     const uint64_t coatBytes  = (uint64_t)coatCount * sizeof(uint32_t);
     const uint64_t segBytes   = (uint64_t)worstCaseSegmentCount * sizeof(VulkanRT::HairSegmentGPU);
@@ -6053,7 +6056,7 @@ bool VulkanDevice::prepareHairExpandBuffers(const std::vector<float>& guidePoint
     // `guideOffset` point index — callers just add hairGuideBasePoints().
     const uint64_t guideRegionBytes = guideBytes;
     if (m_hairGuideBuffer.size < guideRegionBytes * 2ull) {
-        if (m_hairGuideBuffer.buffer) destroyBuffer(m_hairGuideBuffer);
+        if (m_hairGuideBuffer.buffer) { Hair::RtPhysicsUpload::release(m_device); destroyBuffer(m_hairGuideBuffer); }
         BufferCreateInfo ci; ci.size = guideRegionBytes * 2ull;
         ci.usage = BufferUsage::STORAGE | BufferUsage::TRANSFER_DST;
         ci.location = MemoryLocation::GPU_ONLY;
@@ -6076,10 +6079,11 @@ bool VulkanDevice::prepareHairExpandBuffers(const std::vector<float>& guidePoint
         vkMapMemory(m_device, m_hairGuideStaging.memory, 0, VK_WHOLE_SIZE, 0, &m_hairGuideStagingPtr);
     }
     if (!m_hairGuideStagingPtr) return false;
-    memcpy(m_hairGuideStagingPtr, guidePointsXYZR.data(), guideBytes);
     // Alternate the destination region, then publish its point base for the dispatches.
     m_hairGuideSlot       = m_hairGuideSlot ^ 1u;
     m_hairGuideBasePoints = m_hairGuideSlot * m_hairGuideSlotPoints;
+    Hair::RtPhysicsUpload::prepare(m_device,m_hairGuideBuffer.buffer,guideBytes,m_hairGuideSlot);
+    Hair::RtPhysicsUpload::stage(m_hairGuideStagingPtr,guidePointsXYZR.data(),guideBytes);
     m_hairGuideColorSlotCount = coatCount;
     m_hairGuideColorBase      = m_hairGuideSlot * m_hairGuideColorSlotCount;
     if (m_hairGuideCoatBuffer.size < coatBytes * 2ull) {
@@ -6114,12 +6118,12 @@ bool VulkanDevice::prepareHairExpandBuffers(const std::vector<float>& guidePoint
         VkBufferCopy region{};
         region.size      = guideBytes;
         region.dstOffset = (VkDeviceSize)m_hairGuideSlot * guideRegionBytes;
-        vkCmdCopyBuffer(cmd, m_hairGuideStaging.buffer, m_hairGuideBuffer.buffer, 1, &region);
+        Hair::RtPhysicsUpload::record(cmd,m_hairGuideStaging.buffer,m_hairGuideBuffer.buffer,region);
         VkBufferCopy coatRegion{};
         coatRegion.size      = coatBytes;
         coatRegion.dstOffset = (VkDeviceSize)m_hairGuideSlot * coatBytes;
         vkCmdCopyBuffer(cmd, m_hairGuideCoatStaging.buffer, m_hairGuideCoatBuffer.buffer, 1, &coatRegion);
-        endSingleTimeCommands(cmd);
+        if(!endSingleTimeCommands(cmd))return false;Hair::RtPhysicsUpload::consumed();
     }
 
     // Segment SSBO (device-local, compute-writable + shader-read at binding 10).
@@ -6556,6 +6560,7 @@ void VulkanDevice::updateHairSegmentBuffer(const std::vector<VulkanRT::HairSegme
         retireMapped(m_hairGuideCoatStaging, m_hairGuideCoatStagingPtr);
         destroyBuffer(m_hairSegmentBuffer);
         destroyBuffer(m_hairMaterialBuffer);
+        Hair::RtPhysicsUpload::release(m_device);
         destroyBuffer(m_hairGuideBuffer);
         destroyBuffer(m_hairGuideCoatBuffer);
         destroyBuffer(m_hairAabbBuffer);

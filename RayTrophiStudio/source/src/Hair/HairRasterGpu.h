@@ -1,5 +1,5 @@
 #pragma once
-// Raster-only transport; RT push/SSBO ABI stays unchanged.
+// Shared private split transport; RT push/segment SSBO ABI stays unchanged.
 #include "HairChildSurface.h"
 #include "HairRasterPoseHandoff.h"
 #include "HairGpuPhysicsDevice.h"
@@ -163,6 +163,20 @@ struct Batch {
         layoutKey.push_back(lanes.size());
         for(const auto& block:blocks)layoutKey.insert(layoutKey.end(),{block.version,uint64_t(block.lanes->size())});
         finalized=true;return true;
+    }
+    // RT ping-pong rebases guideOffset by the region base. Express all
+    // surface offsets relative to the header/layout lane (including shared
+    // prior-groom posed data, using defined uint32 wrap), not absolute.
+    bool finalizeRt(){
+        if(!finalize())return false;
+        auto bits=[](float v){uint32_t x;std::memcpy(&x,&v,4);return x;};
+        for(auto& g:jobs)if(g.rooted){
+            uint32_t h=g.pc.guideOffset+g.pc.guideCount*g.pc.pointsPerStrand;size_t at=size_t(h)*4;
+            uint32_t vb=bits(lanes[at+1]);if(uint64_t(vb)*4+3>=lanes.size())return false;
+            for(unsigned i=1;i<4;++i)lanes[at+i]=ChildSurface::bits(bits(lanes[at+i])-h);
+            for(unsigned i=0;i<3;++i){size_t x=size_t(vb)*4+i;lanes[x]=ChildSurface::bits(bits(lanes[x])-vb);}
+        }
+        return true;
     }
     size_t fullFloats()const{return lanes.size()+size_t(staticFloats);}
     bool upload(Backend::VulkanBackendAdapter& adapter){
