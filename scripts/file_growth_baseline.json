@@ -1,0 +1,282 @@
+{
+ "include/Backend/VulkanBackend.h": [
+  4691,
+  272676
+ ],
+ "include/GeometryNodesV2.h": [
+  3761,
+  196940
+ ],
+ "include/Hair/HairUI.h": [
+  3033,
+  143820
+ ],
+ "include/KeyframeSystem.h": [
+  3354,
+  156079
+ ],
+ "include/MaterialNodesV2.h": [
+  6108,
+  339291
+ ],
+ "include/NodeSystem/NodeEditorUIV2.h": [
+  2810,
+  148961
+ ],
+ "include/ParticleSimulation.h": [
+  3162,
+  174088
+ ],
+ "include/TerrainNodesV2.h": [
+  5899,
+  315562
+ ],
+ "include/scene_data.h": [
+  11095,
+  616516
+ ],
+ "shaders/bsdf_scatter.glsl": [
+  2068,
+  100161
+ ],
+ "shaders/closesthit.rchit": [
+  2821,
+  150252
+ ],
+ "shaders/material_preview_frag.frag": [
+  2765,
+  143021
+ ],
+ "src/Animation/RigMotionSolver.cpp": [
+  2045,
+  95005
+ ],
+ "src/Api/RtApi.cpp": [
+  4116,
+  195006
+ ],
+ "src/Api/RtApiFluid.cpp": [
+  4155,
+  217251
+ ],
+ "src/Api/RtApiGame.cpp": [
+  2102,
+  90761
+ ],
+ "src/Api/RtApiSimNodes.cpp": [
+  2092,
+  105780
+ ],
+ "src/Api/RtIpc.cpp": [
+  9555,
+  533988
+ ],
+ "src/Api/RtPython.cpp": [
+  8669,
+  472520
+ ],
+ "src/AssetLibrary/AssetDownloads.cpp": [
+  2499,
+  87080
+ ],
+ "src/Backend/VulkanBackend.cpp": [
+  21696,
+  1114313
+ ],
+ "src/Backend/VulkanBackend_Raster.cpp": [
+  2364,
+  111313
+ ],
+ "src/Backend/VulkanViewportBackend.cpp": [
+  11849,
+  534758
+ ],
+ "src/Core/Main.cpp": [
+  8056,
+  454870
+ ],
+ "src/Core/PlayerCharacterController.cpp": [
+  2389,
+  108745
+ ],
+ "src/Core/PlayerMain.cpp": [
+  2065,
+  82035
+ ],
+ "src/Core/PlayerOperator.cpp": [
+  2136,
+  102204
+ ],
+ "src/Core/ProjectManager.cpp": [
+  9372,
+  402594
+ ],
+ "src/Device/SimulationComputeCuda.cu": [
+  2431,
+  118624
+ ],
+ "src/Device/SimulationComputeVulkan.cpp": [
+  2586,
+  119754
+ ],
+ "src/Device/ray_color.cuh": [
+  3369,
+  166000
+ ],
+ "src/Game/GameNpc.cpp": [
+  2075,
+  94198
+ ],
+ "src/Game/HudCanvas.cpp": [
+  2144,
+  73398
+ ],
+ "src/Hair/HairSystem.cpp": [
+  2119,
+  96433
+ ],
+ "src/Paint/MeshPaintAdapter.cpp": [
+  4016,
+  190379
+ ],
+ "src/Paint/WetPaintGpu.cpp": [
+  3351,
+  136280
+ ],
+ "src/Physics/Fluid/APICFluidSolver.cpp": [
+  3103,
+  164063
+ ],
+ "src/Physics/GasSimulator.cpp": [
+  2576,
+  120320
+ ],
+ "src/Physics/MaterialStateField.cpp": [
+  2358,
+  118559
+ ],
+ "src/Physics/ParticleSimulation.cpp": [
+  11489,
+  568507
+ ],
+ "src/Physics/TerrainManager.cpp": [
+  7015,
+  329325
+ ],
+ "src/Physics/TerrainNodesV2.cpp": [
+  14569,
+  803580
+ ],
+ "src/Physics/WaterManager.cpp": [
+  2260,
+  95147
+ ],
+ "src/Render/OptixAccelManager.cpp": [
+  2843,
+  133119
+ ],
+ "src/Render/OptixWrapper.cpp": [
+  5281,
+  244608
+ ],
+ "src/Render/Renderer.cpp": [
+  8690,
+  442886
+ ],
+ "src/Scene/AudioService.cpp": [
+  2204,
+  95919
+ ],
+ "src/UI/GameDesignUI.cpp": [
+  2709,
+  108426
+ ],
+ "src/UI/LogicNodeGraphUI.cpp": [
+  3386,
+  140611
+ ],
+ "src/UI/TimelineWidget.cpp": [
+  5095,
+  260661
+ ],
+ "src/UI/VegetationUI.cpp": [
+  2049,
+  78898
+ ],
+ "src/UI/scene_ui.cpp": [
+  10238,
+  512448
+ ],
+ "src/UI/scene_ui_animgraph.hpp": [
+  2963,
+  138372
+ ],
+ "src/UI/scene_ui_forcefield.hpp": [
+  4243,
+  246641
+ ],
+ "src/UI/scene_ui_gizmos.cpp": [
+  5029,
+  267407
+ ],
+ "src/UI/scene_ui_hierarchy.cpp": [
+  3557,
+  204056
+ ],
+ "src/UI/scene_ui_menu.hpp": [
+  2323,
+  118469
+ ],
+ "src/UI/scene_ui_mesh_overlay.cpp": [
+  16402,
+  784126
+ ],
+ "src/UI/scene_ui_modifiers.cpp": [
+  7449,
+  377969
+ ],
+ "src/UI/scene_ui_nodeeditor.hpp": [
+  2145,
+  107548
+ ],
+ "src/UI/scene_ui_selection.cpp": [
+  3213,
+  150097
+ ],
+ "src/UI/scene_ui_simulation_domains.cpp": [
+  5058,
+  351832
+ ],
+ "src/UI/scene_ui_terrain.hpp": [
+  3134,
+  190752
+ ],
+ "src/UI/scene_ui_viewport.cpp": [
+  2489,
+  133013
+ ],
+ "src/UI/ui_modern.cpp": [
+  3619,
+  183431
+ ],
+ "src/Utils/GltfDirectWriter.cpp": [
+  2423,
+  112617
+ ],
+ "src/Utils/MeshModifiers.cpp": [
+  3008,
+  152064
+ ],
+ "src/Viewport/MaterialPreviewShadow.cpp": [
+  3174,
+  171788
+ ],
+ "src/Viewport/RayFusionSceneAS.cpp": [
+  2179,
+  109841
+ ],
+ "src/Water/WaterVulkanRenderer.cpp": [
+  3255,
+  158580
+ ]
+}

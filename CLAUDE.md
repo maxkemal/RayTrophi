@@ -92,6 +92,15 @@ onu da kapsasın). Kullanıcı "şu an derliyorum" diyorsa bekle.
 
 Yeni bir `.cpp` eklediysen `.vcxproj`'a da eklemeyi unutma.
 
+## 2b. 2000 satırı geçen dosya BÜYÜMEZ (denetimli)
+
+Yeni iş yeni ve dar bir modüle yazılır; dev dosyaya yalnız include, çağrı, kayıt satırı girer.
+Modülü açarken aynı sorumluluktaki kolay kopan komşu bloğu da yanına al.
+`python scripts/check_file_growth.py` her dev dosyayı kayıtlı boyutuna kilitler (+30 satır / +3000
+karakter bağlantı payı, yenilenmez) ve yeni devi reddeder; `audit_ipc_capabilities.py` onu da koşar.
+FAIL veren iş TESLİM EDİLEMEZ. Dosya küçüldüyse `--lower` ile kaydet; `file_growth_baseline.json`
+elle yükseltilmez. Gerekçe: kural yazılıyken `RtIpc.cpp` üç ayda 6.241'den 9.555 satıra çıktı.
+
 ## 3. Her iş partisini SIRALI kontrol listesiyle bitir
 
 `docs/dev/NEXT_BUILD_CHECKS.md`'ye yaz (her partide üzerine yazılır). Sıralama

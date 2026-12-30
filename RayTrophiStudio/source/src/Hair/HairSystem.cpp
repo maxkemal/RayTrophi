@@ -50,6 +50,7 @@ void publishGuideDynamics(HairSystem& system,const SceneData& scene,const std::v
         if(bind.empty())continue;
         for(const auto& member:model.members)if(const auto mesh=std::dynamic_pointer_cast<TriangleMesh>(member);mesh&&mesh->transform&&(mesh->nodeName==model.importName+"_Body"||mesh->nodeName==model.importName+"__Anatomy_skin")){
             const auto world=mesh->transform->getFinal();const float size=std::max({world.transform_vector(Vec3(1,0,0)).length(),world.transform_vector(Vec3(0,1,0)).length(),world.transform_vector(Vec3(0,0,1)).length()});
+            if(model.rigTemplateId=="horse")next.horseScale[mesh->nodeName]=scale;
             auto& caps=next.body[mesh->nodeName];caps.reserve(bind.size());for(const auto& c:bind)caps.push_back({world.transform_point(palette[c.sa].transform_point(c.a)),world.transform_point(palette[c.sb].transform_point(c.b)),c.r*size});}
     }
     std::lock_guard lock(guard);auto& state=systems[&system];state.rigidFrame={time,true,playing,{}};state.frame=std::move(next);

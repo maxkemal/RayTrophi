@@ -1,5 +1,6 @@
 #include "CpuAccumulationLifecycle.h"
 #include "../Hair/HairChildSurface.h"
+#include "../Hair/HairRasterLines.h"
 #include "../Hair/HairCinematicLighting.h"
 #include <sstream>
 #include "Animation/RigView.h"
@@ -6159,7 +6160,10 @@ void Renderer::uploadHairToGPU() {
     {
         extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
         auto* vpb = dynamic_cast<Backend::VulkanBackendAdapter*>(g_viewport_backend.get());
+        static thread_local Hair::RasterLines::Cache rasterBinding;
+        bool bindingUsed=false;
         if (vpb && vpb->getViewportMode() != Backend::ViewportMode::Rendered) {
+            RTPERF_FRAME_SCOPE("render.hair.raster_lines");
             std::vector<float> lineVerts;
             const auto groomNames = hairSystem.getGroomNames();
             for (const auto& gName : groomNames) {
@@ -6224,6 +6228,21 @@ void Renderer::uploadHairToGPU() {
 
                 if (vpChildren > 0u) {
                     const Hair::ChildSurface::Surface surface(*groom, &finalBoneMatrices);
+                    const size_t children = groom->guides.size() * size_t(vpChildren);
+                    const size_t points = groom->params.pointsPerStrand;
+                    // Pre-sized blocks are a speed path, not a new memory
+                    // requirement for very sparse or exceptionally large imports.
+                    const bool boundedStream = points >= 2 && children <= (size_t(512) << 20) / 64 / (points - 1);
+                    if (surface.valid() && boundedStream) {
+                        // At most one dense groom. Avoid persistent allocations for small
+                        // grooms or an unbounded cache for arbitrary imported projects.
+                        const bool retain = !bindingUsed && children>=131072 && children<=1048576
+                            && surface.vertices.size()<=262144 && surface.faces.size()<=262144 && surface.nodes.size()<=65536;
+                        bindingUsed |= retain;
+                        Hair::RasterLines::emitChildren(lineVerts,*groom,surface,retain?&rasterBinding:nullptr,
+                            vpBaseSeed,cr,cg,cb);
+                        continue;
+                    }
                     Hair::HairStrand childBuf;
                     for (size_t gi = 0; gi < groom->guides.size(); ++gi) {
                         const Hair::HairStrand& guide = groom->guides[gi];
@@ -6237,8 +6256,12 @@ void Renderer::uploadHairToGPU() {
                     for (const auto& strand : groom->guides) emitLines(strand);
                 }
             }
-            vpb->uploadHairViewportLines(lineVerts, uint32_t(lineVerts.size() / 8));
+            {
+                RTPERF_FRAME_SCOPE("render.hair.raster_transfer");
+                vpb->uploadHairViewportLines(lineVerts, uint32_t(lineVerts.size() / 8));
+            }
         }
+        if(!bindingUsed)rasterBinding.release();
     }
 
     // ── Vulkan path ──────────────────────────────────────────────────────────
@@ -6730,19 +6753,10 @@ void Renderer::updateHairGeometryOnGPU(bool forceRebuild) {
 
 void Renderer::setHairMaterial(const Hair::HairMaterialParams& mat) {
     this->hairMaterial = mat;
-    // The canonical Vulkan upload assigns slots only to visible/valid grooms.
-    // The old material-only list also includes hidden grooms. For opted-in hair
-    // use the canonical mapping (and its topology-preserving refit) rather than
-    // accidentally applying the cinematic budget to an adjacent groom.
-    if(dynamic_cast<Backend::VulkanBackendAdapter*>(m_backend)) {
-        for(const auto& name:hairSystem.getGroomNames()) {
-            if(Hair::CinematicLighting::get(hairSystem,name)>0) {
-                uploadHairToGPU();
-                resetCPUAccumulation();
-                return;
-            }
-        }
-    }
+    // Match the live packed material IDs without touching the guide/segment
+    // buffers, the BLAS or strand generation. Both Vulkan geometry producers
+    // skip invisible/empty grooms; only the compute producer also skips P < 4.
+    auto* vk=dynamic_cast<Backend::VulkanBackendAdapter*>(m_backend);
 
     if (m_backend) {
         // Collect ALL hair materials from the system to maintain correct indices
@@ -6764,7 +6778,8 @@ void Renderer::setHairMaterial(const Hair::HairMaterialParams& mat) {
             h.cuticleAngle = p.cuticleAngle * 3.14159f / 180.0f;
             h.randomHue = p.randomHue;
             h.randomValue = p.randomValue;
-            h.colorMode = static_cast<int>(p.colorMode);
+            h.colorMode = vk ? Hair::CinematicLighting::packTransfer(static_cast<int>(p.colorMode),
+                Hair::CinematicLighting::get(hairSystem,gName)) : static_cast<int>(p.colorMode);
             h.tint = p.tint;
             h.tintColor = p.tintColor;
             h.specularTint = p.specularTint;
@@ -6811,9 +6826,10 @@ void Renderer::setHairMaterial(const Hair::HairMaterialParams& mat) {
         } else {
             for (const auto& name : groomNames) {
                 const Hair::HairGroom* groom = hairSystem.getGroom(name);
-                if (groom) {
-                    allMaterials.push_back(convertParams(groom->material, name));
-                }
+                if (!groom) continue;
+                if (vk && (!groom->isVisible || groom->guides.empty() ||
+                    (vk->hairGpuActive() && groom->params.pointsPerStrand < 4))) continue;
+                allMaterials.push_back(convertParams(groom->material, name));
             }
         }
 

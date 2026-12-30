@@ -9,6 +9,7 @@
 #include "DNA/GeometryDetail.h"
 #include "GeometryNodesV2.h"
 #include "Hair/BodyMane.h"
+#include "../Hair/HairCinematicLighting.h"
 #include "Hair/BodyScaleHelper.h"
 #include "Hair/GameFurBaker.h"
 #include "Hair/HairSystem.h"
@@ -199,10 +200,10 @@ class BakeGameFurCommand final : public SceneCommand {
 
 class AutoManeGroomCommand final : public SceneCommand {
   public:
-    explicit AutoManeGroomCommand(Hair::HairGroom groom) : groom_(std::move(groom)) {}
+    AutoManeGroomCommand(Hair::HairGroom groom,unsigned bounces) : groom_(std::move(groom)), bounces_(bounces) {}
     void execute(UIContext& ctx) override {
         auto& sys = ctx.renderer.getHairSystem();
-        if (!sys.exists(groom_.name)) sys.appendGroom(Hair::HairGroom(groom_));
+        if (!sys.exists(groom_.name)&&sys.appendGroom(Hair::HairGroom(groom_))) Hair::CinematicLighting::set(sys,groom_.name,bounces_);
         scheduleSceneMutationRebuilds(ctx, true);
         ctx.start_render = true;
         ProjectManager::getInstance().markModified();
@@ -217,6 +218,7 @@ class AutoManeGroomCommand final : public SceneCommand {
     std::string getDescription() const override { return "Auto mane groom " + groom_.name; }
   private:
     Hair::HairGroom groom_;
+    unsigned bounces_=0;
 };
 
 } // namespace
@@ -360,6 +362,7 @@ Result bakeGameFur(const GameFurRequest& request, nlohmann::json& out) {
     // In light mode, if the species has a mane definition and no mane groom exists yet,
     // prepare it and record inside runAtomic so failure or single undo cleans it up.
     std::optional<Hair::HairGroom> autoCreatedMane;
+    unsigned autoManeBounces=0;
     if (request.quality == "light" && maneGroom.empty()) {
         std::vector<std::shared_ptr<Triangle>> bodyTris;
         bodyTris.reserve(bodyMesh->num_triangles());
@@ -371,10 +374,11 @@ Result bakeGameFur(const GameFurRequest& request, nlohmann::json& out) {
         maneBaseParams.useMeshMap = true;
         std::vector<Hair::HairGroom> createdMane;
         Hair::maybeCreateBodyManeGroom(*g_ctx, bodyMesh->nodeName, request.character + "_Fur",
-                                       maneBaseParams, bodyTris, &createdMane);
+                                       maneBaseParams, bodyTris, &createdMane, false);
         if (!createdMane.empty()) {
             autoCreatedMane = std::move(createdMane.front());
             maneGroom = autoCreatedMane->name;
+            autoManeBounces=Hair::CinematicLighting::get(g_ctx->renderer.getHairSystem(),maneGroom);
             // Remove until executed atomically inside runAtomic below.
             g_ctx->renderer.getHairSystem().removeGroom(maneGroom);
         }
@@ -390,7 +394,7 @@ Result bakeGameFur(const GameFurRequest& request, nlohmann::json& out) {
     Result status = Result::success();
     const bool ok = g_history->runAtomic(*g_ctx, steps, [&] {
         if (autoCreatedMane.has_value()) {
-            g_history->executeAndRecord(*g_ctx, std::make_unique<AutoManeGroomCommand>(*autoCreatedMane));
+            g_history->executeAndRecord(*g_ctx, std::make_unique<AutoManeGroomCommand>(*autoCreatedMane,autoManeBounces));
         }
         g_history->executeAndRecord(
             *g_ctx,

@@ -5194,7 +5194,7 @@ static const MethodParam params_hair_get[] = {
 static const MethodDescriptor desc_hair_get = {
     "hair.get", "hair",
     "Return one hair groom's full settings",
-    "Top-level cinematic_bounces is 0 (legacy direct-only) or the opted-in Vulkan RT hair continuation budget 1..16.",
+    "Top-level material is the legacy shared reference; material_params is the effective native physical shading object (not generation settings). cinematic_bounces is 0 (legacy) or 1..16 for Vulkan RT.",
     "read", "Read", false, "any",
     "hair|get",
     nullptr,
@@ -5349,6 +5349,7 @@ static const MethodRegistration reg_hair_trim(desc_hair_trim);
 
 static const MethodParam params_hair_update[] = {
     {"name", "string", true, "", nullptr, nullptr, "string", false},
+    {"material_params", "object", false, "Partial RTP physical hair material object; use only with name", nullptr, nullptr, nullptr, false},
     {"cinematic_bounces", "int", false, "Per-groom Vulkan RT continuation budget, 0..16 (default 0)", "0", nullptr, "number", false},
     {"child_radius", "float", false, "", nullptr, nullptr, "number", false},
     {"children_per_guide", "int", false, "", nullptr, nullptr, "number", false},
@@ -5381,12 +5382,12 @@ static const MethodParam params_hair_update[] = {
 static const MethodDescriptor desc_hair_update = {
     "hair.update", "hair",
     "Update hair groom settings (including use_mesh_map and lift), keeping what you do not send",
-    "Set cinematic_bounces in a separate call containing only name and cinematic_bounces; no strand regeneration. 0 is legacy, 1..16 enable normalized Vulkan RT fiber transport. The global render bounce limit still applies. CPU/OptiX/raster are unchanged.",
+    "Set only name and material_params for a reversible per-groom partial physical edit, without strand regeneration. Physical keys: colorMode (0=direct/1=melanin/2=absorption/3=root UV), color, absorptionCoefficient, roughness, radialRoughness, specularTint, tint, tintColor, melanin, melaninRedness, cuticleAngle, ior, randomHue, randomValue, coat, coatTint, emission, emissionStrength, enableRootTipGradient, tipColor, rootTipBalance, diffuseSoftness, selfShadow. Unknown keys rejected; textures retained; shared references become local on edit and are restored on undo. Top-level roughness styles strands. Set cinematic_bounces in a separate call containing only name and cinematic_bounces; no strand regeneration. 0 is legacy, 1..16 enable normalized Vulkan RT fiber transport. The global render bounce limit still applies. CPU/OptiX/raster are unchanged.",
     "write", "SceneWrite", false, "any",
     "hair|update|configure",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    params_hair_update, 29,
+    params_hair_update, 30,
     true
 };
 static const MethodRegistration reg_hair_update(desc_hair_update);

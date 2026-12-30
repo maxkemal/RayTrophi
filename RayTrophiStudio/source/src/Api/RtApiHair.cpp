@@ -4,6 +4,8 @@
 
 #include "RtApiInternal.h"
 #include "Api/RtApiHairLighting.h"
+#include "Api/RtApiHairMaterial.h"
+#include "HairMaterialEdit.h"
 #include "../Hair/HairCinematicLighting.h"
 #include "Hair/BodyMane.h"
 #include "Hair/HairSystem.h"
@@ -170,10 +172,8 @@ void applyHairLighting(UIContext& ctx,const std::string& name,unsigned count) {
     auto& system=ctx.renderer.getHairSystem();
     if(!system.exists(name))return;
     Hair::CinematicLighting::set(system,name,count);
-    // Reuse the canonical visible groom/material map without regenerating
-    // strands or rebuilding the CPU BVH. Vulkan refits existing topology.
-    ctx.renderer.uploadHairToGPU();
-    ctx.renderer.resetCPUAccumulation();
+    // The material-only path now matches the active backend's actual slot IDs.
+    ctx.renderer.setHairMaterial(ctx.renderer.getHairMaterial());
     ctx.start_render=true;
     ProjectManager::getInstance().markModified();
 }
@@ -189,7 +189,64 @@ private:
     std::string name_;unsigned old_,next_;
 };
 
+struct HairMaterialState {
+    Hair::HairMaterialParams material;
+    std::string sharedName;
+};
+void applyHairMaterial(UIContext& ctx,const std::string& name,const HairMaterialState& s) {
+    if(auto* groom=ctx.renderer.getHairSystem().getGroom(name)) {
+        groom->material=s.material;
+        groom->materialName=s.sharedName;
+        // Publish shading only; never copy strands, regenerate children or rebuild BVHs.
+        ctx.renderer.setHairMaterial(ctx.renderer.getHairMaterial());
+        ctx.start_render=true;
+        ProjectManager::getInstance().markModified();
+    }
+}
+class HairMaterialCommand final : public SceneCommand {
+public:
+    HairMaterialCommand(std::string name,HairMaterialState before,HairMaterialState after)
+        : name_(std::move(name)),before_(std::move(before)),after_(std::move(after)) {}
+    void execute(UIContext& ctx) override {applyHairMaterial(ctx,name_,after_);}
+    void undo(UIContext& ctx) override {applyHairMaterial(ctx,name_,before_);}
+    Type getType() const override {return Type::Generic;}
+    std::string getDescription() const override {return "Edit hair material "+name_;}
+private:
+    std::string name_;
+    HairMaterialState before_,after_;
+};
+const Hair::HairMaterialParams& effectiveHairMaterial(const Hair::HairSystem& system,const Hair::HairGroom& groom) {
+    if(!groom.materialName.empty())
+        if(const auto* shared=system.getSharedMaterial(groom.materialName))return *shared;
+    return groom.material;
+}
 } // namespace
+
+Result getHairMaterialParams(const std::string& name,nlohmann::json& out) {
+    if(!g_ctx)return notBound();
+    const auto& system=g_ctx->renderer.getHairSystem();
+    const auto* groom=system.getGroom(name);
+    if(!groom)return Result::fail("hair groom not found: "+name);
+    out=hair_edit::read(effectiveHairMaterial(system,*groom));
+    return Result::success();
+}
+Result updateHairMaterialParams(const std::string& name,const nlohmann::json& edits) {
+    if(!g_ctx)return notBound();
+    if(renderJobActive())return Result::fail("cannot edit hair material during render");
+    const auto& system=g_ctx->renderer.getHairSystem();
+    const auto* groom=system.getGroom(name);
+    if(!groom)return Result::fail("hair groom not found: "+name);
+    const auto& base=effectiveHairMaterial(system,*groom);
+    HairMaterialState next;
+    auto r=hair_edit::patch(edits,base,next.material);
+    if(!r.ok||hair_edit::read(next.material)==hair_edit::read(base))return r;
+    // Editing an assigned shared material makes a private override. Other grooms
+    // are untouched; undo restores both the hidden local snapshot and the link.
+    if(g_history)g_history->executeAndRecord(*g_ctx,std::make_unique<HairMaterialCommand>(
+        name,HairMaterialState{groom->material,groom->materialName},std::move(next)));
+    else applyHairMaterial(*g_ctx,name,next);
+    return Result::success();
+}
 
 Result getHairCinematicBounces(const std::string& name,unsigned& count) {
     if(!g_ctx)return notBound();
@@ -259,21 +316,21 @@ Result createHairGroom(const std::string& mesh_name, const std::string& requeste
     Hair::maybeCreateBodyManeGroom(*g_ctx, mesh_name, name, coreParams, triangles, &createdExtra);
     if (g_history) {
         if (const auto* created = system.getGroom(name)) {
-            Hair::HairGroom after(*created);
+            // Capture *all* newly authored per-groom budgets while they still
+            // exist. removeGroom erases their external cinematic registry entries.
+            std::vector<std::unique_ptr<HairGroomCommand>> commands;
+            commands.emplace_back(std::make_unique<HairGroomCommand>(std::nullopt,*created,
+                "Create hair groom " + name));
+            for (auto& eg : createdExtra) {
+                const std::string egName=eg.name;
+                commands.emplace_back(std::make_unique<HairGroomCommand>(std::nullopt,std::move(eg),
+                    "Create hair groom " + egName));
+                system.removeGroom(egName);
+            }
             system.removeGroom(name);
-            for (const auto& eg : createdExtra) system.removeGroom(eg.name);
-            g_history->runAtomic(*g_ctx, 1 + createdExtra.size(), [&] {
-                g_history->executeAndRecord(
-                    *g_ctx,
-                    std::make_unique<HairGroomCommand>(std::nullopt, std::move(after),
-                                                       "Create hair groom " + name));
-                for (auto& eg : createdExtra) {
-                    const std::string egName = eg.name;
-                    g_history->executeAndRecord(
-                        *g_ctx,
-                        std::make_unique<HairGroomCommand>(std::nullopt, std::move(eg),
-                                                           "Create hair groom " + egName));
-                }
+            g_history->runAtomic(*g_ctx, commands.size(), [&] {
+                for (auto& command:commands)
+                    g_history->executeAndRecord(*g_ctx,std::move(command));
                 return true;
             });
         }

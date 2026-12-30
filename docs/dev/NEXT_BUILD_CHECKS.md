@@ -5,7 +5,15 @@
 
 
 
-## Sayaç düzeltmesi (derleme bekliyor, tek başına derleme gerektirmez)
+## (✔ derlendi 20:58, canlı; hız FAIL → HIZ-2) SAÇ-1 · C hafif dalga, malzeme API, kaynak performans (tek artımlı Studio/Player)
+
+- Kaynak: BodyMane.{h,cpp} (3 TU), HairSystem.cpp, HairSystem_Skinning.cpp, private HorseLongGroom/HorseNeckContacts/HorseNeckSupportRuntime/HairChildSurface/HairGuideDynamicsMath/HairGuideDynamicsRuntime/HairRasterLines; RtApiHair/RtApiGameFur (Studio-only), RtIpc/RtPython/RtIpcMethodDescriptors + overlay, Renderer.cpp. /Zs 16 eşsiz config/TU exit=0, shader/SPV/kanonik asset yok. VulkanShapePass sayaç düzeltmesini aynı tek build'e dahil et.
+- Native material API: boş/atıl sinematik at ve var olan yele. python -B scripts/test/rt_hair_material_ipc.py --groom <yele> --horse-mesh <at>__Anatomy_skin --disposable-scene; 23 material_params, kısmi/invalid, no guide/child/BLAS regeneration, undo/redo/kardeş materyal ve yeni 3 uzun grubun cinematic_bounces=3. Python+IPC aynı. Saçı yeni oluştur (Add fur/hair.create use_mesh_map), yele/perçem/kuyruk gerçek C üreticisi; 111.872 uzun, 1M kısa sahne ayarı, 109.440 ayrı child root; save/reopen.
+- C yerel sahneler docs/dev/.captures/sac1/horse_sac1_c_{head,top,tail,gallop}.rtp (bin/shared ve dokularla). Sekiz c01-04_sun130/40 PNG 20:09 gerçek 1680×945/32 spp; max süreç 4,294GB, 6GB gate geçti. C dalga ve uç hafif toplanma görünüşü kullanıcı/Claude. Dörtnal Scene→Pose→Sin1Gallop→Scene→Animated→frame15; yele/kuyruk kök ≤.3mm (eski exe .000312mm), yeni canlı mesh temas/hareket; offline 2.400.960 kılavuz nokta/orta örnekte 0 giriş, RMS 17,45 mm. Fizik/çocuk GPU readback ayrı.
+- **Tam saç performansı, gizlemeden**: Material+fast_raster+capture, 4s iki pencere, gerçek viewport.frame_telemetry.frames_submitted farkı / duvar süre, clip 24 FPS hedefi değil. 20:09 C 0,311/0,314; source cache and parallel, new render.hair.raster_lines/raster_transfer sayaçları. Hedef >=30 gerçek FPS; 292 MB/kare tam raster line transferinin maliyeti hâlâ olası. C test betiği docs/dev/.captures/sac1/sac1_native_checks.py measure; diagnostics B short-only/long-only kabul sayılmaz. Yeni build ölçmeden PASS yok. Gerekirse sonraki yetkili GPU raster yolu, LOD ile gizli geçiş yok.
+- Genel rt_cinematic_character_ipc.py ve rt_sin1c_project_lifecycle.py --live --confirm-empty-scene. Rapor SAC1.md, SAC1_API.md, SAC1_GEOMETRY.md, SAC1_PERF.md. Yeni guard check_file_growth.py + audit_ipc_capabilities.py gerçek PASS. Commit ve BÖL-1/G-3 yok.
+
+## (✔ derlendi 20:58, CANLI KABUL) Sayaç düzeltmesi
 
 1. `rt_cinematic_character_ipc.py --live --confirm-empty-scene` çıkış kodu 0 olmalı. Bozuksa `optimization_evidence` içindeki `shape_fallback_calls` artık GERÇEK yavaş yolu gösterir.
 2. `rt_sin1c_project_lifecycle.py --live --confirm-empty-scene`: taban artık atsız render sonrası; attan sonra fark ≤500 MB.

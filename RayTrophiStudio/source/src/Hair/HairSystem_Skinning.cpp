@@ -149,6 +149,7 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
 
     if (anyChange) {
         ChildSurface::PaletteScope surfacePalette(boneMatrices);
+        NeckContact::Scope skinContact(posedSurface,boundLocked.size()==1&&boundLocked[0]?boundLocked[0]->geometry.get():nullptr);
         GuideDynamics::TickScope tick;
         restyleGroom(groomName, m_envForce, m_envTime);   // apply the scene force field in the Verlet
         m_bvhDirty = true;

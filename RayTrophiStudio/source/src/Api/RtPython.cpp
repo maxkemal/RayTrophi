@@ -33,6 +33,7 @@
 #include "RtRestirGiBindings.h"
 #include "Api/RtApiIndirectSource.h"
 #include "Api/RtApiHairLighting.h"
+#include "Api/RtApiHairMaterial.h"
 #include "RtUpscaleBindings.h"
 #include "RtReflectionBindings.h"
 #include "RtRigBindings.h"
@@ -5348,6 +5349,9 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["settings"] = hair_settings_to_dict(info.settings);
         unsigned lighting=0;
         if(rtapi::getHairCinematicBounces(info.name,lighting).ok) d["cinematic_bounces"]=lighting;
+        nlohmann::json physical;
+        if(rtapi::getHairMaterialParams(info.name,physical).ok)
+            d["material_params"]=py::module_::import("json").attr("loads")(physical.dump());
         if (!info.strands.empty()) {
             py::list strands_list;
             for (const auto& s : info.strands) {
@@ -5398,6 +5402,12 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         return hair_info_to_dict(info);
     }, py::arg("mesh"), py::arg("name") = "HairGroom");
     hair.def("update", [apply_hair_kwargs](const std::string& name, const py::kwargs& kwargs) {
+        if(kwargs.contains("material_params")) {
+            if(kwargs.size()!=1)throw std::runtime_error("set material_params separately from groom settings");
+            auto text=py::cast<std::string>(py::module_::import("json").attr("dumps")(kwargs["material_params"],py::arg("allow_nan")=false));
+            requireResult(rtapi::updateHairMaterialParams(name,nlohmann::json::parse(text)));
+            return;
+        }
         if(kwargs.contains("cinematic_bounces")) {
             if(kwargs.size()!=1)throw std::runtime_error("set cinematic_bounces separately from geometry settings");
             auto v=kwargs["cinematic_bounces"];

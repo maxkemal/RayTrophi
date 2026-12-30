@@ -6,6 +6,8 @@
 #include "Hair/BodyScaleHelper.h"
 #include "Hair/HairSystem.h"
 #include "HairChildSurface.h"
+#include "HairCinematicLighting.h"
+#include "HorseLongGroom.h"
 #include "Renderer.h"
 #include "Triangle.h"
 #include "scene_ui.h"
@@ -23,6 +25,77 @@ std::string uniqueManeName(const HairSystem& system, const std::string& requeste
         candidate = base + "_" + std::to_string(suffix);
     }
     return candidate;
+}
+
+// Game cards consume one *_mane group; keep its established single LOD budget.
+// Cinematic has three distinct native grooms, so forelock guides never steal a
+// mane child's nearest-3 slots at the poll and each material can be edited.
+bool createHorseLong(UIContext& ctx,const std::string& base,
+                     const std::vector<std::shared_ptr<Triangle>>& tris,bool cinematic,
+                     std::vector<HairGroom>* out,bool initCoat) {
+    if(tris.empty())return false;
+    const float scale=meshBindHeightOf(tris)/HorseLong::ReferenceHeight;
+    if(!(scale>1e-5f))return false;
+    auto cv=[](const Vec3& v){return HorseLong::V{v.x,v.y,v.z};};
+    auto vec=[](HorseLong::V v){return Vec3(v.x,v.y,v.z);};
+    std::vector<HorseLong::Triangle> surface(tris.size());
+    for(size_t i=0;i<tris.size();++i)for(int j=0;j<3;++j){
+        surface[i].p[j]=cv(tris[i]->getOriginalVertexPosition(j)/scale);
+        surface[i].n[j]=cv(tris[i]->getOriginalVertexNormal(j));
+    }
+    auto groups=HorseLong::build(surface);
+    if(std::any_of(groups.begin(),groups.end(),[](const auto& g){return g.guides.empty();})){
+        SCENE_LOG_WARN("[BodyMane] Horse root surface missing; retaining legacy mane fallback");return false;
+    }
+    auto& sys=ctx.renderer.getHairSystem();
+    const auto xf=tris.front()->getTransformMatrix(),nx=xf.inverse().transpose();
+    for(unsigned groomID=0;groomID<(cinematic?3u:1u);++groomID){
+        HairGroom g;g.name=uniqueManeName(sys,base+(groomID==2?"_tail":groomID==1?"_forelock":"_mane"));
+        g.initialMeshTransform=xf;g.transform.setIdentity();g.boundMeshName=tris.front()->getNodeName();
+        auto& mp=g.params;mp.useMeshMap=false;mp.useDynamics=true;mp.interpolatedPerGuide=HorseLong::Children;
+        mp.pointsPerStrand=HorseLong::Points;mp.useBSpline=true;mp.subdivisions=0;mp.rootRadius=(groomID==2?.000088f:.000079f)*scale;mp.tipRadius=.000007f*scale;
+        mp.clumpiness=.33f;mp.gravity=0.f;mp.forceInfluence=0;mp.childRadius=.012f*scale;
+        mp.frizz=.003f;mp.roughness=.005f;mp.physicsMass=1;mp.physicsDamping=.95f;mp.physicsStiffness=.10f;
+        auto& m=g.material;m.colorMode=HairMaterialParams::ColorMode::MELANIN;m.melanin=.31f;m.melaninRedness=.12f;
+        m.randomValue=.035f;m.randomHue=.018f;m.roughness=.16f;m.radialRoughness=.22f;m.specularTint=.10f;
+        m.tint=0;m.ior=1.46f;m.diffuseSoftness=.33f;
+        std::vector<std::shared_ptr<Triangle>> bound;std::vector<float> lens;
+        for(unsigned k=(cinematic?groomID:0u);k<(cinematic?groomID+1:3u);++k){
+            const auto& group=groups[k];uint32_t baseSlot=uint32_t(bound.size());
+            for(auto f:group.faces)bound.push_back(tris[f]);
+            for(const auto& q:group.guides){
+                const auto& tri=*tris[group.faces[q.slot]];const float w=1-q.u-q.v;
+                HairStrand s{};s.strandID=uint32_t(g.guides.size());s.type=StrandType::GUIDE;
+                s.meshMaterialID=tri.getMaterialID();s.materialID=mp.defaultMaterialID;s.randomSeed=q.seed;
+                s.triangleIndex=baseSlot+q.slot;s.barycentricUV=Vec2(q.u,q.v);
+                s.rootUV=tri.t_ref(0)*w+tri.t_ref(1)*q.u+tri.t_ref(2)*q.v;
+                s.rootNormal=ChildSurface::unit(nx.transform_vector(tri.getOriginalVertexNormal(0)*w+tri.getOriginalVertexNormal(1)*q.u+tri.getOriginalVertexNormal(2)*q.v),Vec3(0,1,0));
+                s.rootRadius=q.r0*scale;s.tipRadius=q.r1*scale;s.hasCoatColor=false;
+                s.baseRootPos=xf.transform_point(vec(q.p[0])*scale);
+                for(unsigned j=0;j<HorseLong::Points;++j){
+                    float u=float(j)/(HorseLong::Points-1);auto p=xf.transform_point(vec(q.p[j])*scale);
+                    s.points.push_back({p,HorseLong::radius(q,u)*scale,u});s.groomedPositions.push_back(p);
+                }
+                s.baseLength=s.length();s.restGroomedPositions=s.groomedPositions;
+                lens.push_back(s.baseLength);g.guides.push_back(std::move(s));
+            }
+        }
+        mp.guideCount=uint32_t(g.guides.size());std::nth_element(lens.begin(),lens.begin()+lens.size()/2,lens.end());mp.length=lens[lens.size()/2];
+        g.bound.build(bound);const auto name=g.name;
+        if(!sys.appendGroom(std::move(g)))return false;
+        CinematicLighting::set(sys,name,3);
+        auto* added=sys.getGroom(name);
+        // Capture bind curves once; re-pose immediately if authored mid-animation.
+        // Future ticks still use the same fixed-step guide collision/latency solver.
+        if(added->bound.hasSkinData())sys.updateSkinnedGroom(name,ctx.renderer.finalBoneMatrices);
+        else sys.regenerateInterpolated(name);
+        if(out)out->push_back(*added);
+    }
+    if(auto* coat=initCoat?sys.getGroom(base):nullptr;coat&&coat->boundMeshName==tris.front()->getNodeName()&&coat->params.useMeshMap){
+        auto& m=coat->material;m.roughness=.34f;m.radialRoughness=.36f;m.specularTint=.76f;
+        m.tint=.25f;m.tintColor=Vec3(1,.78f,.56f); // packed per-root bay colour is retained
+    }
+    return true;
 }
 
 struct TriCache {
@@ -136,7 +209,7 @@ void maybeCreateBodyManeGroom(UIContext& ctx,
                               const std::string& base_groom_name,
                               const HairGenerationParams& base_params,
                               const std::vector<std::shared_ptr<Triangle>>& triangles,
-                              std::vector<HairGroom>* out_created) {
+                              std::vector<HairGroom>* out_created,bool initialize_created_coat) {
     const std::string cinematicSuffix="__Anatomy_skin",gameSuffix="_Body";
     const bool cinematic=mesh_name.size()>cinematicSuffix.size()&&mesh_name.ends_with(cinematicSuffix);
     const bool game=mesh_name.size()>gameSuffix.size()&&mesh_name.ends_with(gameSuffix);
@@ -174,6 +247,8 @@ void maybeCreateBodyManeGroom(UIContext& ctx,
         SCENE_LOG_WARN("[BodyMane] Invalid mane.crest for rig '" + rigTemplateId + "'");
         return;
     }
+
+    if(rigTemplateId=="horse"&&createHorseLong(ctx,base_groom_name,triangles,cinematic,out_created,initialize_created_coat))return;
 
     const float tmplH = Hair::templateBindHeightOf(rigTemplateId);
     const float bodyH = Hair::meshBindHeightOf(triangles);

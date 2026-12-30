@@ -86,6 +86,7 @@ checkpoints, not proof that a later build/listening/physics gate passed.
 | [CONTROL_RIG_STUDIO.md](CONTROL_RIG_STUDIO.md) | **AKTİF 2026-12-28:** Canlı ve araç için tek kol sistemi (Maya/Blender düzeyi): mevcut panel incelemesi, sözleşme, ekran, paketler K1–K8 |
 | [VEHICLE_STUDIO.md](VEHICLE_STUDIO.md) | Araç üretimi: kaporta işlemleri, montaj, tam fizik, panel; paketler V1–V5 |
 | [ANATOMY_WORK_PACKAGES.md](ANATOMY_WORK_PACKAGES.md) | **AKTİF 2026-12-29:** Anatomi paketleri AN-1–AN-6: at arka bacağı kasları, deri sürme, veteriner eğitim kipi; kabul akışı |
+| [SAC1.md](SAC1.md) | **ARŞİV 2026-12-30:** At yelesi/kuyruğu, saç malzemesi IPC; ayrıntı `SAC1_API`, `SAC1_GEOMETRY`, `SAC1_PERF`; hız işi HIZ-2'de |
 | [MOTION_QUALITY.md](MOTION_QUALITY.md) | **REFERANS:** Dört ayaklı hareket denetçisi: ölçüler, sürüm karşılaştırma, en kötü bulgular |
 | [SKIN_EFFECTS_D1K.md](SKIN_EFFECTS_D1K.md) | **REFERANS:** Kaslardan deri düzeltmesi, açı ızgarasıyla eğitim ve ölçümler |
 | [MUSCLE_RELIEF_D1L.md](MUSCLE_RELIEF_D1L.md) | **REFERANS:** Kalçada sık ağ, kas olukları ve ondan pişen normal; ölçümler |

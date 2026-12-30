@@ -46,9 +46,11 @@
 | Codex (fault_timing) | `author_wide_rooms.py` | Doğu odası arızalı ışık zamanlaması | 2026-12-11 |
 | Antigravity R2 | `Backend/VulkanRestirGi.{h,cpp}`, `Backend/RestirGiTypes.h`, `Backend/RestirGiSettingsJson.h`, `VulkanBackend.h` (1 ileri bildirim + 1 işaretçi), `VulkanRealtimeDenoiserAdapter.cpp`, `VulkanBackend.cpp` (dtor), `Api/RtApiRestirGi.{h,cpp}`, `Api/RtIpcRestirGi.{h,cpp}`, `Api/RtRestirGiBindings.{h,cpp}`, `Api/RtIpc.cpp`, `Api/RtIpcSecurity.cpp`, `Api/RtPlayerIpcPolicy.h`, `Api/RtIpcMethodDescriptors.cpp`, `Api/RtPython.cpp`, `UI/RestirGiControls.cpp`, `UI/scene_ui.cpp`, `Core/ProjectManager.cpp`, `Core/RuntimeSceneViewer.cpp`, iki `.vcxproj`, `scripts/test/rt_restir_gi_ipc.py` | R2: ReSTIR GI C++ host/API/IPC/UI/kayıt | 2026-12-29 |
 
-- **25 Aralık Claude:** `%TEMP%\rt_claude_render` (Valley kopyası), `rt_claude_player`, `rt_claude_plan` derinlik geçişi ölçümü ve Vadi yol birleştirmesi için duruyor; o işler bitince silinecek.
+- **Claude, 30 Aralık:** `%TEMP%\rt_claude_plan` (Vadi patika/nehir planı, 0,14 GB) duruyor; Vadi yol işi bitince silinir. `rt_claude_render` ve `rt_claude_player` silindi.
 
 ## 2. Arayüz değişiklikleri (son derlemeden sonrakiler)
+
+- SAÇ-1 · hair.get material_params (23 RTP alanı), hair.update material_params kısmi atomik, mevcut material adı/geometry roughness/cinematic_bounces ayrı; IPC+Python/undo. Shader/push/descriptor layout sabit.
 
 - HIZ-1 — shape shader binding1 mevcut layout içinde weights SSBO, static records cache ve batch komut; `rig.anatomy.get` CPU demand tanıları, gpu_readback=false. Shader `mesh_shapes.spv` aynı sürümle alınır.
 
@@ -82,6 +84,8 @@
 - D3-E Antigravity · `WheelTrackFeedback` sonuna `peakTractionN`.
 
 ## 3. Derleme bekleyen işler
+
+- SAÇ-1 — BodyMane/HairSystem/Skinning + private HorseLongGroom, HorseNeckContacts/Support, HairRasterLines/dynamics; RtApiHair/RtApiGameFur/RtIpc/RtPython/descriptor + Renderer. /Zs 16/16, guard ve audit PASS. Tek artımlı build, sayaç düzeltmesiyle birlikte; API undo/redo, C yeni at/temas, tam kürk ≥30 FPS canlı. docs/dev/SAC1.md, NEXT_BUILD_CHECKS.md.
 
 
 
@@ -246,8 +250,8 @@ BİLGİ (Claude) | `atmosphere_aerial_froxel.comp`, `raster_post.comp`, `raygen.
 
 BİLGİ (Claude) | İSK-1B KABUL: `horse_body.json` 31 kas hacimli (26'sı tahmin). KAT-1 bütün at aşamasında doğrudan kullanır.
 
+GOREV: CODEX (Claude, 30 Aralık) `TESLIM: HIZ-2` | SAÇ-1 yele/malzeme/temas canlı geçti; hız 0,63 kare/s FAIL ve `hair.update` taranmış saçı dik üretiyor. Tarif `ANATOMY_WORK_PACKAGES.md` HIZ-2 (6 madde). SAÇ-1 commit edildiyse üstüne yaz, edilmediyse dosyalarını koru. Tek TESLIM, sonra DUR.
+BİLGİ (Claude, bütün ajanlar) | Yeni bekçi `scripts/check_file_growth.py`: 2000 satırı geçen dosya büyümez (+30 satır/+3000 karakter bağlantı payı), FAIL veren iş teslim edilemez; `audit_ipc_capabilities.py` onu da koşar. SAÇ-1 dahil. CLAUDE.md §2b.
+SIRADAKİ: CODEX `BÖL-1` (kullanıcı onayladı) | HIZ-2 KABUL edilip commitlenince başlar, önce DEĞİL: aynı dosyalara dokunuyor. Tarif `ANATOMY_WORK_PACKAGES.md` BÖL-1. Sonra FIRÇA-1, BÖL-2 (`scene_data.h`), G-3.
 
-
-
-
-GOREV: CODEX (Claude, 30 Aralık) `TESLIM: SAÇ-1` | SİN-1C KABUL (canlı). Kullanıcı isteği: saç parlaması + hacimli yele/kuyruk. Shader sağlam, malzeme fazla pürüzlü; saç malzemesi IPC'de yok; geometri motorun saç yolunda. Tarif `ANATOMY_WORK_PACKAGES.md` SAÇ-1 (5 madde); G-3 damar SONRAKİ iş, şimdi başlama. `VulkanShapePass.cpp` sayaç satırını koru. Tek TESLIM, sonra DUR.
+NOT: SAÇ-1 | Kullanıcı 20:40: yele/kuyruk hafif dalgalı bukleler, çocuk kıllar tabanda ayrık ve uçta biraz birleşik. A/B'den sonra bu yeni görsel tarif C adayı olarak aynı üreticiye işleniyor. Shader yok; 30 FPS tam kürk ölçümü 0,3 FPS (CPU raster çocuk yeniden üretimi), düzeltme dar Renderer upload + HairChildSurface/guide sim yolu. G-3 yok.

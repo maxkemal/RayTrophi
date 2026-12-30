@@ -988,7 +988,7 @@ Teslim: aynı üç açı + `/Zs` + tek derleme listesi. Kullanıcı 1, 2, 8 ve b
 
 > **SİN-1C canlı sonuç:** poz sızıntısı bitti (3 geçiş, deri 0,000 mm, görüntü farkı gürültü kadar). Sinematik dörtnal/yürüyüş 28 → 42 kare/sn, `static_upload` 0; kürk kökü dinlenme ve yuvarlanma ≤0,001 mm. At sahnesi render'da ~4,2 GB. Kapanınca kalan 1,10 GB; atsız boş render da 1,23 GB bırakıyor, yani attan kalan yok. Kas verisi GPU'da canlı (efor 0/2 görüntüyü değiştiriyor). Karın bantları gitti. Kalan iki görünüm kusuru G-3 madde 6'da.
 
-> **Sıra (2026-12-30, gece):** SİN-1C ✔ → **SAÇ-1 yele/parlama (Codex'te)** → G-3 damar → Y-1/Y-2 yüz → kurt.
+> **Sıra (2026-12-30, gece):** SİN-1C ✔ → **SAÇ-1 yele/parlama (Codex'te)** → BÖL-1 → FIRÇA-1 → BÖL-2 → G-3 damar → Y-1/Y-2 yüz → kurt.
 
 ### SAÇ-1 · Parlayan, hacimli yele ve kuyruk (CODEX, sıra 1; G-3'ten önce)
 
@@ -1005,7 +1005,68 @@ Yalnız ışığı değiştirmek etkisiz; 0,16 / 0,22 / 0,1 ve `tint` 0 ile ış
 
 Kabul görüntüsü: baş yakın plan, önden/üstten yele (kalınlık görünsün), arkadan kuyruk, dörtnal. Her birinde iki güneş açısı: parlama bandı ışıkla yer değiştirmeli. `/Zs` + derleme listesi, commit yok.
 
-### G-3 · Damar + iki render kusuru (CODEX, sıra 2)
+### HIZ-2 · Tam kürkle canlı hız + `hair.update` taramayı silmesin (Codex, BÖL-1'den ÖNCE)
+
+**20:58 derlemesinde canlı ölçüm (Material + fast_raster, 1M kısa + 111.872 uzun tel, dörtnal):** 0,63 kare/s
+(eski 0,31). Kare 1.614 ms: `render.hair.upload` ~1.300, `sim.hair.step` toplam ~230/kare (4 grup), `raster_lines` ~430,
+`raster_transfer` ~91. Yani yüklemenin **~780 ms'si sayaçsız** ve raster bloğunun DIŞINDA. Yalnız uzun 1,49;
+yalnız kısa 0,82 kare/s.
+
+1. **Sayaçsız 780 ms:** `uploadHairToGPU` Material görünümünde de Vulkan RT yolunu her kare koşuyor (grup başına ikinci
+   `ChildSurface::Surface` kurulumu + `append` + `uploadHairGuidesGPU`). Önce alt sayaç koy, sonra kaldır: ekranda RT saç
+   çizilmiyorsa RT yüklemesi ERTELENİR; Rendered'a geçişte ve `render.start`'ta güncel pozla BİR kez yapılır.
+   Sinsi arıza: ilk render eski pozun saçını gösterir. Kabul testi: oynat → dur → render ile taze açılış → aynı kare farksız.
+2. **Aynı yüzey karede bir kez:** sim, raster ve RT aynı pozlanmış yüzeyi ayrı ayrı kuruyor. Kare başına tek kurulum;
+   dinlenme verisi, CDF ve en yakın üç kılavuz poz değişince yeniden hesaplanmaz.
+3. **Telleri ekran kartında üret:** raster yolu kareye ~292 MB CPU çizgisi yazmasın. RT'nin `hair_expand` kuralı raster
+   aygıtında da çalışsın; CPU yalnız kılavuz + pozlanmış yüzeyi yollasın. RT ile raster aynı telleri göstermeli (tek ortak
+   GLSL, kopya değil). Yeni iş yeni dar modülde; `Renderer.cpp`, `VulkanBackend.cpp` yalnız çağrı satırı.
+4. **`hair.update` hatası:** `updateHairGroom` her çağrıda `regenerateGroom` koşuyor; yalnız `visible` değişince bile
+   kılavuzlar normal boyunca DİK üretiliyor, taranmış yele kirpi oluyor (canlı görüldü). Düzelt: `visible` geometriye
+   dokunmaz; stil alanları (clumpiness, curl, wave, frizz, çocuk sayısı/yarıçapı, kalınlık, fizik) mevcut kılavuzla
+   restyle/çocuk üretimi yapar; yalnız kılavuz sayısı, nokta sayısı, tohum/maske değişimi yeniden üretir. `apply_preset`
+   aynı yoldan geçer. Test: gizle/göster ve clumpiness sonrası `hair.get include_strands` taranmış noktaları bit eşit.
+5. **Görünüm (küçük, yalnız varsayılan malzeme/üretici):** yele parlaması gri-gümüş ve geniş; koyu yelede dar ve daha
+   sönük olmalı. Tutam uçları küt kesik; uçta kılavuz boyu dağılıp incelmeli. Shader'a dokunma.
+
+6. **Kayıttan açılan atta yavaş şekil yolu:** aynı ölçümde `accel.vulkan_shape.fallback` 6 karede 12 kez, ~8 ms/çağrı;
+   yeni kurulan atta (kürksüz canlı test) 0. Sahne açılışından sonra şekil bağı neden kurulmuyor, bul ve düzelt.
+
+Kabul: tam kürk ≥30 kare/s, tel/görünürlük/LOD düşürmeden; tutmazsa kalan süreyi sayaçlarla göster, PASS yazma.
+Kök ≤0,3 mm, yele boyna girmez, RT görüntüsü değişmez, bellek ≤6 GB. Bekçi + IPC audit PASS, `/Zs`. Shader `.spv` iki yere.
+Commit yok, tek TESLIM, sonra DUR.
+
+### BÖL-1 · RtIpc ve RtPython alanlara ayrılır (CODEX, SAÇ-1 kabulünden sonra, FIRÇA-1'den ÖNCE)
+
+Anatomi işi değil, ama bundan sonraki her paket bu iki dosyaya dokunuyor.
+
+1. `RtIpc.cpp` (9.555 satır, 515 `method ==` dalı): `terrain` 48, `viewport` 40, `fluid` 33, `render` 31, `scene` 30, `world` 28, `camera` 21, `anim` 21, `hair` 15 dalları alan başına `RtIpc<Alan>.cpp`'ye. Kalıp hazır: `dispatchControlIpc`. Hedef ≤3.500 satır.
+2. `RtPython.cpp` (8.669): aynı alanlar `RtPython<Alan>.cpp`'ye. Hedef ≤3.500 satır.
+3. **Saf taşıma:** davranış, ad, hata metni, dal sırası değişmez; ortak yardımcı tek yerde, kopya yok. İki ön ek aynı dalı paylaşıyorsa önce onu yaz.
+4. Kanıt: üretilen `RtIpcMethodDescriptors.cpp` önce/sonra bayt eşit; IPC metot kümesi ve Python ad kümesi eşit; `/Zs` Studio + Player; yeni .cpp'ler iki vcxproj'da doğru hedefte.
+5. Bitince `check_file_growth.py --lower`. Tek derleme, tek commit; başka iş karıştırma.
+
+### BÖL-2 · `scene_data.h` gövdeleri .cpp'ye iner (CODEX, BÖL-1 ve FIRÇA-1 kabulünden sonra)
+
+Ölçüm (2026-12-30): 11.095 satır; `struct SceneData` içinde ~227 fonksiyon gövdesi ~8.900 satır tutuyor. 196 .cpp doğrudan içeriyor, 1 Ekim'den beri 33 commit'te değişti: her değişiklik hepsini yeniden derletiyor. En büyükleri: `syncSimulationRenderVolumes` 1.262, `updateSimulationTimeline` 445, `computeSimConfigSignature` 394, `ensureRigidBodySystem` 303 satır.
+
+1. **Yalnız gövdeler taşınır.** Üye değişken adı, türü, sırası, varsayılanı ve iç struct'lar AYNEN kalır; `sizeof(SceneData)` önce/sonra eşit (tek dosyalık denetim). Başlıkta bildirim kalır.
+2. Hedef `source/src/Scene/SceneData<Alan>.cpp`, her biri ≤2.000 satır: RenderVolumes (sis/yüzey/hacim), Timeline (zaman çizgisi, kare önbelleği, disk pişirme), RigidBodies (gövde, kırılma), Coupling (akışkan bağı, erime, SDF), Particles (bağ, ön ayar), Signatures (imza/hash), Lifecycle (`clear`, silme, sıkıştırma). Ad listesini ve hedefini önce nota yaz.
+3. Şablonlar, 3 satırı geçmeyen okuyucular ve ölçülmüş sıcak iç döngü çağrıları başlıkta kalabilir. LTCG kapalı: parçacık ya da köşe başına çağrılan küçük fonksiyonu .cpp'ye alma.
+4. **Tuzaklar:** gövdedeki `static` yerel değişken tek kopya kalmalı; varsayılan argüman yalnız bildirimde; `#ifdef RT_PLAYER` dalları iki hedefte aynı sonuç verir; başlıktan include silmek AYRI adım, bu pakette yalnız artık kullanılmadığı `/Zs` ile kanıtlanan silinir.
+5. Hedef: başlık ≤2.500 satır. Yeni .cpp'ler Studio ve Player vcxproj'da. Studio + Player `/Zs`, içeren bütün TU'lar bir kez (paralel, parçalara bölünmüş). `check_file_growth.py --lower`.
+6. Bir kez uzun TAM derleme ister; kullanıcıya baştan söyle, başka işle aynı partiye koyma. Derleme sonrası canlı: sıvı, gaz, rigid, kırılma ve disk önbelleği için mevcut kısa IPC testleri; önce/sonra kare süresi (gerileme ≤%3).
+7. **Sinsi:** eski .obj. Link geçse de davranış tuhafsa `check_stale_objects.py` koş.
+
+Sonraki adaylar (tarifsiz): `scene_ui.cpp` → `VulkanBackend.cpp` (parça parça, her parçada canlı test) → `Renderer.cpp`. `globals.h` acil değil.
+
+### FIRÇA-1 · Saç fırçaları script'e açılır (CODEX, SAÇ-1 kabulünden sonra)
+
+1. `HairPaintMode` 14 kip taşır (ADD, REMOVE, CUT, COMB, LENGTH, DENSITY, CLUMP, PUFF, WAVE, FRIZZ, SMOOTH, PINCH, SPREAD, BRAID), hepsi yalnız `HairUI`'de. Fırça mantığını panelden çekirdeğe taşı, tek yöntem aç: `hair.stroke` (groom, kip, dünya noktaları, yarıçap, şiddet, yumuşaklık, kip ayarları); panel aynı çekirdeği çağırır, ikinci kopya yok. Örnek: `sculpt.stroke`. Bir vuruş = bir geri alma.
+2. `clumpiness/curl/wave/frizz/roughness` zaten `hair.update`'te açık; yelede yalnız clumpiness ve az frizz kullanılmış, dalga ve kıvrım 0. SAÇ-1 yelesini bunlarla ve fırçalarla son kez şekillendir, önce/sonra görüntüsü ver.
+3. Test: boş sahnede her kip bir vuruş, ölçülen etki + geri alma; beş dokunuş (çekirdek, IPC, Python, yetki, tarif) tam.
+
+### G-3 · Damar + iki render kusuru (CODEX, sıra 3)
 
 Tanım §6 madde 2'dedir; bağlayıcıdır: **gerçek kabarıklık**, renk/çizgi/normal hilesi yok.
 

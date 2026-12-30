@@ -603,4 +603,6 @@ def audit_workflow_recipes(known_methods):
     return broken
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import check_file_growth
+    result = main()
+    sys.exit(check_file_growth.main() or result)

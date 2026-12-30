@@ -88,8 +88,8 @@ struct Surface {
         const Matrix4x4 toLocal=skinned?Matrix4x4::identity():g.transform.inverse();
         const Matrix4x4 bind=skinned?g.initialMeshTransform:Matrix4x4::identity();
         std::unordered_map<const TriangleMesh*,uint32_t> offsets;
-        slotFace.assign(g.bound.size(),none); allFaces.reserve(g.bound.size()); faces.reserve(g.bound.size());
-        double total=0; std::vector<double> cumulative; cumulative.reserve(g.bound.size());
+        slotFace.assign(g.bound.size(),none); allFaces.reserve(g.bound.size()); if(buildGuides) faces.reserve(g.bound.size());
+        double total=0; std::vector<double> cumulative; if(buildGuides) cumulative.reserve(g.bound.size());
         for(size_t slot=0;slot<g.bound.size();++slot){
             Triangle scratch; const Triangle* tri=g.bound.resolve(locked,slot,scratch); if(!tri) continue;
             Face f{}; f.slot=uint32_t(slot); f.material=tri->getMaterialID();
@@ -110,6 +110,7 @@ struct Surface {
                     f.v[j]=uint32_t(vertices.size()); vertices.push_back(v);}
             }
             slotFace[slot]=uint32_t(allFaces.size()); allFaces.push_back(f);
+            if(!buildGuides)continue; // pose/contact callers use allFaces, never the sampling CDF
             const Vertex &a=vertices[f.v[0]],&b=vertices[f.v[1]],&c=vertices[f.v[2]];
             float area=.5f*Vec3::cross(b.rest-a.rest,c.rest-a.rest).length();
             if(a.len>=0 && b.len>=0 && c.len>=0){if((std::max)({a.len,b.len,c.len})<.001f) continue;
@@ -139,6 +140,11 @@ struct Surface {
             if(far!=none&&delta*delta<=d[2]){stack[n]=far;bound[n++]=delta*delta;}if(near!=none){stack[n]=near;bound[n++]=0;}}
         float sum=0;for(int i=0;i<3;++i){if(s.guides[i]!=none){s.weight[i]=1.f/(std::max)(d[i],1e-8f);sum+=s.weight[i];}else s.guides[i]=s.guides[0];}for(float& w:s.weight)w/=sum;
     }
+    void evaluatePose(const Face& f,float u,float v,Sample& s)const{
+        const auto &a=vertices[f.v[0]],&b=vertices[f.v[1]],&c=vertices[f.v[2]];
+        s.root=mix(f,&Vertex::p,u,v);s.n=unit(mix(f,&Vertex::n,u,v),unit(Vec3::cross(b.p-a.p,c.p-a.p),Vec3(0,1,0)));s.t=tangent(b.p-a.p,s.n);
+        s.hasDir=a.hasDir&&b.hasDir&&c.hasDir;s.dir=mix(f,&Vertex::dir,u,v);s.hasColor=a.hasColor&&b.hasColor&&c.hasColor;s.color=mix(f,&Vertex::color,u,v);
+    }
     bool sample(Rng& rng,Sample& s)const{if(!valid())return false;
         // Deterministic rejection clips partially bare triangles without moving
         // accepted roots off the triangle, and preserves map density weighting.
@@ -146,8 +152,7 @@ struct Surface {
             auto it=std::upper_bound(faces.begin(),faces.end(),r,[](float a,const Face& f){return a<f.cdf;});size_t i=(std::min)(size_t(it-faces.begin()),faces.size()-1);const Face& f=faces[i];
             const Vertex &a=vertices[f.v[0]],&b=vertices[f.v[1]],&c=vertices[f.v[2]];float w=1.f-u-v;
             s.len=a.len*w+b.len*u+c.len*v;if(a.len>=0&&b.len>=0&&c.len>=0&&s.len<.001f)continue;
-            s.root=mix(f,&Vertex::p,u,v);s.n=unit(mix(f,&Vertex::n,u,v),unit(Vec3::cross(b.p-a.p,c.p-a.p),Vec3(0,1,0)));s.t=tangent(b.p-a.p,s.n);
-            s.hasDir=a.hasDir&&b.hasDir&&c.hasDir;s.dir=mix(f,&Vertex::dir,u,v);s.hasColor=a.hasColor&&b.hasColor&&c.hasColor;s.color=mix(f,&Vertex::color,u,v);
+            evaluatePose(f,u,v,s);
             s.u=u;s.v=v;s.face=uint32_t(i);nearest(mix(f,&Vertex::rest,u,v),s);return true;
         }return false;
     }
@@ -167,9 +172,7 @@ struct Surface {
 // exact current palette. Renderer uploads receive the same palette explicitly.
 inline thread_local const std::vector<Matrix4x4>* activePalette=nullptr;
 struct PaletteScope{const std::vector<Matrix4x4>* old;explicit PaletteScope(const std::vector<Matrix4x4>& p):old(activePalette){activePalette=&p;}~PaletteScope(){activePalette=old;}};
-inline void generate(HairStrand& child,const HairGroom& g,const Surface& surface,uint32_t gi,uint32_t ci,uint32_t seed){
-    if(!surface.valid()){if(surface.hasSurface())child.points.clear();else generateChildStrand(child,g.guides[gi],gi,ci,g.params,seed);return;}
-    Rng rng(seed+gi*2654435761u+(ci+1u)*2246822519u);Sample s;child.points.clear();if(!surface.sample(rng,s))return;
+inline void generateSampled(HairStrand& child,const HairGroom& g,const Surface& surface,const Sample& s,Rng& rng){
     const Face& f=surface.faces[s.face];const HairStrand& a=g.guides[s.guides[0]];child.type=StrandType::INTERPOLATED;child.materialID=a.materialID;child.meshMaterialID=f.material;
     child.triangleIndex=f.slot;child.barycentricUV=Vec2(s.u,s.v);child.baseRootPos=s.root;child.rootNormal=s.n;
     child.rootUV=Vec2(f.uv[0].u*(1.f-s.u-s.v)+f.uv[1].u*s.u+f.uv[2].u*s.v,f.uv[0].v*(1.f-s.u-s.v)+f.uv[1].v*s.u+f.uv[2].v*s.v);
@@ -184,5 +187,10 @@ inline void generate(HairStrand& child,const HairGroom& g,const Surface& surface
         if(g.params.frizz>0.f){float jx=rng.next()-.5f,jy=rng.next()-.5f,jz=rng.next()-.5f;pos=pos+(s.t*jx+bit*jy+s.n*jz)*(g.params.frizz*t*.01f);}
         float radius=0;for(int k=0;k<3;++k)radius+=pt(k,p).radius*s.weight[k];child.points[p].v_coord=t;child.points[p].position=pos;child.points[p].radius=radius*(.7f+.3f*rng.next());}
     child.rootRadius=child.points.empty()?0.f:child.points[0].radius;
+}
+inline void generate(HairStrand& child,const HairGroom& g,const Surface& surface,uint32_t gi,uint32_t ci,uint32_t seed){
+    if(!surface.valid()){if(surface.hasSurface())child.points.clear();else generateChildStrand(child,g.guides[gi],gi,ci,g.params,seed);return;}
+    Rng rng(seed+gi*2654435761u+(ci+1u)*2246822519u);Sample s;child.points.clear();if(!surface.sample(rng,s))return;
+    generateSampled(child,g,surface,s,rng);
 }
 }

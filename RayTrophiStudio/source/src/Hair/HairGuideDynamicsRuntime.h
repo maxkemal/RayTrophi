@@ -1,5 +1,6 @@
 #pragma once
 #include "HairGuideDynamicsMath.h"
+#include "HorseNeckSupportRuntime.h"
 #include "Hair/HairSystem.h"
 #include "TriangleMesh.h"
 #include "Transform.h"
@@ -8,9 +9,10 @@
 #include <string>
 #include <cstring>
 namespace Hair::GuideDynamics {
-struct Frame {double time=0;bool published=false,running=false;std::unordered_map<std::string,std::vector<Capsule>> body;};
+struct Frame {double time=0;bool published=false,running=false;std::unordered_map<std::string,std::vector<Capsule>> body;std::unordered_map<std::string,float> horseScale;};
 struct GroomState {
     FixedClock clock;Model simulation;std::vector<Vec3> lastGoals,lastNormals;std::vector<Capsule> lastCaps;
+    NeckContact::State neck;
     uint64_t poseHash=0;double forceTime=0;bool poseReady=false;
 };
 struct System {Frame frame,rigidFrame;std::unordered_map<std::string,GroomState> grooms;};
@@ -44,6 +46,13 @@ inline bool solve(HairSystem& sys,HairGroom& groom,const std::vector<Vec3>& styl
     if(fresh){sim.count=count;sim.points=P;sim.active=active;sim.p=sim.prev=styled;sim.goals=styled;sim.lengths=lengths;sim.normals=normals;sim.neighbors=neighborPairs(roots,active,std::clamp(groom.params.childRadius*2.f,.004f,.045f));st.lastGoals=styled;st.lastNormals=normals;st.lastCaps=curCaps;st.clock={};}
     bool rebase=false;std::vector<Tick> ticks;
     if(ticking&&frame.published)ticks=st.clock.sample(frame.time,frame.running,rebase);
+    const auto horse=frame.horseScale.find(groom.boundMeshName);
+    const bool contact=horse!=frame.horseScale.end()&&NeckContact::prepare(st.neck,groom,horse->second);
+    const float margin=contact?.004f*horse->second*groom.initialMeshTransform.transform_vector(Vec3(1,0,0)).length():0;
+    if(contact)NeckContact::capture(st.neck);
+    auto constrainSkin=[&](const std::vector<NeckContact::Plane>& planes){
+        for(auto gi:st.neck.active){size_t b=size_t(gi)*P;NeckContact::project(sim.p.data()+b,sim.prev.data()+b,st.neck.support.data()+b,P,margin,[&](unsigned i){return planes[i];});}
+    };
     // UI restyle/paused seek carries the old offset into the new goal; it never
     // advances Verlet and never introduces velocity from a setting change.
     if(!ticking||rebase||!frame.published||!frame.running){for(size_t i=0;i<styled.size();++i){const auto d=styled[i]-st.lastGoals[i];sim.p[i]+=d;sim.prev[i]+=d;}}
@@ -53,10 +62,29 @@ inline bool solve(HairSystem& sys,HairGroom& groom,const std::vector<Vec3>& styl
         sim.lengths=lengths;std::vector<Capsule> stepCaps;stepCaps.reserve(curCaps.size());for(size_t i=0;i<curCaps.size();++i)stepCaps.push_back(interpolate(st.lastCaps[i],curCaps[i],tick.alpha));
         Params q;q.damping=std::clamp(groom.params.physicsDamping,0.f,1.f);q.restore=std::clamp(groom.params.physicsStiffness/std::max(groom.params.physicsMass,.05f),0.f,1.f);q.clear=std::max(.0005f,groom.params.rootRadius);sampleTime=tick.seconds;
         sim.simulate(q,stepCaps,[&](Vec3 p,Vec3 v){return (force&&groom.params.forceInfluence>0.f)?force(p,v)*(groom.params.forceInfluence*5.f):Vec3(0.f);});sampleTime=std::numeric_limits<double>::quiet_NaN();
+        if(contact)constrainSkin(NeckContact::between(st.neck,tick.alpha));
     }
+    if(contact&&(fresh||rebase)&&ticks.empty())constrainSkin(st.neck.now);
     // Render-time roots follow the exact current face even on a 120 Hz frame
     // with no fixed tick. The interpolation offset is presentation-only.
     for(uint32_t g=0;g<count;++g){auto& strand=groom.guides[g];size_t base=size_t(g)*P;strand.prevPositions.resize(P);const auto d=styled[base]-sim.p[base];for(uint32_t k=0;k<P;++k){size_t i=base+k;strand.points[k].position=(k==0||!active[g])?styled[i]:sim.p[i]+d*(1.f-float(k)/float(P-1));strand.prevPositions[k]=sim.prev[i];}}
+    // Resolve actual neck skin after the existing dynamic constraints, before
+    // HairSystem interpolates children. Roll/actor rotation is already present
+    // in the posed normals. Never touch short coat, other species or the root.
+    if(contact&&(ticks.empty()||ticks.back().alpha<.99999f)){
+        auto support=[&](uint32_t i){return st.neck.now[i];};
+        for(auto gi:st.neck.active){
+            auto& strand=groom.guides[gi];const size_t b=size_t(gi)*P;
+            // Present directly from the fixed solver state, which remains
+            // independent of the render frequency on frames without a tick.
+            std::vector<Vec3>& pp=strand.prevPositions;
+            const auto delta=styled[b]-sim.p[b];
+            for(unsigned k=0;k<P;++k){sim.goals[b+k]=k?sim.p[b+k]+delta*(1.f-float(k)/(P-1)):styled[b];pp[k]=sim.prev[b+k];}
+            NeckContact::project(sim.goals.data()+b,pp.data(),st.neck.support.data()+b,P,margin,support);
+            for(unsigned k=0;k<P;++k)strand.points[k].position=sim.goals[b+k];
+        }
+    }
+    if(contact)st.neck.before.swap(st.neck.now);
     st.lastGoals=styled;st.lastNormals=normals;st.lastCaps=curCaps;return true;
 }
 }

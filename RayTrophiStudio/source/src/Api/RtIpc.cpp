@@ -35,6 +35,7 @@
 #include "RtIpcRestirGi.h"
 #include "Api/RtApiIndirectSource.h"
 #include "Api/RtApiHairLighting.h"
+#include "Api/RtApiHairMaterial.h"
 #include "RtIpcUpscale.h"
 #include "RtReflectionBindings.h"
 #include "RtRigBindings.h"
@@ -6201,6 +6202,8 @@ json dispatchMethod(const std::string& method, const json& params) {
         json j{{"name",i.name},{"bound_mesh",i.bound_mesh},{"guide_count",i.guide_count},{"child_count",i.child_count},{"point_count",i.point_count},{"material",i.material},{"visible",i.visible},{"dirty",i.dirty},{"settings",hairSettingsJson(i.settings)}};
         unsigned lighting=0;
         if(rtapi::getHairCinematicBounces(i.name,lighting).ok) j["cinematic_bounces"]=lighting;
+        json physical;
+        if(rtapi::getHairMaterialParams(i.name,physical).ok) j["material_params"]=std::move(physical);
         if (!i.strands.empty()) {
             json arr = json::array();
             for (const auto& s : i.strands) {
@@ -6224,6 +6227,10 @@ json dispatchMethod(const std::string& method, const json& params) {
     if (method == "hair.create") { auto mesh=requireString(params,"mesh"); auto name=optionalString(params,"name","HairGroom"); auto s=readHairSettings(params,{}); return enqueueQuery([mesh,name,s,hairInfoJson](UIContext&){rtapi::HairGroomInfo i; auto r=rtapi::createHairGroom(mesh,name,s,i); return r.ok?hairInfoJson(i):json{{"__error",r.error}};}); }
     if (method == "hair.update") {
         auto name=requireString(params,"name");
+        if(params.contains("material_params")) {
+            if(params.size()!=2)throw std::runtime_error("set material_params separately from groom settings");
+            return enqueueResult([name,edits=params.at("material_params")](UIContext&){return rtapi::updateHairMaterialParams(name,edits);});
+        }
         if(params.contains("cinematic_bounces")) {
             const auto& value=params["cinematic_bounces"];
             if(params.size()!=2)throw std::runtime_error("set cinematic_bounces separately from geometry settings");

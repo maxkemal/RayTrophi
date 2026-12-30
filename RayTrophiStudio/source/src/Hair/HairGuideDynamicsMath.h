@@ -86,7 +86,10 @@ struct Model {
         const float h=float(step);for(uint32_t g=0;g<count;++g){const size_t base=size_t(g)*points;p[base]=prev[base]=goals[base];for(uint32_t k=1;k<points;++k){const size_t i=base+k;if(!active[g]){p[i]=prev[i]=goals[i];continue;}const Vec3 old=p[i],vel=(p[i]-prev[i])*q.damping,acc=force?force(old,(old-prev[i])/h):Vec3(0.f);p[i]=old+vel+acc*(h*h);p[i]+= (goals[i]-p[i])*q.restore;prev[i]=old;}}
         for(int iter=0;iter<5;++iter){
             for(const auto& pair:neighbors)for(uint32_t k=1;k<points;++k){size_t a=size_t(pair.a)*points+k,b=size_t(pair.b)*points+k;const float minSpace=pair.spacing*std::min(1.f,float(k)*.5f);repulse(p[a],p[b],minSpace,Vec3(1,0,0));}
-            for(uint32_t g=0;g<count;++g){if(!active[g])continue;size_t base=size_t(g)*points;
+            // Neighbor repulsion above is ordered. The following constraints
+            // touch disjoint guides; capsule order within each guide is unchanged.
+            #pragma omp parallel for schedule(static) if(count>=256)
+            for(int gi=0;gi<int(count);++gi){uint32_t g=uint32_t(gi);if(!active[g])continue;size_t base=size_t(g)*points;
                 for(uint32_t k=1;k<points;++k){size_t i=base+k;const Vec3 d=p[i]-p[i-1];const float l=d.length(),target=lengths[i];if(l>1e-7f){Vec3 correction=d*((l-target)/l);if(k==1)p[i]-=correction;else{p[i]-=correction*.5f;p[i-1]+=correction*.5f;}}else p[i]=p[i-1]+normals[g]*target;}
                 for(uint32_t k=1;k<points;++k){size_t i=base+k;if(caps.empty()){
                     const float dist=(p[i]-p[base]).dot(normals[g]);if(dist<.002f){const auto corr=normals[g]*(.002f-dist);p[i]+=corr;prev[i]+=corr;friction(prev[i],p[i],normals[g],q.friction);}}
@@ -95,7 +98,8 @@ struct Model {
         }
         // Collision takes precedence over impossible length constraints. End
         // with point/edge projection, not the length pass that used to re-enter.
-        for(uint32_t g=0;g<count;++g)if(active[g]){size_t base=size_t(g)*points;for(uint32_t k=1;k<points;++k){size_t i=base+k;for(const auto& cap:caps){projectEdge(p[i-1],p[i],prev[i-1],prev[i],cap,q.clear,normals[g],k==1,q.friction);projectPoint(p[i],prev[i],cap,q.clear,normals[g],q.friction);}}}
+        #pragma omp parallel for schedule(static) if(count>=256)
+        for(int gi=0;gi<int(count);++gi){const uint32_t g=uint32_t(gi);if(!active[g])continue;size_t base=size_t(g)*points;for(uint32_t k=1;k<points;++k){size_t i=base+k;for(const auto& cap:caps){projectEdge(p[i-1],p[i],prev[i-1],prev[i],cap,q.clear,normals[g],k==1,q.friction);projectPoint(p[i],prev[i],cap,q.clear,normals[g],q.friction);}}}
     }
 };
 }

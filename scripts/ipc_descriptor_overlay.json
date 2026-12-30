@@ -4316,7 +4316,7 @@
   },
   "hair.get": {
     "summary": "Return one hair groom's full settings",
-    "notes": "Top-level cinematic_bounces is 0 (legacy direct-only) or the opted-in Vulkan RT hair continuation budget 1..16.",
+    "notes": "Top-level material is the legacy shared reference; material_params is the effective native physical shading object (not generation settings). cinematic_bounces is 0 (legacy) or 1..16 for Vulkan RT.",
     "tags": "hair"
   },
   "hair.create": {
@@ -4333,8 +4333,8 @@
   },
   "hair.update": {
     "summary": "Update hair groom settings (including use_mesh_map and lift), keeping what you do not send",
-    "notes": "Set cinematic_bounces in a separate call containing only name and cinematic_bounces; no strand regeneration. 0 is legacy, 1..16 enable normalized Vulkan RT fiber transport. The global render bounce limit still applies. CPU/OptiX/raster are unchanged.",
-    "params": {"cinematic_bounces": {"type": "int", "required": false, "description": "Per-groom Vulkan RT continuation budget, 0..16 (default 0)"}},
+    "notes": "Set only name and material_params for a reversible per-groom partial physical edit, without strand regeneration. Physical keys: colorMode (0=direct/1=melanin/2=absorption/3=root UV), color, absorptionCoefficient, roughness, radialRoughness, specularTint, tint, tintColor, melanin, melaninRedness, cuticleAngle, ior, randomHue, randomValue, coat, coatTint, emission, emissionStrength, enableRootTipGradient, tipColor, rootTipBalance, diffuseSoftness, selfShadow. Unknown keys rejected; textures retained; shared references become local on edit and are restored on undo. Top-level roughness styles strands. Set cinematic_bounces in a separate call containing only name and cinematic_bounces; no strand regeneration. 0 is legacy, 1..16 enable normalized Vulkan RT fiber transport. The global render bounce limit still applies. CPU/OptiX/raster are unchanged.",
+    "params": {"material_params": {"type": "object", "required": false, "description": "Partial RTP physical hair material object; use only with name"}, "cinematic_bounces": {"type": "int", "required": false, "description": "Per-groom Vulkan RT continuation budget, 0..16 (default 0)"}},
     "tags": "hair|configure"
   },
   "hair.grow": {
