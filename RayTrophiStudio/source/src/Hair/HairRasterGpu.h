@@ -1,8 +1,10 @@
 #pragma once
 // Raster-only transport; RT push/SSBO ABI stays unchanged.
 #include "HairChildSurface.h"
+#include "HairRasterPoseHandoff.h"
 #include "Backend/VulkanBackend.h"
 #include <limits>
+#include <cstdlib>
 namespace Hair::RasterGpu {
 using Push=VulkanRT::VulkanDevice::HairExpandPush;
 static_assert(sizeof(Push)==120);
@@ -16,7 +18,14 @@ struct StaticBlock {
     uint64_t floatOffset=0;
 };
 struct Patch {size_t floatIndex;size_t block;uint32_t laneOffset;};
-struct PoseBlock {const void* source;uint32_t offset;};
+struct PoseBlock {const void* source;uint32_t offset;size_t block=SIZE_MAX;};
+struct GatherPush {uint32_t count,mapBase,transformBase,outBase,boneCount,cornerCount;};
+struct GatherJob {
+    GatherPush pc{};
+    size_t mapBlock=0,outBlock=0;
+    RasterPoseHandoff::Source source;
+    std::vector<std::pair<uint32_t,Vec3>> verify;
+};
 struct Batch {
     std::vector<float> lanes; // ONLY frame-varying lanes and small headers
     std::vector<uint32_t> colors;
@@ -25,16 +34,30 @@ struct Batch {
     std::vector<StaticBlock> blocks;
     std::vector<Patch> patches;
     std::vector<PoseBlock> poses;
+    std::vector<GatherJob> gathers;
+    bool allowGather=true;
     uint64_t vertexCount=0,bindCount=0,staticFloats=0;
     bool finalized=false;
     size_t staticBlock(uint64_t version,std::shared_ptr<const std::vector<float>> b){
         for(size_t i=0;i<blocks.size();++i)if(blocks[i].version==version)return i;
         const auto index=blocks.size();blocks.push_back({version,std::move(b),staticFloats});staticFloats+=blocks.back().lanes->size();return index;
     }
-    uint32_t poseBlock(const ChildSurface::Surface& s){
+    PoseBlock poseBlock(const ChildSurface::Surface& s){
         // All grooms on the same skin share the MAP-capable posed vertices.
         const auto* source=s.rasterPoseVertices.get();
-        if(source)for(const auto& p:poses)if(p.source==source)return p.offset;
+        if(source)for(const auto& p:poses)if(p.source==source)return p;
+        // Same actual skinning output, published only after current playback
+        // pose was submitted. No handle is retained outside this synchronous batch.
+        const auto* borrowed=allowGather?RasterPoseHandoff::find(s.rasterGeometry):nullptr;
+        if(source&&borrowed&&s.rasterGatherMap&&s.rasterGatherScratch){
+            const size_t map=staticBlock(s.rasterGatherMapVersion,s.rasterGatherMap);
+            const size_t out=staticBlock(s.rasterGatherScratchVersion,s.rasterGatherScratch);
+            GatherJob g;g.pc.count=uint32_t(s.rasterPoseVertices->size());g.pc.transformBase=uint32_t(lanes.size()/4);
+            g.pc.boneCount=borrowed->bones;g.pc.cornerCount=borrowed->corners;g.mapBlock=map;g.outBlock=out;g.source=*borrowed;
+            const auto matrix=[&](const Matrix4x4& m){for(int c=0;c<4;++c)for(int r=0;r<4;++r)lanes.push_back(m.m[r][c]);};
+            matrix(s.rasterCurrentXf);matrix(s.rasterCurrentXf.inverse().transpose());
+            gathers.push_back(g);PoseBlock p{source,g.pc.transformBase,out};poses.push_back(p);return p;
+        }
         const auto& vertices=source?*source:s.vertices.read();const size_t start=lanes.size(),count=vertices.size();
         if(lanes.capacity()<start+12*count)lanes.reserve(start+12*count+std::max(size_t(65536),count*2));
         lanes.resize(start+12*count);float* dst=lanes.data()+start;
@@ -46,8 +69,8 @@ struct Batch {
             out[8]=v.dir.x;out[9]=v.dir.y;out[10]=v.dir.z;out[11]=v.hasDir?1.f:0.f;
         }
         const uint32_t offset=uint32_t(start/4);
-        if(source)poses.push_back({source,offset});
-        return offset;
+        PoseBlock p{source,offset};if(source)poses.push_back(p);
+        return p;
     }
     bool append(const HairGroom& g,const ChildSurface::Surface& s,uint32_t children,uint32_t seed,float r,float gg,float b) {
         const size_t n=g.guides.size(),P=g.params.pointsPerStrand;
@@ -93,15 +116,22 @@ struct Batch {
             const auto verts=s.rasterStaticVertices?s.rasterStaticVertices:ChildSurface::staticVertexLanes(s.vertices.read());
             const auto faceNodes=s.rasterFaceNodes?s.rasterFaceNodes:s.staticFaceNodeLanes();
             const size_t vb=staticBlock(meshVersion,verts),fb=staticBlock(groomVersion,faceNodes);
-            const uint32_t pose=poseBlock(s); // may reallocate; use absolute indices after
+            const auto pose=poseBlock(s); // may reallocate; use absolute indices after
             lanes[h]=ChildSurface::bits(s.valid()?uint32_t(s.faces.size()):0u);
             lanes[h+1]=ChildSurface::bits(uint32_t((h+8)/4)); // vertex layout lane
             lanes[h+3]=ChildSurface::bits(uint32_t(meta/4));
             lanes[h+4]=g.params.length;lanes[h+5]=g.params.lengthVariation;lanes[h+6]=g.params.lift;lanes[h+7]=0.f;
-            lanes[h+10]=ChildSurface::bits(pose);lanes[h+11]=ChildSurface::bits(s.rasterUseMap?1u:0u);
+            lanes[h+10]=ChildSurface::bits(pose.offset);lanes[h+11]=ChildSurface::bits(s.rasterUseMap?1u:0u);
+            if(pose.block!=SIZE_MAX){
+                patches.push_back({h+10,pose.block,0});
+                if(std::getenv("RAYTROPHI_HAIR_GATHER_VERIFY"))for(auto& job:gathers)if(job.outBlock==pose.block&&job.verify.empty()){
+                    for(size_t i=0;i<g.guides.size()&&job.verify.size()<24;++i)if(const auto* f=s.boundFace(g.guides[i].triangleIndex))
+                        for(auto v:f->v)job.verify.push_back({v,s.vertices[v].p});
+                }
+            }
             patches.push_back({h+2,fb,uint32_t(s.faces.size())}); // KD follows faces
             patches.push_back({h+8,fb,0});patches.push_back({h+9,vb,0});
-            layoutKey.insert(layoutKey.end(),{meshVersion,groomVersion,uint64_t(pose),uint64_t(s.faces.size()),uint64_t(s.nodes.size())});
+            layoutKey.insert(layoutKey.end(),{meshVersion,groomVersion,uint64_t(pose.offset),uint64_t(s.faces.size()),uint64_t(s.nodes.size())});
             bindCount+=total;
         }
         jobs.push_back({pc,uint32_t(total),rooted});vertexCount+=verts;return true;
@@ -110,6 +140,10 @@ struct Batch {
         if(finalized)return true;
         const uint64_t base=lanes.size()/4;if(base+staticFloats/4>UINT32_MAX)return false;
         for(auto p:patches)lanes[p.floatIndex]=ChildSurface::bits(uint32_t(base+blocks[p.block].floatOffset/4+p.laneOffset));
+        for(auto& g:gathers){
+            g.pc.mapBase=uint32_t(base+blocks[g.mapBlock].floatOffset/4);
+            g.pc.outBase=uint32_t(base+blocks[g.outBlock].floatOffset/4);
+        }
         layoutKey.push_back(lanes.size());
         for(const auto& block:blocks)layoutKey.insert(layoutKey.end(),{block.version,uint64_t(block.lanes->size())});
         finalized=true;return true;

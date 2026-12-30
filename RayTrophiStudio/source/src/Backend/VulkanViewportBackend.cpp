@@ -10687,6 +10687,7 @@ void VulkanViewportBackend::syncRasterSkinnedVertices(
         loggedGpuViewportSkinning = true;
       }
       noteSkinnedPose(boneMatrices);
+      Hair::RasterPoseHandoff::publish(static_cast<VulkanBackendAdapter*>(this),m_device->getDevice(),m_rasterMeshes,m_rasterSkinningBatch->sharedBoneMatsBuffer,boneMatrices.size());
       m_interactiveViewport.dirty = true;
       return;
     }

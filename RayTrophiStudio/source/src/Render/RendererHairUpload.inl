@@ -3,6 +3,7 @@
 #include "../Hair/HairRasterLines.h"
 #include "../Hair/HairRasterGpu.h"
 #include "../Hair/HairUploadPolicy.h"
+#include "../Hair/HairRasterPoseHandoff.h"
 #include "Core/RenderStateManager.h"
 
 void Renderer::uploadHairToGPU() {
@@ -21,6 +22,7 @@ void Renderer::uploadHairToGPU() {
     const auto frameToken=hairSystem.dynamicsFrame();
     auto& route=Hair::UploadPolicy::state(this,m_backend);
     if(rasterActive&&vulkanBackend)route.defer();
+    if(rasterActive&&Hair::RasterPoseHandoff::deferUpload())return;
     if(!rasterActive&&vulkanBackend&&route.skipRT(frameToken,vulkanBackend->hairGpuActive()))return;
     auto displayColor = [](const Hair::HairGroom& groom) {
         // Compute display color from the groom's material
@@ -68,7 +70,8 @@ void Renderer::uploadHairToGPU() {
             bool gpuDone=false;
             {
                 RTPERF_FRAME_SCOPE("render.hair.raster_pack_submit");
-                Hair::RasterGpu::Batch batch;
+                auto attempt=[&](bool allowGather){
+                Hair::RasterGpu::Batch batch;batch.allowGather=allowGather;
                 bool valid=true;
                 {
                 RTPERF_FRAME_SCOPE("render.hair.raster_gpu_pack");
@@ -78,11 +81,15 @@ void Renderer::uploadHairToGPU() {
                     const uint32_t kids=hideInterpolatedHair?0u:g->params.interpolatedPerGuide;
                     const auto color=displayColor(*g);
                     Hair::ChildSurface::Surface empty;
-                    const auto& surf=kids?Hair::ChildSurface::frameSurface(hairSystem,*g,&finalBoneMatrices):empty;
+                    const auto& surf=kids?Hair::ChildSurface::frameSurface(hairSystem,*g,&finalBoneMatrices,allowGather?Hair::ChildSurface::SurfaceNeed::Raster:Hair::ChildSurface::SurfaceNeed::Full):empty;
                     if(!batch.append(*g,surf,kids,54321u+uint32_t(name.length()),color.x,color.y,color.z)){valid=false;break;}
                 }
                 } // pack
-                if(valid)gpuDone=batch.upload(*vpb);
+                const bool used=!batch.gathers.empty();
+                return std::pair{valid&&batch.upload(*vpb),used};
+                };
+                auto result=attempt(true);gpuDone=result.first;
+                if(!gpuDone&&result.second)gpuDone=attempt(false).first;
             }
             if (!gpuDone) {
             std::vector<float> lineVerts;

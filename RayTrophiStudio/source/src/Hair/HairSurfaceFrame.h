@@ -2,6 +2,7 @@
 // Private CPU skin snapshot: one actual mesh pose, shared read-only views,
 // one bind version per static mesh/groom. No per-frame serialized bindKey.
 #include "HairChildSurface.h"
+#include "HairRasterPoseHandoff.h"
 #include "Transform.h"
 #include "PerfProfile.h"
 #include "Core/RenderStateManager.h"
@@ -32,6 +33,14 @@ template<class Key> inline void visitMeshBind(Key& k,const DNA::GeometryDetail& 
     k.range(rest,rest?n:0);k.range(uv,uv?n:0);k.range(material,material?n:0);
     const auto* len=d.get_attribute_data<float>("fur_length");const auto* color=d.get_attribute_data<Vec3>("coat_color");
     k.range(len,len?n:0);k.range(color,color?n:0); // color is also static GPU data
+    const auto* dir=d.get_attribute_data<Vec3>("fur_dir");k.range(dir,dir?n:0);
+}
+// Gather eligibility must be invalidated with authoritative topology/skin
+// edits even when rest/UV bytes happen to be unchanged.
+template<class Key> inline void visitGatherWeights(Key& k,const DNA::GeometryDetail& d){
+    k.item(d.skin_weights.size());
+    for(const auto& row:d.skin_weights){if constexpr(std::is_same_v<Key,CompareKey>)if(!k.equal)break;
+        k.item(row.size());for(const auto& w:row){k.item(w.first);k.item(w.second);}}
 }
 template<class Key> inline void visitGroomBind(Key& k,const HairGroom& g){
     k.item(g.initialMeshTransform);k.item(g.params.useMeshMap);k.item(g.params.length);
@@ -48,12 +57,12 @@ inline Bytes poseKey(const DNA::GeometryDetail& d,const Matrix4x4& bind,const Ma
 // immutable asset. Authoring may replace them, explicitly mark generation, or
 // notify a groom edit. Generic/imported meshes continue exact raw comparison.
 struct MeshStamp {
-    const void *indices=nullptr,*rest=nullptr,*uv=nullptr,*material=nullptr,*length=nullptr,*color=nullptr;
+    const void *indices=nullptr,*rest=nullptr,*uv=nullptr,*material=nullptr,*length=nullptr,*color=nullptr,*dir=nullptr,*weights=nullptr;
     size_t vertexCount=0,indexCount=0;
     bool operator==(const MeshStamp&)const=default;
 };
 inline MeshStamp stampMesh(const DNA::GeometryDetail& d){return {d.indices.data(),d.get_positions_orig(),d.get_uvs(),d.get_material_ids(),
-    d.get_attribute_data<float>("fur_length"),d.get_attribute_data<Vec3>("coat_color"),d.get_vertex_count(),d.indices.size()};}
+    d.get_attribute_data<float>("fur_length"),d.get_attribute_data<Vec3>("coat_color"),d.get_attribute_data<Vec3>("fur_dir"),d.skin_weights.data(),d.get_vertex_count(),d.indices.size()};}
 struct GroomStamp {
     const void *faceMesh=nullptr,*faceIndex=nullptr,*guides=nullptr;
     size_t faceMeshCount=0,faceIndexCount=0,guideCount=0;
@@ -72,6 +81,13 @@ struct MeshFrame {
     bool authoritative=false,inspectBind=true;
     std::shared_ptr<const std::vector<Vertex>> mapped,unmapped;
     std::shared_ptr<const std::vector<float>> staticVertices;
+    uint64_t gatherMapVersion=0,gatherScratchVersion=0;
+    std::shared_ptr<const std::vector<float>> gatherMap,gatherScratch;
+    Matrix4x4 currentXf;
+    bool sparse=false;
+    float neckScale=-1.f;
+    std::vector<uint32_t> neckRegion;
+    SkinTupleCache tuples;
     const std::shared_ptr<const std::vector<Vertex>>& view(bool useMap){
         if(useMap)return mapped;
         if(!unmapped){
@@ -142,9 +158,42 @@ inline const Surface& updateGroomFrame(GroomFrame& entry,MeshFrame& m,const Hair
     }
     s.rasterUseMap=g.params.useMeshMap;s.rasterPoseVertices=m.mapped;
     s.rasterStaticVertices=m.staticVertices;s.rasterMeshVersion=m.bindVersion;
+    s.rasterGeometry=geometry.get();s.rasterGatherMap=m.gatherMap;s.rasterGatherScratch=m.gatherScratch;
+    s.rasterGatherMapVersion=m.gatherMapVersion;s.rasterGatherScratchVersion=m.gatherScratchVersion;s.rasterCurrentXf=m.currentXf;
     entry.frame=frame;entry.meshEpoch=m.epoch;return s;
 }
-inline const Surface& frameSurface(const HairSystem& sys,const HairGroom& g,const std::vector<Matrix4x4>* palette){
+// Only Guide/Raster requests inside the explicitly ordered GPU playback
+// handoff may read a sparse posed CPU surface. Full is the default for all
+// CPU child generation, RT publication, edit and public paths.
+enum class SurfaceNeed {Full,Guide,Raster};
+inline bool collectGuideDemand(const HairSystem& sys,const HairGroom& g,const TriangleMesh& mesh,MeshFrame& m,
+                               float horseScale,const std::vector<uint32_t>* priorContacts,std::vector<uint32_t>& selected){
+    const auto& d=*mesh.geometry;const size_t count=d.get_vertex_count();
+    std::vector<uint8_t> seen(count,0);auto add=[&](uint32_t v){if(v<count&&!seen[v]){seen[v]=1;selected.push_back(v);}};
+    for(const auto& name:sys.getGroomNames()){
+        const auto* h=sys.getGroom(name);if(!h||!h->isVisible||h->bound.meshes.size()!=1||h->bound.meshes[0].lock().get()!=&mesh)continue;
+        if(h->boundMeshName!=g.boundMeshName||std::memcmp(&h->initialMeshTransform,&g.initialMeshTransform,sizeof(Matrix4x4)))return false;
+        for(const auto& s:h->guides){size_t slot=s.triangleIndex;
+            if(slot>=h->bound.faceIndex.size()||slot>=h->bound.faceMesh.size()||h->bound.faceMesh[slot]!=0)continue;
+            size_t off=size_t(h->bound.faceIndex[slot])*3;if(off+2>=d.indices.size())continue;
+            for(int c=0;c<3;++c)add(d.indices[off+c]);}
+    }
+    if(horseScale>0){
+        // Exact candidate region in HorseNeckSupportRuntime::prepare; cached
+        // support from previous scale also included, even across a seek.
+        if(m.neckScale!=horseScale){
+            m.neckRegion.clear();const auto inv=g.initialMeshTransform.inverse();const auto* rest=d.get_positions_orig();
+            for(uint32_t i=0;i<count;++i){Vec3 r=inv.transform_point(g.initialMeshTransform.transform_point(rest[i]))/horseScale;
+                if(std::abs(r.x)<.40f&&r.y>.96f&&r.z>.08f&&r.z<1.38f)m.neckRegion.push_back(i);}
+            m.neckScale=horseScale;
+        }
+        for(auto i:m.neckRegion)add(i);
+    }
+    if(priorContacts)for(auto i:*priorContacts)add(i);
+    return true;
+}
+inline const Surface& frameSurface(const HairSystem& sys,const HairGroom& g,const std::vector<Matrix4x4>* palette,
+                                   SurfaceNeed need=SurfaceNeed::Full,float horseScale=0.f,const std::vector<uint32_t>* priorContacts=nullptr){
     auto& cache=frameCaches()[&sys];const auto frame=sys.dynamicsFrame();
     auto mesh=g.bound.meshes.size()==1?g.bound.meshes[0].lock():nullptr;
     if(!frame||!palette||palette->empty()||!mesh||!mesh->geometry||!g.bound.legacy.empty()||!g.bound.hasSkinData()||!mesh->geometry->get_positions_orig()||
@@ -168,18 +217,47 @@ inline const Surface& frameSurface(const HairSystem& sys,const HairGroom& g,cons
         if(!authoritative||!m.authoritative||m.inspectBind||g.isDirty||m.sceneGeneration!=sceneGeneration||m.stamp!=stamp||
            std::memcmp(&m.bindXf,&g.initialMeshTransform,sizeof(Matrix4x4))||!same){
             RTPERF_FRAME_SCOPE("hair.surface.mesh_bind_validate");
-            CompareKey cmp{m.bind};visitMeshBind(cmp,d);cmp.item(g.initialMeshTransform);
+            CompareKey cmp{m.bind};visitMeshBind(cmp,d);if(authoritative)visitGatherWeights(cmp,d);cmp.item(g.initialMeshTransform);
             same=compatible&&cmp.same();
         }
         m.frame=frame;m.sceneGeneration=sceneGeneration;m.epoch=++meshEpochCounter;
         m.mesh=mesh;m.geometry=mesh->geometry;m.pose=std::move(pose);
-        m.authoritative=authoritative;m.inspectBind=false;m.stamp=stamp;m.bindXf=g.initialMeshTransform;
-        m.mapped=std::make_shared<std::vector<Vertex>>(meshVertices(*mesh,g.initialMeshTransform,Matrix4x4::identity(),current,palette,true));
-        m.unmapped.reset();
+        m.authoritative=authoritative;m.inspectBind=false;m.stamp=stamp;m.bindXf=g.initialMeshTransform;m.currentXf=current;
+        const auto* handoff=RasterPoseHandoff::active;
+        std::vector<uint32_t> demanded;
+        const bool sparse=need==SurfaceNeed::Guide&&handoff&&handoff->deferring&&same&&authoritative&&m.gatherMap&&m.mapped&&
+            collectGuideDemand(sys,g,*mesh,m,horseScale,priorContacts,demanded);
+        if(sparse){
+            RTPERF_FRAME_SCOPE("hair.surface.mesh_pose_demand");
+            const bool haveTuples=m.tuples.vertex.size()==d.get_vertex_count();
+            if(haveTuples){RTPERF_FRAME_SCOPE("hair.surface.mesh_pose_tuples");m.tuples.prepare(d.skin_weights,palette,demanded);}
+            m.mapped=std::make_shared<std::vector<Vertex>>(meshVertices(d,g.initialMeshTransform,Matrix4x4::identity(),current,palette,true,&demanded,m.mapped.get(),haveTuples?&m.tuples:nullptr));
+        }else m.mapped=std::make_shared<std::vector<Vertex>>(meshVertices(*mesh,g.initialMeshTransform,Matrix4x4::identity(),current,palette,true));
+        m.sparse=sparse;m.unmapped.reset();
         if(!same||!m.bindVersion){
-            BuildKey key;visitMeshBind(key,d);key.item(g.initialMeshTransform);m.bind=std::move(key.bytes);
+            BuildKey key;visitMeshBind(key,d);if(authoritative)visitGatherWeights(key,d);key.item(g.initialMeshTransform);m.bind=std::move(key.bytes);
             m.bindVersion=nextRasterVersion();m.staticVertices=staticVertexLanes(*m.mapped);
+            m.gatherMap.reset();m.gatherScratch.reset();m.neckScale=-1.f;m.neckRegion.clear();m.tuples={};
+            // Canonical derived indexed skin only. Exact first-corner map; the
+            // raster skinning path keeps de-indexed corners in source-index order.
+            const size_t n=d.get_vertex_count();bool ok=authoritative&&d.skin_weights.size()==n;
+            if(ok)for(const auto& ws:d.skin_weights){float sum=0.f;if(ws.size()>4){ok=false;break;}
+                for(auto [i,w]:ws){if(w==0.f)continue;if(i<0||size_t(i)>=palette->size()||!(w>0.f)||!std::isfinite(w)){ok=false;break;}sum+=w;}
+                if(!ok||(sum!=0.f&&std::abs(sum-1.f)>2e-6f)){ok=false;break;}}
+            if(ok){
+                const auto map=buildRasterGatherMap(n,d.indices,d.get_attribute_data<Vec3>("fur_dir"));
+                if(map){
+                    m.gatherMap=map;m.gatherScratch=std::make_shared<std::vector<float>>(n*12,0.f);
+                    m.gatherMapVersion=nextRasterVersion();m.gatherScratchVersion=nextRasterVersion();m.tuples.build(d.skin_weights);}
+            }
         }
+    }
+    // A CPU consumer, a missed GPU skin submission, or an optional gather
+    // failure must promote to the exact full surface before it reads children.
+    if(m.sparse&&(need==SurfaceNeed::Full||(need==SurfaceNeed::Raster&&!RasterPoseHandoff::find(&d)))){
+        RTPERF_FRAME_SCOPE("hair.surface.mesh_pose_promote");
+        m.mapped=std::make_shared<std::vector<Vertex>>(meshVertices(*mesh,g.initialMeshTransform,Matrix4x4::identity(),current,palette,true));
+        m.sparse=false;m.unmapped.reset();m.epoch=++meshEpochCounter;
     }
     return updateGroomFrame(cache.grooms[g.name],m,g,mesh->geometry);
 }

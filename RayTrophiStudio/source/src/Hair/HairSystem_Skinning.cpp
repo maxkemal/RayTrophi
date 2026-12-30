@@ -36,7 +36,18 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
     const auto boundLocked = groom.bound.lockMeshes();
     const int boundCount   = (int)groom.bound.size();
     const Matrix4x4 bindNormal=groom.initialMeshTransform.inverse().transpose();
-    const auto& posedSurface=ChildSurface::frameSurface(*this,groom,&boneMatrices);
+    float horseScale=0.f;std::vector<uint32_t> priorContacts;
+    const bool orderedGpu=RasterPoseHandoff::active&&RasterPoseHandoff::active->deferring&&boundLocked.size()==1&&boundLocked[0]&&boundLocked[0]->geometry;
+    if(orderedGpu){
+        std::lock_guard guard(GuideDynamics::guard);
+        if(auto it=GuideDynamics::systems.find(this);it!=GuideDynamics::systems.end()){
+            if(auto scale=it->second.frame.horseScale.find(groom.boundMeshName);scale!=it->second.frame.horseScale.end())horseScale=scale->second;
+            for(const auto& [n,s]:it->second.grooms)if(s.neck.topology==boundLocked[0]->geometry.get())
+                priorContacts.insert(priorContacts.end(),s.neck.skinVertices.begin(),s.neck.skinVertices.end());
+        }
+    }
+    const auto& posedSurface=ChildSurface::frameSurface(*this,groom,&boneMatrices,
+        orderedGpu?ChildSurface::SurfaceNeed::Guide:ChildSurface::SurfaceNeed::Full,horseScale,&priorContacts);
 
     // Each guide is independent (reads the scalp, writes only its own points), so this
     // parallelises cleanly. Signed loop variable: MSVC only implements OpenMP 2.0.

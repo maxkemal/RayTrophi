@@ -1,5 +1,6 @@
 #ifndef RT_PLAYER
 #include "../Hair/HairUploadPolicy.h"
+#include "../Hair/HairRasterPoseHandoff.h"
 #include "Import/StudioUsd.h"
 #endif
 #include "Core/StudioLaunchOptions.h"
@@ -5309,6 +5310,7 @@ int main(int argc, char* argv[]) try {
                         const bool should_update_animation = has_file_animations ||
                             autonomous_anim_graph_playing ||
                             force_bind_pose;
+                        Hair::RasterPoseHandoff::Scope hairPoseHandoff(should_update_animation&&activeViewportHasRasterBackend&&activeViewportBackend!=g_backend.get()&&!force_bind_pose&&!ui.isAnyViewportToolActive());
                         if (should_update_animation) {
                             RTPERF_FRAME_SCOPE("loop.scene_update");
                             auto* vkAuthor=dynamic_cast<Backend::VulkanBackendAdapter*>(activeViewportBackend);
@@ -5364,6 +5366,9 @@ int main(int argc, char* argv[]) try {
                             g_lights_dirty = true;
                             markWorldDirty();
                         }
+
+                        if(hairPoseHandoff.finish())ray_renderer.uploadHairToGPU(); // after same-frame skinning; otherwise CPU pose fallback
+                        hairPoseHandoff.close();
 
                         // OPTIMIZATION: Only update GPU buffers when data has changed
                         // [CAMERA SYNC FIX] Force sync every frame if camera shake is enabled to allow real-time animation

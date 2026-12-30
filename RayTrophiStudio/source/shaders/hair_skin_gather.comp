@@ -1,0 +1,46 @@
+#version 450
+// Read the actual same-device raster skinning output, not a re-skinned
+// position. The de-indexed corner map is resident. Reconstruct only the
+// hair-specific normal (inverse transpose) and mapped direction.
+layout(local_size_x=128) in;
+layout(std430,binding=0) buffer HairPose {vec4 lanes[];};
+layout(std430,binding=1) readonly buffer Positions {float posed[];};
+layout(std430,binding=2) readonly buffer Normals {float baseNormals[];};
+layout(std430,binding=3) readonly buffer BoneIDs {ivec4 boneIDs[];};
+layout(std430,binding=4) readonly buffer BoneWeights {vec4 boneWeights[];};
+layout(std430,binding=5) readonly buffer Palette {mat4 bones[];};
+layout(push_constant) uniform PC {uint count,mapBase,transformBase,outBase,boneCount,cornerCount;} pc;
+mat4 loadMat(uint n){return mat4(lanes[n],lanes[n+1],lanes[n+2],lanes[n+3]);}
+vec3 point(mat4 x,vec3 a){vec4 b=x*vec4(a,1);return b.w!=0.&&b.w!=1.?b.xyz/b.w:b.xyz;}
+vec3 safeUnit(vec3 a){return dot(a,a)>1e-16?normalize(a):vec3(0,1,0);}
+void main(){
+    uint vi=gl_GlobalInvocationID.x;if(vi>=pc.count)return;
+    vec4 map=lanes[pc.mapBase+vi*2u];uint o=pc.outBase+vi*3u;
+    // Numeric exact float index, validated BEFORE conversion and SSBO reads.
+    if(!(map.x>=0.&&map.x<float(pc.cornerCount)&&map.x==floor(map.x))){lanes[o]=vec4(0);lanes[o+1]=vec4(0,1,0,0);lanes[o+2]=vec4(0);return;}
+    uint corner=uint(map.x);
+    ivec4 ids=boneIDs[corner];vec4 weights=boneWeights[corner];
+    float total=0.,rawTotal=0.;
+    for(int j=0;j<4;++j)if(ids[j]>=0&&uint(ids[j])<pc.boneCount&&weights[j]>0.){
+        rawTotal+=weights[j];if(weights[j]>1e-7)total+=weights[j];
+    }
+    // Raster shader uses raw weighted affine positions; normalize its result
+    // exactly once (canonical weights sum to ~1), as ChildSurface::skinMatrix.
+    // Eligibility ensures all positive influences are valid and either total~1 or zero.
+    uint i=corner*3u;
+    vec3 p=vec3(posed[i],posed[i+1],posed[i+2]);
+    mat4 skin=mat4(1);
+    if(total>=1e-5){
+        skin=mat4(0);
+        for(int j=0;j<4;++j)if(ids[j]>=0&&uint(ids[j])<pc.boneCount&&weights[j]>1e-7)skin+=transpose(bones[ids[j]])*(weights[j]/total);
+        p/=rawTotal;
+    }
+    mat4 x=loadMat(pc.transformBase),nx=loadMat(pc.transformBase+4u);
+    vec3 n=vec3(baseNormals[i],baseNormals[i+1],baseNormals[i+2]);
+    mat3 m=mat3(skin);
+    mat3 normalMat=abs(determinant(m))<1e-25?mat3(1):transpose(inverse(m));
+    lanes[o]=vec4(point(x,p),0);
+    lanes[o+1]=vec4(safeUnit(mat3(nx)*normalMat*n),0);
+    float hasDir=lanes[pc.mapBase+vi*2u+1u].x;
+    lanes[o+2]=hasDir>0.?vec4(mat3(x)*m*map.yzw,1):vec4(0);
+}

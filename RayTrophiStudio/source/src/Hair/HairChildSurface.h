@@ -67,6 +67,18 @@ inline std::shared_ptr<const std::vector<float>> staticVertexLanes(const std::ve
         a[4]=x.color.x;a[5]=x.color.y;a[6]=x.color.z;a[7]=x.hasColor?1.f:0.f;}
     return data;
 }
+// Index map stored as *numeric* float, deliberately not an IEEE bit-cast.
+// All permitted corner indices are exactly representable (<2^24); -1 is
+// the unreferenced marker. Same production builder is used in native tests.
+template<class IndexContainer>
+inline std::shared_ptr<const std::vector<float>> buildRasterGatherMap(size_t n,const IndexContainer& indices,const Vec3* dir){
+    if(indices.size()>=16777216u)return {};
+    auto map=std::make_shared<std::vector<float>>(n*8,0.f);
+    for(size_t v=0;v<n;++v)(*map)[8*v]=-1.f;
+    for(size_t c=0;c<indices.size();++c){const auto v=indices[c];if(v>=n)return {};float& first=(*map)[size_t(v)*8];if(first<0.f)first=float(c);}
+    if(dir)for(size_t v=0;v<n;++v){auto* a=map->data()+v*8;a[1]=dir[v].x;a[2]=dir[v].y;a[3]=dir[v].z;a[4]=1.f;}
+    return map;
+}
 struct Face { std::array<uint32_t,3> v; float cdf = 0; uint32_t slot; uint16_t material = 0; std::array<Vec2,3> uv; };
 struct Node { Vec3 p; uint32_t guide, left=none, right=none, axis=0; };
 struct Sample {
@@ -81,9 +93,38 @@ inline Matrix4x4 skinMatrix(const std::vector<std::pair<int,float>>& weights, co
         for(int r=0;r<4;++r) for(int c=0;c<4;++c) m.m[r][c]+=(*palette)[i].m[r][c]*(w/sum);
     return m;
 }
+// Exact ordered weight tuples, not quantized or merged influences. Sharing
+// the IDENTICAL blend/inverse is an optimization of the CPU contact lane only.
+struct SkinTupleCache {
+    using Weights=std::vector<std::vector<std::pair<int,float>>>;
+    struct Key {std::array<uint32_t,9> words{};bool operator==(const Key&)const=default;};
+    struct Hash {size_t operator()(const Key& k)const{uint64_t h=1469598103934665603ull;for(auto x:k.words)h=(h^x)*1099511628211ull;return size_t(h);}};
+    std::vector<uint32_t> vertex,representative;
+    std::vector<Matrix4x4> matrix,normal;
+    std::vector<uint8_t> seen;
+    std::vector<uint32_t> jobs;
+    bool build(const Weights& weights){
+        vertex.clear();representative.clear();matrix.clear();normal.clear();seen.clear();jobs.clear();
+        std::unordered_map<Key,uint32_t,Hash> keys;keys.reserve(weights.size());vertex.resize(weights.size());
+        for(uint32_t i=0;i<weights.size();++i){
+            const auto& row=weights[i];if(row.size()>4){vertex.clear();return false;}
+            Key key{};key.words[0]=uint32_t(row.size());
+            for(size_t j=0;j<row.size();++j){key.words[1+2*j]=uint32_t(row[j].first);std::memcpy(&key.words[2+2*j],&row[j].second,4);}
+            auto [it,inserted]=keys.emplace(key,uint32_t(representative.size()));
+            if(inserted)representative.push_back(i);vertex[i]=it->second;
+        }
+        matrix.resize(representative.size());normal.resize(representative.size());seen.resize(representative.size());return true;
+    }
+    void prepare(const Weights& weights,const std::vector<Matrix4x4>* palette,const std::vector<uint32_t>& demand){
+        std::fill(seen.begin(),seen.end(),0);jobs.clear();jobs.reserve(representative.size());
+        for(auto v:demand){const auto k=vertex[v];if(!seen[k]){seen[k]=1;jobs.push_back(k);}}
+        #pragma omp parallel for schedule(static)
+        for(int i=0;i<int(jobs.size());++i){const auto k=jobs[i];matrix[k]=skinMatrix(weights[representative[k]],palette);normal[k]=matrix[k].inverse().transpose();}
+    }
+};
 // The reference P is ShapeBase + normalized per-VERTEX LBS, not LBS of a
 // barycentric point with interpolated weights (cross terms are wrong).
-inline std::vector<Vertex> meshVertices(const DNA::GeometryDetail& g,const Matrix4x4& bindXf,const Matrix4x4& toLocal,const Matrix4x4& currentXf,const std::vector<Matrix4x4>* palette,bool useMap) {
+inline std::vector<Vertex> meshVertices(const DNA::GeometryDetail& g,const Matrix4x4& bindXf,const Matrix4x4& toLocal,const Matrix4x4& currentXf,const std::vector<Matrix4x4>* palette,bool useMap,const std::vector<uint32_t>* demand=nullptr,const std::vector<Vertex>* prior=nullptr,const SkinTupleCache* tuples=nullptr) {
     const size_t count=g.get_vertex_count();
     const Vec3* rest=g.get_positions_orig(); if(!rest) rest=g.get_positions();
     const Vec3* bp=rest; const Vec3* bn=g.get_normals_orig(); if(!bn) bn=g.get_normals();
@@ -96,13 +137,17 @@ inline std::vector<Vertex> meshVertices(const DNA::GeometryDetail& g,const Matri
     const Vec3* dir=useMap?g.get_attribute_data<Vec3>("fur_dir"):nullptr;
     const Vec3* col=useMap?g.get_attribute_data<Vec3>("coat_color"):nullptr;
     Matrix4x4 x=toLocal*currentXf; Matrix4x4 nx=x.inverse().transpose();
-    std::vector<Vertex> out(count);
+    const bool sparse=demand&&prior&&prior->size()==count;
+    std::vector<Vertex> out=sparse?*prior:std::vector<Vertex>(count);
+    const size_t work=sparse?demand->size():count;
     #pragma omp parallel for schedule(static)
-    for(int i=0;i<int(count);++i) {
-        Vertex& v=out[i]; Matrix4x4 m=Matrix4x4::identity();
-        if(palette && size_t(i)<g.skin_weights.size()) m=skinMatrix(g.skin_weights[i],palette);
+    for(int j=0;j<int(work);++j) {
+        const size_t i=sparse?(*demand)[j]:size_t(j);
+        Vertex& v=out[i]; Matrix4x4 m=Matrix4x4::identity(),nm;
+        if(tuples){const auto k=tuples->vertex[i];m=tuples->matrix[k];nm=tuples->normal[k];}
+        else {if(palette && i<g.skin_weights.size())m=skinMatrix(g.skin_weights[i],palette);nm=m.inverse().transpose();}
         v.rest=bindXf.transform_point(rest[i]); v.p=x.transform_point(m.transform_point(bp[i]));
-        v.n=unit(nx.transform_vector(m.inverse().transpose().transform_vector(bn?bn[i]:Vec3(0,1,0))),Vec3(0,1,0));
+        v.n=unit(nx.transform_vector(nm.transform_vector(bn?bn[i]:Vec3(0,1,0))),Vec3(0,1,0));
         if(len) v.len=len[i]; if(dir) {v.hasDir=true; v.dir=x.transform_vector(m.transform_vector(dir[i]));}
         if(col){v.hasColor=true;v.color=col[i];}
     }
@@ -119,6 +164,10 @@ struct Surface {
     std::shared_ptr<const std::vector<float>> rasterFaceNodes,rasterStaticVertices;
     std::shared_ptr<const std::vector<Vertex>> rasterPoseVertices;
     bool rasterUseMap=true;
+    const void* rasterGeometry=nullptr;
+    uint64_t rasterGatherMapVersion=0,rasterGatherScratchVersion=0;
+    std::shared_ptr<const std::vector<float>> rasterGatherMap,rasterGatherScratch;
+    Matrix4x4 rasterCurrentXf;
     std::vector<uint32_t> slotFace; std::vector<Node> nodes;
     bool valid() const {return !faces.empty()&&!nodes.empty();}
     bool hasSurface() const {return !allFaces.empty()||valid();}

@@ -50,6 +50,8 @@
 
 ## 2. Arayüz değişiklikleri (son derlemeden sonrakiler)
 
+- SAÇ-GPU-1 — private hair_skin_gather 6SSBO/24B push; borrowed same-VkDevice raster skinning pos/baseN/bone IDs/weights/palette, existing hair raster 4SSBO/120B, RT ABI ve IPC değişmez. Yeni gather SPV iki dizin. GPU skinning submission sonrası scoped handoff; CPU full fallback.
+
 - HIZ-3 — private raster 4SSBO/120B push aynı; guide SSBO dynamic prefix + versioned static suffix, 3 SPV birlikte. RT guide/segment/AABB ABI aynı, IPC alan değişikliği yok. Studio 22:00 derlendi, Player /Zs.
 
 - HIZ-2 — RT hair_expand descriptor/push/segment ABI aynı, ortak GLSL; editor raster kendi VkDevice üzerinde 4 SSBO/120 B private push ve 64 B bind kayıtları. hair.update/preset alanları aynı, yalnız yenileme davranışı değişti. Üç SPV birlikte.
@@ -272,3 +274,9 @@ BİLGİ: SAÇ-DENETİM | Kullanıcı 22:20 HIZ-3 sonrası önce hair performans 
 BİLGİ: SAÇ-DENETİM | Kaynak ve gerçek parite kanıtı tamam: yele LDR sabit ışık; gain1→.25 yele Y241.61→241.30, RT29.83→9.84. Kullanıcının inceleme→optimizasyon onayıyla tek dar, bit-eşit frizz RNG hoist adayı HairSystem.cpp; render/kıl ABI yok, bulut yok. BÖL-1 bekliyor.
 
 TESLIM: SAÇ-DENETİM | KISMİ: 30,87s Studio/0 hata, /Zs2/2, guard+audit, 9.667.200 float bit eş; tam13,79–14,38→16,49–16,93 FPS, capture13,49–13,73; style.967–1,148ms, fizik5,35–5,51ms/2 FAIL, 7/9 PASS, kök≤.000353mm/exit0. Gen4×16 Rx≤462MB/s, doygunluk kanıtı yok. RayFusion LDR yele Y241,61→241,30, RT29,83→9,84 (gain1→.25). SAC_DENETIM.md: GPU resident 1→2→3 + HDR parite 1→2 önerisi; BÖL-1 beklemede. No shader/ABI.
+
+SORU: SAÇ-GPU-1 | Kullanıcının 22:36/22:39 doğrudan GPU skinning verisi isteğiyle Main ve VulkanViewportBackend dar çağrı bağlantısı, yalnız viewport saç veri yolu. Bulut/ReSTIR/diğer sahipli dosya ve shader yok.
+
+BİLGİ: SAÇ-GPU-1 | Kullanıcı 22:58 canlı RayFusion kök kaymasını yakaladı. Aynı frame CPU fallback doğru, gather GPU root 0; actual readback corner 7743.0 numerik float bit-cast edilip 1173485568 (OOB). Numeric exact corner float + shader bounds ve native üretim map builder testi düzeltmesi; TESLIM/commit bekliyor.
+
+TESLIM: SAÇ-GPU-1 | KISMİ: gerçek skin GPU gather256/256, 5,59MB/poz upload yok, pack1,60–1,96ms. Kullanıcı 23:07 konumu kabul; OOB corner numeric fix, 48 gerçek GPU kök≤.00101mm, held mask merkez.71px, visual5/5. Tam16,37–17,61 FPS/capture13,24–14,14; fizik5,38–5,75/2 FAIL, 30 FAIL, 7/9; A/B bozuk görsel FPS geçersiz. Studio45,43s/0 hata, /Zs13/13 native+guard+audit, exit0, SPV hash eş. SAC_GPU1.md; GPU-2 guide/fizik, HDR ayrı; BÖL-1 yok.

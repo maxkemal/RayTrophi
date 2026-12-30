@@ -5,6 +5,13 @@
 
 
 
+## SAÇ-GPU-1 (23:07 Studio; gerçek konum kabul, genel hedef KISMİ)
+
+- Hazır raster skinning GPU pos/baseN/weights/palette aynı VkDevice → resident child surface gather; 6 SSBO/24B push, eski raster/RT unchanged. Kullanıcı 22:58 konum hatası bildirdi; GPU readback OOB corner bitcast ortaya çıkardı, numeric exact index+bound fix. 23:07 kullanıcı doğru konumu gördü. Native 116.529 vertex×3, max .000566mm; gerçek GPU 48 sample max ~.001mm, held frame/guide SHA same, 5/5 visual mask gates, 0.71px center. Test scripts/test/rt_hair_skin_gather_visual_ipc.py, optional RAYTROPHI_HAIR_GATHER_VERIFY explicit log; normal no readback.
+- Önceki A/B FPS yanlış konum nedeniyle kabul DEĞİL. Diagnostic kapalı final full correct 16.37–17.61 normal, 13.24–14.14 capture FPS, 256/256 direct gather; pack1.60–1.96ms ve 5.59MB/poz upload yok, CPU mesh10.82–11.56ms, fixed5.38–5.75ms. 30fps/2ms FAIL; 7/9 HIZ3 ve 5/5 direct gate PASS; root≤.000361mm, VRAM≤2.263GB, test iki hedef FAIL ama Studio app exit0/no crash. Final build45.43s/0 hata. Player yeni exe yok.
+- RT B (corner düzeltmesinden önce CPU fallback) first upload1 ve first-before/after guide equal PASS; snapshot reopen/pixel exact FAIL (history), peak4.564GB. Final fixed visual switch guide equal; nihai tam RT 32spp tekrar edilmedi. LDR/HDR renk paritesi ayrı. docs/dev/SAC_GPU1.md.
+- Next SAÇ-GPU-2 GPU guide pose + fixed dynamics, sonra GPU-3 no host fence, SAÇ-PARİTE HDR. BÖL-1 beklemede.
+
 ## SAÇ-DENETİM (22:32 Studio; denetim+dar aday, HIZ-3 hedefleri KISMİ)
 
 - Kaynak ve gerçek parite kök nedeni: Material/RayFusion hair LDR sabit ışık ve kalınlık, 1→.25 gain yele Y241.61→241.30; RT29.83→9.84, guide hash bind eş. RayFusion HDR fiber yolunun dönüşümü gerekli; tonemap hilesi yok. docs/dev/SAC_DENETIM.md.
