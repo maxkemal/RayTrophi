@@ -39,7 +39,7 @@ namespace Hair {
 void publishGuideDynamics(HairSystem& system,const SceneData& scene,const std::vector<Matrix4x4>& palette,double time,bool playing,bool skinnedReady){
     using namespace GuideDynamics;Frame next;next.time=time;next.running=playing;next.published=true;
     if(!skinnedReady){std::lock_guard lock(guard);systems[&system].rigidFrame=std::move(next);return;}
-    std::unordered_set<std::string> wanted;for(const auto& name:system.getGroomNames())if(const auto* g=system.getGroom(name);g&&dynamic(*g)&&g->bound.hasSkinData())wanted.insert(g->boundMeshName);
+    std::unordered_set<std::string> wanted;for(const auto& name:system.getGroomNames())if(const auto* g=system.getGroom(name);g&&g->isVisible&&dynamic(*g)&&g->bound.hasSkinData())wanted.insert(g->boundMeshName);
     for(const auto& model:scene.importedModelContexts){
         if(!wanted.count(model.importName+"_Body")&&!wanted.count(model.importName+"__Anatomy_skin"))continue;
         const nlohmann::json* profile=nullptr;for(const auto& def:RigBody::definitions())if(def.value("rig",std::string())==model.rigTemplateId&&def.contains("hair_collision_capsules")){profile=&def["hair_collision_capsules"];break;}
@@ -1171,6 +1171,7 @@ void HairSystem::updateGroomTransform(const std::string& groomName, const Matrix
 void HairSystem::updateRigidDynamicGroom(const std::string& groomName, const Matrix4x4& currentMeshTransform) {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
     auto it=m_grooms.find(groomName);if(it==m_grooms.end())return;auto& groom=it->second;
+    if(!groom.isVisible){GuideDynamics::suspend(*this,groom);return;}
     if(groom.bound.hasSkinData())return;
     const bool moved=GuideDynamics::poseChanged(*this,groom,{},m_envTime,m_envForce!=nullptr);
     if(!moved&&!groom.isDirty&&!GuideDynamics::wake(*this,groom))return;
@@ -1268,6 +1269,7 @@ bool HairSystem::regenerateGroom(const std::string& groomName, const HairGenerat
 }
 
 void HairSystem::updateAllTransforms(const std::vector<std::shared_ptr<Hittable>>& sceneObjects, const std::vector<Matrix4x4>& boneMatrices) {
+    std::lock_guard<std::recursive_mutex> lock(m_mutex);
     if (m_grooms.empty()) return;
 
     // Self-heal the scalp bindings first. They are derived from the scene and never
@@ -1279,8 +1281,9 @@ void HairSystem::updateAllTransforms(const std::vector<std::shared_ptr<Hittable>
         if (!groom.boundMeshName.empty() && !groom.bound.isAlive()) { needRebind = true; break; }
     }
     if (needRebind) rebindGroomsToScene(sceneObjects);
-
+    GuideDynamics::BatchScope batch(*this);
     for (auto& [name, groom] : m_grooms) {
+        if (!groom.isVisible) { GuideDynamics::suspend(*this,groom); continue; }
         if (groom.boundMeshName.empty() || groom.bound.empty()) continue;
 
         if (groom.bound.hasSkinData()) {
@@ -1316,6 +1319,11 @@ void HairSystem::updateAllTransforms(const std::vector<std::shared_ptr<Hittable>
                 }
             }
         }
+    }
+    { RTPERF_FRAME_SCOPE("sim.hair.constraints"); batch.flush(); }
+    for(auto& job:batch.s.jobs){
+        if(job.groom->bound.hasSkinData()){ChildSurface::PaletteScope palette(boneMatrices);interpolateChildren(*job.groom);}
+        else interpolateChildren(*job.groom);
     }
 }
 
@@ -1485,31 +1493,21 @@ void HairSystem::removeStrandsAtPosition(const std::string& groomName, const Vec
 }
 
 void HairSystem::restyleGroom(const std::string& name, const Physics::ForceFieldManager* forceManager, float time) {
-    auto sampler = [forceManager, time](const Vec3& worldPos, const Vec3& velocity) -> Vec3 {
-        if (!forceManager) {
-            return Vec3(0, 0, 0);
-        }
-        return forceManager->evaluateAtFiltered(worldPos, GuideDynamics::forceTime(time), velocity, false, true, true, false);
-    };
-    restyleGroomImpl(name, sampler, time);
+    GuideDynamics::ForceScope force({forceManager,[](const void* obj,float t,const Vec3& p,const Vec3& v){return static_cast<const Physics::ForceFieldManager*>(obj)->evaluateAtFiltered(p,t,v,false,true,true,false);},time});
+    restyleGroomImpl(name, {}, time);
 }
 
 void HairSystem::restyleGroom(const std::string& name,
                               const RayTrophiSim::SimulationForceFieldSnapshot* forceSnapshot,
                               float time) {
-    auto sampler = [forceSnapshot, time](const Vec3& worldPos, const Vec3& velocity) -> Vec3 {
-        if (!forceSnapshot) {
-            return Vec3(0, 0, 0);
-        }
-        return forceSnapshot->evaluateAt(worldPos, GuideDynamics::forceTime(time), velocity, RayTrophiSim::SimulationSystemKind::Hair);
-    };
-    restyleGroomImpl(name, sampler, time);
+    GuideDynamics::ForceScope force({forceSnapshot,[](const void* obj,float t,const Vec3& p,const Vec3& v){return static_cast<const RayTrophiSim::SimulationForceFieldSnapshot*>(obj)->evaluateAt(p,t,v,RayTrophiSim::SimulationSystemKind::Hair);},time});
+    restyleGroomImpl(name, {}, time);
 }
 
 void HairSystem::restyleGroomImpl(const std::string& name,
-                                  const std::function<Vec3(const Vec3&, const Vec3&)>& forceSampler,
+                                  const std::function<Vec3(const Vec3&, const Vec3&)>&,
                                   float time) {
-    (void)time;
+    const auto forceSampler=GuideDynamics::currentForce;
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
 
     auto it = m_grooms.find(name);
@@ -1518,8 +1516,10 @@ void HairSystem::restyleGroomImpl(const std::string& name,
     HairGroom& groom = it->second;
     const HairGenerationParams& params = groom.params;
     const bool dynamics=GuideDynamics::dynamic(groom);
-    std::vector<Vec3> styled;std::vector<float> lengths;
-    if(dynamics){styled.resize(groom.guides.size()*params.pointsPerStrand);lengths.resize(styled.size());}else if(params.useDynamics)GuideDynamics::forget(*this,name);
+    auto* st=dynamics?&GuideDynamics::scratch(*this,groom):nullptr;
+    if(!dynamics&&params.useDynamics)GuideDynamics::forget(*this,name);
+    std::vector<Vec3> unusedPos;std::vector<float> unusedLen;
+    auto& styled=st?st->styled:unusedPos;auto& lengths=st?st->lengths:unusedLen;
     
     {
     RTPERF_FRAME_SCOPE("sim.hair.restyle");
@@ -1605,9 +1605,9 @@ void HairSystem::restyleGroomImpl(const std::string& name,
 
             if (!dynamics || !GuideDynamics::dynamicGuide(true,strand.baseLength)) {
                 // Static styling remains the exact old rest/force path, also for short coat.
-                if (forceSampler && params.forceInfluence > 0.0f) {
+                if (params.forceInfluence > 0.0f) {
                     Vec3 currentWorldPos = groom.transform.transform_point(goalPos);
-                    Vec3 force = forceSampler(currentWorldPos, Vec3(0,0,0));
+                    Vec3 force = forceSampler(currentWorldPos, Vec3(0,0,0),time);
                     goalPos = goalPos + force * (params.forceInfluence * t * t * 0.1f);
                 }
                 point.position = goalPos;
@@ -1646,7 +1646,7 @@ void HairSystem::restyleGroomImpl(const std::string& name,
     }
 
     } // restyle diagnostics
-    if(dynamics){RTPERF_FRAME_SCOPE("sim.hair.constraints");GuideDynamics::solve(*this,groom,styled,lengths,forceSampler);}
+    if(dynamics&&GuideDynamics::submit(*this,groom,*st))return; // batch refreshes children after solve
     // 2. Interpolate children
     interpolateChildren(groom);
     

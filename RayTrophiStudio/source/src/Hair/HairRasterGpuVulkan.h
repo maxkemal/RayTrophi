@@ -19,7 +19,7 @@ struct State {
     BufferHandle guides,colors,binds;       // device-local: read at random by every child
     BufferHandle guideStage,colorStage;     // host-written once per frame, copied once
     VkBuffer output=VK_NULL_HANDLE; // borrowed, adapter owns vertex buffer
-    std::vector<uint32_t> key;
+    std::vector<uint64_t> key;
     bool valid=false;
 };
 inline std::mutex resourceMutex;
@@ -115,12 +115,14 @@ inline bool expand(const void* owner,VulkanDevice& dev,const Batch& b,BufferHand
     if(!dev.supportsGraphicsQueue())return false;
     VkPhysicalDeviceProperties props{};vkGetPhysicalDeviceProperties(dev.getPhysicalDevice(),&props);
     const auto& lim=props.limits;
-    const uint64_t guideBytes=b.lanes.size()*4ull,colorBytes=b.colors.size()*4ull,bindBytes=std::max(64ull,b.bindCount*64ull),outBytes=b.vertexCount*32;
+    const uint64_t guideBytes=b.fullFloats()*4ull,dynamicBytes=b.lanes.size()*4ull,colorBytes=b.colors.size()*4ull,
+        bindBytes=std::max(64ull,b.bindCount*64ull),outBytes=b.vertexCount*32;
+    if(!b.finalized)return false;
     if(std::max({guideBytes,colorBytes,bindBytes})>lim.maxStorageBufferRange||lim.maxPushConstantsSize<sizeof(Push))return false;
     std::vector<Chunk> chunks;if(!partition(b,lim,chunks)||chunks.empty())return false;
     std::lock_guard lock(resourceMutex);auto& s=states[owner];
     if(!initialize(dev,s)){destroy(dev,s);return false;}
-    const bool reuse=s.valid&&s.key==b.bindKey&&s.binds.buffer&&s.binds.size>=bindBytes;
+    const bool reuse=s.valid&&s.key==b.layoutKey&&s.binds.buffer&&s.binds.size>=bindBytes&&s.guides.buffer&&s.guides.size>=guideBytes;
     s.valid=false;
     constexpr auto storage=BufferUsage::STORAGE;
     // Never let the shader read host memory: a million children each fetch guides
@@ -135,12 +137,20 @@ inline bool expand(const void* owner,VulkanDevice& dev,const Batch& b,BufferHand
     s.output=output.buffer;
     {
         RTPERF_FRAME_SCOPE("render.hair.raster_gpu_guide_transfer");
-        if(!writeHost(dev,s.guideStage,b.lanes.data(),size_t(guideBytes))||!writeHost(dev,s.colorStage,b.colors.data(),size_t(colorBytes)))return false;
+        void* mapped=nullptr;
+        if(vkMapMemory(dev.getDevice(),s.guideStage.memory,0,VK_WHOLE_SIZE,0,&mapped)!=VK_SUCCESS)return false;
+        float* dst=static_cast<float*>(mapped);
+        std::memcpy(dst,b.lanes.data(),size_t(dynamicBytes));
+        if(!reuse)for(const auto& block:b.blocks)if(!block.lanes->empty())
+            std::memcpy(dst+b.lanes.size()+block.floatOffset,block.lanes->data(),block.lanes->size()*4);
+        VkMappedMemoryRange range{VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE};range.memory=s.guideStage.memory;range.size=VK_WHOLE_SIZE;
+        const auto result=vkFlushMappedMemoryRanges(dev.getDevice(),1,&range);vkUnmapMemory(dev.getDevice(),s.guideStage.memory);
+        if(result!=VK_SUCCESS||!writeHost(dev,s.colorStage,b.colors.data(),size_t(colorBytes)))return false;
     }
     auto vk=dev.getDevice();VkCommandBuffer cmd=dev.beginSingleTimeCommands();if(!cmd)return false;
     // Queue submission makes the host writes visible to the copy. Bind cache
     // reads also depend on the previous frame's shader writes.
-    const VkBufferCopy guideCopy{0,0,guideBytes},colorCopy{0,0,colorBytes};
+    const VkBufferCopy guideCopy{0,0,reuse?dynamicBytes:guideBytes},colorCopy{0,0,colorBytes};
     vkCmdCopyBuffer(cmd,s.guideStage.buffer,s.guides.buffer,1,&guideCopy);
     vkCmdCopyBuffer(cmd,s.colorStage.buffer,s.colors.buffer,1,&colorCopy);
     VkMemoryBarrier before{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
@@ -172,7 +182,7 @@ inline bool expand(const void* owner,VulkanDevice& dev,const Batch& b,BufferHand
     {RTPERF_FRAME_SCOPE("render.hair.raster_gpu_dispatch");
      RTPERF_FRAME_SCOPE(reuse?"render.hair.raster_gpu_warm":"render.hair.raster_gpu_cold");
      if(!dev.endSingleTimeCommands(cmd))return false;}
-    if(!reuse)s.key=b.bindKey;s.valid=true;vertexCount=uint32_t(b.vertexCount);return true;
+    if(!reuse)s.key=b.layoutKey;s.valid=true;vertexCount=uint32_t(b.vertexCount);return true;
 }
 inline bool handle(const void* owner,VulkanDevice& dev,BufferHandle& output,uint32_t& count){
     if(!pending||pending->owner!=owner){release(owner,dev);return false;}

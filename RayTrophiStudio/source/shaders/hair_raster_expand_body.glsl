@@ -12,6 +12,7 @@ layout(push_constant) uniform PC {
     uint childBaseSeed,guideColorOffset;
 } pc;
 #define HAIR_RASTER_BIND_CACHE
+#define HAIR_RASTER_SPLIT_PAYLOAD
 #include "hair_expand_shared.glsl"
 void main(){
     uint lid=gl_GlobalInvocationID.x;if(lid>=pc.Kmax)return; // Kmax = chunk child count

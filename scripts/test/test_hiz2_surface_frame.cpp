@@ -42,7 +42,7 @@ HairGroom groom(const Input& t,bool map,size_t step){
     }return g;
 }
 Surface reference(const MeshFrame& m,const HairGroom& g,const DNA::GeometryDetail& d){
-    Surface s;s.vertices=m.vertices;for(auto& v:s.vertices)if(!g.params.useMeshMap){v.len=-1;v.hasColor=v.hasDir=false;v.color=Vec3{};v.dir=Vec3{};}
+    Surface s;s.vertices.share(m.mapped);for(auto& v:s.vertices)if(!g.params.useMeshMap){v.len=-1;v.hasColor=v.hasDir=false;v.color=Vec3{};v.dir=Vec3{};}
     auto uv=d.get_uvs();auto mi=d.get_material_ids();s.slotFace.assign(g.bound.size(),0xffffffff);
     for(uint32_t i=0;i<g.bound.size();++i){Face f{};f.slot=i;for(uint32_t j=0;j<3;++j){f.v[j]=d.indices[g.bound.faceIndex[i]*3+j];f.uv[j]=uv[f.v[j]];}f.material=mi[f.v[0]];s.slotFace[i]=uint32_t(s.allFaces.size());s.allFaces.push_back(f);}
     s.buildSampling(g);return s;
@@ -58,23 +58,24 @@ static void route(){
     s.defer();check(!s.skipRT(3,true),"deferred stale");s.publishRT(3);{UploadPolicy::ForceRT f;check(UploadPolicy::forceRT()&&s.skipRT(3,true),"transition coalesces already current RT");s.defer();check(!s.skipRT(3,true),"transition cannot skip deferred RT");s.publishRT(3);}
     check(!UploadPolicy::forceRT()&&!s.skipRT(4,true),"next frame");check(!UploadPolicy::state((void*)1,(void*)3).skipRT(3,true),"device replacement");
 }
+#ifndef HIZ3_PACK_FIXTURE_ONLY
 int main(int argc,char**argv){try{
     check(argc==3,"rest/roll fixtures");route();auto rest=load(argv[1]),roll=load(argv[2]);check(rest.indices==roll.indices,"fixture topology");
     auto d=geom(rest);auto shortG=groom(rest,true,1),longG=groom(rest,false,17);
-    MeshFrame m;m.frame=1;m.epoch=1;m.bind=meshBindKey(*d);m.vertices=rest.verts;m.pose={1};
+    MeshFrame m;m.frame=1;m.epoch=1;m.bindVersion=nextRasterVersion();m.mapped=std::make_shared<std::vector<Vertex>>(rest.verts);m.staticVertices=staticVertexLanes(*m.mapped);m.pose={1};
     GroomFrame a,b;using Clock=std::chrono::steady_clock;
     auto t=Clock::now();updateGroomFrame(a,m,shortG,d);updateGroomFrame(b,m,longG,d);double coldMs=std::chrono::duration<double,std::milli>(Clock::now()-t).count();
     verify(a.surface,reference(m,shortG,*d),shortG);verify(b.surface,reference(m,longG,*d),longG);
     auto before=counts["hair.surface.bind_build"];check(before==2,"cold bind count");
     const auto* cdf=a.surface.faces.data();const auto* kd=a.surface.nodes.data();
-    m.vertices=roll.verts;m.frame=2;m.epoch=2;m.pose={2};
+    m.mapped=std::make_shared<std::vector<Vertex>>(roll.verts);m.unmapped.reset();m.frame=2;m.epoch=2;m.pose={2};
     t=Clock::now();updateGroomFrame(a,m,shortG,d);updateGroomFrame(b,m,longG,d);double warmMs=std::chrono::duration<double,std::milli>(Clock::now()-t).count();
     verify(a.surface,reference(m,shortG,*d),shortG);verify(b.surface,reference(m,longG,*d),longG);
     check(cdf==a.surface.faces.data()&&kd==a.surface.nodes.data()&&counts["hair.surface.bind_build"]==before,"pose rebuilt static structures");
     t=Clock::now();updateGroomFrame(a,m,shortG,d);updateGroomFrame(b,m,longG,d);double hitMs=std::chrono::duration<double,std::milli>(Clock::now()-t).count();check(counts["hair.surface.bind_build"]==before,"same-frame bind rebuilt");
     // Same frame, same palette stamp but a geometry/map edit forced a new epoch.
-    m.vertices[0].p.x+=.06f;m.epoch=3;updateGroomFrame(a,m,shortG,d);check(a.surface.vertices[0].p.x==m.vertices[0].p.x,"epoch did not refresh");verify(a.surface,reference(m,shortG,*d),shortG);
-    d->get_attribute_data_mut<float>("fur_length")[0]=.7f;m.vertices[0].len=.7f;m.bind=meshBindKey(*d);m.epoch=4;updateGroomFrame(a,m,shortG,d);check(counts["hair.surface.bind_build"]==before+1,"map did not rebuild binding");
+    auto edit=std::make_shared<std::vector<Vertex>>(*m.mapped);(*edit)[0].p.x+=.06f;m.mapped=edit;m.unmapped.reset();m.epoch=3;updateGroomFrame(a,m,shortG,d);check(a.surface.vertices[0].p.x==(*m.mapped)[0].p.x,"epoch did not refresh");verify(a.surface,reference(m,shortG,*d),shortG);
+    d->get_attribute_data_mut<float>("fur_length")[0]=.7f;edit=std::make_shared<std::vector<Vertex>>(*m.mapped);(*edit)[0].len=.7f;m.mapped=edit;m.unmapped.reset();m.bindVersion=nextRasterVersion();m.staticVertices=staticVertexLanes(*m.mapped);m.epoch=4;updateGroomFrame(a,m,shortG,d);check(counts["hair.surface.bind_build"]==before+1,"map did not rebuild binding");
     verify(a.surface,reference(m,shortG,*d),shortG);
     shortG.guides[0].barycentricUV.u=.4f;updateGroomFrame(a,m,shortG,d);check(counts["hair.surface.bind_build"]==before+2,"guide bind did not refresh");
     verify(a.surface,reference(m,shortG,*d),shortG);
@@ -82,3 +83,4 @@ int main(int argc,char**argv){try{
     verify(a.surface,reference(m,shortG,*d2),shortG);
     std::cout<<"PASS actual "<<rest.verts.size()<<" vertices / "<<rest.indices.size()/3<<" faces; 2 groom bind caches, 4096 child comparisons; cold "<<coldMs<<"ms pose-only "<<warmMs<<"ms hit "<<hitMs<<"ms; route + epoch/map/guide/geometry replacement\n";return 0;
 }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+#endif

@@ -90,8 +90,9 @@ void ShapeBase::evaluate(const GeometryDetail& geometry, const Vec3*& p, const V
     }
     p = positions.data();
     if (n) {
-        for (auto& normal : normals) {
-            normal = normal.normalize();
+        #pragma omp parallel for schedule(static) if(normals.size()>=8192)
+        for (int i=0;i<int(normals.size());++i) {
+            normals[i] = normals[i].normalize();
         }
         n = normals.data();
     }

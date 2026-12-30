@@ -17,6 +17,7 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
     if (it == m_grooms.end()) return;
     
     HairGroom& groom = it->second;
+    if (!groom.isVisible) { GuideDynamics::suspend(*this,groom); return; }
     if (groom.bound.empty()) return;
 
     // Hash every actual pose/transform/shape channel; a fixed simulation clock
@@ -24,6 +25,7 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
     const bool moved=GuideDynamics::poseChanged(*this,groom,boneMatrices,m_envTime,m_envForce!=nullptr);
     if(!moved&&!groom.isDirty&&!GuideDynamics::wake(*this,groom))return;
     RTPERF_FRAME_SCOPE("sim.hair.step");
+    if(groom.isDirty) ChildSurface::notifyFrameGroomEdit(*this,groomName);
     groom.isDirty = false; // We are processing it now
 
     bool anyChange = false;

@@ -34,8 +34,25 @@ void nearestThree(uint kb,vec3 root,out uvec3 guides,out vec3 weights) {
     }
     weights=vec3(0);float sum=0.;for(int i=0;i<3;++i){if(guides[i]!=NONE){weights[i]=1./max(dist[i],1e-8);sum+=weights[i];}else guides[i]=guides.x;}weights/=sum;
 }
+// Raster stores a compact dynamic prefix and a resident static suffix.
+// RT keeps its existing five-lanes-per-vertex payload and relative offsets.
+#ifdef HAIR_RASTER_SPLIT_PAYLOAD
+vec4 vertexLane(uint vb,uint vi,uint lane){
+    uvec4 layoutInfo=floatBitsToUint(guidePts[vb]); // face, static vertices, posed vertices, useMap
+    if(lane==0u){vec4 x=guidePts[layoutInfo.y+2u*vi];if(layoutInfo.w==0u)x.w=-1.;return x;}
+    if(lane==4u)return layoutInfo.w!=0u?guidePts[layoutInfo.y+2u*vi+1u]:vec4(0.);
+    if(lane==3u&&layoutInfo.w==0u)return vec4(0.);
+    return guidePts[layoutInfo.z+3u*vi+lane-1u];
+}
+vec4 faceLane(uint h,uint i){return guidePts[floatBitsToUint(guidePts[h+2u].x)+i];}
+uint rootOffset(uint h,uint x){return x;}
+#else
+vec4 vertexLane(uint vb,uint vi,uint lane){return guidePts[vb+5u*vi+lane];}
+vec4 faceLane(uint h,uint i){return guidePts[h+2u+i];}
+uint rootOffset(uint h,uint x){return h+x;}
+#endif
 vec4 baryLane(uvec3 vi,uint vb,uint lane,float u,float v) {
-    return guidePts[vb+5u*vi.x+lane]*(1.-u-v)+guidePts[vb+5u*vi.y+lane]*u+guidePts[vb+5u*vi.z+lane]*v;
+    return vertexLane(vb,vi.x,lane)*(1.-u-v)+vertexLane(vb,vi.y,lane)*u+vertexLane(vb,vi.z,lane)*v;
 }
 vec4 gp(uint gi,uint p) {return guidePts[pc.guideOffset+gi*pc.pointsPerStrand+p];}
 vec3 childOffset(uvec3 gi,vec3 w,uint p) {return (gp(gi.x,p).xyz-gp(gi.x,0u).xyz)*w.x+(gp(gi.y,p).xyz-gp(gi.y,0u).xyz)*w.y+(gp(gi.z,p).xyz-gp(gi.z,0u).xyz)*w.z;}
@@ -46,13 +63,13 @@ struct RootBinding { uvec4 indices; vec4 bary; uvec4 guides; vec4 weights; };
 RootBinding sampleRootedChild(uint localGuide,uint childIndex) {
     RootBinding binding;binding.indices=uvec4(0);binding.bary=vec4(0);binding.guides=uvec4(0);binding.weights=vec4(0);
     uint h=pc.guideOffset+pc.guideCount*pc.pointsPerStrand;
-    uvec4 info=floatBitsToUint(guidePts[h]);if(info.x==0u){return binding;}vec3 params=guidePts[h+1u].xyz;uint vb=h+info.y,kb=h+info.z,mb=h+info.w;
+    uvec4 info=floatBitsToUint(guidePts[h]);if(info.x==0u){return binding;}vec3 params=guidePts[h+1u].xyz;uint vb=rootOffset(h,info.y),kb=rootOffset(h,info.z),mb=rootOffset(h,info.w);
     rngSeed(pc.childBaseSeed+localGuide*2654435761u+(childIndex+1u)*2246822519u);
     uvec3 vi;float u=0.,v=0.,len=-1.;bool found=false;
     for(int trial=0;trial<32;++trial){float r=rngNext();u=rngNext();v=rngNext();if(u+v>1.){u=1.-u;v=1.-v;}
-        uint lo=0u,hi=info.x;while(lo<hi){uint mid=lo+(hi-lo)/2u;if(r<guidePts[h+2u+mid].x)hi=mid;else lo=mid+1u;}
-        vi=floatBitsToUint(guidePts[h+2u+min(lo,info.x-1u)].yzw);len=baryLane(vi,vb,0u,u,v).w;
-        if(guidePts[vb+5u*vi.x].w>=0.&&guidePts[vb+5u*vi.y].w>=0.&&guidePts[vb+5u*vi.z].w>=0.&&len<.001)continue;
+        uint lo=0u,hi=info.x;while(lo<hi){uint mid=lo+(hi-lo)/2u;if(r<faceLane(h,mid).x)hi=mid;else lo=mid+1u;}
+        vi=floatBitsToUint(faceLane(h,min(lo,info.x-1u)).yzw);len=baryLane(vi,vb,0u,u,v).w;
+        if(vertexLane(vb,vi.x,0u).w>=0.&&vertexLane(vb,vi.y,0u).w>=0.&&vertexLane(vb,vi.z,0u).w>=0.&&len<.001)continue;
         found=true;break;
     }
     if(!found){return binding;}
@@ -63,14 +80,14 @@ RootBinding sampleRootedChild(uint localGuide,uint childIndex) {
 bool evalRootedChild(RootBinding binding,uint P,inout vec4 pts[MAX_P],out uint packedCoat){
     if(binding.bary.w==0.){packedCoat=0u;return false;}
     uint h=pc.guideOffset+pc.guideCount*pc.pointsPerStrand;
-    uvec4 info=floatBitsToUint(guidePts[h]);vec3 params=guidePts[h+1u].xyz;uint vb=h+info.y,mb=h+info.w;
+    uvec4 info=floatBitsToUint(guidePts[h]);vec3 params=guidePts[h+1u].xyz;uint vb=rootOffset(h,info.y),mb=rootOffset(h,info.w);
     uvec3 vi=binding.indices.xyz;float u=binding.bary.x,v=binding.bary.y,len=binding.bary.z;
     g_rngState=binding.indices.w;
     vec3 root=baryLane(vi,vb,1u,u,v).xyz;
-    vec3 a=guidePts[vb+5u*vi.x+1u].xyz,b=guidePts[vb+5u*vi.y+1u].xyz,c=guidePts[vb+5u*vi.z+1u].xyz;
+    vec3 a=vertexLane(vb,vi.x,1u).xyz,b=vertexLane(vb,vi.y,1u).xyz,c=vertexLane(vb,vi.z,1u).xyz;
     vec3 normal=safeUnit(baryLane(vi,vb,2u,u,v).xyz,safeUnit(cross(b-a,c-a),vec3(0,1,0))),tangent=surfaceTangent(b-a,normal),bitan=cross(normal,tangent);
-    bool hasDir=guidePts[vb+5u*vi.x+3u].w>0.&&guidePts[vb+5u*vi.y+3u].w>0.&&guidePts[vb+5u*vi.z+3u].w>0.;
-    bool hasColor=guidePts[vb+5u*vi.x+4u].w>0.&&guidePts[vb+5u*vi.y+4u].w>0.&&guidePts[vb+5u*vi.z+4u].w>0.;
+    bool hasDir=vertexLane(vb,vi.x,3u).w>0.&&vertexLane(vb,vi.y,3u).w>0.&&vertexLane(vb,vi.z,3u).w>0.;
+    bool hasColor=vertexLane(vb,vi.x,4u).w>0.&&vertexLane(vb,vi.y,4u).w>0.&&vertexLane(vb,vi.z,4u).w>0.;
     uvec3 gi=binding.guides.xyz;vec3 w=binding.weights.xyz;
     packedCoat=hasColor?packCoat(baryLane(vi,vb,4u,u,v).xyz):guideCoat[pc.guideColorOffset+gi.x];
     rngNext();float variation=1.+(rngNext()-.5)*2.*params.y;

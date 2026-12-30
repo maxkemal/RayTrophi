@@ -6903,6 +6903,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
 
   double submitMs = 0.0;
   double slotWaitMs = frameRingSlotWaitMs;
+  double captureWaitMs = 0.0;
   double imageReadbackMs = 0.0;
   // Gecisin BASINDAKI tuketim burada baslangic degeri olarak iceride: bir
   // karede yapilan TOPLAM host okuma maliyeti tek alanda toplanir, yoksa
@@ -6975,7 +6976,10 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
       //    just recorded rather than an older completed one.
       // Steady-state interactive frames block for neither.
       if (!m_hasRasterPresentedFrame || m_rasterSynchronousPresent) {
+        const auto waitStart = std::chrono::steady_clock::now();
         m_rasterFrameRing->waitAll(false);
+        captureWaitMs = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - waitStart).count();
       }
 
       const auto hostReadStart = std::chrono::steady_clock::now();
@@ -7082,6 +7086,18 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   const auto frameEnd = std::chrono::steady_clock::now();
   const double frameMs =
       std::chrono::duration<double, std::milli>(frameEnd - frameStart).count();
+  // Actual drawn frames only. GPU stage timings are nested in these waits;
+  // do not add GPU stage sums to this wall-clock partition.
+  rtperf::recordFast("viewport.draw.record_cpu", cpuRecordMs);
+  rtperf::recordFast("viewport.draw.slot_wait", slotWaitMs);
+  rtperf::recordFast("viewport.draw.submit", submitMs);
+  rtperf::recordFast("viewport.draw.capture_wait", captureWaitMs);
+  rtperf::recordFast("viewport.draw.image_readback", imageReadbackMs);
+  rtperf::recordFast("viewport.draw.host_read", hostReadMs);
+  rtperf::recordFast("viewport.draw.present", presentMs);
+  rtperf::recordFast("viewport.draw.other", (std::max)(0.0, frameMs -
+      (cpuRecordMs + slotWaitMs + submitMs + imageReadbackMs + hostReadMs +
+       presentMs + captureWaitMs)));
   publishRasterTelemetry(usingFrameRing, frameMs, cpuRecordMs, slotWaitMs,
                          submitMs, imageReadbackMs, hostReadMs, presentMs);
   if (!m_rasterScatterPaintActive &&

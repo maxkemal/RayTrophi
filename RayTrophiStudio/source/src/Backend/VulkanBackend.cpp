@@ -1,3 +1,4 @@
+#include "AtmosphereLutWarmup.h"
 #include "RtSkinningWarmup.h"
 #include "Backend/VulkanMaterialTextureBinding.h"
 #include "../Hair/HairCinematicLighting.h"
@@ -17433,29 +17434,27 @@ void VulkanBackendAdapter::destroyInteractiveViewportResourcesImpl(bool keepPipe
 // ic ice 40 adimlik transmittance integrali (~168M exp) ARTI ucustaki kareler
 // LUT goruntulerini ornekliyorken destroy/create. Birincisi "her parametre
 // asiri maliyetli", ikincisi VK_ERROR_DEVICE_LOST demekti.
+static bool ensureAtmosphereLUTCompute(VulkanRT::VulkanDevice& device, bool& attempted,
+                                       const std::string& shaderDir, const char* owner) {
+    using namespace AtmosphereLutWarmup;
+    const auto status=ensure(device,attempted,shaderDir);
+    if(status==Status::Missing)
+        SCENE_LOG_INFO("[Vulkan] atmosphere_lut.spv not found - using CPU LUT upload fallback.");
+    else if(status==Status::Failed)
+        SCENE_LOG_ERROR("[Vulkan] Failed to create Atmosphere LUT compute pipeline; falling back to CPU LUT upload.");
+    else if(status==Status::Created)
+        SCENE_LOG_INFO("[Vulkan] Atmosphere LUT compute pipeline ready (" + std::string(owner) + ").");
+    return status==Status::Ready || status==Status::Created;
+}
+
 bool VulkanBackendAdapter::ensureAtmosphereLUTPipeline(const std::string& shaderDir) {
     if (!m_device || !m_device->isInitialized()) return false;
 #ifndef RT_PLAYER
     ensureAerialFroxelPipeline(shaderDir);
     ensureCloudPipelines(shaderDir);
 #endif
-    if (m_device->hasAtmosphereLUTPipeline()) return true;
-    if (m_atmosphereLutPipelineAttempted) return false;
-    m_atmosphereLutPipelineAttempted = true;
-
-    const std::string spvPath = shaderDir + "/atmosphere_lut.spv";
-    if (!std::filesystem::exists(spvPath)) {
-        SCENE_LOG_INFO("[Vulkan] atmosphere_lut.spv not found — using CPU LUT upload fallback.");
-        return false;
-    }
-    std::vector<std::uint32_t> atmosphereSPV = loadSPV(spvPath);
-    if (atmosphereSPV.empty() || !m_device->createAtmosphereLUTPipeline(atmosphereSPV)) {
-        SCENE_LOG_ERROR("[Vulkan] Failed to create Atmosphere LUT compute pipeline; falling back to CPU LUT upload.");
-        return false;
-    }
-    SCENE_LOG_INFO("[Vulkan] Atmosphere LUT compute pipeline ready (" +
-                   std::string(sceneTextureOwnerScope()) + ").");
-    return true;
+    return ensureAtmosphereLUTCompute(*m_device,m_atmosphereLutPipelineAttempted,
+                                     shaderDir,sceneTextureOwnerScope());
 }
 
 // Aerial froxel compute pipeline + atlas (one attempt per adapter). Separate
@@ -21355,12 +21354,14 @@ void VulkanBackendAdapter::uploadAtmosphereLUT(const AtmosphereLUT* lut) {
 
 bool VulkanBackendAdapter::generateAtmosphereLUTGPU(const WorldData* worldData) {
     if (!m_device || !m_device->isInitialized() || !worldData) return false;
-#ifdef RT_PLAYER
+    // The CPU fallback below the sync funnel must stamp this world, not
+    // the previous scene. Before first RT render this device may still be cold.
+    m_cachedWorld = *worldData;
     if (worldData->mode == WORLD_MODE_NISHITA &&
         !m_device->hasAtmosphereLUTPipeline() && !m_atmosphereLutPipelineAttempted) {
-        ensureAtmosphereLUTPipeline(resolveRayFusionShaderDirectory());
+        ensureAtmosphereLUTCompute(*m_device,m_atmosphereLutPipelineAttempted,
+            resolveRayFusionShaderDirectory(),sceneTextureOwnerScope());
     }
-#endif
     if (!m_device->hasAtmosphereLUTPipeline()) return false;
 
     // ★★★ Compute gecisi, raster viewport'un binding 8'den ORNEKLEDIGI ayni LUT
@@ -21379,7 +21380,6 @@ bool VulkanBackendAdapter::generateAtmosphereLUTGPU(const WorldData* worldData) 
 
     m_atmosphereLutReady = true;
     m_atmosphereLutSignature = atmosphereLutSignature(*worldData);
-    m_cachedWorld = *worldData;
     setWorldData(&m_cachedWorld);
     return true;
 }

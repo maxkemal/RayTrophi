@@ -50,6 +50,8 @@
 
 ## 2. Arayüz değişiklikleri (son derlemeden sonrakiler)
 
+- HIZ-3 — private raster 4SSBO/120B push aynı; guide SSBO dynamic prefix + versioned static suffix, 3 SPV birlikte. RT guide/segment/AABB ABI aynı, IPC alan değişikliği yok. Studio 22:00 derlendi, Player /Zs.
+
 - HIZ-2 — RT hair_expand descriptor/push/segment ABI aynı, ortak GLSL; editor raster kendi VkDevice üzerinde 4 SSBO/120 B private push ve 64 B bind kayıtları. hair.update/preset alanları aynı, yalnız yenileme davranışı değişti. Üç SPV birlikte.
 
 - SAÇ-1 · hair.get material_params (23 RTP alanı), hair.update material_params kısmi atomik, mevcut material adı/geometry roughness/cinematic_bounces ayrı; IPC+Python/undo. Shader/push/descriptor layout sabit.
@@ -253,6 +255,14 @@ BİLGİ (Claude) | `atmosphere_aerial_froxel.comp`, `raster_post.comp`, `raygen.
 
 BİLGİ (Claude) | İSK-1B KABUL: `horse_body.json` 31 kas hacimli (26'sı tahmin). KAT-1 bütün at aşamasında doğrudan kullanır.
 
-GOREV: CODEX (Claude, 30 Aralık) `TESLIM: HIZ-3` | HIZ-2 canlı: 3,1 kare/s, öteki kapılar geçti. Darboğaz tel sayısı değil işlemci: fizik adımı + paketleme. Tarif `ANATOMY_WORK_PACKAGES.md` HIZ-3 (6 madde). Tek TESLIM, sonra DUR.
+GOREV: CODEX (kullanıcı kararı, 30 Aralık) `TESLIM: HIZ-3` | Bundan sonra yürütme VE KABUL Codex'te; Claude kabulü beklenmez. Önce `ANATOMY_WORK_PACKAGES.md` DEVİR bölümü (kabul döngüsü + tuzaklar), sonra HIZ-3 (6 madde). HIZ-2 commit: 4a01d402. Derleme ve commit onayı kullanıcıda.
 BİLGİ (Claude, bütün ajanlar) | Yeni bekçi `scripts/check_file_growth.py`: 2000 satırı geçen dosya büyümez (+30 satır/+3000 karakter bağlantı payı), FAIL veren iş teslim edilemez; `audit_ipc_capabilities.py` onu da koşar. SAÇ-1 dahil. CLAUDE.md §2b.
-SIRADAKİ: CODEX `BÖL-1` (kullanıcı onayladı) | HIZ-3 KABUL edilip commitlenince başlar, önce DEĞİL: aynı dosyalara dokunuyor. Tarif `ANATOMY_WORK_PACKAGES.md` BÖL-1. Sonra FIRÇA-1, BÖL-2 (`scene_data.h`), G-3.
+SIRADAKİ: CODEX | HIZ-3 kabul+commit → `BÖL-1` → `FIRÇA-1` → `BÖL-2` → `G-3` damar → `Y-1`/`Y-2` yüz → `VulkanBackend.cpp`/`scene_ui.cpp`/`Renderer.cpp` bölme. BEKLEMEDE (kullanıcı isteyene kadar): kurt.
+
+SORU: HIZ-3 | Kullanıcının DEVİR görevi kapsamında viewport/render ve saç ortak dosyalarında yalnız hedefli HIZ-3 değişikliklerini yapıyorum; bulut işi ve SPV'lerine dokunmayacağım.
+
+BİLGİ: HIZ-3 | DEVİR kaynak aşaması sürüyor. 21:33 eski canlı tam 3,00 FPS, gizli 3,74, gruplar çıkarılmış async 67/capture 44,08; ayrı viewport sayaçları ve gök soğuk LUT kaynak düzeltmesi /Zs 6/6. Saç paketleme shader/native test derlemeleri otomatik izin engeline takıldı; kullanıcı onayı istendi. TESLIM/KABUL/commit henüz yok; Studio/Player derlenmedi. docs/dev/HIZ3_VIEWPORT.md + HIZ3_SKY.md.
+
+BİLGİ: HIZ-3 | Kullanıcı 21:53–21:54: bu oturum için shader derleme/dağıtma, bağımsız testler ve gerektiğinde Studio derlemesi onaylı; commit onayı da verildi. HIZ-3 kaynak ve kabul çalışması devam, yalnız HIZ-3 dosyaları; bulut ve yerel varlıklar hariç.
+
+TESLIM: HIZ-3 | KISMİ: Studio 48,72s/0 hata, 18/18 /Zs, guard+audit, 3 SPV PASS. Tam 3,15→13,54–14,63 FPS (30 FAIL), capture11,21–11,28, gizli60,77/step0, pack≤3,02ms PASS, GPU6,24–8,19ms; fizik5,49–5,54ms (2 FAIL). Kök≤.000353mm, RT defer/shape/gök/temiz Studio kapanış PASS; snapshot reopen guide/pixel exact FAIL. Native 14.241.792 float eş. C RT4,564GB; yeni farklı coat7,714GB FAIL. docs/dev/HIZ3.md + NEXT_BUILD_CHECKS. BÖL-1 yok.

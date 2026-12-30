@@ -5,6 +5,13 @@
 
 
 
+## HIZ-3 (22:00 Studio derlendi; KISMİ canlı kabul)
+- Studio Release 48,72s, 0 hata/uyarı; Studio/Player /Zs 18/18, shader SPV üçü iki yerde hash-eş, bekçi/audit PASS. Rapor HIZ3.md.
+- Tam C gallop 13,54–14,63 normal, 11,21–11,28 capture FPS (≥30 FAIL); pack 2,96–3,02ms PASS, GPU dispatch6,24–8,19ms; fixed_step5,49–5,54ms (≤2 FAIL); gizli 60,77FPS, hiç fixed_step/mesh_pose/dispatch yok. Kök max0,000353mm, Material RT defer, GPU raster, 0 cold bind, 0 shape fallback PASS.
+- Studio clean hairy close exit0 ve 3 diğer test app exit0; eski crash log temizleniyor, dump değişmedi. Dirty edit testinin settings/undo PASS; kapatma bekledi, clean hairy test ayrı PASS. Player yeni exe kapanış hâlâ bekliyor.
+- Yeni ilk RT ve aynı frame fresh sky MAE0,02709/255 PASS. İlk RT tek upload ve önce/sonra guide digest eşit; snapshot reopen sonrası guide ve pixel exact FAIL (history/repose). RT sahne max4,564GB PASS. Yeni doğrudan coat rengi sıcak kahverengi; farklı varsayılan kısa tüy ayarıyla üretim görseli ve 7,714GB FAIL, tam C sahnesiyle karıştırma.
+- Gerçek kabul betiği scripts/test/rt_hiz3_full_fur_ipc.py, ayrı named Studio; .captures/hiz3/live/fur.json, sky ve rt altındaki gerçek resimler. Tam-density hedefi ve strict snapshot parity açık. BÖL-1 HIZ-3 kabul/commit şartında.
+
 ## Kapanış çökmesi + yele rengi (derleme bekliyor, HIZ-3 ile aynı derlemeye girer)
 
 1. Studio'yu ve Player'ı saçlı sahneyle aç, kapat: çıkış kodu 0, `StartupCrash.log` ve `StartupCrashSignal.dmp` oluşmamalı. 21:33 derlemesi kapanışta çöküyordu (`~HairSystem` → yıkılmış `thread_local` önbellek).

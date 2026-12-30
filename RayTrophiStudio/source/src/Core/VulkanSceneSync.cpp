@@ -163,7 +163,10 @@ void syncVulkanWorld(Backend::VulkanBackendAdapter* vulkanBackend, World& world,
             return;
         }
 
-        if (world.flushLUT()) {
+        // Another VkDevice can clear the shared dirty flag after a GPU-only
+        // LUT bake; its success says nothing about the CPU mirror. Forced
+        // refresh is only for the actual unavailable-GPU fallback.
+        if (world.rebuildLUT()) {
             wd = world.getGPUData();
         }
         if (auto* al = world.getLUT()) {

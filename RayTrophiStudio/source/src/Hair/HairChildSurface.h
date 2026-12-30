@@ -11,6 +11,8 @@
 #include <cstring>
 #include <limits>
 #include <numeric>
+#include <atomic>
+#include <memory>
 #include <unordered_map>
 
 namespace Hair::ChildSurface {
@@ -35,6 +37,36 @@ struct Vertex {
     float len = -1.f; // absent; < .001 in an authored map means bare skin
     bool hasDir = false, hasColor = false;
 };
+// Owned for unbound/import/fixture surfaces; cached groom surfaces share one
+// immutable mesh snapshot. Mutable fixture/build access performs COW.
+class VertexArray {
+    std::vector<Vertex> owned;
+    std::shared_ptr<const std::vector<Vertex>> shared;
+    void writable(){if(shared){owned=*shared;shared.reset();}}
+public:
+    const std::vector<Vertex>& read()const{return shared?*shared:owned;}
+    void share(std::shared_ptr<const std::vector<Vertex>> v){owned.clear();shared=std::move(v);}
+    size_t size()const{return read().size();}
+    bool empty()const{return read().empty();}
+    const Vertex& operator[](size_t i)const{return read()[i];}
+    Vertex& operator[](size_t i){writable();return owned[i];}
+    auto begin()const{return read().begin();} auto end()const{return read().end();}
+    auto begin(){writable();return owned.begin();} auto end(){writable();return owned.end();}
+    void resize(size_t n){writable();owned.resize(n);}
+    void push_back(const Vertex& v){writable();owned.push_back(v);}
+    template<class It> void insert(std::vector<Vertex>::iterator at,It a,It b){writable();owned.insert(at,a,b);}
+};
+inline std::atomic<uint64_t> rasterVersionCounter{1};
+inline uint64_t nextRasterVersion(){return rasterVersionCounter.fetch_add(1,std::memory_order_relaxed);}
+inline std::shared_ptr<const std::vector<float>> staticVertexLanes(const std::vector<Vertex>& v) {
+    auto data=std::make_shared<std::vector<float>>(v.size()*8);
+    auto* out=data->data();
+    #pragma omp parallel for schedule(static) if(v.size()>=8192)
+    for(int i=0;i<int(v.size());++i){const auto& x=v[i];float* a=out+size_t(i)*8;
+        a[0]=x.rest.x;a[1]=x.rest.y;a[2]=x.rest.z;a[3]=x.len;
+        a[4]=x.color.x;a[5]=x.color.y;a[6]=x.color.z;a[7]=x.hasColor?1.f:0.f;}
+    return data;
+}
 struct Face { std::array<uint32_t,3> v; float cdf = 0; uint32_t slot; uint16_t material = 0; std::array<Vec2,3> uv; };
 struct Node { Vec3 p; uint32_t guide, left=none, right=none, axis=0; };
 struct Sample {
@@ -51,8 +83,8 @@ inline Matrix4x4 skinMatrix(const std::vector<std::pair<int,float>>& weights, co
 }
 // The reference P is ShapeBase + normalized per-VERTEX LBS, not LBS of a
 // barycentric point with interpolated weights (cross terms are wrong).
-inline std::vector<Vertex> meshVertices(const TriangleMesh& mesh,const Matrix4x4& bindXf,const Matrix4x4& toLocal,const Matrix4x4& currentXf,const std::vector<Matrix4x4>* palette,bool useMap) {
-    const auto& g=*mesh.geometry; const size_t count=g.get_vertex_count();
+inline std::vector<Vertex> meshVertices(const DNA::GeometryDetail& g,const Matrix4x4& bindXf,const Matrix4x4& toLocal,const Matrix4x4& currentXf,const std::vector<Matrix4x4>* palette,bool useMap) {
+    const size_t count=g.get_vertex_count();
     const Vec3* rest=g.get_positions_orig(); if(!rest) rest=g.get_positions();
     const Vec3* bp=rest; const Vec3* bn=g.get_normals_orig(); if(!bn) bn=g.get_normals();
     DNA::ShapeBase shape;
@@ -76,8 +108,17 @@ inline std::vector<Vertex> meshVertices(const TriangleMesh& mesh,const Matrix4x4
     }
     return out;
 }
+inline std::vector<Vertex> meshVertices(const TriangleMesh& mesh,const Matrix4x4& bindXf,const Matrix4x4& toLocal,const Matrix4x4& currentXf,const std::vector<Matrix4x4>* palette,bool useMap) {
+    return meshVertices(*mesh.geometry,bindXf,toLocal,currentXf,palette,useMap);
+}
 struct Surface {
-    std::vector<Vertex> vertices; std::vector<Face> faces, allFaces;
+    VertexArray vertices; std::vector<Face> faces, allFaces;
+    // Non-zero versions only for verified static data; fallback/legacy uses a
+    // fresh version per batch. RT append below keeps its exact legacy ABI.
+    uint64_t rasterBindVersion=0,rasterMeshVersion=0;
+    std::shared_ptr<const std::vector<float>> rasterFaceNodes,rasterStaticVertices;
+    std::shared_ptr<const std::vector<Vertex>> rasterPoseVertices;
+    bool rasterUseMap=true;
     std::vector<uint32_t> slotFace; std::vector<Node> nodes;
     bool valid() const {return !faces.empty()&&!nodes.empty();}
     bool hasSurface() const {return !allFaces.empty()||valid();}
@@ -113,6 +154,7 @@ struct Surface {
         if(buildGuides)buildSampling(g);
     }
     void buildSampling(const HairGroom& g){
+        const auto& vertices=this->vertices.read(); // no detach during static read
         faces.clear();nodes.clear();faces.reserve(allFaces.size());double total=0;std::vector<double> cumulative;cumulative.reserve(allFaces.size());
         for(const auto& f:allFaces){
             const Vertex &a=vertices[f.v[0]],&b=vertices[f.v[1]],&c=vertices[f.v[2]];
@@ -159,6 +201,13 @@ struct Surface {
             evaluatePose(f,u,v,s);
             s.u=u;s.v=v;s.face=uint32_t(i);nearest(mix(f,&Vertex::rest,u,v),s);return true;
         }return false;
+    }
+    std::shared_ptr<const std::vector<float>> staticFaceNodeLanes()const{
+        auto data=std::make_shared<std::vector<float>>((faces.size()+2*nodes.size())*4);
+        float* p=data->data();for(const auto& f:faces){*p++=f.cdf;*p++=bits(f.v[0]);*p++=bits(f.v[1]);*p++=bits(f.v[2]);}
+        for(const auto& n:nodes){*p++=n.p.x;*p++=n.p.y;*p++=n.p.z;*p++=bits(n.guide);
+            *p++=bits(n.left);*p++=bits(n.right);*p++=bits(n.axis);*p++=0.f;}
+        return data;
     }
     // All offsets relative to the header after guideCount*P, so the existing
     // ping-pong guideOffset rebasing also rebases the added data.
