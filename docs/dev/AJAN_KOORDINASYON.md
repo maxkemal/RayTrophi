@@ -266,3 +266,9 @@ BİLGİ: HIZ-3 | DEVİR kaynak aşaması sürüyor. 21:33 eski canlı tam 3,00 F
 BİLGİ: HIZ-3 | Kullanıcı 21:53–21:54: bu oturum için shader derleme/dağıtma, bağımsız testler ve gerektiğinde Studio derlemesi onaylı; commit onayı da verildi. HIZ-3 kaynak ve kabul çalışması devam, yalnız HIZ-3 dosyaları; bulut ve yerel varlıklar hariç.
 
 TESLIM: HIZ-3 | KISMİ: Studio 48,72s/0 hata, 18/18 /Zs, guard+audit, 3 SPV PASS. Tam 3,15→13,54–14,63 FPS (30 FAIL), capture11,21–11,28, gizli60,77/step0, pack≤3,02ms PASS, GPU6,24–8,19ms; fizik5,49–5,54ms (2 FAIL). Kök≤.000353mm, RT defer/shape/gök/temiz Studio kapanış PASS; snapshot reopen guide/pixel exact FAIL. Native 14.241.792 float eş. C RT4,564GB; yeni farklı coat7,714GB FAIL. docs/dev/HIZ3.md + NEXT_BUILD_CHECKS. BÖL-1 yok.
+
+BİLGİ: SAÇ-DENETİM | Kullanıcı 22:20 HIZ-3 sonrası önce hair performans ve RT/RayFusion parite kök neden incelemesini onayladı; BÖL-1 bekliyor. Aynı fixture ve gerçek 22:00 Studio; kaynak/SPV değişikliği yok.
+
+BİLGİ: SAÇ-DENETİM | Kaynak ve gerçek parite kanıtı tamam: yele LDR sabit ışık; gain1→.25 yele Y241.61→241.30, RT29.83→9.84. Kullanıcının inceleme→optimizasyon onayıyla tek dar, bit-eşit frizz RNG hoist adayı HairSystem.cpp; render/kıl ABI yok, bulut yok. BÖL-1 bekliyor.
+
+TESLIM: SAÇ-DENETİM | KISMİ: 30,87s Studio/0 hata, /Zs2/2, guard+audit, 9.667.200 float bit eş; tam13,79–14,38→16,49–16,93 FPS, capture13,49–13,73; style.967–1,148ms, fizik5,35–5,51ms/2 FAIL, 7/9 PASS, kök≤.000353mm/exit0. Gen4×16 Rx≤462MB/s, doygunluk kanıtı yok. RayFusion LDR yele Y241,61→241,30, RT29,83→9,84 (gain1→.25). SAC_DENETIM.md: GPU resident 1→2→3 + HDR parite 1→2 önerisi; BÖL-1 beklemede. No shader/ABI.

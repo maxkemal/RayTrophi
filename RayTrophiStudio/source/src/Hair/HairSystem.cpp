@@ -1549,6 +1549,13 @@ void HairSystem::restyleGroomImpl(const std::string& name,
         
 
         float div = (params.pointsPerStrand > 1) ? (float)(params.pointsPerStrand - 1) : 1.0f;
+        // The original per-point RNG was re-seeded with the same strand ID.
+        // Preserve its first three draws and float expression; reuse only within this strand.
+        Vec3 frizzJitter{};
+        if (params.frizz > 0.0f) {
+            ThreadSafeRNG rng(strand.strandID + 12345);
+            frizzJitter = Vec3((rng.random()-0.5f)*2,(rng.random()-0.5f)*2,(rng.random()-0.5f)*2);
+        }
         for (uint32_t p = 0; p < params.pointsPerStrand; ++p) {
             float t = static_cast<float>(p) / div;
             HairPoint& point = strand.points[p];
@@ -1588,9 +1595,7 @@ void HairSystem::restyleGroomImpl(const std::string& name,
             }
 
             if (params.frizz > 0.0f) {
-                ThreadSafeRNG rng(strand.strandID + 12345);
-                Vec3 jitter((rng.random()-0.5f)*2,(rng.random()-0.5f)*2,(rng.random()-0.5f)*2);
-                goalPos = goalPos + jitter * (params.frizz * t * strandLength * 0.05f);
+                goalPos = goalPos + frizzJitter * (params.frizz * t * strandLength * 0.05f);
             }
 
             // Gravity droops the GOAL shape in BOTH modes. Dynamic hair used to shape-match

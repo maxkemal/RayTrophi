@@ -5,6 +5,13 @@
 
 
 
+## SAÇ-DENETİM (22:32 Studio; denetim+dar aday, HIZ-3 hedefleri KISMİ)
+
+- Kaynak ve gerçek parite kök nedeni: Material/RayFusion hair LDR sabit ışık ve kalınlık, 1→.25 gain yele Y241.61→241.30; RT29.83→9.84, guide hash bind eş. RayFusion HDR fiber yolunun dönüşümü gerekli; tonemap hilesi yok. docs/dev/SAC_DENETIM.md.
+- Gen4×16 40 cihaz PCIe örneği, Rx max462 MB/s, Tx max821; doygunluk kanıtı yok. CPU skin/guide/fizik + per-frame expand fence; GPU resident skin→guide→fixed physics→child→HDR/RT ve iki VkDevice switch durum tasarımı önerildi.
+- Frizz RNG hoist native 9.667.200 float bit eş, Studio/Player /Zs2/2, guard/audit PASS. Studio 30.87s/0 hata. Tam 16.49–16.93 normal, 13.49–13.73 capture, restyle .967–1.148ms, pack≤3.086, fixed5.353–5.508ms; 30 FPS ve 2ms FAIL, diğer 7/9 kapı PASS, kök≤.000353mm, ≤2.178GB viewport, clean Studio exit0. HIZ3 snapshot reopen/final RT testleri ayrı açık. Player yeni exe yok.
+- Sıradaki öneri: SAÇ-GPU-1 resident pose/guide, SAÇ-GPU-2 fixed physics, SAÇ-GPU-3 direct queue, SAÇ-PARİTE-1 gerçek HDR, SAÇ-PARİTE-2 global strand u/history. BÖL-1 beklemede. Tam kabul için mevcut HIZ-3 9 kapı + gerçek ışık/coverage ve cihaz lifecycle.
+
 ## HIZ-3 (22:00 Studio derlendi; KISMİ canlı kabul)
 - Studio Release 48,72s, 0 hata/uyarı; Studio/Player /Zs 18/18, shader SPV üçü iki yerde hash-eş, bekçi/audit PASS. Rapor HIZ3.md.
 - Tam C gallop 13,54–14,63 normal, 11,21–11,28 capture FPS (≥30 FAIL); pack 2,96–3,02ms PASS, GPU dispatch6,24–8,19ms; fixed_step5,49–5,54ms (≤2 FAIL); gizli 60,77FPS, hiç fixed_step/mesh_pose/dispatch yok. Kök max0,000353mm, Material RT defer, GPU raster, 0 cold bind, 0 shape fallback PASS.
