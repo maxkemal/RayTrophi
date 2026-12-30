@@ -1,4 +1,5 @@
 #ifndef RT_PLAYER
+#include "../Hair/HairUploadPolicy.h"
 #include "Import/StudioUsd.h"
 #endif
 #include "Core/StudioLaunchOptions.h"
@@ -5742,6 +5743,7 @@ int main(int argc, char* argv[]) try {
                                 //   with VK_ERROR_OUT_OF_DEVICE_MEMORY on a project that
                                 //   opened fine before RayFusion existed.
                                 yieldViewportVramToRenderBackend("enter_rendered");
+                                if(auto* vp=dedicatedVulkanViewportBackend())vp->uploadHairViewportLines({},0);
                                 // Track whether scene geometry actually changed while in Solid mode.
                                 // If unchanged, skip the expensive full rebuild — just sync lightweight state.
                                 const uint64_t currentGen = g_scene_geometry_generation.load(std::memory_order_acquire);
@@ -5823,7 +5825,6 @@ int main(int argc, char* argv[]) try {
                                         vkRenderBackend->updateGeometry(scene.world.objects);
                                         if (!ray_renderer.finalBoneMatrices.empty())
                                             vkRenderBackend->updateSceneGeometry(scene.world.objects, ray_renderer.finalBoneMatrices);
-                                        ray_renderer.uploadHairToGPU();
                                         ray_renderer.updateBackendMaterials(scene);
                                         syncMaterialBufferToViewportBackend(scene, ray_renderer);
                                         g_geometry_dirty = false;
@@ -5850,6 +5851,7 @@ int main(int argc, char* argv[]) try {
                                             g_texture_pool_dirty = false;
                                         }
                                     }
+                                    { Hair::UploadPolicy::ForceRT force; ray_renderer.uploadHairToGPU(); }
                                     // Cached/dense volume bindings can change while
                                     // Solid owns the viewport without changing mesh
                                     // topology. Republish them on every transition
@@ -5921,6 +5923,8 @@ int main(int argc, char* argv[]) try {
                                 // Meshes edited in place meanwhile are swapped in the frame tail.
                                 if (!rasterCacheValid && !(rasterBk && rasterChainReaches(*rasterBk, curGen))) {
                                     g_viewport_raster_rebuild_pending = true;
+                                } else {
+                                    ray_renderer.uploadHairToGPU(); // refresh hair even when raster mesh cache survived
                                 }
                                 // [FIX] Rendered moddan raster moda geçilince eski renderer
                                 // istatistikleri başlıkta ve HUD'da kalmamalı. Sıfırla ve

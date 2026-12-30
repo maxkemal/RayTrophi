@@ -50,6 +50,8 @@
 
 ## 2. Arayüz değişiklikleri (son derlemeden sonrakiler)
 
+- HIZ-2 — RT hair_expand descriptor/push/segment ABI aynı, ortak GLSL; editor raster kendi VkDevice üzerinde 4 SSBO/120 B private push ve 64 B bind kayıtları. hair.update/preset alanları aynı, yalnız yenileme davranışı değişti. Üç SPV birlikte.
+
 - SAÇ-1 · hair.get material_params (23 RTP alanı), hair.update material_params kısmi atomik, mevcut material adı/geometry roughness/cinematic_bounces ayrı; IPC+Python/undo. Shader/push/descriptor layout sabit.
 
 - HIZ-1 — shape shader binding1 mevcut layout içinde weights SSBO, static records cache ve batch komut; `rig.anatomy.get` CPU demand tanıları, gpu_readback=false. Shader `mesh_shapes.spv` aynı sürümle alınır.
@@ -85,7 +87,8 @@
 
 ## 3. Derleme bekleyen işler
 
-- SAÇ-1 — BodyMane/HairSystem/Skinning + private HorseLongGroom, HorseNeckContacts/Support, HairRasterLines/dynamics; RtApiHair/RtApiGameFur/RtIpc/RtPython/descriptor + Renderer. /Zs 16/16, guard ve audit PASS. Tek artımlı build, sayaç düzeltmesiyle birlikte; API undo/redo, C yeni at/temas, tam kürk ≥30 FPS canlı. docs/dev/SAC1.md, NEXT_BUILD_CHECKS.md.
+- HIZ-2 — RendererHairUpload.inl/Renderer, HairSurfaceFrame/HairSystem/Skinning/BodyMane/RtApiHair/RtApi/Main, VulkanSkinningBatch/VulkanBackend/VulkanViewportBackend; 3 SPV source+Release. 19/19 /Zs + native + guard/IPC; tek artımlı derleme, canlı HIZ-2 kabulü (30FPS FAIL). docs/dev/HIZ2.md, NEXT_BUILD_CHECKS.md.
+
 
 
 
@@ -250,8 +253,6 @@ BİLGİ (Claude) | `atmosphere_aerial_froxel.comp`, `raster_post.comp`, `raygen.
 
 BİLGİ (Claude) | İSK-1B KABUL: `horse_body.json` 31 kas hacimli (26'sı tahmin). KAT-1 bütün at aşamasında doğrudan kullanır.
 
-GOREV: CODEX (Claude, 30 Aralık) `TESLIM: HIZ-2` | SAÇ-1 yele/malzeme/temas canlı geçti; hız 0,63 kare/s FAIL ve `hair.update` taranmış saçı dik üretiyor. Tarif `ANATOMY_WORK_PACKAGES.md` HIZ-2 (6 madde). SAÇ-1 commit edildiyse üstüne yaz, edilmediyse dosyalarını koru. Tek TESLIM, sonra DUR.
+GOREV: CODEX (Claude, 30 Aralık) `TESLIM: HIZ-3` | HIZ-2 canlı: 3,1 kare/s, öteki kapılar geçti. Darboğaz tel sayısı değil işlemci: fizik adımı + paketleme. Tarif `ANATOMY_WORK_PACKAGES.md` HIZ-3 (6 madde). Tek TESLIM, sonra DUR.
 BİLGİ (Claude, bütün ajanlar) | Yeni bekçi `scripts/check_file_growth.py`: 2000 satırı geçen dosya büyümez (+30 satır/+3000 karakter bağlantı payı), FAIL veren iş teslim edilemez; `audit_ipc_capabilities.py` onu da koşar. SAÇ-1 dahil. CLAUDE.md §2b.
-SIRADAKİ: CODEX `BÖL-1` (kullanıcı onayladı) | HIZ-2 KABUL edilip commitlenince başlar, önce DEĞİL: aynı dosyalara dokunuyor. Tarif `ANATOMY_WORK_PACKAGES.md` BÖL-1. Sonra FIRÇA-1, BÖL-2 (`scene_data.h`), G-3.
-
-NOT: SAÇ-1 | Kullanıcı 20:40: yele/kuyruk hafif dalgalı bukleler, çocuk kıllar tabanda ayrık ve uçta biraz birleşik. A/B'den sonra bu yeni görsel tarif C adayı olarak aynı üreticiye işleniyor. Shader yok; 30 FPS tam kürk ölçümü 0,3 FPS (CPU raster çocuk yeniden üretimi), düzeltme dar Renderer upload + HairChildSurface/guide sim yolu. G-3 yok.
+SIRADAKİ: CODEX `BÖL-1` (kullanıcı onayladı) | HIZ-3 KABUL edilip commitlenince başlar, önce DEĞİL: aynı dosyalara dokunuyor. Tarif `ANATOMY_WORK_PACKAGES.md` BÖL-1. Sonra FIRÇA-1, BÖL-2 (`scene_data.h`), G-3.

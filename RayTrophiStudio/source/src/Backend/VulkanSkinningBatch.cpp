@@ -1,3 +1,4 @@
+#include "RtSkinningWarmup.h"
 #include "Backend/VulkanBackend.h"
 #include "Backend/VulkanShapePass.h"
 
@@ -69,6 +70,7 @@ bool VulkanDevice::dispatchSkinningBatch(
     if (!m_device || !m_commandPool || !m_computeQueue || boneMatrices.empty()) {
         return false;
     }
+    RtSkinningWarmup::beforeSkinnedBatch(*this);
     if (m_skinningPipeline == VK_NULL_HANDLE ||
         m_skinningPipelineLayout == VK_NULL_HANDLE ||
         m_skinningDescPool == VK_NULL_HANDLE ||

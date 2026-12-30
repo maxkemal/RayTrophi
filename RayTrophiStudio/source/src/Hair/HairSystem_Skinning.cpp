@@ -1,6 +1,6 @@
 
 #include "Hair/HairSystem.h"
-#include "HairChildSurface.h"
+#include "HairSurfaceFrame.h"
 #include "HairGuideDynamicsRuntime.h"
 #include "HairGuideFramePolar.h"
 #include "PerfProfile.h"
@@ -33,17 +33,14 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
     // so inverting/transposing it per strand was pure per-frame waste.
     const auto boundLocked = groom.bound.lockMeshes();
     const int boundCount   = (int)groom.bound.size();
-    Matrix4x4 rootMat = Matrix4x4::identity();
-    {
-        Triangle probe;
-        if (const Triangle* t0 = groom.bound.resolve(boundLocked, 0, probe))
-            rootMat = t0->getTransformMatrix();
-    }
-    const ChildSurface::Surface posedSurface(groom, &boneMatrices, false);
+    const Matrix4x4 bindNormal=groom.initialMeshTransform.inverse().transpose();
+    const auto& posedSurface=ChildSurface::frameSurface(*this,groom,&boneMatrices);
 
     // Each guide is independent (reads the scalp, writes only its own points), so this
     // parallelises cleanly. Signed loop variable: MSVC only implements OpenMP 2.0.
     const int guideCount = (int)groom.guides.size();
+    {
+    RTPERF_FRAME_SCOPE("sim.hair.guide_pose");
     #pragma omp parallel for schedule(static)
     for (int gi = 0; gi < guideCount; ++gi) {
         HairStrand& strand = groom.guides[gi];
@@ -64,7 +61,6 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
         Vec3 rawV1 = tri.getOriginalVertexPosition(1);
         Vec3 rawV2 = tri.getOriginalVertexPosition(2);
         
-        Vec3 rawP0 = rawV0 * w + rawV1 * u + rawV2 * v;
         Vec3 rawN0 = ChildSurface::unit(tri.getOriginalVertexNormal(0)*w +
                        tri.getOriginalVertexNormal(1)*u + tri.getOriginalVertexNormal(2)*v,Vec3(0,1,0));
         
@@ -82,7 +78,7 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
         // pose, so (rest - P0) stays the small root-relative shape offset it is meant to be.
         // The rotation part was already correct, so the measured frame axes are kept.
         Vec3 P0 = strand.baseRootPos;
-        Vec3 N0 = ChildSurface::unit(groom.initialMeshTransform.inverse().transpose().transform_vector(rawN0),Vec3(0,1,0));
+        Vec3 N0 = ChildSurface::unit(bindNormal.transform_vector(rawN0),Vec3(0,1,0));
         Vec3 T0 = ChildSurface::tangent(groom.initialMeshTransform.transform_vector(rawT0),N0);
         
         Vec3 B0 = Vec3::cross(N0, T0).normalize();
@@ -145,6 +141,7 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
             strand.groomedPositions[i] = P1 + revolvedOffset;
         }
     }
+    } // guide pose diagnostics
     anyChange = guideCount > 0;
 
     if (anyChange) {

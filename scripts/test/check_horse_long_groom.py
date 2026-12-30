@@ -4,7 +4,7 @@ from pathlib import Path
 import argparse, json, os, shutil, struct, subprocess, sys
 import numpy as np
 root=Path(__file__).resolve().parents[2]
-d=root/'docs/dev/.captures/sac1/geometry_selected'
+d=root/'docs/dev/.captures/hiz2/look'
 d.mkdir(exist_ok=True,parents=True)
 import rt_cinematic_character_ipc as rt
 s=rt.read_asset((root/'RayTrophiStudio/assets/characters/cinematic/horse.rtanat').read_bytes())['parts']['skin']
@@ -50,7 +50,7 @@ for k,(name,num) in enumerate(zip(('Sin1Mane','Sin1Forelock','Sin1Tail'),(1312,2
         parts.extend([META.pack(i,0,0,rr,tt,x['seed'],*uv[i],*normals[i],*r[i],x['len'],1.,0),struct.pack('<I',P),five.tobytes(),struct.pack('<I',P),xyz,struct.pack('<IffI',x['slot'],x['u'],x['v'],P),xyz,struct.pack('<B3f',0,0,0,0)])
     parts.append(struct.pack('<I',0));block=b''.join(parts);verify_native(block,q,sub)
     (d/(name+'.bin')).write_bytes(block)
-    meta={'boundFaceSubset':sub.tolist(),'params':{'guideCount':num,'interpolatedPerGuide':45,'pointsPerStrand':16,'useMeshMap':False,'useDynamics':True,'useBSpline':True,'subdivisions':0,'rootRadius':.000088 if k==2 else .000079,'tipRadius':.000007,'length':float(np.median(q['len'])),'clumpiness':.33,'gravity':0.,'forceInfluence':0.,'childRadius':.012,'frizz':.003,'roughness':.005,'physicsDamping':.95,'physicsStiffness':.10,'physicsMass':1.,'curlFrequency':0.,'curlRadius':0.,'waveFrequency':0.,'waveAmplitude':0.},'material':{'colorMode':1,'melanin':.31,'melaninRedness':.12,'randomValue':.035,'randomHue':.018,'roughness':.16,'radialRoughness':.22,'specularTint':.10,'tint':0.,'ior':1.46,'diffuseSoftness':.33,'coat':0.,'emissionStrength':0.,'enableRootTipGradient':False,'cinematic_bounces':3}}
+    meta={'boundFaceSubset':sub.tolist(),'params':{'guideCount':num,'interpolatedPerGuide':45,'pointsPerStrand':16,'useMeshMap':False,'useDynamics':True,'useBSpline':True,'subdivisions':0,'rootRadius':.000088 if k==2 else .000079,'tipRadius':.000004,'length':float(np.median(q['len'])),'clumpiness':.33,'gravity':0.,'forceInfluence':0.,'childRadius':.012,'frizz':.003,'roughness':.005,'physicsDamping':.95,'physicsStiffness':.10,'physicsMass':1.,'curlFrequency':0.,'curlRadius':0.,'waveFrequency':0.,'waveAmplitude':0.},'material':{'colorMode':1,'melanin':.39,'melaninRedness':.12,'randomValue':.035,'randomHue':.018,'roughness':.13,'radialRoughness':.18,'specularTint':.84,'tint':0.,'ior':1.46,'diffuseSoftness':.33,'coat':0.,'emissionStrength':0.,'enableRootTipGradient':False,'cinematic_bounces':3}}
     (d/(name+'.json')).write_text(json.dumps(meta,separators=(',',':')),'utf8')
     stats[name]={'guides':num,'nominal':num*46,'root_error_mm':err,'subset':N,'root_x_quant_mm':np.quantile(r[:,0]*1000,[0,.01,.5,.99,1]).tolist(),'mid_x_span_mm':float(np.ptp(q['p'][:,8,0])*1000),'tip_x_span_mm':float(np.ptp(q['p'][:,-1,0])*1000),'singles':int(q['single'].sum()),'length_cm_p05_50_95':np.quantile(q['len']*100,[.05,.50,.95]).tolist()}
 (d/'geometry_checks.json').write_text(json.dumps(stats,indent=2),'utf8')

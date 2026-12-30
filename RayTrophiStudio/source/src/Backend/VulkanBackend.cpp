@@ -1,3 +1,4 @@
+#include "RtSkinningWarmup.h"
 #include "Backend/VulkanMaterialTextureBinding.h"
 #include "../Hair/HairCinematicLighting.h"
 #include "Backend/VulkanRtSampleBatch.h"
@@ -19619,26 +19620,7 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
         m_forceClearOnNextPresent = false;
     }
 
-    // Use robust shader dir detection — try several common locations.
-    // Cached after the first resolve: this probing ran 2-4 std::filesystem::exists
-    // syscalls on EVERY frame of the render loop for a path that never changes.
-    static std::string s_cachedShaderDir;
-    if (s_cachedShaderDir.empty()) {
-        std::string probe = "shaders";
-        if (!std::filesystem::exists(probe + "/raygen.spv"))
-            probe = "source/shaders"; // VS dev layout: run from raytrac_sdl2/
-        if (!std::filesystem::exists(probe + "/raygen.spv"))
-            probe = "../shaders"; // Exe inside x64/Release, shaders at project/shaders
-        if (!std::filesystem::exists(probe + "/raygen.spv")) {
-            // Try exe-relative path
-            const auto directory = Platform::executableDir();
-            if (!directory.empty()) {
-                probe = directory.string() + "/shaders";
-            }
-        }
-        s_cachedShaderDir = probe;
-    }
-    std::string shaderDir = s_cachedShaderDir;
+    const std::string& shaderDir = VulkanRT::RtSkinningWarmup::shaderDirectory();
 
     // 1. Recreate output image if size changed
     if (m_imageWidth != width || m_imageHeight != height) {
@@ -19931,16 +19913,11 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
                             "Run compile_shaders.bat.");
         }
 
-        m_device->shapeShaderPath = shaderDir + "/mesh_shapes.spv";
-        // Load Skinning Compute Shader
-        if (!m_device->hasSkinningPipeline() && std::filesystem::exists(shaderDir + "/skinning.spv")) {
-            std::vector<std::uint32_t> skinningSPV = loadSPV(shaderDir + "/skinning.spv");
-            if (m_device->createSkinningPipeline(skinningSPV)) {
-                restoreCurrentSkinning(m_lastObjects, false);
-            } else {
-                SCENE_LOG_ERROR("[Vulkan] Failed to create Skinning compute pipeline.");
-            }
-        }
+        const auto skinInit=VulkanRT::RtSkinningWarmup::ensure(*m_device,shaderDir);
+        if (skinInit==VulkanRT::RtSkinningWarmup::Status::Created)
+            restoreCurrentSkinning(m_lastObjects,false);
+        else if (skinInit==VulkanRT::RtSkinningWarmup::Status::Failed)
+            SCENE_LOG_ERROR("[Vulkan] Failed to create Skinning compute pipeline.");
 
         // Load Sculpt Compute Shader (optional)
         if (std::filesystem::exists(shaderDir + "/sculpt.spv")) {

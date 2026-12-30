@@ -80,8 +80,8 @@
   87080
  ],
  "src/Backend/VulkanBackend.cpp": [
-  21696,
-  1114313
+  21673,
+  1113212
  ],
  "src/Backend/VulkanBackend_Raster.cpp": [
   2364,
@@ -180,8 +180,8 @@
   244608
  ],
  "src/Render/Renderer.cpp": [
-  8690,
-  442886
+  8068,
+  409142
  ],
  "src/Scene/AudioService.cpp": [
   2204,

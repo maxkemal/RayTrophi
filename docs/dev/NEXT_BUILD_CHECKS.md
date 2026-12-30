@@ -5,6 +5,22 @@
 
 
 
+## Kapanış çökmesi + yele rengi (derleme bekliyor, HIZ-3 ile aynı derlemeye girer)
+
+1. Studio'yu ve Player'ı saçlı sahneyle aç, kapat: çıkış kodu 0, `StartupCrash.log` ve `StartupCrashSignal.dmp` oluşmamalı. 21:33 derlemesi kapanışta çöküyordu (`~HairSystem` → yıkılmış `thread_local` önbellek).
+2. Yeni at + kürk: yele parlaması loş ve hafif kahve; zeytin yeşiliyse eski `BodyMane` varsayılanı derlenmiştir.
+
+## HIZ-2 (30 Aralık, tek artımlı derleme — KISMİ)
+
+HIZ-2: `docs/dev/HIZ2.md`; 19 benzersiz /Zs, native, dosya büyüme + IPC audit geçti; ≥30 FPS bağımsız GPU testinde geçmedi (101–102 ms GPU genişletmesi, çizim hariç). **Yeni Studio/Player tek artımlı derleme**, kod değişikliği olan Renderer (dar inl), HairSystem/Skinning/BodyMane/RtApiHair/RtApi/Main, VulkanSkinningBatch/VulkanBackend/VulkanViewportBackend. `hair_expand.spv`, `hair_raster_expand.spv`, `hair_raster_expand_cached.spv` iki shader dizininde hash-eş. Geniş başlık yok. Sıradaki BÖL-1 yalnız HIZ-2 kabul+commit ve yeni yetki.
+
+1. **Soğuk açılış, önce RT render ETME:** yeni boş/disposable Studio ve benzersiz RAYTROPHI_IPC_INSTANCE; `python -B scripts/test/rt_hiz2_saved_shape_ipc.py docs/dev/.captures/sac1/horse_sac1_c_gallop.rtp --fresh-disposable-instance`. Shape prepare/record>0, fallback/static_upload=0. Bozuksa RT lazy skinning hâlâ ilk render bekliyor. Eski ölçüm 10→0 yalnız warmup kontrolüydü.
+2. **Taranmış yele:** ayrı atıl sahnede duraklat, `python -B scripts/test/rt_hair_style_update_ipc.py --groom Sin1Mane --disposable-scene --also-topology`. Gizle/göster, clumpiness, child count/radius sonrası sampled guide point hash aynı; undo/redo, preset root eşit, guide_count topoloji gerçek değişir ve undo döner. Bozuksa eski regenerate yolu hâlâ çağrılıyor.
+3. **Tam yoğunluk + taze RT ilk görüntü:** yeni ayrı named disposable Studio (aktör `Sin1Horse`, C gallop); `python -B scripts/test/rt_hiz2_hair_deferred_ipc.py docs/dev/.captures/sac1/horse_sac1_c_gallop.rtp --output docs/dev/.captures/hiz2/live --fresh-disposable-instance`. 1M kısa +111.872 uzun hepsi görünür; iki gerçek gönderilmiş kare/s ölçümü (≥30); `render.hair.rt_upload=0` Material, deferred>0, GPU dispatch>0, raster_transfer=0, shape fallback=0. Oynat→dur→render.start: RT upload 1, aynı authored frame, yeni snapshot'tan fresh açılış guide/pixel eşit; fark/VRAM>6GB veya kök>.3mm FAIL. **Sinsi:** hızlı görünürken ilk RT görüntüsünde eski saç, animasyon durur veya görünürlük/LOD düşer. Yeni test JSON verisi açık; image diff/noise/fizik history varsa PASS otomatik değil. Dörtnalda yele deriye girmeyecek.
+4. **Görsel:** eski 20:58 exe ile 4 gerçek aday `docs/dev/.captures/hiz2/look/hiz2_{head,tail}_sun{130,40}.png`, 4,276 GB peak; aynı C eski gri parlama ve küt uçlara karşı. Yeni üreticiden taze at + Add fur/hair.create, aynı kalınlık/kök ayrımı ve dalga; yeni gerçek render ve palet. Geçmezse sebep yaz, G-3 kusurlarını burada düzeltme.
+5. `rt_cinematic_character_ipc.py --live --confirm-empty-scene`, `rt_sin1c_project_lifecycle.py --live --confirm-empty-scene`; scene.new/open sonrası GPU raster cache ve RT verileri bırakılmalı. İki full viewport zaman penceresi ve tutulan FPS; gizle/LOD ile geçiş yok. Çizim ayrı maliyet; GPU-only 101 ms, canlı sonuç olmadan 30 FPS PASS yok.
+
+
 ## (✔ derlendi 20:58, canlı; hız FAIL → HIZ-2) SAÇ-1 · C hafif dalga, malzeme API, kaynak performans (tek artımlı Studio/Player)
 
 - Kaynak: BodyMane.{h,cpp} (3 TU), HairSystem.cpp, HairSystem_Skinning.cpp, private HorseLongGroom/HorseNeckContacts/HorseNeckSupportRuntime/HairChildSurface/HairGuideDynamicsMath/HairGuideDynamicsRuntime/HairRasterLines; RtApiHair/RtApiGameFur (Studio-only), RtIpc/RtPython/RtIpcMethodDescriptors + overlay, Renderer.cpp. /Zs 16 eşsiz config/TU exit=0, shader/SPV/kanonik asset yok. VulkanShapePass sayaç düzeltmesini aynı tek build'e dahil et.

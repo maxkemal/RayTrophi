@@ -7,6 +7,8 @@
 #include "Api/RtApiHairMaterial.h"
 #include "HairMaterialEdit.h"
 #include "../Hair/HairCinematicLighting.h"
+#include "../Hair/HairGroomEdit.h"
+#include "../Hair/HairGuideDynamicsRuntime.h"
 #include "Hair/BodyMane.h"
 #include "Hair/HairSystem.h"
 #include "ProjectManager.h"
@@ -60,8 +62,10 @@ Hair::HairGenerationParams toCore(const HairSettings& s) {
 Result validate(const HairSettings& s) {
     if (s.points_per_strand < 2 || s.points_per_strand > 64)
         return Result::fail("hair points_per_strand must be between 2 and 64");
-    if (s.length <= 0.0f) return Result::fail("hair length must be greater than zero");
-    if (s.root_radius < 0.0f || s.tip_radius < 0.0f)
+    if (!std::isfinite(s.length) || s.length <= 0.0f) return Result::fail("hair length must be finite and greater than zero");
+    if (!std::isfinite(s.length_variation) || s.length_variation<0.f || s.length_variation>1.f)
+        return Result::fail("hair length_variation must be between 0 and 1");
+    if (!std::isfinite(s.root_radius)||!std::isfinite(s.tip_radius)||s.root_radius < 0.0f || s.tip_radius < 0.0f)
         return Result::fail("hair radii cannot be negative");
     if (s.subdivisions > 8) return Result::fail("hair subdivisions must be between 0 and 8");
     if (!std::isfinite(s.lift) || s.lift < 0.0f || s.lift > 1.0f)
@@ -166,6 +170,48 @@ class HairGroomCommand final : public SceneCommand {
     std::optional<Hair::HairGroom> after_;
     std::string description_;
     unsigned beforeLighting_=0,afterLighting_=0;
+};
+
+// Parameter-only command: never remove/reinsert a groom just to toggle visible,
+// edit children or physics. Only actual guide shape edits retain guide snapshots.
+class HairInPlaceCommand final : public SceneCommand {
+public:
+    HairInPlaceCommand(const Hair::HairGroom& g,Hair::HairGenerationParams next,bool visible,Hair::GroomEdit::Plan plan)
+        : name_(g.name),before_(g.params),after_(next),visibleBefore_(g.isVisible),visibleAfter_(visible),plan_(plan) {
+        if(plan_.guides())guidesBefore_=g.guides; // arm rollback before any mutation
+    }
+    void execute(UIContext& ctx) override {apply(ctx,true);}
+    void undo(UIContext& ctx) override {apply(ctx,false);}
+    Type getType() const override {return Type::Generic;}
+    std::string getDescription() const override {return "Update hair groom "+name_;}
+private:
+    void apply(UIContext& ctx,bool forward) {
+        auto& system=ctx.renderer.getHairSystem();
+        auto* g=system.getGroom(name_);if(!g)return;
+        g->params=forward?after_:before_;g->isVisible=forward?visibleAfter_:visibleBefore_;
+        system.markDirty(name_);
+        if(plan_.dynamics||plan_.shape||plan_.length)Hair::GuideDynamics::forget(system,name_);
+        if(!captured_&&forward) {
+            if(plan_.guides()) {
+                Hair::GroomEdit::editGuideDimensions(*g,before_,plan_);
+                if(plan_.shape) system.restyleGroom(name_); // use the authored curve as the rest path
+                guidesAfter_=g->guides;
+            }
+            if(!plan_.shape&&(plan_.children||plan_.guides()))Hair::GroomEdit::refreshChildren(system,*g);
+            captured_=true;
+        } else {
+            if(plan_.guides())g->guides=forward?guidesAfter_:guidesBefore_;
+            if(plan_.children||plan_.guides())Hair::GroomEdit::refreshChildren(system,*g);
+        }
+        syncHairRenderer(ctx);
+        ctx.start_render=true;
+        ProjectManager::getInstance().markModified();
+    }
+    std::string name_;
+    Hair::HairGenerationParams before_,after_;
+    bool visibleBefore_,visibleAfter_,captured_=false;
+    Hair::GroomEdit::Plan plan_;
+    std::vector<Hair::HairStrand> guidesBefore_,guidesAfter_;
 };
 
 void applyHairLighting(UIContext& ctx,const std::string& name,unsigned count) {
@@ -373,21 +419,31 @@ Result renameHairGroom(const std::string& groom_name, const std::string& new_nam
 Result updateHairGroom(const std::string& groom_name, const HairSettings& settings,
                        const bool* visible) {
     if (!g_ctx) return notBound();
+    if(renderJobActive())return Result::fail("cannot edit groom during render");
     Result valid = validate(settings); if (!valid.ok) return valid;
     auto& system = g_ctx->renderer.getHairSystem();
     auto* groom = system.getGroom(groom_name);
     if (!groom) return Result::fail("hair groom not found: " + groom_name);
+    auto next=toCore(settings);
+    next.defaultMaterialID=groom->params.defaultMaterialID; // not exposed by HairSettings
+    const auto plan=Hair::GroomEdit::plan(groom->params,next);
+    const bool nextVisible=visible?*visible:groom->isVisible;
+    if(!plan.reseed) {
+        if(!plan.changed()&&nextVisible==groom->isVisible)return Result::success();
+        auto command=std::make_unique<HairInPlaceCommand>(*groom,next,nextVisible,plan);
+        if(g_history)g_history->executeAndRecord(*g_ctx,std::move(command));
+        else command->execute(*g_ctx);
+        return Result::success();
+    }
     Hair::HairGroom before(*groom);
-    const auto material = groom->material;
-    const std::string material_name = groom->materialName;
-    const bool old_visible = groom->isVisible;
-    // Regenerate straight from the stored (mesh, face) binding — the groom no longer keeps
-    // a Triangle facade per scalp face to hand back here.
-    if (!system.regenerateGroom(groom_name, toCore(settings)))
+    const auto material=groom->material;
+    const std::string material_name=groom->materialName;
+    // Only a new guide distribution, point topology or root mesh map needs source sampling.
+    if (!system.regenerateGroom(groom_name,next))
         return Result::fail("hair groom has no live bound mesh: " + groom_name);
     groom = system.getGroom(groom_name);
     groom->material = material; groom->materialName = material_name;
-    groom->isVisible = visible ? *visible : old_visible;
+    groom->isVisible=nextVisible;
     if (g_history) {
         Hair::HairGroom after(*groom);
         g_history->executeAndRecord(

@@ -9,7 +9,8 @@
  */
 
 #include "Hair/HairSystem.h"
-#include "HairChildSurface.h"
+#include "HairSurfaceFrame.h"
+#include "HairGroomEdit.h"
 #include "HairCinematicLighting.h"
 #include "HairGuideDynamicsRuntime.h"
 #include "Hair/HairDynamicsClock.h"
@@ -226,6 +227,7 @@ HairSystem::HairSystem() {
 }
 
 HairSystem::~HairSystem() {
+    ChildSurface::forgetFrame(*this);
     GuideDynamics::forget(*this);
     CinematicLighting::clear(*this);
     releaseCpuBVH();
@@ -302,6 +304,7 @@ void HairSystem::generateOnMesh(
     if (triangles.empty()) return;
     
     // Create or get existing groom
+    ChildSurface::forgetFrame(*this,groomName);
     GuideDynamics::forget(*this,groomName);
     HairGroom& groom = m_grooms[groomName];
     groom.name = groomName;
@@ -642,12 +645,14 @@ void generateChildStrand(HairStrand& child, const HairStrand& guide,
 
 void HairSystem::interpolateChildren(HairGroom& groom) {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
-
+    GroomEdit::refreshChildren(*this,groom);
+}
+void GroomEdit::refreshChildren(HairSystem& system,HairGroom& groom) {
     // Procedural mode (#1, default): do NOT materialize children — the Vulkan upload
     // generates them on the fly from the guides, so keeping a persistent copy here would
     // just burn RAM. CPU/OptiX (which read groom.interpolated) therefore see guides only
     // until they are ported to generateChildStrand().
-    if (m_proceduralChildren) {
+    if (system.proceduralChildren()) {
         groom.interpolated.clear();
         return;
     }
@@ -664,7 +669,7 @@ void HairSystem::interpolateChildren(HairGroom& groom) {
     // Pre-size so every (guide, child) writes a FIXED slot — no shared push_back, so the
     // whole thing parallelises per-guide. generateChildStrand is the shared generator, so
     // this materialized path is byte-identical to the procedural Vulkan upload.
-    const ChildSurface::Surface surface(groom, ChildSurface::activePalette);
+    const auto& surface=ChildSurface::frameSurface(system,groom,ChildSurface::activePalette);
     groom.interpolated.assign(guideCount * childrenPerGuide, HairStrand{});
 
     #pragma omp parallel for schedule(static)
@@ -974,6 +979,7 @@ const HairGroom* HairSystem::getGroom(const std::string& name) const {
 
 void HairSystem::clearAll() {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    ChildSurface::forgetFrame(*this);
     GuideDynamics::forget(*this);
     CinematicLighting::clear(*this);
     m_grooms.clear();
@@ -990,6 +996,7 @@ void HairSystem::clearAll() {
 
 void HairSystem::removeGroom(const std::string& name) {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    ChildSurface::forgetFrame(*this,name);
     GuideDynamics::forget(*this,name);
     CinematicLighting::set(*this,name,0);
     auto it = m_grooms.find(name);
@@ -1020,6 +1027,8 @@ bool HairSystem::renameGroom(const std::string& oldName, const std::string& newN
     auto it = m_grooms.find(oldName);
     if (it != m_grooms.end()) {
         // Create new entry
+        ChildSurface::forgetFrame(*this,oldName);
+        ChildSurface::forgetFrame(*this,newName);
         GuideDynamics::forget(*this,oldName);
         GuideDynamics::forget(*this,newName);
         HairGroom groom = std::move(it->second);
@@ -1185,6 +1194,8 @@ Vec3 HairSystem::getTransformedPosition(const HairStrand& strand, size_t pointIn
 }
 
 void HairSystem::markDirty(const std::string& groomName) {
+    ChildSurface::forgetFrame(*this,groomName);
+    m_statsDirty = true;
     auto it = m_grooms.find(groomName);
     if (it != m_grooms.end()) {
         it->second.isDirty = true;
@@ -1194,6 +1205,7 @@ void HairSystem::markDirty(const std::string& groomName) {
 
 void HairSystem::rebindGroomsToScene(const std::vector<std::shared_ptr<Hittable>>& sceneObjects) {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    ChildSurface::forgetFrame(*this);
 
     std::unordered_set<std::string> wanted;
     for (const auto& [name, groom] : m_grooms) {
@@ -1509,6 +1521,8 @@ void HairSystem::restyleGroomImpl(const std::string& name,
     std::vector<Vec3> styled;std::vector<float> lengths;
     if(dynamics){styled.resize(groom.guides.size()*params.pointsPerStrand);lengths.resize(styled.size());}else if(params.useDynamics)GuideDynamics::forget(*this,name);
     
+    {
+    RTPERF_FRAME_SCOPE("sim.hair.restyle");
     // 1. Update all guide strands based on new styling params. Each strand is independent
     // (styling reads/writes only its own points; frizz uses a per-strand-seeded local RNG;
     // forceSampler is a read-only field evaluation), so parallelise across guides — this is
@@ -1631,7 +1645,8 @@ void HairSystem::restyleGroomImpl(const std::string& name,
         groom.transform.setIdentity();
     }
 
-    if(dynamics)GuideDynamics::solve(*this,groom,styled,lengths,forceSampler);
+    } // restyle diagnostics
+    if(dynamics){RTPERF_FRAME_SCOPE("sim.hair.constraints");GuideDynamics::solve(*this,groom,styled,lengths,forceSampler);}
     // 2. Interpolate children
     interpolateChildren(groom);
     
@@ -2110,6 +2125,7 @@ bool HairSystem::appendGroom(HairGroom&& groom) {
     if (!m_grooms.try_emplace(name, std::move(groom)).second) {
         return false;
     }
+    ChildSurface::forgetFrame(*this,name);
     GuideDynamics::forget(*this,name);
     m_statsDirty = true;
     m_cpuBvhDirty = true;

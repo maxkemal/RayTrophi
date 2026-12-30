@@ -83,7 +83,7 @@ inline std::array<Group,3> build(const std::vector<Triangle>& ts){
             auto& t=ts[g.faces[q.slot]];
             auto mix=[&](const std::array<V,3>& v){return v[0]*(1-q.u-q.v)+v[1]*q.u+v[2]*q.v;};
             V r=mix(t.p),n=mix(t.n);q.seed=h(4);q.r0=(k==Tail?.000088f:.000079f)*(.88f+.25f*h(5));
-            q.r1=q.r0*(.065f+.045f*h(6));q.single=h(7)<.048f;
+            q.r1=q.r0*(.034f+.025f*h(6));q.single=h(7)<.048f;
             // Root-local coherent depth: adjacent guides in a lock agree, while inner and
             // outer rows describe different arcs (rather than cancelling under nearest-3).
             float side=r.x>=0?1.f:-1.f,band=sat(std::abs(r.x)/.021f);
@@ -166,6 +166,22 @@ inline std::array<Group,3> build(const std::vector<Triangle>& ts){
                 }
                 if(!j)p=r;
                 q.p[j]=p;if(j)q.len+=length(q.p[j]-q.p[j-1]);
+            }
+            // Preserve the authored waves, root frame, density and attachment region.
+            // Instead of a bob-cut, let the tip lengths trail off within each tuft:
+            // most strands terminate early along the SAME curve, sparse flyaways remain.
+            // Smoothing the change of parameter over the last 65% avoids a kink.
+            const float trim=q.single?.007f+.028f*h(17):.025f+.265f*std::pow(h(16),1.6f);
+            const auto full=q.p;
+            q.len=0;
+            for(unsigned j=1;j<Points;++j){
+                const float u=float(j)/(Points-1);
+                if(u>.35f){
+                    const float at=float(j)-(Points-1)*trim*ease((u-.35f)/.65f);
+                    const unsigned lo=unsigned(at);
+                    q.p[j]=full[lo]+(full[(std::min)(lo+1,Points-1)]-full[lo])*(at-lo);
+                }
+                q.len+=length(q.p[j]-q.p[j-1]);
             }
             g.guides.push_back(q);
         }

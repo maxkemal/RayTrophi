@@ -1036,6 +1036,37 @@ Kabul: tam kürk ≥30 kare/s, tel/görünürlük/LOD düşürmeden; tutmazsa ka
 Kök ≤0,3 mm, yele boyna girmez, RT görüntüsü değişmez, bellek ≤6 GB. Bekçi + IPC audit PASS, `/Zs`. Shader `.spv` iki yere.
 Commit yok, tek TESLIM, sonra DUR.
 
+### HIZ-3 · Tam kürk: kalan işlemci yükü (CODEX, BÖL-1'den ÖNCE)
+
+**21:33 derlemesinde canlı ölçüm (aynı dörtnal, tam kürk):** 3,1 kare/s (0,63'ten). HIZ-2'nin öteki kapıları geçti: RT erteleme,
+şekil fallback 0, kök ≤0,0004 mm, tarama korunuyor, bellek 4,45 GB. **Tel sayısı darboğaz DEĞİL:** kısa tüy çocuğu 39 → 3
+iken hız aynı (3,0 → 2,8); yoğunluk/LOD düşürmek YASAK ve işe yaramıyor. Her şey gizliyken bile 4,1 kare/s.
+
+| Kalem (ms/kare, kare 327 ms) | Ölçülen | Sebep |
+|---|---:|---|
+| `sim.hair.constraints` | 127 | 60 Hz sabit adım; 0,33 s'lik karede ~19 adım, ~6,7 ms/adım |
+| `render.hair.raster_gpu_pack` | 76 | dört grubun her biri bütün 95 bin deri köşesini + sabit verileri + `bindKey`'i her kare yeniden yazıyor (24 MB) |
+| `render.hair.raster_gpu_dispatch` | 28 | aynı 24 MB'ın kopyası + üretim (düzenekte 7,4) |
+| `loop.viewport_render` | 27–33 | kürk gizliyken de aynı: ayrı bak |
+| `hair.surface.mesh_pose` | 10 | tek iş parçacıklı deri |
+
+Adım yükü yüzünden kare süresi ≈ sabit yük / (1 − 60 × adım süresi); adım 6,7 ms iken payda 0,6. İki taraf da inmeli.
+
+1. **Fizik adımı ≤2 ms:** her kılavuz için adım başına genişletilmiş kutu ile kapsül ön eleme (24 kapsül × 16 nokta × 5 tur yerine
+   yalnız yakınlar), `std::function` ve karede tahsis yok, bütün gruplar paralel. Eleme muhafazakâr olsun: sonuç bit eşit.
+   Görünmeyen grup simüle edilmesin; görünür olunca `rebase` ile hız sıçraması olmadan devam etsin.
+2. **Paket ≤5 ms:** deri köşeleri gruplar arasında BİR kez; dinlenme, CDF, KD, köşe indeksi yalnız bind değişince yüklensin;
+   kare başına yalnız poz/normal + kılavuz noktaları. `bindKey` her kare kurulup karşılaştırılmasın: `HairSurfaceFrame`'in bind
+   değişim bilgisi sürüm numarası versin. RT ABI'si değişmesin.
+3. **Kopya:** `HairRasterGpuVulkan.h`'de girdiler aygıt belleğinde kalır (Claude düzeltmesi, 101 → 7,4 ms); geri alma.
+4. **`viewport_render`:** kürk gizli 33 ms, HIZ-1 kürksüz sahnede bütün kare 25 ms. Farkı sayaçla ayır, ucuzsa düzelt.
+5. **`mesh_pose` paralel** ve bit eşit.
+6. **Gök rengi (küçük, bak):** Material'den ilk render'da gök yeşilimsi-gri, aynı sahnenin taze açılışında mavi
+   (at/zemin aynı). Atmosfer verisi ilk render'a eksik mi gidiyor?
+
+Kabul: tam kürk dörtnal ≥30 kare/s hedef; tutmazsa sayaç tablosuyla yaz, PASS yazma. Görüntü, kök, yele teması aynı.
+Bekçi + audit PASS, `/Zs`, tek TESLIM, commit yok, DUR.
+
 ### BÖL-1 · RtIpc ve RtPython alanlara ayrılır (CODEX, SAÇ-1 kabulünden sonra, FIRÇA-1'den ÖNCE)
 
 Anatomi işi değil, ama bundan sonraki her paket bu iki dosyaya dokunuyor.

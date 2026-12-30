@@ -1,4 +1,5 @@
 #include "Backend/VulkanStartupDiagnostics.h"
+#include "../Hair/HairRasterGpuVulkan.h"
 #include "../UI/CharacterStudioView.h"
 #include "Viewport/TreeCardBake.h"
 #include "Backend/TerrainRasterVulkan.h"
@@ -1128,9 +1129,10 @@ void VulkanViewportBackend::releaseRasterTargets(bool keepPipeline, bool preserv
         vkDevice, m_interactiveViewport.materialPreviewDescLayout, nullptr);
     m_interactiveViewport.materialPreviewDescLayout = VK_NULL_HANDLE;
   }
-  if (m_interactiveViewport.hairLineVertexBuffer.buffer) {
+  if (!preserveScene) {
     m_device->destroyBuffer(m_interactiveViewport.hairLineVertexBuffer);
     m_interactiveViewport.hairLineVertexCount = 0;
+    Hair::RasterGpu::release(static_cast<VulkanBackendAdapter*>(this), *m_device);
   }
   destroyParticleBillboardResources(keepPipeline);
   TransientVfxRaster::release(this, keepPipeline);
@@ -10895,6 +10897,10 @@ void VulkanBackendAdapter::uploadHairViewportLines(
   std::lock_guard<std::recursive_mutex> lock(m_mutex);
   if (!m_device)
     return;
+
+  if (Hair::RasterGpu::handle(this,*m_device,m_interactiveViewport.hairLineVertexBuffer,m_interactiveViewport.hairLineVertexCount)) {
+    m_interactiveViewport.dirty = true; m_currentSamples = 0; return;
+  }
 
   if (vertexData.empty() || vertexCount == 0) {
     if (m_interactiveViewport.hairLineVertexBuffer.buffer) {

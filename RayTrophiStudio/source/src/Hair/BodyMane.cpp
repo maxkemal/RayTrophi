@@ -53,11 +53,11 @@ bool createHorseLong(UIContext& ctx,const std::string& base,
         HairGroom g;g.name=uniqueManeName(sys,base+(groomID==2?"_tail":groomID==1?"_forelock":"_mane"));
         g.initialMeshTransform=xf;g.transform.setIdentity();g.boundMeshName=tris.front()->getNodeName();
         auto& mp=g.params;mp.useMeshMap=false;mp.useDynamics=true;mp.interpolatedPerGuide=HorseLong::Children;
-        mp.pointsPerStrand=HorseLong::Points;mp.useBSpline=true;mp.subdivisions=0;mp.rootRadius=(groomID==2?.000088f:.000079f)*scale;mp.tipRadius=.000007f*scale;
+        mp.pointsPerStrand=HorseLong::Points;mp.useBSpline=true;mp.subdivisions=0;mp.rootRadius=(groomID==2?.000088f:.000079f)*scale;mp.tipRadius=.000004f*scale;
         mp.clumpiness=.33f;mp.gravity=0.f;mp.forceInfluence=0;mp.childRadius=.012f*scale;
         mp.frizz=.003f;mp.roughness=.005f;mp.physicsMass=1;mp.physicsDamping=.95f;mp.physicsStiffness=.10f;
-        auto& m=g.material;m.colorMode=HairMaterialParams::ColorMode::MELANIN;m.melanin=.31f;m.melaninRedness=.12f;
-        m.randomValue=.035f;m.randomHue=.018f;m.roughness=.16f;m.radialRoughness=.22f;m.specularTint=.10f;
+        auto& m=g.material;m.colorMode=HairMaterialParams::ColorMode::MELANIN;m.melanin=.39f;m.melaninRedness=.35f;
+        m.randomValue=.035f;m.randomHue=.018f;m.roughness=.20f;m.radialRoughness=.26f;m.specularTint=.70f;
         m.tint=0;m.ior=1.46f;m.diffuseSoftness=.33f;
         std::vector<std::shared_ptr<Triangle>> bound;std::vector<float> lens;
         for(unsigned k=(cinematic?groomID:0u);k<(cinematic?groomID+1:3u);++k){

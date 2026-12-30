@@ -184,6 +184,7 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
                 'reflection_filter.comp', 'rayfusion_probe_trace_beta.comp',
                 'rayfusion_rt_shadow.comp', 'rayfusion_shadow_instances.comp', 'screen_gi_trace.comp',
                 'skinning.comp', 'mesh_shapes.comp', 'world_sky_capture.comp',
+                'hair_expand.comp', 'hair_raster_expand.comp', 'hair_raster_expand_cached.comp',
                 'atmosphere_lut.comp', 'atmosphere_aerial_froxel.comp',
                 'volumetric_light_scatter.comp', 'volumetric_light_integrate.comp',
                 'cloud_noise.comp', 'cloud_sample.comp', 'cloud_cells.comp',

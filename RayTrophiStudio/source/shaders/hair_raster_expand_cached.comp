@@ -1,0 +1,4 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#define HAIR_RASTER_CACHED_ONLY
+#include "hair_raster_expand_body.glsl"

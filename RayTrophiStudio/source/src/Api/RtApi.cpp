@@ -1,3 +1,4 @@
+#include "../Hair/HairUploadPolicy.h"
 #include "Animation/DeferredCpuSkinning.h"
 #ifndef RT_PLAYER
 #include "Import/StudioUsd.h"
@@ -1686,6 +1687,12 @@ Result renderFrame(const std::string& output_path, int spp) {
     g_ctx->render_settings.is_render_paused = false;
     g_ctx->render_settings.is_final_render_mode = true;
 
+    // Already in Rendered: a deferred RT upload must be flushed even if the
+    // mode-transition block does not run. Otherwise the transition owns it.
+    if (ui.viewport_settings.shading_mode == 2) {
+        Hair::UploadPolicy::ForceRT force;
+        g_ctx->renderer.uploadHairToGPU();
+    }
     // Final output must come from the path-traced Rendered viewport. The normal
     // mode-transition block owns backend creation/full sync if we came from Solid.
     ui.viewport_settings.shading_mode = 2;

@@ -88,8 +88,7 @@ struct Surface {
         const Matrix4x4 toLocal=skinned?Matrix4x4::identity():g.transform.inverse();
         const Matrix4x4 bind=skinned?g.initialMeshTransform:Matrix4x4::identity();
         std::unordered_map<const TriangleMesh*,uint32_t> offsets;
-        slotFace.assign(g.bound.size(),none); allFaces.reserve(g.bound.size()); if(buildGuides) faces.reserve(g.bound.size());
-        double total=0; std::vector<double> cumulative; if(buildGuides) cumulative.reserve(g.bound.size());
+        slotFace.assign(g.bound.size(),none); allFaces.reserve(g.bound.size());
         for(size_t slot=0;slot<g.bound.size();++slot){
             Triangle scratch; const Triangle* tri=g.bound.resolve(locked,slot,scratch); if(!tri) continue;
             Face f{}; f.slot=uint32_t(slot); f.material=tri->getMaterialID();
@@ -110,7 +109,12 @@ struct Surface {
                     f.v[j]=uint32_t(vertices.size()); vertices.push_back(v);}
             }
             slotFace[slot]=uint32_t(allFaces.size()); allFaces.push_back(f);
-            if(!buildGuides)continue; // pose/contact callers use allFaces, never the sampling CDF
+        }
+        if(buildGuides)buildSampling(g);
+    }
+    void buildSampling(const HairGroom& g){
+        faces.clear();nodes.clear();faces.reserve(allFaces.size());double total=0;std::vector<double> cumulative;cumulative.reserve(allFaces.size());
+        for(const auto& f:allFaces){
             const Vertex &a=vertices[f.v[0]],&b=vertices[f.v[1]],&c=vertices[f.v[2]];
             float area=.5f*Vec3::cross(b.rest-a.rest,c.rest-a.rest).length();
             if(a.len>=0 && b.len>=0 && c.len>=0){if((std::max)({a.len,b.len,c.len})<.001f) continue;
@@ -118,7 +122,7 @@ struct Surface {
             if(!(area>1e-14f)||!std::isfinite(area))continue;
             total+=area; cumulative.push_back(total); faces.push_back(f);
         }
-        if(total<=0||!buildGuides)return;
+        if(total<=0)return;
         for(size_t i=0;i<faces.size();++i) faces[i].cdf=float(cumulative[i]/total);
         faces.back().cdf=1.f;
         std::vector<Node> src; src.reserve(g.guides.size());
@@ -136,8 +140,8 @@ struct Surface {
     void nearest(const Vec3& p,Sample& s)const{float d[3]{1e30f,1e30f,1e30f};uint32_t stack[64]{0};float bound[64]{0};int n=1;
         while(n){--n;uint32_t id=stack[n];if(id==none||bound[n]>d[2])continue;const Node& nd=nodes[id];float ds=(p-nd.p).length_squared();
             for(int i=0;i<3;++i)if(ds<d[i]||(ds==d[i]&&nd.guide<s.guides[i])){for(int j=2;j>i;--j){d[j]=d[j-1];s.guides[j]=s.guides[j-1];}d[i]=ds;s.guides[i]=nd.guide;break;}
-            float delta=p[nd.axis]-nd.p[nd.axis];uint32_t near=delta<=0?nd.left:nd.right,far=delta<=0?nd.right:nd.left;
-            if(far!=none&&delta*delta<=d[2]){stack[n]=far;bound[n++]=delta*delta;}if(near!=none){stack[n]=near;bound[n++]=0;}}
+            float delta=p[nd.axis]-nd.p[nd.axis];uint32_t nearNode=delta<=0?nd.left:nd.right,farNode=delta<=0?nd.right:nd.left;
+            if(farNode!=none&&delta*delta<=d[2]){stack[n]=farNode;bound[n++]=delta*delta;}if(nearNode!=none){stack[n]=nearNode;bound[n++]=0;}}
         float sum=0;for(int i=0;i<3;++i){if(s.guides[i]!=none){s.weight[i]=1.f/(std::max)(d[i],1e-8f);sum+=s.weight[i];}else s.guides[i]=s.guides[0];}for(float& w:s.weight)w/=sum;
     }
     void evaluatePose(const Face& f,float u,float v,Sample& s)const{
