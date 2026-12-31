@@ -34,3 +34,10 @@ Lifecycle: scripts/test/rt_hair_rt_bind_lifecycle_ipc.py aynı cihaz iki project
 ## Sonraki bağımsız iş
 
 Birleşik dinamik BLAS hâlâ ~37.24 ms. Mevcut bağımsız coat refit 4.86 + uzun build 10.33 = 15.19ms, teorik ~22ms fırsat. RT-4: ayrı short/static ve long/dynamic BLAS, tek segment/AABB SSBO taşımadan alt aralıklar ve global segment kimliği; shader RNG/primitive ID, TLAS güncelleme sırası, fence, görünürlük, seek, topology, fallback ve native/live A/B kanıtlanmalı. Uzun hair trace yüzlerce ms baskın, ayrı shader matematiği optimizasyonu; kalite düşürülmeyecek.
+
+
+## Kullanıcı kabulü ve ana EXE — 31 Aralık 10:17–10:23
+
+Kullanıcı RT-3 kabul kriterlerini onayladı, bu shader/EXE'nin ana yapı olarak ilerlemesini istedi. Standart Studio Release artırımlı MSBuild denendi; proje ilgisiz çok sayıda TU'yu da yeniden derlemeye başlayınca kendi derlemesi durduruldu (link başlamadı, önceki EXE hash'i değişmedi). Bu bir tam build PASS değildir. Kabul edilmiş RT3NoPdb adayının **aynı byte'ları** ana x64/Release/RayTrophiStudio.exe'ye atomik alındı; SHA D47371338E384CDFDE4C3EDE1D2BF3E61EBE076B07DBFAAFE395D12FE81FEE28. Önceki EXE SHA 2DAC676E…0329 yedeği .captures/sac_rt3/main_deploy/RayTrophiStudio_before_RT3.exe; kaynak/Release cache shader SHA 63E345D0…223F. RayTrophiPlayer.exe değiştirilmedi; eski PDB yeni sembol dosyası değildir. Standart build sonraki uygun derleme penceresinde tamamlanacak.
+
+Ana EXE adıyla gerçek named disposable Studio lifecycle tekrar 26.24s: 2× open/new, 4/4 seek ve guide SHA dfcb1a8…41d, gerçek 2spp still; test/app exit0, no crash/dump. Log .captures/sac_rt3/main_deploy/lifecycle. Kullanılabilir ana referans: bu test edilen binary + cache shader, 6ba8e20d kaynak. RT-4 bunun üzerine ilerler. Bulut kaynakları ve SPV'leri değiştirilmedi.

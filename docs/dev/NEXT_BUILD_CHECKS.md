@@ -211,3 +211,6 @@ Kaynakta sinematik at, derleme/link ve CANLI GPU deneyi bekliyor. /Zs C++20 dene
 ## 31 Aralık — SAÇ-RT-3
 - Optional hair_expand_cached.spv (5 SSBO) standard plan; legacy hair_expand.spv 4 SSBO bit eş. Studio ayrı RT3NoPdb.exe hedefli compile/link, Player /Zs3/3, VK1.1/1.2/1.3, raster SPV eş; ana EXE korunuyor.
 - Gerçek aynı exe OFF/ON coat 25.132→10.834ms, full 27.698→13.437ms prepass; BLAS yaklaşık 37.24ms full. Native 409.600 segment/AABB bit eş, lifecycle 2×reopen/seek guide SHA eş. scripts/test/rt_hair_rt_bind_lifecycle_ipc.py; RAYTROPHI_HAIR_RT_BIND_CACHE_OFF=1 ile A/B, default açık; 3 bounce/deep shadow/density korunur. Report SAC_RT3.md. Standard Studio/Player tam derleme ve RayFusion canlı regresyon ayrı; sonraki RT-4 BLAS split.
+
+
+- RT-3 kabul sonrası: ana x64/Release/RayTrophiStudio.exe artık test edilmiş RT3NoPdb binary'siyle SHA eş D4737133…EE28; 2× reopen/seek ana EXE üzerinden PASS. Eski EXE yedekte. Standart MSBuild ilgisiz TU'lara yayıldığı için link öncesi durduruldu, tam build hâlâ ayrı; Player değiştirilmedi. RT-4 ana referansı bu.

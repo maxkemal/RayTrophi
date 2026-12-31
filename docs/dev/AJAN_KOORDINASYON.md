@@ -304,3 +304,5 @@ TESLIM: SAÇ-RT-2 | KISMİ: coat aynı guide SHA 3bounce38,79ms, bounce0 tanı27
 SORU: SAC-RT-3 | Kullanici devam onayi; yalniz hair GPU root cache. VulkanBackend ve pipeline dar hair bolumu; bulut/ReSTIR/genis baslik yok.
 
 TESLIM: SAÇ-RT-3 | PASS cache: aynı EXE OFF/ON coat 25,13→10,83ms (-57%), full27,70→13,44 (-51%); BLAS37,24, coat pose10,67→12,16. Native409.600 segment/AABB bit eş, 281/281 GPU timestamp, 2×new/reopen/seek hash eş, 3bounce/deep shadow aynı MAE .392–.394. +69,4MB VRAM. 3 Studio TU/link ayrı RT3NoPdb.exe, Player /Zs3/3, SPV1.1/1.2/1.3, legacy/raster SHA eş, exit0. SAC_RT3.md; full FPS KISMİ; RT-4 BLAS split sonraki.
+
+BILGI: SAÇ-RT-3 | Kullanıcı 10:17 kabul; test edilmiş RT3NoPdb binary ana RayTrophiStudio.exe (SHA D4737133…EE28) oldu, cache SPV iki dizin eş, eski exe yedek. Ana EXE 2×open/new/seek hash eş, exit0/dump yok. Standard MSBuild ilgisiz TU derlemeye yayıldı, link öncesi durduruldu (tam build PASS değil); Player korunuyor. RT-4 bu ana referanstan. SAC_RT3.md.
