@@ -4,6 +4,7 @@
 #include "../Hair/HairCinematicLighting.h"
 #include "../Hair/HairRtPhysicsUpload.h"
 #include "../Hair/HairRtBindCache.h"
+#include "../Hair/HairRtBlasSplit.h"
 #include "../Hair/HairRtPrepassTiming.h"
 #include "Backend/VulkanRtSampleBatch.h"
 #include "Backend/VulkanRtProbePass.h"
@@ -990,7 +991,7 @@ void VulkanDevice::shutdown() {
         // First: a compile worker still uses the device, the layouts and the cache.
         shutdownRTPipelineBuild();
         vkDeviceWaitIdle(m_device);
-        Hair::GpuPhysics::releaseDevice(*this);Hair::RtPhysicsUpload::release(m_device);Hair::RtPrepassTiming::release(m_device);
+        Hair::GpuPhysics::releaseDevice(*this);Hair::RtPhysicsUpload::release(m_device);Hair::RtPrepassTiming::release(m_device);Hair::RtBlasSplit::release(m_device);
 
         acousticPass.reset();
         acousticSurfacePass.reset();
@@ -5917,7 +5918,7 @@ uint32_t VulkanDevice::createHairAABB_BLAS_Device(const BufferHandle& aabbBuffer
     }
 
     uint64_t scratchAlignment = m_capabilities.minScratchAlignment > 0 ? m_capabilities.minScratchAlignment : 128;
-    uint64_t alignedScratchSize = (sizeInfo.buildScratchSize + scratchAlignment - 1) & ~(scratchAlignment - 1);
+    uint64_t alignedScratchSize = ((std::max)(sizeInfo.buildScratchSize,sizeInfo.updateScratchSize) + scratchAlignment - 1) & ~(scratchAlignment - 1);
     BufferCreateInfo scratchCI;
     scratchCI.size = alignedScratchSize;
     scratchCI.usage = BufferUsage::STORAGE;
@@ -5943,7 +5944,11 @@ uint32_t VulkanDevice::createHairAABB_BLAS_Device(const BufferHandle& aabbBuffer
         destroyBuffer(blasHandle.buffer); return UINT32_MAX;
     }
     fpCmdBuildAccelerationStructuresKHR(cmd, 1, &buildInfo, &pRange);
-    endSingleTimeCommands(cmd);
+    if(!endSingleTimeCommands(cmd)){
+        destroyBuffer(blasHandle.skinScratchBuffer);
+        if(fpDestroyAccelerationStructureKHR)fpDestroyAccelerationStructureKHR(m_device,blasHandle.accel,nullptr);
+        destroyBuffer(blasHandle.buffer);return UINT32_MAX;
+    }
 
     VkAccelerationStructureDeviceAddressInfoKHR addrInfo{};
     addrInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR;
@@ -10775,6 +10780,7 @@ void VulkanBackendAdapter::clearHairGeometry(bool rebuild_tlas) {
             m_device->destroyBuffer(m_device->m_geometryDataBuffer);
         }
     }
+    if(m_device)Hair::RtBlasSplit::clear(m_device->getDevice());
     m_hairVkInstances.clear();
     m_hairGroomRegistry.clear();
     m_hairTopologySignature = 0;   // invalidates the CPU refit fast path
@@ -11113,140 +11119,7 @@ uint32_t VulkanBackendAdapter::uploadHairStrands(const std::vector<HairStrandDat
 }
 
 // ── GPU hair path ────────────────────────────────────────────────────────────────────
-bool VulkanBackendAdapter::uploadHairGuidesGPU(const std::vector<float>& guidePointsXYZR,
-    const std::vector<VulkanRT::VulkanDevice::HairExpandPush>& dispatches,
-    uint32_t worstCaseSegmentCount, bool anyDynamic,
-    const std::vector<uint32_t>& guideCoatColors) {
-    if (!hairGpuAvailable() || guidePointsXYZR.empty() || dispatches.empty() || worstCaseSegmentCount == 0)
-        return false;
-    std::lock_guard<std::recursive_mutex> lock(m_mutex);
-
-    if (!m_device->prepareHairExpandBuffers(guidePointsXYZR, worstCaseSegmentCount, guideCoatColors)) return false;
-    m_hairGpuDispatches = dispatches;
-    // Re-base every dispatch onto the guide region just written.
-    {
-        const uint32_t base = m_device->hairGuideBasePoints();
-        const uint32_t colorBase = m_device->hairGuideColorBase();
-        for (auto& d : m_hairGpuDispatches) {
-            d.guideOffset += base;
-            d.guideColorOffset += colorBase;
-        }
-    }
-    m_hairAnyDynamic    = anyDynamic;   // dynamic hair → force MODE_BUILD in the prepass refit
-
-    const bool topologyChanged = (!m_hairGpuActive)
-                              || (worstCaseSegmentCount != m_hairGpuWorstSegments)
-                              || m_hairVkInstances.empty();
-
-    if (topologyChanged) {
-        // Only the topology change carries a full drain — steady-state frames refit in the
-        // ping-pong prepass. Run the compute ONCE here so the hair BLAS builds over real
-        // (filled) AABBs rather than uninitialized memory.
-        // clearHairGeometry() opens with its own vkDeviceWaitIdle, so drain here ONLY when
-        // there is nothing to clear; doing both stalled the device twice per rebuild, which
-        // matters when several rebuilds land in one frame (see the coalescing guard in
-        // Renderer::uploadHairToGPU — the pause-transition TDR).
-        if (!m_hairVkInstances.empty() || !m_hairGroomRegistry.empty()) {
-            clearHairGeometry(false);
-        } else {
-            m_device->waitIdle();
-        }
-
-        VkCommandBuffer cmd = m_device->beginSingleTimeCommands();
-        if (cmd == VK_NULL_HANDLE) return false;
-        m_device->recordHairExpand(cmd, m_hairGpuDispatches);
-        VkMemoryBarrier b{}; b.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
-        b.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-        b.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-            VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, 0, 1, &b, 0, nullptr, 0, nullptr);
-        m_device->endSingleTimeCommands(cmd);
-
-        uint32_t blasIdx = m_device->createHairAABB_BLAS_Device(m_device->hairAabbBuffer(), worstCaseSegmentCount);
-        if (blasIdx == UINT32_MAX) return false;
-
-        VulkanRT::TLASInstance vi;
-        vi.blasIndex       = blasIdx;
-        vi.transform       = Matrix4x4();
-        vi.materialIndex   = 0;
-        vi.customIndex     = (uint32_t)m_hairVkInstances.size();
-        vi.mask            = 0xFF;
-        vi.frontFaceCCW    = false;
-        vi.sbtRecordOffset = m_device->getHairSbtOffset();
-        m_hairVkInstances.push_back(vi);
-        m_hairGroomRegistry.clear();
-        m_hairGroomRegistry["combined_hair"] = 0;
-
-        std::vector<VulkanRT::TLASInstance> all = m_vkInstances;
-        for (const auto& h : m_hairVkInstances) all.push_back(h);
-        if (!all.empty()) {
-            VulkanRT::TLASCreateInfo ti; ti.instances = all; ti.allowUpdate = true; // prepass refits it
-            m_device->createTLAS(ti);
-        }
-        m_hairGpuWorstSegments  = worstCaseSegmentCount;
-        m_hairGpuActive         = true;
-        m_hairTopologySignature = 0;   // the CPU refit path and the GPU path do not mix
-
-        SCENE_LOG_INFO("[Vulkan] Hair GPU path active: " + std::to_string(dispatches.size())
-            + " grooms, worst-case " + std::to_string(worstCaseSegmentCount) + " segments (BLAS="
-            + std::to_string(blasIdx) + ")");
-    }
-
-    m_hairDirtyGpu = true;   // a prepass is due this frame (guides moved)
-    resetAccumulation();
-    return true;
-}
-
-void VulkanBackendAdapter::recordHairPrepass(VkCommandBuffer cmd) {
-    if (!hairGpuPrepassPending() || cmd == VK_NULL_HANDLE) return;
-    if (!m_device || !m_device->hairExpandReady()) return;   // pipeline was torn down
-    if (m_hairVkInstances.size() != 1) return;
-    const uint32_t blasIdx = m_hairVkInstances[0].blasIndex;
-    // Defence in depth: a mesh-geometry rebuild empties m_blasList, so a cached hair BLAS
-    // index can dangle for one frame before uploadHairGuidesGPU rebuilds it. Building the
-    // TLAS over an out-of-range/foreign BLAS crashed the driver on timeline-animation
-    // rebuilds; skip the prepass this frame if the index no longer looks like our hair BLAS.
-    if (blasIdx >= m_device->m_blasList.size()) return;
-    if (!m_device->m_blasList[blasIdx].externalGeometry) return;   // not the GPU hair BLAS
-
-    // 1. Expand guides -> segment SSBO + AABB buffer (device-resident, no upload).
-    const auto timing=Hair::RtPrepassTiming::begin(m_device->getDevice(),m_device->getPhysicalDevice(),m_device->getComputeQueueFamily(),cmd,m_device->m_blasList[blasIdx].aabbCount,uint32_t(m_hairGpuDispatches.size()),m_hairAnyDynamic);
-    m_device->recordHairExpand(cmd, m_hairGpuDispatches);
-    Hair::RtPrepassTiming::expanded(cmd,timing);
-
-    // 2. compute write -> AS build read.
-    VkMemoryBarrier b1{}; b1.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
-    b1.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-    b1.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-        VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, 0, 1, &b1, 0, nullptr, 0, nullptr);
-
-    // 3. Refit the hair BLAS in place (full MODE_BUILD every frame for dynamic hair, whose
-    //    chaotic motion would otherwise degenerate a refit-only BVH — see recordHairBlasRefit).
-    const bool updated=m_device->recordHairBlasRefit(cmd, blasIdx, m_hairAnyDynamic);
-    Hair::RtPrepassTiming::end(m_device->getDevice(),cmd,timing,updated,m_device->m_blasList[blasIdx].refitCount==0);
-
-    // 4. Hair BLAS build -> raygen read (the trace immediately follows in this cmd).
-    //
-    // Do NOT rebuild/refit the TLAS here. recordHairBlasRefit updates the existing BLAS
-    // handle in place, so its device address — the only hair reference stored by the
-    // TLAS — is unchanged. Topology changes create a fresh BLAS and TLAS in
-    // uploadHairGuidesGPU(), while mesh/instance transform paths update the TLAS
-    // separately.
-    //
-    // The old per-frame createTLAS(ti, cmd) was also a driver-reset hazard: after any
-    // allowUpdate=false TLAS build (notably at a timeline pause transition), createTLAS
-    // took its destroy/recreate branch while this command buffer and the sibling frame
-    // slot still referenced the old TLAS/descriptor. Dynamic or force-driven hair made
-    // that illegal branch run immediately because it schedules this prepass every frame.
-    VkMemoryBarrier b3{}; b3.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
-    b3.srcAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
-    b3.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
-        VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR, 0, 1, &b3, 0, nullptr, 0, nullptr);
-
-    m_hairDirtyGpu = false;
-}
+#include "../Hair/HairRtBlasSplit.inl"
 
 void VulkanBackendAdapter::updateMeshTransform(uint32_t h, const Matrix4x4& t) { (void)h; (void)t; }
 
@@ -11264,6 +11137,7 @@ void VulkanBackendAdapter::rebuildAccelerationStructure() {
     m_rtSharedBlas.clear();
     m_rtSpawnedBlas.clear();
     m_rtFreeBlas.clear();
+    if(m_device)Hair::RtBlasSplit::clear(m_device->getDevice());
     m_hairVkInstances.clear();
     m_hairGroomRegistry.clear();
     // The whole BLAS list dies below — force the next hair upload down the full path.
@@ -11462,7 +11336,32 @@ void VulkanBackendAdapter::updateSceneGeometry(const std::vector<std::shared_ptr
         // During animation hair is dirty every frame, so the prepass always runs; defer to
         // it. Only refit here when no prepass will (no GPU hair, or hair not dirty this
         // frame) so the mesh skinning still reaches the TLAS. (safe: trace drained above.)
-        if (!hairGpuPrepassPending()) {
+        bool refreshHairInstances=!hairGpuPrepassPending();
+        if(!refreshHairInstances&&m_hairVkInstances.size()>1){
+            const auto n=m_vkInstances.size()+m_hairVkInstances.size();
+            const auto& previous=m_device->m_motionLastCpuInstances;
+            refreshHairInstances=!m_device->canUpdateTLAS(uint32_t(n))||
+                m_device->m_motionLastSource!=0||previous.size()!=n||
+                m_device->motionInstanceCount()!=n;
+            auto changed=[&](const VulkanRT::TLASInstance& src,size_t i){
+                if(src.blasIndex>=m_device->m_blasList.size())return true;
+                const auto& old=previous[i];const bool usable=isUsableTLASInstanceTransform(src.transform);
+                const Matrix4x4 xf=usable?src.transform:parkedTLASInstanceTransform();
+                for(int row=0;row<3;++row)for(int col=0;col<4;++col)
+                    if(old.transform.matrix[row][col]!=xf.m[row][col])return true;
+                uint32_t flags=src.frontFaceCCW?VK_GEOMETRY_INSTANCE_TRIANGLE_FRONT_COUNTERCLOCKWISE_BIT_KHR:0u;
+                if(src.msfForceNoOpaque||src.opacityOverride==2)flags|=VK_GEOMETRY_INSTANCE_FORCE_NO_OPAQUE_BIT_KHR;
+                else if(src.opacityOverride==1)flags|=VK_GEOMETRY_INSTANCE_FORCE_OPAQUE_BIT_KHR;
+                return old.instanceCustomIndex!=src.customIndex||old.mask!=(usable?src.mask:0u)||
+                    old.instanceShaderBindingTableRecordOffset!=m_device->getVolumeRoutedSbtOffset(src.mask,src.sbtRecordOffset)||
+                    old.flags!=flags||old.accelerationStructureReference!=m_device->m_blasList[src.blasIndex].deviceAddress;
+            };
+            for(size_t i=0;i<m_vkInstances.size()&&!refreshHairInstances;++i)
+                refreshHairInstances=changed(m_vkInstances[i],i);
+            for(size_t i=0;i<m_hairVkInstances.size()&&!refreshHairInstances;++i)
+                refreshHairInstances=changed(m_hairVkInstances[i],m_vkInstances.size()+i);
+        }
+        if (refreshHairInstances) {
             auto merged = m_vkInstances;
             for (const auto& h : m_hairVkInstances) merged.push_back(h);
             m_device->updateTLAS(merged);
@@ -17169,6 +17068,9 @@ bool VulkanBackendAdapter::cloneRtObjectByNodeName(
 // renderProgressiveImpl; now run when an asynchronous build is installed (or an
 // unchanged pipeline is reused).
 void VulkanBackendAdapter::onRTPipelineInstalled() {
+    auto partition=Hair::RtBlasSplit::state(m_device->getDevice());
+    partition->installedShaders=partition->pendingShaders;
+    if(!partition->installedShaders&&Hair::RtBlasSplit::split(*partition))clearHairGeometry(true);
     refreshVolumeStageRouting();
     // updateGeometry can run before this lazy pipeline exists. In that
     // phase point-sphere groups are deliberately omitted so they never
@@ -19889,6 +19791,18 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
         std::vector<std::uint32_t> hairChitSPV;
         std::vector<std::uint32_t> hairIntSPV;
         std::vector<std::uint32_t> hairAhitSPV;
+        auto partition=Hair::RtBlasSplit::state(m_device->getDevice());
+        partition->pendingShaders=false;
+        if(std::filesystem::exists(shaderDir+"/hair_closesthit_split.spv")&&
+           std::filesystem::exists(shaderDir+"/hair_intersection_split.spv")&&
+           std::filesystem::exists(shaderDir+"/hair_shadow_anyhit_split.spv")){
+            hairChitSPV=loadSPV(shaderDir+"/hair_closesthit_split.spv");
+            hairIntSPV=loadSPV(shaderDir+"/hair_intersection_split.spv");
+            hairAhitSPV=loadSPV(shaderDir+"/hair_shadow_anyhit_split.spv");
+            partition->pendingShaders=!hairChitSPV.empty()&&!hairIntSPV.empty()&&!hairAhitSPV.empty();
+        }
+        if(!partition->pendingShaders){
+            hairChitSPV.clear();hairIntSPV.clear();hairAhitSPV.clear();
         if (std::filesystem::exists(shaderDir + "/hair_closesthit.spv") &&
             std::filesystem::exists(shaderDir + "/hair_intersection.spv")) {
             hairChitSPV = loadSPV(shaderDir + "/hair_closesthit.spv");
@@ -19898,6 +19812,8 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
             }
         } else {
             SCENE_LOG_INFO("[Vulkan] Hair shaders not found — hair rendering disabled.");
+        }
+
         }
 
         // Load Foam point-sphere intersection (optional — N→1 instance foam path).
@@ -20610,6 +20526,17 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
                 // overlap on hair-dirty frames only; the CPU-GPU overlap (guide prep vs GPU
                 // work) is untouched, and static frames keep full ping-pong.
                 if (m_tonemappedSlotInFlight[consumeSlot]) m_device->waitFrameSlot(consumeSlot);
+                if(m_hairVkInstances.size()>1){
+                    const uint32_t n=uint32_t(m_vkInstances.size()+m_hairVkInstances.size());
+                    if(!m_device->canUpdateTLAS(n)||!m_device->motionActiveInstancesAddress()||
+                       m_device->motionInstanceCount()!=n){
+                        // Safe out-of-band repair before recording, never destroy
+                        // an AS from inside a command buffer that references it.
+                        m_device->waitIdle();
+                        auto merged=m_vkInstances;merged.insert(merged.end(),m_hairVkInstances.begin(),m_hairVkInstances.end());
+                        m_device->updateTLAS(merged);
+                    }
+                }
             }
             // C-SH-2: keep cloudShadowMap fresh in Full RT mode (Studio + Player)
             // whenever cloud state, sun direction, or texel-snapped camera center changes.

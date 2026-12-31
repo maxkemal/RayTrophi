@@ -211,6 +211,11 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
         Add-Shader $shader.FullName $outputName $flags
     }
 }
+# Split hair variants must be loaded as a complete trio; combined SPVs stay compatible.
+foreach ($hairStage in @('hair_intersection.rint', 'hair_closesthit.rchit', 'hair_shadow_anyhit.rahit')) {
+    Add-Shader (Join-Path $shaderRoot $hairStage) ([IO.Path]::GetFileNameWithoutExtension($hairStage) + '_split') @(
+        '--target-env=vulkan1.3', '--target-spv=spv1.4', '-O', '-DHAIR_RT_SPLIT_BLAS=1')
+}
 # RT-only optional root-cache variant; legacy four-binding SPV stays compatible.
 Add-Shader (Join-Path $shaderRoot 'hair_expand.comp') 'hair_expand_cached' @(
     '--target-env=vulkan1.2', '-O', '-DHAIR_RT_BIND_CACHE=1')

@@ -27,6 +27,15 @@
 #version 460
 #extension GL_EXT_ray_tracing         : require
 #extension GL_EXT_scalar_block_layout : require
+#ifdef HAIR_RT_SPLIT_BLAS
+uint hairGlobalSegment(uint primitive){
+    uint index=uint(gl_InstanceCustomIndexEXT);
+    return primitive+((index&0x800000u)!=0u?(index&0x7fffffu):0u);
+}
+#define HAIR_SEGMENT_ID hairGlobalSegment(uint(gl_PrimitiveID))
+#else
+#define HAIR_SEGMENT_ID uint(gl_PrimitiveID)
+#endif
 
 hitAttributeEXT vec4 hairAttrib;
 
@@ -65,7 +74,7 @@ float intersectSphere(vec3 sphereCenter, float sphereR, vec3 rO, vec3 rD,
 
 void main()
 {
-    uint segIdx = uint(gl_PrimitiveID);
+    uint segIdx = HAIR_SEGMENT_ID;
     if (segIdx >= hairSegs.length()) {
         return;
     }

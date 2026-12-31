@@ -22,6 +22,15 @@
 #extension GL_EXT_scalar_block_layout                  : require
 #extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
 #extension GL_EXT_nonuniform_qualifier : require
+#ifdef HAIR_RT_SPLIT_BLAS
+uint hairGlobalSegment(uint primitive){
+    uint index=uint(gl_InstanceCustomIndexEXT);
+    return primitive+((index&0x800000u)!=0u?(index&0x7fffffu):0u);
+}
+#define HAIR_SEGMENT_ID hairGlobalSegment(uint(gl_PrimitiveID))
+#else
+#define HAIR_SEGMENT_ID uint(gl_PrimitiveID)
+#endif
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const float PI      = 3.14159265358979323846;
@@ -472,7 +481,7 @@ void shadeHairHit()
     vec3 V = -normalize(gl_WorldRayDirectionEXT);
 
     // Material lookup
-    uint segIdx = uint(gl_PrimitiveID);
+    uint segIdx = HAIR_SEGMENT_ID;
     uint segCount = hairSegs.length();
     if (segIdx >= segCount) {
         payload.radiance      = vec3(0.0);

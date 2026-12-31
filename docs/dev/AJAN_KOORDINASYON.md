@@ -50,6 +50,8 @@
 
 ## 2. Arayüz değişiklikleri (son derlemeden sonrakiler)
 
+- SAC-RT-4: optional hair hit split variants, 24-bit instance custom index marker bit23 + 23-bit segment base (legacy combined unchanged); unchanged push, SBT, SSBO, IPC. TLAS only safe in-place after BLAS.
+
 - SAC-RT-3: optional private RT hair_expand_cached 5 SSBO (128B layout / 120B push unchanged); root epoch and bind offset; legacy hair_expand.spv 4 SSBO unchanged for old EXE; hit ABI unchanged.
 
 - SAÇ-GPU-1 — private hair_skin_gather 6SSBO/24B push; borrowed same-VkDevice raster skinning pos/baseN/bone IDs/weights/palette, existing hair raster 4SSBO/120B, RT ABI ve IPC değişmez. Yeni gather SPV iki dizin. GPU skinning submission sonrası scoped handoff; CPU full fallback.
@@ -306,3 +308,7 @@ SORU: SAC-RT-3 | Kullanici devam onayi; yalniz hair GPU root cache. VulkanBacken
 TESLIM: SAÇ-RT-3 | PASS cache: aynı EXE OFF/ON coat 25,13→10,83ms (-57%), full27,70→13,44 (-51%); BLAS37,24, coat pose10,67→12,16. Native409.600 segment/AABB bit eş, 281/281 GPU timestamp, 2×new/reopen/seek hash eş, 3bounce/deep shadow aynı MAE .392–.394. +69,4MB VRAM. 3 Studio TU/link ayrı RT3NoPdb.exe, Player /Zs3/3, SPV1.1/1.2/1.3, legacy/raster SHA eş, exit0. SAC_RT3.md; full FPS KISMİ; RT-4 BLAS split sonraki.
 
 BILGI: SAÇ-RT-3 | Kullanıcı 10:17 kabul; test edilmiş RT3NoPdb binary ana RayTrophiStudio.exe (SHA D4737133…EE28) oldu, cache SPV iki dizin eş, eski exe yedek. Ana EXE 2×open/new/seek hash eş, exit0/dump yok. Standard MSBuild ilgisiz TU derlemeye yayıldı, link öncesi durduruldu (tam build PASS değil); Player korunuyor. RT-4 bu ana referanstan. SAC_RT3.md.
+
+SORU: SAC-RT-4 | Kullanici RT-3 ana EXE kabulunden sonra devam onayi; dar hair/TLAS baglantisi, ozel hit variantlari; bulut, ReSTIR, genis baslik yok.
+
+TESLIM: SAÇ-RT-4 | AS PASS: aynı EXE full37,277→15,216ms (-22,06/-59,2%), TLAS.041ms, expand14,159. 349/349 GPU timestamp, native13,47M segment ID, 24spp 4 guide SHA eş, MAE .230 vs repeat .169/255, görsel aynı, 3bounce/deep shadow korunur. 2×reopen/6 seek still PASS, 2 Studio TU/link, Player/Zs2/2, guard/audit, exit0. RT4Final ayrı exe; ana RT3 korunuyor. Full FPS KISMİ, trace332-795ms. SAC_RT4.md; RT-5 uzun trace/pose geçmişi.

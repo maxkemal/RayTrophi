@@ -4,6 +4,7 @@
 #include "../Hair/HairRasterGpu.h"
 #include "../Hair/HairGuideDynamicsRuntime.h"
 #include "../Hair/HairRtPhysicsUpload.h"
+#include "../Hair/HairRtBlasSplit.h"
 #include "../Hair/HairUploadPolicy.h"
 #include "../Hair/HairRasterPoseHandoff.h"
 #include "Core/RenderStateManager.h"
@@ -281,6 +282,7 @@ void Renderer::uploadHairToGPU() {
                 if(!mesh||!mesh->transient||!mesh->nodeName.ends_with("__Anatomy_skin")||g->params.pointsPerStrand<4||g->params.pointsPerStrand>16||std::any_of(g->guides.begin(),g->guides.end(),[&](const auto& x){return x.points.size()!=g->params.pointsPerStrand;})){splitPack=false;break;}}
             std::vector<uint32_t> guideCoatColors;       // packedCoatColor per guide
             std::vector<HairPush> dispatches;
+            std::vector<uint8_t> dynamicFlags;
             std::vector<Backend::IBackend::HairMaterialData> gpuMaterials;
             uint32_t groomIndex = 0, pointBase = 0, colorBase = 0, segBase = 0;
             bool anyDynamic = false;   // any dynamic groom → force hair BLAS MODE_BUILD (BVH health)
@@ -367,6 +369,7 @@ void Renderer::uploadHairToGPU() {
                 pc.childBaseSeed    = 54321u + (uint32_t)name.length();
                 pc.guideColorOffset = splitPack?rtBatch.jobs.back().pc.guideColorOffset:colorBase;
                 dispatches.push_back(pc);
+                dynamicFlags.push_back(groom->params.useDynamics?1u:0u);
 
                 pointBase = static_cast<uint32_t>((splitPack?rtBatch.lanes.size():guidePts.size()) / 4u);
                 colorBase += guideCount;
@@ -387,6 +390,7 @@ void Renderer::uploadHairToGPU() {
                 RTPERF_FRAME_SCOPE("render.hair.rt_transfer");
                 if (!gpuMaterials.empty()) vulkanBackend->uploadHairMaterials(gpuMaterials);
                 Hair::RtPhysicsUpload::Scope imports(physicsCopies,splitPack?&rtBatch:nullptr);
+                Hair::RtBlasSplit::Scope partition(dynamicFlags);
                 if (vulkanBackend->uploadHairGuidesGPU(guidePts, dispatches, worstSegments, anyDynamic, guideCoatColors)) {
                     static size_t s_lastGpuSeg = SIZE_MAX;
                     if (worstSegments != s_lastGpuSeg) {

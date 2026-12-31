@@ -1,6 +1,15 @@
 #version 460
 #extension GL_EXT_ray_tracing : require
 #extension GL_EXT_scalar_block_layout : require
+#ifdef HAIR_RT_SPLIT_BLAS
+uint hairGlobalSegment(uint primitive){
+    uint index=uint(gl_InstanceCustomIndexEXT);
+    return primitive+((index&0x800000u)!=0u?(index&0x7fffffu):0u);
+}
+#define HAIR_SEGMENT_ID hairGlobalSegment(uint(gl_PrimitiveID))
+#else
+#define HAIR_SEGMENT_ID uint(gl_PrimitiveID)
+#endif
 
 /**
  * @file hair_shadow_anyhit.rahit
@@ -122,7 +131,7 @@ void main() {
 
         uint seed = uint(gl_LaunchIDEXT.x) * 1973u + uint(gl_LaunchIDEXT.y) * 9277u;
         seed ^= cam.frameCount * 83492791u;
-        seed ^= uint(gl_PrimitiveID) * 26699u;
+        seed ^= HAIR_SEGMENT_ID * 26699u;
         seed = seed * 747796405u + 2891336453u;
         uint word = ((seed >> ((seed >> 28u) + 4u)) ^ seed) * 277803737u;
         float rnd = float((word >> 22u) ^ word) * (1.0 / 4294967296.0);
@@ -135,7 +144,7 @@ void main() {
     // ---- DEEP self-shadow: accumulate per-segment transmittance ---------------
     // Per-groom strength (0 = groom casts no self-shadow, 1 = full).
     float strength = 1.0;
-    uint segIdx = uint(gl_PrimitiveID);
+    uint segIdx = HAIR_SEGMENT_ID;
     if (segIdx < hairSegs.length() && hairMats.length() > 0u) {
         uint matID = hairSegs[segIdx].materialID;
         if (matID >= hairMats.length()) matID = 0u;
