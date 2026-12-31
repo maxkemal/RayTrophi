@@ -3,6 +3,7 @@
 // Store one large groom's bind-space samples; exact keys, no object-address or
 // revision guesses. Posed channels, colors and simulation are evaluated afresh.
 #include "HairChildSurface.h"
+#include "HairRasterMaterial.h"
 
 namespace Hair::RasterLines {
 struct Binding {
@@ -31,7 +32,7 @@ struct Cache {
     }
 };
 inline void emitChildren(std::vector<float>& stream, const HairGroom& g, const ChildSurface::Surface& s,
-                         Cache* cache, uint32_t seed, float cr,float cg,float cb) {
+                         Cache* cache, uint32_t seed, float cr,float cg,float cb,uint32_t materialIndex=RasterMaterial::Legacy) {
     const size_t kids=g.params.interpolatedPerGuide;
     const size_t P=g.params.pointsPerStrand;
     if(P<2 || !kids || !s.valid()) return;
@@ -71,7 +72,9 @@ inline void emitChildren(std::vector<float>& stream, const HairGroom& g, const C
                 }
                 ChildSurface::generateSampled(child,g,s,a,rng);
                 float r=cr,gg=cg,bb=cb;
-                if(child.hasCoatColor){
+                if(materialIndex!=RasterMaterial::Legacy){
+                    const auto a=RasterMaterial::rawPigment(child.hasCoatColor?&child.coatColor:nullptr,(materialIndex<<20u)+uint32_t(gi*kids+ci));r=a.x;gg=a.y;bb=a.z;
+                }else if(child.hasCoatColor){
                     r=child.coatColor.x;gg=child.coatColor.y;bb=child.coatColor.z;
                     if(g.material.tint>0.f){float t=(std::min)(g.material.tint,1.f);r=r*(1.f-t)+g.material.tintColor.x*t;
                         gg=gg*(1.f-t)+g.material.tintColor.y*t;bb=bb*(1.f-t)+g.material.tintColor.z*t;}
@@ -80,8 +83,8 @@ inline void emitChildren(std::vector<float>& stream, const HairGroom& g, const C
                 Vec3 p0=g.transform.transform_point(child.points.front().position);
                 for(size_t i=0;i+1<P;++i){
                     Vec3 p1=g.transform.transform_point(child.points[i+1].position);
-                    const float v[16]={p0.x,p0.y,p0.z,float(i)*invN,width,r,gg,bb,
-                                       p1.x,p1.y,p1.z,float(i+1)*invN,width,r,gg,bb};
+                    const float v[16]={p0.x,p0.y,p0.z,RasterMaterial::encode(materialIndex,float(i)*invN,child.hasCoatColor),width,r,gg,bb,
+                                       p1.x,p1.y,p1.z,RasterMaterial::encode(materialIndex,float(i+1)*invN,child.hasCoatColor),width,r,gg,bb};
                     std::memcpy(dst,v,sizeof(v));dst+=16;p0=p1;
                 }
             }

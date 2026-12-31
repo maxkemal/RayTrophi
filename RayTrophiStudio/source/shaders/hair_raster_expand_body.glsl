@@ -14,6 +14,7 @@ layout(push_constant) uniform PC {
 #define HAIR_RASTER_BIND_CACHE
 #define HAIR_RASTER_SPLIT_PAYLOAD
 #include "hair_expand_shared.glsl"
+uint hairMatHash(uint v){uint st=v*747796405u+2891336453u,w=((st>>((st>>28u)+4u))^st)*277803737u;return (w>>22u)^w;}
 void main(){
     uint lid=gl_GlobalInvocationID.x;if(lid>=pc.Kmax)return; // Kmax = chunk child count
     uint tid=pc.groomIndex+lid; // groomIndex = first child in this chunk
@@ -21,9 +22,14 @@ void main(){
     vec4 pts[MAX_P];uint packedCoat;
     bool valid=expandStrand(tid,kids,P,pts,packedCoat);
     uint colorBase=pc.guideColorOffset+pc.guideCount;
+    uint materialIndex=guideCoat[colorBase+7u];bool physical=materialIndex!=0xffffffffu;
     vec3 color=vec3(uintBitsToFloat(guideCoat[colorBase]),uintBitsToFloat(guideCoat[colorBase+1u]),uintBitsToFloat(guideCoat[colorBase+2u]));
-    if((packedCoat&0xff000000u)!=0u){
-        color=vec3(packedCoat&255u,(packedCoat>>8u)&255u,(packedCoat>>16u)&255u)*(1./255.);
+    bool coat=(packedCoat&0xff000000u)!=0u;
+    if(coat)color=vec3(packedCoat&255u,(packedCoat>>8u)&255u,(packedCoat>>16u)&255u)*(1./255.);
+    if(physical){
+        uint id=(materialIndex<<20u)+tid;
+        color=vec3(float(packedCoat&0xffffffu),float(hairMatHash(id*1973u))*(1./4294967296.),float(hairMatHash(id*9277u+83492791u))*(1./4294967296.));
+    }else if(coat){
         float tint=uintBitsToFloat(guideCoat[colorBase+3u]);
         vec3 tc=vec3(uintBitsToFloat(guideCoat[colorBase+4u]),uintBitsToFloat(guideCoat[colorBase+5u]),uintBitsToFloat(guideCoat[colorBase+6u]));
         color=mix(color,tc,tint);
@@ -35,9 +41,11 @@ void main(){
             a=(pc.transform*vec4(pts[i].xyz,1.)).xyz;
             b=(pc.transform*vec4(pts[i+1u].xyz,1.)).xyz;
         }
-        vertices[dst++]=vec4(a,float(i)/float(P-1u));
+        float u0=float(i)/float(P-1u),u1=float(i+1u)/float(P-1u);
+        if(physical){u0=float(materialIndex*2048u+(coat?1024u:0u)+uint(u0*1023.+.5));u1=float(materialIndex*2048u+(coat?1024u:0u)+uint(u1*1023.+.5));}
+        vertices[dst++]=vec4(a,u0);
         vertices[dst++]=vec4(pc.avgScale,color);
-        vertices[dst++]=vec4(b,float(i+1u)/float(P-1u));
+        vertices[dst++]=vec4(b,u1);
         vertices[dst++]=vec4(pc.avgScale,color);
     }
 }

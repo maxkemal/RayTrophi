@@ -334,3 +334,5 @@ TESLIM: SAC-RT-7 | Ana tek Studio EXE SHA C722E739...2059: micro long+lazy shado
 SORU: SAC-RT-8 | Kullanici native LSS varsa otomatik, yoksa standart ucgen DOTS; cihaz modeline ozel olmasin. Tek ana EXE korunur; once ayni segment/isinda kalite/toplam maliyet testi.
 
 TESLIM: SAC-RT-8 | KISMI: 64 capability policy PASS, RTX3060 native LSS feature yok; native GPU endpoint pack 262144 segment/32B max2.98e-8 PASS, native BLAS/pipeline henuz yok. Standard DOTS/hybrid RED: micro 0.684/0.694ms kamera/golge vs DOTS0.819/0.831, BLAS19.62 vs73.35MB, micro hit/t exact; DOTS false hit ve t farki. Ana EXE/shader ayni, portable micro korunur; prototype scripts/test, SAC_RT8.md.
+
+TESLIM: SAC-RF-1 | PASS: RT melanin/coat + RayFusion gerçek ışık/post, 32B vertex, 144B/groom, material-only 0 geometri. 91,911 piksel RT MAE .8013->.1150 (%86), kuyruk .951->.152; coat .0798->.0431. Full 63.0->65.0 FPS, overlay +0.7ms. GPU 32768 raw vertex/cached exact, Studio 2TU/link, Player Zs, 5 SPV, RT geçiş/yeniden açma/exit0. Ana exe SHA 51EAA5F3..., SAC_RF1.md. Taranan ışık max8, gerçek deep-shadow yok.

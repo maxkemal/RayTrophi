@@ -1,6 +1,7 @@
 #pragma once
 // Shared private split transport; RT push/segment SSBO ABI stays unchanged.
 #include "HairChildSurface.h"
+#include "HairRasterMaterial.h"
 #include "HairRasterPoseHandoff.h"
 #include "HairGpuPhysicsDevice.h"
 #include "Backend/VulkanBackend.h"
@@ -42,6 +43,9 @@ struct Batch {
     std::vector<GoalJob> goals;
     std::vector<PhysicsCopy> physics;
     bool allowGather=true;
+    bool physicalShading=false;
+    std::vector<RasterMaterial::Record> materials;
+    std::vector<std::string> materialNames;
     uint64_t vertexCount=0,bindCount=0,staticFloats=0;
     bool finalized=false;
     size_t staticBlock(uint64_t version,std::shared_ptr<const std::vector<float>> b){
@@ -78,8 +82,9 @@ struct Batch {
         PoseBlock p{source,offset};if(source)poses.push_back(p);
         return p;
     }
-    bool append(const HairGroom& g,const ChildSurface::Surface& s,uint32_t children,uint32_t seed,float r,float gg,float b,bool gpuGoal=false,GpuPhysics::View physicsView={}) {
+    bool append(const HairGroom& g,const ChildSurface::Surface& s,uint32_t children,uint32_t seed,float r,float gg,float b,bool gpuGoal=false,GpuPhysics::View physicsView={},const HairMaterialParams* materialOverride=nullptr) {
         const size_t n=g.guides.size(),P=g.params.pointsPerStrand;
+        if(physicalShading&&materials.size()>=8192)return false;
         if(finalized)return false;if(!n)return true;
         if(P<2||P>16||n>UINT32_MAX)return false;
         const uint64_t total=uint64_t(n)*std::max(children,1u),verts=total*(P-1)*2;
@@ -102,7 +107,7 @@ struct Batch {
             }
         }
         const size_t start=lanes.size(),h=start+n*P*4,meta=h+12;
-        lanes.resize(rooted?meta+n*4:h);colors.resize(size_t(pc.guideColorOffset)+n+7);
+        lanes.resize(rooted?meta+n*4:h);colors.resize(size_t(pc.guideColorOffset)+n+8);
         float* base=lanes.data()+start;float* metadata=rooted?lanes.data()+meta:nullptr;uint32_t* coat=colors.data()+pc.guideColorOffset;
         auto pack=[](float v){return uint32_t(std::clamp(v,0.f,1.f)*255.f+.5f);};
         #pragma omp parallel for schedule(static) if(n>=4096)
@@ -116,6 +121,8 @@ struct Batch {
         auto bits=[](float f){uint32_t u;std::memcpy(&u,&f,4);return u;};
         uint32_t* c=coat+n;c[0]=bits(r);c[1]=bits(gg);c[2]=bits(b);c[3]=bits(std::clamp(g.material.tint,0.f,1.f));
         c[4]=bits(g.material.tintColor.x);c[5]=bits(g.material.tintColor.y);c[6]=bits(g.material.tintColor.z);
+        c[7]=physicalShading?uint32_t(materials.size()):RasterMaterial::Legacy;
+        if(physicalShading){materials.push_back(RasterMaterial::record(materialOverride?*materialOverride:g.material));materialNames.push_back(g.name);}
         layoutKey.insert(layoutKey.end(),{uint64_t(pc.guideOffset),uint64_t(pc.guideCount),uint64_t(pc.childrenPerGuide),uint64_t(P),uint64_t(seed),uint64_t(bindCount),uint64_t(rooted),uint64_t(gpuGoal),uint64_t(bool(physicsView))});
         if(physicsView){if(physicsView.size!=n*P*16ull)return false;physics.push_back({physicsView,uint64_t(pc.guideOffset)*16});}
         if(rooted){
@@ -183,7 +190,7 @@ struct Batch {
 #ifndef RT_PLAYER
         if(pending||!finalize())return false;
         Request r{this,&adapter,false};struct Scope {~Scope(){pending=nullptr;}} guard;
-        pending=&r;adapter.uploadHairViewportLines({},0);return r.uploaded;
+        pending=&r;RasterMaterial::Scope materialScope(materials,materialNames);adapter.uploadHairViewportLines({},0);return r.uploaded;
 #else
         (void)adapter;return false;
 #endif

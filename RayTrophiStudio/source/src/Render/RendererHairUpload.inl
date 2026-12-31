@@ -31,34 +31,11 @@ void Renderer::uploadHairToGPU() {
     if(!rasterActive||!Hair::GpuGuideGoal::ordered())Hair::GpuGuideGoal::syncAll(hairSystem);
     if(!Hair::GuideDynamics::gpuOrdered()||(!rasterActive&&!orderedRt))Hair::GuideDynamics::syncAll(hairSystem);
     if(!rasterActive&&vulkanBackend&&route.skipRT(frameToken,vulkanBackend->hairGpuActive()))return;
-    auto displayColor = [](const Hair::HairGroom& groom) {
-        // Compute display color from the groom's material
-        const auto& mat = groom.material;
-        float cr, cg, cb;
-        if (mat.colorMode == Hair::HairMaterialParams::ColorMode::MELANIN) {
-            float eu = mat.melanin * (1.0f - mat.melaninRedness);
-            float ph = mat.melanin * mat.melaninRedness;
-            cr = std::exp(-(eu * 0.506f + ph * 0.343f) * 0.5f);
-            cg = std::exp(-(eu * 0.841f + ph * 0.733f) * 0.5f);
-            cb = std::exp(-(eu * 1.653f + ph * 1.924f) * 0.5f);
-        } else if (mat.colorMode == Hair::HairMaterialParams::ColorMode::ABSORPTION) {
-            cr = std::exp(-mat.absorptionCoefficient.x * 0.5f);
-            cg = std::exp(-mat.absorptionCoefficient.y * 0.5f);
-            cb = std::exp(-mat.absorptionCoefficient.z * 0.5f);
-        } else {
-            cr = mat.color.x;
-            cg = mat.color.y;
-            cb = mat.color.z;
-        }
-        // Apply tint
-        if (mat.tint > 0.0f) {
-            float t = std::min(mat.tint, 1.0f);
-            cr = cr * (1.0f - t) + mat.tintColor.x * t;
-            cg = cg * (1.0f - t) + mat.tintColor.y * t;
-            cb = cb * (1.0f - t) + mat.tintColor.z * t;
-        }
-        return Vec3(cr,cg,cb);
+    auto rasterMaterial = [&](const Hair::HairGroom& groom)->const Hair::HairMaterialParams& {
+        if(!groom.materialName.empty())if(const auto* m=hairSystem.getSharedMaterial(groom.materialName))return *m;
+        return groom.material;
     };
+    auto displayColor = [&](const Hair::HairGroom& groom) {return Hair::RasterMaterial::transmittance(rasterMaterial(groom));};
     // ── Raster viewport hair line overlay ────────────────────────────────────
     // g_viewport_backend is the VulkanViewportBackend used for Solid/Matcap display.
     //
@@ -78,7 +55,7 @@ void Renderer::uploadHairToGPU() {
             {
                 RTPERF_FRAME_SCOPE("render.hair.raster_pack_submit");
                 auto attempt=[&](bool allowGather){
-                Hair::RasterGpu::Batch batch;batch.allowGather=allowGather;
+                Hair::RasterGpu::Batch batch;batch.allowGather=allowGather;batch.physicalShading=true;
                 bool valid=true;
                 {
                 RTPERF_FRAME_SCOPE("render.hair.raster_gpu_pack");
@@ -90,7 +67,7 @@ void Renderer::uploadHairToGPU() {
                     Hair::ChildSurface::Surface empty;
                     const auto& surf=kids?Hair::ChildSurface::frameSurface(hairSystem,*g,&finalBoneMatrices,allowGather?Hair::ChildSurface::SurfaceNeed::Raster:Hair::ChildSurface::SurfaceNeed::Full):empty;
                     const bool goal=allowGather&&(Hair::GpuGuideGoal::has(hairSystem,name)||(Hair::GpuGuideGoal::ordered()&&std::getenv("RAYTROPHI_HAIR_GOAL_VERIFY")&&surf.rasterGoalRecords));
-                    if(!batch.append(*g,surf,kids,54321u+uint32_t(name.length()),color.x,color.y,color.z,goal,allowGather?Hair::GuideDynamics::gpuView(hairSystem,name):Hair::GpuPhysics::View{})){valid=false;break;}
+                    if(!batch.append(*g,surf,kids,54321u+uint32_t(name.length()),color.x,color.y,color.z,goal,allowGather?Hair::GuideDynamics::gpuView(hairSystem,name):Hair::GpuPhysics::View{},&rasterMaterial(*g))){valid=false;break;}
                 }
                 } // pack
                 const bool used=!batch.gathers.empty()||!batch.physics.empty();
@@ -102,6 +79,8 @@ void Renderer::uploadHairToGPU() {
             if (!gpuDone) {
             Hair::GpuGuideGoal::syncAll(hairSystem);Hair::GuideDynamics::syncAll(hairSystem);
             std::vector<float> lineVerts;
+            std::vector<Hair::RasterMaterial::Record> rasterMaterials;
+            std::vector<std::string> rasterMaterialNames;
             for (const auto& gName : groomNames) {
                 const Hair::HairGroom* groom = hairSystem.getGroom(gName);
                 if (!groom || !groom->isVisible || groom->guides.empty()) continue;
@@ -109,34 +88,27 @@ void Renderer::uploadHairToGPU() {
                 const uint32_t vpChildren = hideInterpolatedHair ? 0u : groom->params.interpolatedPerGuide;
                 const uint32_t vpBaseSeed = 54321u + static_cast<uint32_t>(gName.length());
 
-                const auto& mat = groom->material;
+                const auto& mat = rasterMaterial(*groom);
+                if(rasterMaterials.size()>=8192)break;
+                const uint32_t materialIndex=uint32_t(rasterMaterials.size());
+                rasterMaterials.push_back(Hair::RasterMaterial::record(mat));rasterMaterialNames.push_back(gName);
                 const auto color = displayColor(*groom);
                 const float cr=color.x,cg=color.y,cb=color.z;
 
-                auto emitLines = [&](const Hair::HairStrand& strand) {
+                auto emitLines = [&](const Hair::HairStrand& strand,uint32_t strandIndex) {
                     const auto& pts = strand.points;
                     const size_t n = pts.size();
                     if (n < 2) return;
-                    float sr = cr, sg = cg, sb = cb;
-                    if (strand.hasCoatColor) {
-                        sr = strand.coatColor.x;
-                        sg = strand.coatColor.y;
-                        sb = strand.coatColor.z;
-                        if (mat.tint > 0.0f) {
-                            float t = std::min(mat.tint, 1.0f);
-                            sr = sr * (1.0f - t) + mat.tintColor.x * t;
-                            sg = sg * (1.0f - t) + mat.tintColor.y * t;
-                            sb = sb * (1.0f - t) + mat.tintColor.z * t;
-                        }
-                    }
+                    const auto a=Hair::RasterMaterial::rawPigment(strand.hasCoatColor?&strand.coatColor:nullptr,(materialIndex<<20u)+strandIndex);
+                    float sr=a.x,sg=a.y,sb=a.z;
                     const float invN = 1.0f / float(n - 1);
                     for (size_t i = 0; i + 1 < n; ++i) {
                         Vec3 p0 = xf.transform_point(pts[i].position);
                         Vec3 p1 = xf.transform_point(pts[i + 1].position);
                         // 8 floats per vertex: pos(3) + vcoord(1) + thickness(1) + color(3)
                         lineVerts.insert(lineVerts.end(),
-                            { p0.x, p0.y, p0.z, float(i)     * invN, groom->params.rootRadius * 2.0f, sr, sg, sb,
-                              p1.x, p1.y, p1.z, float(i + 1) * invN, groom->params.rootRadius * 2.0f, sr, sg, sb });
+                            { p0.x, p0.y, p0.z, Hair::RasterMaterial::encode(materialIndex,float(i)*invN,strand.hasCoatColor), groom->params.rootRadius * 2.0f, sr, sg, sb,
+                              p1.x, p1.y, p1.z, Hair::RasterMaterial::encode(materialIndex,float(i+1)*invN,strand.hasCoatColor), groom->params.rootRadius * 2.0f, sr, sg, sb });
                     }
                 };
 
@@ -154,7 +126,7 @@ void Renderer::uploadHairToGPU() {
                             && surface.vertices.size()<=262144 && surface.faces.size()<=262144 && surface.nodes.size()<=65536;
                         bindingUsed |= retain;
                         Hair::RasterLines::emitChildren(lineVerts,*groom,surface,retain?&rasterBinding:nullptr,
-                            vpBaseSeed,cr,cg,cb);
+                            vpBaseSeed,cr,cg,cb,materialIndex);
                         continue;
                     }
                     Hair::HairStrand childBuf;
@@ -163,15 +135,16 @@ void Renderer::uploadHairToGPU() {
                         if (guide.points.size() < 2) continue;
                         for (uint32_t c = 0; c < vpChildren; ++c) {
                             Hair::ChildSurface::generate(childBuf, *groom, surface, static_cast<uint32_t>(gi), c, vpBaseSeed);
-                            emitLines(childBuf);
+                            emitLines(childBuf,uint32_t(gi)*vpChildren+c);
                         }
                     }
                 } else {
-                    for (const auto& strand : groom->guides) emitLines(strand);
+                    for (uint32_t gi=0;gi<groom->guides.size();++gi) emitLines(groom->guides[gi],gi);
                 }
             }
             {
                 RTPERF_FRAME_SCOPE("render.hair.raster_transfer");
+                Hair::RasterMaterial::Scope materialScope(rasterMaterials,rasterMaterialNames);
                 vpb->uploadHairViewportLines(lineVerts, uint32_t(lineVerts.size() / 8));
             }
             } // CPU fallback only

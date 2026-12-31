@@ -110,9 +110,44 @@ static void parity(GPU& gpu,const Batch& b,const Surface& surf,const HairGroom& 
     std::cout<<"reuse="<<reuse<<" N="<<job.count<<" RT-record-bitdiff="<<bitdiff<<" RT-max-CP-mm="<<maxRT*1000<<" raster-CPU-max-mm="<<maxCp*1000<<" raster-RT-max-mm="<<maxRasterRT*1000<<" root-mm="<<maxRoot*1000<<" RGB-max="<<maxColor<<" rejects="<<rejected<<" raster-fence-ms="<<ms<<"\n";
     check(maxRT<1e-8&&maxCp<=.0003&&maxRasterRT<=.0003&&maxRoot<=.0003&&maxColor<1e-5,"parity");
 }
+// RF material-independent vertex stream proof; production compute, real device.
+static void physicalMaterial(GPU& gpu,HairGroom& g,Surface& surf,const char* rtShader,const char* raster,const char* cached){
+    Batch physical;physical.physicalShading=true;
+    auto A=Hair::RasterMaterial::transmittance(g.material);
+    for(unsigned j=0;j<2;++j)check(physical.append(g,surf,g.params.interpolatedPerGuide,54325,A.x,A.y,A.z),"physical append");
+    check(physical.finalize()&&physical.materials.size()==2,"physical table");
+    auto old=rt(gpu,physical,surf,g,rtShader);
+    Raster draw(gpu,physical,raster,cached,true);draw.run(physical,false);
+    const uint32_t P=g.params.pointsPerStrand,N=physical.jobs[0].count;
+    size_t rejected=0,coatCount=0,checked=0;double maxRandom=0;
+    for(uint32_t mi=0;mi<2;++mi)for(uint32_t i=0;i<N;++i){
+        auto* verts=draw.data()+(size_t(mi)*N+i)*(P-1u)*16u;
+        auto& seg=old.segs[size_t(i)*(P+1u)];uint32_t packed=seg.color;
+        if(verts[0]==0.f&&verts[1]==0.f&&verts[2]==0.f&&verts[8]==0.f&&verts[9]==0.f&&verts[10]==0.f){++rejected;continue;}
+        bool has=(packed&0xff000000u)!=0u;if(has)++coatCount;
+        uint32_t id=(mi<<20u)+i;
+        float r1=Hair::RasterMaterial::random(id*1973u),r2=Hair::RasterMaterial::random(id*9277u+83492791u);
+        for(unsigned k=0;k<P;++k){
+            const auto* v=verts+(k?16*(k-1)+8:0);
+            check(uint32_t(v[3])==uint32_t(Hair::RasterMaterial::encode(mi,float(k)/float(P-1),has)),"groom/along/coat code");
+            check(uint32_t(v[5])==(packed&0xffffffu),"raw coat RGB24");
+            maxRandom=std::max(maxRandom,double(std::max(std::abs(v[6]-r1),std::abs(v[7]-r2))));
+            ++checked;
+        }
+    }
+    check(checked>1000&&coatCount>0&&maxRandom<1e-7,"raw pigment parity");
+    std::vector<float> cold(draw.data(),draw.data()+physical.vertexCount*8);
+    draw.run(physical,true);check(!std::memcmp(cold.data(),draw.data(),cold.size()*4),"raw cached parity");
+    for(uint32_t index:{0u,1u,4095u,8191u})for(bool coat:{false,true})for(uint32_t u:{0u,1u,511u,1023u}){
+        uint32_t code=uint32_t(Hair::RasterMaterial::encode(index,float(u)/1023.f,coat));
+        check(code/2048u==index&&((code&1024u)!=0)==coat&&(code&1023u)==u,"numeric float ABI");
+    }
+    std::cout<<"physical raw vertices checked="<<checked<<" coat strands="<<coatCount<<" rejects="<<rejected<<" random max="<<maxRandom<<" cached exact, 32B vertex, 144B/groom PASS\n";
+}
 int main(int argc,char**argv){try{
-    check(argc==7,"usage old.spv new.spv raster.spv rest.bin roll.bin cached.spv");
+    check(argc==7||argc==8,"usage old.spv new.spv raster.spv rest.bin roll.bin cached.spv [--physical-only]");
     GPU gpu; HairGroom rest,roll;setup(rest,512,8);setup(roll,512,8);Surface s=load(argv[4],rest),t=load(argv[5],roll);attachSurface(s,nextRasterVersion(),nextRasterVersion());attachSurface(t,s.rasterBindVersion,s.rasterMeshVersion,s.rasterStaticVertices,s.rasterFaceNodes);
+    if(argc==8){check(std::string(argv[7])=="--physical-only","option");physicalMaterial(gpu,rest,s,argv[2],argv[3],argv[6]);return 0;}
     auto a=pack(rest,s),b=pack(roll,t);check(a.layoutKey==b.layoutKey,"fixture bind identity");
     {
       Raster r(gpu,a,argv[3],argv[6],true);parity(gpu,a,s,rest,r,argv[1],argv[2],false);parity(gpu,b,t,roll,r,argv[1],argv[2],true);

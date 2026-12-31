@@ -1,5 +1,6 @@
 #include "Backend/VulkanStartupDiagnostics.h"
 #include "../Hair/HairRasterGpuVulkan.h"
+#include "../Hair/HairRasterShadingVulkan.h"
 #include "../UI/CharacterStudioView.h"
 #include "Viewport/TreeCardBake.h"
 #include "Backend/TerrainRasterVulkan.h"
@@ -1040,6 +1041,7 @@ void VulkanViewportBackend::releaseRasterTargets(bool keepPipeline, bool preserv
                             nullptr);
     m_interactiveViewport.hairDescPool = VK_NULL_HANDLE;
     m_interactiveViewport.hairDescSet = VK_NULL_HANDLE;
+    Hair::RasterShading::invalidateSet(this);
   }
   if (m_interactiveViewport.hairDescLayout != VK_NULL_HANDLE && !keepPipeline) {
     vkDestroyDescriptorSetLayout(vkDevice, m_interactiveViewport.hairDescLayout,
@@ -1133,6 +1135,7 @@ void VulkanViewportBackend::releaseRasterTargets(bool keepPipeline, bool preserv
     m_device->destroyBuffer(m_interactiveViewport.hairLineVertexBuffer);
     m_interactiveViewport.hairLineVertexCount = 0;
     Hair::RasterGpu::release(static_cast<VulkanBackendAdapter*>(this), *m_device);
+    Hair::RasterShading::release(this,*m_device);
   }
   destroyParticleBillboardResources(keepPipeline);
   TransientVfxRaster::release(this, keepPipeline);
@@ -2851,7 +2854,10 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
         VkShaderModule hFrag = VK_NULL_HANDLE;
         vkCreateShaderModule(vkDevice, &smci, nullptr, &hFrag);
 
-        if (hVert && hFrag) {
+        if (hVert && hGeom && hFrag && Hair::RasterShading::createDescriptors(vkDevice,
+              m_interactiveViewport.hairDescLayout,m_interactiveViewport.hairDescPool,
+              m_interactiveViewport.hairDescSet,m_interactiveViewport.hairLinePipelineLayout,
+              sizeof(Hair::RasterShading::Push))) {
           VkPipelineShaderStageCreateInfo hStages[3]{};
           uint32_t stageCount = 0;
           hStages[stageCount].sType =
@@ -2935,8 +2941,7 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
           hDS.sType =
               VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
           hDS.depthTestEnable = VK_TRUE;
-          hDS.depthWriteEnable =
-              VK_FALSE; // lines don't write depth (avoid z-fighting)
+          hDS.depthWriteEnable = VK_TRUE; // nearest fiber wins; early depth rejects overdraw
           hDS.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
 
           VkPipelineColorBlendAttachmentState hCBA{};
@@ -2957,8 +2962,8 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
           hDynState.dynamicStateCount = 2;
           hDynState.pDynamicStates = hDyn;
 
-          // Hair pipeline uses the standard pipelineLayout (push constants
-          // only, no descriptor sets). Hair color is baked into vertex data.
+          // Private groom records + the same scene light buffer used by RT.
+          // Existing 32-byte line stream, no duplicated per-strand material data.
 
           VkGraphicsPipelineCreateInfo hPI{};
           hPI.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
@@ -2972,15 +2977,16 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
           hPI.pDepthStencilState = &hDS;
           hPI.pColorBlendState = &hCB;
           hPI.pDynamicState = &hDynState;
-          hPI.layout = m_interactiveViewport.pipelineLayout;
+          hPI.layout = m_interactiveViewport.hairLinePipelineLayout;
           hPI.renderPass = m_interactiveViewport.renderPass;
           hPI.subpass = 0;
 
           vkCreateGraphicsPipelines(vkDevice, VK_NULL_HANDLE, 1, &hPI, nullptr,
                                     &m_interactiveViewport.hairLinePipeline);
         }
-        vkDestroyShaderModule(vkDevice, hVert, nullptr);
-        vkDestroyShaderModule(vkDevice, hFrag, nullptr);
+        if(hVert)vkDestroyShaderModule(vkDevice, hVert, nullptr);
+        if(hGeom)vkDestroyShaderModule(vkDevice, hGeom, nullptr);
+        if(hFrag)vkDestroyShaderModule(vkDevice, hFrag, nullptr);
       }
     }
   }
@@ -4813,6 +4819,13 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
                                : (m_device ? m_device->m_materialCount : 0u);
   prepareMaterialPreviewShadowFrame(true);
   updateMaterialPreviewSceneLightBindings();
+#ifndef RT_PLAYER
+  // Bind before beginFrame; descriptor changes drain only when handles change.
+  const bool hairShadingReady=m_interactiveViewport.hairLinePipeline &&
+      m_interactiveViewport.hairLineVertexCount>0 &&
+      Hair::RasterShading::bind(this,*m_device,m_interactiveViewport.hairDescSet,
+          m_device->m_lightBuffer.buffer,[&]{drainInteractiveViewportInFlight("hair_material");});
+#endif
   updateMaterialPreviewSdfSurfaceBinding();
   updateMaterialPreviewVolumeBinding();
   // Run after light/IBL binding so RT_SPEC_FALLBACK_SKY sees whether
@@ -6663,29 +6676,37 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     }
   }
 
-  // --- Hair polyline overlay ---
-  if (m_interactiveViewport.hairLinePipeline != VK_NULL_HANDLE &&
-      m_interactiveViewport.hairLineVertexBuffer.buffer &&
+  // --- Hair fiber material (display pass, shared post color transform) ---
+  if (hairShadingReady && m_interactiveViewport.hairLineVertexBuffer.buffer &&
       m_interactiveViewport.hairLineVertexCount > 0) {
-
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                      m_interactiveViewport.hairLinePipeline);
-
-    SolidPushConstants hp{};
-    matrixToGL(viewProj, hp.viewProj);
-    matrixToGL(view, hp.view);
-    hp.useMatcap = 0;
-
-    vkCmdPushConstants(cmd, m_interactiveViewport.pipelineLayout,
-                       VK_SHADER_STAGE_VERTEX_BIT |
-                           VK_SHADER_STAGE_FRAGMENT_BIT |
-                           VK_SHADER_STAGE_GEOMETRY_BIT,
-                       0, sizeof(SolidPushConstants), &hp);
-
-    VkBuffer hb = m_interactiveViewport.hairLineVertexBuffer.buffer;
-    VkDeviceSize hOff = 0;
-    vkCmdBindVertexBuffers(cmd, 0, 1, &hb, &hOff);
-    vkCmdDraw(cmd, m_interactiveViewport.hairLineVertexCount, 1, 0, 0);
+    vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,m_interactiveViewport.hairLinePipeline);
+    Hair::RasterShading::Push hp{};
+    matrixToGL(viewProj,hp.viewProj);
+    const Vec3 eye=m_camera.orthographic?(m_camera.origin-m_camera.lookAt).normalize():m_camera.origin;
+    hp.camera[0]=eye.x;hp.camera[1]=eye.y;hp.camera[2]=eye.z;hp.camera[3]=m_camera.orthographic?1.f:0.f;
+    hp.lightingMode=useMaterialPreview?1u+static_cast<uint32_t>(CharacterStudio::lighting(::render_settings.material_preview_lighting_preset)):0u;
+    if(hp.lightingMode==4u){
+      float wc[4],wp[4],ws[4],aa[4],ab[4];
+      packPreviewWorldUniforms(wc,wp,ws,aa,ab);
+      if(m_cachedWorld.mode==WORLD_MODE_COLOR){
+        for(int i=0;i<3;++i)hp.ambient[i]=(std::max)(0.f,wc[i]*wc[3])*.32f;
+      }else{
+        const float scale=m_cachedWorld.mode==WORLD_MODE_HDRI?(std::max)(0.f,wp[1]):(std::max)(0.f,wp[2]);
+        hp.ambient[0]=.20f*scale;hp.ambient[1]=.22f*scale;hp.ambient[2]=.25f*scale;
+      }
+      hp.lightCount=m_device->m_lightBuffer.buffer?(std::min)(m_device->m_lightCount,8u):0u;
+    }else{hp.ambient[0]=.30f;hp.ambient[1]=.30f;hp.ambient[2]=.32f;}
+    hp.postA[0]=g_display_post.exposure*g_display_post.camera_exposure;
+    hp.postA[1]=g_display_post.gamma;hp.postA[2]=g_display_post.saturation;hp.postA[3]=g_display_post.color_temperature;
+    hp.postB[0]=g_display_post.vignette_enabled?g_display_post.vignette_strength:0.f;
+    hp.postB[1]=float(width);hp.postB[2]=float(height);hp.postB[3]=float(g_display_post.tone_mapping);
+    hp.materialCount=Hair::RasterShading::materialCount(this);
+    VkPipelineLayout layout=m_interactiveViewport.hairLinePipelineLayout;
+    vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,layout,0,1,&m_interactiveViewport.hairDescSet,0,nullptr);
+    vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT|VK_SHADER_STAGE_GEOMETRY_BIT,0,sizeof(hp),&hp);
+    VkBuffer hb=m_interactiveViewport.hairLineVertexBuffer.buffer;VkDeviceSize off=0;
+    vkCmdBindVertexBuffers(cmd,0,1,&hb,&off);
+    vkCmdDraw(cmd,m_interactiveViewport.hairLineVertexCount,1,0,0);
   }
 #endif
 
@@ -10915,7 +10936,18 @@ void VulkanBackendAdapter::uploadHairViewportLines(
   if (!m_device)
     return;
 
+  // A shading-only edit never regenerates child vertices or modifies a BLAS.
+  if(auto* request=Hair::RasterMaterial::pending;request&&request->only){
+    request->published=Hair::RasterShading::publish(this,*m_device,request);
+    if(request->published){m_interactiveViewport.dirty=true;m_currentSamples=0;}
+    return;
+  }
+
   if (Hair::RasterGpu::handle(this,*m_device,m_interactiveViewport.hairLineVertexBuffer,m_interactiveViewport.hairLineVertexCount)) {
+    if(Hair::RasterGpu::pending->uploaded && m_interactiveViewport.hairLineVertexCount &&
+       !Hair::RasterShading::publish(this,*m_device,Hair::RasterMaterial::pending)){
+      Hair::RasterGpu::pending->uploaded=false;m_interactiveViewport.hairLineVertexCount=0;
+    }
     m_interactiveViewport.dirty = true; m_currentSamples = 0; return;
   }
 
@@ -10924,6 +10956,7 @@ void VulkanBackendAdapter::uploadHairViewportLines(
       m_device->destroyBuffer(m_interactiveViewport.hairLineVertexBuffer);
     }
     m_interactiveViewport.hairLineVertexCount = 0;
+    Hair::RasterShading::release(this,*m_device);
     m_interactiveViewport.dirty = true;
     return;
   }
@@ -10947,7 +10980,7 @@ void VulkanBackendAdapter::uploadHairViewportLines(
   if (m_interactiveViewport.hairLineVertexBuffer.buffer) {
     m_device->uploadBuffer(m_interactiveViewport.hairLineVertexBuffer,
                            vertexData.data(), byteSize, 0);
-    m_interactiveViewport.hairLineVertexCount = vertexCount;
+    m_interactiveViewport.hairLineVertexCount = Hair::RasterShading::publish(this,*m_device,Hair::RasterMaterial::pending)?vertexCount:0;
     m_interactiveViewport.dirty = true;
     m_currentSamples = 0; // Allow render loop to re-render the viewport
   }

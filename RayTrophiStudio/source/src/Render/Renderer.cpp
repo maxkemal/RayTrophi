@@ -6115,6 +6115,23 @@ void Renderer::resetCPUAccumulation() {
 
 void Renderer::setHairMaterial(const Hair::HairMaterialParams& mat) {
     this->hairMaterial = mat;
+#ifndef RT_PLAYER
+    extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
+    if(auto* vpb=dynamic_cast<Backend::VulkanBackendAdapter*>(g_viewport_backend.get());
+       vpb&&!Hair::UploadPolicy::forceRT()&&ui.viewport_settings.shading_mode!=2){
+        std::vector<Hair::RasterMaterial::Record> records;std::vector<std::string> names;
+        for(const auto& name:Hair::RenderVisibility::names(hairSystem)){
+            const auto* g=hairSystem.getGroom(name);if(!g||!g->isVisible||g->guides.empty())continue;
+            const auto* p=g->materialName.empty()?nullptr:hairSystem.getSharedMaterial(g->materialName);
+            records.push_back(Hair::RasterMaterial::record(p?*p:g->material));names.push_back(name);
+        }
+        if(!records.empty()){
+            Hair::RasterMaterial::Scope scope(records,names,true);
+            vpb->uploadHairViewportLines({},0);
+        }
+    }
+#endif
+
     // Match the live packed material IDs without touching the guide/segment
     // buffers, the BLAS or strand generation. Both Vulkan geometry producers
     // skip invisible/empty grooms; only the compute producer also skips P < 4.
