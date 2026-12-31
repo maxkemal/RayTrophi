@@ -318,3 +318,7 @@ SORU: SAC-RT-4B | Kullanici 10:48 live object/groom/rig ekleme, silme, degistirm
 BILGI: SAC-RT-4B | 17/17 live object/generic edit render PASS; canonical anatomy hair.create 5->8 groom publication TDR/device lost; fault 720->1152B hair material buffer recycled. User confirmed TDR. Source fix targeted, main RT3 unchanged.
 
 TESLIM: SAÇ-RT-4B | PASS güvenlik kapsamı: önce RT4Final yeni 5→8 groom TDR; material SSBO fence/cache + atomik aile + parent delete/undo filtresi. Safe 75 gerçek RT render, 151/151 timestamps, 3 exit0/no TDR; ilk 2 harness durdu, tail PASS. Orphan ROI2598→5, undo2604; ağırlıklı topology guard, joint pose/edit/undo, oynarken frame1→8 obje/groom edit + reopen. 6 Studio TU/link, Player/Zs5/5, guard/audit. RT4BSafe.exe, ana RT3 aynı; SAC_RT4B.md.
+
+SORU: SAC-RT-5 | Kullanici uzun hair path trace maliyetini cozemedigimizi belirtti; safe RT4B referansi, sabit guide SHA optik tanilar, kalite dusurme yok, bulut/genis baslik yok.
+
+TESLIM: SAC-RT-5 | PASS: fixed guide/3bounce/deep shadow hot 24spp long441.220->353.286ms (-19.9%), full467.169->272.444ms (-41.7%), full MAE .178 vs repeat .169/255. 6x1M NEE + SPIRV PASS; 37/37 uninterrupted edit/playback/reload, 81 GPU timing rows, exit0/no TDR. Split closesthit source/Release SHA684EA36C...66DB; combined/ana RT3 EXE ayni; RT4BSafe aday. Long trace hala 353ms, micro-AABB sonraki aday. SAC_RT5.md.

@@ -224,3 +224,8 @@ Kaynakta sinematik at, derleme/link ve CANLI GPU deneyi bekliyor. /Zs C++20 dene
 ## 31 Aralık — SAÇ-RT-4B edit güvenliği
 - RT4Final'da 17. adım canonical new groom TDR, material SSBO eski→yeni tahsis yarışı; güvenli update/rebind + tek aile publication ve parent delete/undo orphan suppression. Yeni RT4BSafe.exe SHA DC4CC108…3C7B (ana RT3 ayrı). Studio hedefli 6 TU/link, Player /Zs5/5, guard/audit PASS.
 - scripts/test/rt_hair_rt_edit_stress_ipc.py named disposable/ayrı config-autosave; object/groom add/edit/delete + undo/redo, skinned guard, joint preview/mutable rig topology/undo, running timeline edits, reopen. 75 başarılı gerçek RT render, 151/151 GPU timings, üç exit0/no TDR. İlk 2 harness durdu (unsupported rig.delete / pending timing), geçerli tail PASS. Silinen bağlı objenin kılı render yok, undo geri. Gelecekte optimizasyon kapısı olarak yeniden çalıştır. SAC_RT4B.md.
+
+
+## 31 Aralik - SAC-RT-5
+- Fixed guide/3bounce/deep shadow actual hot 24spp long441.220->353.286ms (-19.9%), full467.169->272.444ms (-41.7%); RGB MAE full .178 vs repeat .169/255, long repeat .140 candidate .140. Cold ref excluded; no quality settings cut. 6x1M NEE synthetic PASS, Vulkan 1.3 scalar validation PASS. Split closesthit source/Release only, SHA684EA36C...66DB; combined unchanged; RT4BSafe EXE, main RT3 unchanged.
+- Full isolated edit safety 37/37, 81 timing rows, exit0/no TDR, prior groom add repro / object+groom+joint undo / playback / reload. SAC_RT5.md. Remaining long trace 353ms: micro-AABB partition candidate with exact segment/opacity parity, build/VRAM and full safety gates.

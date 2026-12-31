@@ -588,6 +588,14 @@ void shadeHairHit()
 
     if (cinematic) baseSeed = pcg_hash(baseSeed ^ payload.seed);
 
+#ifdef HAIR_RT_ONE_LIGHT_NEE
+    // Unbiased weighted reservoir over the *shadowed* direct-light samples.
+    // Unshadowed lights remain exact. The max channel is a nonnegative bound
+    // on this contribution; dividing by the actual selection probability
+    // restores the sum of the original per-light estimators in expectation.
+    float directWeightSum=0.0,selectedWeight=0.0,selectedDist=0.0;
+    vec3 selectedDirect=vec3(0),selectedDir=vec3(0);
+#endif
     for (uint li = 0u; li < numLights; li++) {
         LightData light = lights.l[li];
         vec3  lightColor = light.color.rgb * light.color.w;
@@ -660,6 +668,27 @@ void shadeHairHit()
         }
         if (dot(lightDir, lightDir) < 0.5) continue;
 
+#ifdef HAIR_RT_ONE_LIGHT_NEE
+        if(cinematic){
+            float directPdf;
+            vec3 direct=max(hairTransportEval(transport,lightDir,directPdf)*lightColor*atten,vec3(0));
+            if(light.area_u.w>=0.5){
+                radiance+=direct;continue;
+            }
+            float weight=max(direct.r,max(direct.g,direct.b));
+            if(weight>0.0&&!isnan(weight)&&!isinf(weight)){
+                directWeightSum+=weight;
+                // A separate hash: never spend the continuation's RNG state.
+                uint choice=pcg_hash(baseSeed^((li+1u)*0x85EBCA6Bu)^0xB5297A4Du);
+                float roll=float(choice>>8u)*(1.0/16777216.0);
+                if(roll*directWeightSum<weight){
+                    selectedWeight=weight;selectedDist=lightDist;
+                    selectedDir=lightDir;selectedDirect=direct;
+                }
+            }
+            continue;
+        }
+#endif
         // Shadow ray
         vec3 shadowVis = vec3(1.0);
         if (light.area_u.w < 0.5) {
@@ -705,6 +734,23 @@ void shadeHairHit()
                               : hair_bsdf_eval(V, lightDir, tangent, mat, sigma_a, h, vStrand);
         radiance += max(bsdf * lightColor * atten * shadowVis, vec3(0.0));
     }
+
+#ifdef HAIR_RT_ONE_LIGHT_NEE
+    if(cinematic&&selectedWeight>0.0){
+        vec3 shadowOrig=hairExitOrigin(hitPoint,selectedDir,seg);
+        float shadowMin=HAIR_PATH_TMIN;
+        float shadowMax=selectedDist-length(shadowOrig-hitPoint)-shadowMin;
+        if(shadowMax>shadowMin){
+            shadowPayload=vec4(1,1,1,0);
+            uint flags=mat.selfShadow>0.001?gl_RayFlagsSkipClosestHitShaderEXT:
+                (gl_RayFlagsTerminateOnFirstHitEXT|gl_RayFlagsSkipClosestHitShaderEXT|gl_RayFlagsOpaqueEXT);
+            traceRayEXT(topLevelAS,flags,RT_MASK_DIRECT_SHADOW,0,0,1,
+                shadowOrig,shadowMin,selectedDir,shadowMax,1);
+            if(shadowPayload.w>=0.5)
+                radiance+=max(selectedDirect*(directWeightSum/selectedWeight)*shadowPayload.rgb,vec3(0));
+        }
+    }
+#endif
 
     // Exposure
     if (!cinematic) radiance *= cam.exposure_factor; // raygen exposes cinematic radiance once

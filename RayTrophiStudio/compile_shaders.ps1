@@ -213,8 +213,11 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
 }
 # Split hair variants must be loaded as a complete trio; combined SPVs stay compatible.
 foreach ($hairStage in @('hair_intersection.rint', 'hair_closesthit.rchit', 'hair_shadow_anyhit.rahit')) {
-    Add-Shader (Join-Path $shaderRoot $hairStage) ([IO.Path]::GetFileNameWithoutExtension($hairStage) + '_split') @(
-        '--target-env=vulkan1.3', '--target-spv=spv1.4', '-O', '-DHAIR_RT_SPLIT_BLAS=1')
+    $hairFlags = @('--target-env=vulkan1.3', '--target-spv=spv1.4', '-O', '-DHAIR_RT_SPLIT_BLAS=1')
+    # RT5: one unbiased shadowed-light sample per cinematic hair hit.
+    # Combined/legacy closest-hit stays unchanged.
+    if ($hairStage -eq 'hair_closesthit.rchit') { $hairFlags += '-DHAIR_RT_ONE_LIGHT_NEE=1' }
+    Add-Shader (Join-Path $shaderRoot $hairStage) ([IO.Path]::GetFileNameWithoutExtension($hairStage) + '_split') $hairFlags
 }
 # RT-only optional root-cache variant; legacy four-binding SPV stays compatible.
 Add-Shader (Join-Path $shaderRoot 'hair_expand.comp') 'hair_expand_cached' @(
