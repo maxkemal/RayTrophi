@@ -172,6 +172,38 @@ class HairGroomCommand final : public SceneCommand {
     unsigned beforeLighting_=0,afterLighting_=0;
 };
 
+// One history item and one GPU publication for a generated coat + long-groom
+// family. Intermediate publications in the old runAtomic loop repeatedly
+// resized acceleration/material buffers against in-flight RT traces.
+class HairGroomCreateGroupCommand final : public SceneCommand {
+public:
+    explicit HairGroomCreateGroupCommand(std::vector<Hair::HairGroom> g)
+        :grooms_(std::move(g)){
+        if(g_ctx){
+            const auto& system=g_ctx->renderer.getHairSystem();
+            for(const auto& h:grooms_)lighting_.push_back(Hair::CinematicLighting::get(system,h.name));
+        }else lighting_.resize(grooms_.size());
+    }
+    void execute(UIContext& ctx) override {
+        auto& system=ctx.renderer.getHairSystem();
+        for(size_t i=0;i<grooms_.size();++i){
+            const auto& h=grooms_[i];if(system.exists(h.name))system.removeGroom(h.name);
+            if(system.appendGroom(Hair::HairGroom(h)))Hair::CinematicLighting::set(system,h.name,lighting_[i]);
+        }
+        syncHairRenderer(ctx);ProjectManager::getInstance().markModified();
+    }
+    void undo(UIContext& ctx) override {
+        auto& system=ctx.renderer.getHairSystem();
+        for(auto i=grooms_.rbegin();i!=grooms_.rend();++i)if(system.exists(i->name))system.removeGroom(i->name);
+        syncHairRenderer(ctx);ProjectManager::getInstance().markModified();
+    }
+    Type getType()const override{return Type::Heavy;}
+    std::string getDescription()const override{return "Create hair groom family "+grooms_.front().name;}
+private:
+    std::vector<Hair::HairGroom> grooms_;
+    std::vector<unsigned> lighting_;
+};
+
 // Parameter-only command: never remove/reinsert a groom just to toggle visible,
 // edit children or physics. Only actual guide shape edits retain guide snapshots.
 class HairInPlaceCommand final : public SceneCommand {
@@ -364,21 +396,12 @@ Result createHairGroom(const std::string& mesh_name, const std::string& requeste
         if (const auto* created = system.getGroom(name)) {
             // Capture *all* newly authored per-groom budgets while they still
             // exist. removeGroom erases their external cinematic registry entries.
-            std::vector<std::unique_ptr<HairGroomCommand>> commands;
-            commands.emplace_back(std::make_unique<HairGroomCommand>(std::nullopt,*created,
-                "Create hair groom " + name));
-            for (auto& eg : createdExtra) {
-                const std::string egName=eg.name;
-                commands.emplace_back(std::make_unique<HairGroomCommand>(std::nullopt,std::move(eg),
-                    "Create hair groom " + egName));
-                system.removeGroom(egName);
-            }
-            system.removeGroom(name);
-            g_history->runAtomic(*g_ctx, commands.size(), [&] {
-                for (auto& command:commands)
-                    g_history->executeAndRecord(*g_ctx,std::move(command));
-                return true;
-            });
+            std::vector<Hair::HairGroom> family;family.reserve(createdExtra.size()+1);
+            family.push_back(*created);
+            for(auto& eg:createdExtra)family.push_back(std::move(eg));
+            auto command=std::make_unique<HairGroomCreateGroupCommand>(std::move(family));
+            // execute replaces generated previews, preserving lighting, and publishes once.
+            g_history->executeAndRecord(*g_ctx,std::move(command));
         }
     } else {
         syncHairRenderer();

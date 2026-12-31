@@ -10,6 +10,7 @@
 
 #include "Hair/HairSystem.h"
 #include "HairSurfaceFrame.h"
+#include "HairRenderVisibility.h"
 #include "HairGroomEdit.h"
 #include "HairCinematicLighting.h"
 #include "HairGuideDynamicsRuntime.h"
@@ -727,7 +728,7 @@ HairGPUData HairSystem::prepareGPUData() const {
     
     std::vector<HairStrand> allStrands;
     for (const auto& [name, groom] : m_grooms) {
-        if (!groom.isVisible) continue;
+        if (!RenderVisibility::drawable(groom)) continue;
         allStrands.insert(allStrands.end(), groom.guides.begin(), groom.guides.end());
         allStrands.insert(allStrands.end(), groom.interpolated.begin(), groom.interpolated.end());
     }
@@ -763,7 +764,7 @@ bool HairSystem::getOptiXCurveData(
     bool globalUseBSpline = false;
     
     for (const auto& [name, groom] : m_grooms) {
-        if (!groom.isVisible) continue;
+        if (!RenderVisibility::drawable(groom)) continue;
         std::vector<float> v4;
         std::vector<unsigned int> indices;
         std::vector<uint32_t> strands_uint;

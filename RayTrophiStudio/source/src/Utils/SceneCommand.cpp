@@ -14,6 +14,7 @@
 #include "Backend/OptixBackend.h"
 #include "Backend/VulkanBackend.h"
 #include "Backend/IViewportBackend.h"
+#include "../Hair/HairUploadPolicy.h"
 #include <algorithm>
 #include <cmath>
 #include <unordered_set>
@@ -97,6 +98,20 @@ void setSceneObjectVisibility(UIContext& ctx, const std::string& object_name, bo
         if (renderBackend != getActiveViewportBackend(ctx)) {
             renderBackend->setVisibilityByNodeName(object_name, visible);
         }
+    }
+    // The local mesh visibility is already changed by the delete/undo.
+    // Publish dependent grooms in the same edit, preserving their own eye.
+    auto& system=ctx.renderer.getHairSystem();bool affected=false;
+    for(const auto& n:system.getGroomNames()){
+        const auto* groom=system.getGroom(n);
+        if(groom&&sceneCommandNodeMatches(groom->boundMeshName,object_name)){
+            system.markDirty(n);affected=true;
+        }
+    }
+    if(affected){
+        Hair::UploadPolicy::state(&ctx.renderer,getActiveRenderBackend(ctx)).defer();
+        system.buildBVH(!ctx.renderer.hideInterpolatedHair);
+        ctx.renderer.uploadHairToGPU();
     }
 }
 

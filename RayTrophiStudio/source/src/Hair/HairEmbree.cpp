@@ -1,5 +1,6 @@
 // Studio CPU ray queries; excluded from Player.
 #include "Hair/HairSystem.h"
+#include "HairRenderVisibility.h"
 #include <embree4/rtcore.h>
 #include <algorithm>
 #include <cmath>
@@ -34,7 +35,7 @@ void HairSystem::buildBVHImpl(bool includeInterpolated) {
 
     // Add hair geometry for each groom
     for (auto& [name, groom] : m_grooms) {
-        if (!groom.isVisible)
+        if (!RenderVisibility::drawable(groom))
             continue;
         // ... (rest of the logic remains similar but with mapping data)
         std::vector<const HairStrand*> allStrands;
@@ -438,7 +439,7 @@ bool HairSystem::intersectVolumetric(const Vec3& rayOrigin, const Vec3& rayDir, 
     };
 
     for (const auto& [name, groom] : m_grooms) {
-        if (!groom.isVisible)
+        if (!RenderVisibility::drawable(groom))
             continue;
         Matrix4x4 l2w = groom.transform;
 

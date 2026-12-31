@@ -5,6 +5,7 @@
 #include "../Hair/HairGuideDynamicsRuntime.h"
 #include "../Hair/HairRtPhysicsUpload.h"
 #include "../Hair/HairRtBlasSplit.h"
+#include "../Hair/HairRenderVisibility.h"
 #include "../Hair/HairUploadPolicy.h"
 #include "../Hair/HairRasterPoseHandoff.h"
 #include "Core/RenderStateManager.h"
@@ -72,7 +73,7 @@ void Renderer::uploadHairToGPU() {
         bool bindingUsed=false;
         if (rasterActive) {
             RTPERF_FRAME_SCOPE("render.hair.raster_lines");
-            const auto groomNames = hairSystem.getGroomNames();
+            const auto groomNames = Hair::RenderVisibility::names(hairSystem);
             bool gpuDone=false;
             {
                 RTPERF_FRAME_SCOPE("render.hair.raster_pack_submit");
@@ -187,7 +188,7 @@ void Renderer::uploadHairToGPU() {
         RTPERF_FRAME_SCOPE("render.hair.rt_upload");
         route.publishRT(frameToken);
         const bool noHair = (hairSystem.getTotalStrandCount() == 0);
-        auto groomNames = hairSystem.getGroomNames();
+        auto groomNames = Hair::RenderVisibility::names(hairSystem);
 
         bool hasVisibleHair = false;
         for (const auto& name : groomNames) {
@@ -616,7 +617,7 @@ void Renderer::uploadHairToGPU() {
     // Clear previous hair states in OptiX
     if (optix_gpu) optix_gpu->clearHairGeometry();
     
-    auto groomNames = hairSystem.getGroomNames();
+    auto groomNames = Hair::RenderVisibility::names(hairSystem);
     bool first = true;
     
     for (const auto& name : groomNames) {

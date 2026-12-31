@@ -312,3 +312,9 @@ BILGI: SAÇ-RT-3 | Kullanıcı 10:17 kabul; test edilmiş RT3NoPdb binary ana Ra
 SORU: SAC-RT-4 | Kullanici RT-3 ana EXE kabulunden sonra devam onayi; dar hair/TLAS baglantisi, ozel hit variantlari; bulut, ReSTIR, genis baslik yok.
 
 TESLIM: SAÇ-RT-4 | AS PASS: aynı EXE full37,277→15,216ms (-22,06/-59,2%), TLAS.041ms, expand14,159. 349/349 GPU timestamp, native13,47M segment ID, 24spp 4 guide SHA eş, MAE .230 vs repeat .169/255, görsel aynı, 3bounce/deep shadow korunur. 2×reopen/6 seek still PASS, 2 Studio TU/link, Player/Zs2/2, guard/audit, exit0. RT4Final ayrı exe; ana RT3 korunuyor. Full FPS KISMİ, trace332-795ms. SAC_RT4.md; RT-5 uzun trace/pose geçmişi.
+
+SORU: SAC-RT-4B | Kullanici 10:48 live object/groom/rig ekleme, silme, degistirme guvenligi istedi; RT4Final disposable IPC stress, orijinal RTP kaydetme yok; gerekiyorsa dar root cause fix.
+
+BILGI: SAC-RT-4B | 17/17 live object/generic edit render PASS; canonical anatomy hair.create 5->8 groom publication TDR/device lost; fault 720->1152B hair material buffer recycled. User confirmed TDR. Source fix targeted, main RT3 unchanged.
+
+TESLIM: SAÇ-RT-4B | PASS güvenlik kapsamı: önce RT4Final yeni 5→8 groom TDR; material SSBO fence/cache + atomik aile + parent delete/undo filtresi. Safe 75 gerçek RT render, 151/151 timestamps, 3 exit0/no TDR; ilk 2 harness durdu, tail PASS. Orphan ROI2598→5, undo2604; ağırlıklı topology guard, joint pose/edit/undo, oynarken frame1→8 obje/groom edit + reopen. 6 Studio TU/link, Player/Zs5/5, guard/audit. RT4BSafe.exe, ana RT3 aynı; SAC_RT4B.md.

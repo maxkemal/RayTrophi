@@ -219,3 +219,8 @@ Kaynakta sinematik at, derleme/link ve CANLI GPU deneyi bekliyor. /Zs C++20 dene
 ## 31 Aralık — SAÇ-RT-4
 - Ayrı RT4Final.exe (BCD1B21A…6F8F) aynı cihaz combined/split 24spp + lifecycle PASS. Full AS 37.277→15.216ms (-22.06, -59.2%), TLAS .041ms; tüm guide SHA aynı, 24 spp MAE ref-repeat .169, split .230/255, görünüş korunuyor. Genel playback KISMİ (long trace dalgalı). Native 13.47M global kimlik, 349/349 timestamps, 2×reopen/6 seek still, Player /Zs2/2, guard/audit, exit0.
 - Opsiyonel trio _split.spv beraber yüklenmeli; eski SPV SHA eş, eski ana RT3 EXE duruyor. RAYTROPHI_HAIR_RT_SPLIT_BLAS_OFF=1 kontrol. Standart tam Studio/Player derleme ayrı. SAC_RT4.md; sonraki uzun hair trace ve seek/dynamics geçmişi teşhisi.
+
+
+## 31 Aralık — SAÇ-RT-4B edit güvenliği
+- RT4Final'da 17. adım canonical new groom TDR, material SSBO eski→yeni tahsis yarışı; güvenli update/rebind + tek aile publication ve parent delete/undo orphan suppression. Yeni RT4BSafe.exe SHA DC4CC108…3C7B (ana RT3 ayrı). Studio hedefli 6 TU/link, Player /Zs5/5, guard/audit PASS.
+- scripts/test/rt_hair_rt_edit_stress_ipc.py named disposable/ayrı config-autosave; object/groom add/edit/delete + undo/redo, skinned guard, joint preview/mutable rig topology/undo, running timeline edits, reopen. 75 başarılı gerçek RT render, 151/151 GPU timings, üç exit0/no TDR. İlk 2 harness durdu (unsupported rig.delete / pending timing), geçerli tail PASS. Silinen bağlı objenin kılı render yok, undo geri. Gelecekte optimizasyon kapısı olarak yeniden çalıştır. SAC_RT4B.md.

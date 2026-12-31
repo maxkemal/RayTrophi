@@ -4,6 +4,7 @@
 #include "../Hair/HairCinematicLighting.h"
 #include "../Hair/HairRtPhysicsUpload.h"
 #include "../Hair/HairRtBindCache.h"
+#include "../Hair/HairRtMaterialCache.h"
 #include "../Hair/HairRtBlasSplit.h"
 #include "../Hair/HairRtPrepassTiming.h"
 #include "Backend/VulkanRtSampleBatch.h"
@@ -6578,6 +6579,7 @@ void VulkanDevice::updateHairSegmentBuffer(const std::vector<VulkanRT::HairSegme
         retireMapped(m_hairGuideCoatStaging, m_hairGuideCoatStagingPtr);
         destroyBuffer(m_hairSegmentBuffer);
         destroyBuffer(m_hairMaterialBuffer);
+        Hair::RtMaterialCache::release(m_device);
         Hair::RtPhysicsUpload::release(m_device);
         Hair::RtBindCache::clearStorage(*this,m_device);
         destroyBuffer(m_hairGuideBuffer);
@@ -6655,39 +6657,54 @@ void VulkanDevice::updateHairSegmentBuffer(const std::vector<VulkanRT::HairSegme
 }
 
 void VulkanDevice::updateHairMaterialBuffer(const std::vector<VulkanRT::HairGpuMaterial>& materials) {
-    if (materials.empty()) return;
-    const uint64_t dataSize = materials.size() * sizeof(VulkanRT::HairGpuMaterial);
+    if(materials.empty())return;
+    const uint64_t bytes=materials.size()*sizeof(VulkanRT::HairGpuMaterial);
+    auto cache=Hair::RtMaterialCache::state(m_device);
+    if(Hair::RtMaterialCache::same(*cache,m_hairMaterialBuffer.buffer,materials))return;
 
-    bool hairMatBufferGrew = false;
-    if (m_hairMaterialBuffer.size < dataSize) {
-        if (m_hairMaterialBuffer.buffer) destroyBuffer(m_hairMaterialBuffer);
-        BufferCreateInfo ci;
-        ci.size     = dataSize;
-        ci.usage    = BufferUsage::STORAGE | BufferUsage::TRANSFER_DST;
-        ci.location = MemoryLocation::GPU_ONLY;
-        m_hairMaterialBuffer = createBuffer(ci);
-        hairMatBufferGrew = true;
+    // A previous ping-pong RT trace may still read binding 11. In particular,
+    // allocating 5 -> 8 grooms must not destroy its buffer before that trace
+    // retires. Changed material bytes are rare; unchanged playback skips this.
+    waitIdle();
+    const bool grow=!m_hairMaterialBuffer.buffer||m_hairMaterialBuffer.size<bytes;
+    BufferHandle next=m_hairMaterialBuffer;
+    if(grow){
+        BufferCreateInfo ci;ci.size=bytes;ci.usage=BufferUsage::STORAGE|BufferUsage::TRANSFER_DST;
+        ci.location=MemoryLocation::GPU_ONLY;next=createBuffer(ci);
+        if(!next.buffer)return;
     }
-    uploadBuffer(m_hairMaterialBuffer, materials.data(), dataSize);
-
-    // Live-update descriptor binding 11 if set exists
-    if (m_rtDescriptorSet != VK_NULL_HANDLE) {
-        VkDescriptorBufferInfo info{};
-        info.buffer = m_hairMaterialBuffer.buffer;
-        info.offset = 0;
-        info.range  = VK_WHOLE_SIZE;
-        VkWriteDescriptorSet w{};
-        w.sType          = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        w.dstSet         = m_rtDescriptorSet;
-        w.dstBinding     = 11;
-        w.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-        w.descriptorCount = 1;
-        w.pBufferInfo    = &info;
-        vkUpdateDescriptorSets(m_device, 1, &w, 0, nullptr);
+    BufferCreateInfo ci;ci.size=bytes;ci.usage=BufferUsage::TRANSFER_SRC;
+    ci.location=MemoryLocation::CPU_TO_GPU;
+    BufferHandle staging=createBuffer(ci);
+    if(!staging.buffer){if(grow)destroyBuffer(next);return;}
+    void* mapped=nullptr;
+    if(vkMapMemory(m_device,staging.memory,0,bytes,0,&mapped)!=VK_SUCCESS||!mapped){
+        destroyBuffer(staging);if(grow)destroyBuffer(next);return;
     }
-    if (hairMatBufferGrew)
-        VK_INFO() << "[VulkanDevice] hair material buffer resized - " << materials.size()
-                  << " materials (" << dataSize << " bytes)" << std::endl;
+    std::memcpy(mapped,materials.data(),size_t(bytes));vkUnmapMemory(m_device,staging.memory);
+    VkCommandBuffer cmd=beginSingleTimeCommands();
+    if(!cmd){destroyBuffer(staging);if(grow)destroyBuffer(next);return;}
+    VkBufferCopy copy{0,0,bytes};vkCmdCopyBuffer(cmd,staging.buffer,next.buffer,1,&copy);
+    VkMemoryBarrier ready{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+    ready.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;ready.dstAccessMask=VK_ACCESS_SHADER_READ_BIT;
+    vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR,0,1,&ready,0,nullptr,0,nullptr);
+    const bool uploaded=endSingleTimeCommands(cmd);
+    destroyBuffer(staging);
+    if(!uploaded){if(grow)destroyBuffer(next);cache->bound=VK_NULL_HANDLE;return;}
+    if(grow){
+        auto old=m_hairMaterialBuffer;m_hairMaterialBuffer=next;
+        {
+            std::lock_guard<std::mutex> lock(m_rtDescriptorMutex);
+            if(m_rtDescriptorSet!=VK_NULL_HANDLE){
+                VkDescriptorBufferInfo info{next.buffer,0,VK_WHOLE_SIZE};
+                VkWriteDescriptorSet w{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+                w.dstSet=m_rtDescriptorSet;w.dstBinding=11;w.descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+                w.descriptorCount=1;w.pBufferInfo=&info;vkUpdateDescriptorSets(m_device,1,&w,0,nullptr);
+            }
+        }
+        if(old.buffer)destroyBuffer(old);
+    }
+    cache->bound=m_hairMaterialBuffer.buffer;cache->rows=materials;
 }
 
 void VulkanDevice::updateAtmosphereLUTs(const ImageHandle* lutImages) {
