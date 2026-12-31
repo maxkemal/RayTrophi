@@ -1,5 +1,7 @@
 # SAC-RT-6 - shared RT work and long-hair micro AABBs
 
+**Superseded by SAC_RT7.md:** main Studio and default micro route consolidated; historical test EXE/image/SPV files intentionally retired at user request. Metrics remain historical.
+
 Status: common mesh shadow PASS (default in the new separate candidate); micro bounds PERFORMANCE + SAFETY PASS, visual gate KISMI, opt-in only. Do not promote main RT3 or claim image equality. No density/continuation/deep-shadow cuts. No separate TLAS or duplicate segment stream.
 
 ## Shared path audit

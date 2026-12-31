@@ -221,8 +221,8 @@ foreach ($hairStage in @('hair_intersection.rint', 'hair_closesthit.rchit', 'hai
     # Combined/legacy closest-hit stays unchanged.
     if ($hairStage -eq 'hair_closesthit.rchit') { $hairFlags += '-DHAIR_RT_ONE_LIGHT_NEE=1' }
     Add-Shader (Join-Path $shaderRoot $hairStage) ([IO.Path]::GetFileNameWithoutExtension($hairStage) + '_split') $hairFlags
-    # RT6 experimental micro trio. The host only loads it on explicit opt-in;
-    # regular and split shaders keep their established ABI/behaviour.
+    # RT7 long-groom micro trio (default, explicit MICRO_OFF fallback).
+    # Regular and split shaders remain compatible and support older devices.
     Add-Shader (Join-Path $shaderRoot $hairStage) ([IO.Path]::GetFileNameWithoutExtension($hairStage) + '_micro') ($hairFlags + '-DHAIR_RT_MICRO_BLAS=1')
 }
 # RT-only optional root-cache variant; legacy four-binding SPV stays compatible.

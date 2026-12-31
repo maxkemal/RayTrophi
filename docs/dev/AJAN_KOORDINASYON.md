@@ -326,3 +326,7 @@ TESLIM: SAC-RT-5 | PASS: fixed guide/3bounce/deep shadow hot 24spp long441.220->
 SORU: SAC-RT-6 | Kullanici ortak RT yolunda gereksiz veri/sorgu temizligi ve kilda micro-AABB denemesi onayladi; kalite, toplam GPU/hafiza ve edit guvenligi kapisi. Bulut degisiklikleri korunur.
 
 TESLIM: SAC-RT-6 | Ortak RT golge PASS: 32 obje 48spp 3AB kamera50.668->49.386ms (-2.53%), golge8.779->8.652 (-1.45%), parite repeat gurultusu icinde. Micro V2 KISMI gorsel: 96spp long268.250->100.625 (-62.5%), full275.431->108.744 (-60.5%), guide/optik ayni, lokal parlaklik farki; opt-in. V1 playback+36%. Final 37/37/83 timing, exit0/no TDR; iki TU/link, Player/Zs2/2, guard/audit. RT6Micro.exe + Run_RT6Micro_Test.cmd, ana RT3/RT4BSafe ayni. SAC_RT6.md.
+
+SORU: SAC-RT-7 | Kullanici tek ana EXE ve shader seti, eski deney EXE/gorsel ciktilarinin silinmesi, yele maliyeti kok nedeninin arastirilmasini onayladi. Test sahneleri/texture/rapor korunur.
+
+TESLIM: SAC-RT-7 | Ana tek Studio EXE SHA C722E739...2059: micro long+lazy shadow default, OFF fallback. Final 37/37,83/83 timing, exit0/no TDR. 16spp bare24.2, mane124->68ms, full249->132, tail165->92, coat neutral; guide pair exact. Zero light parite PASS, CDF 1M exact ama GPU kazanc yok RED. RTX3060 native LSS yok, DOTS sonraki aday. 26 eski/deney EXE,391 render,1005 test SPV kopyasi silindi (1.815GB), arsiv yok, Player/fixture/texture/rapor korundu. SAC_RT7.md.

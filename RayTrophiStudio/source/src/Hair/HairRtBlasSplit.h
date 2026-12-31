@@ -48,10 +48,13 @@ inline std::vector<Range> plan(const std::vector<Push>& jobs,const std::vector<u
 // clear is distinct from the old split tag; even bases fit the 22-bit field.
 constexpr uint32_t MicroMarker=0x400000u, MicroBaseMask=0x3fffffu;
 inline bool microRequested(){
+    // RT7: the single Studio executable enables the safety-tested long-groom
+    // route. Explicit OFF restores the previous split shader/path.
+    if(std::getenv("RAYTROPHI_HAIR_RT_MICRO_OFF"))return false;
     if(const char* file=std::getenv("RAYTROPHI_HAIR_RT_MICRO_SWITCH")){
         std::ifstream in(file);int enabled=0;return bool(in>>enabled)&&enabled==1;
     }
-    return std::getenv("RAYTROPHI_HAIR_RT_MICRO_ON")!=nullptr;
+    return true;
 }
 inline std::vector<Range> microPlan(const std::vector<Push>& jobs,const std::vector<uint8_t>* dynamic,
                                   uint32_t total,bool anyDynamic,const std::vector<Range>& fallback){

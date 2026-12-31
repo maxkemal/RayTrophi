@@ -602,6 +602,8 @@ void shadeHairHit()
     for (uint li = 0u; li < numLights; li++) {
         LightData light = lights.l[li];
         vec3  lightColor = light.color.rgb * light.color.w;
+        // Zero radiant energy cannot contribute; per-index RNG is unchanged.
+        if(all(equal(lightColor,vec3(0.0))))continue;
         vec3  lightDir;
         float lightDist;
         float atten = 1.0;

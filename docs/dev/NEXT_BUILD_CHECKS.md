@@ -234,3 +234,9 @@ Kaynakta sinematik at, derleme/link ve CANLI GPU deneyi bekliyor. /Zs C++20 dene
 ## 31 Aralik - SAC-RT-6
 - Common mesh shadow PASS: 32 actual mixed transparent/cutout/glass objects, 48spp 3 A/B pairs, shadow-only8.779->8.652ms (-1.45%), camera50.668->49.386 (-2.53%), MAE repeat noise. New shadow_anyhit_lazy.spv default RT6 only; old SPVs unchanged.
 - Micro bounds opt-in KISMI visual: V2 96spp long268.250->100.625ms (-62.5%), full275.431->108.744 (-60.5%), guide/3bounce/deep shadow; +89.3MB AABB, +225MB full peak. A/B local highlight MAE .1456 global vs .0675 repeat, not default. V1 playback3.88->5.30 poses/s. 1.2M containment + 600k ray diagnosis, valid synthetic misses0; old numerical cap false hit1. Final combined safety37/37,83/83 timing, exit0/no TDR. RT6Micro.exe SHA3430FA55...87A2; Run_RT6Micro_Test.cmd opt-in. Player/Zs2/2, native/guard/audit. Main RT3 & RT4BSafe unchanged. SAC_RT6.md.
+
+
+## 31 Aralik - SAC-RT-7 tek ana EXE
+- Ana x64/Release/RayTrophiStudio.exe SHA C722E739...2059, micro long-groom ve shared lazy shadow varsayilan; RAYTROPHI_HAIR_RT_MICRO_OFF=1 kontrollu fallback. Son default 37/37,83/83 timestamp, exit0/no TDR; eski RT6 lokal parlaklik farki biliniyor, exact image parity iddiasi yok. Player EXE ayni. Numarali EXE/launcher yok.
+- 16spp bare24.2ms, mane124.25->67.81, tail164.75->91.68, full249.38->132.21, coat neutral. Mane no-light-shadow tanisi42.03ms, 1bounce55.38. Pair guides exact; ilk harness hidden guide cross-case karsilastirmasinda durdu, pair report valid. Zero light early-out parite PASS/kazanc kucuk, inverse CDF 1M exact fakat GPU kazanc yok RED. 3060 native LSS uzantisi yok, eski RTX icin DOTS ara. SAC_RT7.md.
+- Kullanici istegiyle 26 deney/backup EXE,391 render resmi,1005 test SPV kopyasi silindi; 1.815GB, arsiv yok. Fixture/texture, rapor, source test korundu. Son testlerde ana EXE ve guncel shaderlardan gecici izole runtime, numarali Release EXE yok.
