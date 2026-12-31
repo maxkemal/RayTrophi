@@ -591,13 +591,13 @@ void Renderer::uploadHairToGPU() {
         if (optix_gpu) optix_gpu->clearHairGeometry();
         return;
     }
-    
+
     // Clear previous hair states in OptiX
     if (optix_gpu) optix_gpu->clearHairGeometry();
-    
+
     auto groomNames = Hair::RenderVisibility::names(hairSystem);
     bool first = true;
-    
+
     for (const auto& name : groomNames) {
         std::vector<float> hairVertices4;
         std::vector<unsigned int> hairIndices;
@@ -610,7 +610,7 @@ void Renderer::uploadHairToGPU() {
         Hair::HairMaterialParams matParams;
         int hairMatID = 0;
         int meshMatID = -1;
-        
+
         // Call with all 13 arguments explicitly
         bool isSpline = hairSystem.getOptiXCurveDataByGroom(
             name,                   // 1
@@ -627,24 +627,24 @@ void Renderer::uploadHairToGPU() {
             meshMatID,              // 12
             !hideInterpolatedHair   // 13
         );
-        
+
         if (segmentCount > 0) {
             // Convert to float4/float3 arrays
             std::vector<float4> vertices4(vertexCount);
             for (size_t i = 0; i < vertexCount; ++i) {
                 vertices4[i] = make_float4(hairVertices4[i * 4 + 0], hairVertices4[i * 4 + 1], hairVertices4[i * 4 + 2], hairVertices4[i * 4 + 3]);
             }
-            
+
             std::vector<float3> tangents3(segmentCount);
             for (size_t i = 0; i < segmentCount; ++i) {
                 tangents3[i] = make_float3(hairTangents3[i * 3 + 0], hairTangents3[i * 3 + 1], hairTangents3[i * 3 + 2]);
             }
-            
+
             std::vector<float2> rootUVs2(segmentCount);
             for (size_t i = 0; i < segmentCount; ++i) {
                 rootUVs2[i] = make_float2(hairRootUVs2[i * 2 + 0], hairRootUVs2[i * 2 + 1]);
             }
-            
+
             // Generate GPU Hair Material
             GpuHairMaterial hairMat = Hair::HairBSDF::convertToGpu(matParams);
 
@@ -667,16 +667,15 @@ void Renderer::uploadHairToGPU() {
             );
         }
     }
-    
+
    // SCENE_LOG_INFO("[Hair GPU] Integrated " + std::to_string(groomNames.size()) + " hair grooms into TLAS");
     m_backend->resetAccumulation();
 }
 
 void Renderer::updateHairGeometryOnGPU(bool forceRebuild) {
     if (!m_backend || !g_hasCUDA) return;
-    
+
     // Without HairGPUManager, we always perform a full upload if anything changed.
     // In the future, we can implement a CPU-based vertex refit here.
     uploadHairToGPU();
 }
-
