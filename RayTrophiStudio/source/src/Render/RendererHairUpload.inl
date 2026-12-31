@@ -356,6 +356,8 @@ void Renderer::uploadHairToGPU() {
                 pc.pointsPerStrand  = P;
                 pc.Kmax             = Kmax;
                 pc.useBSpline       = (useBSpline ? 1u : 0u)|(splitPack?0x80000000u:0u);
+                if(splitPack&&rtBatch.jobs.back().rooted&&rtBatch.bindCount<0x20000000ull)
+                    pc.useBSpline|=0x40000000u|(rtBatch.jobs.back().pc.useBSpline<<1u);
                 pc.groomIndex       = groomIndex;
                 pc.segmentBase      = segBase;
                 pc.avgScale         = avgScale;

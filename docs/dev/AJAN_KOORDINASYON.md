@@ -50,6 +50,8 @@
 
 ## 2. Arayüz değişiklikleri (son derlemeden sonrakiler)
 
+- SAC-RT-3: optional private RT hair_expand_cached 5 SSBO (128B layout / 120B push unchanged); root epoch and bind offset; legacy hair_expand.spv 4 SSBO unchanged for old EXE; hit ABI unchanged.
+
 - SAÇ-GPU-1 — private hair_skin_gather 6SSBO/24B push; borrowed same-VkDevice raster skinning pos/baseN/bone IDs/weights/palette, existing hair raster 4SSBO/120B, RT ABI ve IPC değişmez. Yeni gather SPV iki dizin. GPU skinning submission sonrası scoped handoff; CPU full fallback.
 
 - HIZ-3 — private raster 4SSBO/120B push aynı; guide SSBO dynamic prefix + versioned static suffix, 3 SPV birlikte. RT guide/segment/AABB ABI aynı, IPC alan değişikliği yok. Studio 22:00 derlendi, Player /Zs.
@@ -298,3 +300,7 @@ TESLIM: SAÇ-RT-1 | KISMİ: 1,11M full RT, CPU fixed0, GPU shadow45tick/2,957M b
 SORU: SAÇ-RT-2 | Kullanıcı coat saçılma maliyeti ve dikkatli devam istedi; özel GPU expand/BLAS timestamp ile trace ayrımı, aynı pose/quality tanı. VulkanBackend yalnız hair prepass/cleanup.
 
 TESLIM: SAÇ-RT-2 | KISMİ: coat aynı guide SHA 3bounce38,79ms, bounce0 tanı27,49, shadow0 38,60, restore38,50. GPU134/134: coat expand29,26/refit4,88; full28,999/build37,25; uzun3,28/build10,37. Shadow tangent shader A/B sabit guide/3bounce, ~1% varyans içi RED, SPV değişmedi. Linked hair hot .077s. Studio ayrı profil link/Player /Zs, no crash. SAC_RT2.md; next GPU bind cache + BLAS split. Ana exe korunuyor.
+
+SORU: SAC-RT-3 | Kullanici devam onayi; yalniz hair GPU root cache. VulkanBackend ve pipeline dar hair bolumu; bulut/ReSTIR/genis baslik yok.
+
+TESLIM: SAÇ-RT-3 | PASS cache: aynı EXE OFF/ON coat 25,13→10,83ms (-57%), full27,70→13,44 (-51%); BLAS37,24, coat pose10,67→12,16. Native409.600 segment/AABB bit eş, 281/281 GPU timestamp, 2×new/reopen/seek hash eş, 3bounce/deep shadow aynı MAE .392–.394. +69,4MB VRAM. 3 Studio TU/link ayrı RT3NoPdb.exe, Player /Zs3/3, SPV1.1/1.2/1.3, legacy/raster SHA eş, exit0. SAC_RT3.md; full FPS KISMİ; RT-4 BLAS split sonraki.

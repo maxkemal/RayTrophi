@@ -211,6 +211,9 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
         Add-Shader $shader.FullName $outputName $flags
     }
 }
+# RT-only optional root-cache variant; legacy four-binding SPV stays compatible.
+Add-Shader (Join-Path $shaderRoot 'hair_expand.comp') 'hair_expand_cached' @(
+    '--target-env=vulkan1.2', '-O', '-DHAIR_RT_BIND_CACHE=1')
 Add-Shader (Join-Path $shaderRoot 'raster_cull.comp') 'raster_cull_regions' @(
     '--target-env=vulkan1.2', '-O', '-DRT_SCATTER_REGIONS=1')
 # Depth prepass: the shadow vertex shader, culling camera-hidden instances instead of

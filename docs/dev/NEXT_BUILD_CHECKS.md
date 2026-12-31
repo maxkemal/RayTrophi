@@ -206,3 +206,8 @@ Kaynakta sinematik at, derleme/link ve CANLI GPU deneyi bekliyor. /Zs C++20 dene
 ## 31 Aralık — SAÇ-RT-2 profil
 - `RayTrophiStudio_RT2Profile.exe` ayrı tanı EXE; standart Studio build ile aynı source. `RAYTROPHI_HAIR_RT_PREPASS_TIMING=<CSV path>` sadece opt-in, kapanışta GPU query sonuçları; `scripts/test/rt_hair_rt_prepass_ipc.py` disposable 8 spp. 134/134 timestamp, coat expand 29.3ms / refit4.9ms, full expand29ms / build37.3ms, long expand3.3ms / build10.4ms. Coat sabit guide: 3 bounce 38.79ms, tanı bounce0 27.49ms, shadow0 38.60ms, restore38.50ms.
 - Shadow tangent shader adayı sabit guide + aynı kalite A/B'de anlamlı kazanç göstermedi, RED; üretim shader değiştirilmedi. `SAC_RT2.md`. Sıradaki root binding cache ve kısa/uzun BLAS ayrımı ayrı kabul.
+
+
+## 31 Aralık — SAÇ-RT-3
+- Optional hair_expand_cached.spv (5 SSBO) standard plan; legacy hair_expand.spv 4 SSBO bit eş. Studio ayrı RT3NoPdb.exe hedefli compile/link, Player /Zs3/3, VK1.1/1.2/1.3, raster SPV eş; ana EXE korunuyor.
+- Gerçek aynı exe OFF/ON coat 25.132→10.834ms, full 27.698→13.437ms prepass; BLAS yaklaşık 37.24ms full. Native 409.600 segment/AABB bit eş, lifecycle 2×reopen/seek guide SHA eş. scripts/test/rt_hair_rt_bind_lifecycle_ipc.py; RAYTROPHI_HAIR_RT_BIND_CACHE_OFF=1 ile A/B, default açık; 3 bounce/deep shadow/density korunur. Report SAC_RT3.md. Standard Studio/Player tam derleme ve RayFusion canlı regresyon ayrı; sonraki RT-4 BLAS split.

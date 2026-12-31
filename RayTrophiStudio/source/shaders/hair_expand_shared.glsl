@@ -117,6 +117,8 @@ bool rootedChild(uint localGuide,uint childIndex,uint P,inout vec4 pts[MAX_P],ou
 }
 #if defined(HAIR_RASTER_BIND_CACHE)
 layout(std430, set=0,binding=2) buffer RootBindBuf {RootBinding bindRecords[];};
+#elif defined(HAIR_RT_BIND_CACHE)
+layout(std430, set=0,binding=4) buffer RtRootBindBuf {RootBinding rtBindRecords[];};
 #endif
 bool expandStrand(uint tid,uint kids,uint P,inout vec4 pts[MAX_P],out uint packedCoat) {
     uint localGuide=tid/kids,childIndex=tid-localGuide*kids;
@@ -137,6 +139,20 @@ bool expandStrand(uint tid,uint kids,uint P,inout vec4 pts[MAX_P],out uint packe
         binding=sampleRootedChild(localGuide,childIndex);
         bindRecords[(pc.useBSpline&0x7fffffffu)+tid]=binding;
 #endif
+        validChild=evalRootedChild(binding,P,pts,packedCoat);
+#elif defined(HAIR_RT_BIND_CACHE)
+        RootBinding binding;
+        if((pc.useBSpline&0xc0000000u)==0xc0000000u){
+            uint i=((pc.useBSpline>>1u)&0x1fffffffu)+tid;
+            uint h=pc.guideOffset+pc.guideCount*P;
+            uint epoch=floatBitsToUint(guidePts[h+1u].w);
+            binding=rtBindRecords[i];
+            if(binding.guides.w!=epoch||epoch==0u){
+                binding=sampleRootedChild(localGuide,childIndex);
+                binding.guides.w=epoch;
+                rtBindRecords[i]=binding;
+            }
+        }else binding=sampleRootedChild(localGuide,childIndex);
         validChild=evalRootedChild(binding,P,pts,packedCoat);
 #else
         validChild = rootedChild(localGuide, childIndex, P, pts, packedCoat);

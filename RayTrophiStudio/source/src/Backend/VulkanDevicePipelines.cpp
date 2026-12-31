@@ -4,6 +4,7 @@
  */
 #include "Backend/VulkanBackend.h"
 #include "Backend/VulkanShapePass.h"
+#include "../Hair/HairRtBindCache.h"
 #include "Backend/AtmosphereLutParams.h"
 
 namespace VulkanRT {
@@ -244,7 +245,7 @@ bool VulkanDevice::createHairExpandPipeline(const std::vector<uint32_t>& compute
     destroyHairExpandPipeline();
 
     const uint32_t kMaxSets = 8;   // one groom = one descriptor set; a few grooms at once
-    VkDescriptorPoolSize poolSizes[] = { {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, kMaxSets * 4} };
+    VkDescriptorPoolSize poolSizes[] = { {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, kMaxSets * 5} };
     VkDescriptorPoolCreateInfo poolInfo{};
     poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
     poolInfo.poolSizeCount = 1;
@@ -252,8 +253,8 @@ bool VulkanDevice::createHairExpandPipeline(const std::vector<uint32_t>& compute
     poolInfo.maxSets = kMaxSets;
     if (vkCreateDescriptorPool(m_device, &poolInfo, nullptr, &m_hairExpandDescPool) != VK_SUCCESS) return false;
 
-    std::vector<VkDescriptorSetLayoutBinding> bindings(4);
-    for (int i = 0; i < 4; ++i) {
+    std::vector<VkDescriptorSetLayoutBinding> bindings(5);
+    for (int i = 0; i < 5; ++i) {
         bindings[i].binding = i;
         bindings[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         bindings[i].descriptorCount = 1;
@@ -306,6 +307,7 @@ bool VulkanDevice::createHairExpandPipeline(const std::vector<uint32_t>& compute
 }
 
 void VulkanDevice::destroyHairExpandPipeline() {
+    Hair::RtBindCache::release(*this,m_device);
     if (m_hairExpandPipeline)       { vkDestroyPipeline(m_device, m_hairExpandPipeline, nullptr);            m_hairExpandPipeline = VK_NULL_HANDLE; }
     if (m_hairExpandPipelineLayout) { vkDestroyPipelineLayout(m_device, m_hairExpandPipelineLayout, nullptr); m_hairExpandPipelineLayout = VK_NULL_HANDLE; }
     if (m_hairExpandDescLayout)     { vkDestroyDescriptorSetLayout(m_device, m_hairExpandDescLayout, nullptr); m_hairExpandDescLayout = VK_NULL_HANDLE; }

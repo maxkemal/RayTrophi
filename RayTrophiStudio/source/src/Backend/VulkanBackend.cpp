@@ -3,6 +3,7 @@
 #include "Backend/VulkanMaterialTextureBinding.h"
 #include "../Hair/HairCinematicLighting.h"
 #include "../Hair/HairRtPhysicsUpload.h"
+#include "../Hair/HairRtBindCache.h"
 #include "../Hair/HairRtPrepassTiming.h"
 #include "Backend/VulkanRtSampleBatch.h"
 #include "Backend/VulkanRtProbePass.h"
@@ -6038,12 +6039,15 @@ bool VulkanDevice::prepareHairExpandBuffers(const std::vector<float>& guidePoint
     // Any (re)allocation below rebinds the persistent descriptor set, which a previous
     // frame's in-flight compute may still reference. A resize is a topology change (rare),
     // so drain the GPU first — the guide-only fast path (no resize) never reaches this.
-    const bool willResize = (m_hairGuideBuffer.size < guideBytes * 2ull)   // double-buffered
+    auto cache=Hair::RtBindCache::state(m_device);
+    const uint64_t cacheBytes=Hair::RtBindCache::requested(*cache);
+    const bool willResize = (cache->buffer.size<cacheBytes) || (m_hairGuideBuffer.size < guideBytes * 2ull)   // double-buffered
                          || (m_hairGuideCoatBuffer.size < coatBytes * 2ull)
                          || (m_hairSegmentBuffer.size < segBytes)
                          || (m_hairAabbBuffer.size < aabbBytes)
                          || (m_hairExpandDescSet == VK_NULL_HANDLE);
     if (willResize) waitIdle();
+    if(!Hair::RtBindCache::ensure(*this,*cache,cacheBytes))return false;
 
     // Guide buffer (device-local) + persistent host-visible staging.
     // ── PING-PONG: two regions in one allocation ─────────────────────────────────────
@@ -6085,6 +6089,7 @@ bool VulkanDevice::prepareHairExpandBuffers(const std::vector<float>& guidePoint
     m_hairGuideBasePoints = m_hairGuideSlot * m_hairGuideSlotPoints;
     Hair::RtPhysicsUpload::prepare(m_device,m_hairGuideBuffer.buffer,guideBytes,m_hairGuideSlot);
     Hair::RtPhysicsUpload::stage(m_hairGuideStagingPtr,guidePointsXYZR.data(),guideBytes);
+    Hair::RtBindCache::stage(*cache,m_hairGuideStagingPtr);
     m_hairGuideColorSlotCount = coatCount;
     m_hairGuideColorBase      = m_hairGuideSlot * m_hairGuideColorSlotCount;
     if (m_hairGuideCoatBuffer.size < coatBytes * 2ull) {
@@ -6119,12 +6124,14 @@ bool VulkanDevice::prepareHairExpandBuffers(const std::vector<float>& guidePoint
         VkBufferCopy region{};
         region.size      = guideBytes;
         region.dstOffset = (VkDeviceSize)m_hairGuideSlot * guideRegionBytes;
+        Hair::RtBindCache::initialize(cmd,*cache);
         Hair::RtPhysicsUpload::record(cmd,m_hairGuideStaging.buffer,m_hairGuideBuffer.buffer,region);
         VkBufferCopy coatRegion{};
         coatRegion.size      = coatBytes;
         coatRegion.dstOffset = (VkDeviceSize)m_hairGuideSlot * coatBytes;
         vkCmdCopyBuffer(cmd, m_hairGuideCoatStaging.buffer, m_hairGuideCoatBuffer.buffer, 1, &coatRegion);
-        if(!endSingleTimeCommands(cmd))return false;Hair::RtPhysicsUpload::consumed();
+        if(!endSingleTimeCommands(cmd))return false;
+        cache->initialized=true;Hair::RtPhysicsUpload::consumed();
     }
 
     // Segment SSBO (device-local, compute-writable + shader-read at binding 10).
@@ -6171,19 +6178,21 @@ bool VulkanDevice::prepareHairExpandBuffers(const std::vector<float>& guidePoint
     if (m_hairExpandDescBuffers[0] != m_hairGuideBuffer.buffer ||
         m_hairExpandDescBuffers[1] != m_hairSegmentBuffer.buffer ||
         m_hairExpandDescBuffers[2] != m_hairAabbBuffer.buffer ||
-        m_hairExpandDescBuffers[3] != m_hairGuideCoatBuffer.buffer) {
-        VkDescriptorBufferInfo bInfo[4]{};
+        m_hairExpandDescBuffers[3] != m_hairGuideCoatBuffer.buffer || cache->bound!=cache->buffer.buffer) {
+        VkDescriptorBufferInfo bInfo[5]{};
         bInfo[0].buffer = m_hairGuideBuffer.buffer;     bInfo[0].range = VK_WHOLE_SIZE;
         bInfo[1].buffer = m_hairSegmentBuffer.buffer;   bInfo[1].range = VK_WHOLE_SIZE;
         bInfo[2].buffer = m_hairAabbBuffer.buffer;      bInfo[2].range = VK_WHOLE_SIZE;
         bInfo[3].buffer = m_hairGuideCoatBuffer.buffer; bInfo[3].range = VK_WHOLE_SIZE;
-        VkWriteDescriptorSet w[4]{};
-        for (int i = 0; i < 4; ++i) {
+        bInfo[4].buffer=cache->buffer.buffer; bInfo[4].range=VK_WHOLE_SIZE;
+        VkWriteDescriptorSet w[5]{};
+        for (int i = 0; i < 5; ++i) {
             w[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             w[i].dstSet = m_hairExpandDescSet; w[i].dstBinding = i; w[i].descriptorCount = 1;
             w[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER; w[i].pBufferInfo = &bInfo[i];
         }
-        vkUpdateDescriptorSets(m_device, 4, w, 0, nullptr);
+        vkUpdateDescriptorSets(m_device, 5, w, 0, nullptr);
+        cache->bound=cache->buffer.buffer;
         m_hairExpandDescBuffers[0] = m_hairGuideBuffer.buffer;
         m_hairExpandDescBuffers[1] = m_hairSegmentBuffer.buffer;
         m_hairExpandDescBuffers[2] = m_hairAabbBuffer.buffer;
@@ -6201,8 +6210,11 @@ void VulkanDevice::recordHairExpand(VkCommandBuffer cmd, const std::vector<HairE
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_hairExpandPipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_hairExpandPipelineLayout, 0, 1, &m_hairExpandDescSet, 0, nullptr);
 
+    const auto cache=Hair::RtBindCache::state(m_device);
+    Hair::RtBindCache::beforeExpand(cmd,*cache);
     const uint32_t WG = 64;
-    for (const auto& d : dispatches) {
+    for (auto d : dispatches) {
+        if(!cache->enabled||!cache->initialized)d.useBSpline&=~Hair::RtBindCache::Enabled;
         vkCmdPushConstants(cmd, m_hairExpandPipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(HairExpandPush), &d);
         const uint32_t kids = (d.childrenPerGuide > 0u) ? d.childrenPerGuide : 1u;
         const uint32_t threads = d.guideCount * kids;
@@ -6562,6 +6574,7 @@ void VulkanDevice::updateHairSegmentBuffer(const std::vector<VulkanRT::HairSegme
         destroyBuffer(m_hairSegmentBuffer);
         destroyBuffer(m_hairMaterialBuffer);
         Hair::RtPhysicsUpload::release(m_device);
+        Hair::RtBindCache::clearStorage(*this,m_device);
         destroyBuffer(m_hairGuideBuffer);
         destroyBuffer(m_hairGuideCoatBuffer);
         destroyBuffer(m_hairAabbBuffer);
@@ -19939,13 +19952,17 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
         // Load Hair Expand Compute Shader (optional). Present => the GPU hair path is
         // enabled (hairGpuAvailable()); absent => the renderer keeps using the CPU
         // uploadHairStrands path unchanged.
-        if (std::filesystem::exists(shaderDir + "/hair_expand.spv")) {
-            std::vector<std::uint32_t> hairSPV = loadSPV(shaderDir + "/hair_expand.spv");
-            if (m_device->createHairExpandPipeline(hairSPV)) {
-               // SCENE_LOG_INFO("[Vulkan] Hair expand compute pipeline ready (GPU hair path enabled).");
-            } else {
-                SCENE_LOG_ERROR("[Vulkan] Failed to create Hair Expand compute pipeline — using CPU hair path.");
-            }
+        // Keep legacy SPV valid for already-built Studio/Player binaries. The
+        // new host prefers its private five-binding variant, with exact legacy fallback.
+        bool cachedHairReady=false;
+        if(std::filesystem::exists(shaderDir+"/hair_expand_cached.spv")){
+            cachedHairReady=m_device->createHairExpandPipeline(loadSPV(shaderDir+"/hair_expand_cached.spv"));
+        }
+        if(cachedHairReady){
+            Hair::RtBindCache::state(m_device->getDevice())->shaderAvailable=true;
+        }else if(std::filesystem::exists(shaderDir+"/hair_expand.spv")){
+            if(!m_device->createHairExpandPipeline(loadSPV(shaderDir+"/hair_expand.spv")))
+                SCENE_LOG_ERROR("[Vulkan] Failed to create Hair Expand compute pipeline - using CPU hair path.");
         }
         if (std::filesystem::exists(shaderDir + "/instance_prepare.spv")) {
             std::vector<std::uint32_t> instanceSPV = loadSPV(shaderDir + "/instance_prepare.spv");
