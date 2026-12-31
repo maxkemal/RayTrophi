@@ -330,3 +330,7 @@ TESLIM: SAC-RT-6 | Ortak RT golge PASS: 32 obje 48spp 3AB kamera50.668->49.386ms
 SORU: SAC-RT-7 | Kullanici tek ana EXE ve shader seti, eski deney EXE/gorsel ciktilarinin silinmesi, yele maliyeti kok nedeninin arastirilmasini onayladi. Test sahneleri/texture/rapor korunur.
 
 TESLIM: SAC-RT-7 | Ana tek Studio EXE SHA C722E739...2059: micro long+lazy shadow default, OFF fallback. Final 37/37,83/83 timing, exit0/no TDR. 16spp bare24.2, mane124->68ms, full249->132, tail165->92, coat neutral; guide pair exact. Zero light parite PASS, CDF 1M exact ama GPU kazanc yok RED. RTX3060 native LSS yok, DOTS sonraki aday. 26 eski/deney EXE,391 render,1005 test SPV kopyasi silindi (1.815GB), arsiv yok, Player/fixture/texture/rapor korundu. SAC_RT7.md.
+
+SORU: SAC-RT-8 | Kullanici native LSS varsa otomatik, yoksa standart ucgen DOTS; cihaz modeline ozel olmasin. Tek ana EXE korunur; once ayni segment/isinda kalite/toplam maliyet testi.
+
+TESLIM: SAC-RT-8 | KISMI: 64 capability policy PASS, RTX3060 native LSS feature yok; native GPU endpoint pack 262144 segment/32B max2.98e-8 PASS, native BLAS/pipeline henuz yok. Standard DOTS/hybrid RED: micro 0.684/0.694ms kamera/golge vs DOTS0.819/0.831, BLAS19.62 vs73.35MB, micro hit/t exact; DOTS false hit ve t farki. Ana EXE/shader ayni, portable micro korunur; prototype scripts/test, SAC_RT8.md.

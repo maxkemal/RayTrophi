@@ -1,0 +1,45 @@
+#version 450
+// Private derived geometry from the existing 80-byte HairSegmentGPU stream.
+// mode 1: two disjoint per-segment orthogonal strips (4 triangles).
+// mode 2: conservative crossed strips + two caps, analytic candidate test.
+// mode 3: native LSS pair position/radius, same source and primitive ID.
+// No CPU child regeneration, material/guide duplication, or camera orientation.
+layout(local_size_x=128) in;
+struct Segment {vec4 cp0,cp1,cp2,cp3;uvec4 ids;};
+layout(std430,set=0,binding=0) readonly buffer Segments {Segment segs[];};
+layout(std430,set=0,binding=1) writeonly buffer Geometry {float vertices[];};
+layout(push_constant) uniform PC {uint base,count,outBase,mode;} pc;
+void put(uint i,vec3 v){uint j=i*3u;vertices[j]=v.x;vertices[j+1u]=v.y;vertices[j+2u]=v.z;}
+void quad(uint k,vec3 a,vec3 b,vec3 c,vec3 d){
+    put(k,a);put(k+1u,b);put(k+2u,c);put(k+3u,c);put(k+4u,b);put(k+5u,d);
+}
+void main(){
+    uint i=gl_GlobalInvocationID.x;if(i>=pc.count)return;
+    Segment s=segs[pc.base+i];vec4 p=(s.cp0+4.*s.cp1+s.cp2)*(1./6.);vec4 q=(s.cp1+4.*s.cp2+s.cp3)*(1./6.);
+    if(pc.mode==3u){
+        uint k=8u*(pc.outBase+i);for(uint j=0;j<4;j++){vertices[k+j]=p[j];vertices[k+4u+j]=q[j];}return;
+    }
+    if(pc.mode==4u){
+        vec4 m=(p+q)*.5;
+        vec3 outerLo=min(p.xyz-abs(p.w),q.xyz-abs(q.w));
+        vec3 outerHi=max(p.xyz+abs(p.w),q.xyz+abs(q.w));
+        vec3 pad=(max(abs(p.xyz),abs(q.xyz))+max(abs(p.w),abs(q.w)))*9.536743164e-7+vec3(2e-7+0.001*length(q.xyz-p.xyz));
+        for(uint h=0;h<2u;h++){vec4 a=h==0u?p:m,b=h==0u?m:q;
+            vec3 lo=max(outerLo,min(a.xyz-abs(a.w),b.xyz-abs(b.w))-pad);
+            vec3 hi=min(outerHi,max(a.xyz+abs(a.w),b.xyz+abs(b.w))+pad);
+            uint k=12u*i+6u*h;for(uint j=0;j<3u;j++){vertices[k+j]=lo[j];vertices[k+3u+j]=hi[j];}}
+        return;
+    }
+    uint stride=pc.mode==1u?12u:24u,k=pc.outBase+stride*i;
+    vec3 d=q.xyz-p.xyz;float len=length(d);
+    if(len<=1e-7||max(p.w,q.w)<=0.){for(uint j=0;j<stride;j++)put(k+j,p.xyz);return;}
+    vec3 z=d/len,x=normalize(cross(z,abs(z.y)<.9?vec3(0,1,0):vec3(1,0,0))),y=cross(z,x);
+    vec3 a=p.xyz,b=q.xyz;float ra=max(0.,p.w)*1.11072,rb=max(0.,q.w)*1.11072;
+    if(pc.mode==2u){float r=max(p.w,q.w);ra=rb=r*1.41421356;a-=z*r;b+=z*r;}
+    quad(k,a-x*ra,a+x*ra,b-x*rb,b+x*rb);
+    quad(k+6u,a-y*ra,a+y*ra,b-y*rb,b+y*rb);
+    if(pc.mode==2u){
+        quad(k+12u,a-x*ra-y*ra,a+x*ra-y*ra,a-x*ra+y*ra,a+x*ra+y*ra);
+        quad(k+18u,b-x*rb-y*rb,b+x*rb-y*rb,b-x*rb+y*rb,b+x*rb+y*rb);
+    }
+}
