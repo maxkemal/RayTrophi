@@ -30,11 +30,22 @@
 #ifdef HAIR_RT_SPLIT_BLAS
 uint hairGlobalSegment(uint primitive){
     uint index=uint(gl_InstanceCustomIndexEXT);
+#ifdef HAIR_RT_MICRO_BLAS
+    if((index&0xc00000u)==0x400000u)return (primitive>>1u)+((index&0x3fffffu)<<1u);
+#endif
     return primitive+((index&0x800000u)!=0u?(index&0x7fffffu):0u);
 }
 #define HAIR_SEGMENT_ID hairGlobalSegment(uint(gl_PrimitiveID))
 #else
 #define HAIR_SEGMENT_ID uint(gl_PrimitiveID)
+#endif
+
+#ifdef HAIR_RT_MICRO_BLAS
+bool ownsMicroHit(float axial, float axisLen) {
+    if((uint(gl_InstanceCustomIndexEXT)&0xc00000u)!=0x400000u)return true;
+    uint owner=axial<0.5*axisLen?0u:1u;
+    return (uint(gl_PrimitiveID)&1u)==owner;
+}
 #endif
 
 hitAttributeEXT vec4 hairAttrib;
@@ -101,6 +112,10 @@ void main()
         if (tSphere > 0.0) {
             // Tangent yok, ray yönünü tangent olarak ver (closesthit'te yumuşak fallback)
             hairAttrib = vec4(normalize(gl_WorldRayDirectionEXT), 0.5);
+#ifdef HAIR_RT_MICRO_BLAS
+            // Degenerate LSS is the first endpoint sphere; exactly one owner.
+            if(!ownsMicroHit(0.0,1.0))return;
+#endif
             reportIntersectionEXT(tSphere, 0u);
         }
         return;
@@ -194,6 +209,12 @@ void main()
     }
 
     if (bestT > 0.0) {
+#ifdef HAIR_RT_MICRO_BLAS
+        // Solve the original full LSS first, never a new half-cylinder.
+        // Actual axial hit handles the pre-existing linear-quadratic branch
+        // (bestU is a shading attribute, not necessarily the hit coordinate).
+        if(!ownsMicroHit(paO+bestT*paD,axisLen))return;
+#endif
         // ─── C¹ smooth tangent (kübik B-spline türevi) ──────────────────────
         // bestTangent düz segment eksenidir (C0) → Marschner highlight'ı segment
         // sınırlarında faseli görünür. Bunun yerine gerçek kübik B-spline eğrisinin

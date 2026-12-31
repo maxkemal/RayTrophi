@@ -370,7 +370,12 @@ void Renderer::uploadHairToGPU() {
                 pc.childBaseSeed    = 54321u + (uint32_t)name.length();
                 pc.guideColorOffset = splitPack?rtBatch.jobs.back().pc.guideColorOffset:colorBase;
                 dispatches.push_back(pc);
-                dynamicFlags.push_back(groom->params.useDynamics?1u:0u);
+                // Micro boxes are for physically long, thin nominal segments,
+                // not for every dynamic or high-point-count groom.
+                const float nominalSpan=groom->params.length*avgScale/float(P-1u);
+                const float nominalRadius=(std::max)(groom->params.rootRadius,groom->params.tipRadius)*avgScale;
+                const bool longProxy=nominalSpan>0.008f&&nominalSpan>12.0f*nominalRadius;
+                dynamicFlags.push_back((groom->params.useDynamics?1u:0u)|(longProxy?2u:0u));
 
                 pointBase = static_cast<uint32_t>((splitPack?rtBatch.lanes.size():guidePts.size()) / 4u);
                 colorBase += guideCount;

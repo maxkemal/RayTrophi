@@ -4,6 +4,9 @@
 #ifdef HAIR_RT_SPLIT_BLAS
 uint hairGlobalSegment(uint primitive){
     uint index=uint(gl_InstanceCustomIndexEXT);
+#ifdef HAIR_RT_MICRO_BLAS
+    if((index&0xc00000u)==0x400000u)return (primitive>>1u)+((index&0x3fffffu)<<1u);
+#endif
     return primitive+((index&0x800000u)!=0u?(index&0x7fffffu):0u);
 }
 #define HAIR_SEGMENT_ID hairGlobalSegment(uint(gl_PrimitiveID))

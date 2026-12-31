@@ -322,3 +322,7 @@ TESLIM: SAÇ-RT-4B | PASS güvenlik kapsamı: önce RT4Final yeni 5→8 groom TD
 SORU: SAC-RT-5 | Kullanici uzun hair path trace maliyetini cozemedigimizi belirtti; safe RT4B referansi, sabit guide SHA optik tanilar, kalite dusurme yok, bulut/genis baslik yok.
 
 TESLIM: SAC-RT-5 | PASS: fixed guide/3bounce/deep shadow hot 24spp long441.220->353.286ms (-19.9%), full467.169->272.444ms (-41.7%), full MAE .178 vs repeat .169/255. 6x1M NEE + SPIRV PASS; 37/37 uninterrupted edit/playback/reload, 81 GPU timing rows, exit0/no TDR. Split closesthit source/Release SHA684EA36C...66DB; combined/ana RT3 EXE ayni; RT4BSafe aday. Long trace hala 353ms, micro-AABB sonraki aday. SAC_RT5.md.
+
+SORU: SAC-RT-6 | Kullanici ortak RT yolunda gereksiz veri/sorgu temizligi ve kilda micro-AABB denemesi onayladi; kalite, toplam GPU/hafiza ve edit guvenligi kapisi. Bulut degisiklikleri korunur.
+
+TESLIM: SAC-RT-6 | Ortak RT golge PASS: 32 obje 48spp 3AB kamera50.668->49.386ms (-2.53%), golge8.779->8.652 (-1.45%), parite repeat gurultusu icinde. Micro V2 KISMI gorsel: 96spp long268.250->100.625 (-62.5%), full275.431->108.744 (-60.5%), guide/optik ayni, lokal parlaklik farki; opt-in. V1 playback+36%. Final 37/37/83 timing, exit0/no TDR; iki TU/link, Player/Zs2/2, guard/audit. RT6Micro.exe + Run_RT6Micro_Test.cmd, ana RT3/RT4BSafe ayni. SAC_RT6.md.

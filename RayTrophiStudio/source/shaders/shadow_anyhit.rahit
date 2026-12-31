@@ -354,7 +354,9 @@ void main() {
         matIndex = mi.m[gl_PrimitiveID];
     }
     Material mat = materials.m[matIndex];
+#ifndef RT_SHADOW_LAZY_UV
     MaterialExt matx = materialExts.x[matIndex];
+#endif
 
     // Closed-mesh volume boundary: this is a participating medium, not an
     // opaque shell. The any-hit stage cannot recover the exact entry/exit chord
@@ -363,6 +365,9 @@ void main() {
     // twice, producing a stable partial shadow while the primary volume marcher
     // retains the full density-aware self-shadow integration.
     if ((mat.flags & (1u << 24)) != 0u) {
+#ifdef RT_SHADOW_LAZY_UV
+        MaterialExt matx = materialExts.x[matIndex];
+#endif
         float density = max(matx.volume_density, 0.0);
         float sigmaT = density *
             (max(matx.volume_scattering, 0.0) + max(matx.volume_absorption, 0.0));
@@ -387,7 +392,19 @@ void main() {
     vec2 rawHitUV = vec2(0.5, 0.5);
     
     // Triangle indices (shared by the UV lookup and the glass face-normal below)
+#ifdef RT_SHADOW_LAZY_UV
+    // Uniform opacity needs no indexed UV or transform. Untextured glass
+    // still needs triangle indices for the carrier normal.
+    bool erosionUV=(((inst.msfCharPacked>>24)&0x80u)!=0u)&&inst.msfCharTex>0u;
+    bool possibleGlass=mat.transmission>0.001||int(mat.transmission_tex)>0;
+    bool needUV=mat.opacity_tex>0u||int(mat.transmission_tex)>0||
+        (possibleGlass&&int(mat.albedo_tex)>0)||erosionUV;
+    bool needIndices=(needUV&&geo.uvAddr!=0ul)||(possibleGlass&&geo.vertexAddr!=0ul);
+    uint ui0=0u,ui1=0u,ui2=0u;
+    if(needIndices){
+#else
     uint ui0, ui1, ui2;
+#endif
     if (geo.indexAddr != 0) {
         IndexBuffer2 iBuf = IndexBuffer2(geo.indexAddr);
         ui0 = iBuf.i[gl_PrimitiveID * 3 + 0];
@@ -399,7 +416,12 @@ void main() {
         ui2 = uint(gl_PrimitiveID) * 3 + 2;
     }
 
+#ifdef RT_SHADOW_LAZY_UV
+    }
+    if (needUV&&geo.uvAddr != 0) {
+#else
     if (geo.uvAddr != 0) {
+#endif
         UVBuffer2 uvBuf = UVBuffer2(geo.uvAddr);
         hitUV = uvBuf.u[ui0] * bary.x + uvBuf.u[ui1] * bary.y + uvBuf.u[ui2] * bary.z;
         rawHitUV = hitUV;
@@ -418,10 +440,16 @@ void main() {
     // angle: a flat pane facing the light stays bright, curved rims / grazing
     // surfaces darken → the classic bright-core / dark-rim glass shadow.
     // Applied once per interface crossed (entry + exit → closed objects darken twice).
+#ifdef RT_SHADOW_LAZY_UV
+    vec4 cachedOpacity=vec4(1.0);bool hasCachedOpacity=false;
+#endif
     if ((mat.flags & MATERIAL_FLAG_ALPHA_CUTOUT) != 0u) {
         float coverage = mat.opacity;
         if (mat.opacity_tex > 0u) {
             vec4 texel = textureLod(materialTextures[nonuniformEXT(int(mat.opacity_tex))], hitUV, 0.0);
+#ifdef RT_SHADOW_LAZY_UV
+            cachedOpacity=texel;hasCachedOpacity=true;
+#endif
             coverage *= ((mat.flags & MAT_FLAG_OPACITY_RGBA) != 0u || mat.opacity_tex == mat.albedo_tex) ? texel.a : texel.r;
         }
         if (materialCoverageOpacity(coverage, true) == 0.0) { ignoreIntersectionEXT; return; }
@@ -479,9 +507,14 @@ void main() {
         // Use LOD 0 explicitly — ray tracing has no implicit derivatives.
         // Without this, thin features (eyelashes, foliage) blur to grey at higher LODs
         // and produce incorrect partial shadows where the area should be fully transparent.
+#ifdef RT_SHADOW_LAZY_UV
+        if(!hasCachedOpacity)cachedOpacity=textureLod(materialTextures[nonuniformEXT(opacityTexID)],hitUV,0.0);
+        float texOpacity=((mat.flags&256u)!=0u)?cachedOpacity.a:cachedOpacity.r;
+#else
         float texOpacity = ((mat.flags & 256u) != 0u)
             ? textureLod(materialTextures[nonuniformEXT(opacityTexID)], hitUV, 0.0).a
             : textureLod(materialTextures[nonuniformEXT(opacityTexID)], hitUV, 0.0).r;
+#endif
         // Texture modulates the uniform material opacity
         maskValue = texOpacity * mat.opacity;
     }

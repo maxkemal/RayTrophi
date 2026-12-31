@@ -6,6 +6,7 @@
 #include "../Hair/HairRtBindCache.h"
 #include "../Hair/HairRtMaterialCache.h"
 #include "../Hair/HairRtBlasSplit.h"
+#include "../Hair/HairRtMicroBounds.h"
 #include "../Hair/HairRtPrepassTiming.h"
 #include "Backend/VulkanRtSampleBatch.h"
 #include "Backend/VulkanRtProbePass.h"
@@ -992,7 +993,7 @@ void VulkanDevice::shutdown() {
         // First: a compile worker still uses the device, the layouts and the cache.
         shutdownRTPipelineBuild();
         vkDeviceWaitIdle(m_device);
-        Hair::GpuPhysics::releaseDevice(*this);Hair::RtPhysicsUpload::release(m_device);Hair::RtPrepassTiming::release(m_device);Hair::RtBlasSplit::release(m_device);
+        Hair::GpuPhysics::releaseDevice(*this);Hair::RtPhysicsUpload::release(m_device);Hair::RtPrepassTiming::release(m_device);Hair::RtMicroBounds::release(*this,*Hair::RtBlasSplit::state(m_device));Hair::RtBlasSplit::release(m_device);
 
         acousticPass.reset();
         acousticSurfacePass.reset();
@@ -6204,6 +6205,7 @@ bool VulkanDevice::prepareHairExpandBuffers(const std::vector<float>& guidePoint
         m_hairExpandDescBuffers[2] = m_hairAabbBuffer.buffer;
         m_hairExpandDescBuffers[3] = m_hairGuideCoatBuffer.buffer;
     }
+    Hair::RtBlasSplit::state(m_device)->microSource=m_hairSegmentBuffer;
     return true;
 }
 
@@ -6582,6 +6584,7 @@ void VulkanDevice::updateHairSegmentBuffer(const std::vector<VulkanRT::HairSegme
         Hair::RtMaterialCache::release(m_device);
         Hair::RtPhysicsUpload::release(m_device);
         Hair::RtBindCache::clearStorage(*this,m_device);
+        Hair::RtMicroBounds::clearStorage(*this,*Hair::RtBlasSplit::state(m_device));
         destroyBuffer(m_hairGuideBuffer);
         destroyBuffer(m_hairGuideCoatBuffer);
         destroyBuffer(m_hairAabbBuffer);
@@ -17087,7 +17090,9 @@ bool VulkanBackendAdapter::cloneRtObjectByNodeName(
 void VulkanBackendAdapter::onRTPipelineInstalled() {
     auto partition=Hair::RtBlasSplit::state(m_device->getDevice());
     partition->installedShaders=partition->pendingShaders;
-    if(!partition->installedShaders&&Hair::RtBlasSplit::split(*partition))clearHairGeometry(true);
+    partition->installedMicro=partition->pendingMicro;
+    if((!partition->installedShaders&&Hair::RtBlasSplit::split(*partition))||
+       (!partition->installedMicro&&Hair::RtMicroBounds::required(partition->built)))clearHairGeometry(true);
     refreshVolumeStageRouting();
     // updateGeometry can run before this lazy pipeline exists. In that
     // phase point-sphere groups are deliberately omitted so they never
@@ -19788,7 +19793,13 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
         std::vector<std::uint32_t> missSPV = loadSPV(shaderDir + "/miss.spv");
         std::vector<std::uint32_t> chitSPV = loadSPV(shaderDir + "/closesthit.spv");
         std::vector<std::uint32_t> ahitSPV;
-        if (std::filesystem::exists(shaderDir + "/shadow_anyhit.spv")) ahitSPV = loadSPV(shaderDir + "/shadow_anyhit.spv");
+        // The tested common shadow variant is compatible with the existing
+        // SBT/payload; retain old SPV for older executables and missing variants.
+        if(std::filesystem::exists(shaderDir+"/shadow_anyhit_lazy.spv")){
+            ahitSPV=loadSPV(shaderDir+"/shadow_anyhit_lazy.spv");
+            if(!ahitSPV.empty())SCENE_LOG_INFO("[Vulkan] RT shadow lazy UV/opacity variant active.");
+        }
+        if(ahitSPV.empty()&&std::filesystem::exists(shaderDir+"/shadow_anyhit.spv"))ahitSPV=loadSPV(shaderDir+"/shadow_anyhit.spv");
         
         // Load Volume Shaders (optional — gracefully skipped if not compiled)
         std::vector<std::uint32_t> volChitSPV;
@@ -19809,8 +19820,22 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
         std::vector<std::uint32_t> hairIntSPV;
         std::vector<std::uint32_t> hairAhitSPV;
         auto partition=Hair::RtBlasSplit::state(m_device->getDevice());
-        partition->pendingShaders=false;
-        if(std::filesystem::exists(shaderDir+"/hair_closesthit_split.spv")&&
+        partition->pendingShaders=false;partition->pendingMicro=false;
+        // Separate compatible trio: do not expose a micro-tagged BLAS until
+        // all three stages AND the bounds compute are installed.
+        if((Hair::RtBlasSplit::microRequested()||std::getenv("RAYTROPHI_HAIR_RT_MICRO_SWITCH"))&&
+           std::filesystem::exists(shaderDir+"/hair_closesthit_micro.spv")&&
+           std::filesystem::exists(shaderDir+"/hair_intersection_micro.spv")&&
+           std::filesystem::exists(shaderDir+"/hair_shadow_anyhit_micro.spv")&&
+           std::filesystem::exists(shaderDir+"/hair_micro_bounds.spv")&&
+           Hair::RtMicroBounds::init(*m_device,*partition,loadSPV(shaderDir+"/hair_micro_bounds.spv"))){
+            hairChitSPV=loadSPV(shaderDir+"/hair_closesthit_micro.spv");
+            hairIntSPV=loadSPV(shaderDir+"/hair_intersection_micro.spv");
+            hairAhitSPV=loadSPV(shaderDir+"/hair_shadow_anyhit_micro.spv");
+            partition->pendingMicro=!hairChitSPV.empty()&&!hairIntSPV.empty()&&!hairAhitSPV.empty();
+            partition->pendingShaders=partition->pendingMicro;
+        }
+        if(!partition->pendingShaders&&std::filesystem::exists(shaderDir+"/hair_closesthit_split.spv")&&
            std::filesystem::exists(shaderDir+"/hair_intersection_split.spv")&&
            std::filesystem::exists(shaderDir+"/hair_shadow_anyhit_split.spv")){
             hairChitSPV=loadSPV(shaderDir+"/hair_closesthit_split.spv");

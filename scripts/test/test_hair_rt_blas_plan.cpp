@@ -15,6 +15,20 @@ int main(){try{
     auto a=plan(jobs,&flags,6735480,true,true);
     check(a==std::vector<Range>{{0,4875000,false},{4875000,1860480,true}},"real horse");
     for(const auto& r:a)for(uint32_t j=0;j<r.count;++j)check(globalSegment(customIndex(r,true),j)==r.base+j,"global mapping");
+    const std::vector<uint8_t> microFlags{0,3,3,3};
+    const auto micro=microPlan(jobs,&microFlags,6735480,true,a);
+    check(micro==std::vector<Range>{{0,4875000,false,false,0},{4875000,1860480,true,true,0}},"micro long only");
+    for(const auto& r:micro)for(uint32_t j=0;j<primitiveCount(r);++j)check(globalSegment(customIndex(r,micro.size()>1),j)==r.base+(r.micro?j/2:j),"micro global mapping");
+    auto longOnly=std::vector<Push>{groom(0,1312,45,16),groom(1003680,224,45,16),groom(1175040,896,45,16)};
+    std::vector<uint8_t> noDynamics{2,2,2};
+    auto only=microPlan(longOnly,&noDynamics,1860480,false,{{0,1860480,false}});
+    check(only==std::vector<Range>{{0,1860480,false,true,0}},"paused long-only partition");
+    check(customIndex(only.front(),false)==MicroMarker,"single micro tag");
+    auto oddJobs=std::vector<Push>{groom(0,1,1,4),groom(5,2,1,16)};
+    std::vector<uint8_t> oddFlags{0,3};std::vector<Range> oddFallback{{0,39,true}};
+    check(microPlan(oddJobs,&oddFlags,39,true,oddFallback)==oddFallback,"odd base guard");
+    auto huge=std::vector<Push>{groom(0,200000,1,16)};std::vector<uint8_t> hugeFlags{3};
+    check(microPlan(huge,&hugeFlags,3400000,true,{{0,3400000,true}})==std::vector<Range>{{0,3400000,true}},"memory cap guard");
     // Actual reverse ordering, static in the middle and identical segment IDs.
     jobs={groom(0,1312,45,16),groom(1003680,25000,39,4),groom(5878680,224,45,16),groom(6050040,896,45,16)};
     flags={1,0,1,1};a=plan(jobs,&flags,6735480,true,true);

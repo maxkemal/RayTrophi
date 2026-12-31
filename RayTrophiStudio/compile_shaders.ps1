@@ -211,6 +211,9 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
         Add-Shader $shader.FullName $outputName $flags
     }
 }
+# Common mesh shadow candidate preserves existing SBT/descriptor layout.
+Add-Shader (Join-Path $shaderRoot 'shadow_anyhit.rahit') 'shadow_anyhit_lazy' @(
+    '--target-env=vulkan1.3', '--target-spv=spv1.4', '-O', '-DRT_SHADOW_LAZY_UV=1')
 # Split hair variants must be loaded as a complete trio; combined SPVs stay compatible.
 foreach ($hairStage in @('hair_intersection.rint', 'hair_closesthit.rchit', 'hair_shadow_anyhit.rahit')) {
     $hairFlags = @('--target-env=vulkan1.3', '--target-spv=spv1.4', '-O', '-DHAIR_RT_SPLIT_BLAS=1')
@@ -218,6 +221,9 @@ foreach ($hairStage in @('hair_intersection.rint', 'hair_closesthit.rchit', 'hai
     # Combined/legacy closest-hit stays unchanged.
     if ($hairStage -eq 'hair_closesthit.rchit') { $hairFlags += '-DHAIR_RT_ONE_LIGHT_NEE=1' }
     Add-Shader (Join-Path $shaderRoot $hairStage) ([IO.Path]::GetFileNameWithoutExtension($hairStage) + '_split') $hairFlags
+    # RT6 experimental micro trio. The host only loads it on explicit opt-in;
+    # regular and split shaders keep their established ABI/behaviour.
+    Add-Shader (Join-Path $shaderRoot $hairStage) ([IO.Path]::GetFileNameWithoutExtension($hairStage) + '_micro') ($hairFlags + '-DHAIR_RT_MICRO_BLAS=1')
 }
 # RT-only optional root-cache variant; legacy four-binding SPV stays compatible.
 Add-Shader (Join-Path $shaderRoot 'hair_expand.comp') 'hair_expand_cached' @(

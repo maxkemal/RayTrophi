@@ -229,3 +229,8 @@ Kaynakta sinematik at, derleme/link ve CANLI GPU deneyi bekliyor. /Zs C++20 dene
 ## 31 Aralik - SAC-RT-5
 - Fixed guide/3bounce/deep shadow actual hot 24spp long441.220->353.286ms (-19.9%), full467.169->272.444ms (-41.7%); RGB MAE full .178 vs repeat .169/255, long repeat .140 candidate .140. Cold ref excluded; no quality settings cut. 6x1M NEE synthetic PASS, Vulkan 1.3 scalar validation PASS. Split closesthit source/Release only, SHA684EA36C...66DB; combined unchanged; RT4BSafe EXE, main RT3 unchanged.
 - Full isolated edit safety 37/37, 81 timing rows, exit0/no TDR, prior groom add repro / object+groom+joint undo / playback / reload. SAC_RT5.md. Remaining long trace 353ms: micro-AABB partition candidate with exact segment/opacity parity, build/VRAM and full safety gates.
+
+
+## 31 Aralik - SAC-RT-6
+- Common mesh shadow PASS: 32 actual mixed transparent/cutout/glass objects, 48spp 3 A/B pairs, shadow-only8.779->8.652ms (-1.45%), camera50.668->49.386 (-2.53%), MAE repeat noise. New shadow_anyhit_lazy.spv default RT6 only; old SPVs unchanged.
+- Micro bounds opt-in KISMI visual: V2 96spp long268.250->100.625ms (-62.5%), full275.431->108.744 (-60.5%), guide/3bounce/deep shadow; +89.3MB AABB, +225MB full peak. A/B local highlight MAE .1456 global vs .0675 repeat, not default. V1 playback3.88->5.30 poses/s. 1.2M containment + 600k ray diagnosis, valid synthetic misses0; old numerical cap false hit1. Final combined safety37/37,83/83 timing, exit0/no TDR. RT6Micro.exe SHA3430FA55...87A2; Run_RT6Micro_Test.cmd opt-in. Player/Zs2/2, native/guard/audit. Main RT3 & RT4BSafe unchanged. SAC_RT6.md.

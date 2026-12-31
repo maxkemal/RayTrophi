@@ -21,13 +21,18 @@ bool VulkanBackendAdapter::uploadHairGuidesGPU(const std::vector<float>& guidePo
     m_hairAnyDynamic    = anyDynamic;   // dynamic hair → force MODE_BUILD in the prepass refit
 
     auto partition=Hair::RtBlasSplit::state(m_device->getDevice());
-    auto ranges=Hair::RtBlasSplit::plan(dispatches,Hair::RtBlasSplit::flags,worstCaseSegmentCount,anyDynamic,
-        partition->installedShaders&&!partition->rejected&&Hair::RtBlasSplit::requested()&&
-        Hair::RtPhysicsUpload::split&&m_device->hasTonemapPipeline()&&m_vkInstances.size()<=4096);
+    const bool allowSplit=partition->installedShaders&&!partition->rejected&&Hair::RtBlasSplit::requested()&&
+        Hair::RtPhysicsUpload::split&&m_device->hasTonemapPipeline()&&m_vkInstances.size()<=4096;
+    auto ranges=Hair::RtBlasSplit::plan(dispatches,Hair::RtBlasSplit::flags,worstCaseSegmentCount,anyDynamic,allowSplit);
+    if(allowSplit&&partition->installedMicro&&Hair::RtBlasSplit::microRequested()){
+        auto candidate=Hair::RtBlasSplit::microPlan(dispatches,Hair::RtBlasSplit::flags,worstCaseSegmentCount,anyDynamic,ranges);
+        if(Hair::RtMicroBounds::prepare(*m_device,*partition,partition->microSource,m_device->hairAabbBuffer(),Hair::RtMicroBounds::required(candidate)))ranges=std::move(candidate);
+    }
     const uint64_t limit=m_device->getCapabilities().maxTlasInstances;
     if(limit&&m_vkInstances.size()+ranges.size()>limit)ranges={{0,worstCaseSegmentCount,anyDynamic}};
     const bool layoutChanged=(ranges.size()!=partition->built.size())||
-        (ranges.size()>1&&ranges!=partition->built);
+        (ranges.size()>1&&ranges!=partition->built)||
+        (ranges.size()==1&&partition->built.size()==1&&ranges.front().micro!=partition->built.front().micro);
     const bool topologyChanged = layoutChanged || (!m_hairGpuActive)
                               || (worstCaseSegmentCount != m_hairGpuWorstSegments)
                               || m_hairVkInstances.empty();
@@ -49,6 +54,7 @@ bool VulkanBackendAdapter::uploadHairGuidesGPU(const std::vector<float>& guidePo
         VkCommandBuffer cmd = m_device->beginSingleTimeCommands();
         if (cmd == VK_NULL_HANDLE) return false;
         m_device->recordHairExpand(cmd, m_hairGpuDispatches);
+        Hair::RtMicroBounds::record(cmd,*partition,ranges);
         VkMemoryBarrier b{}; b.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
         b.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
         b.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
@@ -60,12 +66,13 @@ bool VulkanBackendAdapter::uploadHairGuidesGPU(const std::vector<float>& guidePo
         // indices in all three hit stages add the tagged instance base.
         auto buildRanges=[&](){
             for(const auto& r:ranges){
-                auto view=m_device->hairAabbBuffer();
-                const uint64_t offset=uint64_t(r.base)*sizeof(VkAabbPositionsKHR);
-                const uint64_t bytes=uint64_t(r.count)*sizeof(VkAabbPositionsKHR);
+                auto view=r.micro?partition->microBuffer:m_device->hairAabbBuffer();
+                const uint64_t offset=uint64_t(r.micro?r.microBase:r.base)*sizeof(VkAabbPositionsKHR);
+                const uint32_t primitives=Hair::RtBlasSplit::primitiveCount(r);
+                const uint64_t bytes=uint64_t(primitives)*sizeof(VkAabbPositionsKHR);
                 if(offset>view.size||bytes>view.size-offset)return false;
                 view.deviceAddress+=offset;view.size=bytes;
-                uint32_t i=m_device->createHairAABB_BLAS_Device(view,r.count);
+                uint32_t i=m_device->createHairAABB_BLAS_Device(view,primitives);
                 if(i==UINT32_MAX)return false;
                 VulkanRT::TLASInstance vi;
                 vi.blasIndex=i;vi.transform=Matrix4x4();vi.materialIndex=0;
@@ -77,7 +84,7 @@ bool VulkanBackendAdapter::uploadHairGuidesGPU(const std::vector<float>& guidePo
         };
         if(!buildRanges()){
             clearHairGeometry(false);
-            if(ranges.size()==1)return false;
+            if(ranges.size()==1&&!ranges.front().micro)return false;
             partition->rejected=true;
             ranges={{0,worstCaseSegmentCount,anyDynamic}};
             if(!buildRanges()){clearHairGeometry(false);return false;}
@@ -90,7 +97,7 @@ bool VulkanBackendAdapter::uploadHairGuidesGPU(const std::vector<float>& guidePo
             return m_device->canUpdateTLAS(uint32_t(ti.instances.size()))&&
                 m_device->motionActiveInstancesAddress()&&m_device->motionInstanceCount()==ti.instances.size();
         };
-        if(!publishTlas()&&ranges.size()>1){
+        if(!publishTlas()&&(ranges.size()>1||ranges.front().micro)){
             // No usable updatable TLAS: do not publish tagged split geometry.
             clearHairGeometry(false);partition->rejected=true;
             ranges={{0,worstCaseSegmentCount,anyDynamic}};
@@ -105,7 +112,8 @@ bool VulkanBackendAdapter::uploadHairGuidesGPU(const std::vector<float>& guidePo
 
         SCENE_LOG_INFO("[Vulkan] Hair GPU path active: " + std::to_string(dispatches.size())
             + " grooms, worst-case " + std::to_string(worstCaseSegmentCount) + " segments (BLAS count="
-            + std::to_string(m_hairVkInstances.size()) + ")");
+            + std::to_string(m_hairVkInstances.size()) + ", micro AABB bytes="
+            + std::to_string(Hair::RtMicroBounds::required(ranges)) + ")");
     }
 
     partition->built=ranges;
@@ -124,8 +132,9 @@ void VulkanBackendAdapter::recordHairPrepass(VkCommandBuffer cmd) {
         const auto idx=m_hairVkInstances[i].blasIndex;const auto& r=partition->built[i];
         if(idx>=m_device->m_blasList.size())return;
         const auto& b=m_device->m_blasList[idx];
-        if(!b.externalGeometry||b.aabbCount!=r.count||!b.allowUpdate||!b.accel||!b.skinScratchBuffer.buffer||
-           b.vertexBuffer.deviceAddress!=m_device->hairAabbBuffer().deviceAddress+uint64_t(r.base)*sizeof(VkAabbPositionsKHR))return;
+        const auto& view=r.micro?partition->microBuffer:m_device->hairAabbBuffer();
+        if(!b.externalGeometry||b.aabbCount!=Hair::RtBlasSplit::primitiveCount(r)||!b.allowUpdate||!b.accel||!b.skinScratchBuffer.buffer||
+           b.vertexBuffer.deviceAddress!=view.deviceAddress+uint64_t(r.micro?r.microBase:r.base)*sizeof(VkAabbPositionsKHR))return;
     }
     const uint32_t instanceCount=uint32_t(m_vkInstances.size()+m_hairVkInstances.size());
     if(split&&(!m_device->canUpdateTLAS(instanceCount)||!m_device->m_tlasScratchBuffer.buffer||
@@ -134,6 +143,7 @@ void VulkanBackendAdapter::recordHairPrepass(VkCommandBuffer cmd) {
     // 1. Expand guides -> segment SSBO + AABB buffer (device-resident, no upload).
     const auto timing=Hair::RtPrepassTiming::begin(m_device->getDevice(),m_device->getPhysicalDevice(),m_device->getComputeQueueFamily(),cmd,m_hairGpuWorstSegments,uint32_t(m_hairGpuDispatches.size()),m_hairAnyDynamic,uint32_t(m_hairVkInstances.size()));
     m_device->recordHairExpand(cmd, m_hairGpuDispatches);
+    Hair::RtMicroBounds::record(cmd,*partition,partition->built);
     Hair::RtPrepassTiming::expanded(cmd,timing);
 
     // 2. compute write -> AS build read.
